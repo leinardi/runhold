@@ -1,0 +1,114 @@
+# Nodes
+
+[Feature index](../README.md) / [UI](README.md) / Nodes
+
+Nodes should be operational, not just informational. DriftLock is not Grafana — the node page surfaces Docker-relevant state and the actions an
+operator can take on it, not generic host metrics.
+
+## Node List
+
+The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px, 1fr))`) of `.ncard` cards.
+
+`.ncard` anatomy (top to bottom):
+
+- **Header:** server icon tile + node ID + optional "leader" tag + address/role sub-line + agent status pill (pulsing when online).
+- **Disk section:** a two-segment gauge bar (used + reclaimable), with labels for used/total and reclaimable amount. A "pressure" tag appears on the
+  label when reclaimable exceeds **5 GB**.
+- **Stats row:** services count, containers count, CPU %.
+- **Footer:** Inspect + Prune icon buttons, "Open" ghost button.
+
+This grid is breakpoint-free — it gives 3–4 columns on a wide desktop, 2 on tablet, and 1 on phone without any media query on the grid itself.
+See [Viewports — Tables → Cards](viewports.md#tables--cards).
+
+### Filter Bar
+
+A shared filter bar sits above the grid:
+
+```text
+[ 🔍 Search node…  ✕ ]  [All 4]  [Online 3]  [Offline / Degraded 1]        3 of 4
+```
+
+- **Search** — live substring match against node name. The `✕` button clears the input.
+- **Chips** — mutually exclusive agent-status filters with live counts:
+    - **All** — no filter applied.
+    - **Online** — nodes with a healthy agent heartbeat.
+    - **Offline / Degraded** — nodes whose agent is late or unreachable (maps to Degraded + Offline from the [Agent Status](#agent-status) matrix).
+- **Tally** — "X of Y" count updates as filters change.
+- **Empty state** — when no cards match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
+
+Row keyboard shortcuts follow the canonical set — see
+[Keyboard shortcuts](keyboard-shortcuts.md#row-and-detail-actions).
+
+## Node Detail
+
+The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layout — see
+[Viewports — Detail and Settings Grids](viewports.md#detail-and-settings-grids) and the canonical
+[Resource Detail Pattern](philosophy.md#resource-detail-pattern).
+
+**Page header** (spans full width):
+
+```text
+← back   castor  [agent online]  [leader]  [disk pressure]
+         [Inspect] [Prune preview] [Run prune] [View containers] [View agent logs]
+```
+
+- Back button, H1 with node name + agent pill + optional leader pill + optional disk pressure badge.
+- Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. All actions are disabled with explanatory tooltips when the
+  agent is offline.
+
+**Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. Collapses to 2 columns at
+≤ 1024 px.
+
+**Left column (main):**
+
+- "Workloads on this node" — a `.tbl.flip` table.
+- "Prune preview" — a collapsible card with five category tiles in a 5-column grid (containers, images, networks, volumes, build cache) showing item
+  counts and sizes. Volumes are opt-in (unchecked by default).
+
+**Right column (sidebar, 320px):**
+
+- "Recent node events" — a vertical timeline card.
+
+At ≤ 1024 px the grid collapses to single column.
+
+## Operational Actions
+
+- **Inspect** — read-only engine info, labels, and Docker version data.
+- **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache). Always runs
+  before `Run prune`.
+- **Run prune** — executes a prune on the node. Requires the dangerous-action preflight (see
+  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)) and is also runnable on a schedule via
+  [Maintenance](maintenance.md).
+- **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
+- **View agent logs** — opens the agent log stream in a contextual panel (see
+  [Panels and overlays](panels-and-overlays.md#progressive-panel-states)).
+- **Cordon / drain** — unscheduled. See [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
+
+## Agent Status
+
+The agent status pill in the card header and the node detail page surface one of three states:
+
+| Status   | Meaning                                            | Blocks                                                            |
+|----------|----------------------------------------------------|-------------------------------------------------------------------|
+| Online   | Heartbeat received within the expected window.     | Nothing.                                                          |
+| Degraded | Heartbeat is late or partial telemetry is failing. | Live actions still allowed; data may be stale.                    |
+| Offline  | No heartbeat within the offline threshold.         | Logs, terminal, restart, prune, and remove disabled on this node. |
+
+Offline nodes are also surfaced cluster-wide via a banner (see
+[Notifications and toasts](notifications-and-toasts.md#banners)) and inline on Workloads and Containers as a stale-data indicator (see
+[Error, empty, and loading states](error-empty-loading-states.md#stale-data-indicator)).
+
+## Mobile and Responsive
+
+The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to single column at ≤ 1024 px. The `Run prune`
+action remains accessible behind a bottom-sheet action menu so an operator can clear disk space from a phone. Prune preview opens as a full-screen
+sheet. See [Viewports](viewports.md#dense-surface-notes).
+
+## Related
+
+- [Node observability](../observability/nodes.md)
+- [Maintenance prune job](../maintenance.md#105-prune-job)
+- [Agent architecture](../architecture.md#43-agent)
+- [Actions and edge cases](actions-and-edge-cases.md)
+- [Panels and overlays](panels-and-overlays.md)
+- [Viewports](viewports.md)

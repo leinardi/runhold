@@ -1,0 +1,86 @@
+# Resources
+
+[Feature index](../README.md) / [UI](README.md) / Resources
+
+Resources groups Docker objects that are not primary workloads: Networks, Volumes, Configs, Secrets, and Images. Observation and actions remain
+together on the same surface.
+
+## Layout
+
+A tab strip across the top shows each resource type with an item count (e.g. "Networks 12"). Tabs: **Networks / Volumes / Configs / Secrets / Images
+**.
+
+Below the tab strip, a filter bar appears (see [Filter Bar](#filter-bar) below). Below the filter bar, the data renders inside a single `.card` as
+a `.tbl` table. Every `<td>` carries a `data-label` attribute for the mobile `.tbl.flip` behaviour — see
+[Viewports — Tables → Cards](viewports.md#tables--cards).
+
+The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a Remove button gated by the safe-to-remove
+status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
+
+## Filter Bar
+
+Each resource tab has its own filter bar with a consistent structure:
+
+```text
+[ 🔍 Search name…  ✕ ]  [Safe to remove ✓]        3 of 12
+```
+
+- **Search** — live substring match against resource name. The `✕` button clears the input.
+- **Safe to remove** — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs, secrets, or
+  dangling images). Hidden on the **Images** tab. Live count reflects the filtered result.
+- **Tally** — "X of Y" count updates as filters change.
+- **Empty state** — when no rows match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
+
+## Networks
+
+Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Actions.
+
+Actions:
+
+- Inspect.
+- Show attached containers/services.
+- Remove if unused.
+
+## Volumes
+
+Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim candidate?, Actions.
+
+Actions:
+
+- Inspect.
+- Show consumers.
+- Remove if unused.
+
+Volume removal should be heavily guarded. See
+[Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) for the canonical preflight requirements that apply to volume,
+network, config, and secret removal.
+
+## Configs and Secrets
+
+Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
+
+> **Metadata only** — secret values are never shown or stored by DriftLock. See [Security](../security.md).
+
+Actions:
+
+- Inspect metadata.
+- Show consumers.
+- Remove if unused.
+
+## Images
+
+Columns: Reference, Digest, Platform, Size, Used by, Policy, Update.
+
+Images belong under Resources, but workload image/update panels should be the primary way users encounter image status. The Images tab supports
+cross-resource investigations by image reference, digest, registry failure, platform, and policy.
+
+The **Safe to remove** chip is hidden on the Images tab; use the Used by column and Policy column to assess removability.
+
+## Related
+
+- [Image intelligence](../images.md)
+- [Runtime resource removal actions](../runtime-actions.md)
+- [Volume safety](../edge-cases.md#1510-volume-safety)
+- [Actions and edge cases](actions-and-edge-cases.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
+- [Viewports](viewports.md)

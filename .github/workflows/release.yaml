@@ -1,0 +1,201 @@
+name: Release driftlock
+
+on:
+  workflow_dispatch:
+    inputs:
+      semver:
+        description: "Release Semantic Version (e.g. 1.2.3 or v1.2.3)"
+        required: true
+
+permissions:
+  contents: write # create tag & release, upload assets
+  packages: write # push container image to GHCR
+  id-token: write # cosign keyless signing via GitHub OIDC
+  attestations: write # provenance attestation upload
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      major: ${{ steps.ver.outputs.major }}
+      short_sha: ${{ steps.ver.outputs.short_sha }}
+      build_date: ${{ steps.ver.outputs.build_date }}
+
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Normalize version (ensure leading v)
+        id: ver
+        run: |
+          RAW="${{ github.event.inputs.semver }}"
+          if [[ "$RAW" =~ ^v ]]; then
+            VER="$RAW"
+          else
+            VER="v${RAW}"
+          fi
+          MAJOR="${VER#v}"
+          MAJOR="${MAJOR%%.*}"
+          echo "version=$VER"        >> "$GITHUB_OUTPUT"
+          echo "major=$MAJOR"        >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> "$GITHUB_OUTPUT"
+
+      - name: Create git tag
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const version = '${{ steps.ver.outputs.version }}';
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              ref:   `refs/tags/${version}`,
+              sha:   context.sha
+            });
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        binary: [controller, agent]
+
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+          cache: true
+
+      - name: Build static binaries (linux/amd64, linux/arm64)
+        env:
+          CGO_ENABLED: "0"
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.short_sha }}
+          DATE: ${{ needs.prepare.outputs.build_date }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
+            -ldflags="-s -w -X 'main.version=${VERSION}' -X 'main.commit=${COMMIT}' -X 'main.date=${DATE}'" \
+            -o dist/${{ matrix.binary }}-linux-amd64 ./cmd/${{ matrix.binary }}
+          GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false \
+            -ldflags="-s -w -X 'main.version=${VERSION}' -X 'main.commit=${COMMIT}' -X 'main.date=${DATE}'" \
+            -o dist/${{ matrix.binary }}-linux-arm64 ./cmd/${{ matrix.binary }}
+          (cd dist && sha256sum ${{ matrix.binary }}-* > ${{ matrix.binary }}-checksums.txt)
+
+      - name: Upload build artifacts (for debugging)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: binaries-${{ matrix.binary }}-${{ needs.prepare.outputs.version }}
+          path: |
+            dist/${{ matrix.binary }}-linux-amd64
+            dist/${{ matrix.binary }}-linux-arm64
+            dist/${{ matrix.binary }}-checksums.txt
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hardened Images (dhi.io)
+        uses: docker/login-action@v4
+        with:
+          registry: dhi.io
+          username: ${{ vars.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push multi-arch image to GHCR
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployments/docker/${{ matrix.binary }}.Dockerfile
+          push: true
+          platforms: linux/amd64,linux/arm64
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            COMMIT=${{ needs.prepare.outputs.short_sha }}
+            DATE=${{ needs.prepare.outputs.build_date }}
+          tags: |
+            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:${{ needs.prepare.outputs.version }}
+            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:${{ needs.prepare.outputs.major }}
+            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:latest
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image with cosign (keyless via GitHub OIDC)
+        run: |
+          cosign sign --yes \
+            ghcr.io/leinardi/driftlock-${{ matrix.binary }}@${{ steps.push.outputs.digest }}
+
+      - name: Attest image provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/leinardi/driftlock-${{ matrix.binary }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.prepare.outputs.version }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/controller-linux-amd64
+            dist/controller-linux-arm64
+            dist/controller-checksums.txt
+            dist/agent-linux-amd64
+            dist/agent-linux-arm64
+            dist/agent-checksums.txt
+
+  cleanup:
+    needs: [prepare, build, release]
+    if: ${{ failure() || cancelled() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Cleanup tag on failure
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const version = '${{ needs.prepare.outputs.version }}';
+            try {
+              await github.rest.git.deleteRef({
+                owner: context.repo.owner,
+                repo:  context.repo.repo,
+                ref:   `tags/${version}`
+              });
+            } catch (e) {
+              core.warning(`Failed to delete tag ${version}: ${e.message}`);
+            }

@@ -1,0 +1,93 @@
+# Dashboard
+
+[Feature index](../README.md) / [UI](README.md) / Dashboard
+
+The dashboard is **exception-first**: its primary purpose is surfacing problems and maintenance opportunities, not summarising totals.
+
+It should answer:
+
+> What needs my attention right now?
+
+The page has a header (H1 "Dashboard" + subtitle with last-check timestamp). Below the header, top to bottom: the inventory strip, Problems,
+Available Maintenance, Recent Activity. There are no filters or search on this page.
+
+## Inventory strip
+
+A single horizontal row (`.inv-strip`) shows four bare numbers for quick orientation:
+
+| Nodes | Workloads | Healthy containers | Agents online |
+|-------|-----------|--------------------|---------------|
+| 4     | 47        | 71 / 83            | 3 / 4         |
+
+- **Nodes** — total Swarm/standalone nodes.
+- **Workloads** — total tracked workloads.
+- **Healthy containers** — running count / total count.
+- **Agents online** — online agent count / total node count.
+
+This strip is **orientation context only** — it is not interactive and carries no actions. Beyond the strip, counts serve exceptions, not totals.
+
+## Problems
+
+Show rows for actionable problems:
+
+- Services with failed tasks.
+- Services that rolled back.
+- Containers unhealthy or restarting.
+- Agents offline.
+- Image refresh failures.
+- Registry auth failures.
+- Prune failures.
+- Nodes with disk pressure.
+
+The section has a header row — icon + "Problems" label + danger count badge. If there are problems, they render inside a single `.card` as clickable
+`.prob-row` rows. Each row contains:
+
+- A coloured icon tile (danger or warn severity).
+- A name and detail line.
+- A categorical tag pill (e.g., "Swarm service", "Node", "Image refresh").
+- A right chevron (`›`).
+
+Clicking a row navigates directly to the affected workload, container, node, or job. For offline-agent rows, the link targets the affected node
+detail; node-local actions (logs, terminal, prune) remain disabled until the agent heartbeat resumes. See
+[Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix.
+
+When the Problems section has no rows, the empty-state copy is defined in
+[Error, empty, and loading states](error-empty-loading-states.md#empty).
+
+## Available Maintenance
+
+Show useful maintenance opportunities:
+
+- Same-reference digest updates available.
+- Visual-only newer major releases.
+- Prune reclaimable space.
+
+The section uses the same card pattern as Problems, but rows are **not clickable**. Each is a `.maint-opp` row containing:
+
+- An icon tile.
+- A name and explanation line.
+- A contextual action button: primary **"Refresh digest"**, or ghost **"View image panel"** / **"Preview & run prune"** depending on opportunity type.
+
+## Recent Activity
+
+Show the last 5 activity entries rendered using the shared **ActivityRows** component inside a `.card`. A **"View all"** link at the bottom of the
+card navigates to the full Activity page.
+
+Examples:
+
+- Service restarted.
+- Image refreshed.
+- Prune completed.
+- Terminal session opened.
+- Resource removed.
+
+The dashboard variant of ActivityRows omits the jump icon that appears on the full Activity log. See
+[Activity and settings — Activity](activity-settings.md#activity) for the full row spec.
+
+## Related
+
+- [Activity and settings](activity-settings.md)
+- [Maintenance](maintenance.md)
+- [Image intelligence](../images.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
+- [Notifications and toasts](notifications-and-toasts.md)

@@ -1,0 +1,137 @@
+# Frontend Design
+
+[Feature index](../README.md) / [Technical Stack](README.md) / Frontend Design
+
+## Vue Structure
+
+Suggested frontend layout:
+
+```text
+web/
+  src/
+    app/
+    components/
+    composables/
+    layouts/
+    pages/
+    router/
+    api/
+    types/
+    stores/
+    utils/
+    styles/
+```
+
+Suggested route structure:
+
+```text
+/
+/workloads
+/workloads/:workloadId
+/workloads/:workloadId/instances
+/workloads/:workloadId/logs
+/containers
+/containers/:containerId
+/nodes
+/nodes/:nodeId
+/resources/networks
+/resources/volumes
+/resources/configs
+/resources/secrets
+/resources/images
+/maintenance
+/maintenance/:jobId
+/activity
+/settings
+```
+
+Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources (`/resources/*`) are grouped under a shared prefix matching the
+Resources nav entry.
+
+## Component Strategy
+
+Use small, focused Vue components.
+
+Examples:
+
+```text
+ServiceStatusBadge.vue
+DigestStatusBadge.vue
+RollbackDetectedBadge.vue
+AgentStatusBadge.vue
+ResourceRiskBadge.vue
+ServiceTaskTimeline.vue
+ImageDigestPanel.vue
+PruneReportPanel.vue
+TerminalSession.vue
+LogViewer.vue
+ConfirmDangerDialog.vue
+RawInspectJsonViewer.vue
+```
+
+Keep business logic in composables and API modules rather than large page components.
+
+## TanStack Query Usage
+
+Use query keys consistently.
+
+Examples:
+
+```ts
+['workloads']
+['workload', workloadId]
+['workload-instances', workloadId]
+['workload-logs', workloadId]
+['nodes']
+['node', nodeId]
+['containers']
+['container', containerId]
+['maintenance-jobs']
+['maintenance-job', jobId]
+['activity', filters]
+```
+
+After mutations:
+
+- Restart workload -> invalidate workload, workload-instances, activity.
+- Refresh image -> invalidate workload, workload-instances, resources/images, maintenance-job history.
+- Prune node -> invalidate node disk usage, resources/images, containers, maintenance-job history.
+- Remove resource -> invalidate corresponding resource list and activity.
+
+## UI Principles
+
+The UI should be dense enough for operators, polished enough to feel modern, explicit about dangerous actions, transparent about why updates are
+allowed or blocked, focused on runtime truth, and not optimized for creating deployments.
+
+Important UI concepts:
+
+- Drift badges.
+- Image digest comparison panels.
+- Task failure timelines.
+- Update/rollback forensic panel.
+- Per-node agent status.
+- Per-node prune reports.
+- Maintenance job history.
+- Full logs with filtering and follow mode.
+- Terminal sessions with clear privilege warnings.
+
+## Terminal UI
+
+Use xterm.js.
+
+Features:
+
+- Configurable idle timeout.
+- Reconnect support if feasible.
+- Explicit close/kill session.
+- Shell fallback from `/bin/bash` to `/bin/sh`.
+- Clear message for distroless images.
+- Audit metadata for terminal open/close.
+- Do not record terminal contents by default.
+
+## Related
+
+- [UI structure](../ui/)
+- [Navigation and layout](../ui/navigation.md)
+- [Logs](../observability/logs.md)
+- [Terminal and exec](../observability/terminal.md)

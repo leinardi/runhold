@@ -1,0 +1,230 @@
+# Roadmap
+
+[Feature index](README.md) / Roadmap
+
+## 16. MVP Recommendation
+
+### 16.1 Version 0.1: Swarm-First Read/Action Core
+
+**Backend:**
+
+- Controller binary.
+- Global node agent.
+- Agent heartbeat.
+- Swarm nodes, services, tasks.
+- Containers (Swarm tasks and standalone — no Compose grouping until v0.6).
+- Container/service logs.
+- Raw inspect JSON.
+- Service restart.
+- Service remove.
+- Container restart / stop / remove.
+- Basic audit log.
+- Networks, volumes, configs, secrets: metadata and list/inspect endpoints.
+- Auth: reverse-proxy, local admin, or API tokens (viewer + admin roles). OIDC deferred to v0.8.
+
+**Crosscutting infrastructure:**
+
+- YAML config loader + environment-variable overrides.
+- SQLite persistence + schema migrations (migration tool: decide `goose` vs `atlas` during early
+  implementation; see [Technical stack — Decisions](technical-stack/decisions.md)).
+- mTLS or agent-token auth, agent enrollment.
+- Direct mode (controller → agent) and reverse connection mode (agent dials controller).
+- Integration-test harness: two-tier DinD (default, CI) + Multipass (high-fidelity local). See
+  [Technical stack — Testing](technical-stack/testing.md).
+
+**UI shell (ships with v0.1):**
+
+- Navigation: sidebar (Dashboard / Workloads / Containers / Resources / Nodes / Maintenance / Activity
+  / Settings), top bar (global search, command palette entry, user/session controls, optional health
+  indicator). See [UI — Navigation](ui/navigation.md).
+- Dashboard (exception-first: problems, available maintenance, recent activity). See
+  [UI — Dashboard](ui/dashboard.md).
+- Workloads abstraction page (Swarm service + standalone container grouping; Compose grouping deferred
+  to v0.6). See [UI — Workloads](ui/workloads.md).
+- Containers page.
+- Nodes page.
+- Resources page: networks, volumes, configs, secrets, images. See [UI — Resources](ui/resources.md).
+- Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
+- Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
+  See [UI — Activity and settings](ui/activity-settings.md).
+- Panels and overlays: side drawer, bottom panel, full-screen workspace, contextual inspect
+  (Pretty | Raw JSON | Diff). See [UI — Panels and overlays](ui/panels-and-overlays.md).
+- Action bar + dangerous-action preflight (used-by / protected labels / last-seen-used /
+  what-will-happen / blocked reason). See [UI — Actions and edge cases](ui/actions-and-edge-cases.md).
+- Command palette (Ctrl+K / Cmd+K) and global search. See
+  [UI — Command palette and search](ui/command-search.md).
+- Keyboard-shortcuts overlay (`?`) + Gmail-style `g`-chord global navigation. See
+  [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
+- Dark mode / theme selector (System / Light / Dark), persisted per account. See
+  [UI — Theming](ui/theming-and-i18n.md).
+- In-app notifications substrate: toasts, banners, inline indicators. See
+  [UI — Notifications and toasts](ui/notifications-and-toasts.md).
+- Error, empty, and loading states: skeletons, stale-data badges, connection-lost banner,
+  agent-offline rendering. See [UI — Error states](ui/error-empty-loading-states.md).
+- Mobile / tablet viewports: full-feature parity across desktop (≥1280 px), tablet (768–1279 px),
+  mobile (<768 px). See [UI — Viewports](ui/viewports.md).
+- WCAG 2.2 AA accessibility target. See [UI — Accessibility](ui/accessibility.md).
+- i18n helper wrapping all user-visible strings from day one (English-only ships; localisation
+  rollout unscheduled — see §16.9). See [UI — Theming](ui/theming-and-i18n.md).
+
+See [Architecture](architecture.md) and [Deployment example](deployment-example.md) for the binary /
+container topology.
+
+### 16.2 Version 0.2: Image Digest Intelligence
+
+Features:
+
+- Image parser.
+- Current digest detection.
+- Remote same-reference digest detection.
+- Update eligibility status.
+- Update decision explanations (policy source: inferred / label / config / default).
+- Multi-architecture image handling: manifest-list + per-platform digest, node-to-platform mapping.
+  See [Images](images.md).
+- Full registry support: Docker Hub, GHCR, GitLab Registry, Quay, generic OCI, private registries.
+  See [Images — Registry authentication](images.md).
+- Registry failure diagnostics: 401 / 403 / 404 / 429 / TLS error / manifest-mismatch
+  classification. See [Images](images.md) and [Edge cases](edge-cases.md).
+- Manual Swarm digest refresh.
+- Update operation history.
+- Registry auth basics.
+- Dashboard surfacing of image-refresh failures and registry auth failures.
+
+### 16.3 Version 0.3: Terminal and Better Logs
+
+Features:
+
+- Browser terminal into containers on any node.
+- Keepalive.
+- Resize support.
+- Command selection.
+- Distroless / no-shell container handling: try configured shell candidates; allow custom command;
+  clear error message. See [Edge cases](edge-cases.md).
+- Improved log follow/search.
+- Logging-driver-limitation handling: detect unsupported drivers, surface clear errors. See
+  [Edge cases](edge-cases.md) and [Observability — Logs](observability/logs.md).
+- Terminal audit records.
+
+Note: terminal in v0.3 requires admin role. Reverse-proxy or local admin auth (from v0.1) is the
+minimum gate; OIDC is not required. See [Security](security.md#authorization).
+
+### 16.4 Version 0.4: Scheduled Maintenance
+
+**v0.4a — Scheduler + digest refresh:**
+
+- Internal scheduler (cron expressions, timezone support, next-run preview).
+- Config-file cron schedules.
+- Scheduled image digest refresh.
+- Scheduled image scan / monitor-only jobs.
+- Manual job triggers (API + UI + CLI: `driftlock job run <name>`).
+- Job locking: no concurrent digest refresh; no concurrent same-node prune; prune blocked while
+  refresh running; blocked during active service updates by default. See [Maintenance](maintenance.md).
+- Durable maintenance run reports (per-run summary + per-resource detail; separate from audit log;
+  linked from Activity). See [Maintenance](maintenance.md) and [UI — Maintenance](ui/maintenance.md).
+
+**v0.4b — Prune:**
+
+- Scheduled node prune.
+- Per-node prune results.
+- Prune plan preview (dry run). CLI: `driftlock prune plan <node>`.
+- `driftlock.prune.protect` label enforcement — protected resources blocked from scheduled prune;
+  manual override requires admin role + dangerous-action preflight; produces `prune.protect_override`
+  audit event. See [Labels](labels.md).
+- Volume-prune opt-in: disabled by default; requires explicit acknowledgement string. See
+  [Maintenance](maintenance.md) and [Edge cases](edge-cases.md).
+
+**v0.4c — Scoped policies + notifications:**
+
+- Scoped maintenance policies (`driftlock.scope` label).
+- Initial notification channels: Email, Webhook, Gotify, Apprise. See [Notifications](notifications.md).
+- Canonical event names: `digest_refresh.applied/skipped/failed`, `image_scan.completed`,
+  `release.major_available`, `release.minor_patch_available`,
+  `prune.completed/threshold_exceeded/failed`, `service.update_failed`, `service.rolled_back`,
+  `agent.offline`, `node.unhealthy`. See [Notifications](notifications.md).
+- Notification deduplication + throttling: default 15-minute dedup window; `agent.offline`
+  flap-suppression window (default 5 min). See [Notifications](notifications.md).
+- Notification routing config.
+
+### 16.5 Version 0.5: Runtime Truth and Forensics
+
+Features:
+
+- Update and rollback forensic panel.
+- Service event timeline (combines Docker events, task state changes, DriftLock operations,
+  notifications, audit entries).
+- Runtime drift badges: `image-digest-drift`, `rollback-detected`, `unmanaged-resource`,
+  `orphaned-compose-container`, `manual-runtime-action`, `agent-offline`. See
+  [Observability — Services](observability/services.md).
+- Live Docker event stream (`/api/stream/events` WebSocket).
+- Prometheus metrics endpoint.
+- External audit sinks (Webhook, Syslog). See [Security](security.md).
+
+Note: sections in `observability/services.md` covering rollback forensics, event timeline, and drift
+badges are v0.5 features — do not implement before this milestone.
+
+### 16.6 Version 0.6: Compose Runtime Support
+
+Features:
+
+- Compose project grouping.
+- Compose service grouping.
+- Compose container actions (restart, stop, remove).
+- Compose image status and automated digest refresh (gated on reliable Compose project/service
+  identification).
+- Compose logs.
+- Compose terminal.
+
+Note: v0.1 includes standalone containers and Swarm tasks. Compose project grouping and
+Compose-specific actions require v0.6. `ui/workloads.md` shows the combined workload view as a future
+target state.
+
+### 16.7 Version 0.7: Release Detection
+
+Features:
+
+- Semver-like tag discovery.
+- New patch/minor/major visual status.
+- Notification for new major releases.
+- Configurable release detection policy.
+
+Note: basic "release status" badges in the UI (v0.2 onwards) are acceptable as stubs. Full release
+detection (tag listing, semver parsing, configurable policy) lands in v0.7.
+
+### 16.8 Version 0.8: Authentication and Terminal Hardening
+
+Features:
+
+- OIDC login. See [Security](security.md).
+- Resumable terminal sessions.
+- Configurable terminal security policy.
+
+### 16.9 Beyond v0.8 — Unscheduled
+
+Items that sibling docs acknowledge as future work, with no committed version:
+
+- **Admin CLI** — runtime/admin CLI companion (`driftlock services list/restart/logs`,
+  `driftlock exec`, `driftlock job run`, `driftlock prune plan`). See
+  [Technical stack — Backend](technical-stack/backend.md).
+- **Postgres support** — optional Postgres backend for larger / multi-user environments. See
+  [Architecture](architecture.md) and [Technical stack — Decisions](technical-stack/decisions.md).
+- **Cordon / drain node actions** — would change Swarm scheduling state; deferred to keep DriftLock
+  IaC-safe. See [UI — Nodes](ui/nodes.md).
+- **Multi-cluster controller** — single DriftLock instance managing multiple Docker clusters. See
+  [Open questions](open-questions.md) and [UI — Navigation](ui/navigation.md).
+- **Podman support** — Podman containers and pods. See [Environments](environments.md).
+- **Optional force-mode for prune-vs-active-updates** — allow prune to proceed during an active
+  service update when explicitly requested. See [Edge cases](edge-cases.md).
+- **Additional notification channels**: Slack, Discord, Matrix, Telegram, ntfy. See
+  [Notifications](notifications.md).
+- **Post-OIDC terminal authorization model** — fine-grained terminal access policy beyond the
+  v0.3 / v0.8 admin-role gate. See [Open questions](open-questions.md).
+- **Service rollback as a recovery action** — re-evaluate after v0.5 forensics establishes the
+  rollback-state data model. See [Open questions](open-questions.md).
+- **i18n / localisation rollout** — English-only ships; i18n helper wired from day one (v0.1) so
+  localisation is a string-table swap when prioritised. See [UI — Theming](ui/theming-and-i18n.md).
+
+## Related
+
+- [Product scope](product.md)
+- [Open questions](open-questions.md)
+- [Technical stack](technical-stack/)

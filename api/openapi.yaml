@@ -1,0 +1,1406 @@
+openapi: "3.1.0"
+
+info:
+  title: DriftLock API
+  version: "0.1.0"
+  description: >
+    DriftLock controller REST API. All endpoints return JSON.
+    Mutating endpoints require the `admin` role; read endpoints accept `viewer` or `admin`.
+    Authentication: Bearer token in the `Authorization` header.
+    Real-time event streaming: `GET /api/stream/events` (WebSocket — see note below).
+
+servers:
+  - url: /
+
+tags:
+  - name: health
+    description: Liveness and readiness probes.
+  - name: agents
+    description: Agent enrollment and status.
+  - name: nodes
+    description: Swarm nodes.
+  - name: services
+    description: Swarm services.
+  - name: tasks
+    description: Swarm tasks.
+  - name: containers
+    description: Containers (Swarm-task and standalone).
+  - name: networks
+    description: Docker networks.
+  - name: volumes
+    description: Docker volumes.
+  - name: configs
+    description: Docker Swarm configs (metadata only).
+  - name: secrets
+    description: Docker Swarm secrets (metadata only, no values).
+  - name: audit
+    description: Audit event log.
+  - name: stream
+    description: Real-time event stream (WebSocket).
+
+# ---------------------------------------------------------------------------
+# Reusable components
+# ---------------------------------------------------------------------------
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: not_found
+        message:
+          type: string
+          example: "service 'abc123' not found"
+        operation_id:
+          type: string
+          format: uuid
+          description: Present on mutating-action errors to allow log correlation.
+
+    PaginationMeta:
+      type: object
+      required: [total, limit, offset]
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    # --- Agent ---
+
+    AgentEnrollRequest:
+      type: object
+      required: [display_name, hostname, os, arch, engine_version]
+      properties:
+        display_name:
+          type: string
+        hostname:
+          type: string
+        os:
+          type: string
+        arch:
+          type: string
+        engine_version:
+          type: string
+
+    AgentEnrollResponse:
+      type: object
+      required: [agent_id, agent_token]
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        agent_token:
+          type: string
+          description: >
+            Persistent bearer token for WebSocket connections.
+            Returned exactly once; store securely.
+
+    Agent:
+      type: object
+      required: [agent_id, display_name, hostname, os, arch, engine_version, status, enrolled_at]
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        hostname:
+          type: string
+        os:
+          type: string
+        arch:
+          type: string
+        engine_version:
+          type: string
+        swarm_role:
+          type: string
+          nullable: true
+          enum: [manager, worker, null]
+        node_id:
+          type: string
+          nullable: true
+          description: Swarm node ID; null on non-Swarm hosts.
+        status:
+          type: string
+          enum: [online, degraded, offline]
+        enrolled_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_error:
+          type: string
+          nullable: true
+
+    # --- Node ---
+
+    Node:
+      type: object
+      required: [node_id, hostname, role, availability, status, engine_version, os, arch]
+      properties:
+        node_id:
+          type: string
+        hostname:
+          type: string
+        role:
+          type: string
+          enum: [manager, worker]
+        availability:
+          type: string
+          enum: [active, pause, drain]
+        status:
+          type: string
+          enum: [ready, down, disconnected, unknown]
+        manager_status:
+          type: string
+          nullable: true
+          enum: [leader, reachable, unavailable, null]
+        engine_version:
+          type: string
+        os:
+          type: string
+        arch:
+          type: string
+        addr:
+          type: string
+          nullable: true
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        cpu_count:
+          type: integer
+          nullable: true
+        mem_bytes:
+          type: integer
+          format: int64
+          nullable: true
+        agent_status:
+          type: string
+          nullable: true
+          enum: [online, degraded, offline, null]
+          description: Status of the DriftLock agent on this node; null if no agent enrolled.
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # --- Service ---
+
+    Service:
+      type: object
+      required: [service_id, name, image_ref, mode, collected_at]
+      properties:
+        service_id:
+          type: string
+        name:
+          type: string
+        image_ref:
+          type: string
+        image_digest:
+          type: string
+          nullable: true
+          description: Resolved current digest (v0.2+).
+        mode:
+          type: string
+          enum: [replicated, global, replicated-job, global-job]
+        replicas_desired:
+          type: integer
+          nullable: true
+        replicas_running:
+          type: integer
+          nullable: true
+        update_state:
+          type: string
+          nullable: true
+        stack_name:
+          type: string
+          nullable: true
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        collected_at:
+          type: string
+          format: date-time
+
+    # --- Task ---
+
+    Task:
+      type: object
+      required: [task_id, service_id, desired_state, current_state, image]
+      properties:
+        task_id:
+          type: string
+        service_id:
+          type: string
+        slot:
+          type: integer
+          nullable: true
+        node_id:
+          type: string
+          nullable: true
+        desired_state:
+          type: string
+        current_state:
+          type: string
+        error:
+          type: string
+          nullable: true
+        exit_code:
+          type: integer
+          nullable: true
+        image:
+          type: string
+        container_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # --- Container ---
+
+    Container:
+      type: object
+      required: [container_id, name, image_ref, status, restart_count, agent_id, collected_at]
+      properties:
+        container_id:
+          type: string
+        name:
+          type: string
+        agent_id:
+          type: string
+          format: uuid
+        node_id:
+          type: string
+          nullable: true
+        image_ref:
+          type: string
+        image_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+        health_status:
+          type: string
+          nullable: true
+          enum: [healthy, unhealthy, starting, null]
+        restart_count:
+          type: integer
+        task_id:
+          type: string
+          nullable: true
+        service_id:
+          type: string
+          nullable: true
+        compose_project:
+          type: string
+          nullable: true
+        compose_service:
+          type: string
+          nullable: true
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        ports:
+          type: array
+          items:
+            type: object
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        collected_at:
+          type: string
+          format: date-time
+
+    # --- Network ---
+
+    Network:
+      type: object
+      required: [network_id, name, driver, scope]
+      properties:
+        network_id:
+          type: string
+        name:
+          type: string
+        driver:
+          type: string
+        scope:
+          type: string
+          enum: [swarm, local, global]
+        internal:
+          type: boolean
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    # --- Volume ---
+
+    Volume:
+      type: object
+      required: [volume_name, agent_id, driver, scope]
+      properties:
+        volume_name:
+          type: string
+        agent_id:
+          type: string
+          format: uuid
+        driver:
+          type: string
+        scope:
+          type: string
+          enum: [local, global]
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        mount_point:
+          type: string
+          nullable: true
+
+    # --- Config ---
+
+    SwarmConfig:
+      type: object
+      required: [config_id, name]
+      properties:
+        config_id:
+          type: string
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # --- Secret ---
+
+    SwarmSecret:
+      type: object
+      required: [secret_id, name]
+      properties:
+        secret_id:
+          type: string
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # --- Audit ---
+
+    AuditEvent:
+      type: object
+      required: [operation_id, trigger, actor, target_type, target_id, action, result, started_at]
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        trigger:
+          type: string
+          enum: [manual, schedule, api_token]
+        actor:
+          type: string
+        target_type:
+          type: string
+          enum: [service, container, node, agent, job, agent_token]
+        target_id:
+          type: string
+        target_name:
+          type: string
+          nullable: true
+        node_id:
+          type: string
+          nullable: true
+        action:
+          type: string
+          example: service.restart
+        result:
+          type: string
+          enum: [success, failure, partial]
+        error_details:
+          type: string
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    # --- Action responses ---
+
+    ActionAccepted:
+      type: object
+      required: [operation_id, status]
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [accepted]
+        message:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Authenticated but lacks required role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+security:
+  - bearerAuth: []
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+paths:
+  # ---------- Health ----------
+
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness probe
+      description: Returns 200 if the process is alive. No auth required.
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /readyz:
+    get:
+      tags: [health]
+      summary: Readiness probe
+      description: Returns 200 when the controller is ready to serve traffic (DB migrations applied, etc.). No auth required.
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        "503":
+          description: Not ready yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /metrics:
+    get:
+      tags: [health]
+      summary: Prometheus metrics
+      description: Prometheus text-format metrics. No auth required (restrict at network level if needed).
+      security: []
+      responses:
+        "200":
+          description: Prometheus exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  # ---------- Agents ----------
+
+  /api/agents/enroll:
+    post:
+      tags: [agents]
+      summary: Enroll a new agent
+      description: >
+        Exchange a bootstrap token (issued by controller admin) for a persistent agent token.
+        The bootstrap token is sent as the bearer token. Returns the persistent agent token exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentEnrollRequest"
+      responses:
+        "201":
+          description: Agent enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEnrollResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Hostname already enrolled (idempotent re-enrollment requires explicit revoke first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/agents:
+    get:
+      tags: [agents]
+      summary: List agents
+      description: Returns all enrolled agents with their current connection status.
+      responses:
+        "200":
+          description: Agent list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agents]
+                properties:
+                  agents:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Agent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/agents/{agent_id}:
+    get:
+      tags: [agents]
+      summary: Get agent
+      parameters:
+        - name: agent_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Agent detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [agents]
+      summary: Revoke agent enrollment
+      description: Invalidates the agent token and removes the agent record. Requires admin role.
+      parameters:
+        - name: agent_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Nodes ----------
+
+  /api/nodes:
+    get:
+      tags: [nodes]
+      summary: List Swarm nodes
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [manager, worker]
+        - name: availability
+          in: query
+          schema:
+            type: string
+            enum: [active, pause, drain]
+      responses:
+        "200":
+          description: Node list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Node"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/nodes/{node_id}:
+    get:
+      tags: [nodes]
+      summary: Get node detail
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Node detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Node"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/nodes/{node_id}/inspect:
+    get:
+      tags: [nodes]
+      summary: Raw Docker inspect JSON for a node
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Services ----------
+
+  /api/services:
+    get:
+      tags: [services]
+      summary: List Swarm services
+      parameters:
+        - name: stack
+          in: query
+          schema:
+            type: string
+          description: Filter by stack name.
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Service list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [services, meta]
+                properties:
+                  services:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Service"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/services/{service_id}:
+    get:
+      tags: [services]
+      summary: Get service detail
+      parameters:
+        - name: service_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Service detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [services]
+      summary: Remove a service
+      description: Removes the service. Requires admin role. Creates an audit event.
+      parameters:
+        - name: service_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Action accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{service_id}/inspect:
+    get:
+      tags: [services]
+      summary: Raw Docker inspect JSON for a service
+      parameters:
+        - name: service_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{service_id}/restart:
+    post:
+      tags: [services]
+      summary: Restart a service
+      description: >
+        Forces a service update that recreates all tasks. Does not change the service spec.
+        Requires admin role. Creates an audit event.
+      parameters:
+        - name: service_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Action accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Tasks ----------
+
+  /api/tasks:
+    get:
+      tags: [tasks]
+      summary: List Swarm tasks
+      parameters:
+        - name: service_id
+          in: query
+          schema:
+            type: string
+        - name: node_id
+          in: query
+          schema:
+            type: string
+        - name: current_state
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks, meta]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/tasks/{task_id}:
+    get:
+      tags: [tasks]
+      summary: Get task detail
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Containers ----------
+
+  /api/containers:
+    get:
+      tags: [containers]
+      summary: List containers
+      parameters:
+        - name: agent_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: node_id
+          in: query
+          schema:
+            type: string
+        - name: service_id
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Container list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [containers, meta]
+                properties:
+                  containers:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Container"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/containers/{container_id}:
+    get:
+      tags: [containers]
+      summary: Get container detail
+      parameters:
+        - name: container_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Container detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Container"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [containers]
+      summary: Remove a container
+      description: Requires admin role. Creates an audit event.
+      parameters:
+        - name: container_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Action accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/containers/{container_id}/inspect:
+    get:
+      tags: [containers]
+      summary: Raw Docker inspect JSON for a container
+      parameters:
+        - name: container_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/containers/{container_id}/restart:
+    post:
+      tags: [containers]
+      summary: Restart a container
+      description: Requires admin role. Creates an audit event.
+      parameters:
+        - name: container_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Action accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/containers/{container_id}/stop:
+    post:
+      tags: [containers]
+      summary: Stop a container
+      description: Requires admin role. Creates an audit event.
+      parameters:
+        - name: container_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Action accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Networks ----------
+
+  /api/networks:
+    get:
+      tags: [networks]
+      summary: List networks
+      responses:
+        "200":
+          description: Network list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [networks]
+                properties:
+                  networks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Network"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/networks/{network_id}:
+    get:
+      tags: [networks]
+      summary: Get network detail
+      parameters:
+        - name: network_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Network detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Network"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Volumes ----------
+
+  /api/volumes:
+    get:
+      tags: [volumes]
+      summary: List volumes
+      parameters:
+        - name: agent_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Volume list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [volumes]
+                properties:
+                  volumes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Volume"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ---------- Configs ----------
+
+  /api/configs:
+    get:
+      tags: [configs]
+      summary: List Swarm configs (metadata only)
+      responses:
+        "200":
+          description: Config list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configs]
+                properties:
+                  configs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SwarmConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/configs/{config_id}:
+    get:
+      tags: [configs]
+      summary: Get config metadata
+      parameters:
+        - name: config_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Config metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwarmConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Secrets ----------
+
+  /api/secrets:
+    get:
+      tags: [secrets]
+      summary: List Swarm secrets (metadata only — no values)
+      responses:
+        "200":
+          description: Secret list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [secrets]
+                properties:
+                  secrets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SwarmSecret"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/secrets/{secret_id}:
+    get:
+      tags: [secrets]
+      summary: Get secret metadata (no values)
+      parameters:
+        - name: secret_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Secret metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SwarmSecret"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Audit ----------
+
+  /api/audit:
+    get:
+      tags: [audit]
+      summary: List audit events
+      parameters:
+        - name: actor
+          in: query
+          schema:
+            type: string
+        - name: target_type
+          in: query
+          schema:
+            type: string
+        - name: target_id
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            type: string
+            enum: [success, failure, partial]
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Audit event list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, meta]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/audit/{operation_id}:
+    get:
+      tags: [audit]
+      summary: Get audit event by operation ID
+      parameters:
+        - name: operation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Audit event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Stream ----------
+
+  /api/stream/events:
+    get:
+      tags: [stream]
+      summary: Real-time event stream (WebSocket)
+      description: >
+        **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of
+        DriftLock events in the message envelope format described in wire-protocol.md
+        (section "Controller → Browser" events). This is not an agent transport endpoint.
+
+        Event types pushed to browsers:
+
+        - `inventory.updated` — inventory collection cycle completed
+        - `container.status_changed` — a container changed state
+        - `service.status_changed` — a service changed state
+        - `agent.status_changed` — an agent went online/offline/degraded
+        - `audit.event` — a mutating action completed
+
+        No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
+        `Authorization` header or as a `?token=` query parameter (for browser WebSocket
+        clients that cannot set headers).
+      responses:
+        "101":
+          description: Switching Protocols (WebSocket upgrade)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
