@@ -1,0 +1,140 @@
+# Viewports and Responsive Design
+
+[Feature index](../README.md) / [UI](README.md) / Viewports
+
+DriftLock targets **full feature parity** across desktop, tablet, and smartphone. Every workflow — including dashboards, workload restart, logs,
+terminal, maintenance jobs, and notification acknowledgement — must be reachable on a phone. Surfaces that cannot be rendered identically on a small
+screen degrade to a sequential or single-pane equivalent; they are never disabled.
+
+## Breakpoints
+
+Desktop is the implicit default (no media query). Two override breakpoints drive all reflow:
+
+| Viewport | Trigger            | Reflow rule                                                                                                                                  |
+|----------|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| Desktop  | default (no query) | Full shell: 236px sidebar, multi-column grids, dense tables.                                                                                 |
+| Tablet   | `≤ 1024 px`        | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; side drawer shrinks to 70vw. |
+| Mobile   | `≤ 768 px`         | Sidebar becomes off-canvas drawer (hamburger in topbar); `.tbl.flip` activates; activity rows 7-col→2-col; modals become bottom sheets.      |
+
+## Layout Reflow
+
+### Sidebar
+
+```text
+desktop:
+  236px sidebar with logo, nav labels, and keyboard shortcut hint
+
+tablet (≤ 1024 px):
+  collapses from 236px to 60px icon rail
+  wordmark, nav labels, and keyboard hint hidden
+  icons centred; count badge repositions to icon top-right corner
+
+mobile (≤ 768 px):
+  off-canvas drawer (translateX(-100%) until .open)
+  hamburger button appears in topbar
+  scrim covers page when open
+  nav items are 44px tall and show labels again
+```
+
+### Workbench
+
+The desktop workbench uses a header + action bar + multi-pane body. Reflow:
+
+```text
+desktop / wide tablet:
+┌──────────────────────────────────────┐
+│ header + action bar                  │
+├──────────────┬───────────────────────┤
+│ detail body  │ logs / terminal pane  │
+└──────────────┴───────────────────────┘
+
+narrow tablet / mobile:
+┌──────────────────────────────────────┐
+│ header + action bar (sticky)         │
+├──────────────────────────────────────┤
+│ detail body                          │
+├──────────────────────────────────────┤
+│ logs / terminal pane (full sheet)    │
+└──────────────────────────────────────┘
+```
+
+Side drawers become full-height sheets below 1024 px. Bottom panels become full-screen sheets below 768 px and dismiss with a swipe-down gesture.
+
+### Tables → Cards
+
+Card grids (Workloads, Containers, Nodes) use `repeat(auto-fill, minmax(min(340px, 100%), 1fr))` — a breakpoint-free reflow. On a wide desktop this
+gives 3–4 columns; on tablet 2; on phone 1, all without any media query on the grid itself.
+
+The `.tbl.flip` pattern activates at ≤ 768 px and applies to Resources tables, Maintenance recent runs, and detail-view instance/task tables — but
+**not** to card-grid views (Workloads, Containers, Nodes), which reflow naturally. At ≤ 768 px:
+
+- `<thead>` is visually hidden (accessible SR-only text only).
+- `<tbody>` and `<tr>` become `display: block`.
+- Each `<td>` becomes a flex row that reads its `data-label` attribute as a `::before` pseudo-element label, creating a stacked key:value card per
+  row.
+- Every `<td>` must carry a `data-label` attribute for this pattern to work correctly.
+
+Below 1024 px, list pages such as Workloads, Containers, Activity, and Nodes render as cards. Cards must:
+
+- Lead with the same primary column (workload name, container name, node, event time).
+- Preserve status badge visibility above the fold.
+- Expose the same quick actions as the desktop row's `Actions` column, via a touch-friendly action drawer.
+
+## Detail and Settings Grids
+
+Named layout grids used throughout the kit:
+
+| Grid                                   | Desktop columns | At ≤ 1024 px                                                                          |
+|----------------------------------------|-----------------|---------------------------------------------------------------------------------------|
+| `.detail-grid`                         | `1fr 320px`     | Single column (`!important` override of any inline width).                            |
+| `.settings-grid`                       | `232px 1fr`     | Single column; the settings left rail becomes a horizontally wrapping row of buttons. |
+| `.nd-grid` (Node Detail summary tiles) | 4 columns       | 2 columns.                                                                            |
+
+`.detail-grid` is used by Workload Detail and Node Detail. See [UX Philosophy — Resource Detail Pattern](philosophy.md#resource-detail-pattern) for
+the canonical layout description.
+
+## Dense-Surface Notes
+
+Surfaces that cannot trivially reflow need explicit mobile design:
+
+- **Workload list:** card layout with status, image, update, primary action. Filters move into a bottom sheet.
+- **Topbar search:** collapses to icon-only at ≤ 768 px (label text hidden). User chip hides name and role text.
+- **Content padding:** 24px → 13px at ≤ 768 px. Page header stacks vertically (`flex-direction: column`). H1 shrinks to 21px.
+- **Activity rows:** drop 7-column grid for a 2-column layout (icon | stacked text) at ≤ 768 px. Jump button hidden.
+- **Maintenance job rows:** wrap at ≤ 768 px; result line and action toolbar each go full-width on their own lines.
+- **Resources tab strip:** `overflow-x: auto` with `flex-wrap: nowrap` at ≤ 768 px so all tabs scroll horizontally.
+- **Side drawers and command palette:** become full-height sheets (100vw, no border-radius on sides) at ≤ 768 px.
+- **Modals:** anchor to the bottom of the screen (bottom sheet pattern, top corners rounded) at ≤ 768 px.
+- **Multi-replica terminal selector:** desktop dropdown becomes a full-screen list on mobile; user picks the replica, then enters terminal.
+- **xterm.js terminal:** full-screen sheet on mobile; on-screen toolbar exposes `Esc`, `Tab`, `Ctrl`, arrow keys; pinch-to-zoom for font sizing.
+- **Log viewer:** full-height sheet on mobile; filter chips pin to top; `Follow tail` toggle stays visible.
+- **Audit log filters:** filter chips collapse into a bottom-sheet form on mobile.
+- **Action bar:** desktop sticky bar becomes a fixed bottom action bar on mobile, with the primary safe action exposed and the rest in a menu.
+
+## Touch Targets and Gestures
+
+- Minimum touch target: **44 × 44 px** on mobile.
+- Hover-only affordances must have a touch equivalent — typically a tap to reveal, or a swipe.
+- Suggested gestures:
+    - Swipe-left on a list row reveals quick actions.
+    - Swipe-down from the top of a full-sheet panel dismisses it.
+    - Long-press on a status badge opens its explanation tooltip (mobile substitute for hover).
+
+## Dangerous-Action Preflight
+
+The preflight panel defined in [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) renders as a full-screen sheet on
+mobile so the `Used by / Protected labels / Last seen used / What will happen / Whether action is blocked` content is never truncated. The
+confirmation button stays pinned at the bottom of the sheet.
+
+## Degradation Rule
+
+When a surface cannot be reproduced identically on a phone (e.g. side-by-side terminal + log panes), it degrades to the same content rendered
+sequentially or as separate full-screen sheets — never to a "desktop only" notice. Every action that exists on desktop must be reachable on mobile,
+even if it takes one extra tap.
+
+## Related
+
+- [Navigation and layout](navigation.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md) (desktop/tablet keyboards; mobile uses gestures defined here)
+- [Panels and overlays](panels-and-overlays.md)
+- [Accessibility](accessibility.md)

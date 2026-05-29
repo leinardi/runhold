@@ -1,0 +1,112 @@
+# Navigation and Layout
+
+[Feature index](../README.md) / [UI](README.md) / Navigation and Layout
+
+## Main Navigation
+
+Keep the primary navigation small:
+
+```text
+Dashboard
+Workloads
+Containers
+Resources
+Nodes
+Maintenance
+Activity
+Settings
+```
+
+The most important page should be **Workloads**, not Containers, because users normally think in terms of applications like `traefik`, `prometheus`,
+`qbittorrent`, `jellyfin`, and `grafana`, not individual task container IDs.
+
+### Attention-count badges
+
+Sidebar items may carry a small numeric badge that surfaces the number of items on that page that currently need operator attention. The badge is
+exception-first, not inventory: it counts problems and opportunities, never totals.
+
+Eligible items and what each badge counts:
+
+| Sidebar item                              | Counts                                                                                                                                                                                                                                      |
+|-------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Dashboard                                 | Total rows in the dashboard's **Problems** section (services with failed tasks, services that rolled back, unhealthy containers, agents offline, image-refresh failures, registry-auth failures, prune failures, nodes with disk pressure). |
+| Workloads                                 | Workloads whose status would land them in the **Needs attention** filter on the Workloads list.                                                                                                                                             |
+| Maintenance                               | Scheduled jobs whose last run failed or was skipped due to an error condition.                                                                                                                                                              |
+| Activity                                  | Never. Activity is a log, not an exception surface.                                                                                                                                                                                         |
+| Containers / Resources / Nodes / Settings | Never. These are inventories or configuration surfaces.                                                                                                                                                                                     |
+
+Rules:
+
+- The badge is hidden when the count is zero. Do not render a `0` badge.
+- The badge uses the `status.warning` token by default. Promote to `status.error` if any counted item is itself at error severity (for example, a
+  failed task on the Dashboard).
+- The badge is purely informational; clicking the sidebar item navigates to the page as normal, where the operator sees the underlying rows.
+- The number reflects live state, refreshed on the same cadence as the page it represents. It must agree with the count rendered inside that page when
+  the user lands there.
+- The accessible name of the sidebar link includes the count (for example, `Dashboard, 4 items need attention`) so screen readers do not read the
+  badge as a bare number.
+
+## Global Layout
+
+The shell is a two-column CSS grid: a **236px fixed sidebar** on the left and the main content column on the right.
+
+Sidebar contents (top to bottom):
+
+- Logo and wordmark.
+- Vertical nav list (8 items: Dashboard through Settings).
+- Keyboard shortcut hint pinned at the bottom.
+
+The topbar spans the full content column. Page content scrolls inside `.content` with **24px padding** on all sides.
+
+```text
+┌──────────────────────────────────────────────────────────────────┐
+│ 236px sidebar   │ Top bar: health | search/palette | user        │
+├─────────────────┼──────────────────────────────────────────────── │
+│  [logo]         │ Agent-offline banner (when applicable)         │
+│                 ├────────────────────────────────────────────────┤
+│  Dashboard      │ Main content (.content — 24px padding)         │
+│  Workloads      │                                                │
+│  Containers     │ Resource list / detail / workbench             │
+│  Resources      │                                                │
+│  Nodes          │                                                │
+│  Maintenance    │                                                │
+│  Activity       │                                                │
+│  Settings       │                                                │
+│                 │                                                │
+│  [kb hint]      │                                                │
+└─────────────────┴────────────────────────────────────────────────┘
+```
+
+Inside pages, avoid excessive tabs. Prefer cards, sections, drawers, and split panes.
+
+## Viewports
+
+The layout described above is the desktop default. On smaller screens the sidebar collapses to an icon rail (≤ 1024 px) or hides behind a hamburger
+button (≤ 768 px), and panels and tables reflow accordingly. See [Viewports and responsive design](viewports.md) for the full breakpoint table and
+the degradation rules.
+
+## Top Bar
+
+The topbar holds exactly three elements:
+
+- **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable).
+- **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
+  [Command palette and search](command-search.md).
+- **User chip** — current user name, role, and session controls.
+
+### Agent-offline banner
+
+Agent connectivity state is **not** surfaced inside the topbar. When one or more agents are offline, a full-width informational banner renders
+**below** the topbar — spanning the content column — until all agents are back online. See
+[Notifications and toasts](notifications-and-toasts.md#banners) for the banner spec.
+
+> A cluster selector slot is reserved for future multi-cluster support; see
+> [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled). It is not part of the current shell.
+
+## Related
+
+- [Command palette and search](command-search.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
+- [Viewports and responsive design](viewports.md)
+- [Dashboard](dashboard.md)
+- [Workloads](workloads.md)
