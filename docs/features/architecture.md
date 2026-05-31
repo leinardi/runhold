@@ -1,0 +1,132 @@
+# Architecture
+
+[Feature index](README.md) / Architecture
+
+## 4. Architecture
+
+### 4.1 Main Components
+
+DriftLock should be split into a controller and node agents.
+
+```text
+Browser
+  ↓
+Controller / API / UI
+  ↓
+Node agents
+  ↓
+Local Docker Engine socket
+```
+
+### 4.2 Controller
+
+The controller is responsible for:
+
+- Web UI.
+- Public API.
+- Authentication and authorization integration.
+- Cluster inventory aggregation.
+- Scheduler / maintenance engine.
+- Registry digest checks.
+- Release detection.
+- Notification dispatch.
+- Audit log.
+- Operation history.
+- Event timeline aggregation.
+- Prometheus metrics.
+- Coordination of node agents.
+
+### 4.3 Agent
+
+An agent runs on each Docker node and talks to the local Docker Engine.
+
+The agent is responsible for:
+
+- Local container inspection.
+- Local image inspection.
+- Local logs.
+- Local exec / terminal sessions.
+- Local prune operations.
+- Local Docker events.
+- Local network/volume/container actions.
+
+For Swarm, the agent should be deployable as a global service.
+
+For standalone Docker/Compose, the agent should be runnable as a normal container or systemd service.
+
+### 4.4 Why Agents Are Required
+
+A Swarm manager can inspect cluster-level Swarm state, but container terminals, local logs, image inspection, volume details, and node-local pruning
+must happen against the Docker Engine that actually owns the container or resource.
+
+Therefore, full multi-node support requires agents.
+
+### 4.5 Controller-to-Agent Connectivity Modes
+
+To make DriftLock useful beyond one specific homelab topology, support at least two models.
+
+#### 4.5.1 Direct Mode
+
+The controller connects directly to agents over a private network.
+
+Good for:
+
+- Single VLAN clusters.
+- Homelabs.
+- Flat internal server networks.
+- Private Docker networks.
+
+#### 4.5.2 Reverse Connection Mode
+
+Agents dial out to the controller and keep a persistent connection.
+
+Good for:
+
+- Firewall-restricted environments.
+- Remote nodes.
+- Environments where inbound connections to agents are undesirable.
+
+This could be implemented with mTLS over gRPC, WebSocket, or another persistent secure channel.
+
+### 4.6 Database
+
+Initial recommendation:
+
+- SQLite for simple deployments.
+- Optional Postgres later for multi-user or larger environments.
+
+Data to persist:
+
+- Operation history.
+- Audit log.
+- Last digest check results.
+- Last release check results.
+- Notification history.
+- Scheduled job history.
+- Durable maintenance run reports.
+- Resource event timelines.
+- Agent registration metadata.
+- Optional cached inventory snapshots.
+
+### 4.7 Deployment Model
+
+DriftLock should be easy to deploy declaratively.
+
+Recommended supported deployment patterns:
+
+- Docker Compose.
+- Docker Swarm stack.
+- Single controller plus global Swarm agent service.
+- Controller plus manually installed agents.
+
+Configuration should be possible through:
+
+- Mounted YAML/TOML configuration file.
+- Environment variables for bootstrap settings.
+- Docker secrets for sensitive values.
+
+## Related
+
+- [Security model](security.md)
+- [Controller and agent deployment example](deployment-example.md)
+- [Technical stack](technical-stack/)

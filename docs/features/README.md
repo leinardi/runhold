@@ -1,0 +1,42 @@
+# DriftLock Feature Specification
+
+DriftLock is an IaC-safe Docker Swarm and Docker Compose runtime console for environments where deployments are managed outside the UI.
+
+This feature specification is split by topic so each area can evolve independently while still linking back to the same product constraints.
+
+## Start Here
+
+- [Product identity](product.md)
+- [Guiding principles](principles.md)
+- [Supported environments](environments.md)
+- [Architecture](architecture.md)
+- [Security model](security.md)
+- [Roadmap](roadmap.md)
+
+## Feature Areas
+
+- [Core object model](object-model.md)
+- [Observability](observability/)
+- [Runtime actions](runtime-actions.md)
+- [Image digest intelligence](images.md)
+- [Scheduled maintenance](maintenance.md)
+- [Notifications](notifications.md)
+- [UI structure](ui/)
+- [Configuration](configuration.md)
+- [Labels](labels.md)
+- [Edge cases and heads-up list](edge-cases.md)
+
+## Implementation Planning
+
+- [MVP recommendation](roadmap.md)
+- [Suggested technical stack](technical-stack/)
+- [Example Swarm deployment shape](deployment-example.md)
+- [Open questions](open-questions.md)
+- [Summary](summary.md)
+
+## Core Invariant
+
+DriftLock may change runtime state, but it must not change the declared deployment intent.
+
+That means DriftLock can help operators observe, intervene, and maintain runtime state, but it must not become a deployment platform or a second
+source of truth for service definitions.

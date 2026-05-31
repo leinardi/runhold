@@ -7,7 +7,7 @@ state, supports safe interventions (restart, remove, terminal, logs), refreshes 
 without changing declared image references, and runs scheduled maintenance (digest refresh,
 node prune). It deliberately does not author or modify service/stack definitions.
 
-See [`docs/driftlock_features.md`](docs/driftlock_features.md) for the full product
+See [`docs/features/`](docs/features/) for the full product
 specification and architecture.
 
 ## Components
@@ -45,9 +45,9 @@ The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on
 - Controller ↔ Agent communication: authenticated (mTLS or agent tokens).
 - Connectivity models: direct (controller → agent) or reverse (agent dials out to controller).
 - Database: SQLite initially, optional Postgres later.
-- Frontend: React + TypeScript (TanStack Router/Query/Table, xterm.js).
+- Frontend: Vue 3 + TypeScript (Vite, Vue Router, TanStack Query/Table, xterm.js).
 
-See `docs/driftlock_features.md` §4 for the full architecture section.
+See `docs/features/architecture.md` for the full architecture section.
 
 ## IaC safety constraint
 
