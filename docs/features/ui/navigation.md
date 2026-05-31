@@ -53,7 +53,7 @@ degradation rules.
 
 The top bar should contain:
 
-- Cluster selector, if multi-cluster support is added.
+- Cluster selector (if multi-cluster support is added — see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled)).
 - Global search.
 - Command palette entry.
 - User/session controls.

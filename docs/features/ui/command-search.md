@@ -4,7 +4,7 @@
 
 ## Command Palette
 
-Add a command palette early.
+The command palette ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).
 
 Example:
 

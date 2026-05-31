@@ -58,7 +58,7 @@ The node detail view follows the Resource Detail Pattern from [philosophy.md](ph
 - **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
 - **View agent logs** — opens the agent log stream in a contextual panel (see
   [Panels and overlays](panels-and-overlays.md#progressive-panel-states)).
-- **Cordon / drain** — out of scope for v1. Document here so v2 can pick it up without rearranging the page.
+- **Cordon / drain** — unscheduled. See [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
 
 ## Agent Status
 

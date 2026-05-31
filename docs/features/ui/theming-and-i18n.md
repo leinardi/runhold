@@ -7,7 +7,7 @@ have implementation implications even when they are not user-facing features yet
 
 ## Dark Mode
 
-Dark mode is **in scope for v1**.
+Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).
 
 - Theme is user-selectable: `System` (default — follows `prefers-color-scheme`), `Light`, `Dark`.
 - The selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
@@ -56,9 +56,9 @@ Independent of theme, the frontend honours `prefers-reduced-motion`. See [Access
 
 ## Internationalisation
 
-i18n is **out of scope for v1**. The product ships in English only.
+The product ships in English only. i18n localisation is unscheduled; see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
 
-However, frontend code must still wrap every user-visible string in the project's i18n helper from day one. This means a future i18n rollout is a
+Frontend code must still wrap every user-visible string in the project's i18n helper from day one (v0.1). This means a future i18n rollout is a
 string-table swap, not a codebase-wide refactor.
 
 ### Wrapping convention
