@@ -1,0 +1,179 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package agents implements HTTP handlers for agent enrollment and listing.
+package agents
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/leinardi/driftlock/internal/auth/agenttoken"
+	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/logger"
+)
+
+const contentTypeJSON = "application/json"
+
+// Handler provides HTTP handlers for the /api/agents routes.
+type Handler struct {
+	queries        *db.Queries
+	bootstrapToken string
+}
+
+// New returns a Handler.
+func New(queries *db.Queries, bootstrapToken string) *Handler {
+	return &Handler{queries: queries, bootstrapToken: bootstrapToken}
+}
+
+// enrollRequest is the body expected by POST /api/agents/enroll.
+type enrollRequest struct {
+	BootstrapToken string `json:"bootstrapToken"`
+	Hostname       string `json:"hostname"`
+	OS             string `json:"os"`
+	Arch           string `json:"arch"`
+	EngineVersion  string `json:"engineVersion"`
+	SwarmRole      string `json:"swarmRole"`
+}
+
+// enrollResponse is returned by a successful enrollment.
+type enrollResponse struct {
+	AgentID string `json:"agentId"`
+	Token   string `json:"token"`
+}
+
+// agentJSON is the JSON representation returned by GET /api/agents.
+type agentJSON struct {
+	AgentID       string  `json:"agentId"`
+	Hostname      string  `json:"hostname"`
+	OS            string  `json:"os"`
+	Arch          string  `json:"arch"`
+	EngineVersion string  `json:"engineVersion"`
+	SwarmRole     string  `json:"swarmRole"`
+	Status        string  `json:"status"`
+	EnrolledAt    string  `json:"enrolledAt"`
+	LastSeenAt    *string `json:"lastSeenAt"`
+}
+
+// Enroll handles POST /api/agents/enroll.
+func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
+	var body enrollRequest
+
+	err := json.NewDecoder(req.Body).Decode(&body)
+	if err != nil {
+		http.Error(resp, "invalid request body", http.StatusBadRequest)
+
+		return
+	}
+
+	if hdl.bootstrapToken == "" || body.BootstrapToken != hdl.bootstrapToken {
+		http.Error(resp, "unauthorized", http.StatusUnauthorized)
+
+		return
+	}
+
+	rawToken, hash, tokenErr := agenttoken.Generate()
+	if tokenErr != nil {
+		logger.L().Error("generate agent token", slog.String("err", tokenErr.Error()))
+		http.Error(resp, "internal error", http.StatusInternalServerError)
+
+		return
+	}
+
+	agentID := uuid.New().String()
+	now := time.Now().UTC()
+
+	params := &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     hash,
+		Hostname:      body.Hostname,
+		OS:            body.OS,
+		Arch:          body.Arch,
+		EngineVersion: body.EngineVersion,
+		SwarmRole:     body.SwarmRole,
+		EnrolledAt:    now,
+	}
+
+	err = hdl.queries.InsertAgent(req.Context(), params)
+	if err != nil {
+		logger.L().Error("insert agent", slog.String("err", err.Error()))
+		http.Error(resp, "internal error", http.StatusInternalServerError)
+
+		return
+	}
+
+	logger.L().Info("agent enrolled",
+		slog.String("agent_id", agentID),
+		slog.String("hostname", body.Hostname),
+	)
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	resp.WriteHeader(http.StatusCreated)
+
+	encErr := json.NewEncoder(resp).
+		Encode(enrollResponse{AgentID: agentID, Token: rawToken})
+	if encErr != nil {
+		logger.L().Error("encode enroll response", slog.String("err", encErr.Error()))
+	}
+}
+
+// List handles GET /api/agents.
+func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
+	agentRows, err := hdl.queries.ListAgents(req.Context())
+	if err != nil {
+		logger.L().Error("list agents", slog.String("err", err.Error()))
+		http.Error(resp, "internal error", http.StatusInternalServerError)
+
+		return
+	}
+
+	result := make([]agentJSON, 0, len(agentRows))
+
+	for idx := range agentRows {
+		row := &agentRows[idx]
+		rec := agentJSON{
+			AgentID:       row.AgentID,
+			Hostname:      row.Hostname,
+			OS:            row.OS,
+			Arch:          row.Arch,
+			EngineVersion: row.EngineVersion,
+			SwarmRole:     row.SwarmRole,
+			Status:        row.Status,
+			EnrolledAt:    row.EnrolledAt.Format(time.RFC3339),
+		}
+
+		if row.LastSeenAt.Valid {
+			lastSeen := row.LastSeenAt.Time.Format(time.RFC3339)
+			rec.LastSeenAt = &lastSeen
+		}
+
+		result = append(result, rec)
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(result)
+	if encErr != nil {
+		logger.L().Error("encode agents list", slog.String("err", encErr.Error()))
+	}
+}

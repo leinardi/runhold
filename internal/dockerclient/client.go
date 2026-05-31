@@ -1,0 +1,96 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package dockerclient wraps the Docker SDK for use by the agent.
+package dockerclient
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/docker/docker/client"
+)
+
+// EngineInfo holds key facts about a Docker engine collected via docker info.
+type EngineInfo struct {
+	Hostname      string
+	OS            string
+	Arch          string
+	EngineVersion string
+	SwarmRole     string
+}
+
+// Client wraps the Docker SDK client with a simpler interface.
+type Client struct {
+	docker *client.Client
+}
+
+// New creates a Client from environment variables (DOCKER_HOST, DOCKER_TLS_VERIFY, etc.).
+func New() (*Client, error) {
+	docker, err := client.NewClientWithOpts(
+		client.FromEnv,
+		client.WithAPIVersionNegotiation(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create docker client: %w", err)
+	}
+
+	return &Client{docker: docker}, nil
+}
+
+// Close releases the underlying connection.
+func (cli *Client) Close() error {
+	err := cli.docker.Close()
+	if err != nil {
+		return fmt.Errorf("close docker client: %w", err)
+	}
+
+	return nil
+}
+
+// Info returns key engine facts by calling docker info.
+func (cli *Client) Info(ctx context.Context) (*EngineInfo, error) {
+	info, err := cli.docker.Info(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("docker info: %w", err)
+	}
+
+	return &EngineInfo{
+		Hostname:      info.Name,
+		OS:            info.OperatingSystem,
+		Arch:          info.Architecture,
+		EngineVersion: info.ServerVersion,
+		SwarmRole: resolveSwarmRole(
+			string(info.Swarm.LocalNodeState),
+			info.Swarm.ControlAvailable,
+		),
+	}, nil
+}
+
+func resolveSwarmRole(localNodeState string, controlAvailable bool) string {
+	if localNodeState != "active" {
+		return "none"
+	}
+
+	if controlAvailable {
+		return "manager"
+	}
+
+	return "worker"
+}
