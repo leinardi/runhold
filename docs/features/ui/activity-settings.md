@@ -25,7 +25,7 @@ Example rows:
 04:00  scheduler  prune          pollux         reclaimed 1.4 GB
 ```
 
-This page matters because Driftlock has privileged access to Docker.
+This page matters because DriftLock has privileged access to Docker.
 
 ## Settings
 

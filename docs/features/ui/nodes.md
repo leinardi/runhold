@@ -33,7 +33,7 @@ Actions:
 - View containers on this node.
 - View agent logs.
 
-Avoid making node pages too much like generic server monitoring. Driftlock is not Grafana. It should show node information relevant to Docker
+Avoid making node pages too much like generic server monitoring. DriftLock is not Grafana. It should show node information relevant to Docker
 operations.
 
 ## Related

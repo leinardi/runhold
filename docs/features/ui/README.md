@@ -2,7 +2,7 @@
 
 [Feature index](../README.md) / UI
 
-Driftlock should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
+DriftLock should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
 
 Core principle:
 
