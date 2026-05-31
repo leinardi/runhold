@@ -2,7 +2,7 @@
 
 ## Threat model
 
-Driftlock consists of two components with distinct privilege levels:
+DriftLock consists of two components with distinct privilege levels:
 
 **Agent** — runs on each Docker node and connects to the host Docker socket (`/var/run/docker.sock`).
 Any process with access to the Docker socket should be treated as highly privileged.

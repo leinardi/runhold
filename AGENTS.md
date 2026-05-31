@@ -2,7 +2,7 @@
 
 ## What this is
 
-**Driftlock** is an IaC-safe Docker Swarm and Compose runtime console. It observes runtime
+**DriftLock** is an IaC-safe Docker Swarm and Compose runtime console. It observes runtime
 state, supports safe interventions (restart, remove, terminal, logs), refreshes image digests
 without changing declared image references, and runs scheduled maintenance (digest refresh,
 node prune). It deliberately does not author or modify service/stack definitions.
@@ -51,7 +51,7 @@ See `docs/features/architecture.md` for the full architecture section.
 
 ## IaC safety constraint
 
-Driftlock may change runtime state but must not change declared deployment intent.
+DriftLock may change runtime state but must not change declared deployment intent.
 This is the core invariant. It must not edit service specs, Compose files, image tags,
 environment variables, mounts, labels, networks, secrets, or configs.
 

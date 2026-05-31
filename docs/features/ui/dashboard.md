@@ -26,6 +26,9 @@ Show rows for actionable problems:
 
 Every row should be clickable and take the user directly to the relevant workload, container, node, or job.
 
+When the Problems section has no rows, the empty-state copy is defined in
+[Error, empty, and loading states](error-empty-loading-states.md#empty).
+
 ## Available Maintenance
 
 Show useful maintenance opportunities:
@@ -49,3 +52,5 @@ Show a compact stream of recent operations:
 - [Activity and settings](activity-settings.md)
 - [Maintenance](maintenance.md)
 - [Image intelligence](../images.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
+- [Notifications and toasts](notifications-and-toasts.md)

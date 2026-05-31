@@ -27,6 +27,9 @@ Example rows:
 
 This page matters because DriftLock has privileged access to Docker.
 
+Every in-app result toast persists into this log — see
+[Notifications and toasts](notifications-and-toasts.md#toast-results) for the toast → activity-row linkage.
+
 ## Settings
 
 Settings should be boring and not used daily:
@@ -40,7 +43,11 @@ Notifications
 Maintenance config source
 Terminal policy
 Audit sinks
+Appearance
 ```
+
+The `Appearance` section is where the theme selector lives — see
+[Theming and i18n](theming-and-i18n.md#dark-mode).
 
 Most users should not live here.
 
@@ -49,3 +56,6 @@ Most users should not live here.
 - [Security model](../security.md)
 - [Configuration](../configuration.md)
 - [Notifications](../notifications.md)
+- [Notifications and toasts](notifications-and-toasts.md)
+- [Theming and i18n](theming-and-i18n.md)
+- [Accessibility](accessibility.md)

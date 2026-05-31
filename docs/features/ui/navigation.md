@@ -43,6 +43,12 @@ Recommended layout:
 
 Inside pages, avoid excessive tabs. Prefer cards, sections, drawers, and split panes.
 
+## Viewports
+
+The layout described above is the desktop default. On smaller screens the sidebar collapses to icons (tablet) or hides behind a hamburger button
+(mobile), and panels and tables reflow accordingly. See [Viewports and responsive design](viewports.md) for the full breakpoint table and the
+degradation rules.
+
 ## Top Bar
 
 The top bar should contain:
@@ -56,5 +62,7 @@ The top bar should contain:
 ## Related
 
 - [Command palette and search](command-search.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
+- [Viewports and responsive design](viewports.md)
 - [Dashboard](dashboard.md)
 - [Workloads](workloads.md)

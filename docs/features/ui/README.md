@@ -14,8 +14,14 @@ Core principle:
 
 ## Sections
 
+Foundations:
+
 - [UX philosophy](philosophy.md)
 - [Navigation and layout](navigation.md)
+- [Viewports and responsive design](viewports.md)
+
+Surfaces:
+
 - [Dashboard](dashboard.md)
 - [Workloads](workloads.md)
 - [Containers](containers.md)
@@ -23,10 +29,20 @@ Core principle:
 - [Resources](resources.md)
 - [Maintenance](maintenance.md)
 - [Activity and settings](activity-settings.md)
-- [Contextual panels](contextual-panels.md)
-- [Action patterns](actions.md)
+
+Interaction patterns:
+
+- [Panels and overlays](panels-and-overlays.md)
+- [Actions and edge cases](actions-and-edge-cases.md)
 - [Command palette and search](command-search.md)
-- [Tricky UI cases](tricky-cases.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
+
+System UI:
+
+- [Notifications and toasts](notifications-and-toasts.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
+- [Accessibility](accessibility.md)
+- [Theming and i18n](theming-and-i18n.md)
 
 ## Screen Hierarchy
 
@@ -77,6 +93,7 @@ Settings
   - registries
   - notifications
   - policies
+  - appearance (theme)
 ```
 
 ## Related

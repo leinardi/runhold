@@ -98,6 +98,11 @@ Clicking a workload should open a detail view structured like this:
 
 The top area must always include status, image, update state, and actions. Do not hide common actions in a menu unless they are dangerous or rare.
 
+Action-bar conventions and dangerous-action preflight requirements are defined in
+[Actions and edge cases](actions-and-edge-cases.md). Row keyboard shortcuts are listed in
+[Keyboard shortcuts](keyboard-shortcuts.md#row-and-detail-actions). The workload list reflows to cards below 1024 px — see
+[Viewports](viewports.md#tables--cards).
+
 ## Image and Update Panel
 
 Each workload should have a visible image panel.
@@ -144,3 +149,7 @@ The explanation for why an image can or cannot update should be first-class.
 - [Image intelligence](../images.md)
 - [Runtime actions](../runtime-actions.md)
 - [Swarm service observability](../observability/services.md)
+- [Actions and edge cases](actions-and-edge-cases.md)
+- [Panels and overlays](panels-and-overlays.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
+- [Viewports](viewports.md)

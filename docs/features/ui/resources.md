@@ -52,7 +52,9 @@ Actions:
 - Show consumers.
 - Remove if unused.
 
-Volume removal should be heavily guarded.
+Volume removal should be heavily guarded. See
+[Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) for the canonical preflight requirements that apply to volume,
+network, config, and secret removal.
 
 ## Configs and Secrets
 
@@ -84,3 +86,5 @@ The Images resource view should support cross-resource investigations by image r
 - [Image intelligence](../images.md)
 - [Runtime resource removal actions](../runtime-actions.md)
 - [Volume safety](../edge-cases.md#1510-volume-safety)
+- [Actions and edge cases](actions-and-edge-cases.md)
+- [Viewports](viewports.md)

@@ -59,8 +59,14 @@ Configured by file: /config/driftlock.yaml
 UI editing disabled
 ```
 
+Run reports use the loading, empty, and error patterns defined in
+[Error, empty, and loading states](error-empty-loading-states.md). Result toasts for `Run now` and `Dry run` follow
+[Notifications and toasts](notifications-and-toasts.md#toast-results).
+
 ## Related
 
 - [Scheduled maintenance](../maintenance.md)
 - [Notifications](../notifications.md)
 - [Activity and settings](activity-settings.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
+- [Notifications and toasts](notifications-and-toasts.md)

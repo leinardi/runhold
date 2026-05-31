@@ -21,7 +21,8 @@ Ctrl+K
 
 For an operations tool, this can be faster than clicking through pages.
 
-The command palette must respect permissions and show warnings before dangerous actions.
+The command palette must respect permissions and show warnings before dangerous actions. See
+[Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the chord-style global navigation and row-action keys.
 
 ## Global Search
 
@@ -57,4 +58,5 @@ This should make DriftLock feel more powerful than a basic Docker UI.
 ## Related
 
 - [Navigation and layout](navigation.md)
+- [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Activity and settings](activity-settings.md)

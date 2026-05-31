@@ -13,7 +13,7 @@ These should be decided during implementation planning:
 6. Should release detection use registry tag listing only, or allow custom release feeds?
 7. Should failed service updates trigger notifications by default?
 8. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
-   state; no Driftlock-triggered rollback). Re-evaluate after v0.5 forensics lands.
+   state; no DriftLock-triggered rollback). Re-evaluate after v0.5 forensics lands.
 9. Should OIDC be available before or after the local admin bootstrap flow is considered stable? Current answer: **after** — roadmap places OIDC at
    v0.8 once local admin + reverse-proxy auth is stable.
 
