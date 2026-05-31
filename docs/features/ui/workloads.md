@@ -6,13 +6,17 @@ The Workloads page should be the most-used screen.
 
 A workload represents a user-recognizable runtime unit:
 
-| Type                 | Example                    |
-|----------------------|----------------------------|
-| Swarm service        | `proxy_traefik`            |
-| Compose service      | `prometheus/node-exporter` |
-| Standalone container | `open-speed-test`          |
+| Workload type        | Example                    | Underlying observability object(s)                                                                                              |
+|----------------------|----------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| Swarm service        | `proxy_traefik`            | [`Service`](../observability/services.md) + [`Task`](../observability/tasks.md) + [`Container`](../observability/containers.md) |
+| Compose service      | `prometheus/node-exporter` | [`Container`](../observability/containers.md) (grouped by Compose label)                                                        |
+| Standalone container | `open-speed-test`          | [`Container`](../observability/containers.md)                                                                                   |
 
-This avoids forcing users to care too early whether something is Swarm, Compose, or standalone Docker.
+"Workload" is a **UI-layer abstraction**: it groups the underlying Service/Task/Container observability objects into a single user-recognisable unit
+so operators don't have to care upfront whether something is Swarm, Compose, or standalone Docker. The `observability/` pages document the raw Docker
+objects; this page documents the unified surface.
+
+**Data fields:** see the linked observability pages above for each underlying object's field schema.
 
 ## Workload List
 

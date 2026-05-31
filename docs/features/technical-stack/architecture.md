@@ -1,17 +1,20 @@
-# High-Level Architecture
+# Implementation Architecture
 
-[Feature index](../README.md) / [Technical Stack](README.md) / High-Level Architecture
+[Feature index](../README.md) / [Technical Stack](README.md) / Implementation Architecture
 
-## Components
+This page covers **how** DriftLock is built. For controller / agent **responsibilities** and **connectivity modes** (direct vs reverse), see the
+canonical [Product architecture](../architecture.md).
+
+## Transport Diagram
 
 ```text
 Browser UI
   |
-  | HTTPS
+  | HTTPS (reverse-proxy terminates TLS)
   v
 DriftLock Controller
   |
-  | mTLS / authenticated internal agent protocol
+  | mTLS or authenticated token over HTTP
   v
 DriftLock Agent on each Docker node
   |
@@ -19,52 +22,27 @@ DriftLock Agent on each Docker node
 Local Docker Engine socket
 ```
 
-## Controller Responsibilities
-
-The controller owns:
-
-- Web UI serving.
-- Public API.
-- Authentication and authorization.
-- Audit log.
-- Scheduled maintenance jobs.
-- Cluster-wide inventory.
-- Swarm service operations.
-- Image digest intelligence.
-- Registry credential handling.
-- Notification routing.
-- Prometheus metrics endpoint.
-- Persistence.
-
-## Agent Responsibilities
-
-The agent owns node-local operations:
-
-- Local container inspection.
-- Container logs.
-- Container exec / terminal.
-- Local image inspection.
-- Node-local Docker events.
-- Node-local prune execution.
-- Local Docker disk usage reporting.
-- Node heartbeat.
-
-The agent should expose a narrow API. It should not provide a generic remote shell to the host.
+Streaming surfaces (logs, terminal, events) use WebSocket over the same authenticated channel.
 
 ## Deployment Modes
 
-DriftLock should support:
+These are the supported *deployment topologies* — orthogonal to the *connectivity modes* documented in [`architecture.md`](../architecture.md):
 
-1. **Single-node Docker mode**
-   Controller and agent may run together. This is useful for standalone Docker or small Compose installations.
-2. **Docker Compose mode**
-   Controller plus one local agent. Compose metadata is read from Docker labels. DriftLock does not deploy Compose projects.
-3. **Docker Swarm mode**
-   Controller runs as one replicated service, preferably constrained to manager nodes. Agent runs as a global service on all nodes. Swarm service
-   operations go through a manager-capable controller/agent path.
+1. **Single-node Docker mode** — Controller and agent run together. Useful for standalone Docker or small Compose installations.
+2. **Docker Compose mode** — Controller plus one local agent. Compose metadata is read from Docker labels. DriftLock does not deploy Compose projects.
+3. **Docker Swarm mode** — Controller runs as one replicated service, preferably constrained to manager nodes. Agent runs as a global service on all
+   nodes. Swarm service operations go through a manager-capable controller/agent path.
+
+## Agent API Surface
+
+The agent exposes a narrow, purpose-built API. It must not provide a generic remote shell to the host.
+
+Allowed: container inspection, logs, exec/terminal sessions, prune execution, Docker events, disk usage reporting, node heartbeat.
+
+Forbidden: arbitrary command execution, host filesystem access outside Docker socket, mutating host configuration.
 
 ## Related
 
-- [Product architecture](../architecture.md)
+- [Product architecture (canonical)](../architecture.md)
 - [Security model](../security.md)
 - [Deployment example](../deployment-example.md)

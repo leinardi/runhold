@@ -10,13 +10,15 @@ DriftLock should be split into a controller and node agents.
 
 ```text
 Browser
-  ↓
+  ↓  HTTPS (reverse proxy terminates TLS)
 Controller / API / UI
-  ↓
+  ↓  mTLS or authenticated token
 Node agents
   ↓
 Local Docker Engine socket
 ```
+
+For transports, deployment topologies, and the agent API surface, see [Implementation architecture](technical-stack/architecture.md).
 
 ### 4.2 Controller
 
@@ -86,7 +88,8 @@ Good for:
 - Remote nodes.
 - Environments where inbound connections to agents are undesirable.
 
-This could be implemented with mTLS over gRPC, WebSocket, or another persistent secure channel.
+Implemented as a persistent authenticated channel (REST/ConnectRPC over HTTPS with mTLS or token auth; WebSocket for streaming surfaces).
+See [Implementation architecture](technical-stack/architecture.md) for transport details.
 
 ### 4.6 Database
 
@@ -128,5 +131,6 @@ Configuration should be possible through:
 ## Related
 
 - [Security model](security.md)
+- [Implementation architecture](technical-stack/architecture.md)
 - [Controller and agent deployment example](deployment-example.md)
-- [Technical stack](technical-stack/)
+- [Technical stack](technical-stack/README.md)

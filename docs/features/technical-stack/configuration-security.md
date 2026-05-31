@@ -2,6 +2,9 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Configuration and Security
 
+This page covers **config mechanics**: where settings live, what YAML keys exist, and how secrets are wired in. For the security model itself (Docker
+socket risk, authentication options, authorization roles, audit), see [Security model](../security.md).
+
 ## Configuration Philosophy
 
 DriftLock should be IaC-friendly.
@@ -30,34 +33,17 @@ Avoid initially:
 - Editing Compose files.
 - Editing labels/env/mounts/networks.
 
-## Docker Socket Risk
+## Authentication Config Mechanics
 
-Any component with access to the Docker socket is highly privileged.
+The supported auth options are documented in [Security model — Authentication](../security.md#52-authentication). This section shows the YAML shapes.
 
-Rules:
-
-- Agents should be treated as privileged components.
-- Agent API must be authenticated.
-- Agent API should not be exposed publicly.
-- Controller-agent traffic should use mTLS or another strong authentication mechanism.
-- The UI should never talk directly to agents.
-- All mutating actions should be audited.
-
-## Authentication
-
-Supported options:
-
-- Reverse proxy auth (user identity via trusted header).
-- Local admin user (bootstrap / simple mode).
-- OIDC (preferred for multi-user deployments — v0.8+).
-- API tokens for automation (carry a role at issuance).
-
-For OSS friendliness, plan for:
+OIDC:
 
 ```yaml
 auth:
   mode: oidc
   oidc:
+    enabled: true
     issuer: https://auth.example.com
     client_id: driftlock
     client_secret_file: /run/secrets/driftlock_oidc_client_secret
@@ -66,23 +52,30 @@ auth:
     viewer_groups: ["driftlock-viewers"]
 ```
 
-## Authorization
-
-See [Security model](../security.md) for the canonical role definitions. DriftLock uses **2 roles: `viewer` and `admin`**.
-
-Config mechanics for role assignment:
+Local admin bootstrap:
 
 ```yaml
 auth:
   local_admin:
     enabled: true
     password_file: /run/secrets/driftlock_admin_password
+```
 
+API tokens for automation (role assigned at issuance):
+
+```yaml
+auth:
   api_tokens:
     - name: ci-token
       role: admin
       token_file: /run/secrets/driftlock_ci_token
 ```
+
+Reverse proxy is configured via the `auth.mode: reverse_proxy` block and trusted header settings shown in [`configuration.md`](../configuration.md).
+
+## Authorization
+
+See [Security model — Authorization](../security.md#53-authorization) for the canonical 2-role definitions (`viewer`, `admin`).
 
 Terminal access requires `admin`. Read-only surfaces (dashboard, logs, audit, metrics) require `viewer`.
 
@@ -97,6 +90,6 @@ Rules:
 
 ## Related
 
-- [Configuration](../configuration.md)
 - [Security model](../security.md)
+- [Configuration](../configuration.md)
 - [Labels](../labels.md)
