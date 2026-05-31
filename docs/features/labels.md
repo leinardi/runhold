@@ -66,7 +66,12 @@ With labels:
 - The UI can explain why a service is eligible or skipped.
 - Users define policy from IaC; DriftLock reads and enforces it.
 
-Protection labels such as `driftlock.prune.protect=true` block prune/remove actions unless overridden by an audited manual action.
+Protection labels such as `driftlock.prune.protect=true` enforce the following rules:
+
+- Scheduled prune and scheduled digest refresh never override `driftlock.prune.protect=true`.
+- Manual remove/prune actions may override the label only when the actor has the `admin` role and confirms via the dangerous-action preflight; the
+  override produces a `prune.protect_override` audit event.
+- The override never edits IaC; removing the label permanently is an IaC change.
 
 ## Related
 

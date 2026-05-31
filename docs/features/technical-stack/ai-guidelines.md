@@ -11,7 +11,7 @@ CLAUDE.md    — one-line redirect to AGENTS.md (already present)
 AGENTS.md    — canonical AI context file (already present)
 ```
 
-`CONTRIBUTING.md` does not yet exist; add it when contributor guidance is ready.
+`CONTRIBUTING.md` documents contributor workflow; see the file in the repo root.
 
 Guidelines should state:
 

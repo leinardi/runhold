@@ -36,14 +36,15 @@ Required support:
 - Show logs and inspect data.
 - Allow container-level runtime actions.
 
-Compose digest-refresh support should be added carefully because safe update semantics depend on whether DriftLock can reliably identify the Compose
-project, service, working directory, and configuration files.
+Compose digest refresh — both status/visibility and automated refresh — lands in v0.6, gated on DriftLock being able to reliably identify the Compose
+project, service, working directory, and configuration files. Until those fields are resolved, digest refresh is skipped and the UI shows the
+image status as informational only.
 
-Initial recommendation:
+Sequencing:
 
-- Swarm digest refresh first.
-- Compose digest status and release visibility early.
-- Compose automated refresh later, only when safe.
+- Swarm digest refresh: v0.2.
+- Compose runtime observability (project/service grouping, logs, terminal): v0.6.
+- Compose image status and automated digest refresh: v0.6, gated on project/service identification.
 
 ### 3.3 Single-Node Docker
 

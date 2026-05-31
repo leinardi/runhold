@@ -4,16 +4,27 @@
 
 ## Development Workflow
 
-Suggested commands:
+Current Make targets (see `AGENTS.md` for authoritative list):
 
 ```text
-make check
-make test
-make lint
-make build
-make dev-controller
-make dev-agent
-make dev-web
+make go-build              # build controller + agent into ./dist/
+make go-test               # go test -race ./...
+make go-vet
+make go-tidy               # go mod tidy + go mod verify
+make check                 # pre-commit on all files
+make check-stage           # pre-commit on staging area only
+make docker-build          # build both container images
+make docker-run-controller # run controller container locally
+make docker-run-agent      # run agent container locally (mounts Docker socket)
+make mk-common-update      # refresh shared Make snippets from leinardi/make-common
+```
+
+Frontend development uses `npm` directly from `web/`:
+
+```text
+cd web && npm ci
+cd web && npm run dev
+cd web && npm run build
 ```
 
 ## Production Build

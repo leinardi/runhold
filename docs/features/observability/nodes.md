@@ -18,7 +18,8 @@ Show:
 - Images on node.
 - Networks visible on node.
 - Volumes visible on node.
-- Last agent heartbeat.
+- Last agent heartbeat. For the Online/Degraded/Offline matrix and the actions each state disables,
+  see [Nodes — Agent status](../ui/nodes.md#agent-status).
 - Last prune result.
 
 Actions:

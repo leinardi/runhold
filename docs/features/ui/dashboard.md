@@ -24,7 +24,9 @@ Show rows for actionable problems:
 - Prune failures.
 - Nodes with disk pressure.
 
-Every row should be clickable and take the user directly to the relevant workload, container, node, or job.
+Every row should be clickable and take the user directly to the relevant workload, container, node, or job. For offline-agent rows, the link
+targets the affected node detail; node-local actions (logs, terminal, prune) remain disabled until the agent heartbeat resumes. See
+[Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix.
 
 When the Problems section has no rows, the empty-state copy is defined in
 [Error, empty, and loading states](error-empty-loading-states.md#empty).

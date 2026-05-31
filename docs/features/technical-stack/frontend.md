@@ -26,24 +26,27 @@ Suggested route structure:
 
 ```text
 /
-/nodes
-/nodes/:nodeId
-/services
-/services/:serviceId
-/services/:serviceId/tasks
-/services/:serviceId/logs
+/workloads
+/workloads/:workloadId
+/workloads/:workloadId/instances
+/workloads/:workloadId/logs
 /containers
 /containers/:containerId
-/images
-/networks
-/volumes
-/configs
-/secrets
-/jobs
-/jobs/:jobId
-/audit
+/nodes
+/nodes/:nodeId
+/resources/networks
+/resources/volumes
+/resources/configs
+/resources/secrets
+/resources/images
+/maintenance
+/maintenance/:jobId
+/activity
 /settings
 ```
+
+Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources (`/resources/*`) are grouped under a shared prefix matching the
+Resources nav entry.
 
 ## Component Strategy
 
@@ -75,24 +78,25 @@ Use query keys consistently.
 Examples:
 
 ```ts
+['workloads']
+['workload', workloadId]
+['workload-instances', workloadId]
+['workload-logs', workloadId]
 ['nodes']
 ['node', nodeId]
-['services']
-['service', serviceId]
-['service-tasks', serviceId]
 ['containers']
 ['container', containerId]
-['jobs']
-['job', jobId]
-['audit', filters]
+['maintenance-jobs']
+['maintenance-job', jobId]
+['activity', filters]
 ```
 
 After mutations:
 
-- Restart service -> invalidate service, tasks, events, audit.
-- Refresh image -> invalidate service, tasks, images, job history.
-- Prune node -> invalidate node disk usage, images, containers, prune reports.
-- Remove resource -> invalidate corresponding resource list and audit.
+- Restart workload -> invalidate workload, workload-instances, activity.
+- Refresh image -> invalidate workload, workload-instances, resources/images, maintenance-job history.
+- Prune node -> invalidate node disk usage, resources/images, containers, maintenance-job history.
+- Remove resource -> invalidate corresponding resource list and activity.
 
 ## UI Principles
 
@@ -128,5 +132,6 @@ Features:
 ## Related
 
 - [UI structure](../ui/)
+- [Navigation and layout](../ui/navigation.md)
 - [Logs](../observability/logs.md)
 - [Terminal and exec](../observability/terminal.md)

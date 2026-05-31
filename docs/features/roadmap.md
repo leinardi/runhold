@@ -95,7 +95,7 @@ Features:
 - Compose project grouping.
 - Compose service grouping.
 - Compose container actions (restart, stop, remove).
-- Compose image status and digest refresh.
+- Compose image status and automated digest refresh (gated on reliable Compose project/service identification).
 - Compose logs.
 - Compose terminal.
 

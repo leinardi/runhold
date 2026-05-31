@@ -106,11 +106,10 @@ Recommended config example:
 
 ```yaml
 maintenance:
-  jobs:
-    - name: scan-images
-      type: image-scan
-      schedule: "30 8 * * *"
-      mode: monitor-only
+  image_scan:
+    enabled: true
+    schedule: "30 8 * * *"
+    mode: monitor-only
 ```
 
 Example output:
@@ -248,10 +247,13 @@ Recommended config:
 
 ```yaml
 maintenance:
-  jobs:
-    - name: nightly-core-refresh
-      type: image-digest-refresh
-      scope: core
+  digest_refresh:
+    enabled: true
+    schedule: "0 4 * * *"
+    targets:
+      swarm_services:
+        include_labels:
+          driftlock.scope: "core"
 ```
 
 See [Labels](labels.md) for the canonical label catalog including `driftlock.managed`, `driftlock.scope`, `driftlock.update`, and
@@ -348,6 +350,12 @@ Operation:
 ```
 
 This keeps audit, notifications, and UI history consistent.
+
+### 10.13 Internal Normalized Form
+
+At startup DriftLock converts the dedicated-key config schema (`maintenance.digest_refresh`, `maintenance.prune`, `maintenance.image_scan`) into a
+flat `jobs[]` list internally so the scheduler can enumerate all job types uniformly. This internal form is not something operators configure
+directly. Canonical configuration always uses the dedicated keys shown in §10.3–§10.5.
 
 ## Related
 

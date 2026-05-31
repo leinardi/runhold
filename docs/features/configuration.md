@@ -17,7 +17,8 @@ server:
 
 auth:
   mode: reverse_proxy
-  trusted_header_user: X-Forwarded-User
+  reverse_proxy:
+    trusted_header_user: X-Forwarded-User
   oidc:
     enabled: false
     issuer: https://auth.example.com/realms/homelab
@@ -28,6 +29,9 @@ agents:
   mode: direct
   auth: mtls             # alternative: token (simpler, no certs required)
 
+# This is the canonical maintenance config schema. The maintenance.jobs[] array is the
+# internal normalized form that DriftLock builds from these keys at startup — do not
+# author it directly in config files.
 maintenance:
   digest_refresh:
     enabled: true

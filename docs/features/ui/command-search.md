@@ -21,8 +21,17 @@ Ctrl+K
 
 For an operations tool, this can be faster than clicking through pages.
 
-The command palette must respect permissions and show warnings before dangerous actions. See
-[Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the chord-style global navigation and row-action keys.
+The command palette must respect permissions and show warnings before dangerous actions.
+
+### Palette Safety
+
+Destructive palette commands (`restart`, `remove`, `prune`, `refresh digest`) must open the same review and confirmation surfaces as the
+action-bar buttons — they never execute directly on Enter. The palette navigates the user to the relevant preflight panel; see
+[Actions and edge cases — Dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight). Bypassing the preflight from the
+palette is not allowed.
+
+See [Keyboard shortcuts](keyboard-shortcuts.md) for the full set of keyboard bindings, including the chord-style global navigation and row-action
+keys.
 
 ## Global Search
 

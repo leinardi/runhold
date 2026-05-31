@@ -29,16 +29,23 @@ Recommended options:
 
 OIDC should be supported as the preferred multi-user authentication integration after the bootstrap/simple mode.
 
-Recommended OIDC configuration shape:
+Recommended OIDC configuration shape (canonical schema is in
+[Configuration and Security — Authentication Config Mechanics](technical-stack/configuration-security.md#authentication-config-mechanics)):
 
 ```yaml
 auth:
-  local_admin: true
+  mode: oidc
+  local_admin:
+    enabled: true          # fallback only when explicitly configured
+    password_file: /run/secrets/driftlock_admin_password
   oidc:
     enabled: true
     issuer: https://auth.example.com/realms/homelab
     client_id: driftlock
     client_secret_file: /run/secrets/driftlock_oidc_client_secret
+    role_claim: groups
+    admin_groups: ["driftlock-admins"]
+    viewer_groups: ["driftlock-viewers"]
 ```
 
 OIDC requirements:

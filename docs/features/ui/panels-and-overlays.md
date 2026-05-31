@@ -10,6 +10,9 @@ that preserve the surrounding view.
 Logs and terminal must be available from every place a resource appears — list rows, detail headers, and the command palette. They must never
 require navigating to an unrelated page. This is the rule that justifies the panel/overlay surfaces below.
 
+When the controller is unreachable or an agent is offline, panels must render the relevant error state rather than silently failing. See
+[Error, empty, and loading states — Connection lost and Agent offline](error-empty-loading-states.md#error) for the canonical rendering requirements.
+
 ## Progressive Panel States
 
 Panels should escalate from inline to expanded to full-screen so the user can choose how much room they want without losing context.
@@ -75,6 +78,7 @@ Pretty | Raw JSON | Diff
 - [Logs observability](../observability/logs.md)
 - [Terminal observability](../observability/terminal.md)
 - [Actions and edge cases](actions-and-edge-cases.md)
+- [Error, empty, and loading states](error-empty-loading-states.md)
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Viewports](viewports.md)
 - [Accessibility](accessibility.md)

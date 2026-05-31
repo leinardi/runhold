@@ -35,7 +35,8 @@ Avoid initially:
 
 ## Authentication Config Mechanics
 
-The supported auth options are documented in [Security model — Authentication](../security.md#52-authentication). This section shows the YAML shapes.
+This section is the canonical source for `auth` YAML shapes. [Security model — Authentication](../security.md#52-authentication) and
+[Configuration](../configuration.md) reference this page and should match these examples.
 
 OIDC:
 
