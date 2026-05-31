@@ -18,6 +18,11 @@ These should be decided during implementation planning:
 
 Resolved and removed:
 
+- _What integration test infrastructure should DriftLock use for multi-node Swarm testing?_
+  **Two-tier Go harness**: DinD provider (default, CI) for fast smoke tests on stock
+  runners; Multipass provider for high-fidelity local runs. Both behind a common
+  `Provider` interface in `internal/testenv`. Resolved during harness implementation.
+
 - _Should prune require a dry-run preview before first real run?_ **Yes** — answered by maintenance §10.6 (Prune Plan Preview).
 - _Should Compose digest refresh be supported in v1, or only status/visibility?_ **Yes — both, in v0.6**, gated on DriftLock being able to reliably
   identify the Compose project, service, working directory, and configuration files. See [Environments §3.2](environments.md#32-docker-compose) and

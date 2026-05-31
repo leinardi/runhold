@@ -13,17 +13,36 @@
 # Override RUN to select specific tests:
 #   make go-test-integration RUN=TestController_SomeTest
 
-INTEGRATION_TIMEOUT ?= 120s
+INTEGRATION_TIMEOUT ?= 10m
 INTEGRATION_PKG     ?= ./test/integration/...
 
 # go test changes CWD to the package dir, so the binary path must be absolute.
-export DRIFTLOCK_TEST_BINARY ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+export DRIFTLOCK_TEST_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+export DRIFTLOCK_TEST_PROVIDER    ?= dind
+export DRIFTLOCK_TEST_MANAGERS    ?= 1
+export DRIFTLOCK_TEST_WORKERS     ?= 2
+export DRIFTLOCK_TEST_KEEP_ON_FAILURE ?= false
 
 .PHONY: go-test-integration
-go-test-integration: go-build ## Run integration tests against a live Docker daemon (requires Docker)
+go-test-integration: go-build ## Run integration tests (DinD provider — fast, requires Docker)
 	$(GO) test \
 	  -tags=integration \
 	  -timeout=$(INTEGRATION_TIMEOUT) \
 	  -v \
 	  $(if $(RUN),-run $(RUN),) \
 	  $(INTEGRATION_PKG)
+
+.PHONY: go-test-integration-vm
+go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipass provider — requires multipass)
+	DRIFTLOCK_TEST_PROVIDER=multipass \
+	$(GO) test \
+	  -tags=integration \
+	  -timeout=$(INTEGRATION_TIMEOUT) \
+	  -v \
+	  $(if $(RUN),-run $(RUN),) \
+	  $(INTEGRATION_PKG)
+
+.PHONY: sweep-test-leaks
+sweep-test-leaks: ## Remove leaked DinD containers and networks from prior test panics
+	docker ps -a --filter "label=driftlock.it.envid" --format "{{.ID}}" | xargs -r docker rm -f; \
+	docker network ls --filter "label=driftlock.it.envid" --format "{{.ID}}" | xargs -r docker network rm; true
