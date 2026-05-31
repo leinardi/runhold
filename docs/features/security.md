@@ -51,21 +51,31 @@ OIDC requirements:
 
 ### 5.3 Authorization
 
-Initial MVP can use a simple admin-only model.
+DriftLock uses a **2-role model: `viewer` and `admin`.**
 
-Future per-action authorization can be evaluated separately if DriftLock grows beyond a small-admin deployment model.
+| Permission                   | viewer | admin |
+|------------------------------|--------|-------|
+| View inventory               | ✓      | ✓     |
+| View logs                    | ✓      | ✓     |
+| View audit log               | ✓      | ✓     |
+| View maintenance run reports | ✓      | ✓     |
+| View metrics                 | ✓      | ✓     |
+| Restart containers/services  |        | ✓     |
+| Remove containers/services   |        | ✓     |
+| Open terminal                |        | ✓     |
+| Run digest refresh           |        | ✓     |
+| Run prune                    |        | ✓     |
+| Trigger maintenance jobs     |        | ✓     |
+| Configure notifications      |        | ✓     |
+| View settings                |        | ✓     |
 
-Sensitive permission areas:
+OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at issuance.
 
-- View inventory.
-- View logs.
-- Open terminal.
-- Restart containers/services.
-- Remove containers/services.
-- Run digest refresh.
-- Run prune.
-- Configure notifications.
-- View secrets metadata.
+Sensitive areas that always require `admin`:
+
+- Terminal sessions.
+- Remove actions.
+- Any operation that mutates runtime state.
 
 ### 5.4 Agent Authentication
 
@@ -140,4 +150,4 @@ Requirements:
 
 - [Runtime actions](runtime-actions.md)
 - [Terminal access](observability/terminal.md)
-- [External audit sinks](security.md#57-external-audit-sinks)
+- [External audit sinks](#57-external-audit-sinks)

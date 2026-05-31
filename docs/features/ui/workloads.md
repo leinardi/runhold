@@ -18,11 +18,11 @@ This avoids forcing users to care too early whether something is Swarm, Compose,
 
 A table/card hybrid should expose status and quick actions:
 
-| Workload      | Type    | Status  | Image               | Update    | Node(s)  | Actions                       |
-|---------------|---------|---------|---------------------|-----------|----------|-------------------------------|
-| `traefik`     | Swarm   | Running | `dhi.io/traefik:3`  | Available | `castor` | Logs Terminal Restart Refresh |
-| `qbittorrent` | Swarm   | Running | `qbittorrent:5.1.4` | Pinned    | `castor` | Logs Terminal Restart         |
-| `prometheus`  | Compose | Running | `prometheus:v3`     | Current   | `pollux` | Logs Terminal Restart         |
+| Workload      | Type    | Status  | Image               | Update    | Node(s)  | Actions                              |
+|---------------|---------|---------|---------------------|-----------|----------|--------------------------------------|
+| `traefik`     | Swarm   | Running | `dhi.io/traefik:3`  | Available | `castor` | Logs Terminal Restart Refresh digest |
+| `qbittorrent` | Swarm   | Running | `qbittorrent:5.1.4` | Pinned    | `castor` | Logs Terminal Restart                |
+| `prometheus`  | Compose | Running | `prometheus:v3`     | Current   | `pollux` | Logs Terminal Restart                |
 
 Key columns:
 
@@ -50,7 +50,7 @@ Each workload row should expose common actions immediately:
 Logs
 Inspect
 Restart
-Refresh image
+Refresh digest
 Remove
 ```
 

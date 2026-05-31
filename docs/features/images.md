@@ -54,41 +54,14 @@ Heads-up:
 
 ### 9.4 Image Policy Labels
 
-Recommended labels:
+See [Labels](labels.md) for the canonical label catalog, including all `driftlock.*` keys, possible values, and policy rules.
 
-```yaml
-labels:
-  driftlock.managed: "true"
-  driftlock.update: "digest-refresh"
-  driftlock.scope: "core"
-```
+Key labels for image policy:
 
-Possible values:
-
-```text
-driftlock.update=digest-refresh
-  Eligible for same-reference digest refresh.
-
-driftlock.update=monitor-only
-  Show status and release info, but never update.
-
-driftlock.update=disabled
-  Ignore for update checks.
-```
-
-Optional labels:
-
-```yaml
-labels:
-  driftlock.declared-image: "dhi.io/traefik:3"
-  driftlock.release-check: "semver"
-  driftlock.notifications: "true"
-```
-
-Heads-up:
-
-- Labels are optional but strongly recommended for explicit policy.
-- Without labels, DriftLock can infer behavior but should show confidence/warnings.
+- `driftlock.managed: "true"` — opt the resource into DriftLock tracking.
+- `driftlock.update: "digest-refresh"` — enable same-reference image digest refresh.
+- `driftlock.update: "monitor-only"` — show status but never update.
+- `driftlock.scope: "<name>"` — assign to a named maintenance scope.
 
 ### 9.5 Release Detection
 
@@ -206,6 +179,6 @@ Unknown should be reserved for failures that cannot be classified after inspecti
 
 ## Related
 
-- [Digest refresh job](maintenance.md#103-digest-refresh-job)
+- [Digest refresh job](maintenance.md)
 - [Image policy labels](labels.md)
-- [Registry failure diagnostics](images.md#99-registry-failure-diagnostics)
+- [Maintenance](maintenance.md)

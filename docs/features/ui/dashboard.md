@@ -2,11 +2,14 @@
 
 [Feature index](../README.md) / [UI](README.md) / Dashboard
 
-The dashboard should be exception-first, not a vanity metrics page.
+The dashboard is **exception-first**: its primary purpose is surfacing problems and maintenance opportunities, not summarising totals.
 
 It should answer:
 
 > What needs my attention?
+
+A small **Inventory** strip at the top is acceptable for quick orientation (total nodes, services, running containers, environments). Beyond that
+strip, counts should serve exceptions, not fill space.
 
 ## Problems
 

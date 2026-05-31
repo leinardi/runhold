@@ -7,10 +7,11 @@ The project should include explicit guidelines for AI-assisted development.
 Recommended files:
 
 ```text
-CLAUDE.md
-AGENTS.md
-CONTRIBUTING.md
+CLAUDE.md    — one-line redirect to AGENTS.md (already present)
+AGENTS.md    — canonical AI context file (already present)
 ```
+
+`CONTRIBUTING.md` does not yet exist; add it when contributor guidance is ready.
 
 Guidelines should state:
 
@@ -44,7 +45,9 @@ Handlers should be thin.
 Business logic belongs in services.
 Docker calls belong in Docker-specific packages.
 Registry calls belong in registry-specific packages.
-Persistence belongs behind explicit interfaces or sqlc-generated code.
+Persistence belongs behind explicit interfaces (sqlc or equivalent — not inline SQL strings).
+golangci-lint v2 (all linters enabled) must pass; pre-commit hooks enforce this.
+Do not skip or suppress linter warnings without an explicit // nolint: comment and justification.
 ```
 
 ## Related

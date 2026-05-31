@@ -2,27 +2,31 @@
 
 [Feature index](README.md) / Notifications
 
-## 11. Notifications
+## Canonical Event Names
 
-### 11.1 Notification Events
+Canonical event identifiers (used in routing config, audit records, and payload `event` field):
 
-Useful notification events:
+```text
+digest_refresh.applied        — same-reference digest refresh updated a service/container
+digest_refresh.skipped        — no change found during digest refresh
+digest_refresh.failed         — digest refresh failed for a service/container
+image_scan.completed          — monitor-only scan finished
+release.major_available       — newer major release detected (informational)
+release.minor_patch_available — newer minor/patch release detected (informational)
+prune.completed               — prune job finished
+prune.threshold_exceeded      — prune reclaimed more than the configured threshold
+prune.failed                  — prune job failed
+service.update_failed         — Swarm service update failed
+service.rolled_back           — Swarm service rolled back automatically
+agent.offline                 — agent not seen for longer than the flap-suppression window
+node.unhealthy                — node reported degraded status
+```
 
-- Digest refresh available.
-- Digest refresh applied.
-- Digest refresh failed.
-- New major release available.
-- New minor/patch release available.
-- Scheduled prune failed.
-- Scheduled prune reclaimed more than threshold.
-- Service update failed.
-- Service rolled back.
-- Agent offline.
-- Node unhealthy.
+Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
-### 11.2 Notification Channels
+## Notification Channels
 
-Initial recommendations:
+Initial:
 
 - Email.
 - Webhook.
@@ -37,48 +41,68 @@ Future:
 - Telegram.
 - ntfy.
 
-### 11.3 Notification Philosophy
+`configuration.md` shows the configuration keys for email and webhook. Gotify and Apprise are planned — add their config blocks once the channel
+interface is stable.
+
+## Notification Philosophy
 
 Do not spam.
 
 Recommended defaults:
 
 - Notify on failures.
-- Notify when digest refresh changed something.
-- Notify on major release availability if enabled.
-- Do not notify on every successful no-op check.
-- Batch scheduled job summaries where possible.
+- Notify when `digest_refresh.applied` changed something.
+- Notify on `release.major_available` if explicitly enabled.
+- Do not notify on every no-op check (`digest_refresh.skipped`).
+- Batch job summaries: one notification per run, not per service.
 
-### 11.4 Notification Routing
+## Throttling and Deduplication
 
-Notifications should support routing and noise control so different event classes can use different channels.
+To prevent notification storms:
 
-Example:
+- Deduplicate by `(event_type, resource_id)` within a configurable window (default: 15 minutes).
+- Batch `digest_refresh.*` and `prune.*` events into a single run-summary notification per job execution.
+- For `agent.offline`: suppress notification until the agent has been offline for at least the configured `flap_suppression_window` (default: 5
+  minutes). Do not fire on brief reconnects.
+
+## Notification Routing
+
+Routing and suppression by event class:
 
 ```yaml
 notifications:
   routes:
     - match:
-        event: update_failed
+        event: digest_refresh.failed
       send_to: ["email-admin", "gotify"]
     - match:
-        event: new_major_release
+        event: release.major_available
       send_to: ["ui-only"]
     - match:
-        event: update_success
-      send_to: []
+        event: digest_refresh.skipped
+      send_to: []   # explicit suppression
 ```
 
 Routing requirements:
 
-- Match by event type.
+- Match by event name (use canonical names above).
 - Match by severity.
 - Match by resource type where practical.
-- Support explicit suppression for noisy success/no-op events.
-- Include maintenance report links for scheduled job notifications.
+- Support explicit suppression.
+- Include maintenance run-report links for scheduled job events.
+
+## Security
+
+**Configuration**: notification routing is an admin-only action. See [Security model — Authorization](security.md#authorization).
+
+**Payload content**:
+
+- Must never include secret values, registry credentials, terminal session contents, or raw log data.
+- May include resource identifiers (service name, node name), event type, result summary, and a link to the relevant UI detail page.
+- Audit webhook tokens used by notification channels must be provided via Docker secrets, not in the config file.
 
 ## Related
 
-- [Maintenance run reports](maintenance.md#107-maintenance-run-reports)
+- [Maintenance run reports](maintenance.md)
 - [Security and auditability](security.md)
-- [UI structure](ui/)
+- [UI structure](ui/README.md)

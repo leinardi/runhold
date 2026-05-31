@@ -60,7 +60,8 @@ DriftLock should support:
 2. **Docker Compose mode**
    Controller plus one local agent. Compose metadata is read from Docker labels. DriftLock does not deploy Compose projects.
 3. **Docker Swarm mode**
-   Controller runs as one replicated service, preferably constrained to manager nodes. Agent runs as a global service on all nodes. Swarm service operations go through a manager-capable controller/agent path.
+   Controller runs as one replicated service, preferably constrained to manager nodes. Agent runs as a global service on all nodes. Swarm service
+   operations go through a manager-capable controller/agent path.
 
 ## Related
 

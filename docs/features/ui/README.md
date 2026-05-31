@@ -2,6 +2,10 @@
 
 [Feature index](../README.md) / UI
 
+**Scope:** `ui/` documents **surfaces, navigation, and actions** — what the user sees and can do. Each `ui/<entity>.md` page ends with a "Data fields"
+reference that points to the corresponding `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers live
+here, not in `observability/`.
+
 DriftLock should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
 
 Core principle:
@@ -56,7 +60,8 @@ Resources
   - images
 
 Maintenance
-  - image refresh jobs
+  - image digest refresh jobs
+  - image scan jobs
   - prune jobs
   - schedules
   - run reports

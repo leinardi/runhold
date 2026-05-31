@@ -2,9 +2,9 @@
 
 [Feature index](README.md) / Labels
 
-## 14. Labels
+This is the canonical label catalog for DriftLock. All other docs that reference DriftLock labels link here.
 
-### 14.1 Recommended Labels
+## Recommended Labels
 
 ```yaml
 labels:
@@ -12,38 +12,64 @@ labels:
   driftlock.update: "digest-refresh"
 ```
 
-### 14.2 Optional Labels
+## Update Policy Label
+
+`driftlock.update` controls what DriftLock may do with a service's image:
+
+```text
+driftlock.update=digest-refresh
+  Eligible for same-reference image digest refresh.
+
+driftlock.update=monitor-only
+  Show status and release info, but never update.
+
+driftlock.update=disabled
+  Ignore for update and image checks.
+```
+
+## Scope Label
+
+`driftlock.scope` assigns a service to a named maintenance scope, allowing different schedules per group:
 
 ```yaml
 labels:
-  driftlock.declared-image: "dhi.io/traefik:3"
-  driftlock.release-check: "semver"
-  driftlock.group: "edge"
-  driftlock.prune.protect: "true"
-  driftlock.description: "Internal reverse proxy"
+  driftlock.scope: "core"
 ```
 
-### 14.3 Label Policy
+Scope values are user-defined and matched by maintenance job configuration.
 
-Labels should be optional but useful.
+## Optional Labels
+
+```yaml
+labels:
+  driftlock.declared-image: "dhi.io/traefik:3"   # override for digest comparison
+  driftlock.release-check: "semver"               # release detection strategy
+  driftlock.group: "edge"                         # logical grouping (UI only)
+  driftlock.prune.protect: "true"                 # block prune/remove actions
+  driftlock.notifications: "true"                 # per-resource notification opt-in
+  driftlock.description: "Internal reverse proxy" # human-readable note
+```
+
+## Label Policy
+
+Labels are optional but strongly recommended for explicit policy.
 
 Without labels:
 
 - DriftLock can still observe resources.
-- DriftLock can infer update eligibility.
-- Scheduled digest refresh should probably require explicit opt-in, at least by default.
+- DriftLock can infer update eligibility, but should surface confidence warnings.
+- Scheduled digest refresh requires explicit opt-in by default.
 
 With labels:
 
 - Scheduled behavior is deterministic.
 - The UI can explain why a service is eligible or skipped.
-- Users can define policy from IaC.
+- Users define policy from IaC; DriftLock reads and enforces it.
 
-Scope labels should be used for maintenance selection only. Protection labels such as `driftlock.prune.protect=true` should block prune/remove actions
-unless explicitly overridden by a stronger, audited policy.
+Protection labels such as `driftlock.prune.protect=true` block prune/remove actions unless overridden by an audited manual action.
 
 ## Related
 
-- [Image policy labels](images.md#94-image-policy-labels)
-- [Scoped maintenance policies](maintenance.md#108-scoped-maintenance-policies)
+- [Image intelligence](images.md)
+- [Maintenance](maintenance.md)
 - [Guiding principles](principles.md)

@@ -1,27 +1,20 @@
-# Summary
+# Summary — TL;DR
 
 [Feature index](README.md) / Summary
 
-## 20. Summary
-
-DriftLock should be built around three pillars:
+DriftLock is built around three pillars:
 
 ```text
-Observe:
-  Services, containers, nodes, logs, terminals, resources, events, image state.
-
-Intervene:
-  Restart, remove, inspect, terminal, same-reference digest refresh.
-
-Maintain:
-  Scheduled digest refresh, scheduled node prune, audit, notifications.
+Observe:   Services, containers, nodes, logs, terminals, resources, events, image state.
+Intervene: Restart, remove, inspect, terminal, same-reference image digest refresh.
+Maintain:  Scheduled digest refresh, scheduled node prune, audit, notifications.
 ```
 
-The defining constraint is that DriftLock must never become a deployment-authoring platform. It should help operators understand and safely manage
-runtime state while keeping IaC as the authoritative source of deployment intent.
+The defining constraint: **DriftLock may change runtime state, but must not change declared deployment intent.** See [Product identity](product.md)
+for the full invariant.
 
 ## Related
 
-- [Product](product.md)
-- [Principles](principles.md)
+- [Product identity](product.md)
+- [Guiding principles](principles.md)
 - [Roadmap](roadmap.md)

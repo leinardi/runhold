@@ -19,10 +19,10 @@ Filters:
 Example rows:
 
 ```text
-03:00  scheduler  image-refresh  traefik       updated sha256:aaa -> sha256:bbb
-03:01  scheduler  image-refresh  qbittorrent   skipped: pinned tag
-03:30  roberto    terminal       jellyfin       opened shell on castor
-04:00  scheduler  prune          pollux         reclaimed 1.4 GB
+03:00  scheduler  image_digest_refresh  traefik       updated sha256:aaa -> sha256:bbb
+03:01  scheduler  image_digest_refresh  qbittorrent   skipped: pinned tag
+03:30  roberto    terminal_session      jellyfin       opened shell on castor
+04:00  scheduler  node_prune            pollux         reclaimed 1.4 GB
 ```
 
 This page matters because DriftLock has privileged access to Docker.

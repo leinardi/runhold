@@ -8,8 +8,8 @@ A possible internal package layout:
 
 ```text
 cmd/
-  driftlock-controller/
-  driftlock-agent/
+  controller/
+  agent/
 
 internal/
   api/
@@ -49,7 +49,7 @@ GET    /api/services
 GET    /api/services/{id}
 POST   /api/services/{id}/restart
 POST   /api/services/{id}/remove
-POST   /api/services/{id}/refresh-image
+POST   /api/services/{id}/refresh-digest
 GET    /api/containers
 GET    /api/containers/{id}
 POST   /api/containers/{id}/restart
@@ -60,7 +60,7 @@ GET    /api/volumes
 GET    /api/configs
 GET    /api/secrets
 GET    /api/jobs
-POST   /api/jobs/{id}/run
+POST   /api/jobs/{name}/run
 GET    /api/audit
 ```
 
@@ -147,45 +147,23 @@ Reasons:
 - Easier to lock and avoid concurrent jobs.
 - Easier to expose manual run buttons.
 
-Example config:
+The scheduler uses robfig/cron (5-field standard cron) and runs inside the controller process.
 
-```yaml
-maintenance:
-  timezone: Europe/Berlin
-
-  jobs:
-    - name: nightly-image-refresh
-      type: image-refresh
-      schedule: "0 3 * * *"
-      enabled: true
-      scope: default
-
-    - name: weekly-prune
-      type: prune
-      schedule: "0 4 * * 0"
-      enabled: true
-      policy:
-        until: 168h
-        containers: true
-        networks: true
-        images: true
-        build_cache: true
-        all_images: false
-        volumes: false
-```
+See [Maintenance](../maintenance.md) for the canonical scheduler configuration schema, job types, and YAML examples. The backend wires
+`maintenance.digest_refresh`, `maintenance.prune`, and the generic `maintenance.jobs` list into this runner.
 
 ## Metrics
 
 Expose Prometheus metrics from the controller.
 
-Suggested metrics:
+See [Prometheus Metrics](../observability/metrics.md) for the canonical metric list. Key controller-side metrics:
 
 ```text
 driftlock_agent_connected
 driftlock_agent_last_seen_timestamp_seconds
 driftlock_image_scans_total
-driftlock_image_refreshes_total
-driftlock_image_refresh_failures_total
+driftlock_image_digest_refreshes_total
+driftlock_image_digest_refresh_failures_total
 driftlock_prune_runs_total
 driftlock_prune_failures_total
 driftlock_prune_reclaimed_bytes_total

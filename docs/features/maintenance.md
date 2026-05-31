@@ -62,6 +62,7 @@ maintenance:
       swarm_services:
         enabled: true
         include_labels:
+          driftlock.managed: "true"
           driftlock.update: "digest-refresh"
         exclude_labels:
           driftlock.update: "disabled"
@@ -70,10 +71,12 @@ maintenance:
     concurrency: 1
     dry_run: false
     notify:
-      on_success: false
-      on_change: true
-      on_failure: true
+      on_success: false    # emits: digest_refresh.skipped (suppressed)
+      on_change: true      # emits: digest_refresh.applied
+      on_failure: true     # emits: digest_refresh.failed
 ```
+
+See [Notifications](notifications.md) for canonical event names and routing config.
 
 Required behavior:
 
@@ -106,7 +109,7 @@ maintenance:
   jobs:
     - name: scan-images
       type: image-scan
-      schedule: "0 30 8 * * *"
+      schedule: "30 8 * * *"
       mode: monitor-only
 ```
 
@@ -162,9 +165,9 @@ maintenance:
     jitter: 5m
     dry_run: false
     notify:
-      on_success: false
-      on_reclaimed_space_over: 5GB
-      on_failure: true
+      on_success: false           # emits: prune.completed (suppressed)
+      on_reclaimed_space_over: 5GB  # emits: prune.threshold_exceeded
+      on_failure: true            # emits: prune.failed
 ```
 
 Required behavior:
@@ -247,19 +250,12 @@ Recommended config:
 maintenance:
   jobs:
     - name: nightly-core-refresh
-      type: image-refresh
+      type: image-digest-refresh
       scope: core
 ```
 
-Recommended labels:
-
-```yaml
-labels:
-  driftlock.enable: "true"
-  driftlock.scope: "core"
-  driftlock.update: "digest-refresh"
-  driftlock.prune.protect: "true"
-```
+See [Labels](labels.md) for the canonical label catalog including `driftlock.managed`, `driftlock.scope`, `driftlock.update`, and
+`driftlock.prune.protect`.
 
 Scopes should only filter configured maintenance behavior. They must not imply that DriftLock owns deployment intent.
 
@@ -339,7 +335,7 @@ Operation:
   trigger: schedule
   actor: scheduler
   target: service/traefik
-  result: changed
+  result: updated
 ```
 
 ```text

@@ -1,23 +1,34 @@
-# Dashboard
+# Dashboard Data Fields
 
 [Feature index](../README.md) / [Observability](README.md) / Dashboard
 
-## 7.1 Dashboard
+This page documents the **data fields and data sources** for the dashboard view.
+For layout and UX, see [UI / Dashboard](../ui/dashboard.md).
 
-The dashboard should show:
+## Inventory strip fields
 
-- Cluster/node health.
-- Number of services.
-- Number of running/failed tasks.
-- Number of containers.
-- Services with failed updates.
-- Services with rollback state.
+A small, always-visible inventory strip shows useful cluster-state counts:
+
+- Total nodes (online / degraded / offline).
+- Total services (Swarm + Compose).
+- Running containers.
+- Active environments.
+
+## Problem and attention fields
+
+- Services with failed tasks.
+- Services in rollback state.
 - Services with same-reference digest updates available.
-- Services with newer major/minor releases available.
-- Recent operations.
-- Recent Docker events.
+- Services with newer major/minor releases available (release detection).
+- Registry auth failures.
+- Image refresh failures.
 - Recent failed scheduled jobs.
-- Disk space / reclaimable space if available.
+
+## Activity fields
+
+- Recent operations (type, actor, target, result, timestamp).
+- Recent Docker events.
+- Disk space / reclaimable space per node (if available).
 
 ## Related
 

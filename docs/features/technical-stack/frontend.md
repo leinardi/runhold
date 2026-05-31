@@ -96,7 +96,8 @@ After mutations:
 
 ## UI Principles
 
-The UI should be dense enough for operators, polished enough to feel modern, explicit about dangerous actions, transparent about why updates are allowed or blocked, focused on runtime truth, and not optimized for creating deployments.
+The UI should be dense enough for operators, polished enough to feel modern, explicit about dangerous actions, transparent about why updates are
+allowed or blocked, focused on runtime truth, and not optimized for creating deployments.
 
 Important UI concepts:
 

@@ -2,7 +2,8 @@
 
 [Feature index](../README.md) / Technical Stack
 
-This section defines the recommended implementation stack for DriftLock. It is grouped separately because the technical decisions are large enough to evolve independently from the product feature specification.
+This section defines the recommended implementation stack for DriftLock. It is grouped separately because the technical decisions are large enough to
+evolve independently from the product feature specification.
 
 ## Sections
 
@@ -62,7 +63,8 @@ Go-native scheduler for maintenance jobs
 Prometheus metrics for observability
 ```
 
-This gives DriftLock a modern UI, a strong infrastructure-oriented backend, simple deployment, and a codebase that should remain approachable for both human contributors and AI-assisted development.
+This gives DriftLock a modern UI, a strong infrastructure-oriented backend, simple deployment, and a codebase that should remain approachable for both
+human contributors and AI-assisted development.
 
 ## Related
 

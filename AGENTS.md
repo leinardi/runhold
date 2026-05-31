@@ -54,3 +54,19 @@ See `docs/features/architecture.md` for the full architecture section.
 Driftlock may change runtime state but must not change declared deployment intent.
 This is the core invariant. It must not edit service specs, Compose files, image tags,
 environment variables, mounts, labels, networks, secrets, or configs.
+
+## Frontend constraints
+
+Do not introduce:
+
+- Nuxt (SSR framework) — Vite + Vue 3 only.
+- Server-side rendering (SSR) — the frontend is a pure SPA.
+- GraphQL — use the REST/ConnectRPC API.
+- Class-based Vue components — use Composition API + `<script setup>`.
+
+## Go / backend constraints
+
+- `golangci-lint` v2 with all linters enabled must pass. Pre-commit hooks enforce this.
+- Persistence must go through an explicit interface (e.g. sqlc-generated code) — no inline raw SQL strings in business logic.
+- Do not log, store, or export secret values, registry credentials, or terminal session contents.
+- Every mutating action must produce an audit event.

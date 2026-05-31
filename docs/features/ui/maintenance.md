@@ -8,7 +8,8 @@ Structure the page around jobs and their runs:
 
 ```text
 Maintenance
-  Image refresh jobs
+  Image digest refresh jobs
+  Image scan / monitor-only jobs
   Prune jobs
   Recent runs
   Schedules
@@ -18,15 +19,26 @@ Maintenance
 
 Each job should have a detail page like a resource.
 
-Image refresh example:
+Image digest refresh example:
 
 ```text
-Nightly image refresh
+Nightly image digest refresh
 Enabled
 Next run: tomorrow 04:00
-Last run: success, 4 updated, 1 failed
+Last run: 2026-05-29 04:02 | Scanned: 42 | Updated: 4 | Skipped: 36 | Failed: 1
 
 [Run now] [Dry run] [View config] [View history]
+```
+
+Image scan / monitor-only example:
+
+```text
+Scan images (monitor-only)
+Enabled
+Next run: today 08:30
+Last run: 2026-05-29 08:31 | Scanned: 42 | Updated: 0 (dry run) | Skipped: 36 | Failed: 0
+
+[Run now] [View last report]
 ```
 
 Prune example:

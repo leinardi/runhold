@@ -26,7 +26,7 @@ auth:
 
 agents:
   mode: direct
-  auth: mtls
+  auth: mtls             # alternative: token (simpler, no certs required)
 
 maintenance:
   digest_refresh:
@@ -52,8 +52,19 @@ notifications:
   routes: []
   email:
     enabled: false
+    # smtp_host: smtp.example.com
+    # smtp_port: 587
+    # from: driftlock@example.com
+    # to: [admin@example.com]
+    # password_file: /run/secrets/driftlock_smtp_password
   webhook:
     enabled: false
+    # url: https://example.local/hooks/driftlock
+    # token_file: /run/secrets/driftlock_webhook_token
+  # gotify:             # planned channel
+  #   enabled: false
+  # apprise:            # planned channel
+  #   enabled: false
 
 terminal:
   enabled: true
@@ -64,7 +75,16 @@ terminal:
   record_metadata: true
 ```
 
-### 13.2 Environment Variables
+### 13.2 Default Ports
+
+| Component  | Port | Protocol | Purpose                                                   |
+|------------|------|----------|-----------------------------------------------------------|
+| controller | 8080 | HTTP     | Web UI and API (reverse-proxy only; do not expose to WAN) |
+| agent      | 8090 | HTTP     | Internal agent API (controller→agent or agent→controller) |
+
+Ports are configurable via the config file (`server.port`, `agent.port`).
+
+### 13.3 Environment Variables
 
 Use env vars for bootstrap and container deployment convenience.
 
@@ -76,7 +96,7 @@ DRIFTLOCK_LOG_LEVEL=info
 DRIFTLOCK_DB_PATH=/data/driftlock.db
 ```
 
-### 13.3 Secrets
+### 13.4 Secrets
 
 Use Docker secrets or mounted secret files for:
 

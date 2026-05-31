@@ -45,11 +45,12 @@ Rules:
 
 ## Authentication
 
-Initial options:
+Supported options:
 
-- Reverse proxy auth.
-- Local admin user.
-- OIDC later.
+- Reverse proxy auth (user identity via trusted header).
+- Local admin user (bootstrap / simple mode).
+- OIDC (preferred for multi-user deployments — v0.8+).
+- API tokens for automation (carry a role at issuance).
 
 For OSS friendliness, plan for:
 
@@ -59,40 +60,31 @@ auth:
   oidc:
     issuer: https://auth.example.com
     client_id: driftlock
+    client_secret_file: /run/secrets/driftlock_oidc_client_secret
+    role_claim: groups      # maps OIDC group claim → viewer or admin
+    admin_groups: ["driftlock-admins"]
+    viewer_groups: ["driftlock-viewers"]
 ```
 
 ## Authorization
 
-Use capability-based permissions.
+See [Security model](../security.md) for the canonical role definitions. DriftLock uses **2 roles: `viewer` and `admin`**.
 
-Example roles:
+Config mechanics for role assignment:
 
 ```yaml
-roles:
-  viewer:
-    view: true
+auth:
+  local_admin:
+    enabled: true
+    password_file: /run/secrets/driftlock_admin_password
 
-  operator:
-    view: true
-    view_logs: true
-    restart: true
-
-  maintainer:
-    view: true
-    view_logs: true
-    restart: true
-    run_jobs: true
-
-  admin:
-    view: true
-    view_logs: true
-    restart: true
-    remove: true
-    terminal: true
-    run_jobs: true
+  api_tokens:
+    - name: ci-token
+      role: admin
+      token_file: /run/secrets/driftlock_ci_token
 ```
 
-Terminal access should be separate from log access.
+Terminal access requires `admin`. Read-only surfaces (dashboard, logs, audit, metrics) require `viewer`.
 
 ## Secrets Handling
 

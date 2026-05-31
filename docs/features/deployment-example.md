@@ -2,25 +2,57 @@
 
 [Feature index](README.md) / Deployment Example
 
-## 18. Example Swarm Deployment Shape
+## Example Swarm Deployment Shape
+
+This is an illustrative deployment shape for Docker Swarm. Secrets and TLS certificates must be provisioned by IaC; this example shows the expected
+mounts and variables.
 
 ```yaml
 services:
   driftlock-controller:
     image: ghcr.io/example/driftlock-controller:latest
+    environment:
+      DRIFTLOCK_CONFIG: /config/driftlock.yaml
+      DRIFTLOCK_DB_PATH: /data/driftlock.db
+      DRIFTLOCK_LOG_LEVEL: info
     volumes:
       - driftlock-data:/data
       - ./driftlock.yaml:/config/driftlock.yaml:ro
+      # mTLS: mount controller cert + CA (or omit if using agent tokens)
+      # - /run/secrets/driftlock_controller_cert:/certs/controller.crt:ro
+      # - /run/secrets/driftlock_controller_key:/certs/controller.key:ro
+      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+    secrets:
+      - driftlock_oidc_client_secret     # optional: required if auth.oidc.enabled
+      - driftlock_audit_webhook_token    # optional: required if audit webhook is set
     networks:
       - driftlock
+    # Controller is NOT exposed publicly. Place it behind an internal reverse proxy.
+    # The reverse proxy forwards X-Forwarded-User and handles TLS termination.
 
   driftlock-agent:
     image: ghcr.io/example/driftlock-agent:latest
     mode: global
+    environment:
+      DRIFTLOCK_CONTROLLER_URL: http://driftlock-controller:8080  # or https + mTLS
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      # mTLS: mount agent cert + CA (or omit if using agent tokens)
+      # - /run/secrets/driftlock_agent_cert:/certs/agent.crt:ro
+      # - /run/secrets/driftlock_agent_key:/certs/agent.key:ro
+      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+    secrets:
+      - driftlock_agent_token            # alternative to mTLS; set one or the other
     networks:
       - driftlock
+
+secrets:
+  driftlock_oidc_client_secret:
+    external: true
+  driftlock_audit_webhook_token:
+    external: true
+  driftlock_agent_token:
+    external: true
 
 networks:
   driftlock:
@@ -31,11 +63,20 @@ volumes:
   driftlock-data:
 ```
 
-Heads-up:
+## Default ports
+
+| Service    | Port | Purpose                   |
+|------------|------|---------------------------|
+| controller | 8080 | HTTP (reverse-proxy only) |
+| agent      | 8090 | Internal agent API        |
+
+## Heads-up
 
 - The agent has Docker socket access and is highly privileged.
-- Controller and agent traffic should be authenticated.
-- This example is illustrative, not a final secure production config.
+- The controller port must not be exposed to the WAN. Use an internal reverse proxy.
+- Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#agent-authentication).
+- `DRIFTLOCK_DB_PATH` must match the volume mount path; default is `/data/driftlock.db`.
+- Secrets blocks are shown as `external: true` — create them with `docker secret create` from IaC.
 
 ## Related
 

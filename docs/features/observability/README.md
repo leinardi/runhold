@@ -2,7 +2,8 @@
 
 [Feature index](../README.md) / Observability
 
-Observability covers the operator-facing views that explain runtime state without making DriftLock a deployment authoring tool.
+**Scope:** `observability/` documents the **data model and field schemas** for each resource view — what fields exist, what they mean, and what they
+come from. It does not prescribe UI layout, navigation, or actions; those belong in [`ui/`](../ui/README.md).
 
 ## Sections
 

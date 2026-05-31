@@ -7,6 +7,7 @@ This feature specification is split by topic so each area can evolve independent
 ## Start Here
 
 - [Product identity](product.md)
+- [Summary — TL;DR](summary.md)
 - [Guiding principles](principles.md)
 - [Supported environments](environments.md)
 - [Architecture](architecture.md)
@@ -16,12 +17,12 @@ This feature specification is split by topic so each area can evolve independent
 ## Feature Areas
 
 - [Core object model](object-model.md)
-- [Observability](observability/)
+- [Observability](observability/README.md)
 - [Runtime actions](runtime-actions.md)
 - [Image digest intelligence](images.md)
 - [Scheduled maintenance](maintenance.md)
 - [Notifications](notifications.md)
-- [UI structure](ui/)
+- [UI structure](ui/README.md)
 - [Configuration](configuration.md)
 - [Labels](labels.md)
 - [Edge cases and heads-up list](edge-cases.md)
@@ -29,10 +30,9 @@ This feature specification is split by topic so each area can evolve independent
 ## Implementation Planning
 
 - [MVP recommendation](roadmap.md)
-- [Suggested technical stack](technical-stack/)
+- [Suggested technical stack](technical-stack/README.md)
 - [Example Swarm deployment shape](deployment-example.md)
 - [Open questions](open-questions.md)
-- [Summary](summary.md)
 
 ## Core Invariant
 

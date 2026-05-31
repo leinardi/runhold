@@ -63,7 +63,8 @@ Good fits:
 - Audit events.
 - Prune reports.
 
-TanStack Query should handle fetching, caching, retries, mutations, invalidating stale resources after actions, and periodic polling for non-streamed resources.
+TanStack Query should handle fetching, caching, retries, mutations, invalidating stale resources after actions, and periodic polling for non-streamed
+resources.
 
 ## WebSockets for Logs and Terminals
 
