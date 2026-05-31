@@ -3,6 +3,7 @@ module github.com/leinardi/driftlock
 go 1.26
 
 require (
+	github.com/coder/websocket v1.8.14
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/docker/go-connections v0.7.0
 	github.com/go-chi/chi/v5 v5.3.0
@@ -15,6 +16,7 @@ require (
 	github.com/pressly/goose/v3 v3.27.1
 	github.com/prometheus/client_golang v1.23.2
 	github.com/stretchr/testify v1.11.1
+	golang.org/x/crypto v0.52.0
 	golang.org/x/sync v0.20.0
 	modernc.org/sqlite v1.51.0
 )

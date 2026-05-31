@@ -1,17 +1,20 @@
 /*
- * Copyright 2026 Roberto Leinardi.
+ * This file is part of DriftLock.
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * Copyright (c) 2026 Roberto Leinardi
  *
- *     https://www.apache.org/licenses/LICENSE-2.0
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package server
@@ -26,8 +29,12 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/leinardi/driftlock/internal/api/agents"
+	"github.com/leinardi/driftlock/internal/api/nodes"
 	"github.com/leinardi/driftlock/internal/audit"
 	"github.com/leinardi/driftlock/internal/config"
+	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/transport/hub"
 )
 
 const (
@@ -40,13 +47,29 @@ const (
 
 // Server wraps an http.Server with chi routing.
 type Server struct {
-	httpSrv *http.Server
-	auditor audit.Auditor
+	httpSrv   *http.Server
+	auditor   audit.Auditor
+	agentsHdl *agents.Handler
+	nodesHdl  *nodes.Handler
+	hub       *hub.Hub
 }
 
 // New constructs a Server wired with all v0.1 routes.
-func New(cfg config.ServerConfig, auditor audit.Auditor) *Server {
-	srv := &Server{auditor: auditor}
+func New(
+	cfg config.ServerConfig,
+	auditor audit.Auditor,
+	queries *db.Queries,
+	bootstrapToken string,
+) *Server {
+	agentHub := hub.New(queries)
+	agentsHdl := agents.New(queries, bootstrapToken)
+	nodesHdl := nodes.New(queries)
+	srv := &Server{
+		auditor:   auditor,
+		agentsHdl: agentsHdl,
+		nodesHdl:  nodesHdl,
+		hub:       agentHub,
+	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           srv.buildRouter(),
@@ -95,6 +118,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 	router.Route("/api", func(apiRouter chi.Router) {
 		apiRouter.Post("/_debug/audit", srv.handleDebugAudit)
+		apiRouter.Post("/agents/enroll", srv.agentsHdl.Enroll)
+		apiRouter.Get("/agents", srv.agentsHdl.List)
+		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)
+		apiRouter.Get("/nodes", srv.nodesHdl.List)
 	})
 
 	return router
