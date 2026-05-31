@@ -2,9 +2,7 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Technical Decisions
 
-## Stack Decisions to Avoid for Now
-
-Avoid:
+## Stack Decisions to Avoid
 
 - Full Nuxt application unless plain Vue/Vite proves insufficient.
 - Next.js or React migration unless Vue becomes a blocker.
@@ -17,23 +15,92 @@ Avoid:
 - UI-based service scaling.
 - Recording terminal contents by default.
 
+## Locked Technical Decisions
+
+Decided before v0.1 implementation starts.
+
+### 1. Controller public API — REST + OpenAPI 3 via `go-chi/chi`
+
+Plain HTTP + JSON. Contract: `api/openapi.yaml`. Frontend consumes via TanStack Query
+(`fetch`). Real-time updates via a separate WebSocket layer (`/api/stream/events`).
+ConnectRPC and protobuf are not used.
+
+**Not chosen:** ConnectRPC + Buf (adds codegen toolchain; less browser-friendly for ad-hoc
+use; overkill when REST + WS is sufficient for the v0.1 scope).
+
+### 2. SQLite migration tool — `pressly/goose`
+
+Plain `.sql` up/down files embedded via `embed.FS`; goose runs at controller startup.
+No external CLI binary required in production images.
+
+**Not chosen:** `ariga/atlas` (richer planning/diffing, but external binary needed; heavier
+for SQLite-only v0.1 scope).
+
+### 3. Default agent connectivity direction — Reverse (agent dials controller)
+
+Agent initiates an outbound WebSocket connection to the controller (`/api/agents/connect`).
+No inbound listener on Docker nodes. Works across NAT without additional firewall rules.
+Direct mode (controller dials agent) is a future option but is not the v0.1 default.
+
+### 4. Default agent transport authentication — Agent tokens
+
+Bootstrap token (issued by operator, set in agent config) is exchanged at enrollment for a
+persistent agent token. The persistent token is stored hash-at-rest in the `agents` table and
+sent as a bearer token on every WebSocket connection. Token rotation supported via API.
+
+**Not chosen for v0.1:** mTLS (requires controller mini-CA, cert issuance, rotation UX).
+Reconsidered at v0.8.
+
+### 5. Query layer — `sqlc`
+
+Type-safe Go code generated from `.sql` query files. No raw SQL strings in business logic,
+consistent with the AGENTS.md constraint. `sqlc.yaml` config at repo root.
+
+**Not chosen:** `sqlx` (less type-safe, requires manual scanning); heavy ORM (excluded by
+policy).
+
+### 6. Logging — `internal/logger` package (slog wrapper)
+
+Ported from the sibling project `swarm-device-access/internal/logger/`. API:
+
+- `logger.L()` — returns the global `*slog.Logger` (safe atomic pointer, zero-value default).
+- `logger.Configure(format, level string, includeTime bool)` — builds and installs the handler.
+  Supports `"json"` (prod), `"text"` (slog default), `"plain"` (human-friendly key=value).
+
+No third-party logging library dependency; built on `log/slog` (stdlib).
+
+### 7. Config — `knadh/koanf`
+
+Modular config loader supporting: YAML file → environment variable overrides → Docker secrets
+file provider. Struct tags for binding. Consistent with `configuration.md` requirements.
+
+**Not chosen:** `spf13/viper` (larger, less modular, mixed community maintenance signal).
+
+### 8. Registry client (v0.2) — `google/go-containerregistry`
+
+Used for image manifest/digest inspection against Docker Hub, GHCR, and OCI registries.
+Decision locked now to avoid re-evaluating at v0.2 implementation time.
+
+**Not chosen:** `oras-go` (OCI-push focused; better for artifact push, not pull-only digest
+inspection).
+
 ## Open Technical Decisions
 
-These should be decided during early implementation:
+Deferred; must be revisited at the milestone noted.
 
-1. REST vs ConnectRPC for controller API.
-2. Exact controller-agent protocol.
-3. mTLS implementation details.
-4. SQLite migration tool.
-5. Exact Nuxt UI integration strategy with Vue/Vite.
-6. Fallback UI library if Nuxt UI is awkward without Nuxt.
-7. Registry library choice: `go-containerregistry`, `oras-go`, or both.
-8. Terminal reconnect model.
-9. Whether logs are streamed only or optionally persisted/indexed.
-10. Whether Postgres support is needed later.
+| #  | Decision                                                        | Milestone                   |
+|----|-----------------------------------------------------------------|-----------------------------|
+| 9  | Whether logs are streamed only or optionally persisted/indexed  | v0.3                        |
+| 10 | Terminal reconnect model                                        | v0.3                        |
+| 11 | Whether Postgres support is needed and when                     | v0.8+                       |
+| 12 | Exact Nuxt UI integration strategy / fallback component library | Step 4 (frontend bootstrap) |
+| 13 | mTLS as alternative agent auth                                  | v0.8                        |
+| 14 | Multi-cluster controller support (affects DB tenancy model)     | post-v0.8                   |
 
 ## Related
 
 - [Recommended stack](stack.md)
 - [Roadmap](../roadmap.md)
 - [Open product questions](../open-questions.md)
+- [Data model](../data-model.md)
+- [Wire protocol](../wire-protocol.md)

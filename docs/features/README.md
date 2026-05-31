@@ -31,6 +31,10 @@ This feature specification is split by topic so each area can evolve independent
 
 - [MVP recommendation](roadmap.md)
 - [Suggested technical stack](technical-stack/README.md)
+- [Technical decisions (locked + open)](technical-stack/decisions.md)
+- [Data model](data-model.md)
+- [Wire protocol — controller ↔ agent](wire-protocol.md)
+- [Public API contract](../../api/openapi.yaml)
 - [Example Swarm deployment shape](deployment-example.md)
 - [Open questions](open-questions.md)
 
