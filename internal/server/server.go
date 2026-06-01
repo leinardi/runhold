@@ -39,6 +39,10 @@ import (
 	"github.com/leinardi/driftlock/internal/api/tasks"
 	"github.com/leinardi/driftlock/internal/api/volumes"
 	"github.com/leinardi/driftlock/internal/audit"
+	"github.com/leinardi/driftlock/internal/auth/apitoken"
+	"github.com/leinardi/driftlock/internal/auth/identity"
+	"github.com/leinardi/driftlock/internal/auth/localadmin"
+	"github.com/leinardi/driftlock/internal/auth/reverseproxy"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/db"
 	"github.com/leinardi/driftlock/internal/transport/hub"
@@ -56,6 +60,7 @@ const (
 type Server struct {
 	httpSrv       *http.Server
 	auditor       audit.Auditor
+	authCfg       config.AuthConfig
 	agentsHdl     *agents.Handler
 	nodesHdl      *nodes.Handler
 	servicesHdl   *services.Handler
@@ -69,14 +74,16 @@ type Server struct {
 }
 
 // New constructs a Server wired with all v0.1 routes.
+//
+//nolint:gocritic // AuthConfig passed by value intentionally; callers use cfg.Auth or inline literals
 func New(
 	cfg config.ServerConfig,
+	authCfg config.AuthConfig,
 	auditor audit.Auditor,
 	queries *db.Queries,
-	bootstrapToken string,
 ) *Server {
 	agentHub := hub.New(queries)
-	agentsHdl := agents.New(queries, bootstrapToken)
+	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries)
 	servicesHdl := services.New(queries)
 	tasksHdl := tasks.New(queries)
@@ -87,6 +94,7 @@ func New(
 	secretsHdl := secrets.New(queries)
 	srv := &Server{
 		auditor:       auditor,
+		authCfg:       authCfg,
 		agentsHdl:     agentsHdl,
 		nodesHdl:      nodesHdl,
 		servicesHdl:   servicesHdl,
@@ -136,6 +144,8 @@ func (srv *Server) Shutdown(ctx context.Context) error {
 }
 
 func (srv *Server) buildRouter() *chi.Mux {
+	authMW := srv.buildAuthMiddleware()
+
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Recoverer)
@@ -145,29 +155,76 @@ func (srv *Server) buildRouter() *chi.Mux {
 	router.Handle("/metrics", promhttp.Handler())
 
 	router.Route("/api", func(apiRouter chi.Router) {
-		apiRouter.Post("/_debug/audit", srv.handleDebugAudit)
+		// Public endpoints — no auth.
 		apiRouter.Post("/agents/enroll", srv.agentsHdl.Enroll)
-		apiRouter.Get("/agents", srv.agentsHdl.List)
 		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)
-		apiRouter.Get("/nodes", srv.nodesHdl.List)
-		apiRouter.Get("/nodes/{id}", srv.nodesHdl.Get)
-		apiRouter.Get("/services", srv.servicesHdl.List)
-		apiRouter.Get("/services/{id}", srv.servicesHdl.Get)
-		apiRouter.Get("/tasks", srv.tasksHdl.List)
-		apiRouter.Get("/tasks/{id}", srv.tasksHdl.Get)
-		apiRouter.Get("/containers", srv.containersHdl.List)
-		apiRouter.Get("/containers/{id}", srv.containersHdl.Get)
-		apiRouter.Get("/networks", srv.networksHdl.List)
-		apiRouter.Get("/networks/{id}", srv.networksHdl.Get)
-		apiRouter.Get("/volumes", srv.volumesHdl.List)
-		apiRouter.Get("/volumes/{name}", srv.volumesHdl.Get)
-		apiRouter.Get("/configs", srv.configsHdl.List)
-		apiRouter.Get("/configs/{id}", srv.configsHdl.Get)
-		apiRouter.Get("/secrets", srv.secretsHdl.List)
-		apiRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
+
+		// Protected endpoints — require authentication.
+		apiRouter.Group(func(protectedRouter chi.Router) {
+			protectedRouter.Use(authMW)
+
+			protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
+			protectedRouter.Get("/agents", srv.agentsHdl.List)
+			protectedRouter.Get("/nodes", srv.nodesHdl.List)
+			protectedRouter.Get("/nodes/{id}", srv.nodesHdl.Get)
+			protectedRouter.Get("/services", srv.servicesHdl.List)
+			protectedRouter.Get("/services/{id}", srv.servicesHdl.Get)
+			protectedRouter.Get("/tasks", srv.tasksHdl.List)
+			protectedRouter.Get("/tasks/{id}", srv.tasksHdl.Get)
+			protectedRouter.Get("/containers", srv.containersHdl.List)
+			protectedRouter.Get("/containers/{id}", srv.containersHdl.Get)
+			protectedRouter.Get("/networks", srv.networksHdl.List)
+			protectedRouter.Get("/networks/{id}", srv.networksHdl.Get)
+			protectedRouter.Get("/volumes", srv.volumesHdl.List)
+			protectedRouter.Get("/volumes/{name}", srv.volumesHdl.Get)
+			protectedRouter.Get("/configs", srv.configsHdl.List)
+			protectedRouter.Get("/configs/{id}", srv.configsHdl.Get)
+			protectedRouter.Get("/secrets", srv.secretsHdl.List)
+			protectedRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
+		})
 	})
 
 	return router
+}
+
+// buildAuthMiddleware returns the auth middleware for the configured mode.
+// When mode is "" (development), a passthrough middleware is returned that
+// injects an admin identity so all routes remain accessible.
+func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
+	switch srv.authCfg.Mode {
+	case config.AuthModeReverseProxy:
+		return reverseproxy.Middleware(reverseproxy.Config{
+			TrustedHeaderUser: srv.authCfg.ReverseProxy.TrustedHeaderUser,
+			RoleMap:           srv.authCfg.ReverseProxy.RoleMap,
+		})
+
+	case config.AuthModeLocalAdmin:
+		return localadmin.Middleware(localadmin.Config{
+			PasswordFile: srv.authCfg.LocalAdmin.PasswordFile,
+		})
+
+	case config.AuthModeAPITokens:
+		tokens := make([]apitoken.TokenConfig, 0, len(srv.authCfg.APITokens))
+
+		for _, tc := range srv.authCfg.APITokens {
+			tokens = append(tokens, apitoken.TokenConfig{
+				Name:      tc.Name,
+				Role:      identity.Role(tc.Role),
+				TokenFile: tc.TokenFile,
+			})
+		}
+
+		return apitoken.Middleware(tokens)
+
+	default:
+		// No auth mode configured — inject admin identity to allow all access.
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
+				ident := identity.Identity{Actor: "anon", Role: identity.RoleAdmin, Source: "none"}
+				next.ServeHTTP(resp, req.WithContext(identity.NewContext(req.Context(), ident)))
+			})
+		}
+	}
 }
 
 func (*Server) handleHealthz(resp http.ResponseWriter, _ *http.Request) {

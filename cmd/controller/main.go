@@ -85,7 +85,7 @@ func run() error {
 
 	queries := db.New(database)
 	auditor := audit.New(queries)
-	srv := server.New(cfg.Server, auditor, queries, cfg.Auth.BootstrapToken)
+	srv := server.New(cfg.Server, cfg.Auth, auditor, queries)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
 

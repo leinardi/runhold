@@ -47,6 +47,16 @@ func IsNotFound(err error) bool {
 	return errors.Is(err, sql.ErrNoRows)
 }
 
+// WriteUnauthenticated writes a 401 JSON error response.
+func WriteUnauthenticated(resp http.ResponseWriter) {
+	writeErr(resp, http.StatusUnauthorized, "unauthenticated", "authentication required")
+}
+
+// WriteForbidden writes a 403 JSON error response.
+func WriteForbidden(resp http.ResponseWriter) {
+	writeErr(resp, http.StatusForbidden, "forbidden", "insufficient permissions")
+}
+
 // WriteNotFound writes a 404 JSON error response.
 func WriteNotFound(resp http.ResponseWriter) {
 	writeErr(resp, http.StatusNotFound, "not_found", "resource not found")

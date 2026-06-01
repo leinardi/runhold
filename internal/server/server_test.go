@@ -41,7 +41,7 @@ func newTestServer(t *testing.T) http.Handler {
 
 	cfg := config.ServerConfig{Addr: ":0"}
 	queries := db.New(&sql.DB{})
-	srv := server.New(cfg, noopAuditor{}, queries, "test-bootstrap")
+	srv := server.New(cfg, config.AuthConfig{}, noopAuditor{}, queries)
 
 	return srv.Handler()
 }

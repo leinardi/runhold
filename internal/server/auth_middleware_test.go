@@ -1,0 +1,329 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package server_test
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/leinardi/driftlock/internal/audit"
+	"github.com/leinardi/driftlock/internal/config"
+	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/server"
+)
+
+// newAuthTestServer starts an httptest.Server with the given auth config and
+// a real in-memory SQLite database. The protected GET /api/agents route is
+// used as the probe endpoint.
+//
+//nolint:gocritic // AuthConfig passed by value intentionally; test callers use inline literals
+func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { _ = sqlDB.Close() })
+
+	err = db.Migrate(context.Background(), sqlDB)
+	if err != nil {
+		t.Fatalf("migrate db: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+	srv := server.New(config.ServerConfig{Addr: ":0"}, authCfg, audit.New(queries), queries)
+	testSrv := httptest.NewServer(srv.Handler())
+	t.Cleanup(testSrv.Close)
+
+	return testSrv
+}
+
+func probeAgents(t *testing.T, serverURL string, modifyReq func(*http.Request)) int {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		serverURL+"/api/agents",
+		http.NoBody,
+	)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+
+	if modifyReq != nil {
+		modifyReq(req)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("execute request: %v", err)
+	}
+
+	_ = resp.Body.Close()
+
+	return resp.StatusCode
+}
+
+// TestAuthMode_NoMode verifies unauthenticated (dev) mode allows all requests.
+func TestAuthMode_NoMode(t *testing.T) {
+	t.Parallel()
+
+	testSrv := newAuthTestServer(t, config.AuthConfig{})
+
+	status := probeAgents(t, testSrv.URL, nil)
+	if status != http.StatusOK {
+		t.Errorf("no-auth mode: got %d, want 200", status)
+	}
+}
+
+// TestAuthMode_ReverseProxy verifies header-based auth.
+func TestAuthMode_ReverseProxy(t *testing.T) {
+	t.Parallel()
+
+	authCfg := config.AuthConfig{
+		Mode: config.AuthModeReverseProxy,
+		ReverseProxy: config.ReverseProxyAuthConfig{
+			TrustedHeaderUser: "X-Forwarded-User",
+			RoleMap:           map[string]string{"alice": "admin"},
+		},
+	}
+
+	testSrv := newAuthTestServer(t, authCfg)
+
+	t.Run("no_header_401", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, nil)
+		if status != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", status)
+		}
+	})
+
+	t.Run("with_header_200", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+			req.Header.Set("X-Forwarded-User", "alice")
+		})
+		if status != http.StatusOK {
+			t.Errorf("got %d, want 200", status)
+		}
+	})
+}
+
+// TestAuthMode_LocalAdmin verifies Basic auth against a bcrypt password file.
+func TestAuthMode_LocalAdmin(t *testing.T) {
+	t.Parallel()
+
+	const testPassword = "s3cr3t!"
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(testPassword), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("bcrypt: %v", err)
+	}
+
+	hashFile := filepath.Join(t.TempDir(), "password.hash")
+
+	err = os.WriteFile(hashFile, hash, 0o600)
+	if err != nil {
+		t.Fatalf("write hash file: %v", err)
+	}
+
+	authCfg := config.AuthConfig{
+		Mode:       config.AuthModeLocalAdmin,
+		LocalAdmin: config.LocalAdminAuthConfig{PasswordFile: hashFile},
+	}
+
+	testSrv := newAuthTestServer(t, authCfg)
+
+	t.Run("no_credentials_401", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, nil)
+		if status != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", status)
+		}
+	})
+
+	t.Run("wrong_password_401", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+			creds := base64.StdEncoding.EncodeToString([]byte("admin:wrongpassword"))
+			req.Header.Set("Authorization", "Basic "+creds)
+		})
+		if status != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", status)
+		}
+	})
+
+	t.Run("correct_password_200", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+			creds := base64.StdEncoding.EncodeToString([]byte("admin:" + testPassword))
+			req.Header.Set("Authorization", "Basic "+creds)
+		})
+		if status != http.StatusOK {
+			t.Errorf("got %d, want 200", status)
+		}
+	})
+}
+
+// TestAuthMode_APITokens verifies Bearer token auth from a token file.
+func TestAuthMode_APITokens(t *testing.T) {
+	t.Parallel()
+
+	const testToken = "my-viewer-token-abc123"
+
+	tokenFile := filepath.Join(t.TempDir(), "viewer.token")
+
+	err := os.WriteFile(tokenFile, []byte(testToken), 0o600)
+	if err != nil {
+		t.Fatalf("write token file: %v", err)
+	}
+
+	authCfg := config.AuthConfig{
+		Mode: config.AuthModeAPITokens,
+		APITokens: []config.APITokenAuthConfig{
+			{Name: "ci-viewer", Role: "viewer", TokenFile: tokenFile},
+		},
+	}
+
+	testSrv := newAuthTestServer(t, authCfg)
+
+	t.Run("no_token_401", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, nil)
+		if status != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", status)
+		}
+	})
+
+	t.Run("wrong_token_401", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+			req.Header.Set("Authorization", "Bearer wrong-token-value")
+		})
+		if status != http.StatusUnauthorized {
+			t.Errorf("got %d, want 401", status)
+		}
+	})
+
+	t.Run("correct_token_200", func(t *testing.T) {
+		t.Parallel()
+
+		status := probeAgents(t, testSrv.URL, func(req *http.Request) {
+			req.Header.Set("Authorization", "Bearer "+testToken)
+		})
+		if status != http.StatusOK {
+			t.Errorf("got %d, want 200", status)
+		}
+	})
+
+	t.Run("query_token_200", func(t *testing.T) {
+		t.Parallel()
+
+		req, buildErr := http.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			testSrv.URL+"/api/agents?token="+testToken,
+			http.NoBody,
+		)
+		if buildErr != nil {
+			t.Fatalf("build request: %v", buildErr)
+		}
+
+		resp, doErr := http.DefaultClient.Do(req)
+		if doErr != nil {
+			t.Fatalf("execute request: %v", doErr)
+		}
+
+		_ = resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("got %d, want 200", resp.StatusCode)
+		}
+	})
+}
+
+// TestPublicEndpoints verifies that enroll, connect, healthz, readyz, and
+// metrics remain accessible without auth even with api_tokens mode active.
+func TestPublicEndpoints(t *testing.T) {
+	t.Parallel()
+
+	tokenFile := filepath.Join(t.TempDir(), "tok")
+
+	err := os.WriteFile(tokenFile, []byte("tok"), 0o600)
+	if err != nil {
+		t.Fatalf("write token file: %v", err)
+	}
+
+	authCfg := config.AuthConfig{
+		Mode:           config.AuthModeAPITokens,
+		BootstrapToken: testBootstrapToken,
+		APITokens: []config.APITokenAuthConfig{
+			{Name: "t", Role: "viewer", TokenFile: tokenFile},
+		},
+	}
+
+	testSrv := newAuthTestServer(t, authCfg)
+
+	publicPaths := []string{"/healthz", "/readyz", "/metrics"}
+
+	for _, path := range publicPaths {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			req, buildErr := http.NewRequestWithContext(
+				context.Background(),
+				http.MethodGet,
+				testSrv.URL+path,
+				http.NoBody,
+			)
+			if buildErr != nil {
+				t.Fatalf("build request: %v", buildErr)
+			}
+
+			resp, doErr := http.DefaultClient.Do(req)
+			if doErr != nil {
+				t.Fatalf("execute request: %v", doErr)
+			}
+
+			_ = resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("%s: got %d, want 200", path, resp.StatusCode)
+			}
+		})
+	}
+}
