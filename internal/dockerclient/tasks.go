@@ -1,0 +1,102 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package dockerclient
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/docker/docker/api/types/swarm"
+)
+
+// TaskInfo holds Swarm task facts. Manager-only; calling on a worker returns an error.
+type TaskInfo struct {
+	TaskID       string
+	ServiceID    string
+	NodeID       string
+	Slot         int64
+	ImageRef     string
+	ImageDigest  string
+	CurrentState string
+	DesiredState string
+	Error        string
+	ExitCode     int64
+	ContainerID  string
+	CollectedAt  string // RFC 3339 UTC
+}
+
+// ListTasks returns all Swarm tasks. Manager-only.
+func (cli *Client) ListTasks(ctx context.Context) ([]TaskInfo, error) {
+	tasks, err := cli.docker.TaskList(ctx, swarm.TaskListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("task list: %w", err)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	result := make([]TaskInfo, 0, len(tasks))
+
+	for idx := range tasks {
+		result = append(result, taskInfoFromSwarm(&tasks[idx], now))
+	}
+
+	return result, nil
+}
+
+func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
+	imageRef, imageDigest := resolveTaskImage(task)
+
+	exitCode := int64(0)
+	containerID := ""
+
+	if task.Status.ContainerStatus != nil {
+		exitCode = int64(task.Status.ContainerStatus.ExitCode)
+		containerID = task.Status.ContainerStatus.ContainerID
+	}
+
+	return TaskInfo{
+		TaskID:       task.ID,
+		ServiceID:    task.ServiceID,
+		NodeID:       task.NodeID,
+		Slot:         int64(task.Slot),
+		ImageRef:     imageRef,
+		ImageDigest:  imageDigest,
+		CurrentState: string(task.Status.State),
+		DesiredState: string(task.DesiredState),
+		Error:        task.Status.Err,
+		ExitCode:     exitCode,
+		ContainerID:  containerID,
+		CollectedAt:  collectedAt,
+	}
+}
+
+func resolveTaskImage(task *swarm.Task) (imageRef, imageDigest string) {
+	if task.Spec.ContainerSpec == nil {
+		return "", ""
+	}
+
+	image := task.Spec.ContainerSpec.Image
+	if parts := strings.SplitN(image, "@", 2); len(parts) == 2 {
+		return parts[0], parts[1]
+	}
+
+	return image, ""
+}

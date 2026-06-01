@@ -1,0 +1,145 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package dockerclient
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/docker/docker/api/types/swarm"
+)
+
+const labelStackNamespace = "com.docker.stack.namespace"
+
+// ServiceInfo holds Swarm service facts. Manager-only; calling on a worker returns an error.
+type ServiceInfo struct {
+	ServiceID       string
+	Name            string
+	Mode            string // "replicated", "global", "replicated_job", "global_job"
+	ReplicasDesired int64
+	ReplicasRunning int64
+	ImageRef        string
+	ImageDigest     string
+	Stack           string
+	Ports           []string
+	Labels          map[string]string
+	CollectedAt     string // RFC 3339 UTC
+}
+
+// ListServices returns all Swarm services. Manager-only.
+func (cli *Client) ListServices(ctx context.Context) ([]ServiceInfo, error) {
+	services, err := cli.docker.ServiceList(ctx, swarm.ServiceListOptions{Status: true})
+	if err != nil {
+		return nil, fmt.Errorf("service list: %w", err)
+	}
+
+	now := time.Now().UTC().Format(time.RFC3339)
+	result := make([]ServiceInfo, 0, len(services))
+
+	for idx := range services {
+		result = append(result, serviceInfoFromSwarm(&services[idx], now))
+	}
+
+	return result, nil
+}
+
+func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
+	mode, desired := resolveServiceMode(svc)
+
+	running := int64(0)
+
+	if svc.ServiceStatus != nil {
+		runningTasks := svc.ServiceStatus.RunningTasks
+		running = int64(runningTasks) //nolint:gosec // replica count safely fits int64
+	}
+
+	imageRef, imageDigest := resolveServiceImage(svc)
+
+	return ServiceInfo{
+		ServiceID:       svc.ID,
+		Name:            svc.Spec.Name,
+		Mode:            mode,
+		ReplicasDesired: desired,
+		ReplicasRunning: running,
+		ImageRef:        imageRef,
+		ImageDigest:     imageDigest,
+		Stack:           svc.Spec.Labels[labelStackNamespace],
+		Ports:           formatServicePorts(svc.Endpoint.Ports),
+		Labels:          svc.Spec.Labels,
+		CollectedAt:     collectedAt,
+	}
+}
+
+func resolveServiceMode(svc *swarm.Service) (mode string, desired int64) {
+	switch {
+	case svc.Spec.Mode.Replicated != nil:
+		mode = "replicated"
+
+		if svc.Spec.Mode.Replicated.Replicas != nil {
+			replicas := *svc.Spec.Mode.Replicated.Replicas
+			desired = int64(replicas) //nolint:gosec // replica count safely fits int64
+		}
+	case svc.Spec.Mode.Global != nil:
+		mode = "global"
+	case svc.Spec.Mode.ReplicatedJob != nil:
+		mode = "replicated_job"
+
+		if svc.Spec.Mode.ReplicatedJob.TotalCompletions != nil {
+			completions := *svc.Spec.Mode.ReplicatedJob.TotalCompletions
+			desired = int64(completions) //nolint:gosec // completion count safely fits int64
+		}
+	case svc.Spec.Mode.GlobalJob != nil:
+		mode = "global_job"
+	default:
+		mode = "unknown"
+	}
+
+	return mode, desired
+}
+
+func resolveServiceImage(svc *swarm.Service) (imageRef, imageDigest string) {
+	if svc.Spec.TaskTemplate.ContainerSpec == nil {
+		return "", ""
+	}
+
+	image := svc.Spec.TaskTemplate.ContainerSpec.Image
+	if parts := strings.SplitN(image, "@", 2); len(parts) == 2 {
+		return parts[0], parts[1]
+	}
+
+	return image, ""
+}
+
+func formatServicePorts(ports []swarm.PortConfig) []string {
+	if len(ports) == 0 {
+		return nil
+	}
+
+	result := make([]string, 0, len(ports))
+
+	for idx := range ports {
+		p := &ports[idx]
+		result = append(result, fmt.Sprintf("%d:%d/%s", p.PublishedPort, p.TargetPort, p.Protocol))
+	}
+
+	return result
+}

@@ -25,12 +25,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
+	"github.com/leinardi/driftlock/internal/agent/collector"
 	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
@@ -47,21 +49,23 @@ type Client struct {
 	agentID       string
 	rawToken      string
 	hello         *wire.HelloPayload
-	snapshot      *wire.InventorySnapshotPayload
+	coll          *collector.Collector
+
+	mu sync.Mutex // protects concurrent wsjson.Write calls on the same conn
 }
 
-// New creates a Client. snapshot may be nil when the agent is not a Swarm manager.
+// New creates a Client. coll drives inventory collection and sends snapshots/deltas.
 func New(
 	controllerURL, agentID, rawToken string,
 	hello *wire.HelloPayload,
-	snapshot *wire.InventorySnapshotPayload,
+	coll *collector.Collector,
 ) *Client {
 	return &Client{
 		controllerURL: controllerURL,
 		agentID:       agentID,
 		rawToken:      rawToken,
 		hello:         hello,
-		snapshot:      snapshot,
+		coll:          coll,
 	}
 }
 
@@ -109,77 +113,113 @@ func (cli *Client) connect(ctx context.Context) error {
 		return fmt.Errorf("dial controller: %w", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort close on exit
+	defer conn.CloseNow() //nolint:errcheck // best-effort close on session exit
 
 	logger.L().Info("connected to controller", slog.String("url", connectURL))
 
-	err = cli.sendHello(ctx, conn)
+	sessCtx, sessCancel := context.WithCancel(ctx)
+	defer sessCancel()
+
+	sendFn := cli.makeSendFn(sessCtx, conn)
+
+	err = sendFn(wire.TypeHello, cli.hello)
 	if err != nil {
 		return fmt.Errorf("send hello: %w", err)
 	}
 
-	if cli.snapshot != nil {
-		err = cli.sendSnapshot(ctx, conn)
+	// Launch collector goroutine; cancel session if it exits unexpectedly.
+	go func() {
+		cli.coll.Run(sessCtx, sendFn)
+		sessCancel()
+	}()
+
+	// Launch heartbeat goroutine; cancel session if it exits unexpectedly.
+	go func() {
+		heartbeatLoop(sessCtx, sendFn)
+		sessCancel()
+	}()
+
+	return cli.readLoop(sessCtx, conn)
+}
+
+func (cli *Client) makeSendFn(ctx context.Context, conn *websocket.Conn) collector.SendFn {
+	return func(msgType wire.MessageType, payload any) error {
+		data, err := json.Marshal(payload)
 		if err != nil {
-			return fmt.Errorf("send snapshot: %w", err)
+			return fmt.Errorf("marshal payload: %w", err)
 		}
+
+		env := wire.Envelope{
+			Type:    msgType,
+			ID:      uuid.New().String(),
+			TS:      time.Now().UTC(),
+			Payload: data,
+		}
+
+		cli.mu.Lock()
+		defer cli.mu.Unlock()
+
+		err = wsjson.Write(ctx, conn, env)
+		if err != nil {
+			return fmt.Errorf("write envelope: %w", err)
+		}
+
+		return nil
+	}
+}
+
+func (cli *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
+	for {
+		var env wire.Envelope
+
+		err := wsjson.Read(ctx, conn, &env)
+		if err != nil {
+			if ctx.Err() != nil || websocket.CloseStatus(err) != -1 {
+				return nil //nolint:nilerr // normal WebSocket close is not a session error
+			}
+
+			return fmt.Errorf("read: %w", err)
+		}
+
+		cli.handleIncoming(&env)
+	}
+}
+
+func (cli *Client) handleIncoming(env *wire.Envelope) {
+	if env.Type != wire.TypeActionRequest {
+		return
 	}
 
-	return heartbeatLoop(ctx, conn)
-}
+	var req wire.ActionRequestPayload
 
-func (cli *Client) sendHello(ctx context.Context, conn *websocket.Conn) error {
-	return sendEnvelope(ctx, conn, wire.TypeHello, cli.hello)
-}
-
-func (cli *Client) sendSnapshot(ctx context.Context, conn *websocket.Conn) error {
-	return sendEnvelope(ctx, conn, wire.TypeInventorySnapshot, cli.snapshot)
-}
-
-func sendEnvelope(
-	ctx context.Context,
-	conn *websocket.Conn,
-	msgType wire.MessageType,
-	payload any,
-) error {
-	data, err := json.Marshal(payload)
+	err := json.Unmarshal(env.Payload, &req)
 	if err != nil {
-		return fmt.Errorf("marshal payload: %w", err)
+		logger.L().Warn("unmarshal action request",
+			slog.String("err", err.Error()),
+		)
+
+		return
 	}
 
-	env := wire.Envelope{
-		Type:    msgType,
-		ID:      uuid.New().String(),
-		TS:      time.Now().UTC(),
-		Payload: data,
+	if req.Action == wire.ActionInventoryRefresh {
+		cli.coll.TriggerRefresh()
 	}
-
-	err = wsjson.Write(ctx, conn, env)
-	if err != nil {
-		return fmt.Errorf("write envelope: %w", err)
-	}
-
-	return nil
 }
 
-func heartbeatLoop(ctx context.Context, conn *websocket.Conn) error {
+func heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-ticker.C:
-			env := wire.Envelope{
-				Type: wire.TypeHeartbeat,
-				ID:   uuid.New().String(),
-				TS:   time.Now().UTC(),
-			}
-
-			err := wsjson.Write(ctx, conn, env)
+			err := sendFn(wire.TypeHeartbeat, struct{}{})
 			if err != nil {
-				return fmt.Errorf("write heartbeat: %w", err)
+				logger.L().Warn("heartbeat failed", slog.String("err", err.Error()))
+
+				return
 			}
 		}
 	}

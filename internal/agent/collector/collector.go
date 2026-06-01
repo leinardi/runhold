@@ -1,0 +1,527 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package collector builds Docker inventory snapshots and delta events for the agent.
+package collector
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/docker/docker/api/types/events"
+
+	"github.com/leinardi/driftlock/internal/dockerclient"
+	"github.com/leinardi/driftlock/internal/logger"
+	"github.com/leinardi/driftlock/internal/transport/wire"
+)
+
+const defaultResyncInterval = 5 * time.Minute
+
+// SendFn delivers a wire message to the controller. Returns an error if the
+// connection is broken; callers should stop the collector loop on error.
+type SendFn func(msgType wire.MessageType, payload any) error
+
+// Collector builds inventory snapshots and delta events from the local Docker engine.
+type Collector struct {
+	docker         *dockerclient.Client
+	isManager      bool
+	resyncInterval time.Duration
+	refreshCh      chan struct{}
+}
+
+// New creates a Collector. Pass isManager=true on Swarm manager nodes to collect
+// services, tasks, configs, and secrets in addition to the common resource kinds.
+func New(docker *dockerclient.Client, isManager bool) *Collector {
+	return &Collector{
+		docker:         docker,
+		isManager:      isManager,
+		resyncInterval: defaultResyncInterval,
+		refreshCh:      make(chan struct{}, 1),
+	}
+}
+
+// WithResyncInterval overrides the periodic full-resync interval (default 5 min).
+func (coll *Collector) WithResyncInterval(d time.Duration) *Collector {
+	coll.resyncInterval = d
+
+	return coll
+}
+
+// TriggerRefresh schedules an immediate full snapshot. Non-blocking; silently drops
+// the request if one is already pending.
+func (coll *Collector) TriggerRefresh() {
+	select {
+	case coll.refreshCh <- struct{}{}:
+	default:
+	}
+}
+
+// Run collects inventory until ctx is canceled. It sends an initial full snapshot,
+// subscribes to Docker events for incremental deltas, and periodically re-sends a
+// full snapshot to correct any drift.
+func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
+	log := logger.L()
+
+	err := coll.sendSnapshot(ctx, sendFn)
+	if err != nil {
+		log.Warn("initial snapshot failed", slog.String("err", err.Error()))
+
+		return
+	}
+
+	ticker := time.NewTicker(coll.resyncInterval)
+	defer ticker.Stop()
+
+	eventCh, errCh := coll.docker.Subscribe(ctx)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case evErr := <-errCh:
+			log.Warn("docker events disconnected, resyncing",
+				slog.String("err", evErr.Error()),
+			)
+
+			_ = coll.sendSnapshot(ctx, sendFn)
+
+			eventCh, errCh = coll.docker.Subscribe(ctx)
+		case msg := <-eventCh:
+			coll.handleEvent(ctx, &msg, sendFn)
+		case <-coll.refreshCh:
+			err = coll.sendSnapshot(ctx, sendFn)
+			if err != nil {
+				log.Warn("refresh snapshot failed", slog.String("err", err.Error()))
+			}
+		case <-ticker.C:
+			err = coll.sendSnapshot(ctx, sendFn)
+			if err != nil {
+				log.Warn("periodic snapshot failed", slog.String("err", err.Error()))
+			}
+		}
+	}
+}
+
+func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
+	snapshot := coll.buildFullSnapshot(ctx)
+
+	err := sendFn(wire.TypeInventorySnapshot, snapshot)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+//nolint:exhaustive // event dispatch has one branch per relevant event type; unhandled types are intentionally ignored
+func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sendFn SendFn) {
+	log := logger.L()
+
+	isRemove := msg.Action == events.ActionDestroy || msg.Action == events.ActionRemove
+
+	switch msg.Type {
+	case events.ContainerEventType:
+		if isRemove {
+			sendDeltaRemove(sendFn, wire.KindContainer, msg.Actor.ID)
+
+			return
+		}
+
+		err := coll.sendContainerUpdate(ctx, sendFn)
+		if err != nil {
+			log.Warn("container update failed", slog.String("err", err.Error()))
+		}
+	case events.ServiceEventType:
+		if isRemove {
+			sendDeltaRemove(sendFn, wire.KindService, msg.Actor.ID)
+
+			return
+		}
+
+		err := coll.sendServiceUpdate(ctx, sendFn)
+		if err != nil {
+			log.Warn("service update failed", slog.String("err", err.Error()))
+		}
+	case events.NetworkEventType:
+		if isRemove {
+			sendDeltaRemove(sendFn, wire.KindNetwork, msg.Actor.ID)
+
+			return
+		}
+
+		err := coll.sendNetworkUpdate(ctx, sendFn)
+		if err != nil {
+			log.Warn("network update failed", slog.String("err", err.Error()))
+		}
+	case events.VolumeEventType:
+		if isRemove {
+			sendDeltaRemove(sendFn, wire.KindVolume, msg.Actor.ID)
+
+			return
+		}
+
+		err := coll.sendVolumeUpdate(ctx, sendFn)
+		if err != nil {
+			log.Warn("volume update failed", slog.String("err", err.Error()))
+		}
+	}
+}
+
+func sendDeltaRemove(sendFn SendFn, kind wire.InventoryKind, resourceID string) {
+	log := logger.L()
+
+	delta := &wire.InventoryDeltaPayload{
+		Remove: []wire.DeltaItem{{Kind: kind, ID: resourceID}},
+	}
+
+	err := sendFn(wire.TypeInventoryDelta, delta)
+	if err != nil {
+		log.Warn("send delta remove failed",
+			slog.String("kind", string(kind)),
+			slog.String("id", resourceID),
+			slog.String("err", err.Error()),
+		)
+	}
+}
+
+func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) error {
+	containers, err := coll.docker.ListContainers(ctx)
+	if err != nil {
+		return fmt.Errorf("list containers: %w", err)
+	}
+
+	records := make([]wire.ContainerRecord, 0, len(containers))
+
+	for idx := range containers {
+		records = append(records, containerInfoToRecord(&containers[idx]))
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Containers: records})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) error {
+	if !coll.isManager {
+		return nil
+	}
+
+	services, err := coll.docker.ListServices(ctx)
+	if err != nil {
+		return fmt.Errorf("list services: %w", err)
+	}
+
+	records := make([]wire.ServiceRecord, 0, len(services))
+
+	for idx := range services {
+		records = append(records, serviceInfoToRecord(&services[idx]))
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Services: records})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) error {
+	networks, err := coll.docker.ListNetworks(ctx)
+	if err != nil {
+		return fmt.Errorf("list networks: %w", err)
+	}
+
+	records := make([]wire.NetworkRecord, 0, len(networks))
+
+	for idx := range networks {
+		records = append(records, networkInfoToRecord(&networks[idx]))
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Networks: records})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) error {
+	volumes, err := coll.docker.ListVolumes(ctx)
+	if err != nil {
+		return fmt.Errorf("list volumes: %w", err)
+	}
+
+	records := make([]wire.VolumeRecord, 0, len(volumes))
+
+	for idx := range volumes {
+		records = append(records, volumeInfoToRecord(&volumes[idx]))
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Volumes: records})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySnapshotPayload {
+	snap := &wire.InventorySnapshotPayload{}
+	log := logger.L()
+
+	nodes, err := coll.collectNodes(ctx)
+	if err != nil {
+		log.Warn("node list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Nodes = nodes
+	}
+
+	containers, err := coll.docker.ListContainers(ctx)
+	if err != nil {
+		log.Warn("container list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Containers = make([]wire.ContainerRecord, 0, len(containers))
+
+		for idx := range containers {
+			snap.Containers = append(snap.Containers, containerInfoToRecord(&containers[idx]))
+		}
+	}
+
+	networks, err := coll.docker.ListNetworks(ctx)
+	if err != nil {
+		log.Warn("network list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Networks = make([]wire.NetworkRecord, 0, len(networks))
+
+		for idx := range networks {
+			snap.Networks = append(snap.Networks, networkInfoToRecord(&networks[idx]))
+		}
+	}
+
+	volumes, err := coll.docker.ListVolumes(ctx)
+	if err != nil {
+		log.Warn("volume list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Volumes = make([]wire.VolumeRecord, 0, len(volumes))
+
+		for idx := range volumes {
+			snap.Volumes = append(snap.Volumes, volumeInfoToRecord(&volumes[idx]))
+		}
+	}
+
+	if coll.isManager {
+		coll.collectManagerResources(ctx, snap)
+	}
+
+	return snap
+}
+
+func (coll *Collector) collectNodes(ctx context.Context) ([]wire.NodeRecord, error) {
+	if !coll.isManager {
+		return nil, nil
+	}
+
+	nodeInfos, err := coll.docker.NodeList(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("node list: %w", err)
+	}
+
+	records := make([]wire.NodeRecord, 0, len(nodeInfos))
+
+	for idx := range nodeInfos {
+		node := &nodeInfos[idx]
+		records = append(records, wire.NodeRecord{
+			NodeID:        node.NodeID,
+			Hostname:      node.Hostname,
+			Role:          node.Role,
+			Availability:  node.Availability,
+			Status:        node.Status,
+			ManagerStatus: node.ManagerStatus,
+			EngineVersion: node.EngineVersion,
+			OS:            node.OS,
+			Arch:          node.Arch,
+			Addr:          node.Addr,
+			Labels:        node.Labels,
+			CPUCount:      node.CPUCount,
+			MemBytes:      node.MemBytes,
+		})
+	}
+
+	return records, nil
+}
+
+func (coll *Collector) collectManagerResources(
+	ctx context.Context,
+	snap *wire.InventorySnapshotPayload,
+) {
+	log := logger.L()
+
+	services, err := coll.docker.ListServices(ctx)
+	if err != nil {
+		log.Warn("service list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Services = make([]wire.ServiceRecord, 0, len(services))
+
+		for idx := range services {
+			snap.Services = append(snap.Services, serviceInfoToRecord(&services[idx]))
+		}
+	}
+
+	tasks, err := coll.docker.ListTasks(ctx)
+	if err != nil {
+		log.Warn("task list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Tasks = make([]wire.TaskRecord, 0, len(tasks))
+
+		for idx := range tasks {
+			snap.Tasks = append(snap.Tasks, taskInfoToRecord(&tasks[idx]))
+		}
+	}
+
+	configs, err := coll.docker.ListConfigs(ctx)
+	if err != nil {
+		log.Warn("config list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Configs = make([]wire.ConfigRecord, 0, len(configs))
+
+		for idx := range configs {
+			snap.Configs = append(snap.Configs, configInfoToRecord(&configs[idx]))
+		}
+	}
+
+	secrets, err := coll.docker.ListSecrets(ctx)
+	if err != nil {
+		log.Warn("secret list failed", slog.String("err", err.Error()))
+	} else {
+		snap.Secrets = make([]wire.SecretRecord, 0, len(secrets))
+
+		for idx := range secrets {
+			snap.Secrets = append(snap.Secrets, secretInfoToRecord(&secrets[idx]))
+		}
+	}
+}
+
+func containerInfoToRecord(info *dockerclient.ContainerInfo) wire.ContainerRecord {
+	return wire.ContainerRecord{
+		ContainerID:    info.ContainerID,
+		Name:           info.Name,
+		ImageRef:       info.ImageRef,
+		ImageID:        info.ImageID,
+		Status:         info.Status,
+		HealthStatus:   info.HealthStatus,
+		RestartCount:   info.RestartCount,
+		Ports:          info.Ports,
+		Labels:         info.Labels,
+		ComposeProject: info.ComposeProject,
+		ComposeService: info.ComposeService,
+		SwarmTaskID:    info.SwarmTaskID,
+		SwarmServiceID: info.SwarmServiceID,
+		CreatedAt:      info.CreatedAt,
+		StartedAt:      info.StartedAt,
+		FinishedAt:     info.FinishedAt,
+		CollectedAt:    info.CollectedAt,
+	}
+}
+
+func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
+	return wire.ServiceRecord{
+		ServiceID:       svc.ServiceID,
+		Name:            svc.Name,
+		Mode:            svc.Mode,
+		ReplicasDesired: svc.ReplicasDesired,
+		ReplicasRunning: svc.ReplicasRunning,
+		ImageRef:        svc.ImageRef,
+		ImageDigest:     svc.ImageDigest,
+		Stack:           svc.Stack,
+		Ports:           svc.Ports,
+		Labels:          svc.Labels,
+		CollectedAt:     svc.CollectedAt,
+	}
+}
+
+func taskInfoToRecord(task *dockerclient.TaskInfo) wire.TaskRecord {
+	return wire.TaskRecord{
+		TaskID:       task.TaskID,
+		ServiceID:    task.ServiceID,
+		NodeID:       task.NodeID,
+		Slot:         task.Slot,
+		ImageRef:     task.ImageRef,
+		ImageDigest:  task.ImageDigest,
+		CurrentState: task.CurrentState,
+		DesiredState: task.DesiredState,
+		Error:        task.Error,
+		ExitCode:     task.ExitCode,
+		ContainerID:  task.ContainerID,
+		CollectedAt:  task.CollectedAt,
+	}
+}
+
+func networkInfoToRecord(netInfo *dockerclient.NetworkInfo) wire.NetworkRecord {
+	return wire.NetworkRecord{
+		NetworkID:   netInfo.NetworkID,
+		Name:        netInfo.Name,
+		Driver:      netInfo.Driver,
+		Scope:       netInfo.Scope,
+		IPAM:        netInfo.IPAM,
+		Labels:      netInfo.Labels,
+		Internal:    netInfo.Internal,
+		Attachable:  netInfo.Attachable,
+		Ingress:     netInfo.Ingress,
+		CollectedAt: netInfo.CollectedAt,
+	}
+}
+
+func volumeInfoToRecord(vol *dockerclient.VolumeInfo) wire.VolumeRecord {
+	return wire.VolumeRecord{
+		VolumeName:  vol.VolumeName,
+		Driver:      vol.Driver,
+		Scope:       vol.Scope,
+		Mountpoint:  vol.Mountpoint,
+		Labels:      vol.Labels,
+		Options:     vol.Options,
+		CollectedAt: vol.CollectedAt,
+	}
+}
+
+func configInfoToRecord(cfgInfo *dockerclient.ConfigInfo) wire.ConfigRecord {
+	return wire.ConfigRecord{
+		ConfigID:    cfgInfo.ConfigID,
+		Name:        cfgInfo.Name,
+		Labels:      cfgInfo.Labels,
+		CreatedAt:   cfgInfo.CreatedAt,
+		UpdatedAt:   cfgInfo.UpdatedAt,
+		CollectedAt: cfgInfo.CollectedAt,
+	}
+}
+
+func secretInfoToRecord(secInfo *dockerclient.SecretInfo) wire.SecretRecord {
+	return wire.SecretRecord{
+		SecretID:    secInfo.SecretID,
+		Name:        secInfo.Name,
+		Labels:      secInfo.Labels,
+		CreatedAt:   secInfo.CreatedAt,
+		UpdatedAt:   secInfo.UpdatedAt,
+		CollectedAt: secInfo.CollectedAt,
+	}
+}
