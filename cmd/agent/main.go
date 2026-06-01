@@ -32,6 +32,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/leinardi/driftlock/internal/agent/collector"
 	"github.com/leinardi/driftlock/internal/agentstate"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/dockerclient"
@@ -104,19 +105,16 @@ func run() error {
 		SwarmRole:     engineInfo.SwarmRole,
 	}
 
-	var snapshot *wire.InventorySnapshotPayload
+	isManager := engineInfo.SwarmRole == "manager"
+	coll := collector.New(dockerCli, isManager)
 
-	if engineInfo.SwarmRole == "manager" {
-		nodeInfos, nodeErr := dockerCli.NodeList(ctx)
-		if nodeErr != nil {
-			log.Warn("node list unavailable", slog.String("err", nodeErr.Error()))
-		} else {
-			snapshot = buildSnapshot(nodeInfos)
-		}
-	}
+	log.Info("starting agent",
+		slog.String("agent_id", state.AgentID),
+		slog.Bool("is_manager", isManager),
+	)
 
-	client := agent.New(cfg.Controller.URL, state.AgentID, state.Token, hello, snapshot)
-	client.Run(ctx)
+	agentClient := agent.New(cfg.Controller.URL, state.AgentID, state.Token, hello, coll)
+	agentClient.Run(ctx)
 
 	return nil
 }
@@ -192,29 +190,4 @@ func enroll(
 	logger.L().Info("enrolled with controller")
 
 	return &agentstate.State{AgentID: result.AgentID, Token: result.Token}, nil
-}
-
-func buildSnapshot(nodeInfos []dockerclient.NodeInfo) *wire.InventorySnapshotPayload {
-	records := make([]wire.NodeRecord, 0, len(nodeInfos))
-
-	for idx := range nodeInfos {
-		nodeInfo := &nodeInfos[idx]
-		records = append(records, wire.NodeRecord{
-			NodeID:        nodeInfo.NodeID,
-			Hostname:      nodeInfo.Hostname,
-			Role:          nodeInfo.Role,
-			Availability:  nodeInfo.Availability,
-			Status:        nodeInfo.Status,
-			ManagerStatus: nodeInfo.ManagerStatus,
-			EngineVersion: nodeInfo.EngineVersion,
-			OS:            nodeInfo.OS,
-			Arch:          nodeInfo.Arch,
-			Addr:          nodeInfo.Addr,
-			Labels:        nodeInfo.Labels,
-			CPUCount:      nodeInfo.CPUCount,
-			MemBytes:      nodeInfo.MemBytes,
-		})
-	}
-
-	return &wire.InventorySnapshotPayload{Nodes: records}
 }
