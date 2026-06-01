@@ -1,0 +1,179 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package db
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
+)
+
+// UpsertTaskParams holds the parameters for UpsertTask.
+type UpsertTaskParams struct {
+	TaskID       string
+	ServiceID    sql.NullString
+	NodeID       sql.NullString
+	AgentID      sql.NullString
+	Slot         sql.NullInt64
+	ImageRef     string
+	ImageDigest  sql.NullString
+	CurrentState string
+	DesiredState string
+	Error        sql.NullString
+	ExitCode     sql.NullInt64
+	ContainerID  sql.NullString
+	CollectedAt  string // RFC 3339 UTC
+}
+
+// UpsertTask inserts or updates a task row identified by task_id.
+//
+//nolint:dupl // structurally similar to UpsertService — both delegate to generated code with different field sets
+func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) error {
+	err := qrs.generated.UpsertTask(ctx, sqlcgen.UpsertTaskParams{
+		TaskID:       params.TaskID,
+		ServiceID:    params.ServiceID,
+		NodeID:       params.NodeID,
+		AgentID:      params.AgentID,
+		Slot:         params.Slot,
+		ImageRef:     params.ImageRef,
+		ImageDigest:  params.ImageDigest,
+		CurrentState: params.CurrentState,
+		DesiredState: params.DesiredState,
+		Error:        params.Error,
+		ExitCode:     params.ExitCode,
+		ContainerID:  params.ContainerID,
+		CollectedAt:  params.CollectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert task %q: %w", params.TaskID, err)
+	}
+
+	return nil
+}
+
+// GetTaskByID returns the task with the given ID, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetTaskByID(ctx context.Context, taskID string) (*Task, error) {
+	row, err := qrs.generated.GetTaskByID(ctx, taskID)
+	if err != nil {
+		return nil, fmt.Errorf("get task %q: %w", taskID, err)
+	}
+
+	t := taskFromRow(&row)
+
+	return &t, nil
+}
+
+// ListTasks returns all tasks ordered by collected_at DESC.
+func (qrs *Queries) ListTasks(ctx context.Context) ([]Task, error) {
+	rows, err := qrs.generated.ListTasks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks: %w", err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
+// ListTasksByService returns tasks for the given service_id ordered by collected_at DESC.
+func (qrs *Queries) ListTasksByService(ctx context.Context, serviceID string) ([]Task, error) {
+	rows, err := qrs.generated.ListTasksByService(
+		ctx,
+		sql.NullString{String: serviceID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks by service %q: %w", serviceID, err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
+// ListTasksByNode returns tasks for the given node_id ordered by collected_at DESC.
+func (qrs *Queries) ListTasksByNode(ctx context.Context, nodeID string) ([]Task, error) {
+	rows, err := qrs.generated.ListTasksByNode(ctx, sql.NullString{String: nodeID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("list tasks by node %q: %w", nodeID, err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
+// ListTasksByState returns tasks with the given current_state ordered by collected_at DESC.
+func (qrs *Queries) ListTasksByState(ctx context.Context, currentState string) ([]Task, error) {
+	rows, err := qrs.generated.ListTasksByState(ctx, currentState)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks by state %q: %w", currentState, err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
+// DeleteStaleTasks removes task rows collected before the given RFC 3339 timestamp.
+func (qrs *Queries) DeleteStaleTasks(ctx context.Context, before string) error {
+	err := qrs.generated.DeleteStaleTasks(ctx, before)
+	if err != nil {
+		return fmt.Errorf("delete stale tasks: %w", err)
+	}
+
+	return nil
+}
+
+func taskFromRow(row *sqlcgen.Task) Task {
+	return Task{
+		ID:           row.ID,
+		TaskID:       row.TaskID,
+		ServiceID:    row.ServiceID,
+		NodeID:       row.NodeID,
+		AgentID:      row.AgentID,
+		Slot:         row.Slot,
+		ImageRef:     row.ImageRef,
+		ImageDigest:  row.ImageDigest,
+		CurrentState: row.CurrentState,
+		DesiredState: row.DesiredState,
+		Error:        row.Error,
+		ExitCode:     row.ExitCode,
+		ContainerID:  row.ContainerID,
+		CollectedAt:  row.CollectedAt,
+	}
+}

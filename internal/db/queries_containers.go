@@ -1,0 +1,226 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package db
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
+)
+
+// UpsertContainerParams holds the parameters for UpsertContainer.
+type UpsertContainerParams struct {
+	ContainerID    string
+	AgentID        sql.NullString
+	NodeID         sql.NullString
+	Name           string
+	ImageRef       string
+	ImageID        sql.NullString
+	Status         string
+	HealthStatus   sql.NullString
+	RestartCount   int64
+	Ports          sql.NullString // JSON array
+	Labels         sql.NullString // JSON object
+	ComposeProject sql.NullString
+	ComposeService sql.NullString
+	SwarmTaskID    sql.NullString
+	SwarmServiceID sql.NullString
+	CreatedAt      sql.NullString // RFC 3339 UTC
+	StartedAt      sql.NullString // RFC 3339 UTC
+	FinishedAt     sql.NullString // RFC 3339 UTC
+	CollectedAt    string         // RFC 3339 UTC
+}
+
+// UpsertContainer inserts or updates a container row identified by container_id.
+func (qrs *Queries) UpsertContainer(ctx context.Context, params *UpsertContainerParams) error {
+	err := qrs.generated.UpsertContainer(ctx, sqlcgen.UpsertContainerParams{
+		ContainerID:    params.ContainerID,
+		AgentID:        params.AgentID,
+		NodeID:         params.NodeID,
+		Name:           params.Name,
+		ImageRef:       params.ImageRef,
+		ImageID:        params.ImageID,
+		Status:         params.Status,
+		HealthStatus:   params.HealthStatus,
+		RestartCount:   params.RestartCount,
+		Ports:          params.Ports,
+		Labels:         params.Labels,
+		ComposeProject: params.ComposeProject,
+		ComposeService: params.ComposeService,
+		SwarmTaskID:    params.SwarmTaskID,
+		SwarmServiceID: params.SwarmServiceID,
+		CreatedAt:      params.CreatedAt,
+		StartedAt:      params.StartedAt,
+		FinishedAt:     params.FinishedAt,
+		CollectedAt:    params.CollectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert container %q: %w", params.ContainerID, err)
+	}
+
+	return nil
+}
+
+// GetContainerByID returns the container with the given ID, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetContainerByID(ctx context.Context, containerID string) (*Container, error) {
+	row, err := qrs.generated.GetContainerByID(ctx, containerID)
+	if err != nil {
+		return nil, fmt.Errorf("get container %q: %w", containerID, err)
+	}
+
+	c := containerFromRow(&row)
+
+	return &c, nil
+}
+
+// ListContainers returns all containers ordered by name ascending.
+func (qrs *Queries) ListContainers(ctx context.Context) ([]Container, error) {
+	rows, err := qrs.generated.ListContainers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	containers := make([]Container, 0, len(rows))
+
+	for idx := range rows {
+		containers = append(containers, containerFromRow(&rows[idx]))
+	}
+
+	return containers, nil
+}
+
+// ListContainersByAgent returns containers owned by the given agent.
+func (qrs *Queries) ListContainersByAgent(
+	ctx context.Context,
+	agentID string,
+) ([]Container, error) {
+	rows, err := qrs.generated.ListContainersByAgent(
+		ctx,
+		sql.NullString{String: agentID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list containers by agent %q: %w", agentID, err)
+	}
+
+	containers := make([]Container, 0, len(rows))
+
+	for idx := range rows {
+		containers = append(containers, containerFromRow(&rows[idx]))
+	}
+
+	return containers, nil
+}
+
+// ListContainersByNode returns containers on the given node.
+func (qrs *Queries) ListContainersByNode(ctx context.Context, nodeID string) ([]Container, error) {
+	rows, err := qrs.generated.ListContainersByNode(
+		ctx,
+		sql.NullString{String: nodeID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list containers by node %q: %w", nodeID, err)
+	}
+
+	containers := make([]Container, 0, len(rows))
+
+	for idx := range rows {
+		containers = append(containers, containerFromRow(&rows[idx]))
+	}
+
+	return containers, nil
+}
+
+// ListContainersByStatus returns containers with the given status.
+func (qrs *Queries) ListContainersByStatus(
+	ctx context.Context,
+	status string,
+) ([]Container, error) {
+	rows, err := qrs.generated.ListContainersByStatus(ctx, status)
+	if err != nil {
+		return nil, fmt.Errorf("list containers by status %q: %w", status, err)
+	}
+
+	containers := make([]Container, 0, len(rows))
+
+	for idx := range rows {
+		containers = append(containers, containerFromRow(&rows[idx]))
+	}
+
+	return containers, nil
+}
+
+// ListContainersBySwarmService returns containers belonging to the given Swarm service.
+func (qrs *Queries) ListContainersBySwarmService(
+	ctx context.Context,
+	swarmServiceID string,
+) ([]Container, error) {
+	rows, err := qrs.generated.ListContainersBySwarmService(
+		ctx,
+		sql.NullString{String: swarmServiceID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list containers by swarm service %q: %w", swarmServiceID, err)
+	}
+
+	containers := make([]Container, 0, len(rows))
+
+	for idx := range rows {
+		containers = append(containers, containerFromRow(&rows[idx]))
+	}
+
+	return containers, nil
+}
+
+// DeleteStaleContainers removes container rows collected before the given RFC 3339 timestamp.
+func (qrs *Queries) DeleteStaleContainers(ctx context.Context, before string) error {
+	err := qrs.generated.DeleteStaleContainers(ctx, before)
+	if err != nil {
+		return fmt.Errorf("delete stale containers: %w", err)
+	}
+
+	return nil
+}
+
+func containerFromRow(row *sqlcgen.Container) Container {
+	return Container{
+		ID:             row.ID,
+		ContainerID:    row.ContainerID,
+		AgentID:        row.AgentID,
+		NodeID:         row.NodeID,
+		Name:           row.Name,
+		ImageRef:       row.ImageRef,
+		ImageID:        row.ImageID,
+		Status:         row.Status,
+		HealthStatus:   row.HealthStatus,
+		RestartCount:   row.RestartCount,
+		Ports:          row.Ports,
+		Labels:         row.Labels,
+		ComposeProject: row.ComposeProject,
+		ComposeService: row.ComposeService,
+		SwarmTaskID:    row.SwarmTaskID,
+		SwarmServiceID: row.SwarmServiceID,
+		CreatedAt:      row.CreatedAt,
+		StartedAt:      row.StartedAt,
+		FinishedAt:     row.FinishedAt,
+		CollectedAt:    row.CollectedAt,
+	}
+}

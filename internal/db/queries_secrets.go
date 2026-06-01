@@ -1,0 +1,125 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package db //nolint:dupl // structurally identical to queries_configs.go by design — both tables are metadata-only with the same CRUD shape
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
+)
+
+// UpsertSecretParams holds the parameters for UpsertSecret.
+// Secret values are NEVER stored — metadata only.
+type UpsertSecretParams struct {
+	SecretID    string
+	AgentID     sql.NullString
+	Name        string
+	Labels      sql.NullString // JSON object
+	CreatedAt   sql.NullString // RFC 3339 UTC
+	UpdatedAt   sql.NullString // RFC 3339 UTC
+	CollectedAt string         // RFC 3339 UTC
+}
+
+// UpsertSecret inserts or updates a secret row identified by secret_id.
+func (qrs *Queries) UpsertSecret(ctx context.Context, params *UpsertSecretParams) error {
+	err := qrs.generated.UpsertSecret(ctx, sqlcgen.UpsertSecretParams{
+		SecretID:    params.SecretID,
+		AgentID:     params.AgentID,
+		Name:        params.Name,
+		Labels:      params.Labels,
+		CreatedAt:   params.CreatedAt,
+		UpdatedAt:   params.UpdatedAt,
+		CollectedAt: params.CollectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert secret %q: %w", params.SecretID, err)
+	}
+
+	return nil
+}
+
+// GetSecretByID returns the secret with the given ID, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetSecretByID(ctx context.Context, secretID string) (*Secret, error) {
+	row, err := qrs.generated.GetSecretByID(ctx, secretID)
+	if err != nil {
+		return nil, fmt.Errorf("get secret %q: %w", secretID, err)
+	}
+
+	s := secretFromRow(&row)
+
+	return &s, nil
+}
+
+// ListSecrets returns all secrets ordered by name ascending.
+func (qrs *Queries) ListSecrets(ctx context.Context) ([]Secret, error) {
+	rows, err := qrs.generated.ListSecrets(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list secrets: %w", err)
+	}
+
+	secrets := make([]Secret, 0, len(rows))
+
+	for idx := range rows {
+		secrets = append(secrets, secretFromRow(&rows[idx]))
+	}
+
+	return secrets, nil
+}
+
+// ListSecretsByAgent returns secrets visible to the given agent.
+func (qrs *Queries) ListSecretsByAgent(ctx context.Context, agentID string) ([]Secret, error) {
+	rows, err := qrs.generated.ListSecretsByAgent(ctx, sql.NullString{String: agentID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("list secrets by agent %q: %w", agentID, err)
+	}
+
+	secrets := make([]Secret, 0, len(rows))
+
+	for idx := range rows {
+		secrets = append(secrets, secretFromRow(&rows[idx]))
+	}
+
+	return secrets, nil
+}
+
+// DeleteStaleSecrets removes secret rows collected before the given RFC 3339 timestamp.
+func (qrs *Queries) DeleteStaleSecrets(ctx context.Context, before string) error {
+	err := qrs.generated.DeleteStaleSecrets(ctx, before)
+	if err != nil {
+		return fmt.Errorf("delete stale secrets: %w", err)
+	}
+
+	return nil
+}
+
+func secretFromRow(row *sqlcgen.Secret) Secret {
+	return Secret{
+		ID:          row.ID,
+		SecretID:    row.SecretID,
+		AgentID:     row.AgentID,
+		Name:        row.Name,
+		Labels:      row.Labels,
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+		CollectedAt: row.CollectedAt,
+	}
+}

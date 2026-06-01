@@ -1,0 +1,39 @@
+-- name: UpsertTask :exec
+INSERT INTO tasks (
+    task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+    current_state, desired_state, error, exit_code, container_id, collected_at
+) VALUES (
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?
+)
+ON CONFLICT(task_id) DO UPDATE SET
+    service_id    = excluded.service_id,
+    node_id       = excluded.node_id,
+    agent_id      = excluded.agent_id,
+    slot          = excluded.slot,
+    image_ref     = excluded.image_ref,
+    image_digest  = excluded.image_digest,
+    current_state = excluded.current_state,
+    desired_state = excluded.desired_state,
+    error         = excluded.error,
+    exit_code     = excluded.exit_code,
+    container_id  = excluded.container_id,
+    collected_at  = excluded.collected_at;
+
+-- name: GetTaskByID :one
+SELECT * FROM tasks WHERE task_id = ? LIMIT 1;
+
+-- name: ListTasks :many
+SELECT * FROM tasks ORDER BY collected_at DESC;
+
+-- name: ListTasksByService :many
+SELECT * FROM tasks WHERE service_id = ? ORDER BY collected_at DESC;
+
+-- name: ListTasksByNode :many
+SELECT * FROM tasks WHERE node_id = ? ORDER BY collected_at DESC;
+
+-- name: ListTasksByState :many
+SELECT * FROM tasks WHERE current_state = ? ORDER BY collected_at DESC;
+
+-- name: DeleteStaleTasks :exec
+DELETE FROM tasks WHERE collected_at < ?;

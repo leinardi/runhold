@@ -248,6 +248,291 @@ func TestListAgents(t *testing.T) {
 	}
 }
 
+func TestMigrate_CreatesInventoryTables(t *testing.T) {
+	database := openTestDB(t)
+	ctx := context.Background()
+
+	err := db.Migrate(ctx, database)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	tableChecks := []struct {
+		name string
+		sql  string
+	}{
+		{"services", "SELECT 1 FROM services LIMIT 1"},
+		{"tasks", "SELECT 1 FROM tasks LIMIT 1"},
+		{"containers", "SELECT 1 FROM containers LIMIT 1"},
+		{"networks", "SELECT 1 FROM networks LIMIT 1"},
+		{"volumes", "SELECT 1 FROM volumes LIMIT 1"},
+		{"configs", "SELECT 1 FROM configs LIMIT 1"},
+		{"secrets", "SELECT 1 FROM secrets LIMIT 1"},
+	}
+
+	for _, tc := range tableChecks {
+		_, err = database.ExecContext(ctx, tc.sql)
+		if err != nil {
+			t.Fatalf("%s table not found: %v", tc.name, err)
+		}
+	}
+}
+
+func TestUpsertAndListServices(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	params := &db.UpsertServiceParams{
+		ServiceID:   "svc-001",
+		Name:        "my-service",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		CollectedAt: now,
+	}
+
+	err := queries.UpsertService(ctx, params)
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	// Second upsert updates fields.
+	params.Name = "my-service-renamed"
+
+	err = queries.UpsertService(ctx, params)
+	if err != nil {
+		t.Fatalf("upsert service second time: %v", err)
+	}
+
+	services, err := queries.ListServices(ctx)
+	if err != nil {
+		t.Fatalf("list services: %v", err)
+	}
+
+	if len(services) != 1 {
+		t.Fatalf("expected 1 service (upsert), got %d", len(services))
+	}
+
+	svc := services[0]
+
+	if svc.ServiceID != "svc-001" {
+		t.Errorf("service_id: got %q, want %q", svc.ServiceID, "svc-001")
+	}
+
+	if svc.Name != "my-service-renamed" {
+		t.Errorf("name after update: got %q, want %q", svc.Name, "my-service-renamed")
+	}
+}
+
+func TestGetServiceByID(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-get-001",
+		Name:        "lookup-me",
+		Mode:        "global",
+		ImageRef:    "alpine:3.19",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-get-001")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.Name != "lookup-me" {
+		t.Errorf("name: got %q, want %q", svc.Name, "lookup-me")
+	}
+}
+
+func TestUpsertAndListTasks(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-001",
+		ImageRef:     "nginx:latest",
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  now,
+	})
+	if err != nil {
+		t.Fatalf("upsert task: %v", err)
+	}
+
+	tasks, err := queries.ListTasks(ctx)
+	if err != nil {
+		t.Fatalf("list tasks: %v", err)
+	}
+
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(tasks))
+	}
+
+	if tasks[0].CurrentState != "running" {
+		t.Errorf("current_state: got %q, want %q", tasks[0].CurrentState, "running")
+	}
+}
+
+func TestUpsertAndListContainers(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: "ctr-001",
+		Name:        "web-1",
+		ImageRef:    "nginx:latest",
+		Status:      "running",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert container: %v", err)
+	}
+
+	ctrs, err := queries.ListContainers(ctx)
+	if err != nil {
+		t.Fatalf("list containers: %v", err)
+	}
+
+	if len(ctrs) != 1 {
+		t.Fatalf("expected 1 container, got %d", len(ctrs))
+	}
+
+	if ctrs[0].Name != "web-1" {
+		t.Errorf("name: got %q, want %q", ctrs[0].Name, "web-1")
+	}
+}
+
+func TestUpsertAndListNetworks(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertNetwork(ctx, &db.UpsertNetworkParams{
+		NetworkID:   "net-001",
+		Name:        "overlay-net",
+		Driver:      "overlay",
+		Scope:       "swarm",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert network: %v", err)
+	}
+
+	nets, err := queries.ListNetworks(ctx)
+	if err != nil {
+		t.Fatalf("list networks: %v", err)
+	}
+
+	if len(nets) != 1 {
+		t.Fatalf("expected 1 network, got %d", len(nets))
+	}
+
+	if nets[0].Driver != "overlay" {
+		t.Errorf("driver: got %q, want %q", nets[0].Driver, "overlay")
+	}
+}
+
+func TestUpsertAndListVolumes(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertVolume(ctx, &db.UpsertVolumeParams{
+		VolumeName:  "data-vol",
+		Driver:      "local",
+		Scope:       "local",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert volume: %v", err)
+	}
+
+	vols, err := queries.ListVolumes(ctx)
+	if err != nil {
+		t.Fatalf("list volumes: %v", err)
+	}
+
+	if len(vols) != 1 {
+		t.Fatalf("expected 1 volume, got %d", len(vols))
+	}
+
+	if vols[0].VolumeName != "data-vol" {
+		t.Errorf("volume_name: got %q, want %q", vols[0].VolumeName, "data-vol")
+	}
+}
+
+func TestUpsertAndListConfigs(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertConfig(ctx, &db.UpsertConfigParams{
+		ConfigID:    "cfg-001",
+		Name:        "app.conf",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert config: %v", err)
+	}
+
+	cfgs, err := queries.ListConfigs(ctx)
+	if err != nil {
+		t.Fatalf("list configs: %v", err)
+	}
+
+	if len(cfgs) != 1 {
+		t.Fatalf("expected 1 config, got %d", len(cfgs))
+	}
+
+	if cfgs[0].Name != "app.conf" {
+		t.Errorf("name: got %q, want %q", cfgs[0].Name, "app.conf")
+	}
+}
+
+func TestUpsertAndListSecrets(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second).Format(time.RFC3339)
+
+	err := queries.UpsertSecret(ctx, &db.UpsertSecretParams{
+		SecretID:    "sec-001",
+		Name:        "db-password",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("upsert secret: %v", err)
+	}
+
+	secs, err := queries.ListSecrets(ctx)
+	if err != nil {
+		t.Fatalf("list secrets: %v", err)
+	}
+
+	if len(secs) != 1 {
+		t.Fatalf("expected 1 secret, got %d", len(secs))
+	}
+
+	if secs[0].Name != "db-password" {
+		t.Errorf("name: got %q, want %q", secs[0].Name, "db-password")
+	}
+}
+
 func TestUpsertAndListNodes(t *testing.T) {
 	queries := migratedDB(t)
 	ctx := context.Background()
