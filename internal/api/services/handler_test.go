@@ -34,7 +34,7 @@ import (
 
 func TestServicesList_Empty(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := services.New(queries)
+	hdl := services.New(queries, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -66,7 +66,7 @@ func TestServicesList_Empty(t *testing.T) {
 
 func TestServicesGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := services.New(queries)
+	hdl := services.New(queries, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -96,7 +96,7 @@ func TestServicesList_WithData(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	hdl := services.New(queries)
+	hdl := services.New(queries, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

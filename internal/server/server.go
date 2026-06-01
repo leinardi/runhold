@@ -42,6 +42,7 @@ import (
 	"github.com/leinardi/driftlock/internal/auth/apitoken"
 	"github.com/leinardi/driftlock/internal/auth/identity"
 	"github.com/leinardi/driftlock/internal/auth/localadmin"
+	"github.com/leinardi/driftlock/internal/auth/rbac"
 	"github.com/leinardi/driftlock/internal/auth/reverseproxy"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/db"
@@ -88,9 +89,9 @@ func New(
 	agentDispatcher := dispatcher.New(agentHub, auditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries)
-	servicesHdl := services.New(queries)
+	servicesHdl := services.New(queries, agentDispatcher)
 	tasksHdl := tasks.New(queries)
-	containersHdl := containers.New(queries)
+	containersHdl := containers.New(queries, agentDispatcher)
 	networksHdl := networks.New(queries)
 	volumesHdl := volumes.New(queries)
 	configsHdl := configs.New(queries)
@@ -185,6 +186,17 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/configs/{id}", srv.configsHdl.Get)
 			protectedRouter.Get("/secrets", srv.secretsHdl.List)
 			protectedRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
+
+			// Mutating endpoints — admin role required.
+			protectedRouter.Group(func(adminRouter chi.Router) {
+				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))
+
+				adminRouter.Post("/services/{id}/restart", srv.servicesHdl.Restart)
+				adminRouter.Delete("/services/{id}", srv.servicesHdl.Remove)
+				adminRouter.Post("/containers/{id}/restart", srv.containersHdl.Restart)
+				adminRouter.Post("/containers/{id}/stop", srv.containersHdl.Stop)
+				adminRouter.Delete("/containers/{id}", srv.containersHdl.Remove)
+			})
 		})
 	})
 

@@ -17,7 +17,7 @@
  * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package containers implements HTTP handlers for GET /api/containers.
+// Package containers implements HTTP handlers for /api/containers.
 package containers
 
 import (
@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/driftlock/internal/api/apierr"
 	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/dispatcher"
 )
 
 const contentTypeJSON = "application/json"
@@ -62,12 +63,13 @@ type containerListResponse struct {
 
 // Handler provides HTTP handlers for /api/containers.
 type Handler struct {
-	queries *db.Queries
+	dispatcher *dispatcher.Dispatcher
+	queries    *db.Queries
 }
 
 // New returns a Handler.
-func New(queries *db.Queries) *Handler {
-	return &Handler{queries: queries}
+func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
+	return &Handler{queries: queries, dispatcher: disp}
 }
 
 // List handles GET /api/containers.
