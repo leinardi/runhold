@@ -1,0 +1,100 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Colors" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .swatches {
+          display: flex;
+          gap: 12px;
+      }
+
+      .item {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          flex: 1;
+      }
+
+      .item .sw {
+          height: 58px;
+      }
+
+      .name {
+          font-size: 12px;
+          font-weight: 500;
+      }
+
+      .big {
+          width: 120px;
+          height: 120px;
+          border-radius: var(--radius-lg);
+          background: var(--primary);
+          display: flex;
+          align-items: flex-end;
+          padding: 12px;
+      }
+
+      .big .k {
+          font-family: var(--font-mono);
+          font-size: 12px;
+          color: var(--primary-fg);
+          font-weight: 600;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Primary · cyan-teal — sync / lock / live / interactive</div>
+<div class="row gap-5 mt-3" style="align-items:stretch">
+  <div class="big"><span class="k">--primary</span></div>
+  <div class="swatches" style="flex:1">
+    <div class="item">
+      <div class="sw" style="background:var(--teal-3)"></div>
+      <span class="name">teal-3</span></div>
+    <div class="item">
+      <div class="sw" style="background:var(--teal-4)"></div>
+      <span class="name">teal-4 · hover</span></div>
+    <div class="item">
+      <div class="sw" style="background:var(--teal-5)"></div>
+      <span class="name">teal-5 · base</span></div>
+    <div class="item">
+      <div class="sw" style="background:var(--teal-6)"></div>
+      <span class="name">teal-6 · active</span></div>
+    <div class="item">
+      <div class="sw" style="background:var(--teal-7)"></div>
+      <span class="name">teal-7</span></div>
+  </div>
+</div>
+<div class="row gap-3 mt-4" style="font-size:12px">
+  <span class="sw"
+        style="display:inline-flex;align-items:center;padding:6px 12px;background:var(--primary-bg);border-color:var(--primary-border);color:var(--primary)">--primary-bg · soft fill</span>
+  <span class="subtle">used for primary actions, focus rings, selection &amp; live indicators — never decoration</span>
+</div>
+</body>
+</html>

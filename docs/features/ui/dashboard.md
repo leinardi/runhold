@@ -2,6 +2,16 @@
 
 [Feature index](../README.md) / [UI](README.md) / Dashboard
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Dashboard (first screen).
+> Implemented in [`ui_kits/console/Dashboard.jsx`](../../design_system/ui_kits/console/Dashboard.jsx).
+>
+> **Visual contracts:**
+> badges → [`components/badges.md`](../../design_system/components/badges.md),
+> states → [`components/states.md`](../../design_system/components/states.md),
+> layout → [`components/layout.md`](../../design_system/components/layout.md).
+
+---
+
 The dashboard is **exception-first**: its primary purpose is surfacing problems and maintenance opportunities, not summarising totals.
 
 It should answer:

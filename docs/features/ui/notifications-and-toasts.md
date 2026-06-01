@@ -5,6 +5,9 @@
 DriftLock has three surfaces for transient feedback: toasts (action results), banners (cluster-wide conditions), and inline indicators
 (in-context action progress). They are distinct so urgent conditions stay visible while routine confirmations stay out of the way.
 
+Visual contracts (colours, tokens, anatomy):
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
+
 ## Toast Results
 
 Toasts confirm individual actions. They appear in the bottom-right corner on desktop, and at the bottom of the screen on mobile (see
@@ -63,14 +66,15 @@ from a button the user is already looking at. Use a toast in addition when the a
 
 ## Severity, Colour, and Icons
 
-The same severity vocabulary applies across toasts, banners, and status badges:
+The same severity vocabulary applies across toasts, banners, and status badges. Visual contract and token table:
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#banners).
 
-| Severity | Icon | Token group (see [theming](theming-and-i18n.md)) | Live region |
-|----------|------|--------------------------------------------------|-------------|
-| Info     | ⓘ    | `status.info`                                    | polite      |
-| Success  | ✓    | `status.success`                                 | polite      |
-| Warning  | ⚠    | `status.warning`                                 | polite      |
-| Error    | ✕    | `status.error`                                   | assertive   |
+| Severity | Icon             | Live region |
+|----------|------------------|-------------|
+| Info     | `info`           | polite      |
+| Success  | `circle-check`   | polite      |
+| Warning  | `triangle-alert` | polite      |
+| Error    | `circle-x`       | assertive   |
 
 Colour must never be the only carrier of severity — icon + text are always present (see
 [Accessibility](accessibility.md#status-colours-and-badges)).
@@ -88,3 +92,4 @@ live with the notifications backend documentation.
 - [Accessibility](accessibility.md)
 - [Theming and i18n](theming-and-i18n.md)
 - [Notifications backend](../notifications.md)
+- [States visual contracts](../../design_system/components/states.md)

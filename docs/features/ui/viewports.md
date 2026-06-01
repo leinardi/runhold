@@ -2,6 +2,14 @@
 
 [Feature index](../README.md) / [UI](README.md) / Viewports
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) — resize the browser window to see sidebar collapse
+> and card reflow.
+>
+> **Visual contracts:** layout grids, breakpoints, card/table anatomy →
+> [`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
+
+---
+
 DriftLock targets **full feature parity** across desktop, tablet, and smartphone. Every workflow — including dashboards, workload restart, logs,
 terminal, maintenance jobs, and notification acknowledgement — must be reachable on a phone. Surfaces that cannot be rendered identically on a small
 screen degrade to a sequential or single-pane equivalent; they are never disabled.
@@ -38,8 +46,6 @@ mobile (≤ 768 px):
 
 ### Workbench
 
-The desktop workbench uses a header + action bar + multi-pane body. Reflow:
-
 ```text
 desktop / wide tablet:
 ┌──────────────────────────────────────┐
@@ -66,19 +72,10 @@ Card grids (Workloads, Containers, Nodes) use `repeat(auto-fill, minmax(min(340p
 gives 3–4 columns; on tablet 2; on phone 1, all without any media query on the grid itself.
 
 The `.tbl.flip` pattern activates at ≤ 768 px and applies to Resources tables, Maintenance recent runs, and detail-view instance/task tables — but
-**not** to card-grid views (Workloads, Containers, Nodes), which reflow naturally. At ≤ 768 px:
+**not** to card-grid views (Workloads, Containers, Nodes), which reflow naturally.
 
-- `<thead>` is visually hidden (accessible SR-only text only).
-- `<tbody>` and `<tr>` become `display: block`.
-- Each `<td>` becomes a flex row that reads its `data-label` attribute as a `::before` pseudo-element label, creating a stacked key:value card per
-  row.
-- Every `<td>` must carry a `data-label` attribute for this pattern to work correctly.
-
-Below 1024 px, list pages such as Workloads, Containers, Activity, and Nodes render as cards. Cards must:
-
-- Lead with the same primary column (workload name, container name, node, event time).
-- Preserve status badge visibility above the fold.
-- Expose the same quick actions as the desktop row's `Actions` column, via a touch-friendly action drawer.
+Visual contract for `.tbl.flip`:
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#tables--cards-tblflip).
 
 ## Detail and Settings Grids
 
@@ -126,6 +123,9 @@ The preflight panel defined in [Actions and edge cases](actions-and-edge-cases.m
 mobile so the `Used by / Protected labels / Last seen used / What will happen / Whether action is blocked` content is never truncated. The
 confirmation button stays pinned at the bottom of the sheet.
 
+Visual contract for the preflight modal:
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight).
+
 ## Degradation Rule
 
 When a surface cannot be reproduced identically on a phone (e.g. side-by-side terminal + log panes), it degrades to the same content rendered
@@ -138,3 +138,4 @@ even if it takes one extra tap.
 - [Keyboard shortcuts](keyboard-shortcuts.md) (desktop/tablet keyboards; mobile uses gestures defined here)
 - [Panels and overlays](panels-and-overlays.md)
 - [Accessibility](accessibility.md)
+- [Layout visual contracts](../../design_system/components/layout.md)

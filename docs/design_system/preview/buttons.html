@@ -1,0 +1,148 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          height: 34px;
+          padding: 0 14px;
+          border-radius: var(--radius-md);
+          font-family: var(--font-sans);
+          font-size: 13px;
+          font-weight: 600;
+          border: 1px solid transparent;
+          cursor: pointer;
+          transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast);
+          white-space: nowrap;
+      }
+
+      .btn svg {
+          width: 15px;
+          height: 15px;
+      }
+
+      .primary {
+          background: var(--primary);
+          color: var(--primary-fg);
+      }
+
+      .primary:hover {
+          background: var(--primary-hover);
+      }
+
+      .secondary {
+          background: var(--surface-3);
+          color: var(--fg);
+          border-color: var(--border-default);
+      }
+
+      .secondary:hover {
+          background: var(--surface-4);
+      }
+
+      .ghost {
+          background: transparent;
+          color: var(--fg-muted);
+      }
+
+      .ghost:hover {
+          background: var(--surface-3);
+          color: var(--fg);
+      }
+
+      .danger {
+          background: transparent;
+          color: var(--danger-fg);
+          border-color: var(--danger-border);
+      }
+
+      .danger:hover {
+          background: var(--danger-bg);
+      }
+
+      .danger-solid {
+          background: var(--danger-solid);
+          color: #fff;
+      }
+
+      .danger-solid:hover {
+          filter: brightness(1.08);
+      }
+
+      .disabled {
+          opacity: .45;
+          pointer-events: none;
+      }
+
+      .sm {
+          height: 28px;
+          padding: 0 10px;
+          font-size: 12px;
+      }
+
+      .icon {
+          width: 34px;
+          padding: 0;
+          justify-content: center;
+      }
+
+      .r {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: center;
+          margin-top: 12px;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Buttons · verb-first labels</div>
+<div class="r">
+  <button class="btn primary"><i data-lucide="refresh-cw"></i>Refresh image</button>
+  <button class="btn secondary"><i data-lucide="rotate-cw"></i>Restart service</button>
+  <button class="btn ghost"><i data-lucide="scroll-text"></i>View logs</button>
+  <button class="btn danger"><i data-lucide="trash-2"></i>Remove container</button>
+  <button class="btn danger-solid"><i data-lucide="triangle-alert"></i>Confirm remove</button>
+</div>
+<div class="r">
+  <button class="btn primary sm">Run now</button>
+  <button class="btn secondary sm">Cancel</button>
+  <button class="btn primary disabled">Refresh image</button>
+  <button class="btn secondary icon"><i data-lucide="ellipsis"></i></button>
+  <button class="btn secondary icon"><i data-lucide="terminal-square"></i></button>
+  <span class="subtle" style="font-size:12px">hover lightens · press steps down · focus shows teal ring</span>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

@@ -48,6 +48,13 @@ Suggested route structure:
 Routes mirror the sidebar nav in [`ui/navigation.md`](../ui/navigation.md). Resources (`/resources/*`) are grouped under a shared prefix matching the
 Resources nav entry.
 
+## Visual Source of Truth
+
+Components must consume tokens from [`docs/design_system/tokens.md`](../../design_system/tokens.md)
+and visually match the prototype at [`ui_kits/console/`](../../design_system/ui_kits/console/index.html).
+Visual contracts (badge anatomy, skeleton, layout grids, iconography) live in
+[`docs/design_system/components/`](../../design_system/components/).
+
 ## Component Strategy
 
 Use small, focused Vue components.

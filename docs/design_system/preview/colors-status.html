@@ -1,0 +1,111 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Colors" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .grid {
+          display: grid;
+          grid-template-columns: 110px 1fr 1fr 1fr;
+          gap: 10px 14px;
+          align-items: center;
+          margin-top: 12px;
+      }
+
+      .grid .h {
+          font-family: var(--font-cond);
+          font-size: 10px;
+          text-transform: uppercase;
+          letter-spacing: .08em;
+          color: var(--fg-faint);
+      }
+
+      .nm {
+          font-size: 13px;
+          font-weight: 600;
+      }
+
+      .nm .mono {
+          display: block;
+          font-size: 11px;
+          font-weight: 400;
+          color: var(--fg-subtle);
+      }
+
+      .sw {
+          height: 30px;
+          border-radius: var(--radius-sm);
+      }
+
+      .soft {
+          height: 30px;
+          border-radius: var(--radius-sm);
+          display: flex;
+          align-items: center;
+          padding: 0 10px;
+          font-size: 11px;
+          font-family: var(--font-mono);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Operational status · meaning-carrying palette</div>
+<div class="grid">
+  <div></div>
+  <div class="h">solid</div>
+  <div class="h">soft bg + border</div>
+  <div class="h">foreground text</div>
+
+  <div class="nm">Synced<span class="mono">--ok</span></div>
+  <div class="sw" style="background:var(--ok)"></div>
+  <div class="soft" style="background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-fg)">healthy · running</div>
+  <div style="color:var(--ok-fg);font-size:13px;font-weight:600">digest matches</div>
+
+  <div class="nm">Drift<span class="mono">--warn</span></div>
+  <div class="sw" style="background:var(--warn)"></div>
+  <div class="soft" style="background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-fg)">attention · degraded</div>
+  <div style="color:var(--warn-fg);font-size:13px;font-weight:600">needs review</div>
+
+  <div class="nm">Danger<span class="mono">--danger</span></div>
+  <div class="sw" style="background:var(--danger)"></div>
+  <div class="soft" style="background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-fg)">destructive · failed</div>
+  <div style="color:var(--danger-fg);font-size:13px;font-weight:600">confirm required</div>
+
+  <div class="nm">Info<span class="mono">--info</span></div>
+  <div class="sw" style="background:var(--info)"></div>
+  <div class="soft" style="background:var(--info-bg);border:1px solid var(--info-border);color:var(--info-fg)">in-progress · note</div>
+  <div style="color:var(--info-fg);font-size:13px;font-weight:600">neutral</div>
+
+  <div class="nm">Release<span class="mono">--release</span></div>
+  <div class="sw" style="background:var(--release)"></div>
+  <div class="soft" style="background:var(--release-bg);border:1px solid var(--release-border);color:var(--release-fg)">new version aware</div>
+  <div style="color:var(--release-fg);font-size:13px;font-weight:600">informational</div>
+</div>
+</body>
+</html>

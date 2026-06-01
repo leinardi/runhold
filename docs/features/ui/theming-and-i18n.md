@@ -2,8 +2,12 @@
 
 [Feature index](../README.md) / [UI](README.md) / Theming and Internationalisation
 
-This page declares DriftLock's posture on dark mode and on internationalisation so the frontend code converges on a single approach. Both topics
-have implementation implications even when they are not user-facing features yet.
+This page covers the **behavioral** rules for theme switching, density, and internationalisation.
+Token definitions and CSS variable names live in the canonical token reference:
+
+> **Token table:** [`docs/design_system/tokens.md`](../../design_system/tokens.md)
+
+---
 
 ## Dark Mode
 
@@ -12,43 +16,31 @@ Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm
 - Theme is user-selectable: `System` (default — follows `prefers-color-scheme`), `Light`, `Dark`.
 - The selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
 - The user's choice is persisted per account in controller storage, with a session fallback for unauthenticated states.
+- Apply `data-theme="light"` on the root element to activate the paper theme. Dark is `:root` default.
 
 ### Token convention
 
-Frontend code must not hard-code hex values for colours. Use semantic CSS variables / design tokens, grouped as follows:
+Frontend code must not hard-code hex values for colours. Reference semantic tokens only. Token groups:
 
 ```text
-surface.background
-surface.elevated
-surface.muted
-
-text.primary
-text.secondary
-text.muted
-text.inverse
-
-status.info
-status.success
-status.warning
-status.error
-
-action.primary
-action.danger
-action.disabled
-
-border.default
-border.strong
+surface.background    surface.elevated    surface.muted
+text.primary          text.secondary      text.muted          text.inverse
+status.info           status.success      status.warning      status.error
+action.primary        action.danger       action.disabled
+border.default        border.strong
 focus.ring
 ```
 
-Each token resolves to a different value per theme. Theme-aware components reference tokens only; never raw colours. This is enforced by lint where
-possible.
+Each group resolves to a different value per theme. Full mapping (dot-notation → CSS variable):
+[`docs/design_system/tokens.md`](../../design_system/tokens.md).
 
 ### Status tokens
 
 Status tokens drive the badges defined in [Accessibility](accessibility.md#status-colours-and-badges) and the severity colours in
 [Notifications and toasts](notifications-and-toasts.md#severity-colour-and-icons). The same severity uses the same token group across surfaces so a
 `Failed` badge, a failed-action toast, and a connection-lost banner read as the same colour family.
+
+Visual contract for each badge family: [`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
 
 ### Density
 
@@ -74,6 +66,8 @@ The user's choice is persisted per account alongside the theme preference.
 
 Independent of theme, the frontend honours `prefers-reduced-motion`. See [Accessibility](accessibility.md#motion-and-reduced-motion).
 
+---
+
 ## Internationalisation
 
 The product ships in English only. i18n localisation is unscheduled; see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled).
@@ -95,8 +89,11 @@ string-table swap, not a codebase-wide refactor.
 - Code blocks and `<pre>` content.
 - Developer-only debug surfaces.
 
+---
+
 ## Related
 
+- [Token reference](../../design_system/tokens.md)
 - [Accessibility](accessibility.md)
 - [Notifications and toasts](notifications-and-toasts.md)
 - [Activity and settings](activity-settings.md)

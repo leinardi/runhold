@@ -40,7 +40,7 @@ Frontend:
   Vite
   TypeScript
   Vue Router
-  Nuxt UI
+  Nuxt UI component library, without a full Nuxt app
   Tailwind CSS
   TanStack Query for Vue
   xterm.js
@@ -55,7 +55,7 @@ The selected stack is a good fit for DriftLock:
 ```text
 Go backend + Go agents
 Vue 3 + Vite + TypeScript frontend
-Nuxt UI + Tailwind for polished UI
+Nuxt UI component library + Tailwind for polished UI, without Nuxt routing or SSR
 TanStack Query for server state
 WebSockets + xterm.js for logs and terminals
 SQLite + sqlc for simple persistence

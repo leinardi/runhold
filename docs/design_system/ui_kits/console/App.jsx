@@ -1,0 +1,417 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* App — orchestrates views, navigation, confirmations, drawer & toasts.
+   Nav taxonomy + chord shortcuts are canonical (navigation.md / keyboard-shortcuts.md). */
+const { useState, useEffect, useCallback, useRef } = React;
+
+function App() {
+  const [theme, setTheme] = useState("system");
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [view, setView] = useState("dashboard");
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [workloads, setWorkloads] = useState(() => DL.workloads.map((w) => ({ ...w })));
+  const [confirm, setConfirm] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const [toasts, setToasts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [connLost, setConnLost] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef(null);
+
+  const data = { ...DL, workloads };
+  const selectedWorkload = workloads.find((w) => w.id === selectedId);
+  const selectedNode = DL.nodes.find((n) => n.id === selectedNodeId);
+  const offlineNode = DL.nodes.find((n) => n.agent === "offline");
+  const problemCount = computeProblems(data).length;
+
+  // System (default) follows prefers-color-scheme live; Light/Dark are explicit
+  // overrides (theming-and-i18n.md · review 11.1).
+  useEffect(() => {
+    const mql = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const resolved = theme === "system" ? (mql.matches ? "light" : "dark") : theme;
+      document.documentElement.setAttribute("data-theme", resolved);
+    };
+    apply();
+    if (theme === "system") {
+      mql.addEventListener("change", apply);
+      return () => mql.removeEventListener("change", apply);
+    }
+  }, [theme]);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-reduce-motion", reducedMotion);
+  }, [reducedMotion]);
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), 950);
+    return () => clearTimeout(t);
+  }, []);
+
+  // The pinned Actions column shows an edge gradient ONLY while its table can
+  // still scroll right (hidden when there's no overflow or it's scrolled to the
+  // end). Re-scans whenever the view or loading state changes.
+  useEffect(() => {
+    const root = mainRef.current;
+    if (!root) return;
+    let wraps = [];
+    const raf = requestAnimationFrame(() => {
+      wraps = [...root.querySelectorAll(".tbl-wrap")];
+      const upd = (w) => {
+        const scrollable = w.scrollWidth - w.clientWidth > 1;
+        const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
+        w.classList.toggle("show-pin-shadow", scrollable && !atRight);
+      };
+      wraps.forEach((w) => {
+        w.__upd = () => upd(w);
+        upd(w);
+        w.addEventListener("scroll", w.__upd, { passive: true });
+      });
+    });
+    const onResize = () => wraps.forEach((w) => w.__upd && w.__upd());
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      wraps.forEach((w) => w.__upd && w.removeEventListener("scroll", w.__upd));
+    };
+  }, [view, loading]);
+
+  const pushToast = useCallback((t) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((ts) => [...ts, { ...t, id }]);
+    if (!t.sticky) setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000);
+  }, []);
+
+  const nav = useCallback((v) => {
+    setView(v);
+    setSelectedId(null);
+    setSelectedNodeId(null);
+  }, []);
+  const openWorkload = (id) => {
+    setSelectedId(id);
+    setView("workload");
+  };
+  const openNode = (id) => {
+    setSelectedNodeId(id);
+    setView("node");
+  };
+
+  /* ---- Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md) ---- */
+  useEffect(() => {
+    let chord = false, timer = null;
+    const inField = (el) => el && (/(input|textarea|select)/i.test(el.tagName) || el.isContentEditable);
+    const onKey = (e) => {
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      if (inField(e.target)) return;
+      if (e.key === "Escape") {
+        setPaletteOpen(false);
+        setConfirm(null);
+        setPanel(null);
+        setNavOpen(false);
+        return;
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      if (chord) {
+        const dest = (NAV.find((n) => n.chord === e.key.toLowerCase()) || {}).id;
+        if (dest) {
+          nav(dest);
+        }
+        chord = false;
+        clearTimeout(timer);
+        return;
+      }
+      if (e.key === "g") {
+        chord = true;
+        timer = setTimeout(() => (chord = false), 1000);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [nav]);
+
+  /* ---- Confirmations / preflight ---- */
+  // Refresh digest replaces running runtime state, so it gets the dangerous-action
+  // preflight (actions-and-edge-cases.md · review 4.2): the new digest target and
+  // the rolling-restart cost are surfaced before the user commits.
+  const doRefresh = (w) => setConfirm({
+    kind: "primary", icon: "refresh-cw", preflight: true, title: `Refresh digest for ${w.id}?`,
+    body: `The reference <b>${w.image}</b> resolves to a newer digest. This is a same-reference digest refresh, <b>not</b> a version upgrade.`,
+    usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
+    protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
+    lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
+    newDigest: fmtDigest(w.remote || w.declared),
+    willHappen: `DriftLock pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
+    scope: "Infrastructure as Code will not be changed.",
+    confirmLabel: "Refresh digest",
+    onConfirm: () => {
+      setWorkloads((arr) => arr.map((x) => x.id === w.id ? {
+        ...x,
+        update: "current",
+        running: x.remote || x.declared,
+        lastAction: "digest refreshed just now"
+      } : x));
+      setConfirm(null);
+      pushToast({
+        kind: "ok", icon: "circle-check", title: `Refreshed digest for ${w.id}`, msg: `Now runs the declared digest.`,
+        actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }]
+      });
+    }
+  });
+
+  const doCopy = (text, what) => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(text);
+    } catch (e) {
+    }
+    pushToast({ kind: "ok", icon: "copy", title: `Copied ${what || "to clipboard"}`, msg: `<span class="mono">${text}</span>` });
+  };
+
+  // Force refresh against policy (overflow → preflight). Overrides a pinned /
+  // monitor-only policy for one run; IaC and the standing policy are untouched.
+  const doForceRefresh = (w) => setConfirm({
+    kind: "danger", icon: "refresh-cw", preflight: true, title: `Force refresh ${w.id} against policy?`,
+    usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
+    protectedLabels: w.update === "pinned" ? "policy: pinned tag" : w.update === "monitor" ? "policy: monitor-only" : "policy: do-not-auto-update",
+    lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
+    newDigest: fmtDigest(w.remote || w.running || w.declared),
+    willHappen: `DriftLock pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
+    body: `<b>${w.id}</b> is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy <b>this one time</b>.`,
+    scope: "Runtime action — your declared IaC and the standing policy are not changed.",
+    confirmLabel: "Force refresh", confirmIcon: "refresh-cw",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({
+        kind: "ok", icon: "circle-check", title: `Forced refresh for ${w.id}`, msg: "Policy overridden for this run.",
+        actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }]
+      });
+    }
+  });
+
+  // Stop (standalone only) → preflight.
+  const doStop = (w) => setConfirm({
+    kind: "danger", icon: "square", preflight: true, title: `Stop ${w.id}?`,
+    usedBy: `${w.replicas[1]} container(s) on ${w.nodes.join(", ")}`,
+    protectedLabels: "—", lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
+    willHappen: "The standalone container is stopped. It is not removed and can be started again.",
+    body: `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
+    scope: "Runtime only — your declared IaC is not edited.",
+    confirmLabel: "Stop", confirmIcon: "square",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({ kind: "info", icon: "loader", title: `Stopping ${w.id}…` });
+    }
+  });
+
+  // Restart-is-technically-an-update: keep the label "Restart" but spell it out.
+  const doRestart = (w) => setConfirm({
+    kind: "primary", icon: "rotate-cw", title: `Restart ${w.id}?`,
+    body: `This will force a <b>rolling task recreation</b> using the existing service definition. It does not change the declared image, replicas, mounts, labels, or networks.`,
+    scope: "Runtime only — your declared state is untouched.",
+    confirmLabel: "Restart",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({
+        kind: "ok", icon: "circle-check", title: `Restarted ${w.id}`, msg: `Rolling · ${w.replicas[1]} task(s)`,
+        actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }]
+      });
+    }
+  });
+
+  // Overflow (⋯) → dangerous-action preflight for a workload (Remove / Force refresh).
+  const doMore = (w) => setConfirm({
+    kind: "danger", icon: "alert-triangle", preflight: true, title: `Remove ${w.id}?`,
+    usedBy: `${w.nodes.length} node(s) · ${w.replicas[1]} task(s)`,
+    protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
+    lastSeen: w.lastAction || "active now",
+    willHappen: w.type === "Swarm"
+        ? "Swarm will immediately attempt to reconcile this service back to its declared state."
+        : "The container is removed. Compose/IaC may recreate it on the next apply.",
+    body: `Removing <b>${w.id}</b> affects running state. Review what depends on it before continuing.`,
+    scope: "This is a runtime action. Your declared IaC is the source of truth and is not edited.",
+    confirmLabel: "Remove", confirmIcon: "trash-2",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({ kind: "info", icon: "loader", title: `Removing ${w.id}…` });
+    }
+  });
+
+  const doRun = (m) => setConfirm({
+    kind: m.id === "prune" ? "danger" : "primary",
+    icon: m.id === "prune" ? "trash-2" : "play",
+    preflight: m.id === "prune",
+    title: `Run “${m.name}” now?`,
+    usedBy: m.scope, protectedLabels: "running resources (never touched)", lastSeen: "scheduled " + m.next,
+    willHappen: m.id === "prune" ? "Stopped containers, dangling images, and build cache are removed across the cluster." : "The job runs immediately, outside its schedule.",
+    body: m.id === "prune"
+        ? `Prune removes <b>stopped containers and dangling images</b> across the cluster. Running resources are never touched.`
+        : `Runs the job immediately against <b>${m.scope}</b> outside its schedule.`,
+    scope: "Declared workloads and IaC are never affected.",
+    confirmLabel: m.id === "prune" ? "Run prune" : "Run now",
+    confirmIcon: m.id === "prune" ? "trash-2" : "play",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({ kind: "info", icon: "loader", title: `${m.name} started`, msg: m.scope });
+    }
+  });
+
+  const doRunPrune = (n) => setConfirm({
+    kind: "danger", icon: "trash-2", preflight: true, title: `Run prune on ${n.id}?`,
+    usedBy: `node ${n.id}`, protectedLabels: "running containers, named volumes", lastSeen: "agent " + n.lastSeen,
+    willHappen: `Reclaims ${n.disk.reclaimable} — stopped containers, dangling images, build cache. Running resources are never touched.`,
+    body: `Prune reclaims <b>${n.disk.reclaimable}</b> on <b>${n.id}</b>.`,
+    scope: "Runtime only — declared workloads and IaC are never affected.",
+    confirmLabel: "Run prune", confirmIcon: "trash-2",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({
+        kind: "info",
+        icon: "loader",
+        title: `Prune started on ${n.id}`,
+        msg: `Reclaiming up to <span class="mono">${n.disk.reclaimable}</span>`
+      });
+    }
+  });
+
+  const doPreflight = (r) => setConfirm({
+    kind: "danger", icon: "alert-triangle", preflight: true, title: `Remove ${r.kind} “${r.name}”?`,
+    usedBy: "no active consumers", protectedLabels: "—", lastSeen: "not in use",
+    willHappen: `The ${r.kind} is deleted. This cannot be undone.`,
+    body: `Removing the ${r.kind} <b>${r.name}</b>. DriftLock verified it has no active consumers.`,
+    scope: "Runtime resource removal — your declared IaC is not edited.",
+    confirmLabel: "Remove", confirmIcon: "trash-2",
+    onConfirm: () => {
+      setConfirm(null);
+      pushToast({ kind: "ok", icon: "circle-check", title: `Removed ${r.name}` });
+    }
+  });
+
+  // Action-failed demonstration handled via the offline-node toast on recheck (palette command).
+  const doRecheck = () => {
+    if (offlineNode) {
+      pushToast({
+        kind: "danger", icon: "circle-x", title: "Image check incomplete", sticky: true,
+        msg: `Couldn’t reach <span class="mono">${offlineNode.id}</span> — agent offline. Workloads on that node were skipped.`,
+        actions: [
+          { label: "Retry", icon: "refresh-cw", onClick: () => pushToast({ kind: "info", icon: "loader", title: "Retrying image check…" }) },
+          { label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }
+        ]
+      });
+    } else {
+      pushToast({ kind: "info", icon: "loader", title: "Re-checking images…", msg: "All workloads across the cluster" });
+    }
+  };
+
+  const openLogs = (w) => setPanel({ service: w, mode: "logs" });
+  const openTerminal = (w) => setPanel({ service: w, mode: "terminal" });
+  const openAgentLogs = (n) => setPanel({
+    service: {
+      id: n.id + " · agent",
+      image: "driftlock-agent",
+      logsAvailable: true,
+      replicas: [1, 1],
+      nodes: [n.id]
+    }, mode: "logs"
+  });
+
+  const agentOffline = !!offlineNode;
+
+  return (
+      <div className={"app" + (navOpen ? " nav-open" : "")}>
+        <a href="#dl-main" className="skip-link">Skip to content</a>
+        {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
+        <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)} />
+        <div className="main">
+          <Topbar connLost={connLost} agentOffline={agentOffline}
+                  onToggleConn={() => setConnLost((v) => !v)} onOpenPalette={() => setPaletteOpen(true)} onNav={nav}
+                  onOpenNav={() => setNavOpen(true)} />
+
+          {/* Connection-lost banner (assertive) — cached data stays; mutations disabled. */}
+          {connLost && (
+              <div className="conn-lost" role="alert">
+                <span className="x"><Icon name="cloud-off" size={15} /></span>
+                <span>Lost connection to the controller. Reconnecting…</span>
+                <span className="mono" style={{ marginLeft: "auto", fontSize: 11.5 }}>cached data shown · mutating actions disabled</span>
+              </div>
+          )}
+
+          {/* Agent-offline cluster banner (assertive) — mandated whenever an agent is offline. */}
+          {agentOffline && !connLost && (
+              <div className="agent-banner" role="alert">
+                <Icon name="triangle-alert" size={16} className="x" />
+                <span className="msg">
+              Agent on <span className="mono">{offlineNode.id}</span> is offline. Some actions are unavailable.
+              <span className="faint"> Last contact: {offlineNode.lastSeen}.</span>
+            </span>
+                <button className="ba-link" onClick={() => openNode(offlineNode.id)}>View node<Icon name="arrow-right" size={14} /></button>
+              </div>
+          )}
+
+          <main className="content" id="dl-main" role="main" ref={mainRef} tabIndex={-1}>
+            {loading ? (
+                <Skeleton rows={view === "nodes" ? 3 : 6} />
+            ) : (
+                <React.Fragment>
+                  {view === "dashboard" &&
+                      <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav} />}
+                  {view === "workloads" &&
+                      <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onRestart={doRestart}
+                                 onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />}
+                  {view === "workload" && selectedWorkload && (
+                      <WorkloadDetail workload={selectedWorkload} data={data} onBack={() => nav("workloads")}
+                                      onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal} onMore={doMore}
+                                      onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />
+                  )}
+                  {view === "containers" &&
+                      <Containers data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onRestart={doRestart} />}
+                  {view === "resources" && <Resources data={data} onPreflight={doPreflight} />}
+                  {view === "nodes" && <Nodes data={data} onOpenNode={openNode} />}
+                  {view === "node" && selectedNode && (
+                      <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
+                                  onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs} />
+                  )}
+                  {view === "maintenance" && <Maintenance data={data} onRun={doRun} />}
+                  {view === "activity" && <Activity data={data} />}
+                  {view === "settings" &&
+                      <Settings theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} />}
+                </React.Fragment>
+            )}
+          </main>
+        </div>
+
+        {paletteOpen && <CommandPalette data={data} onClose={() => setPaletteOpen(false)}
+                                        onNav={nav} onOpenWorkload={openWorkload} onOpenNode={openNode}
+                                        onRestart={doRestart} onRefresh={doRefresh} onRecheck={doRecheck} onRunPrune={doRunPrune} />}
+        {confirm && <ConfirmModal config={confirm} onCancel={() => setConfirm(null)} onConfirm={confirm.onConfirm} />}
+        {panel && <LogsDrawer panel={panel} data={data} onClose={() => setPanel(null)} />}
+        <Toasts toasts={toasts} onDismiss={(id) => setToasts((ts) => ts.filter((x) => x.id !== id))} />
+      </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);

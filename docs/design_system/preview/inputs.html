@@ -1,0 +1,114 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+      }
+
+      .flbl {
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--fg-muted);
+      }
+
+      .input {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          height: 36px;
+          padding: 0 11px;
+          background: var(--surface-1);
+          border: 1px solid var(--border-default);
+          border-radius: var(--radius-md);
+          color: var(--fg);
+          font-size: 13px;
+      }
+
+      .input svg {
+          width: 15px;
+          height: 15px;
+          color: var(--fg-faint);
+      }
+
+      .input input {
+          background: none;
+          border: none;
+          outline: none;
+          color: var(--fg);
+          font-family: var(--font-sans);
+          font-size: 13px;
+          width: 100%;
+      }
+
+      .input.mono input {
+          font-family: var(--font-mono);
+      }
+
+      .input.focused {
+          border-color: var(--primary);
+          box-shadow: 0 0 0 3px var(--ring);
+      }
+
+      .grid {
+          display: grid;
+          grid-template-columns:1fr 1fr;
+          gap: 14px;
+          margin-top: 12px;
+      }
+
+      .ph {
+          color: var(--fg-faint);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Form inputs</div>
+<div class="grid">
+  <div class="field"><span class="flbl">Search services</span>
+    <div class="input"><i data-lucide="search"></i><span class="ph">Filter by name, node, image…</span></div>
+  </div>
+  <div class="field"><span class="flbl">Node</span>
+    <div class="input"><i data-lucide="server"></i><span style="flex:1">swarm-03</span><i data-lucide="chevron-down"></i></div>
+  </div>
+  <div class="field"><span class="flbl">Image reference <span class="subtle">(read-only · from IaC)</span></span>
+    <div class="input mono focused"><span>nginx:1.27-alpine</span></div>
+  </div>
+  <div class="field"><span class="flbl">Confirmation</span>
+    <div class="input mono"><span class="ph">type service name to confirm</span></div>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

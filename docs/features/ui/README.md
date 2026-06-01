@@ -2,9 +2,18 @@
 
 [Feature index](../README.md) / UI
 
+**Canonical UI source of truth:** [`ui_kits/console/`](../../design_system/ui_kits/console/index.html) — the working prototype for current visual
+appearance and interaction flows. The prototype defines the current interaction behavior; these markdown specs define the durable product contract.
+When they disagree, reconcile the mismatch before implementation rather than letting either source drift silently.
+
+**Visual foundations:** [`docs/design_system/`](../../design_system/README.md) — tokens, component contracts, brand assets, preview cards.
+
+**Visual drift rule:** any change to design tokens, component contracts, preview cards, UI-kit screens, or screenshot-affecting copy must regenerate
+the committed screenshots with `make docs-screenshots`.
+
 **Scope:** `ui/` documents **surfaces, navigation, and actions** — what the user sees and can do. Each `ui/<entity>.md` page ends with a "Data fields"
 reference that points to the corresponding `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers live
-here, not in `observability/`.
+here, not in `observability/`. Visual rules (colours, tokens, badge anatomy, skeleton patterns) live in `docs/design_system/`.
 
 DriftLock should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
 
@@ -103,3 +112,6 @@ Settings
 - [Image intelligence](../images.md)
 - [Maintenance](../maintenance.md)
 - [Technical stack frontend design](../technical-stack/frontend.md)
+- [Design system](../../design_system/README.md)
+- [Token reference](../../design_system/tokens.md)
+- [Component visual contracts](../../design_system/components/)

@@ -1,0 +1,83 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Type" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .scale {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 2px 16px;
+          align-items: baseline;
+          margin-top: 10px;
+      }
+
+      .scale .s {
+          color: var(--fg);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+      }
+
+      .scale .m {
+          font-family: var(--font-mono);
+          font-size: 11px;
+          color: var(--fg-faint);
+          text-align: right;
+          white-space: nowrap;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Type scale · 11 → 48px</div>
+<div class="scale">
+  <div class="s" style="font-size:48px;font-weight:600;letter-spacing:-.02em">Aa control</div>
+  <div class="m">6xl · 48</div>
+  <div class="s" style="font-size:30px;font-weight:600;letter-spacing:-.01em">Aa control room</div>
+  <div class="m">4xl · 30</div>
+  <div class="s" style="font-size:24px;font-weight:600">Aa runtime console</div>
+  <div class="m">3xl · 24</div>
+  <div class="s" style="font-size:18px;font-weight:600">Aa service detail panel</div>
+  <div class="m">xl · 18</div>
+  <div class="s" style="font-size:16px">Aa observe and act together</div>
+  <div class="m">lg · 16</div>
+  <div class="s" style="font-size:14px">Aa default body copy size</div>
+  <div class="m">base · 14</div>
+  <div class="s" style="font-size:13px;color:var(--fg-muted)">Aa dense table &amp; panel text</div>
+  <div class="m">sm · 13</div>
+  <div class="s" style="font-size:12px;color:var(--fg-subtle)">Aa caption &amp; helper text</div>
+  <div class="m">caption · 12</div>
+  <div class="s"
+       style="font-size:11px;color:var(--fg-subtle);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font-cond);font-weight:600">Aa
+    eyebrow label
+  </div>
+  <div class="m">micro · 11</div>
+</div>
+</body>
+</html>

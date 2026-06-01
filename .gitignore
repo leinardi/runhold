@@ -30,3 +30,8 @@ vendor/
 
 # macOS cruft
 .DS_Store
+
+# Node — screenshot tooling only (scripts/node_modules auto-installed by make docs-screenshots)
+scripts/node_modules/
+scripts/package.json
+scripts/package-lock.json

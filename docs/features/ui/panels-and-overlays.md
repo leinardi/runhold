@@ -2,6 +2,18 @@
 
 [Feature index](../README.md) / [UI](README.md) / Panels and Overlays
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → open Logs or Terminal from any workload; press
+`Ctrl+K` for the command palette.
+> Implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) —
+> `<LogsDrawer>`, `<ConfirmModal>`, `<CommandPalette>`, `<Toasts>`.
+>
+> **Visual contracts:**
+> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight),
+> states → [`components/states.md`](../../design_system/components/states.md),
+> layout → [`components/layout.md`](../../design_system/components/layout.md).
+
+---
+
 Logs, terminal, and inspect should not feel like separate products. They should open from workload or container context as panels and overlays
 that preserve the surrounding view.
 
@@ -82,3 +94,4 @@ Pretty | Raw JSON | Diff
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Viewports](viewports.md)
 - [Accessibility](accessibility.md)
+- [Layout visual contracts](../../design_system/components/layout.md)

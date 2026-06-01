@@ -2,6 +2,15 @@
 
 [Feature index](../README.md) / [UI](README.md) / Resources
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Resources.
+> Implemented in [`ui_kits/console/Resources.jsx`](../../design_system/ui_kits/console/Resources.jsx).
+>
+> **Visual contracts:**
+> layout → [`components/layout.md`](../../design_system/components/layout.md),
+> states → [`components/states.md`](../../design_system/components/states.md).
+
+---
+
 Resources groups Docker objects that are not primary workloads: Networks, Volumes, Configs, Secrets, and Images. Observation and actions remain
 together on the same surface.
 

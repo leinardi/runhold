@@ -1,0 +1,199 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .col {
+          display: flex;
+          flex-direction: column;
+          gap: 13px;
+          margin-top: 6px;
+      }
+
+      .banner {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 10px 13px;
+          border-radius: var(--radius-md);
+          border: 1px solid;
+          font-size: 13px;
+      }
+
+      .banner svg {
+          width: 17px;
+          height: 17px;
+          flex: none;
+      }
+
+      .banner .mono {
+          margin-left: auto;
+          font-size: 11.5px;
+      }
+
+      .danger {
+          background: var(--danger-bg);
+          border-color: var(--danger-border);
+          color: var(--danger-fg);
+      }
+
+      .danger svg {
+          color: var(--danger);
+      }
+
+      .warn {
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+          color: var(--warn-fg);
+      }
+
+      .warn svg {
+          color: var(--warn);
+      }
+
+      .block {
+          background: var(--surface-2);
+          border: 1px solid var(--warn-border);
+          border-radius: var(--radius-md);
+          padding: 13px 15px;
+      }
+
+      .block .h {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--warn-fg);
+      }
+
+      .block .h svg {
+          width: 16px;
+          height: 16px;
+      }
+
+      .block .b {
+          font-size: 12.5px;
+          color: var(--fg-muted);
+          line-height: 1.55;
+          margin-top: 7px;
+      }
+
+      .block .b b {
+          color: var(--fg);
+      }
+
+      .toast {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          padding: 11px 13px;
+          border-radius: var(--radius-md);
+          border: 1px solid var(--danger-border);
+          background: var(--surface-2);
+          box-shadow: var(--shadow-md);
+      }
+
+      .toast > svg {
+          width: 16px;
+          height: 16px;
+          flex: none;
+          color: var(--danger);
+          margin-top: 1px;
+      }
+
+      .toast .t {
+          font-size: 13px;
+          font-weight: 600;
+      }
+
+      .toast .m {
+          font-size: 12px;
+          color: var(--fg-muted);
+          margin-top: 2px;
+          line-height: 1.45;
+      }
+
+      .toast .acts {
+          display: flex;
+          gap: 8px;
+          margin-top: 9px;
+      }
+
+      .btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          height: 26px;
+          padding: 0 10px;
+          font-size: 12px;
+          font-weight: 600;
+          border-radius: var(--radius-md);
+          border: 1px solid var(--border-default);
+          background: var(--surface-3);
+          color: var(--fg);
+      }
+
+      .btn.ghost {
+          background: transparent;
+          color: var(--fg-muted);
+          border-color: transparent;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Error states · connection lost · agent offline · action failed</div>
+<div class="col">
+  <div class="banner danger"><i data-lucide="cloud-off"></i>Lost connection to the controller. Reconnecting…<span class="mono">cached data shown · mutating actions disabled</span>
+  </div>
+
+  <div class="block">
+    <div class="h"><i data-lucide="wifi-off"></i>This node’s agent is unreachable.</div>
+    <div class="b">Last contact <b>6m ago</b>. Read-only inventory is shown and may be stale — logs, terminal, and runtime actions are unavailable on
+      this node.
+    </div>
+  </div>
+
+  <div class="toast">
+    <i data-lucide="circle-x"></i>
+    <div style="flex:1">
+      <div class="t">Image check incomplete</div>
+      <div class="m">Couldn’t reach <span class="mono">swarm-03</span> — agent offline. Services on that node were skipped.</div>
+      <div class="acts">
+        <button class="btn"><i data-lucide="refresh-cw" style="width:13px;height:13px"></i>Retry</button>
+        <button class="btn ghost"><i data-lucide="flag" style="width:13px;height:13px"></i>Report</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

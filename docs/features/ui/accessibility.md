@@ -25,6 +25,9 @@ The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverab
 - Modal/sheet content traps focus until dismissed.
 - Skip-to-content link on every page for screen readers and keyboard users.
 
+Focus ring visual spec (2px teal outline, ~55% alpha):
+[`docs/design_system/tokens.md`](../../design_system/tokens.md#focus-token).
+
 ## ARIA Roles
 
 | Surface                    | Role                                                                    |
@@ -40,7 +43,11 @@ The `?` overlay defined in [Keyboard shortcuts](keyboard-shortcuts.md#discoverab
 
 ## Status Colours and Badges
 
-Status must never rely on colour alone. Every status badge pairs an icon with text:
+Status must never rely on colour alone. Every status badge pairs an icon with text. Visual contracts
+for all badge types are defined in
+[`docs/design_system/components/badges.md`](../../design_system/components/badges.md).
+
+Example pairings:
 
 ```text
 ●  Running
@@ -50,9 +57,9 @@ Status must never rely on colour alone. Every status badge pairs an icon with te
 …  Pending
 ```
 
-Colour-blind-safe palette: the badge component owns colour tokens (see
-[Theming and i18n](theming-and-i18n.md)); never hard-code hex values for status. Contrast against the badge background must meet AA (≥ 4.5:1 for
-text, ≥ 3:1 for icons and UI components).
+Colour-blind-safe palette: the badge component owns colour tokens from
+[`docs/design_system/tokens.md`](../../design_system/tokens.md). Contrast against the badge background must meet AA (≥ 4.5:1 for text, ≥ 3:1 for
+icons and UI components).
 
 ## Live Regions
 
@@ -60,6 +67,8 @@ text, ≥ 3:1 for icons and UI components).
   region by default; a `Mute / Announce` toggle near the panel header lets users opt into announcements.
 - Action results that surface as toasts use `status` (polite) for success and `alert` (assertive) for failure.
 - Connection-lost and agent-offline banners use `alert`.
+
+Live-region visual implementation: [`docs/design_system/components/states.md`](../../design_system/components/states.md#toasts).
 
 ## Motion and Reduced Motion
 
@@ -69,7 +78,7 @@ Honour `prefers-reduced-motion`:
 - Drawer slide-in becomes an instant appearance.
 - Toast auto-dismiss timing remains unchanged; motion of dismissal is removed.
 
-See [Theming and i18n](theming-and-i18n.md#dark-mode) for dark mode and reduced-motion token wiring.
+See [Theming and i18n](theming-and-i18n.md#reduced-motion) for the token wiring.
 
 ## Forms and Validation
 
@@ -94,3 +103,5 @@ Each new surface added to the UI is reviewed against:
 - [Notifications and toasts](notifications-and-toasts.md)
 - [Error, empty, and loading states](error-empty-loading-states.md)
 - [Viewports](viewports.md)
+- [Badge visual contracts](../../design_system/components/badges.md)
+- [Token reference](../../design_system/tokens.md)

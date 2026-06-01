@@ -5,20 +5,19 @@
 Every list and detail surface must declare how it renders three states besides the happy path: loading, empty, and error. Leaving these undefined
 forces frontend developers to invent inconsistent patterns and produces UIs that flicker, lie about content, or hide failures.
 
+Visual contracts (skeleton anatomy, stale marker, toast/banner token usage):
+[`docs/design_system/components/states.md`](../../design_system/components/states.md).
+
 ## Loading
 
 ### List views
 
-Render a skeleton placeholder that matches the final layout:
+Render a skeleton placeholder that matches the final layout. Skeletons appear only on initial load.
+Subsequent refreshes keep existing rows and show a non-blocking activity indicator (a slim progress bar
+near the top bar — never a full-page spinner).
 
-```text
-list page:    skeleton rows with shimmer (same column widths as the real table)
-detail page:  skeleton header + skeleton action bar + skeleton cards
-card layout:  skeleton cards (used below 1024 px — see Viewports)
-```
-
-Skeletons appear only on the initial load. Subsequent refreshes use the existing rows plus a non-blocking activity indicator (a slim progress bar
-near the top bar).
+For skeleton and shimmer visual contract, see
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#loading--skeleton).
 
 ### Action progress
 
@@ -36,6 +35,8 @@ Do not block the page or open a modal for routine actions. Reserve modal/sheet p
 When the controller has not received a fresh update from an agent within the agent's expected heartbeat window, mark the affected rows with a stale
 badge and a tooltip explaining the lag. Never silently hide rows — operators must know data is stale.
 
+Stale marker visual contract: [`docs/design_system/components/badges.md`](../../design_system/components/badges.md#stale-marker).
+
 ## Empty
 
 Empty states are not errors. Use them to invite the next action.
@@ -51,6 +52,9 @@ Empty states are not errors. Use them to invite the next action.
 | Notifications                     | No notifications                     | `You're caught up.`                                                                                       | —                                                 |
 
 Empty CTAs must never imply DriftLock can author IaC. CTAs link to docs, filters, or runtime-only actions.
+
+Empty state visual contract (icon + copy + ghost CTA):
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#empty-states).
 
 ## Error
 
@@ -117,3 +121,5 @@ Detach or remove those services before removing the volume.
 - [Actions and edge cases](actions-and-edge-cases.md)
 - [Viewports](viewports.md)
 - [Accessibility](accessibility.md)
+- [States visual contracts](../../design_system/components/states.md)
+- [Badges visual contracts](../../design_system/components/badges.md)

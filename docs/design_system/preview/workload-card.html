@@ -1,0 +1,334 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      /* Workload card — the primary unit on the most-used screen. A workload
+         carries too much for one scannable row (status + drift badges + image +
+         update-policy outcome + placement + a quick-action bar) and would scroll
+         horizontally on tablet/phone, so it is a card that reflows in a grid. */
+      .wcard {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          text-align: left;
+          max-width: 360px;
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          padding: 14px 15px 12px;
+      }
+
+      .wcard-h {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+      }
+
+      .wcard-h .si {
+          width: 32px;
+          height: 32px;
+          flex: none;
+          border-radius: var(--radius-md);
+          background: var(--surface-3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--fg-subtle);
+      }
+
+      .wcard-h .si svg {
+          width: 17px;
+          height: 17px;
+      }
+
+      .wcard-id {
+          flex: 1;
+          min-width: 0;
+      }
+
+      .wcard-id .nm {
+          font-weight: 600;
+          font-size: 14.5px;
+      }
+
+      .wcard-id .sub {
+          font-family: var(--font-mono);
+          font-size: 11.5px;
+          color: var(--fg-faint);
+          margin-top: 2px;
+      }
+
+      .typechip {
+          flex: none;
+          display: inline-flex;
+          align-items: center;
+          height: 20px;
+          padding: 0 9px;
+          font-size: 11.5px;
+          font-weight: 600;
+          border-radius: var(--radius-xs);
+          background: var(--surface-3);
+          border: 1px solid var(--border-subtle);
+          color: var(--fg-muted);
+      }
+
+      .wcard-status {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 7px;
+      }
+
+      .sbadge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          height: 22px;
+          padding: 0 9px 0 7px;
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: 600;
+          font-size: 11px;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+          border: 1px solid;
+          white-space: nowrap;
+      }
+
+      .sbadge svg {
+          width: 13px;
+          height: 13px;
+      }
+
+      .sbadge.ok {
+          background: var(--ok-bg);
+          border-color: var(--ok-border);
+          color: var(--ok-fg);
+      }
+
+      .livedot {
+          animation: p 1.9s var(--ease-out) infinite;
+          border-radius: 50%;
+      }
+
+      @keyframes p {
+          0% {
+              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
+          }
+          70%, 100% {
+              box-shadow: 0 0 0 5px transparent
+          }
+      }
+
+      .badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          height: 21px;
+          padding: 0 9px 0 7px;
+          border-radius: var(--radius-full);
+          border: 1px solid;
+          font-family: var(--font-cond);
+          font-weight: 600;
+          font-size: 10.5px;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+          white-space: nowrap;
+      }
+
+      .badge svg {
+          width: 12px;
+          height: 12px;
+      }
+
+      .badge.drift {
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+          color: var(--warn-fg);
+      }
+
+      .wcard-fields {
+          display: grid;
+          grid-template-columns:auto 1fr;
+          gap: 8px 14px;
+          align-items: center;
+      }
+
+      .fk {
+          font-family: var(--font-cond);
+          font-size: 10px;
+          text-transform: uppercase;
+          letter-spacing: .06em;
+          color: var(--fg-faint);
+      }
+
+      .fv {
+          font-size: 13px;
+          min-width: 0;
+      }
+
+      .fv.img {
+          font-family: var(--font-mono);
+          font-size: 12px;
+          color: var(--fg-muted);
+      }
+
+      .ubadge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          height: 21px;
+          padding: 0 9px 0 7px;
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-size: 10.5px;
+          font-weight: 600;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+          border: 1px solid;
+          background: var(--info-bg);
+          border-color: var(--info-border);
+          color: var(--info-fg);
+          cursor: help;
+          white-space: nowrap;
+      }
+
+      .ubadge svg {
+          width: 12px;
+          height: 12px;
+      }
+
+      .nodechips {
+          display: flex;
+          gap: 5px;
+          flex-wrap: wrap;
+      }
+
+      .nodechip {
+          font-family: var(--font-mono);
+          font-size: 11px;
+          color: var(--fg-subtle);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-xs);
+          padding: 1px 6px;
+      }
+
+      .wcard-foot {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-top: auto;
+          padding-top: 11px;
+          border-top: 1px solid var(--border-subtle);
+      }
+
+      .qa {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+      }
+
+      .cardact {
+          width: 36px;
+          height: 36px;
+          flex: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: var(--radius-md);
+          border: 1px solid var(--border-subtle);
+          background: var(--surface-1);
+          color: var(--fg-subtle);
+      }
+
+      .cardact svg {
+          width: 16px;
+          height: 16px;
+      }
+
+      .btn-refresh {
+          margin-left: auto;
+          flex: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          height: 28px;
+          padding: 0 11px;
+          white-space: nowrap;
+          border-radius: var(--radius-md);
+          background: var(--primary);
+          color: var(--primary-fg);
+          font-size: 12.5px;
+          font-weight: 600;
+          border: none;
+      }
+
+      .btn-refresh svg {
+          width: 14px;
+          height: 14px;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Workload card · the primary unit on the most-used screen (Tables → Cards)</div>
+<div class="wcard mt-3">
+  <div class="wcard-h">
+    <span class="si"><i data-lucide="box"></i></span>
+    <div class="wcard-id">
+      <div class="nm">traefik</div>
+      <div class="sub">2/2 · 0.8% cpu</div>
+    </div>
+    <span class="typechip">Swarm</span>
+  </div>
+  <div class="wcard-status">
+    <span class="sbadge ok"><i class="livedot" data-lucide="circle-check"></i>Running</span>
+    <span class="badge drift"><i data-lucide="git-compare"></i>Digest drift</span>
+  </div>
+  <div class="wcard-fields">
+    <span class="fk">Image</span><span class="fv img">traefik:v3.1</span>
+    <span class="fk">Update</span><span class="fv"><span class="ubadge" title="Same reference, new digest. DriftLock can apply this."><i
+      data-lucide="arrow-down-circle"></i>Update available</span></span>
+    <span class="fk">Node(s)</span><span class="fv"><span class="nodechips"><span class="nodechip">castor</span><span
+      class="nodechip">pollux</span></span></span>
+  </div>
+  <div class="wcard-foot">
+    <div class="qa">
+      <button class="cardact" title="Logs"><i data-lucide="scroll-text"></i></button>
+      <button class="cardact" title="Restart"><i data-lucide="rotate-cw"></i></button>
+      <button class="cardact" title="More actions"><i data-lucide="more-horizontal"></i></button>
+    </div>
+    <button class="btn-refresh"><i data-lucide="refresh-cw"></i>Refresh digest</button>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>
