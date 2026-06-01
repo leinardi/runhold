@@ -23,36 +23,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-)
 
-const (
-	sqlUpsertNode = `
-INSERT INTO nodes (
-    node_id, agent_id, hostname, role, availability, status, manager_status,
-    engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(node_id) DO UPDATE SET
-    agent_id       = excluded.agent_id,
-    hostname       = excluded.hostname,
-    role           = excluded.role,
-    availability   = excluded.availability,
-    status         = excluded.status,
-    manager_status = excluded.manager_status,
-    engine_version = excluded.engine_version,
-    os             = excluded.os,
-    arch           = excluded.arch,
-    addr           = excluded.addr,
-    labels         = excluded.labels,
-    cpu_count      = excluded.cpu_count,
-    mem_bytes      = excluded.mem_bytes,
-    last_seen_at   = excluded.last_seen_at`
-
-	sqlListNodes = `
-SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status,
-       engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,
-       last_prune_at, last_prune_result
-FROM nodes
-ORDER BY hostname ASC`
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
 )
 
 // UpsertNodeParams holds the parameters for UpsertNode.
@@ -71,30 +43,28 @@ type UpsertNodeParams struct {
 	Labels        sql.NullString
 	CPUCount      sql.NullInt64
 	MemBytes      sql.NullInt64
-	LastSeenAt    sql.NullString
+	LastSeenAt    sql.NullString // RFC 3339 formatted by caller
 }
 
 // UpsertNode inserts or updates a node row identified by node_id.
 func (qrs *Queries) UpsertNode(ctx context.Context, params *UpsertNodeParams) error {
-	_, err := qrs.db.ExecContext(
-		ctx,
-		sqlUpsertNode,
-		params.NodeID,
-		params.AgentID,
-		params.Hostname,
-		params.Role,
-		params.Availability,
-		params.Status,
-		params.ManagerStatus,
-		params.EngineVersion,
-		params.OS,
-		params.Arch,
-		params.Addr,
-		params.Labels,
-		params.CPUCount,
-		params.MemBytes,
-		params.LastSeenAt,
-	)
+	err := qrs.generated.UpsertNode(ctx, sqlcgen.UpsertNodeParams{
+		NodeID:        params.NodeID,
+		AgentID:       params.AgentID,
+		Hostname:      params.Hostname,
+		Role:          params.Role,
+		Availability:  params.Availability,
+		Status:        params.Status,
+		ManagerStatus: params.ManagerStatus,
+		EngineVersion: params.EngineVersion,
+		Os:            params.OS,
+		Arch:          params.Arch,
+		Addr:          params.Addr,
+		Labels:        params.Labels,
+		CpuCount:      params.CPUCount,
+		MemBytes:      params.MemBytes,
+		LastSeenAt:    params.LastSeenAt,
+	})
 	if err != nil {
 		return fmt.Errorf("upsert node %q: %w", params.NodeID, err)
 	}
@@ -104,49 +74,39 @@ func (qrs *Queries) UpsertNode(ctx context.Context, params *UpsertNodeParams) er
 
 // ListNodes returns all nodes ordered by hostname ascending.
 func (qrs *Queries) ListNodes(ctx context.Context) ([]Node, error) {
-	rows, err := qrs.db.QueryContext(ctx, sqlListNodes)
+	rows, err := qrs.generated.ListNodes(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list nodes: %w", err)
 	}
 
-	defer rows.Close()
+	nodes := make([]Node, 0, len(rows))
 
-	var nodes []Node
-
-	for rows.Next() {
-		var node Node
-
-		err = rows.Scan(
-			&node.ID,
-			&node.NodeID,
-			&node.AgentID,
-			&node.Hostname,
-			&node.Role,
-			&node.Availability,
-			&node.Status,
-			&node.ManagerStatus,
-			&node.EngineVersion,
-			&node.OS,
-			&node.Arch,
-			&node.Addr,
-			&node.Labels,
-			&node.CPUCount,
-			&node.MemBytes,
-			&node.LastSeenAt,
-			&node.LastPruneAt,
-			&node.LastPruneResult,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("scan node row: %w", err)
-		}
-
-		nodes = append(nodes, node)
-	}
-
-	err = rows.Err()
-	if err != nil {
-		return nil, fmt.Errorf("iterate nodes: %w", err)
+	for idx := range rows {
+		nodes = append(nodes, nodeFromRow(&rows[idx]))
 	}
 
 	return nodes, nil
+}
+
+func nodeFromRow(row *sqlcgen.Node) Node {
+	return Node{
+		ID:              row.ID,
+		NodeID:          row.NodeID,
+		AgentID:         row.AgentID,
+		Hostname:        row.Hostname,
+		Role:            row.Role,
+		Availability:    row.Availability,
+		Status:          row.Status,
+		ManagerStatus:   row.ManagerStatus,
+		EngineVersion:   row.EngineVersion,
+		OS:              row.Os,
+		Arch:            row.Arch,
+		Addr:            row.Addr,
+		Labels:          row.Labels,
+		CPUCount:        row.CpuCount,
+		MemBytes:        row.MemBytes,
+		LastSeenAt:      row.LastSeenAt,
+		LastPruneAt:     row.LastPruneAt,
+		LastPruneResult: row.LastPruneResult,
+	}
 }

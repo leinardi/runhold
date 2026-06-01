@@ -24,27 +24,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
-)
 
-const (
-	sqlInsertAgent = `
-INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`
-
-	sqlGetAgentByID = `
-SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error
-FROM agents
-WHERE agent_id = ?`
-
-	sqlUpdateAgentLastSeen = `
-UPDATE agents SET last_seen_at = ? WHERE agent_id = ?`
-
-	sqlListAgents = `
-SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error
-FROM agents
-ORDER BY enrolled_at DESC`
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
 )
 
 // InsertAgentParams holds the parameters for InsertAgent.
@@ -61,18 +42,16 @@ type InsertAgentParams struct {
 
 // InsertAgent writes a newly enrolled agent row.
 func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) error {
-	_, err := qrs.db.ExecContext(
-		ctx,
-		sqlInsertAgent,
-		params.AgentID,
-		params.TokenHash,
-		params.Hostname,
-		params.OS,
-		params.Arch,
-		params.EngineVersion,
-		params.SwarmRole,
-		params.EnrolledAt.UTC().Format(time.RFC3339),
-	)
+	err := qrs.generated.InsertAgent(ctx, sqlcgen.InsertAgentParams{
+		AgentID:       params.AgentID,
+		TokenHash:     params.TokenHash,
+		Hostname:      params.Hostname,
+		Os:            params.OS,
+		Arch:          params.Arch,
+		EngineVersion: params.EngineVersion,
+		SwarmRole:     params.SwarmRole,
+		EnrolledAt:    params.EnrolledAt.UTC().Format(time.RFC3339),
+	})
 	if err != nil {
 		return fmt.Errorf("insert agent: %w", err)
 	}
@@ -82,43 +61,14 @@ func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) 
 
 // GetAgentByID returns the agent with the given ID, or sql.ErrNoRows if not found.
 func (qrs *Queries) GetAgentByID(ctx context.Context, agentID string) (*Agent, error) {
-	row := qrs.db.QueryRowContext(ctx, sqlGetAgentByID, agentID)
-
-	var (
-		agent         Agent
-		enrolledAtStr string
-		lastSeenStr   sql.NullString
-	)
-
-	err := row.Scan(
-		&agent.AgentID,
-		&agent.TokenHash,
-		&agent.Hostname,
-		&agent.OS,
-		&agent.Arch,
-		&agent.EngineVersion,
-		&agent.SwarmRole,
-		&agent.Status,
-		&enrolledAtStr,
-		&lastSeenStr,
-		&agent.LastError,
-	)
+	row, err := qrs.generated.GetAgentByID(ctx, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("get agent %q: %w", agentID, err)
 	}
 
-	agent.EnrolledAt, err = time.Parse(time.RFC3339, enrolledAtStr)
+	agent, err := agentFromRow(&row)
 	if err != nil {
-		return nil, fmt.Errorf("parse enrolled_at %q: %w", enrolledAtStr, err)
-	}
-
-	if lastSeenStr.Valid {
-		lastSeen, parseErr := time.Parse(time.RFC3339, lastSeenStr.String)
-		if parseErr != nil {
-			return nil, fmt.Errorf("parse last_seen_at %q: %w", lastSeenStr.String, parseErr)
-		}
-
-		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
+		return nil, fmt.Errorf("convert agent %q: %w", agentID, err)
 	}
 
 	return &agent, nil
@@ -135,12 +85,13 @@ func (qrs *Queries) UpdateAgentLastSeen(
 	ctx context.Context,
 	params UpdateAgentLastSeenParams,
 ) error {
-	_, err := qrs.db.ExecContext(
-		ctx,
-		sqlUpdateAgentLastSeen,
-		params.LastSeenAt.UTC().Format(time.RFC3339),
-		params.AgentID,
-	)
+	err := qrs.generated.UpdateAgentLastSeen(ctx, sqlcgen.UpdateAgentLastSeenParams{
+		LastSeenAt: sql.NullString{
+			String: params.LastSeenAt.UTC().Format(time.RFC3339),
+			Valid:  true,
+		},
+		AgentID: params.AgentID,
+	})
 	if err != nil {
 		return fmt.Errorf("update agent last_seen_at %q: %w", params.AgentID, err)
 	}
@@ -150,60 +101,56 @@ func (qrs *Queries) UpdateAgentLastSeen(
 
 // ListAgents returns all agents ordered by enrolled_at DESC.
 func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
-	rows, err := qrs.db.QueryContext(ctx, sqlListAgents)
+	rows, err := qrs.generated.ListAgents(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}
 
-	defer rows.Close()
+	agents := make([]Agent, 0, len(rows))
 
-	var agents []Agent
+	for idx := range rows {
+		var agent Agent
 
-	for rows.Next() {
-		var (
-			agent         Agent
-			enrolledAtStr string
-			lastSeenStr   sql.NullString
-		)
-
-		err = rows.Scan(
-			&agent.AgentID,
-			&agent.TokenHash,
-			&agent.Hostname,
-			&agent.OS,
-			&agent.Arch,
-			&agent.EngineVersion,
-			&agent.SwarmRole,
-			&agent.Status,
-			&enrolledAtStr,
-			&lastSeenStr,
-			&agent.LastError,
-		)
+		agent, err = agentFromRow(&rows[idx])
 		if err != nil {
-			return nil, fmt.Errorf("scan agent row: %w", err)
-		}
-
-		agent.EnrolledAt, err = time.Parse(time.RFC3339, enrolledAtStr)
-		if err != nil {
-			return nil, fmt.Errorf("parse enrolled_at %q: %w", enrolledAtStr, err)
-		}
-
-		if lastSeenStr.Valid {
-			lastSeen, parseErr := time.Parse(time.RFC3339, lastSeenStr.String)
-			if parseErr != nil {
-				return nil, fmt.Errorf("parse last_seen_at %q: %w", lastSeenStr.String, parseErr)
-			}
-
-			agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
+			return nil, fmt.Errorf("convert agent row: %w", err)
 		}
 
 		agents = append(agents, agent)
 	}
 
-	err = rows.Err()
+	return agents, nil
+}
+
+func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
+	enrolledAt, err := time.Parse(time.RFC3339, row.EnrolledAt)
 	if err != nil {
-		return nil, fmt.Errorf("iterate agents: %w", err)
+		return Agent{}, fmt.Errorf("parse enrolled_at %q: %w", row.EnrolledAt, err)
 	}
 
-	return agents, nil
+	agent := Agent{
+		AgentID:       row.AgentID,
+		TokenHash:     row.TokenHash,
+		Hostname:      row.Hostname,
+		OS:            row.Os,
+		Arch:          row.Arch,
+		EngineVersion: row.EngineVersion,
+		SwarmRole:     row.SwarmRole,
+		Status:        row.Status,
+		EnrolledAt:    enrolledAt,
+		LastError:     row.LastError,
+	}
+
+	if row.LastSeenAt.Valid {
+		var lastSeen time.Time
+
+		lastSeen, err = time.Parse(time.RFC3339, row.LastSeenAt.String)
+		if err != nil {
+			return Agent{}, fmt.Errorf("parse last_seen_at %q: %w", row.LastSeenAt.String, err)
+		}
+
+		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
+	}
+
+	return agent, nil
 }
