@@ -65,8 +65,10 @@ func (qrs *Queries) GetVolumeByNameAndAgent(
 ) (*Volume, error) {
 	row, err := qrs.generated.GetVolumeByNameAndAgent(
 		ctx,
-		volumeName,
-		sql.NullString{String: agentID, Valid: true},
+		sqlcgen.GetVolumeByNameAndAgentParams{
+			VolumeName: volumeName,
+			AgentID:    sql.NullString{String: agentID, Valid: agentID != ""},
+		},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get volume %q agent %q: %w", volumeName, agentID, err)

@@ -1,9 +1,7 @@
 version: "2"
 sql:
   - engine: "sqlite"
-    schema:
-      - path: "internal/db/migrations"
-        source_type: "goose"
+    schema: "internal/db/migrations"
     queries: "internal/db/queries"
     gen:
       go:

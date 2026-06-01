@@ -1,0 +1,226 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package containers implements HTTP handlers for GET /api/containers.
+package containers
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/leinardi/driftlock/internal/api/apierr"
+	"github.com/leinardi/driftlock/internal/db"
+)
+
+const contentTypeJSON = "application/json"
+
+type containerJSON struct {
+	ContainerID    string           `json:"containerId"`
+	AgentID        *string          `json:"agentId"`
+	NodeID         *string          `json:"nodeId"`
+	Name           string           `json:"name"`
+	ImageRef       string           `json:"imageRef"`
+	ImageID        *string          `json:"imageId"`
+	Status         string           `json:"status"`
+	HealthStatus   *string          `json:"healthStatus"`
+	RestartCount   int64            `json:"restartCount"`
+	Ports          *json.RawMessage `json:"ports"`
+	Labels         *json.RawMessage `json:"labels"`
+	ComposeProject *string          `json:"composeProject"`
+	ComposeService *string          `json:"composeService"`
+	SwarmTaskID    *string          `json:"swarmTaskId"`
+	SwarmServiceID *string          `json:"swarmServiceId"`
+	CreatedAt      *string          `json:"createdAt"`
+	StartedAt      *string          `json:"startedAt"`
+	FinishedAt     *string          `json:"finishedAt"`
+	CollectedAt    string           `json:"collectedAt"`
+}
+
+type containerListResponse struct {
+	Items []containerJSON `json:"items"`
+	Total int             `json:"total"`
+}
+
+// Handler provides HTTP handlers for /api/containers.
+type Handler struct {
+	queries *db.Queries
+}
+
+// New returns a Handler.
+func New(queries *db.Queries) *Handler {
+	return &Handler{queries: queries}
+}
+
+// List handles GET /api/containers.
+// Query params: agent_id, node_id, service_id, status, limit, offset.
+func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
+	agentID := req.URL.Query().Get("agent_id")
+	nodeID := req.URL.Query().Get("node_id")
+	serviceID := req.URL.Query().Get("service_id")
+	status := req.URL.Query().Get("status")
+	limit, offset := apierr.ParsePagination(req)
+
+	rows, err := hdl.fetchContainers(req, agentID, nodeID, serviceID, status)
+	if err != nil {
+		apierr.WriteInternal(resp, "list containers", err)
+
+		return
+	}
+
+	total := len(rows)
+	page := apierr.Paginate(rows, offset, limit)
+
+	items := make([]containerJSON, 0, len(page))
+	for idx := range page {
+		items = append(items, containerToJSON(&page[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(containerListResponse{Items: items, Total: total})
+	if encErr != nil {
+		apierr.WriteInternal(resp, "encode containers list", encErr)
+	}
+}
+
+// Get handles GET /api/containers/{id}.
+func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
+	containerID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetContainerByID(req.Context(), containerID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get container", err)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(containerToJSON(row))
+	if encErr != nil {
+		apierr.WriteInternal(resp, "encode container", encErr)
+	}
+}
+
+func (hdl *Handler) fetchContainers(
+	req *http.Request,
+	agentID, nodeID, serviceID, status string,
+) ([]db.Container, error) {
+	ctx := req.Context()
+
+	var (
+		rows []db.Container
+		err  error
+	)
+
+	switch {
+	case agentID != "":
+		rows, err = hdl.queries.ListContainersByAgent(ctx, agentID)
+	case nodeID != "":
+		rows, err = hdl.queries.ListContainersByNode(ctx, nodeID)
+	case serviceID != "":
+		rows, err = hdl.queries.ListContainersBySwarmService(ctx, serviceID)
+	case status != "":
+		rows, err = hdl.queries.ListContainersByStatus(ctx, status)
+	default:
+		rows, err = hdl.queries.ListContainers(ctx)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("fetch containers: %w", err)
+	}
+
+	return rows, nil
+}
+
+func containerToJSON(row *db.Container) containerJSON {
+	rec := containerJSON{
+		ContainerID:  row.ContainerID,
+		Name:         row.Name,
+		ImageRef:     row.ImageRef,
+		Status:       row.Status,
+		RestartCount: row.RestartCount,
+		CollectedAt:  row.CollectedAt,
+	}
+
+	if row.AgentID.Valid {
+		rec.AgentID = &row.AgentID.String
+	}
+
+	if row.NodeID.Valid {
+		rec.NodeID = &row.NodeID.String
+	}
+
+	if row.ImageID.Valid {
+		rec.ImageID = &row.ImageID.String
+	}
+
+	if row.HealthStatus.Valid {
+		rec.HealthStatus = &row.HealthStatus.String
+	}
+
+	if row.Ports.Valid {
+		raw := json.RawMessage(row.Ports.String)
+		rec.Ports = &raw
+	}
+
+	if row.Labels.Valid {
+		raw := json.RawMessage(row.Labels.String)
+		rec.Labels = &raw
+	}
+
+	if row.ComposeProject.Valid {
+		rec.ComposeProject = &row.ComposeProject.String
+	}
+
+	if row.ComposeService.Valid {
+		rec.ComposeService = &row.ComposeService.String
+	}
+
+	if row.SwarmTaskID.Valid {
+		rec.SwarmTaskID = &row.SwarmTaskID.String
+	}
+
+	if row.SwarmServiceID.Valid {
+		rec.SwarmServiceID = &row.SwarmServiceID.String
+	}
+
+	if row.CreatedAt.Valid {
+		rec.CreatedAt = &row.CreatedAt.String
+	}
+
+	if row.StartedAt.Valid {
+		rec.StartedAt = &row.StartedAt.String
+	}
+
+	if row.FinishedAt.Valid {
+		rec.FinishedAt = &row.FinishedAt.String
+	}
+
+	return rec
+}

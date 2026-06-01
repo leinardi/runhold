@@ -25,7 +25,7 @@ MK_COMMON_BOOTSTRAP := $(shell "$(MK_COMMON_BOOTSTRAP_SCRIPT)" \
 # Project-specific config
 # -----------------------------------------------------------------------------
 BINARIES     ?= controller agent
-SQLC_VERSION ?= v1.27.0
+SQLC_VERSION ?= v1.29.0
 GO_PKG       ?= ./...
 DIST_DIR     ?= dist
 

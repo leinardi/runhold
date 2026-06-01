@@ -42,3 +42,10 @@ SELECT id, node_id, agent_id, hostname, role, availability, status, manager_stat
        last_prune_at, last_prune_result
 FROM nodes
 ORDER BY hostname ASC;
+
+-- name: GetNodeByID :one
+SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status,
+       engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,
+       last_prune_at, last_prune_result
+FROM nodes
+WHERE node_id = ?;
