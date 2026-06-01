@@ -32,8 +32,52 @@ const (
 	TypeHello             MessageType = "hello"
 	TypeHeartbeat         MessageType = "heartbeat"
 	TypeInventorySnapshot MessageType = "inventory.snapshot"
+	TypeInventoryDelta    MessageType = "inventory.delta"
+	TypeActionRequest     MessageType = "action.request"
+	TypeActionResult      MessageType = "action.result"
+	TypeLogsChunk         MessageType = "logs.chunk"
+	TypeLogsEnd           MessageType = "logs.end"
 	TypeError             MessageType = "error"
 	TypePing              MessageType = "ping"
+)
+
+// ActionType identifies the target operation in an action.request envelope.
+type ActionType string
+
+const (
+	ActionContainerRestart ActionType = "container.restart"
+	ActionContainerStop    ActionType = "container.stop"
+	ActionContainerRemove  ActionType = "container.remove"
+	ActionServiceRestart   ActionType = "service.restart"
+	ActionServiceRemove    ActionType = "service.remove"
+	ActionLogsStart        ActionType = "logs.start"
+	ActionLogsStop         ActionType = "logs.stop"
+	ActionInventoryRefresh ActionType = "inventory.refresh"
+	ActionInspectContainer ActionType = "inspect.container"
+	ActionInspectService   ActionType = "inspect.service"
+	ActionInspectNode      ActionType = "inspect.node"
+)
+
+// ActionStatus is the outcome of an action reported in action.result.
+type ActionStatus string
+
+const (
+	ActionStatusSuccess ActionStatus = "success"
+	ActionStatusFailure ActionStatus = "failure"
+	ActionStatusPartial ActionStatus = "partial"
+)
+
+// ErrorCode classifies wire-level errors.
+type ErrorCode string
+
+const (
+	ErrorCodeDockerUnavailable    ErrorCode = "docker_unavailable"
+	ErrorCodeNotFound             ErrorCode = "not_found"
+	ErrorCodeConflict             ErrorCode = "conflict"
+	ErrorCodeInternal             ErrorCode = "internal"
+	ErrorCodeLogDriverUnsupported ErrorCode = "log_driver_unsupported"
+	ErrorCodeTooLarge             ErrorCode = "too_large"
+	ErrorCodeTimeout              ErrorCode = "timeout"
 )
 
 // Envelope is the top-level JSON wrapper for all controller↔agent messages.
@@ -70,12 +114,8 @@ type NodeRecord struct {
 	MemBytes      int64             `json:"memBytes"`
 }
 
-// InventorySnapshotPayload carries a full inventory snapshot from an agent.
-type InventorySnapshotPayload struct {
-	Nodes []NodeRecord `json:"nodes"`
-}
-
-// ErrorPayload carries a human-readable error description.
+// ErrorPayload carries a structured error description.
 type ErrorPayload struct {
-	Message string `json:"message"`
+	Code    ErrorCode `json:"code"`
+	Message string    `json:"message"`
 }
