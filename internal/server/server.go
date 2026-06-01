@@ -45,6 +45,7 @@ import (
 	"github.com/leinardi/driftlock/internal/auth/reverseproxy"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/dispatcher"
 	"github.com/leinardi/driftlock/internal/transport/hub"
 )
 
@@ -71,6 +72,7 @@ type Server struct {
 	configsHdl    *configs.Handler
 	secretsHdl    *secrets.Handler
 	hub           *hub.Hub
+	dispatcher    *dispatcher.Dispatcher
 }
 
 // New constructs a Server wired with all v0.1 routes.
@@ -83,6 +85,7 @@ func New(
 	queries *db.Queries,
 ) *Server {
 	agentHub := hub.New(queries)
+	agentDispatcher := dispatcher.New(agentHub, auditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries)
 	servicesHdl := services.New(queries)
@@ -105,6 +108,7 @@ func New(
 		configsHdl:    configsHdl,
 		secretsHdl:    secretsHdl,
 		hub:           agentHub,
+		dispatcher:    agentDispatcher,
 	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
