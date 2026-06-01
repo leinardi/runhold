@@ -68,9 +68,46 @@ type DBConfig struct {
 	Path string `koanf:"path"`
 }
 
+const (
+	// AuthModeReverseProxy trusts a header set by an upstream reverse proxy.
+	AuthModeReverseProxy = "reverse_proxy"
+	// AuthModeLocalAdmin verifies HTTP Basic auth against a bcrypt password file.
+	AuthModeLocalAdmin = "local_admin"
+	// AuthModeAPITokens authenticates Bearer tokens read from files.
+	AuthModeAPITokens = "api_tokens"
+)
+
+// ReverseProxyAuthConfig holds reverse-proxy auth settings.
+type ReverseProxyAuthConfig struct {
+	// TrustedHeaderUser is the header that carries the authenticated username.
+	// Defaults to "X-Forwarded-User".
+	TrustedHeaderUser string `koanf:"trusted_header_user"`
+	// RoleMap maps actor names to roles ("viewer" or "admin").
+	RoleMap map[string]string `koanf:"role_map"`
+}
+
+// LocalAdminAuthConfig holds local-admin auth settings.
+type LocalAdminAuthConfig struct {
+	// PasswordFile is the path to a file containing a bcrypt-hashed password.
+	PasswordFile string `koanf:"password_file"`
+}
+
+// APITokenAuthConfig is a single named API token backed by a file.
+type APITokenAuthConfig struct {
+	Name      string `koanf:"name"`
+	Role      string `koanf:"role"`
+	TokenFile string `koanf:"token_file"`
+}
+
 // AuthConfig holds controller authentication settings.
 type AuthConfig struct {
-	BootstrapToken string `koanf:"bootstrap_token"`
+	// Mode selects the authentication mode: "reverse_proxy", "local_admin",
+	// "api_tokens", or "" (unauthenticated — for development only).
+	Mode           string                 `koanf:"mode"`
+	BootstrapToken string                 `koanf:"bootstrap_token"`
+	ReverseProxy   ReverseProxyAuthConfig `koanf:"reverse_proxy"`
+	LocalAdmin     LocalAdminAuthConfig   `koanf:"local_admin"`
+	APITokens      []APITokenAuthConfig   `koanf:"api_tokens"`
 }
 
 // Config is the root configuration object for the controller.

@@ -65,7 +65,7 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 	queries := db.New(sqlDB)
 	auditor := audit.New(queries)
 	cfg := config.ServerConfig{Addr: ":0"}
-	srv := server.New(cfg, auditor, queries, bootstrapToken)
+	srv := server.New(cfg, config.AuthConfig{BootstrapToken: bootstrapToken}, auditor, queries)
 
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)

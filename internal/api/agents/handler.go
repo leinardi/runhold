@@ -21,6 +21,7 @@
 package agents
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -86,7 +87,8 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if hdl.bootstrapToken == "" || body.BootstrapToken != hdl.bootstrapToken {
+	if hdl.bootstrapToken == "" ||
+		subtle.ConstantTimeCompare([]byte(body.BootstrapToken), []byte(hdl.bootstrapToken)) != 1 {
 		http.Error(resp, "unauthorized", http.StatusUnauthorized)
 
 		return
