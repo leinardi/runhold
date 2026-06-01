@@ -70,6 +70,10 @@ go-build: ## Build all binaries into $(DIST_DIR)/
 	    -o "$(DIST_DIR)/$$bin" ./cmd/$$bin; \
 	done
 
+.PHONY: docs-screenshots
+docs-screenshots: ## Render design-system UI kit HTML to PNGs (requires chromium or npx)
+	@bash "$(REPO_ROOT)/scripts/screenshot-ui-kit.sh"
+
 .PHONY: docker-build
 docker-build: ## Build container images for all binaries
 	docker buildx build \

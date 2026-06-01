@@ -1,0 +1,359 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Node detail (agent status + prune preview) and the Swarm Task view */
+const { useState: _useStateNode } = React;
+
+function DisabledAction({ label, icon, reason }) {
+  return (
+      <span className="has-tip">
+      <button className="btn secondary" disabled>
+        <Icon name={icon} size={15} />{label}
+      </button>
+      <span className="tip">{reason}</span>
+    </span>
+  );
+}
+
+function PrunePreview({ node }) {
+  if (node.agent === "offline" || !node.prune) {
+    return (
+        <div className="card-b">
+          <div className="subtle" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+            <Icon name="wifi-off" size={15} />
+            Prune preview is unavailable while <span className="mono">{node.id}</span>’s agent is offline.
+          </div>
+        </div>
+    );
+  }
+  const p = node.prune;
+  // docker system prune excludes volumes by default; the maintenance prune policy
+  // is volumes=false too (review 8.3). Volumes are shown as an opt-in extra and
+  // are NOT counted in the default reclaimable total.
+  const cats = [
+    ["Containers", p.containers, "box", false],
+    ["Images", p.images, "layers", false],
+    ["Build cache", p.buildcache, "database", false],
+    ["Networks", p.networks, "network", false],
+    ["Volumes", p.volumes, "hard-drive", true]
+  ];
+  const defaultTotal = cats
+      .filter(([, , , optIn]) => !optIn)
+      .reduce((a, [, v]) => a + (parseFloat(v[1]) || 0), 0);
+  return (
+      <div className="card-b">
+        <div className="subtle" style={{ fontSize: 12.5, marginBottom: 12, lineHeight: 1.5 }}>
+          Dry-run of <span className="mono">docker system prune</span> on <span className="mono">{node.id}</span>.
+          Running resources are never touched. Review before you run.
+        </div>
+        <div className="prune">
+          {cats.map(([k, v, ic, optIn]) => (
+              <div key={k} className={"pc" + (optIn ? " optin" : "")}
+                   title={optIn ? "Excluded by default — volumes=false. Opt in explicitly to reclaim." : undefined}>
+                <div className="k">{k}{optIn && <span className="pc-opt">opt-in</span>}</div>
+                <div className="n">{v[0]}</div>
+                <div className="b">{v[1]}</div>
+              </div>
+          ))}
+        </div>
+        <div className="prune-foot">
+          <span className="total">Reclaimable: <b>{defaultTotal.toFixed(1)} GB</b></span>
+          <span className="subtle" style={{ fontSize: 12 }}>· volumes excluded by default · dry-run estimate</span>
+        </div>
+      </div>
+  );
+}
+
+function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAgentLogs }) {
+  const [showPrune, setShowPrune] = _useStateNode(node.agent !== "offline");
+  const offline = node.agent === "offline";
+  // Disk pressure is the same condition the Dashboard Problems list flags (review 8.2):
+  // surface it as a header badge, not only via the reclaimable tile colour.
+  const pressure = !offline && node.disk && parseFloat(node.disk.reclaimable) > 5;
+  const locals = data.workloads.filter((s) => s.nodes.includes(node.id));
+
+  return (
+      <div>
+        <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: 10, paddingLeft: 6 }}>
+          <Icon name="chevron-left" size={15} />Nodes
+        </button>
+
+        <div className="nd-head">
+          <div style={{ flex: 1 }}>
+            <h1 style={{ display: "flex", alignItems: "center", gap: 12, margin: 0, fontSize: 24, fontWeight: 600, flexWrap: "wrap" }}>
+              {node.id}
+              <AgentPill status={node.agent} pulse />
+              {node.leader && <Pill variant="neutral">leader</Pill>}
+              {pressure && (
+                  <span className="badge agent"
+                        title={node.disk.reclaimable + " reclaimable of " + node.disk.total + " — above the disk-pressure threshold"}>
+                <Icon name="hard-drive" size={12} />Disk pressure
+              </span>
+              )}
+            </h1>
+            <div className="meta">
+              <span>{node.role === "manager" ? "Swarm manager" : "Swarm worker"}</span>
+              <span className="faint">·</span>
+              <span>Docker <span className="mono">{node.engine}</span></span>
+              <span className="faint">·</span>
+              <span><span className="mono">{node.disk.reclaimable}</span> reclaimable</span>
+              <span className="faint">·</span>
+              <span>heartbeat <span className="mono">{node.lastSeen}</span></span>
+            </div>
+          </div>
+        </div>
+
+        {offline && (
+            <div className="banner warn" style={{ marginBottom: 16 }}>
+              <span className="x"><Icon name="wifi-off" size={17} /></span>
+              <div className="body">
+                This node’s agent is unreachable. Last contact <b>{node.lastSeen}</b>. Read-only inventory is shown below and may be stale —
+                logs, terminal, prune, restart, and remove are unavailable on this node.
+              </div>
+            </div>
+        )}
+
+        <div className="actions" style={{ display: "flex", gap: 9, marginBottom: 18, flexWrap: "wrap" }}>
+          <button className="btn secondary"><Icon name="file-json" size={15} />Inspect</button>
+          {offline ? (
+              <React.Fragment>
+                <DisabledAction label="Prune preview" icon="search" reason="Agent offline — cannot reach the Docker engine" />
+                <DisabledAction label="Run prune" icon="trash-2" reason="Agent offline — actions are disabled on this node" />
+              </React.Fragment>
+          ) : (
+              <React.Fragment>
+                <button className="btn secondary" onClick={() => setShowPrune((v) => !v)}>
+                  <Icon name="search" size={15} />Prune preview
+                </button>
+                <button className="btn secondary" onClick={() => onRunPrune(node)}><Icon name="trash-2" size={15} />Run prune</button>
+              </React.Fragment>
+          )}
+          <button className="btn secondary" onClick={() => onViewContainers(node)}><Icon name="box" size={15} />View containers</button>
+          {offline
+              ? <DisabledAction label="View agent logs" icon="scroll-text" reason="Agent offline — no live log stream" />
+              : <button className="btn ghost" onClick={() => onOpenAgentLogs(node)}><Icon name="scroll-text" size={15} />View agent logs</button>}
+        </div>
+
+        <div className="nd-grid">
+          <div className="sumcard">
+            <div className="k">Agent</div>
+            <div className="v"><AgentPill status={node.agent} pulse /></div>
+            <div className="sub">last seen {node.lastSeen}</div>
+          </div>
+          <div className="sumcard">
+            <div className="k">Docker engine</div>
+            <div className="v mono" style={{ fontSize: 14 }}>{node.engine}</div>
+            <div className="sub">{node.addr}</div>
+          </div>
+          <div className="sumcard">
+            <div className="k">Swarm role</div>
+            <div className="v">{node.role === "manager" ? "Manager" : "Worker"}{node.leader ? " · leader" : ""}</div>
+            <div className="sub">availability active</div>
+          </div>
+          <div className="sumcard">
+            <div className="k">Disk reclaimable</div>
+            <div className="v mono" style={{ fontSize: 14, color: offline ? "var(--fg-faint)" : "var(--warn-fg)" }}>{node.disk.reclaimable}</div>
+            <div className="sub">{offline ? "unknown · stale" : "of " + node.disk.total}</div>
+          </div>
+        </div>
+
+        <div className="detail-grid" style={{ gridTemplateColumns: "1fr 320px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div className="card-h">
+                <span className="ico"><Icon name="boxes" size={16} /></span>
+                <span className="t">Workloads on this node</span>
+                <span className="right subtle" style={{ fontSize: 12 }}>{locals.length} workloads · {node.containers} containers</span>
+              </div>
+              <table className="tbl flip">
+                <thead>
+                <tr>
+                  <th>Workload</th>
+                  <th>Image</th>
+                  <th>State</th>
+                  <th className="num">Replicas</th>
+                </tr>
+                </thead>
+                <tbody>
+                {locals.map((s) => (
+                    <tr key={s.id} style={{ cursor: "default" }}>
+                      <td data-label="Workload" style={{ fontWeight: 600 }}>{s.id}</td>
+                      <td data-label="Image" className="img">{s.image}</td>
+                      <td data-label="State">
+                      <span style={{ display: "inline-flex", gap: 7, alignItems: "center" }}>
+                        <StatusBadge status={s.status} />
+                        {offline && <Stale since={node.lastSeen} />}
+                      </span>
+                      </td>
+                      <td data-label="Replicas" className="num">{s.replicas[0]} / {s.replicas[1]}</td>
+                    </tr>
+                ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div className="card-h">
+                <span className="ico"><Icon name="search" size={16} /></span>
+                <span className="t">Prune preview</span>
+                {!offline && (
+                    <span className="right">
+                  <button className="btn ghost sm" onClick={() => setShowPrune((v) => !v)}>
+                    {showPrune ? "Hide" : "Show"}<Icon name={showPrune ? "chevron-up" : "chevron-down"} size={14} />
+                  </button>
+                </span>
+                )}
+              </div>
+              {(showPrune || offline) && <PrunePreview node={node} />}
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-h"><span className="ico"><Icon name="history" size={16} /></span><span className="t">Recent node events</span></div>
+            <div className="card-b" style={{ paddingTop: 6, paddingBottom: 6 }}>
+              {offline ? (
+                  <div className="subtle" style={{ fontSize: 13, padding: "6px 0", lineHeight: 1.5 }}>
+                    No events since the agent went offline at <span className="mono">{node.lastSeen}</span>.
+                  </div>
+              ) : (
+                  <div className="timeline">
+                    {[
+                      { t: "13:58", kind: "ok", text: "Health probe ok · all containers reporting" },
+                      { t: "11:20", kind: "info", text: "Prune completed · reclaimed 1.84 GB" },
+                      { t: "09:02", kind: "info", text: "Image pull " + node.id + " · 2 layers" }
+                    ].map((e, i) => (
+                        <div key={i} className={"tl-row " + e.kind}>
+                          <span className="tm">{e.t}</span><span className="dot" /><span className="tx">{e.text}</span>
+                        </div>
+                    ))}
+                  </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+  );
+}
+
+/* Containers view — instance-scoped escape hatch behind Workloads. Card grid:
+   the desktop table here ran to eight columns and h-scrolled on anything below a
+   laptop. As cards each instance keeps its id, owning workload, node, status and
+   image without truncation, and the grid reflows to one column on phones. */
+function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRestart }) {
+  const Act = ({ icon, label, on }) => (
+      stale
+          ? <span className="has-tip"><button className="cardact" disabled aria-label={label}><Icon name={icon} size={16} /></button><span
+              className="tip">Agent offline — action unavailable</span></span>
+          : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
+            e.stopPropagation();
+            on && on();
+          }}><Icon name={icon} size={16} /></button>
+  );
+  return (
+      <div className="ccard" tabIndex={0} role="button" aria-label={"Open workload " + c.workload}
+           onClick={() => onOpenWorkload(c.workload)}
+           onKeyDown={(e) => {
+             if (e.key === "Enter" || e.key === " ") {
+               e.preventDefault();
+               onOpenWorkload(c.workload);
+             }
+           }}>
+        <div className="ccard-h">
+          <div className="ccard-id">
+            <div className="nm mono">{c.id}</div>
+            <div className="sub">{c.workload} · <span className="typechip">{wl ? typeLabel(wl.type) : c.owner}</span></div>
+          </div>
+        </div>
+        <div className="ccard-status">
+          <StatusBadge status={c.state} />
+          {stale && <Stale since="6m ago" />}
+          <span className="nodechip">{c.node}</span>
+        </div>
+        <div className="wcard-fields">
+          <span className="fk">Image</span>
+          <span className="fv mono img">{c.image}</span>
+          <span className="fk">Uptime</span>
+          <span className="fv mono">{c.since}</span>
+        </div>
+        <div className="ccard-foot" onClick={(e) => e.stopPropagation()}>
+          <div className="qa" role="toolbar" aria-label={"Actions for " + c.id}>
+            <Act icon="scroll-text" label="Logs" on={() => wl && onLogs && onLogs(wl)} />
+            <Act icon="terminal-square" label="Terminal" on={() => wl && onTerminal && onTerminal(wl)} />
+            <Act icon="rotate-cw" label="Restart" on={() => wl && onRestart && onRestart(wl)} />
+            <button className="cardact" title="Inspect" aria-label="Inspect" onClick={(e) => {
+              e.stopPropagation();
+              onOpenWorkload(c.workload);
+            }}><Icon name="file-json" size={16} /></button>
+          </div>
+        </div>
+      </div>
+  );
+}
+
+function Containers({ data, onOpenWorkload, onLogs, onTerminal, onRestart }) {
+  const [status, setStatus] = React.useState("all");
+  const [q, setQ] = React.useState("");
+  const offlineNodes = new Set(data.nodes.filter((n) => n.agent === "offline").map((n) => n.id));
+  const wlOf = (id) => data.workloads.find((w) => w.id === id);
+  const counts = {
+    all: data.containers.length,
+    running: data.containers.filter((c) => c.state === "running").length,
+    failed: data.containers.filter((c) => c.state !== "running").length
+  };
+  const ql = q.trim().toLowerCase();
+  const shown = data.containers.filter((c) => {
+    const byChip = status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
+    const byQuery = !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
+    return byChip && byQuery;
+  });
+  const clearAll = () => {
+    setStatus("all");
+    setQ("");
+  };
+  return (
+      <div>
+        <div className="page-head">
+          <div><h1>Containers</h1>
+            <div className="sub">Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces</div>
+          </div>
+        </div>
+        <div className="filterbar" role="group" aria-label="Filter containers">
+          <SearchInput value={q} onChange={setQ} placeholder="Filter by container, workload, node, image…" />
+          {[["all", "All"], ["running", "Running"], ["failed", "Not running"]].map(([k, lbl]) => (
+              <button key={k} className={"chip" + (status === k ? " on" : "")} aria-pressed={status === k} onClick={() => setStatus(k)}>
+                {lbl}<span className="n">{counts[k]}</span>
+              </button>
+          ))}
+          <span className="fb-count">{shown.length} of {data.containers.length}</span>
+        </div>
+        {shown.length === 0 ? (
+            <Empty icon="filter-x" title="No containers match this filter." cta="Clear filters" onCta={clearAll} />
+        ) : (
+            <div className="cardgrid" role="list" aria-label="Containers">
+              {shown.map((c) => (
+                  <ContainerCard key={c.id} c={c} wl={wlOf(c.workload)} stale={offlineNodes.has(c.node)}
+                                 onOpenWorkload={onOpenWorkload} onLogs={onLogs} onTerminal={onTerminal} onRestart={onRestart} />
+              ))}
+            </div>
+        )}
+      </div>
+  );
+}
+
+Object.assign(window, { NodeDetail, Containers });

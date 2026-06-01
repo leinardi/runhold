@@ -2,6 +2,18 @@
 
 [Feature index](../README.md) / [UI](README.md) / Nodes
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Nodes.
+> Implemented in [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) — `<Nodes>`
+> and [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) — `<NodeDetail>`.
+>
+> **Visual contracts:**
+> agent status pill → [`components/badges.md`](../../design_system/components/badges.md#agent-status-pill),
+> states → [`components/states.md`](../../design_system/components/states.md),
+> layout → [`components/layout.md`](../../design_system/components/layout.md).
+> Preview: [`preview/agent-status.html`](../../design_system/preview/agent-status.html).
+
+---
+
 Nodes should be operational, not just informational. DriftLock is not Grafana — the node page surfaces Docker-relevant state and the actions an
 operator can take on it, not generic host metrics.
 
@@ -86,7 +98,8 @@ At ≤ 1024 px the grid collapses to single column.
 
 ## Agent Status
 
-The agent status pill in the card header and the node detail page surface one of three states:
+The agent status pill in the card header and the node detail page surface one of three states. Visual contract:
+[`docs/design_system/components/badges.md`](../../design_system/components/badges.md#agent-status-pill).
 
 | Status   | Meaning                                            | Blocks                                                            |
 |----------|----------------------------------------------------|-------------------------------------------------------------------|
@@ -97,6 +110,9 @@ The agent status pill in the card header and the node detail page surface one of
 Offline nodes are also surfaced cluster-wide via a banner (see
 [Notifications and toasts](notifications-and-toasts.md#banners)) and inline on Workloads and Containers as a stale-data indicator (see
 [Error, empty, and loading states](error-empty-loading-states.md#stale-data-indicator)).
+
+**Offline is amber, not red.** Offline is distinguished from Degraded solely by a hollow ring dot and its label. See the visual contract in
+[`components/badges.md`](../../design_system/components/badges.md#agent-status-pill).
 
 ## Mobile and Responsive
 
@@ -112,3 +128,4 @@ sheet. See [Viewports](viewports.md#dense-surface-notes).
 - [Actions and edge cases](actions-and-edge-cases.md)
 - [Panels and overlays](panels-and-overlays.md)
 - [Viewports](viewports.md)
+- [Agent status pill visual contract](../../design_system/components/badges.md#agent-status-pill)

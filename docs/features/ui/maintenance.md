@@ -2,6 +2,15 @@
 
 [Feature index](../README.md) / [UI](README.md) / Maintenance
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Maintenance.
+> Implemented in [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) — `<Maintenance>`.
+>
+> **Visual contracts:**
+> layout → [`components/layout.md`](../../design_system/components/layout.md),
+> states → [`components/states.md`](../../design_system/components/states.md).
+
+---
+
 Maintenance is one of the few places where a feature-category page makes sense because jobs are their own objects.
 
 ## Page Layout

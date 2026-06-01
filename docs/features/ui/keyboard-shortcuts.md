@@ -2,6 +2,11 @@
 
 [Feature index](../README.md) / [UI](README.md) / Keyboard Shortcuts
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → press `?` anywhere for the contextual overlay.
+> Implemented in [`ui_kits/console/App.jsx`](../../design_system/ui_kits/console/App.jsx) — global keyboard handler.
+
+---
+
 DriftLock is an operations console for power users. Common navigation and contextual actions must be reachable from the keyboard so operators do not
 need to leave the home row. Shortcuts are desktop and tablet (with attached keyboard) only; mobile uses the gestures defined in
 [Viewports](viewports.md#touch-targets-and-gestures).

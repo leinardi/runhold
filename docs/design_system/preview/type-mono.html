@@ -1,0 +1,83 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Type" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .grid {
+          display: grid;
+          grid-template-columns: 130px 1fr;
+          gap: 11px 16px;
+          align-items: baseline;
+          margin-top: 12px;
+      }
+
+      .k {
+          font-family: var(--font-cond);
+          font-size: 10px;
+          text-transform: uppercase;
+          letter-spacing: .08em;
+          color: var(--fg-faint);
+      }
+
+      .v {
+          font-family: var(--font-mono);
+          font-size: 13px;
+          color: var(--fg);
+      }
+
+      .v .hl {
+          color: var(--primary);
+      }
+
+      .v .gn {
+          color: var(--ok-fg);
+      }
+
+      .v .am {
+          color: var(--warn-fg);
+      }
+
+      .tnum {
+          font-variant-numeric: tabular-nums;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Monospace · IBM Plex Mono — the machine-truth texture</div>
+<div class="grid">
+  <span class="k">Image ref</span> <span class="v">nginx:<span class="hl">1.27-alpine</span></span>
+  <span class="k">Digest</span> <span class="v">sha256:<span class="gn">9f2a1c7b</span>…e4a0 <span class="subtle">↩ copy</span></span>
+  <span class="k">Declared → running</span><span class="v">sha256:9f2a1c… <span class="subtle">→</span> sha256:<span class="am">1b9c44…</span></span>
+  <span class="k">Service / task</span> <span class="v">api.2 · node <span class="hl">swarm-03</span></span>
+  <span class="k">Metrics</span> <span class="v tnum">cpu 12.4%   mem 218 MiB   net 1.2 MB/s</span>
+  <span class="k">Timestamp</span> <span class="v tnum">2026-05-31 14:02:11 UTC <span class="subtle">· 4m ago</span></span>
+</div>
+</body>
+</html>

@@ -2,6 +2,18 @@
 
 [Feature index](../README.md) / [UI](README.md) / Workloads
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Workloads.
+> Implemented in [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) (list)
+> and [`ui_kits/console/WorkloadDetail.jsx`](../../design_system/ui_kits/console/WorkloadDetail.jsx) (detail).
+>
+> **Visual contracts:**
+> badges → [`components/badges.md`](../../design_system/components/badges.md),
+> states → [`components/states.md`](../../design_system/components/states.md),
+> layout → [`components/layout.md`](../../design_system/components/layout.md),
+> workload card anatomy → [`preview/workload-card.html`](../../design_system/preview/workload-card.html).
+
+---
+
 The Workloads page should be the most-used screen.
 
 A workload represents a user-recognizable runtime unit:
@@ -170,3 +182,4 @@ The explanation for why an image can or cannot update should be first-class.
 - [Nodes — Agent status](nodes.md#agent-status)
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Viewports](viewports.md)
+- [Badge visual contracts](../../design_system/components/badges.md)

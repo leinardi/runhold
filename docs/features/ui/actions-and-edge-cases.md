@@ -2,6 +2,16 @@
 
 [Feature index](../README.md) / [UI](README.md) / Actions and Edge Cases
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → open any workload → action bar; overflow `⋯` →
+> dangerous actions → preflight.
+> Preflight implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) — `<ConfirmModal>`.
+>
+> **Visual contracts:**
+> preflight modal → [`components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight),
+> states → [`components/states.md`](../../design_system/components/states.md).
+
+---
+
 This page defines the action-bar pattern, the preflight requirements for dangerous actions, and the ownership- and policy-aware edge cases that
 affect how actions are surfaced. It is the canonical source for action behaviour — other pages should link here rather than restate these rules.
 
@@ -69,6 +79,9 @@ Targets that require preflight:
 
 On mobile the preflight is rendered as a full-screen sheet — see
 [Viewports](viewports.md#dangerous-action-preflight).
+
+Visual contract (modal anatomy, IaC-safety reassurance line):
+[`docs/design_system/components/layout.md`](../../design_system/components/layout.md#dangerous-action-preflight).
 
 ## Ownership-Aware Actions
 
@@ -146,3 +159,4 @@ This separation makes the difference between an action DriftLock can take and in
 - [Image update decision explanations](../images.md#96-update-decision-explanation)
 - [Swarm reconciliation](../edge-cases.md#1511-swarm-reconciliation)
 - [Security model](../security.md)
+- [Preflight visual contract](../../design_system/components/layout.md#dangerous-action-preflight)

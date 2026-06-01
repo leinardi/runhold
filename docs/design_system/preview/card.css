@@ -1,0 +1,124 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Shared framing for Design System preview cards.
+   Each card imports ../colors_and_type.css then this file.
+   Cards show specimens directly — no titles (the asset name renders outside). */
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+}
+
+body {
+    background: var(--bg-base);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    padding: 22px 24px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+/* layout helpers */
+.col {
+    display: flex;
+    flex-direction: column;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+}
+
+.wrap {
+    flex-wrap: wrap;
+}
+
+.gap-1 {
+    gap: 4px;
+}
+
+.gap-2 {
+    gap: 8px;
+}
+
+.gap-3 {
+    gap: 12px;
+}
+
+.gap-4 {
+    gap: 16px;
+}
+
+.gap-5 {
+    gap: 20px;
+}
+
+.gap-6 {
+    gap: 24px;
+}
+
+.mt-2 {
+    margin-top: 8px;
+}
+
+.mt-3 {
+    margin-top: 12px;
+}
+
+.mt-4 {
+    margin-top: 16px;
+}
+
+.lbl {
+    font-family: var(--font-cond);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--fg-subtle);
+}
+
+.mono {
+    font-family: var(--font-mono);
+}
+
+.muted {
+    color: var(--fg-muted);
+}
+
+.subtle {
+    color: var(--fg-subtle);
+}
+
+/* color swatch */
+.sw {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+}
+
+.tok {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fg-subtle);
+    letter-spacing: -0.01em;
+}

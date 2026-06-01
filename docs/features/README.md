@@ -13,6 +13,7 @@ This feature specification is split by topic so each area can evolve independent
 - [Architecture](architecture.md)
 - [Security model](security.md)
 - [Roadmap](roadmap.md)
+- [Design system](../design_system/README.md)
 
 ## Feature Areas
 

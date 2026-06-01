@@ -4,7 +4,7 @@
 
 ## Stack Decisions to Avoid
 
-- Full Nuxt application unless plain Vue/Vite proves insufficient.
+- Full Nuxt application, Nuxt routing, SSR, or frontend-server behavior. Nuxt UI as a component library inside plain Vue/Vite is allowed.
 - Next.js or React migration unless Vue becomes a blocker.
 - GraphQL.
 - Heavy ORM.

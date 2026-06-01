@@ -1,0 +1,273 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Resources — non-primary Docker objects (resources.md): networks, volumes,
+   configs, secrets, images. Observation and actions stay together. Removal of
+   networks/volumes/configs/secrets routes through the dangerous-action
+   preflight (handled by App's onMore/confirm).
+
+   These stay tables on desktop/tablet: they are genuine reference data — rows of
+   parallel boolean/metadata columns you scan and compare, where alignment reads
+   better than cards. Below the mobile breakpoint each `.tbl.flip` row reflows
+   into a stacked card (label : value pairs from data-label) so nothing
+   h-scrolls (viewports.md). */
+const { useState: _useStateRes } = React;
+
+const RES_TABS = [
+  { id: "networks", label: "Networks", icon: "network" },
+  { id: "volumes", label: "Volumes", icon: "hard-drive" },
+  { id: "configs", label: "Configs", icon: "file-cog" },
+  { id: "secrets", label: "Secrets", icon: "key-round" },
+  { id: "images", label: "Images", icon: "layers" }
+];
+
+function SafeCell({ ok }) {
+  return ok
+      ? <span className="safe yes"><Icon name="check" size={13} />Safe to remove</span>
+      : <span className="safe no"><Icon name="lock" size={13} />In use</span>;
+}
+
+function Bool({ v }) {
+  return <span className="subtle">{v ? "Yes" : "No"}</span>;
+}
+
+/* Observation + actions stay together (resources.md). Inspect and Show consumers
+   are always available; Remove is gated on “safe to remove” and routes through
+   the dangerous-action preflight. */
+function ResActions({ removable, onRemove }) {
+  return (
+      <div className="qa" role="toolbar" aria-label="Resource actions">
+        <button className="iconact" title="Inspect" aria-label="Inspect"><Icon name="file-json" size={15} /></button>
+        <button className="iconact" title="Show consumers" aria-label="Show consumers"><Icon name="share-2" size={15} /></button>
+        {removable
+            ? <button className="iconact" title="Remove" aria-label="Remove" onClick={onRemove}><Icon name="trash-2" size={15} /></button>
+            : <span className="has-tip"><button className="iconact" disabled aria-label="Remove"><Icon name="trash-2" size={15} /></button><span
+                className="tip">In use — removal blocked</span></span>}
+      </div>
+  );
+}
+
+function Resources({ data, onPreflight }) {
+  const [tab, setTab] = _useStateRes("networks");
+  const [q, setQ] = _useStateRes("");
+  const [safeOnly, setSafeOnly] = _useStateRes(false);
+  const r = data.resources;
+
+  const ql = q.trim().toLowerCase();
+  const nameOf = (x) => x.name || x.ref || "";
+  const isRemovable = (t, x) =>
+      t === "volumes" ? (x.reclaim && !x.protected) : (t === "images" ? false : !!x.removable);
+  const filterRows = (t, arr) => arr.filter((x) =>
+      (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql))
+      && (!safeOnly || isRemovable(t, x)));
+
+  const rows = filterRows(tab, r[tab]);
+  const isEmpty = rows.length === 0;
+  const supportsSafe = tab !== "images";
+  const changeTab = (id) => {
+    setTab(id);
+    setSafeOnly(false);
+  };
+  const clearAll = () => {
+    setQ("");
+    setSafeOnly(false);
+  };
+
+  return (
+      <div>
+        <div className="page-head">
+          <div><h1>Resources</h1>
+            <div className="sub">Networks, volumes, configs, secrets, and images · observation and actions together</div>
+          </div>
+        </div>
+
+        <div className="tabs scroll-x" style={{ marginBottom: 14 }}>
+          {RES_TABS.map((t) => (
+              <button key={t.id} className={"tab" + (tab === t.id ? " active" : "")} onClick={() => changeTab(t.id)}>
+                <Icon name={t.icon} size={15} />{t.label}<span className="faint mono" style={{ marginLeft: 2 }}>{r[t.id].length}</span>
+              </button>
+          ))}
+        </div>
+
+        <div className="filterbar" role="group" aria-label={"Filter " + tab}>
+          <SearchInput value={q} onChange={setQ} placeholder={"Filter " + tab + " by name…"} />
+          {supportsSafe && (
+              <button className={"chip" + (safeOnly ? " on" : "")} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
+                <Icon name="check" size={13} />Safe to remove
+                <span className="n">{r[tab].filter((x) => isRemovable(tab, x)).length}</span>
+              </button>
+          )}
+          <span className="fb-count">{rows.length} of {r[tab].length}</span>
+        </div>
+
+        {isEmpty ? (
+            <Empty icon="filter-x" title={"No " + tab + " match this filter."} cta="Clear filters" onCta={clearAll} />
+        ) : (
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div className="tbl-wrap">
+                {tab === "networks" && (
+                    <table className="tbl flip">
+                      <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Driver</th>
+                        <th>Scope</th>
+                        <th>Attachable</th>
+                        <th>Internal</th>
+                        <th className="num">Used by</th>
+                        <th>Safe to remove?</th>
+                        <th className="col-actions" style={{ width: 132 }}>Actions</th>
+                      </tr>
+                      </thead>
+                      <tbody>{rows.map((n) => (
+                          <tr key={n.name} style={{ cursor: "default" }}>
+                            <th scope="row" className="rowhead">{n.name}</th>
+                            <td data-label="Driver" className="subtle">{n.driver}</td>
+                            <td data-label="Scope" className="subtle">{n.scope}</td>
+                            <td data-label="Attachable"><Bool v={n.attachable} /></td>
+                            <td data-label="Internal"><Bool v={n.internal} /></td>
+                            <td data-label="Used by" className="num">{n.usedBy}</td>
+                            <td data-label="Safe to remove?"><SafeCell ok={n.removable} /></td>
+                            <td className="col-actions"><ResActions removable={n.removable}
+                                                                    onRemove={() => onPreflight({ kind: "network", name: n.name })} /></td>
+                          </tr>
+                      ))}</tbody>
+                    </table>
+                )}
+                {tab === "volumes" && (
+                    <table className="tbl flip">
+                      <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Driver</th>
+                        <th>Mountpoint</th>
+                        <th className="num">Used by</th>
+                        <th>Last seen used</th>
+                        <th>Protected?</th>
+                        <th>Reclaim candidate?</th>
+                        <th className="col-actions" style={{ width: 132 }}>Actions</th>
+                      </tr>
+                      </thead>
+                      <tbody>{rows.map((v) => (
+                          <tr key={v.name} style={{ cursor: "default" }}>
+                            <th scope="row" className="rowhead">{v.name}</th>
+                            <td data-label="Driver" className="subtle">{v.driver}</td>
+                            <td data-label="Mountpoint" className="subtle mono" style={{ fontSize: 11.5 }}>{v.mountpoint || "—"}</td>
+                            <td data-label="Used by" className="num">{v.usedBy}</td>
+                            <td data-label="Last seen used" className="subtle mono" style={{ fontSize: 12 }}>{v.lastUsed}</td>
+                            <td data-label="Protected?">{v.protected ? <span className="safe no"><Icon name="shield" size={13} />Protected</span> :
+                                <span className="subtle">—</span>}</td>
+                            <td data-label="Reclaim candidate?">{v.reclaim ?
+                                <span className="ubadge u-avail"><Icon name="trash-2" size={12} />candidate</span> :
+                                <span className="subtle">—</span>}</td>
+                            <td className="col-actions"><ResActions removable={v.reclaim && !v.protected}
+                                                                    onRemove={() => onPreflight({ kind: "volume", name: v.name })} /></td>
+                          </tr>
+                      ))}</tbody>
+                    </table>
+                )}
+                {tab === "configs" && (
+                    <table className="tbl flip">
+                      <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Created</th>
+                        <th className="num">Used by services</th>
+                        <th>Labels</th>
+                        <th>Safe to remove?</th>
+                        <th className="col-actions" style={{ width: 132 }}>Actions</th>
+                      </tr>
+                      </thead>
+                      <tbody>{rows.map((c) => (
+                          <tr key={c.name} style={{ cursor: "default" }}>
+                            <th scope="row" className="rowhead">{c.name}</th>
+                            <td data-label="Created" className="subtle">{c.created}</td>
+                            <td data-label="Used by services" className="num">{c.usedBy}</td>
+                            <td data-label="Labels">{c.labels && c.labels.length ? c.labels.map((l) => <span key={l}
+                                                                                                             className="label-chip mono">{l}</span>) :
+                                <span className="subtle">—</span>}</td>
+                            <td data-label="Safe to remove?"><SafeCell ok={c.removable} /></td>
+                            <td className="col-actions"><ResActions removable={c.removable}
+                                                                    onRemove={() => onPreflight({ kind: "config", name: c.name })} /></td>
+                          </tr>
+                      ))}</tbody>
+                    </table>
+                )}
+                {tab === "secrets" && (
+                    <React.Fragment>
+                      <div className="res-note"><Icon name="eye-off" size={14} />Metadata only — secret values are never shown.</div>
+                      <table className="tbl flip">
+                        <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Created</th>
+                          <th className="num">Used by services</th>
+                          <th>Labels</th>
+                          <th>Safe to remove?</th>
+                          <th className="col-actions" style={{ width: 132 }}>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>{rows.map((s) => (
+                            <tr key={s.name} style={{ cursor: "default" }}>
+                              <th scope="row" className="rowhead">{s.name}</th>
+                              <td data-label="Created" className="subtle">{s.created}</td>
+                              <td data-label="Used by services" className="num">{s.usedBy}</td>
+                              <td data-label="Labels"><span className="subtle">—</span></td>
+                              <td data-label="Safe to remove?"><SafeCell ok={s.removable} /></td>
+                              <td className="col-actions"><ResActions removable={s.removable}
+                                                                      onRemove={() => onPreflight({ kind: "secret", name: s.name })} /></td>
+                            </tr>
+                        ))}</tbody>
+                      </table>
+                    </React.Fragment>
+                )}
+                {tab === "images" && (
+                    <table className="tbl flip">
+                      <thead>
+                      <tr>
+                        <th>Reference</th>
+                        <th>Digest</th>
+                        <th>Platform</th>
+                        <th className="num">Size</th>
+                        <th className="num">Used by</th>
+                        <th>Policy</th>
+                        <th>Update</th>
+                      </tr>
+                      </thead>
+                      <tbody>{rows.map((im) => (
+                          <tr key={im.ref} style={{ cursor: "default" }}>
+                            <th scope="row" className="rowhead mono" style={{ fontSize: 12.5 }}>{im.ref}</th>
+                            <td data-label="Digest" className="mono subtle" style={{ fontSize: 12 }}>{fmtDigest(im.digest)}</td>
+                            <td data-label="Platform" className="subtle mono" style={{ fontSize: 11.5 }}>{im.platform || "—"}</td>
+                            <td data-label="Size" className="num">{im.size}</td>
+                            <td data-label="Used by" className="num">{im.usedBy}</td>
+                            <td data-label="Policy" className="subtle">{im.policy || "—"}</td>
+                            <td data-label="Update"><UpdateBadge update={im.update} from={im.from} to={im.to} /></td>
+                          </tr>
+                      ))}</tbody>
+                    </table>
+                )}
+              </div>
+            </div>
+        )}
+      </div>
+  );
+}
+
+Object.assign(window, { Resources });

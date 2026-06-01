@@ -2,6 +2,15 @@
 
 [Feature index](../README.md) / [UI](README.md) / Command Palette and Search
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → press `Ctrl+K` or `⌘K`.
+> Implemented in [`ui_kits/console/Overlays.jsx`](../../design_system/ui_kits/console/Overlays.jsx) — `<CommandPalette>`.
+>
+> **Visual contracts:**
+> layout → [`components/layout.md`](../../design_system/components/layout.md),
+> states → [`components/states.md`](../../design_system/components/states.md).
+
+---
+
 ## Command Palette
 
 The command palette ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).

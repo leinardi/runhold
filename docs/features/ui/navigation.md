@@ -2,6 +2,13 @@
 
 [Feature index](../README.md) / [UI](README.md) / Navigation and Layout
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) — open the prototype, navigate the sidebar.
+>
+> **Visual contracts:** app shell → [`components/layout.md`](../../design_system/components/layout.md),
+> badges → [`components/badges.md`](../../design_system/components/badges.md).
+
+---
+
 ## Main Navigation
 
 Keep the primary navigation small:
@@ -48,7 +55,10 @@ Rules:
 
 ## Global Layout
 
-The shell is a two-column CSS grid: a **236px fixed sidebar** on the left and the main content column on the right.
+The shell is a two-column CSS grid: a **236px fixed sidebar** and the main content column. Layout and
+responsive reflow: [`docs/design_system/components/layout.md`](../../design_system/components/layout.md).
+
+Prototype implementation: [`ui_kits/console/Shell.jsx`](../../design_system/ui_kits/console/Shell.jsx).
 
 Sidebar contents (top to bottom):
 
@@ -57,25 +67,6 @@ Sidebar contents (top to bottom):
 - Keyboard shortcut hint pinned at the bottom.
 
 The topbar spans the full content column. Page content scrolls inside `.content` with **24px padding** on all sides.
-
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar: health | search/palette | user        │
-├─────────────────┼──────────────────────────────────────────────── │
-│  [logo]         │ Agent-offline banner (when applicable)         │
-│                 ├────────────────────────────────────────────────┤
-│  Dashboard      │ Main content (.content — 24px padding)         │
-│  Workloads      │                                                │
-│  Containers     │ Resource list / detail / workbench             │
-│  Resources      │                                                │
-│  Nodes          │                                                │
-│  Maintenance    │                                                │
-│  Activity       │                                                │
-│  Settings       │                                                │
-│                 │                                                │
-│  [kb hint]      │                                                │
-└─────────────────┴────────────────────────────────────────────────┘
-```
 
 Inside pages, avoid excessive tabs. Prefer cards, sections, drawers, and split panes.
 
@@ -98,7 +89,8 @@ The topbar holds exactly three elements:
 
 Agent connectivity state is **not** surfaced inside the topbar. When one or more agents are offline, a full-width informational banner renders
 **below** the topbar — spanning the content column — until all agents are back online. See
-[Notifications and toasts](notifications-and-toasts.md#banners) for the banner spec.
+[Notifications and toasts](notifications-and-toasts.md#banners) for the banner spec and
+[`docs/design_system/components/states.md`](../../design_system/components/states.md#agent-offline) for the visual contract.
 
 > A cluster selector slot is reserved for future multi-cluster support; see
 > [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled). It is not part of the current shell.
@@ -110,3 +102,4 @@ Agent connectivity state is **not** surfaced inside the topbar. When one or more
 - [Viewports and responsive design](viewports.md)
 - [Dashboard](dashboard.md)
 - [Workloads](workloads.md)
+- [Layout visual contracts](../../design_system/components/layout.md)

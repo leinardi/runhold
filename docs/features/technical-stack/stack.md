@@ -24,7 +24,7 @@
 - **Framework:** Vue 3
 - **Build tool:** Vite
 - **Language:** TypeScript
-- **UI library:** Nuxt UI
+- **UI library:** Nuxt UI component library inside plain Vue/Vite; no full Nuxt app, Nuxt routing, or SSR
 - **Styling:** Tailwind CSS
 - **Server-state management:** TanStack Query for Vue
 - **Routing:** Vue Router

@@ -1,0 +1,663 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* DriftLock open-source site — built on ../../colors_and_type.css tokens */
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background: var(--bg-base);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    line-height: 1.5;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 28px;
+}
+
+/* subtle, permitted marketing wash — only here, never behind data */
+.bg-wash {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(900px 420px at 50% -120px, oklch(0.78 0.12 197 / 0.10), transparent 70%),
+    radial-gradient(700px 360px at 85% 0%, oklch(0.74 0.14 300 / 0.06), transparent 70%);
+}
+
+.page {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---- Nav ---- */
+.nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 60px;
+    background: color-mix(in oklch, var(--bg-base) 78%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.nav .inner {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    height: 100%;
+}
+
+.nav .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.nav .brand img {
+    width: 24px;
+    height: 24px;
+}
+
+.nav .brand .wm {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.nav .brand .wm b {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.nav .links {
+    display: flex;
+    gap: 22px;
+    margin-left: 8px;
+}
+
+.nav .links a {
+    font-size: 13.5px;
+    color: var(--fg-muted);
+}
+
+.nav .links a:hover {
+    color: var(--fg);
+}
+
+.nav .right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.verbadge {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--fg-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-full);
+    padding: 3px 10px;
+}
+
+/* ---- Buttons ---- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    white-space: nowrap;
+    border-radius: var(--radius-md);
+    font-size: 13.5px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    transition: background var(--dur-fast), border-color var(--dur-fast);
+    color: var(--fg);
+}
+
+.btn.sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+.btn.primary {
+    background: var(--primary);
+    color: var(--primary-fg);
+}
+
+.btn.primary:hover {
+    background: var(--primary-hover);
+}
+
+.btn.ghost {
+    background: var(--surface-2);
+    border-color: var(--border-default);
+}
+
+.btn.ghost:hover {
+    background: var(--surface-3);
+}
+
+.gh-star {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.gh-star .n {
+    font-family: var(--font-mono);
+    color: var(--fg-muted);
+}
+
+/* ---- Hero ---- */
+.hero {
+    padding: 78px 0 56px;
+    text-align: center;
+}
+
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-cond);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--primary);
+    background: var(--primary-bg);
+    border: 1px solid var(--primary-border);
+    border-radius: var(--radius-full);
+    padding: 5px 13px;
+}
+
+.hero h1 {
+    font-size: 52px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    margin: 22px auto 0;
+    max-width: 760px;
+    text-wrap: balance;
+}
+
+.hero h1 .accent {
+    color: var(--primary);
+}
+
+.hero .lede {
+    font-size: 18px;
+    color: var(--fg-muted);
+    line-height: 1.6;
+    max-width: 600px;
+    margin: 20px auto 0;
+    text-wrap: pretty;
+}
+
+.hero .cta {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 30px;
+}
+
+/* install command */
+.install {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin: 30px auto 0;
+    background: var(--surface-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: 0 6px 0 16px;
+    height: 46px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+}
+
+.install .pr {
+    color: var(--ok);
+}
+
+.install .cmd {
+    color: var(--fg);
+}
+
+.install .copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    color: var(--fg-subtle);
+    background: transparent;
+    border: none;
+}
+
+.install .copy:hover {
+    background: var(--surface-3);
+    color: var(--primary);
+}
+
+/* ---- Product preview frame ---- */
+.preview {
+    margin: 54px auto 0;
+    max-width: 1000px;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-default);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-pop);
+    overflow: hidden;
+}
+
+.preview .chrome {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+}
+
+.preview .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--surface-4);
+}
+
+.preview .url {
+    margin-left: 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--fg-faint);
+}
+
+.preview .shot {
+    display: block;
+    width: 100%;
+}
+
+.preview .shotbox {
+    background: var(--bg-base);
+}
+
+/* ---- Sections ---- */
+.section {
+    padding: 64px 0;
+}
+
+.section.alt {
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+}
+
+.section .head {
+    text-align: center;
+    max-width: 640px;
+    margin: 0 auto 40px;
+}
+
+.section .head .eyebrow2 {
+    font-family: var(--font-cond);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--fg-subtle);
+}
+
+.section .head h2 {
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 10px 0 0;
+}
+
+.section .head p {
+    font-size: 16px;
+    color: var(--fg-muted);
+    margin: 12px 0 0;
+    text-wrap: pretty;
+}
+
+.feat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.feat {
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+}
+
+.section.alt .feat {
+    background: var(--surface-2);
+}
+
+.feat .ic {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-md);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    margin-bottom: 14px;
+}
+
+.feat h3 {
+    font-size: 15.5px;
+    font-weight: 600;
+    margin: 0 0 6px;
+}
+
+.feat p {
+    font-size: 13.5px;
+    color: var(--fg-muted);
+    margin: 0;
+    line-height: 1.55;
+}
+
+/* not-a-platform callout */
+.notlist {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 40px;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.notrow {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.notrow .x {
+    flex: none;
+    margin-top: 1px;
+}
+
+.notrow.is .x {
+    color: var(--ok);
+}
+
+.notrow.isnot .x {
+    color: var(--danger);
+}
+
+.notrow .t {
+    font-size: 14px;
+}
+
+.notrow .t b {
+    font-weight: 600;
+}
+
+.notrow .t span {
+    color: var(--fg-subtle);
+    display: block;
+    font-size: 12.5px;
+    margin-top: 2px;
+}
+
+/* ---- Footer ---- */
+.footer {
+    border-top: 1px solid var(--border-subtle);
+    padding: 40px 0 56px;
+}
+
+.footer .row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.footer .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.footer .brand img {
+    width: 22px;
+    height: 22px;
+}
+
+.footer .brand .wm {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.footer .brand .wm b {
+    color: var(--primary);
+}
+
+.footer .meta {
+    margin-left: auto;
+    display: flex;
+    gap: 20px;
+}
+
+.footer .meta a {
+    font-size: 13px;
+    color: var(--fg-muted);
+}
+
+.footer .meta a:hover {
+    color: var(--fg);
+}
+
+.footer .legal {
+    margin-top: 18px;
+    font-size: 12.5px;
+    color: var(--fg-faint);
+    display: flex;
+    gap: 14px;
+    align-items: center;
+}
+
+.footer .legal .lic {
+    font-family: var(--font-mono);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px 7px;
+}
+
+/* static console preview bits */
+.cprev {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    min-height: 360px;
+}
+
+.cprev .side {
+    background: var(--surface-1);
+    border-right: 1px solid var(--border-subtle);
+    padding: 14px 10px;
+}
+
+.cprev .side .b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px 12px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.cprev .side .b b {
+    color: var(--primary);
+}
+
+.cprev .side .ni {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    color: var(--fg-muted);
+}
+
+.cprev .side .ni.on {
+    background: var(--primary-bg);
+    color: var(--primary);
+}
+
+.cprev .body {
+    padding: 18px;
+}
+
+.cprev .body h4 {
+    margin: 0 0 14px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.cprev .trow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.cprev .trow .nm {
+    font-weight: 600;
+    font-size: 13.5px;
+    width: 70px;
+}
+
+.cprev .trow .img {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--fg-muted);
+    flex: 1;
+}
+
+.cprev .trow .st {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: none;
+}
+
+/* Icon+text status badge — matches the console (never colour alone). */
+.sbadgep, .driftp {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 21px;
+    padding: 0 9px 0 7px;
+    border-radius: var(--radius-full);
+    font-family: var(--font-cond);
+    font-weight: 600;
+    font-size: 10px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    border: 1px solid;
+    white-space: nowrap;
+}
+
+.sbadgep.ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--ok-fg);
+}
+
+/* Runtime-drift badge — same family, warn hue. */
+.driftp {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+@media (max-width: 860px) {
+    .feat-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .nav .links {
+        display: none;
+    }
+
+    .hero h1 {
+        font-size: 38px;
+    }
+
+    .notlist {
+        grid-template-columns: 1fr;
+    }
+
+    .cprev {
+        grid-template-columns: 1fr;
+    }
+
+    .cprev .side {
+        display: none;
+    }
+}

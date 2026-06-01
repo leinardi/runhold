@@ -2,6 +2,16 @@
 
 [Feature index](../README.md) / [UI](README.md) / Containers
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Containers.
+> Implemented in [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) — `<Containers>`.
+>
+> **Visual contracts:**
+> badges → [`components/badges.md`](../../design_system/components/badges.md),
+> states → [`components/states.md`](../../design_system/components/states.md),
+> layout → [`components/layout.md`](../../design_system/components/layout.md).
+
+---
+
 The Containers page exposes the raw runtime instances behind the workload abstraction. It is **secondary to Workloads** — most operators should
 spend their time on the Workloads page and reach Containers only when an instance-level concern surfaces.
 
@@ -107,3 +117,4 @@ full-screen sheet — see [Viewports](viewports.md#dense-surface-notes).
 - [Container observability](../observability/containers.md)
 - [Swarm reconciliation](../edge-cases.md#1511-swarm-reconciliation)
 - [Viewports](viewports.md)
+- [Badge visual contracts](../../design_system/components/badges.md)

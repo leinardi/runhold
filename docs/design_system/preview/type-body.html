@@ -1,0 +1,57 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Type" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style> .meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--fg-faint);
+  }
+
+  .blk {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+  }
+  </style>
+</head>
+<body>
+<div class="ds-eyebrow">Eyebrow label · condensed 12 / 600 · tracked uppercase</div>
+<div class="col gap-3 mt-3">
+  <div class="blk"><span class="ds-body-lg">Body large — DriftLock observes runtime state and never authors deployments.</span><span class="meta">body-lg · 16 / 400 · 1.65</span>
+  </div>
+  <div class="blk"><span class="ds-body">Body — Refresh runs only when the same declared image reference resolves to a newer digest.</span><span
+      class="meta">body · 14 / 400 · 1.5</span></div>
+  <div class="blk"><span class="ds-body-sm">Body small — Recorded in the audit log. Infrastructure as Code is unaffected.</span><span class="meta">body-sm · 13 / 400</span>
+  </div>
+  <div class="blk"><span class="ds-caption">Caption — last checked 4m ago · swarm-03</span><span class="meta">caption · 12 / 400</span></div>
+</div>
+</body>
+</html>

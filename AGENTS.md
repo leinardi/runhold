@@ -64,6 +64,10 @@ Do not introduce:
 - GraphQL — use the REST/ConnectRPC API.
 - Class-based Vue components — use Composition API + `<script setup>`.
 
+Match the visual contracts in [`docs/design_system/`](docs/design_system/); consume tokens
+from `colors_and_type.css` and `tokens.md`; visually mirror
+[`ui_kits/console/`](docs/design_system/ui_kits/console/) as the canonical UI prototype.
+
 ## Go / backend constraints
 
 - `golangci-lint` v2 with all linters enabled must pass. Pre-commit hooks enforce this.

@@ -1,0 +1,479 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   DriftLock Design System — Foundations
+   colors_and_type.css
+
+   "Control Room" language: dark-first, cool slate-ink neutrals, one calm
+   cyan-teal primary (sync / lock), and disciplined operational status colors.
+   Fonts: IBM Plex Sans (UI) + IBM Plex Mono (data, digests, terminals).
+
+   Load fonts in the host document:
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. PRIMITIVE PALETTE  (raw color scales — never reference directly in UI;
+   use the semantic tokens in section 2 instead)
+   ---------------------------------------------------------------------------- */
+:root {
+    /* Slate-ink neutral ramp (cool, slightly blue) */
+    --slate-12: oklch(0.145 0.012 255); /* near-black app void   */
+    --slate-11: oklch(0.185 0.013 255);
+    --slate-10: oklch(0.225 0.014 255);
+    --slate-9: oklch(0.268 0.015 255);
+    --slate-8: oklch(0.318 0.015 255);
+    --slate-7: oklch(0.375 0.015 255);
+    --slate-6: oklch(0.452 0.014 255);
+    --slate-5: oklch(0.545 0.013 255);
+    --slate-4: oklch(0.655 0.012 255);
+    --slate-3: oklch(0.775 0.010 255);
+    --slate-2: oklch(0.895 0.006 255);
+    --slate-1: oklch(0.962 0.004 255);
+    --slate-0: oklch(0.992 0.002 255); /* near-white            */
+
+    /* Primary — calm cyan-teal (sync / lock / live) */
+    --teal-7: oklch(0.62 0.115 205);
+    --teal-6: oklch(0.70 0.125 200);
+    --teal-5: oklch(0.78 0.120 197); /* primary               */
+    --teal-4: oklch(0.85 0.095 195);
+    --teal-3: oklch(0.92 0.055 195);
+
+    /* Status — synced / healthy (green) */
+    --green-6: oklch(0.66 0.150 152);
+    --green-5: oklch(0.76 0.155 151);
+    --green-4: oklch(0.86 0.110 150);
+
+    /* Status — drift / attention (amber) */
+    --amber-6: oklch(0.72 0.140 72);
+    --amber-5: oklch(0.81 0.140 78);
+    --amber-4: oklch(0.90 0.090 82);
+
+    /* Status — danger / destructive (red) */
+    --red-6: oklch(0.60 0.205 24);
+    --red-5: oklch(0.68 0.205 25);
+    --red-4: oklch(0.80 0.120 25);
+
+    /* Status — info (blue) */
+    --blue-6: oklch(0.64 0.150 250);
+    --blue-5: oklch(0.73 0.135 248);
+    --blue-4: oklch(0.85 0.080 248);
+
+    /* Awareness — new release available (violet, informational only) */
+    --violet-6: oklch(0.66 0.150 300);
+    --violet-5: oklch(0.74 0.140 300);
+    --violet-4: oklch(0.86 0.080 300);
+}
+
+/* ----------------------------------------------------------------------------
+   2. SEMANTIC TOKENS — DARK (default, the control-room theme)
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Surfaces — elevation by lightness, lowest = app void */
+    --bg-void: var(--slate-12);
+    --bg-base: oklch(0.165 0.013 255);
+    --surface-1: oklch(0.205 0.014 255); /* panels, sidebar   */
+    --surface-2: oklch(0.235 0.014 255); /* cards             */
+    --surface-3: oklch(0.278 0.015 255); /* inputs, hover     */
+    --surface-4: oklch(0.320 0.015 255); /* active / pressed  */
+
+    /* Borders / hairlines */
+    --border-subtle: oklch(0.285 0.013 255);
+    --border-default: oklch(0.345 0.014 255);
+    --border-strong: oklch(0.430 0.015 255);
+
+    /* Foreground / text */
+    --fg: var(--slate-1);
+    --fg-muted: var(--slate-3);
+    --fg-subtle: var(--slate-5);
+    --fg-faint: var(--slate-6);
+    --fg-on-accent: var(--slate-12);
+
+    /* Primary */
+    --primary: var(--teal-5);
+    --primary-hover: var(--teal-4);
+    --primary-active: var(--teal-6);
+    --primary-fg: var(--slate-12);
+    --primary-bg: oklch(0.78 0.120 197 / 0.12);
+    --primary-border: oklch(0.78 0.120 197 / 0.35);
+    --ring: oklch(0.78 0.120 197 / 0.55);
+
+    /* Status: SYNCED / OK */
+    --ok: var(--green-5);
+    --ok-fg: var(--green-4);
+    --ok-bg: oklch(0.76 0.155 151 / 0.13);
+    --ok-border: oklch(0.76 0.155 151 / 0.32);
+
+    /* Status: DRIFT / WARNING */
+    --warn: var(--amber-5);
+    --warn-fg: var(--amber-4);
+    --warn-bg: oklch(0.81 0.140 78 / 0.13);
+    --warn-border: oklch(0.81 0.140 78 / 0.34);
+
+    /* Status: DANGER / DESTRUCTIVE */
+    --danger: var(--red-5);
+    --danger-fg: var(--red-4);
+    --danger-bg: oklch(0.68 0.205 25 / 0.14);
+    --danger-border: oklch(0.68 0.205 25 / 0.38);
+    --danger-solid: var(--red-6);
+
+    /* Status: INFO */
+    --info: var(--blue-5);
+    --info-fg: var(--blue-4);
+    --info-bg: oklch(0.73 0.135 248 / 0.13);
+    --info-border: oklch(0.73 0.135 248 / 0.34);
+
+    /* Awareness: NEW RELEASE (informational only) */
+    --release: var(--violet-5);
+    --release-fg: var(--violet-4);
+    --release-bg: oklch(0.74 0.140 300 / 0.14);
+    --release-border: oklch(0.74 0.140 300 / 0.34);
+
+    /* Terminal / log surface (always darkest, theme-independent feel) */
+    --term-bg: oklch(0.135 0.012 255);
+    --term-fg: var(--slate-2);
+
+    /* Shadows / elevation (dark) */
+    --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.40);
+    --shadow-md: 0 4px 12px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.40);
+    --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.55), 0 2px 6px oklch(0 0 0 / 0.40);
+    --shadow-pop: 0 16px 48px oklch(0 0 0 / 0.60);
+}
+
+/* ----------------------------------------------------------------------------
+   2b. SEMANTIC TOKENS — LIGHT (precise "paper" theme for dense content)
+   ---------------------------------------------------------------------------- */
+[data-theme="light"] {
+    color-scheme: light;
+
+    --bg-void: var(--slate-2);
+    --bg-base: var(--slate-1);
+    --surface-1: var(--slate-0);
+    --surface-2: oklch(1 0 0);
+    --surface-3: var(--slate-1);
+    --surface-4: var(--slate-2);
+
+    --border-subtle: oklch(0.905 0.006 255);
+    --border-default: oklch(0.855 0.008 255);
+    --border-strong: oklch(0.760 0.010 255);
+
+    --fg: oklch(0.235 0.014 255);
+    --fg-muted: var(--slate-6);
+    --fg-subtle: var(--slate-5);
+    --fg-faint: var(--slate-4);
+    --fg-on-accent: var(--slate-0);
+
+    --primary: var(--teal-7);
+    --primary-hover: var(--teal-6);
+    --primary-active: oklch(0.55 0.105 207);
+    --primary-fg: var(--slate-0);
+    --primary-bg: oklch(0.62 0.115 205 / 0.10);
+    --primary-border: oklch(0.62 0.115 205 / 0.30);
+    --ring: oklch(0.62 0.115 205 / 0.40);
+
+    --ok: var(--green-6);
+    --ok-fg: oklch(0.50 0.130 152);
+    --ok-bg: oklch(0.66 0.150 152 / 0.12);
+    --ok-border: oklch(0.66 0.150 152 / 0.30);
+
+    --warn: oklch(0.62 0.130 65);
+    --warn-fg: oklch(0.52 0.120 60);
+    --warn-bg: oklch(0.72 0.140 72 / 0.14);
+    --warn-border: oklch(0.72 0.140 72 / 0.32);
+
+    --danger: var(--red-6);
+    --danger-fg: oklch(0.52 0.190 25);
+    --danger-bg: oklch(0.60 0.205 24 / 0.10);
+    --danger-border: oklch(0.60 0.205 24 / 0.30);
+    --danger-solid: var(--red-6);
+
+    --info: var(--blue-6);
+    --info-fg: oklch(0.52 0.140 250);
+    --info-bg: oklch(0.64 0.150 250 / 0.10);
+    --info-border: oklch(0.64 0.150 250 / 0.30);
+
+    --release: var(--violet-6);
+    --release-fg: oklch(0.54 0.140 300);
+    --release-bg: oklch(0.66 0.150 300 / 0.10);
+    --release-border: oklch(0.66 0.150 300 / 0.30);
+
+    --term-bg: oklch(0.165 0.013 255);
+    --term-fg: var(--slate-2);
+
+    --shadow-sm: 0 1px 2px oklch(0.4 0.02 255 / 0.08);
+    --shadow-md: 0 4px 12px oklch(0.4 0.02 255 / 0.10), 0 1px 2px oklch(0.4 0.02 255 / 0.06);
+    --shadow-lg: 0 12px 32px oklch(0.4 0.02 255 / 0.14), 0 2px 6px oklch(0.4 0.02 255 / 0.08);
+    --shadow-pop: 0 16px 48px oklch(0.4 0.02 255 / 0.18);
+}
+
+/* ----------------------------------------------------------------------------
+   2c. OPERATIONAL SEMANTICS — agent status, runtime-drift badges, stale data
+   Carries the runtime vocabulary defined in the product docs (node agent
+   connectivity, the six named runtime-drift badges, and the stale-data
+   indicator). These alias onto the status triads above so a given meaning
+   reads identically in dark and light. Color is NEVER the only signal — always
+   pair with a label or glyph (see README · "Agent status" / "Drift badges").
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+    /* Node agent connectivity. Offline sits in the WARN (amber) family, NOT
+       danger — a lost heartbeat means "attention · data may be stale", not a
+       failure of the workload. Offline is told apart from degraded by a HOLLOW
+       status dot + its label, never by hue alone. */
+    --agent-online: var(--ok);
+    --agent-degraded: var(--warn);
+    --agent-offline: var(--warn);
+
+    /* Runtime-drift badges — one semantic hue per badge. These describe a
+       current runtime CONDITION. A past operator action (restart/remove/refresh)
+       is NOT a drift badge — it is an Activity-log event — so the former
+       `manual-runtime-action` / `--badge-manual` token has been retired. */
+    --badge-drift: var(--warn); /* image-digest-drift           */
+    --badge-rollback: var(--danger); /* rollback-detected            */
+    --badge-unmanaged: var(--fg-subtle); /* unmanaged-resource (neutral) */
+    --badge-orphaned: var(--fg-subtle); /* orphaned-compose-container   */
+    --badge-agent: var(--warn); /* agent-offline                */
+
+    /* Stale data — controller has not heard from the agent within its window. */
+    --stale: var(--warn);
+    --stale-bg: var(--warn-bg);
+    --stale-border: var(--warn-border);
+}
+
+/* ----------------------------------------------------------------------------
+   2d. TOKEN-CONVENTION ALIASES
+   Hyphenated aliases so either the dot-notation convention (surface.background,
+   text.primary, status.success, …) or the CSS-variable name resolves to the
+   same value. Canonical mapping: docs/design_system/tokens.md
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+    --surface-background: var(--bg-base);
+    --surface-elevated: var(--surface-2);
+    --surface-muted: var(--surface-1);
+
+    --text-primary: var(--fg);
+    --text-secondary: var(--fg-muted);
+    --text-muted: var(--fg-subtle);
+    --text-inverse: var(--fg-on-accent);
+
+    --status-info: var(--info);
+    --status-success: var(--ok);
+    --status-warning: var(--warn);
+    --status-error: var(--danger);
+
+    --action-primary: var(--primary);
+    --action-danger: var(--danger);
+    --action-disabled: var(--fg-faint);
+
+    --focus-ring: var(--ring);
+}
+
+/* ----------------------------------------------------------------------------
+   3. TYPOGRAPHY
+   ---------------------------------------------------------------------------- */
+:root {
+    --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+    /* Type scale (px) */
+    --text-micro: 11px;
+    --text-caption: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-md: 15px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 20px;
+    --text-3xl: 24px;
+    --text-4xl: 30px;
+    --text-5xl: 38px;
+    --text-6xl: 48px;
+
+    --lh-tight: 1.15;
+    --lh-snug: 1.3;
+    --lh-normal: 1.5;
+    --lh-relaxed: 1.65;
+
+    --tracking-tight: -0.01em;
+    --tracking-normal: 0;
+    --tracking-wide: 0.02em;
+    --tracking-caps: 0.08em; /* eyebrows / labels */
+
+    /* Spacing scale (4px base) */
+    --space-0: 0;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-20: 80px;
+
+    /* Radii — precise, control-room moderate */
+    --radius-xs: 3px;
+    --radius-sm: 5px;
+    --radius-md: 7px; /* buttons, inputs   */
+    --radius-lg: 10px; /* cards, panels     */
+    --radius-xl: 14px;
+    --radius-2xl: 20px;
+    --radius-full: 9999px;
+
+    /* Motion — calm, no bounce */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-fast: 120ms;
+    --dur-base: 180ms;
+    --dur-slow: 280ms;
+}
+
+/* ----------------------------------------------------------------------------
+   4. SEMANTIC TYPE CLASSES  (apply directly, or copy the rules)
+   ---------------------------------------------------------------------------- */
+.ds-display {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: var(--text-6xl);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-tight);
+    color: var(--fg);
+}
+
+.ds-h1 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: var(--text-4xl);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-tight);
+    color: var(--fg);
+}
+
+.ds-h2 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: var(--text-3xl);
+    line-height: var(--lh-snug);
+    letter-spacing: var(--tracking-tight);
+    color: var(--fg);
+}
+
+.ds-h3 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: var(--text-xl);
+    line-height: var(--lh-snug);
+    color: var(--fg);
+}
+
+.ds-h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: var(--text-lg);
+    line-height: var(--lh-snug);
+    color: var(--fg);
+}
+
+.ds-body {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-size: var(--text-base);
+    line-height: var(--lh-normal);
+    color: var(--fg);
+}
+
+.ds-body-lg {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-size: var(--text-lg);
+    line-height: var(--lh-relaxed);
+    color: var(--fg-muted);
+}
+
+.ds-body-sm {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-size: var(--text-sm);
+    line-height: var(--lh-normal);
+    color: var(--fg-muted);
+}
+
+.ds-caption {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-size: var(--text-caption);
+    line-height: var(--lh-snug);
+    color: var(--fg-subtle);
+}
+
+/* Eyebrow / section label — uppercase, tracked, condensed */
+.ds-eyebrow {
+    font-family: var(--font-cond);
+    font-weight: 600;
+    font-size: var(--text-caption);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps);
+    color: var(--fg-subtle);
+}
+
+/* Monospace — digests, IDs, metrics, terminal */
+.ds-mono {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: var(--text-sm);
+    line-height: var(--lh-normal);
+    color: var(--fg);
+    font-variant-ligatures: none;
+}
+
+.ds-mono-sm {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: var(--text-caption);
+    letter-spacing: -0.01em;
+    color: var(--fg-muted);
+}
+
+.ds-code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    padding: 0.12em 0.4em;
+    border-radius: var(--radius-xs);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    color: var(--fg);
+}
+
+.ds-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+}

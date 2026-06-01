@@ -1,0 +1,123 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Brand" -->
+<!doctype html>
+<html data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .row {
+          display: flex;
+          align-items: center;
+          gap: 40px;
+          margin-top: 8px;
+      }
+
+      .lock {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+      }
+
+      .wm {
+          font-family: var(--font-sans);
+          font-weight: 600;
+          font-size: 25px;
+          letter-spacing: -.02em;
+          color: var(--fg);
+      }
+
+      .wm b {
+          color: var(--primary);
+          font-weight: 600;
+      }
+
+      .markbox {
+          width: 64px;
+          height: 64px;
+          border-radius: var(--radius-lg);
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: var(--shadow-sm);
+      }
+
+      .markbox img {
+          width: 40px;
+          height: 40px;
+      }
+
+      .mono-mark {
+          width: 40px;
+          height: 40px;
+          color: var(--fg);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+      }
+
+      .mono-mark svg {
+          width: 40px;
+          height: 40px;
+          display: block;
+      }
+
+      .cap {
+          font-size: 11px;
+          color: var(--fg-faint);
+          margin-top: 8px;
+          font-family: var(--font-mono);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Logo · light theme &amp; monochrome</div>
+<div class="row">
+  <div>
+    <div class="lock"><img alt="" src="../assets/logomark.svg" style="width:34px;height:34px"><span class="wm">Drift<b>Lock</b></span></div>
+    <div class="cap">on paper</div>
+  </div>
+  <div>
+    <div class="markbox"><span class="mono-mark" id="mono"></span></div>
+    <div class="cap">logomark-mono.svg</div>
+  </div>
+</div>
+<script>
+  fetch("../assets/logomark-mono.svg").then(r => r.text()).then(s => {
+    const host = document.getElementById("mono");
+    host.innerHTML = s;
+    const svg = host.querySelector("svg");
+    if (svg) {
+      svg.setAttribute("width", "40");
+      svg.setAttribute("height", "40");
+    }
+  });
+</script>
+</body>
+</html>

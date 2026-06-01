@@ -2,6 +2,16 @@
 
 [Feature index](../README.md) / [UI](README.md) / Activity and Settings
 
+> **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Activity / Settings.
+> Activity implemented in [`ui_kits/console/MiscViews.jsx`](../../design_system/ui_kits/console/MiscViews.jsx) — `<Activity>`.
+> Settings implemented in [`ui_kits/console/Settings.jsx`](../../design_system/ui_kits/console/Settings.jsx).
+>
+> **Visual contracts:**
+> layout → [`components/layout.md`](../../design_system/components/layout.md),
+> states → [`components/states.md`](../../design_system/components/states.md).
+
+---
+
 ## Activity
 
 Activity is the full audit/event log for all DriftLock operations.

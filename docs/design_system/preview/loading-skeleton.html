@@ -1,0 +1,103 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .card {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+          margin-top: 6px;
+      }
+
+      .skel {
+          background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+          background-size: 200% 100%;
+          border-radius: var(--radius-sm);
+          animation: shimmer 1.4s var(--ease-standard) infinite;
+      }
+
+      @keyframes shimmer {
+          0% {
+              background-position: 200% 0
+          }
+          100% {
+              background-position: -200% 0
+          }
+      }
+
+      .row {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 13px 14px;
+          border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .row:last-child {
+          border-bottom: none;
+      }
+
+      .desc {
+          font-size: 12px;
+          color: var(--fg-subtle);
+          line-height: 1.5;
+          max-width: 520px;
+          margin-top: 10px;
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Loading skeleton · matches the final table layout, shown only on initial load</div>
+<div class="card">
+  <div class="row">
+    <div class="skel" style="width:28px;height:28px;border-radius:6px"></div>
+    <div class="skel" style="width:120px;height:13px"></div>
+    <div class="skel" style="width:240px;height:13px"></div>
+    <div class="skel" style="width:70px;height:18px;margin-left:auto;border-radius:999px"></div>
+  </div>
+  <div class="row">
+    <div class="skel" style="width:28px;height:28px;border-radius:6px"></div>
+    <div class="skel" style="width:96px;height:13px"></div>
+    <div class="skel" style="width:210px;height:13px"></div>
+    <div class="skel" style="width:64px;height:18px;margin-left:auto;border-radius:999px"></div>
+  </div>
+  <div class="row">
+    <div class="skel" style="width:28px;height:28px;border-radius:6px"></div>
+    <div class="skel" style="width:150px;height:13px"></div>
+    <div class="skel" style="width:180px;height:13px"></div>
+    <div class="skel" style="width:64px;height:18px;margin-left:auto;border-radius:999px"></div>
+  </div>
+</div>
+<div class="desc">Subsequent refreshes keep existing rows and show a slim, non-blocking progress bar near the top bar — never a full-page spinner.
+</div>
+</body>
+</html>
