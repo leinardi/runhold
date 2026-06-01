@@ -28,16 +28,38 @@ import (
 	"github.com/leinardi/driftlock/internal/db/sqlcgen"
 )
 
+// auditListFilteredSQL is a hand-written query using the double-pass (? IS NULL OR col = ?)
+// pattern. sqlc cannot generate this correctly for SQLite when LIMIT/OFFSET are combined with
+// sqlc.narg() filters — it assigns numbered params (?3…?9) that conflict with the positional
+// LIMIT/OFFSET placeholders, causing "missing argument with index 10" at runtime.
+const auditListFilteredSQL = `SELECT id, operation_id, trigger, actor,
+       target_type, target_id, target_name, node_id, action, prev_state,
+       result, error_details, started_at, ended_at
+FROM audit_events
+WHERE (? IS NULL OR actor = ?)
+  AND (? IS NULL OR target_type = ?)
+  AND (? IS NULL OR target_id = ?)
+  AND (? IS NULL OR action = ?)
+  AND (? IS NULL OR result = ?)
+  AND (? IS NULL OR started_at >= ?)
+  AND (? IS NULL OR started_at <= ?)
+ORDER BY started_at DESC
+LIMIT ? OFFSET ?`
+
 // Queries provides type-safe access to the database via sqlc-generated code.
 // All methods preserve the same signatures as the previous hand-written layer
 // so callers require no changes.
 type Queries struct {
 	generated *sqlcgen.Queries
+	sqlDB     *sql.DB
 }
 
 // New returns a Queries bound to database.
 func New(database *sql.DB) *Queries {
-	return &Queries{generated: sqlcgen.New(database)}
+	return &Queries{
+		generated: sqlcgen.New(database),
+		sqlDB:     database,
+	}
 }
 
 // InsertAuditEventParams holds the parameters for InsertAuditEvent.
@@ -130,36 +152,65 @@ type AuditFilterParams struct {
 }
 
 // ListAuditEventsFiltered returns audit events matching the given filters.
+// Uses a hand-written query with the double-pass (? IS NULL OR col = ?) pattern
+// instead of the sqlc-generated version which produces broken numbered params for SQLite.
 func (qrs *Queries) ListAuditEventsFiltered(
 	ctx context.Context,
 	params *AuditFilterParams,
 ) ([]AuditEvent, error) {
-	rows, err := qrs.generated.ListAuditEventsFiltered(ctx, sqlcgen.ListAuditEventsFilteredParams{
-		Actor:      toNullString(params.Actor),
-		TargetType: toNullString(params.TargetType),
-		TargetID:   toNullString(params.TargetID),
-		Action:     toNullString(params.Action),
-		Result:     toNullString(params.Result),
-		Since:      nullTimeString(params.Since),
-		Until:      nullTimeString(params.Until),
-		Limit:      params.Limit,
-		Offset:     params.Offset,
-	})
+	actor := toNullString(params.Actor)
+	targetType := toNullString(params.TargetType)
+	targetID := toNullString(params.TargetID)
+	action := toNullString(params.Action)
+	result := toNullString(params.Result)
+	since := nullTimeString(params.Since)
+	until := nullTimeString(params.Until)
+
+	rows, err := qrs.sqlDB.QueryContext(ctx, auditListFilteredSQL,
+		actor, actor,
+		targetType, targetType,
+		targetID, targetID,
+		action, action,
+		result, result,
+		since, since,
+		until, until,
+		params.Limit,
+		params.Offset,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("list audit events filtered: %w", err)
 	}
 
-	events := make([]AuditEvent, 0, len(rows))
+	defer func() { _ = rows.Close() }()
 
-	for idx := range rows {
+	var events []AuditEvent
+
+	for rows.Next() {
+		var row sqlcgen.AuditEvent
+
+		scanErr := rows.Scan(
+			&row.ID, &row.OperationID, &row.Trigger, &row.Actor,
+			&row.TargetType, &row.TargetID, &row.TargetName,
+			&row.NodeID, &row.Action, &row.PrevState,
+			&row.Result, &row.ErrorDetails, &row.StartedAt, &row.EndedAt,
+		)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan audit event: %w", scanErr)
+		}
+
 		var evt AuditEvent
 
-		evt, err = auditEventFromRow(&rows[idx])
+		evt, err = auditEventFromRow(&row)
 		if err != nil {
 			return nil, err
 		}
 
 		events = append(events, evt)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("iterate audit events: %w", err)
 	}
 
 	return events, nil

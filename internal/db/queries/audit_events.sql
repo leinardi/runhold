@@ -28,20 +28,6 @@ FROM audit_events
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?;
 
--- name: ListAuditEventsFiltered :many
-SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
-FROM audit_events
-WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
-  AND (sqlc.narg('target_type') IS NULL OR target_type = sqlc.narg('target_type'))
-  AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
-  AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
-  AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
-  AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
-  AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'))
-ORDER BY started_at DESC
-LIMIT ? OFFSET ?;
-
 -- name: CountAuditEventsFiltered :one
 SELECT COUNT(*) FROM audit_events
 WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))

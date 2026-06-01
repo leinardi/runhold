@@ -10,6 +10,72 @@ import (
 	"database/sql"
 )
 
+const countAuditEventsFiltered = `-- name: CountAuditEventsFiltered :one
+SELECT COUNT(*) FROM audit_events
+WHERE (?1 IS NULL OR actor = ?1)
+  AND (?2 IS NULL OR target_type = ?2)
+  AND (?3 IS NULL OR target_id = ?3)
+  AND (?4 IS NULL OR action = ?4)
+  AND (?5 IS NULL OR result = ?5)
+  AND (?6 IS NULL OR started_at >= ?6)
+  AND (?7 IS NULL OR started_at <= ?7)
+`
+
+type CountAuditEventsFilteredParams struct {
+	Actor      interface{}
+	TargetType interface{}
+	TargetID   interface{}
+	Action     interface{}
+	Result     interface{}
+	Since      interface{}
+	Until      interface{}
+}
+
+func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEventsFilteredParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAuditEventsFiltered,
+		arg.Actor,
+		arg.TargetType,
+		arg.TargetID,
+		arg.Action,
+		arg.Result,
+		arg.Since,
+		arg.Until,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const getAuditEventByOperationID = `-- name: GetAuditEventByOperationID :one
+SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
+       node_id, action, prev_state, result, error_details, started_at, ended_at
+FROM audit_events
+WHERE operation_id = ?
+LIMIT 1
+`
+
+func (q *Queries) GetAuditEventByOperationID(ctx context.Context, operationID string) (AuditEvent, error) {
+	row := q.db.QueryRowContext(ctx, getAuditEventByOperationID, operationID)
+	var i AuditEvent
+	err := row.Scan(
+		&i.ID,
+		&i.OperationID,
+		&i.Trigger,
+		&i.Actor,
+		&i.TargetType,
+		&i.TargetID,
+		&i.TargetName,
+		&i.NodeID,
+		&i.Action,
+		&i.PrevState,
+		&i.Result,
+		&i.ErrorDetails,
+		&i.StartedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
 const insertAuditEvent = `-- name: InsertAuditEvent :exec
 
 INSERT INTO audit_events (
@@ -118,156 +184,4 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 		return nil, err
 	}
 	return items, nil
-}
-
-const listAuditEventsFiltered = `-- name: ListAuditEventsFiltered :many
-SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
-FROM audit_events
-WHERE (? IS NULL OR actor = ?)
-  AND (? IS NULL OR target_type = ?)
-  AND (? IS NULL OR target_id = ?)
-  AND (? IS NULL OR action = ?)
-  AND (? IS NULL OR result = ?)
-  AND (? IS NULL OR started_at >= ?)
-  AND (? IS NULL OR started_at <= ?)
-ORDER BY started_at DESC
-LIMIT ? OFFSET ?
-`
-
-// ListAuditEventsFilteredParams holds filter and pagination parameters.
-type ListAuditEventsFilteredParams struct {
-	Actor      sql.NullString
-	TargetType sql.NullString
-	TargetID   sql.NullString
-	Action     sql.NullString
-	Result     sql.NullString
-	Since      sql.NullString
-	Until      sql.NullString
-	Limit      int64
-	Offset     int64
-}
-
-func (q *Queries) ListAuditEventsFiltered(
-	ctx context.Context,
-	arg ListAuditEventsFilteredParams,
-) ([]AuditEvent, error) {
-	rows, err := q.db.QueryContext(ctx, listAuditEventsFiltered,
-		arg.Actor, arg.Actor,
-		arg.TargetType, arg.TargetType,
-		arg.TargetID, arg.TargetID,
-		arg.Action, arg.Action,
-		arg.Result, arg.Result,
-		arg.Since, arg.Since,
-		arg.Until, arg.Until,
-		arg.Limit,
-		arg.Offset,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AuditEvent{}
-	for rows.Next() {
-		var i AuditEvent
-		if err := rows.Scan(
-			&i.ID,
-			&i.OperationID,
-			&i.Trigger,
-			&i.Actor,
-			&i.TargetType,
-			&i.TargetID,
-			&i.TargetName,
-			&i.NodeID,
-			&i.Action,
-			&i.PrevState,
-			&i.Result,
-			&i.ErrorDetails,
-			&i.StartedAt,
-			&i.EndedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const countAuditEventsFiltered = `-- name: CountAuditEventsFiltered :one
-SELECT COUNT(*) FROM audit_events
-WHERE (? IS NULL OR actor = ?)
-  AND (? IS NULL OR target_type = ?)
-  AND (? IS NULL OR target_id = ?)
-  AND (? IS NULL OR action = ?)
-  AND (? IS NULL OR result = ?)
-  AND (? IS NULL OR started_at >= ?)
-  AND (? IS NULL OR started_at <= ?)
-`
-
-// CountAuditEventsFilteredParams matches ListAuditEventsFilteredParams without pagination.
-type CountAuditEventsFilteredParams struct {
-	Actor      sql.NullString
-	TargetType sql.NullString
-	TargetID   sql.NullString
-	Action     sql.NullString
-	Result     sql.NullString
-	Since      sql.NullString
-	Until      sql.NullString
-}
-
-func (q *Queries) CountAuditEventsFiltered(
-	ctx context.Context,
-	arg CountAuditEventsFilteredParams,
-) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countAuditEventsFiltered,
-		arg.Actor, arg.Actor,
-		arg.TargetType, arg.TargetType,
-		arg.TargetID, arg.TargetID,
-		arg.Action, arg.Action,
-		arg.Result, arg.Result,
-		arg.Since, arg.Since,
-		arg.Until, arg.Until,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const getAuditEventByOperationID = `-- name: GetAuditEventByOperationID :one
-SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
-FROM audit_events
-WHERE operation_id = ?
-LIMIT 1
-`
-
-func (q *Queries) GetAuditEventByOperationID(
-	ctx context.Context,
-	operationID string,
-) (AuditEvent, error) {
-	row := q.db.QueryRowContext(ctx, getAuditEventByOperationID, operationID)
-	var i AuditEvent
-	err := row.Scan(
-		&i.ID,
-		&i.OperationID,
-		&i.Trigger,
-		&i.Actor,
-		&i.TargetType,
-		&i.TargetID,
-		&i.TargetName,
-		&i.NodeID,
-		&i.Action,
-		&i.PrevState,
-		&i.Result,
-		&i.ErrorDetails,
-		&i.StartedAt,
-		&i.EndedAt,
-	)
-	return i, err
 }
