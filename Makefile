@@ -25,6 +25,7 @@ MK_COMMON_BOOTSTRAP := $(shell "$(MK_COMMON_BOOTSTRAP_SCRIPT)" \
 # Project-specific config
 # -----------------------------------------------------------------------------
 BINARIES     ?= controller agent
+SQLC_VERSION ?= v1.27.0
 GO_PKG       ?= ./...
 DIST_DIR     ?= dist
 
@@ -69,6 +70,10 @@ go-build: ## Build all binaries into $(DIST_DIR)/
 	  CGO_ENABLED=$(CGO_ENABLED) $(GO) build -ldflags "$(GO_LDFLAGS)" \
 	    -o "$(DIST_DIR)/$$bin" ./cmd/$$bin; \
 	done
+
+.PHONY: sqlc-generate
+sqlc-generate: ## Regenerate internal/db/sqlcgen/ from .sql query files (requires network on first run)
+	go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate
 
 .PHONY: docs-screenshots
 docs-screenshots: ## Render design-system UI kit HTML to PNGs (requires chromium or npx)

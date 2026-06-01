@@ -24,31 +24,20 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
 )
 
-const (
-	sqlInsertAuditEvent = `
-INSERT INTO audit_events (
-    operation_id, trigger, actor, target_type, target_id, target_name,
-    node_id, action, prev_state, result, error_details, started_at, ended_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-
-	sqlListAuditEvents = `
-SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
-FROM audit_events
-ORDER BY started_at DESC
-LIMIT ? OFFSET ?`
-)
-
-// Queries provides type-safe access to the database.
+// Queries provides type-safe access to the database via sqlc-generated code.
+// All methods preserve the same signatures as the previous hand-written layer
+// so callers require no changes.
 type Queries struct {
-	db *sql.DB
+	generated *sqlcgen.Queries
 }
 
 // New returns a Queries bound to database.
 func New(database *sql.DB) *Queries {
-	return &Queries{db: database}
+	return &Queries{generated: sqlcgen.New(database)}
 }
 
 // InsertAuditEventParams holds the parameters for InsertAuditEvent.
@@ -70,23 +59,21 @@ type InsertAuditEventParams struct {
 
 // InsertAuditEvent inserts a single audit event row.
 func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEventParams) error {
-	_, err := qrs.db.ExecContext(
-		ctx,
-		sqlInsertAuditEvent,
-		params.OperationID,
-		params.Trigger,
-		params.Actor,
-		params.TargetType,
-		params.TargetID,
-		params.TargetName,
-		params.NodeID,
-		params.Action,
-		params.PrevState,
-		params.Result,
-		params.ErrorDetails,
-		params.StartedAt.UTC().Format(time.RFC3339),
-		nullTimeToString(params.EndedAt),
-	)
+	err := qrs.generated.InsertAuditEvent(ctx, sqlcgen.InsertAuditEventParams{
+		OperationID:  params.OperationID,
+		Trigger:      params.Trigger,
+		Actor:        params.Actor,
+		TargetType:   params.TargetType,
+		TargetID:     params.TargetID,
+		TargetName:   params.TargetName,
+		NodeID:       params.NodeID,
+		Action:       params.Action,
+		PrevState:    params.PrevState,
+		Result:       params.Result,
+		ErrorDetails: params.ErrorDetails,
+		StartedAt:    params.StartedAt.UTC().Format(time.RFC3339),
+		EndedAt:      nullTimeToNullString(params.EndedAt),
+	})
 	if err != nil {
 		return fmt.Errorf("insert audit event: %w", err)
 	}
@@ -105,68 +92,67 @@ func (qrs *Queries) ListAuditEvents(
 	ctx context.Context,
 	params ListAuditEventsParams,
 ) ([]AuditEvent, error) {
-	rows, err := qrs.db.QueryContext(ctx, sqlListAuditEvents, params.Limit, params.Offset)
+	rows, err := qrs.generated.ListAuditEvents(ctx, sqlcgen.ListAuditEventsParams{
+		Limit:  params.Limit,
+		Offset: params.Offset,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list audit events: %w", err)
 	}
 
-	defer rows.Close()
+	events := make([]AuditEvent, 0, len(rows))
 
-	var events []AuditEvent
+	for idx := range rows {
+		var evt AuditEvent
 
-	for rows.Next() {
-		var (
-			evt          AuditEvent
-			startedAtStr string
-			endedAtStr   sql.NullString
-		)
-
-		err = rows.Scan(
-			&evt.ID,
-			&evt.OperationID,
-			&evt.Trigger,
-			&evt.Actor,
-			&evt.TargetType,
-			&evt.TargetID,
-			&evt.TargetName,
-			&evt.NodeID,
-			&evt.Action,
-			&evt.PrevState,
-			&evt.Result,
-			&evt.ErrorDetails,
-			&startedAtStr,
-			&endedAtStr,
-		)
+		evt, err = auditEventFromRow(&rows[idx])
 		if err != nil {
-			return nil, fmt.Errorf("scan audit event row: %w", err)
-		}
-
-		evt.StartedAt, err = time.Parse(time.RFC3339, startedAtStr)
-		if err != nil {
-			return nil, fmt.Errorf("parse started_at %q: %w", startedAtStr, err)
-		}
-
-		if endedAtStr.Valid {
-			endedAt, parseErr := time.Parse(time.RFC3339, endedAtStr.String)
-			if parseErr != nil {
-				return nil, fmt.Errorf("parse ended_at %q: %w", endedAtStr.String, parseErr)
-			}
-
-			evt.EndedAt = sql.NullTime{Time: endedAt, Valid: true}
+			return nil, err
 		}
 
 		events = append(events, evt)
 	}
 
-	err = rows.Err()
-	if err != nil {
-		return nil, fmt.Errorf("iterate audit events: %w", err)
-	}
-
 	return events, nil
 }
 
-func nullTimeToString(nullTime sql.NullTime) sql.NullString {
+func auditEventFromRow(row *sqlcgen.AuditEvent) (AuditEvent, error) {
+	startedAt, err := time.Parse(time.RFC3339, row.StartedAt)
+	if err != nil {
+		return AuditEvent{}, fmt.Errorf("parse started_at %q: %w", row.StartedAt, err)
+	}
+
+	evt := AuditEvent{
+		ID:           row.ID,
+		OperationID:  row.OperationID,
+		Trigger:      row.Trigger,
+		Actor:        row.Actor,
+		TargetType:   row.TargetType,
+		TargetID:     row.TargetID,
+		TargetName:   row.TargetName,
+		NodeID:       row.NodeID,
+		Action:       row.Action,
+		PrevState:    row.PrevState,
+		Result:       row.Result,
+		ErrorDetails: row.ErrorDetails,
+		StartedAt:    startedAt,
+	}
+
+	if row.EndedAt.Valid {
+		var endedAt time.Time
+
+		endedAt, err = time.Parse(time.RFC3339, row.EndedAt.String)
+		if err != nil {
+			return AuditEvent{}, fmt.Errorf("parse ended_at %q: %w", row.EndedAt.String, err)
+		}
+
+		evt.EndedAt = sql.NullTime{Time: endedAt, Valid: true}
+	}
+
+	return evt, nil
+}
+
+func nullTimeToNullString(nullTime sql.NullTime) sql.NullString {
 	if !nullTime.Valid {
 		return sql.NullString{}
 	}
