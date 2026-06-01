@@ -30,7 +30,14 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/leinardi/driftlock/internal/api/agents"
+	"github.com/leinardi/driftlock/internal/api/configs"
+	"github.com/leinardi/driftlock/internal/api/containers"
+	"github.com/leinardi/driftlock/internal/api/networks"
 	"github.com/leinardi/driftlock/internal/api/nodes"
+	"github.com/leinardi/driftlock/internal/api/secrets"
+	"github.com/leinardi/driftlock/internal/api/services"
+	"github.com/leinardi/driftlock/internal/api/tasks"
+	"github.com/leinardi/driftlock/internal/api/volumes"
 	"github.com/leinardi/driftlock/internal/audit"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/db"
@@ -47,11 +54,18 @@ const (
 
 // Server wraps an http.Server with chi routing.
 type Server struct {
-	httpSrv   *http.Server
-	auditor   audit.Auditor
-	agentsHdl *agents.Handler
-	nodesHdl  *nodes.Handler
-	hub       *hub.Hub
+	httpSrv       *http.Server
+	auditor       audit.Auditor
+	agentsHdl     *agents.Handler
+	nodesHdl      *nodes.Handler
+	servicesHdl   *services.Handler
+	tasksHdl      *tasks.Handler
+	containersHdl *containers.Handler
+	networksHdl   *networks.Handler
+	volumesHdl    *volumes.Handler
+	configsHdl    *configs.Handler
+	secretsHdl    *secrets.Handler
+	hub           *hub.Hub
 }
 
 // New constructs a Server wired with all v0.1 routes.
@@ -64,11 +78,25 @@ func New(
 	agentHub := hub.New(queries)
 	agentsHdl := agents.New(queries, bootstrapToken)
 	nodesHdl := nodes.New(queries)
+	servicesHdl := services.New(queries)
+	tasksHdl := tasks.New(queries)
+	containersHdl := containers.New(queries)
+	networksHdl := networks.New(queries)
+	volumesHdl := volumes.New(queries)
+	configsHdl := configs.New(queries)
+	secretsHdl := secrets.New(queries)
 	srv := &Server{
-		auditor:   auditor,
-		agentsHdl: agentsHdl,
-		nodesHdl:  nodesHdl,
-		hub:       agentHub,
+		auditor:       auditor,
+		agentsHdl:     agentsHdl,
+		nodesHdl:      nodesHdl,
+		servicesHdl:   servicesHdl,
+		tasksHdl:      tasksHdl,
+		containersHdl: containersHdl,
+		networksHdl:   networksHdl,
+		volumesHdl:    volumesHdl,
+		configsHdl:    configsHdl,
+		secretsHdl:    secretsHdl,
+		hub:           agentHub,
 	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
@@ -122,6 +150,21 @@ func (srv *Server) buildRouter() *chi.Mux {
 		apiRouter.Get("/agents", srv.agentsHdl.List)
 		apiRouter.Get("/agents/connect", srv.hub.ConnectHandler)
 		apiRouter.Get("/nodes", srv.nodesHdl.List)
+		apiRouter.Get("/nodes/{id}", srv.nodesHdl.Get)
+		apiRouter.Get("/services", srv.servicesHdl.List)
+		apiRouter.Get("/services/{id}", srv.servicesHdl.Get)
+		apiRouter.Get("/tasks", srv.tasksHdl.List)
+		apiRouter.Get("/tasks/{id}", srv.tasksHdl.Get)
+		apiRouter.Get("/containers", srv.containersHdl.List)
+		apiRouter.Get("/containers/{id}", srv.containersHdl.Get)
+		apiRouter.Get("/networks", srv.networksHdl.List)
+		apiRouter.Get("/networks/{id}", srv.networksHdl.Get)
+		apiRouter.Get("/volumes", srv.volumesHdl.List)
+		apiRouter.Get("/volumes/{name}", srv.volumesHdl.Get)
+		apiRouter.Get("/configs", srv.configsHdl.List)
+		apiRouter.Get("/configs/{id}", srv.configsHdl.Get)
+		apiRouter.Get("/secrets", srv.secretsHdl.List)
+		apiRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
 	})
 
 	return router

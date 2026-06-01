@@ -21,9 +21,13 @@
 package nodes
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/driftlock/internal/db"
 	"github.com/leinardi/driftlock/internal/logger"
@@ -121,5 +125,75 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	encErr := json.NewEncoder(resp).Encode(result)
 	if encErr != nil {
 		logger.L().Error("encode nodes list", slog.String("err", encErr.Error()))
+	}
+}
+
+// Get handles GET /api/nodes/{id}.
+func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
+	nodeID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetNodeByID(req.Context(), nodeID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(
+				resp,
+				`{"code":"not_found","message":"resource not found"}`,
+				http.StatusNotFound,
+			)
+
+			return
+		}
+
+		logger.L().Error("get node", slog.String("err", err.Error()))
+		http.Error(resp, "internal error", http.StatusInternalServerError)
+
+		return
+	}
+
+	rec := nodeJSON{
+		NodeID:        row.NodeID,
+		Hostname:      row.Hostname,
+		Role:          row.Role,
+		Availability:  row.Availability,
+		Status:        row.Status,
+		EngineVersion: row.EngineVersion,
+		OS:            row.OS,
+		Arch:          row.Arch,
+	}
+
+	if row.AgentID.Valid {
+		rec.AgentID = &row.AgentID.String
+	}
+
+	if row.ManagerStatus.Valid {
+		rec.ManagerStatus = &row.ManagerStatus.String
+	}
+
+	if row.Addr.Valid {
+		rec.Addr = &row.Addr.String
+	}
+
+	if row.Labels.Valid {
+		raw := json.RawMessage(row.Labels.String)
+		rec.Labels = &raw
+	}
+
+	if row.CPUCount.Valid {
+		rec.CPUCount = &row.CPUCount.Int64
+	}
+
+	if row.MemBytes.Valid {
+		rec.MemBytes = &row.MemBytes.Int64
+	}
+
+	if row.LastSeenAt.Valid {
+		rec.LastSeenAt = &row.LastSeenAt.String
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(rec)
+	if encErr != nil {
+		logger.L().Error("encode node", slog.String("err", encErr.Error()))
 	}
 }

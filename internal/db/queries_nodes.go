@@ -88,6 +88,18 @@ func (qrs *Queries) ListNodes(ctx context.Context) ([]Node, error) {
 	return nodes, nil
 }
 
+// GetNodeByID returns the node with the given node_id, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetNodeByID(ctx context.Context, nodeID string) (*Node, error) {
+	row, err := qrs.generated.GetNodeByID(ctx, nodeID)
+	if err != nil {
+		return nil, fmt.Errorf("get node %q: %w", nodeID, err)
+	}
+
+	node := nodeFromRow(&row)
+
+	return &node, nil
+}
+
 func nodeFromRow(row *sqlcgen.Node) Node {
 	return Node{
 		ID:              row.ID,
