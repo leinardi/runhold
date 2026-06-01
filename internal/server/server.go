@@ -30,12 +30,15 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/leinardi/driftlock/internal/api/agents"
+	apiAudit "github.com/leinardi/driftlock/internal/api/audit"
 	"github.com/leinardi/driftlock/internal/api/configs"
 	"github.com/leinardi/driftlock/internal/api/containers"
+	apiLogs "github.com/leinardi/driftlock/internal/api/logs"
 	"github.com/leinardi/driftlock/internal/api/networks"
 	"github.com/leinardi/driftlock/internal/api/nodes"
 	"github.com/leinardi/driftlock/internal/api/secrets"
 	"github.com/leinardi/driftlock/internal/api/services"
+	"github.com/leinardi/driftlock/internal/api/stream"
 	"github.com/leinardi/driftlock/internal/api/tasks"
 	"github.com/leinardi/driftlock/internal/api/volumes"
 	"github.com/leinardi/driftlock/internal/audit"
@@ -47,6 +50,7 @@ import (
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/db"
 	"github.com/leinardi/driftlock/internal/dispatcher"
+	"github.com/leinardi/driftlock/internal/eventbus"
 	"github.com/leinardi/driftlock/internal/transport/hub"
 )
 
@@ -72,8 +76,27 @@ type Server struct {
 	volumesHdl    *volumes.Handler
 	configsHdl    *configs.Handler
 	secretsHdl    *secrets.Handler
+	logsHdl       *apiLogs.Handler
+	streamHdl     *stream.Handler
+	auditHdl      *apiAudit.Handler
 	hub           *hub.Hub
 	dispatcher    *dispatcher.Dispatcher
+}
+
+// busAuditor wraps an Auditor and publishes audit events to the event bus
+// so the browser stream receives real-time audit notifications.
+type busAuditor struct {
+	inner audit.Auditor
+	bus   *eventbus.Bus
+}
+
+func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
+	err := ba.inner.Record(ctx, evt)
+	if err == nil {
+		ba.bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent, Payload: *evt})
+	}
+
+	return err //nolint:wrapcheck // pass-through; the inner auditor already provides error context
 }
 
 // New constructs a Server wired with all v0.1 routes.
@@ -85,8 +108,10 @@ func New(
 	auditor audit.Auditor,
 	queries *db.Queries,
 ) *Server {
-	agentHub := hub.New(queries)
-	agentDispatcher := dispatcher.New(agentHub, auditor)
+	bus := eventbus.New()
+	agentHub := hub.New(queries, bus)
+	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
+	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries)
 	servicesHdl := services.New(queries, agentDispatcher)
@@ -96,8 +121,11 @@ func New(
 	volumesHdl := volumes.New(queries)
 	configsHdl := configs.New(queries)
 	secretsHdl := secrets.New(queries)
+	logsHdl := apiLogs.New(queries, agentHub)
+	streamHdl := stream.New(bus)
+	auditHdl := apiAudit.New(queries)
 	srv := &Server{
-		auditor:       auditor,
+		auditor:       wrappedAuditor,
 		authCfg:       authCfg,
 		agentsHdl:     agentsHdl,
 		nodesHdl:      nodesHdl,
@@ -108,6 +136,9 @@ func New(
 		volumesHdl:    volumesHdl,
 		configsHdl:    configsHdl,
 		secretsHdl:    secretsHdl,
+		logsHdl:       logsHdl,
+		streamHdl:     streamHdl,
+		auditHdl:      auditHdl,
 		hub:           agentHub,
 		dispatcher:    agentDispatcher,
 	}
@@ -186,6 +217,16 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/configs/{id}", srv.configsHdl.Get)
 			protectedRouter.Get("/secrets", srv.secretsHdl.List)
 			protectedRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
+
+			// Log stream and browser event stream — viewer role sufficient.
+			protectedRouter.Post("/containers/{id}/logs", srv.logsHdl.StartContainerLogs)
+			protectedRouter.Post("/services/{id}/logs", srv.logsHdl.StartServiceLogs)
+			protectedRouter.Delete("/streams/{streamId}", srv.logsHdl.StopStream)
+			protectedRouter.Get("/stream/events", srv.streamHdl.EventsHandler)
+
+			// Audit log — viewer role sufficient.
+			protectedRouter.Get("/audit", srv.auditHdl.List)
+			protectedRouter.Get("/audit/{operationId}", srv.auditHdl.Get)
 
 			// Mutating endpoints — admin role required.
 			protectedRouter.Group(func(adminRouter chi.Router) {

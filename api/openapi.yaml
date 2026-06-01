@@ -437,9 +437,9 @@ components:
 
     AuditEvent:
       type: object
-      required: [operation_id, trigger, actor, target_type, target_id, action, result, started_at]
+      required: [operationId, trigger, actor, targetType, targetId, action, result, startedAt]
       properties:
-        operation_id:
+        operationId:
           type: string
           format: uuid
         trigger:
@@ -447,15 +447,15 @@ components:
           enum: [manual, schedule, api_token]
         actor:
           type: string
-        target_type:
+        targetType:
           type: string
           enum: [service, container, node, agent, job, agent_token]
-        target_id:
+        targetId:
           type: string
-        target_name:
+        targetName:
           type: string
           nullable: true
-        node_id:
+        nodeId:
           type: string
           nullable: true
         action:
@@ -464,13 +464,13 @@ components:
         result:
           type: string
           enum: [success, failure, partial]
-        error_details:
+        errorDetails:
           type: string
           nullable: true
-        started_at:
+        startedAt:
           type: string
           format: date-time
-        ended_at:
+        endedAt:
           type: string
           format: date-time
           nullable: true

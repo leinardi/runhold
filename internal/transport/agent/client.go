@@ -34,6 +34,8 @@ import (
 
 	"github.com/leinardi/driftlock/internal/agent/collector"
 	"github.com/leinardi/driftlock/internal/agent/executor"
+	"github.com/leinardi/driftlock/internal/agent/logstream"
+	"github.com/leinardi/driftlock/internal/dockerclient"
 	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
@@ -52,17 +54,19 @@ type Client struct {
 	hello         *wire.HelloPayload
 	coll          *collector.Collector
 	exec          *executor.Executor
+	logMgr        *logstream.Manager
 
 	mu sync.Mutex // protects concurrent wsjson.Write calls on the same conn
 }
 
 // New creates a Client. coll drives inventory collection and sends snapshots/deltas.
-// exec handles action.request messages dispatched by the controller.
+// exec handles synchronous action.request messages. logMgr handles log streaming actions.
 func New(
 	controllerURL, agentID, rawToken string,
 	hello *wire.HelloPayload,
 	coll *collector.Collector,
 	exec *executor.Executor,
+	logMgr *logstream.Manager,
 ) *Client {
 	return &Client{
 		controllerURL: controllerURL,
@@ -71,6 +75,7 @@ func New(
 		hello:         hello,
 		coll:          coll,
 		exec:          exec,
+		logMgr:        logMgr,
 	}
 }
 
@@ -214,19 +219,73 @@ func (cli *Client) handleIncoming(
 		return
 	}
 
-	// Run the executor in a goroutine so the read loop is not blocked.
-	go func() {
-		result := cli.exec.Execute(ctx, &req)
+	//nolint:exhaustive // default case routes all synchronous actions to the executor
+	switch req.Action {
+	case wire.ActionLogsStart:
+		cli.handleLogsStart(ctx, &req, sendFn)
+	case wire.ActionLogsStop:
+		cli.handleLogsStop(&req, sendFn)
+	default:
+		// Run synchronous actions in a goroutine so the read loop is not blocked.
+		go func() {
+			result := cli.exec.Execute(ctx, &req)
 
-		// The result envelope ID must match the request envelope ID for correlation.
-		sendErr := sendFn(wire.TypeActionResult, result)
-		if sendErr != nil {
-			logger.L().Warn("send action result",
-				slog.String("operation_id", req.OperationID),
-				slog.String("err", sendErr.Error()),
-			)
-		}
-	}()
+			sendErr := sendFn(wire.TypeActionResult, result)
+			if sendErr != nil {
+				logger.L().Warn("send action result",
+					slog.String("operation_id", req.OperationID),
+					slog.String("err", sendErr.Error()),
+				)
+			}
+		}()
+	}
+}
+
+func (cli *Client) handleLogsStart(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+	sendFn collector.SendFn,
+) {
+	streamID := req.Params["stream_id"]
+	opts := dockerclient.LogStreamOptions{
+		Tail:       req.Params["tail"],
+		Follow:     req.Params["follow"] == "true",
+		Timestamps: req.Params["timestamps"] == "true",
+	}
+
+	// Start is non-blocking: it launches a goroutine that streams and sends chunks.
+	cli.logMgr.Start(ctx, streamID, req.TargetID, opts, sendFn)
+
+	result := wire.ActionResultPayload{
+		OperationID: req.OperationID,
+		Status:      wire.ActionStatusSuccess,
+	}
+
+	sendErr := sendFn(wire.TypeActionResult, result)
+	if sendErr != nil {
+		logger.L().Warn("send logs start result",
+			slog.String("stream_id", streamID),
+			slog.String("err", sendErr.Error()),
+		)
+	}
+}
+
+func (cli *Client) handleLogsStop(req *wire.ActionRequestPayload, sendFn collector.SendFn) {
+	streamID := req.Params["stream_id"]
+	cli.logMgr.Stop(streamID)
+
+	result := wire.ActionResultPayload{
+		OperationID: req.OperationID,
+		Status:      wire.ActionStatusSuccess,
+	}
+
+	sendErr := sendFn(wire.TypeActionResult, result)
+	if sendErr != nil {
+		logger.L().Warn("send logs stop result",
+			slog.String("stream_id", streamID),
+			slog.String("err", sendErr.Error()),
+		)
+	}
 }
 
 func heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {

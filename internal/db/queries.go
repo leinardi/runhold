@@ -116,6 +116,104 @@ func (qrs *Queries) ListAuditEvents(
 	return events, nil
 }
 
+// AuditFilterParams holds optional filter parameters for filtered audit queries.
+type AuditFilterParams struct {
+	Actor      string
+	TargetType string
+	TargetID   string
+	Action     string
+	Result     string
+	Since      time.Time
+	Until      time.Time
+	Limit      int64
+	Offset     int64
+}
+
+// ListAuditEventsFiltered returns audit events matching the given filters.
+func (qrs *Queries) ListAuditEventsFiltered(
+	ctx context.Context,
+	params *AuditFilterParams,
+) ([]AuditEvent, error) {
+	rows, err := qrs.generated.ListAuditEventsFiltered(ctx, sqlcgen.ListAuditEventsFilteredParams{
+		Actor:      toNullString(params.Actor),
+		TargetType: toNullString(params.TargetType),
+		TargetID:   toNullString(params.TargetID),
+		Action:     toNullString(params.Action),
+		Result:     toNullString(params.Result),
+		Since:      nullTimeString(params.Since),
+		Until:      nullTimeString(params.Until),
+		Limit:      params.Limit,
+		Offset:     params.Offset,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list audit events filtered: %w", err)
+	}
+
+	events := make([]AuditEvent, 0, len(rows))
+
+	for idx := range rows {
+		var evt AuditEvent
+
+		evt, err = auditEventFromRow(&rows[idx])
+		if err != nil {
+			return nil, err
+		}
+
+		events = append(events, evt)
+	}
+
+	return events, nil
+}
+
+// CountAuditEventsFiltered returns the total number of audit events matching the given filters.
+func (qrs *Queries) CountAuditEventsFiltered(
+	ctx context.Context,
+	params *AuditFilterParams,
+) (int64, error) {
+	count, err := qrs.generated.CountAuditEventsFiltered(
+		ctx,
+		sqlcgen.CountAuditEventsFilteredParams{
+			Actor:      toNullString(params.Actor),
+			TargetType: toNullString(params.TargetType),
+			TargetID:   toNullString(params.TargetID),
+			Action:     toNullString(params.Action),
+			Result:     toNullString(params.Result),
+			Since:      nullTimeString(params.Since),
+			Until:      nullTimeString(params.Until),
+		},
+	)
+	if err != nil {
+		return 0, fmt.Errorf("count audit events filtered: %w", err)
+	}
+
+	return count, nil
+}
+
+// GetAuditEventByOperationID retrieves a single audit event by operation ID.
+func (qrs *Queries) GetAuditEventByOperationID(
+	ctx context.Context,
+	operationID string,
+) (AuditEvent, error) {
+	row, err := qrs.generated.GetAuditEventByOperationID(ctx, operationID)
+	if err != nil {
+		return AuditEvent{}, fmt.Errorf("get audit event by operation id: %w", err)
+	}
+
+	return auditEventFromRow(&row)
+}
+
+func toNullString(val string) sql.NullString {
+	return sql.NullString{String: val, Valid: val != ""}
+}
+
+func nullTimeString(val time.Time) sql.NullString {
+	if val.IsZero() {
+		return sql.NullString{}
+	}
+
+	return sql.NullString{String: val.UTC().Format(time.RFC3339), Valid: true}
+}
+
 func auditEventFromRow(row *sqlcgen.AuditEvent) (AuditEvent, error) {
 	startedAt, err := time.Parse(time.RFC3339, row.StartedAt)
 	if err != nil {

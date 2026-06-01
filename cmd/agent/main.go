@@ -34,6 +34,7 @@ import (
 
 	"github.com/leinardi/driftlock/internal/agent/collector"
 	"github.com/leinardi/driftlock/internal/agent/executor"
+	"github.com/leinardi/driftlock/internal/agent/logstream"
 	"github.com/leinardi/driftlock/internal/agentstate"
 	"github.com/leinardi/driftlock/internal/config"
 	"github.com/leinardi/driftlock/internal/dockerclient"
@@ -109,13 +110,22 @@ func run() error {
 	isManager := engineInfo.SwarmRole == "manager"
 	coll := collector.New(dockerCli, isManager)
 	exec := executor.New(dockerCli, coll.TriggerRefresh)
+	logMgr := logstream.New(dockerCli)
 
 	log.Info("starting agent",
 		slog.String("agent_id", state.AgentID),
 		slog.Bool("is_manager", isManager),
 	)
 
-	agentClient := agent.New(cfg.Controller.URL, state.AgentID, state.Token, hello, coll, exec)
+	agentClient := agent.New(
+		cfg.Controller.URL,
+		state.AgentID,
+		state.Token,
+		hello,
+		coll,
+		exec,
+		logMgr,
+	)
 	agentClient.Run(ctx)
 
 	return nil

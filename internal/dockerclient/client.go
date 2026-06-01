@@ -54,6 +54,20 @@ func New() (*Client, error) {
 	return &Client{docker: docker}, nil
 }
 
+// NewWithHost creates a Client that connects to the given Docker host address.
+// Useful for tests that need to point at a specific node.
+func NewWithHost(host string) (*Client, error) {
+	docker, err := client.NewClientWithOpts(
+		client.WithHost(host),
+		client.WithAPIVersionNegotiation(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create docker client for %s: %w", host, err)
+	}
+
+	return &Client{docker: docker}, nil
+}
+
 // Close releases the underlying connection.
 func (cli *Client) Close() error {
 	err := cli.docker.Close()

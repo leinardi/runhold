@@ -231,7 +231,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 
 	labels := sql.NullString{String: `{"driftlock.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, agentID, serviceID, "protected-svc", labels)
-	agentHub := hub.New(queries)
+	agentHub := hub.New(queries, nil)
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{})
 	hdl := services.New(queries, disp)
@@ -265,7 +265,7 @@ func TestServiceRestart_Success(t *testing.T) {
 	)
 
 	queries := setupActionDB(t, agentID, serviceID, "my-svc", sql.NullString{})
-	agentHub := hub.New(queries)
+	agentHub := hub.New(queries, nil)
 	_, conn := dialFakeAgent(t, agentHub, agentID)
 
 	// Fake agent: read action.request, reply action.result success.
