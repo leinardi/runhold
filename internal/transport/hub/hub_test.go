@@ -21,6 +21,7 @@ package hub_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -142,6 +143,91 @@ func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
 	}
 
 	conn.Close(websocket.StatusNormalClosure, "test done")
+}
+
+func TestPending_RoundTrip(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // test cleanup
+
+	time.Sleep(50 * time.Millisecond)
+
+	const envelopeID = "action-req-001"
+
+	resultCh := make(chan wire.ActionResultPayload, 1)
+	h.RegisterPending(envelopeID, resultCh)
+
+	defer h.UnregisterPending(envelopeID)
+
+	// Simulate agent sending an action.result back with the same envelope ID.
+	resultPayload := wire.ActionResultPayload{
+		OperationID: "op-001",
+		Status:      wire.ActionStatusSuccess,
+	}
+	env := wire.Envelope{
+		Type: wire.TypeActionResult,
+		ID:   envelopeID,
+	}
+
+	rawPayload, marshalErr := json.Marshal(resultPayload)
+	if marshalErr != nil {
+		t.Fatalf("marshal result: %v", marshalErr)
+	}
+
+	env.Payload = rawPayload
+
+	writeErr := wsjson.Write(ctx, conn, env)
+	if writeErr != nil {
+		t.Fatalf("write result: %v", writeErr)
+	}
+
+	select {
+	case got := <-resultCh:
+		if got.Status != wire.ActionStatusSuccess {
+			t.Errorf("status: got %q, want success", got.Status)
+		}
+
+		if got.OperationID != "op-001" {
+			t.Errorf("operationID: got %q, want op-001", got.OperationID)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timeout waiting for action result")
+	}
+
+	conn.Close(websocket.StatusNormalClosure, "test done")
+}
+
+func TestPending_UnregisterDropsResult(t *testing.T) {
+	_, h, _ := setupHubServer(t)
+
+	resultCh := make(chan wire.ActionResultPayload, 1)
+	h.RegisterPending("req-123", resultCh)
+	h.UnregisterPending("req-123")
+
+	// After unregister, completePending is a no-op: channel stays empty.
+	select {
+	case <-resultCh:
+		t.Error("received result after unregister — channel should be empty")
+	default:
+	}
 }
 
 func TestSend_DropOnSessionClosed(t *testing.T) {

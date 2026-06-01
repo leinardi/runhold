@@ -1,0 +1,199 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package executor runs controller-dispatched actions against the local Docker engine.
+package executor
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/leinardi/driftlock/internal/transport/wire"
+)
+
+const inspectSizeCap = 256 * 1024 // 256 KiB
+
+// Operations abstracts the Docker actions the executor can perform.
+// Implementations are *dockerclient.Client in production and mock structs in tests.
+type Operations interface {
+	RestartContainer(ctx context.Context, containerID string) error
+	StopContainer(ctx context.Context, containerID string) error
+	RemoveContainer(ctx context.Context, containerID string) error
+	RestartService(ctx context.Context, serviceID string) error
+	RemoveService(ctx context.Context, serviceID string) error
+	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
+	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
+	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
+}
+
+// RefreshTrigger is a function the executor calls to request an immediate inventory refresh.
+type RefreshTrigger func()
+
+// Executor dispatches action.request payloads to the local Docker engine.
+// A single mutex serializes all action executions so the Docker engine sees
+// at most one concurrent action per agent.
+type Executor struct {
+	ops     Operations
+	refresh RefreshTrigger
+	mu      sync.Mutex
+}
+
+// New creates an Executor.
+func New(ops Operations, refresh RefreshTrigger) *Executor {
+	return &Executor{
+		ops:     ops,
+		refresh: refresh,
+	}
+}
+
+// Execute runs the action described by req and returns a result payload.
+// The returned result always has its OperationID populated from req.
+func (ex *Executor) Execute(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+) wire.ActionResultPayload {
+	ex.mu.Lock()
+	defer ex.mu.Unlock()
+
+	result, err := ex.dispatch(ctx, req)
+	if err != nil {
+		return wire.ActionResultPayload{
+			OperationID: req.OperationID,
+			Status:      wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: err.Error(),
+			},
+		}
+	}
+
+	result.OperationID = req.OperationID
+
+	return result
+}
+
+//nolint:cyclop,gocyclo // dispatch is an exhaustive action-type switch; complexity is inherent
+func (ex *Executor) dispatch(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+) (wire.ActionResultPayload, error) {
+	switch req.Action {
+	case wire.ActionContainerRestart:
+		err := ex.ops.RestartContainer(ctx, req.TargetID)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("restart container: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionContainerStop:
+		err := ex.ops.StopContainer(ctx, req.TargetID)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("stop container: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionContainerRemove:
+		err := ex.ops.RemoveContainer(ctx, req.TargetID)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("remove container: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionServiceRestart:
+		err := ex.ops.RestartService(ctx, req.TargetID)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("restart service: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionServiceRemove:
+		err := ex.ops.RemoveService(ctx, req.TargetID)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("remove service: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionInventoryRefresh:
+		ex.refresh()
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionInspectContainer:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectContainerJSON)
+
+	case wire.ActionInspectService:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectServiceJSON)
+
+	case wire.ActionInspectNode:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNodeJSON)
+
+	case wire.ActionLogsStart, wire.ActionLogsStop:
+		// Log streaming is implemented in WP 9; return not-implemented failure.
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "log streaming not yet implemented",
+			},
+		}, nil
+
+	default:
+		return wire.ActionResultPayload{}, fmt.Errorf( //nolint:err113 // action name is runtime data, not a sentinel
+			"unknown action %q",
+			req.Action,
+		)
+	}
+}
+
+func inspectJSON(
+	ctx context.Context,
+	targetID string,
+	inspectFn func(context.Context, string) (json.RawMessage, error),
+) (wire.ActionResultPayload, error) {
+	raw, err := inspectFn(ctx, targetID)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("inspect: %w", err)
+	}
+
+	if len(raw) > inspectSizeCap {
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code: wire.ErrorCodeTooLarge,
+				Message: fmt.Sprintf(
+					"inspect payload %d bytes exceeds %d byte cap",
+					len(raw),
+					inspectSizeCap,
+				),
+			},
+		}, nil
+	}
+
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: raw},
+	}, nil
+}

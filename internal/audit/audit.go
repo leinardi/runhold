@@ -62,6 +62,9 @@ const (
 
 // Event carries the data for a single auditable operation.
 type Event struct {
+	// OperationID is the externally generated UUID for this operation.
+	// When empty, Record generates a new UUID automatically.
+	OperationID  string
 	Trigger      Trigger
 	Actor        string
 	TargetType   TargetType
@@ -92,10 +95,16 @@ func New(queries *db.Queries) Auditor {
 	return &dbAuditor{queries: queries}
 }
 
-// Record writes evt to the audit_events table with a generated operation ID.
+// Record writes evt to the audit_events table.
+// If evt.OperationID is empty, a new UUID is generated automatically.
 func (aud *dbAuditor) Record(ctx context.Context, evt *Event) error {
+	opID := evt.OperationID
+	if opID == "" {
+		opID = uuid.New().String()
+	}
+
 	params := &db.InsertAuditEventParams{
-		OperationID:  uuid.New().String(),
+		OperationID:  opID,
 		Trigger:      string(evt.Trigger),
 		Actor:        evt.Actor,
 		TargetType:   string(evt.TargetType),

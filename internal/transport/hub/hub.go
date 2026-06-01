@@ -60,9 +60,11 @@ var (
 
 // Hub manages all connected agent sessions.
 type Hub struct {
-	queries  *db.Queries
-	mu       sync.RWMutex
-	sessions map[string]*session
+	queries   *db.Queries
+	mu        sync.RWMutex
+	sessions  map[string]*session
+	pendingMu sync.Mutex
+	pending   map[string]chan wire.ActionResultPayload
 }
 
 type session struct {
@@ -77,7 +79,25 @@ func New(queries *db.Queries) *Hub {
 	return &Hub{
 		queries:  queries,
 		sessions: make(map[string]*session),
+		pending:  make(map[string]chan wire.ActionResultPayload),
 	}
+}
+
+// RegisterPending registers a channel that will receive the action.result for envelopeID.
+// The caller must call UnregisterPending when done (e.g. on timeout).
+func (hub *Hub) RegisterPending(envelopeID string, resultCh chan wire.ActionResultPayload) {
+	hub.pendingMu.Lock()
+	defer hub.pendingMu.Unlock()
+
+	hub.pending[envelopeID] = resultCh
+}
+
+// UnregisterPending removes the pending channel for envelopeID.
+func (hub *Hub) UnregisterPending(envelopeID string) {
+	hub.pendingMu.Lock()
+	defer hub.pendingMu.Unlock()
+
+	delete(hub.pending, envelopeID)
 }
 
 // ConnectHandler handles WebSocket upgrade requests from agents.
@@ -151,6 +171,21 @@ func (hub *Hub) Send(agentID string, env *wire.Envelope) error {
 	}
 }
 
+func (hub *Hub) completePending(envelopeID string, result wire.ActionResultPayload) {
+	hub.pendingMu.Lock()
+	resultCh, ok := hub.pending[envelopeID]
+	hub.pendingMu.Unlock()
+
+	if !ok {
+		return
+	}
+
+	select {
+	case resultCh <- result:
+	default:
+	}
+}
+
 func (hub *Hub) register(sess *session) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
@@ -219,7 +254,14 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 	case wire.TypeActionRequest:
 		// controller→agent only; ignore if agent sends it
 	case wire.TypeActionResult:
-		// wired in WP 7: dispatcher pending-request table
+		var result wire.ActionResultPayload
+
+		err := json.Unmarshal(env.Payload, &result)
+		if err != nil {
+			return fmt.Errorf("unmarshal action result: %w", err)
+		}
+
+		hub.completePending(env.ID, result)
 	case wire.TypeLogsChunk, wire.TypeLogsEnd:
 		// wired in WP 9: browser event stream log relay
 	case wire.TypeHello:

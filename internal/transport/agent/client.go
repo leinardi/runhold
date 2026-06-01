@@ -33,6 +33,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/driftlock/internal/agent/collector"
+	"github.com/leinardi/driftlock/internal/agent/executor"
 	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
@@ -50,15 +51,18 @@ type Client struct {
 	rawToken      string
 	hello         *wire.HelloPayload
 	coll          *collector.Collector
+	exec          *executor.Executor
 
 	mu sync.Mutex // protects concurrent wsjson.Write calls on the same conn
 }
 
 // New creates a Client. coll drives inventory collection and sends snapshots/deltas.
+// exec handles action.request messages dispatched by the controller.
 func New(
 	controllerURL, agentID, rawToken string,
 	hello *wire.HelloPayload,
 	coll *collector.Collector,
+	exec *executor.Executor,
 ) *Client {
 	return &Client{
 		controllerURL: controllerURL,
@@ -66,6 +70,7 @@ func New(
 		rawToken:      rawToken,
 		hello:         hello,
 		coll:          coll,
+		exec:          exec,
 	}
 }
 
@@ -139,7 +144,7 @@ func (cli *Client) connect(ctx context.Context) error {
 		sessCancel()
 	}()
 
-	return cli.readLoop(sessCtx, conn)
+	return cli.readLoop(sessCtx, conn, sendFn)
 }
 
 func (cli *Client) makeSendFn(ctx context.Context, conn *websocket.Conn) collector.SendFn {
@@ -168,7 +173,11 @@ func (cli *Client) makeSendFn(ctx context.Context, conn *websocket.Conn) collect
 	}
 }
 
-func (cli *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
+func (cli *Client) readLoop(
+	ctx context.Context,
+	conn *websocket.Conn,
+	sendFn collector.SendFn,
+) error {
 	for {
 		var env wire.Envelope
 
@@ -181,11 +190,15 @@ func (cli *Client) readLoop(ctx context.Context, conn *websocket.Conn) error {
 			return fmt.Errorf("read: %w", err)
 		}
 
-		cli.handleIncoming(&env)
+		cli.handleIncoming(ctx, &env, sendFn)
 	}
 }
 
-func (cli *Client) handleIncoming(env *wire.Envelope) {
+func (cli *Client) handleIncoming(
+	ctx context.Context,
+	env *wire.Envelope,
+	sendFn collector.SendFn,
+) {
 	if env.Type != wire.TypeActionRequest {
 		return
 	}
@@ -201,9 +214,19 @@ func (cli *Client) handleIncoming(env *wire.Envelope) {
 		return
 	}
 
-	if req.Action == wire.ActionInventoryRefresh {
-		cli.coll.TriggerRefresh()
-	}
+	// Run the executor in a goroutine so the read loop is not blocked.
+	go func() {
+		result := cli.exec.Execute(ctx, &req)
+
+		// The result envelope ID must match the request envelope ID for correlation.
+		sendErr := sendFn(wire.TypeActionResult, result)
+		if sendErr != nil {
+			logger.L().Warn("send action result",
+				slog.String("operation_id", req.OperationID),
+				slog.String("err", sendErr.Error()),
+			)
+		}
+	}()
 }
 
 func heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
