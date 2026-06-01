@@ -41,11 +41,21 @@ import (
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
 
-const bearerPrefix = "Bearer "
+const (
+	bearerPrefix       = "Bearer "
+	sessionSendBufSize = 64 // per-agent outbound message buffer
+)
 
 var (
 	errMissingBearerPrefix  = errors.New("missing bearer prefix")
 	errMalformedBearerToken = errors.New("malformed bearer token")
+	// ErrAgentNotConnected is returned when the target agent has no active session.
+	ErrAgentNotConnected = errors.New("agent not connected")
+	// ErrAgentSessionClosed is returned when the session closed before the message was sent.
+	ErrAgentSessionClosed = errors.New("agent session closed")
+	// ErrAgentSendBufferFull is returned when the per-agent send buffer is full.
+	// Callers should treat this as transient.
+	ErrAgentSendBufferFull = errors.New("agent send buffer full")
 )
 
 // Hub manages all connected agent sessions.
@@ -58,6 +68,8 @@ type Hub struct {
 type session struct {
 	agentID string
 	conn    *websocket.Conn
+	sendCh  chan wire.Envelope
+	done    chan struct{} // closed when the session's read loop exits
 }
 
 // New returns a Hub backed by queries.
@@ -100,7 +112,12 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	sess := &session{agentID: agentID, conn: conn}
+	sess := &session{
+		agentID: agentID,
+		conn:    conn,
+		sendCh:  make(chan wire.Envelope, sessionSendBufSize),
+		done:    make(chan struct{}),
+	}
 
 	hub.register(sess)
 
@@ -109,6 +126,29 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	hub.unregister(agentID)
 
 	conn.CloseNow() //nolint:errcheck // best-effort close on session end
+}
+
+// Send queues an envelope for delivery to the given agent.
+// Returns an error if the agent is not connected or the send buffer is full.
+// Messages are dropped (not buffered to disk) when the buffer is full; callers
+// should treat ErrAgentSendBufferFull as transient.
+func (hub *Hub) Send(agentID string, env *wire.Envelope) error {
+	hub.mu.RLock()
+	sess, ok := hub.sessions[agentID]
+	hub.mu.RUnlock()
+
+	if !ok {
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+	}
+
+	select {
+	case sess.sendCh <- *env:
+		return nil
+	case <-sess.done:
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSessionClosed)
+	default:
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSendBufferFull)
+	}
 }
 
 func (hub *Hub) register(sess *session) {
@@ -130,6 +170,10 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	log.Info("agent connected")
 
 	defer log.Info("agent disconnected")
+
+	go writeLoop(ctx, sess)
+
+	defer close(sess.done)
 
 	for {
 		var env wire.Envelope
@@ -170,6 +214,14 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		if err != nil {
 			return fmt.Errorf("handle inventory snapshot: %w", err)
 		}
+	case wire.TypeInventoryDelta:
+		// wired in WP 4: agent-side delta collectors
+	case wire.TypeActionRequest:
+		// controller→agent only; ignore if agent sends it
+	case wire.TypeActionResult:
+		// wired in WP 7: dispatcher pending-request table
+	case wire.TypeLogsChunk, wire.TypeLogsEnd:
+		// wired in WP 9: browser event stream log relay
 	case wire.TypeHello:
 		// hello acknowledged; agent_id verified via auth header
 	case wire.TypeError, wire.TypePing:
@@ -242,6 +294,32 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 	}
 
 	return nil
+}
+
+// writeLoop drains the session's send channel and writes envelopes to the WebSocket.
+// It terminates when the session's done channel is closed or the context is canceled.
+func writeLoop(ctx context.Context, sess *session) {
+	log := logger.L().With(slog.String("agent_id", sess.agentID))
+
+	for {
+		select {
+		case env, ok := <-sess.sendCh:
+			if !ok {
+				return
+			}
+
+			err := wsjson.Write(ctx, sess.conn, env)
+			if err != nil {
+				log.Warn("write message error", slog.String("err", err.Error()))
+
+				return
+			}
+		case <-sess.done:
+			return
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 func parseBearerToken(authorization string) (agentID, rawToken string, err error) {
