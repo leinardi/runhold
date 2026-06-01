@@ -64,3 +64,118 @@ type Node struct {
 	LastPruneAt     sql.NullString
 	LastPruneResult sql.NullString
 }
+
+// Service mirrors a row in the services table.
+type Service struct {
+	ID              int64
+	ServiceID       string
+	AgentID         sql.NullString
+	Name            string
+	Mode            string
+	ReplicasDesired sql.NullInt64
+	ReplicasRunning sql.NullInt64
+	ImageRef        string
+	ImageDigest     sql.NullString
+	Stack           sql.NullString
+	Ports           sql.NullString // JSON array
+	Labels          sql.NullString // JSON object
+	SpecJson        sql.NullString // JSON object
+	CollectedAt     string         // TEXT NOT NULL: RFC 3339
+}
+
+// Task mirrors a row in the tasks table.
+type Task struct {
+	ID           int64
+	TaskID       string
+	ServiceID    sql.NullString
+	NodeID       sql.NullString
+	AgentID      sql.NullString
+	Slot         sql.NullInt64
+	ImageRef     string
+	ImageDigest  sql.NullString
+	CurrentState string
+	DesiredState string
+	Error        sql.NullString
+	ExitCode     sql.NullInt64
+	ContainerID  sql.NullString
+	CollectedAt  string // TEXT NOT NULL: RFC 3339
+}
+
+// Container mirrors a row in the containers table.
+type Container struct {
+	ID              int64
+	ContainerID     string
+	AgentID         sql.NullString
+	NodeID          sql.NullString
+	Name            string
+	ImageRef        string
+	ImageID         sql.NullString
+	Status          string
+	HealthStatus    sql.NullString
+	RestartCount    int64
+	Ports           sql.NullString // JSON array
+	Labels          sql.NullString // JSON object
+	ComposeProject  sql.NullString
+	ComposeService  sql.NullString
+	SwarmTaskID     sql.NullString
+	SwarmServiceID  sql.NullString
+	CreatedAt       sql.NullString // RFC 3339
+	StartedAt       sql.NullString // RFC 3339
+	FinishedAt      sql.NullString // RFC 3339
+	CollectedAt     string         // TEXT NOT NULL: RFC 3339
+}
+
+// Network mirrors a row in the networks table.
+type Network struct {
+	ID          int64
+	NetworkID   string
+	AgentID     sql.NullString
+	Name        string
+	Driver      string
+	Scope       string
+	IpamJson    sql.NullString // JSON object
+	Labels      sql.NullString // JSON object
+	Internal    int64          // boolean stored as INTEGER
+	Attachable  int64          // boolean stored as INTEGER
+	Ingress     int64          // boolean stored as INTEGER
+	CollectedAt string         // TEXT NOT NULL: RFC 3339
+}
+
+// Volume mirrors a row in the volumes table.
+type Volume struct {
+	ID          int64
+	VolumeName  string
+	AgentID     sql.NullString
+	Driver      string
+	Scope       string
+	Mountpoint  sql.NullString
+	Labels      sql.NullString // JSON object
+	Options     sql.NullString // JSON object
+	CollectedAt string         // TEXT NOT NULL: RFC 3339
+}
+
+// Config mirrors a row in the configs table.
+// Values are never stored — metadata only.
+type Config struct {
+	ID          int64
+	ConfigID    string
+	AgentID     sql.NullString
+	Name        string
+	Labels      sql.NullString // JSON object
+	CreatedAt   sql.NullString // RFC 3339
+	UpdatedAt   sql.NullString // RFC 3339
+	CollectedAt string         // TEXT NOT NULL: RFC 3339
+}
+
+// Secret mirrors a row in the secrets table.
+// Values are never stored — metadata only.
+type Secret struct {
+	ID          int64
+	SecretID    string
+	AgentID     sql.NullString
+	Name        string
+	Labels      sql.NullString // JSON object
+	CreatedAt   sql.NullString // RFC 3339
+	UpdatedAt   sql.NullString // RFC 3339
+	CollectedAt string         // TEXT NOT NULL: RFC 3339
+}

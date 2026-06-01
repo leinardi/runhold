@@ -1,0 +1,134 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package db
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
+)
+
+// UpsertVolumeParams holds the parameters for UpsertVolume.
+type UpsertVolumeParams struct {
+	VolumeName  string
+	AgentID     sql.NullString
+	Driver      string
+	Scope       string
+	Mountpoint  sql.NullString
+	Labels      sql.NullString // JSON object
+	Options     sql.NullString // JSON object
+	CollectedAt string         // RFC 3339 UTC
+}
+
+// UpsertVolume inserts or updates a volume row identified by (volume_name, agent_id).
+func (qrs *Queries) UpsertVolume(ctx context.Context, params *UpsertVolumeParams) error {
+	err := qrs.generated.UpsertVolume(ctx, sqlcgen.UpsertVolumeParams{
+		VolumeName:  params.VolumeName,
+		AgentID:     params.AgentID,
+		Driver:      params.Driver,
+		Scope:       params.Scope,
+		Mountpoint:  params.Mountpoint,
+		Labels:      params.Labels,
+		Options:     params.Options,
+		CollectedAt: params.CollectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert volume %q: %w", params.VolumeName, err)
+	}
+
+	return nil
+}
+
+// GetVolumeByNameAndAgent returns the volume with the given name and agent, or sql.ErrNoRows.
+func (qrs *Queries) GetVolumeByNameAndAgent(
+	ctx context.Context,
+	volumeName, agentID string,
+) (*Volume, error) {
+	row, err := qrs.generated.GetVolumeByNameAndAgent(
+		ctx,
+		volumeName,
+		sql.NullString{String: agentID, Valid: true},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get volume %q agent %q: %w", volumeName, agentID, err)
+	}
+
+	v := volumeFromRow(&row)
+
+	return &v, nil
+}
+
+// ListVolumes returns all volumes ordered by volume_name ascending.
+func (qrs *Queries) ListVolumes(ctx context.Context) ([]Volume, error) {
+	rows, err := qrs.generated.ListVolumes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list volumes: %w", err)
+	}
+
+	volumes := make([]Volume, 0, len(rows))
+
+	for idx := range rows {
+		volumes = append(volumes, volumeFromRow(&rows[idx]))
+	}
+
+	return volumes, nil
+}
+
+// ListVolumesByAgent returns volumes owned by the given agent.
+func (qrs *Queries) ListVolumesByAgent(ctx context.Context, agentID string) ([]Volume, error) {
+	rows, err := qrs.generated.ListVolumesByAgent(ctx, sql.NullString{String: agentID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("list volumes by agent %q: %w", agentID, err)
+	}
+
+	volumes := make([]Volume, 0, len(rows))
+
+	for idx := range rows {
+		volumes = append(volumes, volumeFromRow(&rows[idx]))
+	}
+
+	return volumes, nil
+}
+
+// DeleteStaleVolumes removes volume rows collected before the given RFC 3339 timestamp.
+func (qrs *Queries) DeleteStaleVolumes(ctx context.Context, before string) error {
+	err := qrs.generated.DeleteStaleVolumes(ctx, before)
+	if err != nil {
+		return fmt.Errorf("delete stale volumes: %w", err)
+	}
+
+	return nil
+}
+
+func volumeFromRow(row *sqlcgen.Volume) Volume {
+	return Volume{
+		ID:          row.ID,
+		VolumeName:  row.VolumeName,
+		AgentID:     row.AgentID,
+		Driver:      row.Driver,
+		Scope:       row.Scope,
+		Mountpoint:  row.Mountpoint,
+		Labels:      row.Labels,
+		Options:     row.Options,
+		CollectedAt: row.CollectedAt,
+	}
+}

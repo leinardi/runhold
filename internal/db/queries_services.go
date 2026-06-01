@@ -1,0 +1,144 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package db
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/leinardi/driftlock/internal/db/sqlcgen"
+)
+
+// UpsertServiceParams holds the parameters for UpsertService.
+type UpsertServiceParams struct {
+	ServiceID       string
+	AgentID         sql.NullString
+	Name            string
+	Mode            string
+	ReplicasDesired sql.NullInt64
+	ReplicasRunning sql.NullInt64
+	ImageRef        string
+	ImageDigest     sql.NullString
+	Stack           sql.NullString
+	Ports           sql.NullString // JSON array
+	Labels          sql.NullString // JSON object
+	SpecJSON        sql.NullString // JSON object (non-secret fields only)
+	CollectedAt     string         // RFC 3339 UTC
+}
+
+// UpsertService inserts or updates a service row identified by service_id.
+//
+//nolint:dupl // structurally similar to UpsertTask — both delegate to generated code with different field sets
+func (qrs *Queries) UpsertService(ctx context.Context, params *UpsertServiceParams) error {
+	err := qrs.generated.UpsertService(ctx, sqlcgen.UpsertServiceParams{
+		ServiceID:       params.ServiceID,
+		AgentID:         params.AgentID,
+		Name:            params.Name,
+		Mode:            params.Mode,
+		ReplicasDesired: params.ReplicasDesired,
+		ReplicasRunning: params.ReplicasRunning,
+		ImageRef:        params.ImageRef,
+		ImageDigest:     params.ImageDigest,
+		Stack:           params.Stack,
+		Ports:           params.Ports,
+		Labels:          params.Labels,
+		SpecJson:        params.SpecJSON,
+		CollectedAt:     params.CollectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
+	}
+
+	return nil
+}
+
+// GetServiceByID returns the service with the given ID, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetServiceByID(ctx context.Context, serviceID string) (*Service, error) {
+	row, err := qrs.generated.GetServiceByID(ctx, serviceID)
+	if err != nil {
+		return nil, fmt.Errorf("get service %q: %w", serviceID, err)
+	}
+
+	svc := serviceFromRow(&row)
+
+	return &svc, nil
+}
+
+// ListServices returns all services ordered by name ascending.
+func (qrs *Queries) ListServices(ctx context.Context) ([]Service, error) {
+	rows, err := qrs.generated.ListServices(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list services: %w", err)
+	}
+
+	services := make([]Service, 0, len(rows))
+
+	for idx := range rows {
+		services = append(services, serviceFromRow(&rows[idx]))
+	}
+
+	return services, nil
+}
+
+// ListServicesByStack returns all services with the given stack label.
+func (qrs *Queries) ListServicesByStack(ctx context.Context, stack string) ([]Service, error) {
+	rows, err := qrs.generated.ListServicesByStack(ctx, sql.NullString{String: stack, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("list services by stack %q: %w", stack, err)
+	}
+
+	services := make([]Service, 0, len(rows))
+
+	for idx := range rows {
+		services = append(services, serviceFromRow(&rows[idx]))
+	}
+
+	return services, nil
+}
+
+// DeleteStaleServices removes service rows collected before the given RFC 3339 timestamp.
+func (qrs *Queries) DeleteStaleServices(ctx context.Context, before string) error {
+	err := qrs.generated.DeleteStaleServices(ctx, before)
+	if err != nil {
+		return fmt.Errorf("delete stale services: %w", err)
+	}
+
+	return nil
+}
+
+func serviceFromRow(row *sqlcgen.Service) Service {
+	return Service{
+		ID:              row.ID,
+		ServiceID:       row.ServiceID,
+		AgentID:         row.AgentID,
+		Name:            row.Name,
+		Mode:            row.Mode,
+		ReplicasDesired: row.ReplicasDesired,
+		ReplicasRunning: row.ReplicasRunning,
+		ImageRef:        row.ImageRef,
+		ImageDigest:     row.ImageDigest,
+		Stack:           row.Stack,
+		Ports:           row.Ports,
+		Labels:          row.Labels,
+		SpecJSON:        row.SpecJson,
+		CollectedAt:     row.CollectedAt,
+	}
+}
