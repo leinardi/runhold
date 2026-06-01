@@ -83,7 +83,7 @@ func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 		t.Fatalf("insert agent: %v", err)
 	}
 
-	agentHub := hub.New(queries)
+	agentHub := hub.New(queries, nil)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/connect", agentHub.ConnectHandler)

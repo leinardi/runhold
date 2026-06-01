@@ -37,6 +37,7 @@ import (
 
 	"github.com/leinardi/driftlock/internal/auth/agenttoken"
 	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/eventbus"
 	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
@@ -61,10 +62,13 @@ var (
 // Hub manages all connected agent sessions.
 type Hub struct {
 	queries   *db.Queries
+	bus       *eventbus.Bus // may be nil; publishes inventory, log, and status events
 	mu        sync.RWMutex
 	sessions  map[string]*session
 	pendingMu sync.Mutex
 	pending   map[string]chan wire.ActionResultPayload
+	streamsMu sync.RWMutex
+	streams   map[string]string // streamID → agentID; tracks active log streams
 }
 
 type session struct {
@@ -74,13 +78,56 @@ type session struct {
 	done    chan struct{} // closed when the session's read loop exits
 }
 
-// New returns a Hub backed by queries.
-func New(queries *db.Queries) *Hub {
+// New returns a Hub backed by queries. bus may be nil; when non-nil, the hub publishes
+// inventory updates, agent status changes, and log events to it.
+func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 	return &Hub{
 		queries:  queries,
+		bus:      bus,
 		sessions: make(map[string]*session),
 		pending:  make(map[string]chan wire.ActionResultPayload),
+		streams:  make(map[string]string),
 	}
+}
+
+// RegisterStream records that streamID is served by agentID.
+// Called by the logs API handler before sending a logs.start action.
+func (hub *Hub) RegisterStream(streamID, agentID string) {
+	hub.streamsMu.Lock()
+	defer hub.streamsMu.Unlock()
+
+	hub.streams[streamID] = agentID
+}
+
+// UnregisterStream removes the stream registry entry for streamID.
+func (hub *Hub) UnregisterStream(streamID string) {
+	hub.streamsMu.Lock()
+	defer hub.streamsMu.Unlock()
+
+	delete(hub.streams, streamID)
+}
+
+// StreamAgentID returns the agentID associated with streamID, if registered.
+func (hub *Hub) StreamAgentID(streamID string) (string, bool) {
+	hub.streamsMu.RLock()
+	defer hub.streamsMu.RUnlock()
+
+	agentID, ok := hub.streams[streamID]
+
+	return agentID, ok
+}
+
+// AnyConnectedAgentID returns the ID of any currently connected agent.
+// Used for service log streams where a specific agent cannot be determined.
+func (hub *Hub) AnyConnectedAgentID() (string, bool) {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	for agentID := range hub.sessions {
+		return agentID, true
+	}
+
+	return "", false
 }
 
 // RegisterPending registers a channel that will receive the action.result for envelopeID.
@@ -144,6 +191,7 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	hub.runSession(req.Context(), sess)
 
 	hub.unregister(agentID)
+	hub.cleanupAgentStreams(agentID)
 
 	conn.CloseNow() //nolint:errcheck // best-effort close on session end
 }
@@ -169,6 +217,78 @@ func (hub *Hub) Send(agentID string, env *wire.Envelope) error {
 	default:
 		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSendBufferFull)
 	}
+}
+
+func (hub *Hub) handleLogsChunk(payload json.RawMessage) {
+	if hub.bus == nil {
+		return
+	}
+
+	var chunk wire.LogsChunkPayload
+
+	chunkErr := json.Unmarshal(payload, &chunk)
+	if chunkErr != nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{Type: eventbus.EventLogsChunk, Payload: chunk})
+}
+
+func (hub *Hub) handleLogsEnd(payload json.RawMessage) {
+	var endPayload wire.LogsEndPayload
+
+	endErr := json.Unmarshal(payload, &endPayload)
+	if endErr != nil {
+		return
+	}
+
+	hub.UnregisterStream(endPayload.StreamID)
+
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{Type: eventbus.EventLogsEnd, Payload: endPayload})
+}
+
+func (hub *Hub) cleanupAgentStreams(agentID string) {
+	hub.streamsMu.Lock()
+
+	var orphaned []string
+
+	for streamID, aid := range hub.streams {
+		if aid == agentID {
+			orphaned = append(orphaned, streamID)
+		}
+	}
+
+	for _, streamID := range orphaned {
+		delete(hub.streams, streamID)
+	}
+
+	hub.streamsMu.Unlock()
+
+	if hub.bus == nil {
+		return
+	}
+
+	for _, streamID := range orphaned {
+		hub.bus.Publish(eventbus.Event{
+			Type:    eventbus.EventLogsEnd,
+			Payload: wire.LogsEndPayload{StreamID: streamID, Reason: "agent_disconnected"},
+		})
+	}
+}
+
+func (hub *Hub) publishAgentStatus(agentID, status string) {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{
+		Type:    eventbus.EventAgentStatusChanged,
+		Payload: map[string]string{"agentId": agentID, "status": status},
+	})
 }
 
 func (hub *Hub) completePending(envelopeID string, result wire.ActionResultPayload) {
@@ -205,6 +325,9 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	log.Info("agent connected")
 
 	defer log.Info("agent disconnected")
+
+	hub.publishAgentStatus(sess.agentID, "connected")
+	defer hub.publishAgentStatus(sess.agentID, "disconnected")
 
 	go writeLoop(ctx, sess)
 
@@ -262,8 +385,10 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		}
 
 		hub.completePending(env.ID, result)
-	case wire.TypeLogsChunk, wire.TypeLogsEnd:
-		// wired in WP 9: browser event stream log relay
+	case wire.TypeLogsChunk:
+		hub.handleLogsChunk(env.Payload)
+	case wire.TypeLogsEnd:
+		hub.handleLogsEnd(env.Payload)
 	case wire.TypeHello:
 		// hello acknowledged; agent_id verified via auth header
 	case wire.TypeError, wire.TypePing:
