@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSidebar } from './useSidebar'
+import { useCommandPalette } from './useCommandPalette'
 
 const G_CHORD_TIMEOUT = 1500
 
@@ -18,6 +19,7 @@ const CHORD_ROUTES: Record<string, string> = {
 export function useKeyboardNav() {
   const router = useRouter()
   const { toggle } = useSidebar()
+  const { open: openPalette } = useCommandPalette()
 
   let gPressed = false
   let gTimer: ReturnType<typeof setTimeout> | null = null
@@ -30,6 +32,12 @@ export function useKeyboardNav() {
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault()
+      openPalette()
+      return
+    }
+
     if (isInputFocused()) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
 
