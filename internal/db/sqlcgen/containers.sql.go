@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteContainerByID = `-- name: DeleteContainerByID :exec
+DELETE FROM containers WHERE container_id = ?
+`
+
+func (q *Queries) DeleteContainerByID(ctx context.Context, containerID string) error {
+	_, err := q.db.ExecContext(ctx, deleteContainerByID, containerID)
+	return err
+}
+
 const deleteStaleContainers = `-- name: DeleteStaleContainers :exec
 DELETE FROM containers WHERE collected_at < ?
 `

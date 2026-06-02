@@ -124,6 +124,16 @@ func (qrs *Queries) DeleteStaleServices(ctx context.Context, before string) erro
 	return nil
 }
 
+// DeleteServiceByID removes the service row with the given id.
+func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) error {
+	err := qrs.generated.DeleteServiceByID(ctx, serviceID)
+	if err != nil {
+		return fmt.Errorf("delete service %q: %w", serviceID, err)
+	}
+
+	return nil
+}
+
 func serviceFromRow(row *sqlcgen.Service) Service {
 	return Service{
 		ID:              row.ID,

@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -32,6 +33,7 @@ import (
 	"github.com/leinardi/driftlock/internal/audit"
 	"github.com/leinardi/driftlock/internal/db"
 	"github.com/leinardi/driftlock/internal/dispatcher"
+	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
 
@@ -168,6 +170,14 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		writeActionFailure(resp, result)
 
 		return
+	}
+
+	delErr := hdl.queries.DeleteServiceByID(req.Context(), serviceID)
+	if delErr != nil {
+		logger.L().Warn("delete service row",
+			slog.String("service_id", serviceID),
+			slog.String("err", delErr.Error()),
+		)
 	}
 
 	writeAccepted(resp, result.OperationID, actionAcceptedMsgD)

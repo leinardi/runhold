@@ -31,3 +31,6 @@ SELECT * FROM services WHERE stack = ? ORDER BY name ASC;
 
 -- name: DeleteStaleServices :exec
 DELETE FROM services WHERE collected_at < ?;
+
+-- name: DeleteServiceByID :exec
+DELETE FROM services WHERE service_id = ?;

@@ -200,6 +200,16 @@ func (qrs *Queries) DeleteStaleContainers(ctx context.Context, before string) er
 	return nil
 }
 
+// DeleteContainerByID removes the container row with the given id.
+func (qrs *Queries) DeleteContainerByID(ctx context.Context, containerID string) error {
+	err := qrs.generated.DeleteContainerByID(ctx, containerID)
+	if err != nil {
+		return fmt.Errorf("delete container %q: %w", containerID, err)
+	}
+
+	return nil
+}
+
 func containerFromRow(row *sqlcgen.Container) Container {
 	return Container{
 		ID:             row.ID,
