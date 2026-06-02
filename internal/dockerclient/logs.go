@@ -81,6 +81,12 @@ func (cli *Client) StreamContainerLogs(
 	return demuxLogs(logReader, chunkFn)
 }
 
+// logFlushInterval is the maximum time a partial batch waits before being flushed.
+// Without a timer flush, lines accumulate until logChunkMaxLines is reached. With
+// Follow=true and few log lines (e.g. quiet nginx), the batch never fills and no
+// chunk is delivered until the stream ends.
+const logFlushInterval = 50 * time.Millisecond
+
 // demuxLogs reads Docker multiplexed stream, strips the 8-byte mux header,
 // and delivers lines in chunks via chunkFn.
 func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
@@ -116,6 +122,9 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 		close(lineCh)
 	}()
 
+	ticker := time.NewTicker(logFlushInterval)
+	defer ticker.Stop()
+
 	var batch []wire.LogLine
 
 	flush := func() error {
@@ -129,18 +138,28 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 		return err
 	}
 
-	for line := range lineCh {
-		batch = append(batch, line)
+	for {
+		select {
+		case line, ok := <-lineCh:
+			if !ok {
+				return flush()
+			}
 
-		if len(batch) >= logChunkMaxLines {
+			batch = append(batch, line)
+
+			if len(batch) >= logChunkMaxLines {
+				flushErr := flush()
+				if flushErr != nil {
+					return flushErr
+				}
+			}
+		case <-ticker.C:
 			flushErr := flush()
 			if flushErr != nil {
 				return flushErr
 			}
 		}
 	}
-
-	return flush()
 }
 
 func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) {

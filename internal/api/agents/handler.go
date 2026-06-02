@@ -22,7 +22,9 @@ package agents
 
 import (
 	"crypto/subtle"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -90,6 +92,20 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 	if hdl.bootstrapToken == "" ||
 		subtle.ConstantTimeCompare([]byte(body.BootstrapToken), []byte(hdl.bootstrapToken)) != 1 {
 		http.Error(resp, "unauthorized", http.StatusUnauthorized)
+
+		return
+	}
+
+	_, hostnameErr := hdl.queries.GetAgentByHostname(req.Context(), body.Hostname)
+	if hostnameErr == nil {
+		http.Error(resp, "hostname already enrolled", http.StatusConflict)
+
+		return
+	}
+
+	if !errors.Is(hostnameErr, sql.ErrNoRows) {
+		logger.L().Error("check hostname", slog.String("err", hostnameErr.Error()))
+		http.Error(resp, "internal error", http.StatusInternalServerError)
 
 		return
 	}

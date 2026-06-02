@@ -153,15 +153,31 @@ func (cli *Client) connect(ctx context.Context) error {
 }
 
 func (cli *Client) makeSendFn(ctx context.Context, conn *websocket.Conn) collector.SendFn {
+	return cli.makeSendFnWithID(ctx, conn, "")
+}
+
+// makeSendFnWithID returns a SendFn that uses fixedID as the envelope ID when non-empty,
+// otherwise generates a fresh UUID per message. Use a non-empty fixedID for action
+// replies so the hub can correlate the result with the pending request channel.
+func (cli *Client) makeSendFnWithID(
+	ctx context.Context,
+	conn *websocket.Conn,
+	fixedID string,
+) collector.SendFn {
 	return func(msgType wire.MessageType, payload any) error {
 		data, err := json.Marshal(payload)
 		if err != nil {
 			return fmt.Errorf("marshal payload: %w", err)
 		}
 
+		envID := fixedID
+		if envID == "" {
+			envID = uuid.New().String()
+		}
+
 		env := wire.Envelope{
 			Type:    msgType,
-			ID:      uuid.New().String(),
+			ID:      envID,
 			TS:      time.Now().UTC(),
 			Payload: data,
 		}
@@ -195,13 +211,14 @@ func (cli *Client) readLoop(
 			return fmt.Errorf("read: %w", err)
 		}
 
-		cli.handleIncoming(ctx, &env, sendFn)
+		cli.handleIncoming(ctx, &env, conn, sendFn)
 	}
 }
 
 func (cli *Client) handleIncoming(
 	ctx context.Context,
 	env *wire.Envelope,
+	conn *websocket.Conn,
 	sendFn collector.SendFn,
 ) {
 	if env.Type != wire.TypeActionRequest {
@@ -219,6 +236,10 @@ func (cli *Client) handleIncoming(
 		return
 	}
 
+	// replySendFn echoes the request envelope ID so the hub can correlate the
+	// action.result with the pending request channel (keyed by request envelope ID).
+	replySendFn := cli.makeSendFnWithID(ctx, conn, env.ID)
+
 	//nolint:exhaustive // default case routes all synchronous actions to the executor
 	switch req.Action {
 	case wire.ActionLogsStart:
@@ -230,7 +251,7 @@ func (cli *Client) handleIncoming(
 		go func() {
 			result := cli.exec.Execute(ctx, &req)
 
-			sendErr := sendFn(wire.TypeActionResult, result)
+			sendErr := replySendFn(wire.TypeActionResult, result)
 			if sendErr != nil {
 				logger.L().Warn("send action result",
 					slog.String("operation_id", req.OperationID),

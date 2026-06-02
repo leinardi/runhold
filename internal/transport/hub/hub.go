@@ -417,6 +417,132 @@ func (hub *Hub) handleInventorySnapshot(
 		}
 	}
 
+	for idx := range payload.Containers {
+		err = hub.upsertContainer(ctx, sess.agentID, &payload.Containers[idx])
+		if err != nil {
+			return err
+		}
+	}
+
+	for idx := range payload.Services {
+		err = hub.upsertService(ctx, sess.agentID, &payload.Services[idx])
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
+	var labelsJSON sql.NullString
+
+	if len(rec.Labels) > 0 {
+		data, marshalErr := json.Marshal(rec.Labels)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal service labels: %w", marshalErr)
+		}
+
+		labelsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	var portsJSON sql.NullString
+
+	if len(rec.Ports) > 0 {
+		data, marshalErr := json.Marshal(rec.Ports)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal service ports: %w", marshalErr)
+		}
+
+		portsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	params := &db.UpsertServiceParams{
+		ServiceID:       rec.ServiceID,
+		AgentID:         sql.NullString{String: agentID, Valid: true},
+		Name:            rec.Name,
+		Mode:            rec.Mode,
+		ReplicasDesired: sql.NullInt64{Int64: rec.ReplicasDesired, Valid: true},
+		ReplicasRunning: sql.NullInt64{Int64: rec.ReplicasRunning, Valid: true},
+		ImageRef:        rec.ImageRef,
+		ImageDigest:     sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
+		Stack:           sql.NullString{String: rec.Stack, Valid: rec.Stack != ""},
+		Ports:           portsJSON,
+		Labels:          labelsJSON,
+		CollectedAt:     collectedAt,
+	}
+
+	err := hub.queries.UpsertService(ctx, params)
+	if err != nil {
+		return fmt.Errorf("upsert service %q: %w", rec.ServiceID, err)
+	}
+
+	return nil
+}
+
+func (hub *Hub) upsertContainer(
+	ctx context.Context,
+	agentID string,
+	rec *wire.ContainerRecord,
+) error {
+	var labelsJSON sql.NullString
+
+	if len(rec.Labels) > 0 {
+		data, marshalErr := json.Marshal(rec.Labels)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal container labels: %w", marshalErr)
+		}
+
+		labelsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	var portsJSON sql.NullString
+
+	if len(rec.Ports) > 0 {
+		data, marshalErr := json.Marshal(rec.Ports)
+		if marshalErr != nil {
+			return fmt.Errorf("marshal container ports: %w", marshalErr)
+		}
+
+		portsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	params := &db.UpsertContainerParams{
+		ContainerID:    rec.ContainerID,
+		AgentID:        sql.NullString{String: agentID, Valid: true},
+		Name:           rec.Name,
+		ImageRef:       rec.ImageRef,
+		ImageID:        sql.NullString{String: rec.ImageID, Valid: rec.ImageID != ""},
+		Status:         rec.Status,
+		HealthStatus:   sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""},
+		RestartCount:   rec.RestartCount,
+		Ports:          portsJSON,
+		Labels:         labelsJSON,
+		ComposeProject: sql.NullString{String: rec.ComposeProject, Valid: rec.ComposeProject != ""},
+		ComposeService: sql.NullString{String: rec.ComposeService, Valid: rec.ComposeService != ""},
+		SwarmTaskID:    sql.NullString{String: rec.SwarmTaskID, Valid: rec.SwarmTaskID != ""},
+		SwarmServiceID: sql.NullString{String: rec.SwarmServiceID, Valid: rec.SwarmServiceID != ""},
+		CreatedAt:      sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+		StartedAt:      sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
+		FinishedAt:     sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
+		CollectedAt:    collectedAt,
+	}
+
+	err := hub.queries.UpsertContainer(ctx, params)
+	if err != nil {
+		return fmt.Errorf("upsert container %q: %w", rec.ContainerID, err)
+	}
+
 	return nil
 }
 

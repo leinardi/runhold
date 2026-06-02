@@ -59,6 +59,33 @@ func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) 
 	return nil
 }
 
+// GetAgentByHostname returns the agent with the given hostname, or sql.ErrNoRows if not found.
+func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*Agent, error) {
+	const q = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
+	status, last_error, enrolled_at, last_seen_at
+	FROM agents WHERE hostname = ? LIMIT 1`
+
+	row := qrs.sqlDB.QueryRowContext(ctx, q, hostname)
+
+	var gen sqlcgen.Agent
+
+	err := row.Scan(
+		&gen.AgentID, &gen.TokenHash, &gen.Hostname, &gen.Os, &gen.Arch,
+		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
+		&gen.EnrolledAt, &gen.LastSeenAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
+	}
+
+	agent, err := agentFromRow(&gen)
+	if err != nil {
+		return nil, fmt.Errorf("convert agent %q: %w", hostname, err)
+	}
+
+	return &agent, nil
+}
+
 // GetAgentByID returns the agent with the given ID, or sql.ErrNoRows if not found.
 func (qrs *Queries) GetAgentByID(ctx context.Context, agentID string) (*Agent, error) {
 	row, err := qrs.generated.GetAgentByID(ctx, agentID)
