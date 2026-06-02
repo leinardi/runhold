@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { AlertTriangle } from '@lucide/vue'
+import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert, WifiOff } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listServices } from '@/api/services'
 import { listNodes } from '@/api/nodes'
 import { listContainers } from '@/api/containers'
 import { listAgents } from '@/api/agents'
 import { listAuditEvents } from '@/api/audit'
+import InventoryStrip from '@/components/InventoryStrip.vue'
+import ProblemRow from '@/components/ProblemRow.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
-import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+
+const router = useRouter()
 
 const { data: servicesData, isPending: servicesPending } = useQuery({
   queryKey: queryKeys.services(),
-  queryFn: () => listServices({ limit: 100 }),
+  queryFn: () => listServices({ limit: 200 }),
 })
 
 const { data: nodesData, isPending: nodesPending } = useQuery({
@@ -24,7 +28,7 @@ const { data: nodesData, isPending: nodesPending } = useQuery({
 
 const { data: containersData, isPending: containersPending } = useQuery({
   queryKey: queryKeys.containers(),
-  queryFn: () => listContainers({ limit: 100 }),
+  queryFn: () => listContainers({ limit: 500 }),
 })
 
 const { data: agentsData, isPending: agentsPending } = useQuery({
@@ -41,162 +45,215 @@ const isLoading = computed(
   () => servicesPending.value || nodesPending.value || containersPending.value || agentsPending.value,
 )
 
-const serviceCount = computed(() => servicesData.value?.items.length ?? 0)
-const nodeCount = computed(() => nodesData.value?.length ?? 0)
+const nodes = computed(() => nodesData.value ?? [])
+const services = computed(() => servicesData.value?.items ?? [])
+const containers = computed(() => containersData.value?.items ?? [])
+const agents = computed(() => agentsData.value ?? [])
 
-const runningContainerCount = computed(
-  () => containersData.value?.items.filter((c) => c.status === 'running').length ?? 0,
-)
+const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)
+const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'online').length)
 
-const onlineAgentCount = computed(
-  () => agentsData.value?.filter((a) => a.status === 'online').length ?? 0,
-)
+type Problem = {
+  icon: typeof WifiOff
+  severity: 'danger' | 'warn'
+  title: string
+  detail: string
+  kind: string
+  navigate: () => void
+}
 
-const failedContainers = computed(() =>
-  containersData.value?.items.filter((c) => c.healthStatus === 'unhealthy') ?? [],
-)
+const problems = computed<Problem[]>(() => {
+  const out: Problem[] = []
 
-const offlineAgents = computed(() => agentsData.value?.filter((a) => a.status === 'offline') ?? [])
+  for (const svc of services.value) {
+    const desired = svc.replicasDesired ?? 0
+    const running = svc.replicasRunning ?? 0
+    if (desired > 0 && running < desired) {
+      out.push({
+        icon: WifiOff,
+        severity: 'danger',
+        title: svc.name,
+        detail: `${running}/${desired} replicas running`,
+        kind: 'replica deficit',
+        navigate: () => router.push(`/workloads/${svc.serviceId}`),
+      })
+    }
+  }
 
-const hasProblems = computed(
-  () => failedContainers.value.length > 0 || offlineAgents.value.length > 0,
-)
+  for (const agent of agents.value) {
+    if (agent.status === 'offline') {
+      out.push({
+        icon: WifiOff,
+        severity: 'warn',
+        title: agent.displayName || agent.hostname,
+        detail: `agent offline`,
+        kind: 'agent offline',
+        navigate: () => router.push('/nodes'),
+      })
+    }
+  }
+
+  return out
+})
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
 </script>
 
 <template>
   <div class="dashboard">
-    <header class="dashboard__header">
-      <h1 class="dashboard__title">
-        Dashboard
-      </h1>
-    </header>
+    <div class="page-head">
+      <div>
+        <h1>Dashboard</h1>
+        <div class="sub">
+          What needs your attention
+        </div>
+      </div>
+    </div>
 
-    <!-- Inventory strip -->
-    <div class="dashboard__strip">
-      <template v-if="isLoading">
-        <div
-          v-for="i in 4"
-          :key="i"
-          class="strip-card strip-card--skeleton"
+    <InventoryStrip
+      v-if="!isLoading"
+      :node-count="nodes.length"
+      :workload-count="services.length"
+      :running-containers="runningContainers"
+      :total-containers="containers.length"
+      :online-agents="onlineAgents"
+      :total-agents="agents.length"
+    />
+    <div
+      v-else
+      class="inv-skeleton"
+    />
+
+    <!-- Problems -->
+    <section
+      class="dash-section"
+      aria-label="Problems"
+    >
+      <div class="dash-h">
+        <TriangleAlert
+          :size="15"
+          :stroke-width="1.75"
         />
+        <span class="t">Problems</span>
+        <span
+          v-if="problems.length > 0"
+          class="count"
+        >{{ problems.length }}</span>
+      </div>
+
+      <template v-if="isLoading">
+        <div class="card skel-block" />
       </template>
-      <template v-else>
-        <RouterLink
-          to="/workloads"
-          class="strip-card"
-        >
-          <span class="strip-card__value">{{ serviceCount }}</span>
-          <span class="strip-card__label">Services</span>
-        </RouterLink>
-        <RouterLink
-          to="/nodes"
-          class="strip-card"
-        >
-          <span class="strip-card__value">{{ nodeCount }}</span>
-          <span class="strip-card__label">Nodes</span>
-        </RouterLink>
-        <RouterLink
-          to="/containers"
-          class="strip-card"
-        >
-          <span class="strip-card__value">{{ runningContainerCount }}</span>
-          <span class="strip-card__label">Running containers</span>
-        </RouterLink>
-        <div class="strip-card strip-card--no-link">
-          <span class="strip-card__value">{{ onlineAgentCount }}</span>
-          <span class="strip-card__label">Online agents</span>
+      <template v-else-if="problems.length === 0">
+        <div class="card">
+          <EmptyState
+            heading="Nothing needs your attention."
+            body="No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
+          >
+            <template #icon>
+              <ShieldCheck
+                :size="20"
+                :stroke-width="1.5"
+              />
+            </template>
+          </EmptyState>
         </div>
       </template>
-    </div>
-
-    <div class="dashboard__grid">
-      <!-- Problems card -->
-      <section class="card">
-        <h2 class="card__title">
-          <AlertTriangle
-            :size="16"
-            :stroke-width="1.75"
-            aria-hidden="true"
-          />
-          Problems
-        </h2>
-        <template v-if="isLoading">
-          <SkeletonCard :rows="2" />
-        </template>
-        <template v-else-if="hasProblems">
-          <div class="problems-list">
-            <RouterLink
-              v-for="c in failedContainers"
-              :key="c.containerId"
-              :to="`/containers/${c.containerId}`"
-              class="problem-row"
-            >
-              <span class="problem-row__type">Unhealthy container</span>
-              <span class="problem-row__name">{{ c.name }}</span>
-            </RouterLink>
-            <RouterLink
-              v-for="a in offlineAgents"
-              :key="a.agentId"
-              to="/nodes"
-              class="problem-row"
-            >
-              <span class="problem-row__type">Offline agent</span>
-              <span class="problem-row__name">{{ a.hostname }}</span>
-            </RouterLink>
-          </div>
-        </template>
-        <EmptyState
-          v-else
-          heading="No problems detected"
-          body="All services, containers, and agents are healthy."
+      <div
+        v-else
+        class="card card--flush"
+      >
+        <ProblemRow
+          v-for="(p, i) in problems"
+          :key="i"
+          :icon="p.icon"
+          :severity="p.severity"
+          :title="p.title"
+          :detail="p.detail"
+          :kind="p.kind"
+          @click="p.navigate()"
         />
-      </section>
+      </div>
+    </section>
 
-      <!-- Maintenance card -->
-      <section class="card">
-        <h2 class="card__title">
-          Maintenance
-        </h2>
-        <EmptyState
-          heading="No maintenance jobs"
-          body="Maintenance scheduling coming in a future release."
+    <!-- Available maintenance -->
+    <section
+      class="dash-section"
+      aria-label="Available maintenance"
+    >
+      <div class="dash-h">
+        <CalendarClock
+          :size="15"
+          :stroke-width="1.75"
         />
-      </section>
-
-      <!-- Recent Activity -->
-      <section class="card card--full">
-        <header class="card__header">
-          <h2 class="card__title">
-            Recent Activity
-          </h2>
+        <span class="t">Available maintenance</span>
+      </div>
+      <div class="card card--flush">
+        <div class="maint-opp">
+          <span class="mo-ic mo-ic--neutral">
+            <Trash2
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </span>
+          <span class="mo-main">
+            <span class="mo-main__nm">Prune reclaimable space</span>
+            <span class="mo-main__dt">Stopped containers, dangling images, and build cache. Running resources are never touched.</span>
+          </span>
           <RouterLink
-            to="/activity"
-            class="card__link"
+            to="/maintenance"
+            class="mo-btn mo-btn--ghost"
           >
-            View all
+            Preview &amp; run prune
+            <ChevronRight
+              :size="14"
+              :stroke-width="1.75"
+            />
           </RouterLink>
-        </header>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent activity -->
+    <section
+      class="dash-section"
+      aria-label="Recent activity"
+    >
+      <div class="dash-h">
+        <History
+          :size="15"
+          :stroke-width="1.75"
+        />
+        <span class="t">Recent activity</span>
+        <RouterLink
+          to="/activity"
+          class="dash-link"
+        >
+          View all
+          <ChevronRight
+            :size="13"
+            :stroke-width="1.75"
+          />
+        </RouterLink>
+      </div>
+      <div class="card card--flush">
         <template v-if="auditPending">
-          <SkeletonCard :rows="5" />
+          <div class="skel-block" />
         </template>
         <template v-else-if="recentEvents.length">
-          <div class="activity-list">
-            <ActivityRow
-              v-for="event in recentEvents"
-              :key="event.operationId"
-              :event="event"
-            />
-          </div>
+          <ActivityRow
+            v-for="event in recentEvents"
+            :key="event.operationId"
+            :event="event"
+          />
         </template>
         <EmptyState
           v-else
-          heading="No recent activity"
+          heading="No recent activity."
           body="Audit events will appear here as actions are performed."
         />
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -204,66 +261,83 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: 0;
 }
 
-.dashboard__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.page-head {
+  margin-bottom: 20px;
 }
 
-.dashboard__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
 }
 
-.dashboard__strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin-top: 4px;
 }
 
-.strip-card {
+.inv-skeleton {
+  height: 52px;
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
+  margin-bottom: 22px;
+}
+
+.dash-section {
+  margin-bottom: 26px;
+}
+
+.dash-h {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  text-decoration: none;
-  transition: border-color var(--dur-fast) var(--ease-out);
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 11px;
+  color: var(--fg-subtle);
 }
 
-.strip-card:not(.strip-card--no-link):hover {
-  border-color: var(--border-default);
-}
-
-.strip-card--skeleton {
-  height: 80px;
-  background: var(--surface-2);
-  animation: shimmer 1.4s var(--ease-out) infinite;
-}
-
-.strip-card__value {
-  font-size: var(--text-3xl, 2rem);
+.dash-h .t {
+  font-size: 13px;
   font-weight: 700;
   color: var(--fg);
-  line-height: 1;
+  letter-spacing: -0.005em;
 }
 
-.strip-card__label {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+.count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  padding: 0 7px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
 }
 
-.dashboard__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
+.dash-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-subtle);
+  background: none;
+  border: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dash-link:hover {
+  color: var(--primary);
 }
 
 .card {
@@ -271,103 +345,87 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
-.card--full {
-  grid-column: 1 / -1;
+.card--flush {
+  padding: 0;
+  overflow: hidden;
 }
 
-.card__header {
+.skel-block {
+  height: 80px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
+}
+
+/* maint-opp inline (only one row here) */
+.maint-opp {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 13px;
+  padding: 13px 15px;
 }
 
-.card__title {
+.mo-ic {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--fg);
-  margin: 0;
+  justify-content: center;
 }
 
-.card__link {
-  font-size: var(--text-sm);
-  color: var(--primary);
-  text-decoration: none;
+.mo-ic--neutral {
+  background: var(--surface-3);
+  color: var(--fg-subtle);
+  border: 1px solid var(--border-subtle);
 }
 
-.card__link:hover {
-  text-decoration: underline;
-}
-
-.problems-list {
+.mo-main {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
-.problem-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 8px var(--space-3);
-  border-radius: var(--radius-md);
-  text-decoration: none;
-  transition: background var(--dur-fast) var(--ease-out);
-}
-
-.problem-row:hover {
-  background: var(--surface-3);
-}
-
-.problem-row__type {
-  font-size: var(--text-xs);
-  color: var(--warn);
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: var(--radius-xs);
-  padding: 1px 6px;
-  white-space: nowrap;
-}
-
-.problem-row__name {
-  font-size: var(--text-sm);
+.mo-main__nm {
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.activity-list {
-  border: 1px solid var(--border-subtle);
+.mo-main__dt {
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+.mo-btn {
+  height: 28px;
+  padding: 0 12px;
   border-radius: var(--radius-md);
-  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.mo-btn--ghost {
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border-default);
 }
 
-@media (max-width: 1024px) {
-  .dashboard__strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .dashboard__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard__strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.mo-btn--ghost:hover {
+  background: var(--surface-3);
+  color: var(--fg);
 }
 </style>
