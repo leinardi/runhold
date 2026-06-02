@@ -27,4 +27,8 @@ frontend-typecheck: ## Run TypeScript type check on frontend source
 api-types: ## Regenerate TypeScript types from api/openapi.yaml
 	cd "$(FRONTEND_DIR)" && npx openapi-typescript "$(REPO_ROOT)/api/openapi.yaml" -o src/api/types.gen.ts
 
+# Production binary: build the SPA first so web/dist/ is populated for go:embed.
+.PHONY: build
+build: frontend-build go-build ## Build frontend + controller binary (production)
+
 endif  # MK_LOCAL_FRONTEND_INCLUDED

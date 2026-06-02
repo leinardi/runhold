@@ -241,6 +241,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 		})
 	})
 
+	// SPA fallback — must be registered after all /api/* routes.
+	router.Handle("/*", spaHandler())
+
 	return router
 }
 

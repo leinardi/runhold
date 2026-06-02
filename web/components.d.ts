@@ -11,7 +11,25 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    ActivityRow: typeof import('./src/components/ActivityRow.vue')['default']
+    AgentPill: typeof import('./src/components/AgentPill.vue')['default']
+    CommandPalette: typeof import('./src/components/CommandPalette.vue')['default']
+    ConfirmDangerDialog: typeof import('./src/components/ConfirmDangerDialog.vue')['default']
+    ContainerCard: typeof import('./src/components/ContainerCard.vue')['default']
+    DriftBadge: typeof import('./src/components/DriftBadge.vue')['default']
+    EmptyState: typeof import('./src/components/EmptyState.vue')['default']
+    ErrorBanner: typeof import('./src/components/ErrorBanner.vue')['default']
+    InspectDrawer: typeof import('./src/components/InspectDrawer.vue')['default']
+    NodeCard: typeof import('./src/components/NodeCard.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ShortcutOverlay: typeof import('./src/components/ShortcutOverlay.vue')['default']
+    SkeletonCard: typeof import('./src/components/SkeletonCard.vue')['default']
+    StaleMarker: typeof import('./src/components/StaleMarker.vue')['default']
+    StatusBadge: typeof import('./src/components/StatusBadge.vue')['default']
+    ToastStack: typeof import('./src/components/ToastStack.vue')['default']
+    TypeChip: typeof import('./src/components/TypeChip.vue')['default']
+    UpdateBadge: typeof import('./src/components/UpdateBadge.vue')['default']
+    WorkloadCard: typeof import('./src/components/WorkloadCard.vue')['default']
   }
 }
