@@ -30,18 +30,18 @@ const healthLabel = computed(() =>
       />
     </button>
 
-    <button
+    <div
       class="topbar__health"
       :class="{ 'topbar__health--bad': !isConnected }"
-      :aria-label="healthLabel"
-      @click="openPalette"
+      role="status"
+      aria-live="polite"
     >
       <span
         class="topbar__health-dot"
         aria-hidden="true"
       />
       <span class="topbar__health-label">{{ healthLabel }}</span>
-    </button>
+    </div>
 
     <div style="flex: 1" />
 
@@ -138,22 +138,8 @@ const healthLabel = computed(() =>
   color: var(--fg-muted);
   font-size: 12.5px;
   font-weight: 500;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-.topbar__health:hover {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.topbar__health:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 0;
 }
 
 .topbar__health--bad {
