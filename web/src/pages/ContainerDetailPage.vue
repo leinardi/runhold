@@ -2,7 +2,18 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowLeft, RotateCcw, Square, Trash2, Search } from '@lucide/vue'
+import {
+  ChevronLeft,
+  RotateCcw,
+  Square,
+  Trash2,
+  FileJson,
+  ScrollText,
+  Activity,
+  Box,
+} from '@lucide/vue'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { getContainer, inspectContainer } from '@/api/containers'
 import { listAuditEvents } from '@/api/audit'
@@ -10,18 +21,17 @@ import { restartContainer, stopContainer, deleteContainer } from '@/api/mutation
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/StatusBadge.vue'
+import NodeChip from '@/components/NodeChip.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
-import SkeletonCard from '@/components/SkeletonCard.vue'
 
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
-const containerId = computed(() => route.params['containerId'] as string)
 
-const showRestartConfirm = ref(false)
+const containerId = computed(() => route.params['containerId'] as string)
 const showStopConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showInspect = ref(false)
@@ -29,44 +39,51 @@ const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
 const actionPending = ref(false)
 
-const { data: container, isPending: containerPending } = useQuery({
+const { data: container, isPending } = useQuery({
   queryKey: computed(() => queryKeys.container(containerId.value)),
   queryFn: () => getContainer(containerId.value),
 })
 
-const { data: auditData, isPending: auditPending } = useQuery({
+const { data: auditData } = useQuery({
   queryKey: computed(() => queryKeys.audit({ targetId: containerId.value, limit: 10 })),
   queryFn: () => listAuditEvents({ targetId: containerId.value, limit: 10 }),
 })
 
 const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')
+const auditEvents = computed(() => auditData.value?.events ?? [])
 
 type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
 
-const containerStatus = computed((): ContainerStatus => {
-  const s = (container.value?.status ?? '').toLowerCase()
-  if (s === 'running') return 'running'
-  if (s === 'exited' || s === 'dead') return 'failed'
-  if (s === 'paused') return 'paused'
-  if (s === 'restarting') return 'restarting'
-  return 'pending'
-})
+function toStatus(s: string | undefined): ContainerStatus {
+  const valid: ContainerStatus[] = ['running', 'failed', 'pending', 'paused', 'shutdown', 'starting', 'restarting', 'complete']
+  return valid.includes(s as ContainerStatus) ? (s as ContainerStatus) : 'pending'
+}
 
-function formatDate(dateStr: string | null | undefined): string {
+function fmtDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
   return new Date(dateStr).toLocaleString()
 }
 
+function fmtEventTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+function eventKind(result: string): string {
+  if (result === 'success') return 'ok'
+  if (result === 'failure') return 'danger'
+  return 'warn'
+}
+
 async function handleRestart() {
-  showRestartConfirm.value = false
   actionPending.value = true
   try {
     await restartContainer(containerId.value)
-    toast.success(`Restarting ${container.value?.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
+    toast.success(`Restarting ${container.value?.name ?? containerId.value}`, {
+      actionLabel: 'View in activity',
+      actionTo: '/activity',
+    })
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('restart container failed', err)
     toast.error(errorMessage(err, 'Failed to restart container'))
   } finally {
     actionPending.value = false
@@ -78,11 +95,9 @@ async function handleStop() {
   actionPending.value = true
   try {
     await stopContainer(containerId.value)
-    toast.success(`Stopped ${container.value?.name}`)
+    toast.success(`Stopped ${container.value?.name ?? containerId.value}`)
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('stop container failed', err)
     toast.error(errorMessage(err, 'Failed to stop container'))
   } finally {
     actionPending.value = false
@@ -94,24 +109,22 @@ async function handleRemove() {
   actionPending.value = true
   try {
     await deleteContainer(containerId.value)
-    toast.success(`Removed ${container.value?.name}`)
+    toast.success(`Removed ${container.value?.name ?? containerId.value}`)
     void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
     await router.push('/containers')
   } catch (err) {
-    console.error('remove container failed', err)
     toast.error(errorMessage(err, 'Failed to remove container'))
   } finally {
     actionPending.value = false
   }
 }
 
-async function openInspect() {
+async function handleInspect() {
   showInspect.value = true
   inspectLoading.value = true
   try {
     inspectData.value = await inspectContainer(containerId.value)
-  } catch (err) {
-    console.error('inspect container failed', err)
+  } catch {
     inspectData.value = null
   } finally {
     inspectLoading.value = false
@@ -120,166 +133,210 @@ async function openInspect() {
 </script>
 
 <template>
-  <div class="detail">
-    <header class="detail__header">
-      <RouterLink
-        to="/containers"
-        class="detail__back"
+  <TooltipProvider :delay-duration="300">
+    <div class="detail">
+      <button
+        class="back-btn"
+        @click="router.push('/containers')"
       >
-        <ArrowLeft
-          :size="16"
+        <ChevronLeft
+          :size="15"
           :stroke-width="1.75"
         />
         Containers
-      </RouterLink>
+      </button>
 
-      <template v-if="containerPending">
-        <div class="detail__title-skeleton" />
+      <template v-if="isPending">
+        <div class="title-skel" />
       </template>
       <template v-else-if="container">
-        <div class="detail__title-row">
-          <h1 class="detail__title">
-            {{ container.name }}
-          </h1>
-          <StatusBadge :status="containerStatus" />
-        </div>
-        <p class="detail__subtitle">
-          {{ container.containerId.slice(0, 12) }}
-        </p>
-      </template>
-
-      <div class="detail__actions">
-        <button
-          class="detail__btn"
-          :disabled="actionPending"
-          @click="showRestartConfirm = true"
-        >
-          <RotateCcw
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Restart
-        </button>
-        <button
-          class="detail__btn"
-          :disabled="actionPending"
-          @click="showStopConfirm = true"
-        >
-          <Square
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Stop
-        </button>
-        <button
-          class="detail__btn"
-          @click="openInspect"
-        >
-          <Search
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Inspect
-        </button>
-        <button
-          class="detail__btn detail__btn--danger"
-          :disabled="actionPending"
-          @click="showRemoveConfirm = true"
-        >
-          <Trash2
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Remove
-        </button>
-      </div>
-    </header>
-
-    <div class="detail-grid">
-      <div class="detail-grid__main">
-        <section class="card">
-          <h2 class="card__title">
-            Timeline
-          </h2>
-          <template v-if="auditPending">
-            <SkeletonCard :rows="4" />
-          </template>
-          <div
-            v-else-if="auditData?.events.length"
-            class="activity-list"
-          >
-            <ActivityRow
-              v-for="event in auditData.events"
-              :key="event.operationId"
-              :event="event"
-            />
+        <!-- page-head -->
+        <div class="page-head">
+          <div>
+            <h1 class="detail-title">
+              <Box
+                :size="20"
+                :stroke-width="1.75"
+                style="color: var(--fg-subtle)"
+              />
+              {{ container.name }}
+            </h1>
+            <div class="substatus">
+              <StatusBadge :status="toStatus(container.status)" />
+              <span class="faint">·</span>
+              <span class="mono img-ref">{{ container.imageRef }}</span>
+              <NodeChip
+                v-if="container.nodeId"
+                :node-id="container.nodeId"
+              />
+            </div>
           </div>
-          <p
-            v-else
-            class="card__empty"
+
+          <!-- Action bar -->
+          <div
+            class="actions"
+            role="toolbar"
+            :aria-label="`Actions for ${container.name}`"
           >
-            No activity yet.
-          </p>
-        </section>
-      </div>
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  class="act-btn"
+                  disabled
+                  aria-label="Logs"
+                >
+                  <ScrollText :size="15" />Logs
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Available in v0.3</TooltipContent>
+            </Tooltip>
 
-      <aside class="detail-grid__sidebar">
-        <section class="card">
-          <h2 class="card__title">
-            Image
-          </h2>
-          <dl class="info-list">
-            <dt>Image ref</dt>
-            <dd class="info-list__mono">
-              {{ container?.imageRef ?? '—' }}
-            </dd>
-            <dt>Image ID</dt>
-            <dd class="info-list__mono">
-              {{ container?.imageId ? container.imageId.slice(0, 16) : '—' }}
-            </dd>
-          </dl>
-        </section>
+            <Button
+              variant="secondary"
+              size="sm"
+              class="act-btn"
+              :disabled="actionPending"
+              @click="handleRestart"
+            >
+              <RotateCcw :size="15" />Restart
+            </Button>
 
-        <section class="card">
-          <h2 class="card__title">
-            Runtime
-          </h2>
-          <dl class="info-list">
-            <dt>Status</dt>
-            <dd>{{ container?.status ?? '—' }}</dd>
-            <dt>Health</dt>
-            <dd>{{ container?.healthStatus ?? 'N/A' }}</dd>
-            <dt>Restarts</dt>
-            <dd>{{ container?.restartCount ?? 0 }}</dd>
-            <dt>Node</dt>
-            <dd>{{ container?.nodeId ?? '—' }}</dd>
-            <dt>Compose project</dt>
-            <dd>{{ container?.composeProject ?? 'N/A' }}</dd>
-            <dt>Service</dt>
-            <dd>{{ container?.serviceId ?? 'standalone' }}</dd>
-            <dt>Created</dt>
-            <dd>{{ formatDate(container?.createdAt) }}</dd>
-            <dt>Started</dt>
-            <dd>{{ formatDate(container?.startedAt) }}</dd>
-          </dl>
-        </section>
-      </aside>
+            <Button
+              variant="secondary"
+              size="sm"
+              class="act-btn"
+              :disabled="actionPending"
+              @click="showStopConfirm = true"
+            >
+              <Square :size="15" />Stop
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              class="act-btn"
+              @click="handleInspect"
+            >
+              <FileJson :size="15" />Inspect
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              class="act-btn act-btn--danger"
+              :disabled="actionPending || isProtected"
+              @click="showRemoveConfirm = true"
+            >
+              <Trash2 :size="15" />Remove
+            </Button>
+          </div>
+        </div>
+
+        <!-- detail-grid -->
+        <div class="detail-grid">
+          <!-- Left: timeline -->
+          <div class="card">
+            <div class="card-h">
+              <span class="ico">
+                <Activity
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </span>
+              <span class="t">Recent activity</span>
+            </div>
+            <div
+              class="card-b"
+              style="padding-top: 6px; padding-bottom: 6px"
+            >
+              <div
+                v-if="auditEvents.length"
+                class="timeline"
+              >
+                <div
+                  v-for="event in auditEvents"
+                  :key="event.operationId"
+                  class="tl-row"
+                  :class="eventKind(event.result)"
+                >
+                  <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
+                  <span class="dot" />
+                  <span class="tx">{{ event.action }}</span>
+                </div>
+              </div>
+              <ActivityRow
+                v-for="event in auditEvents"
+                v-else
+                :key="event.operationId"
+                :event="event"
+              />
+              <p
+                v-if="!auditEvents.length"
+                class="subtle"
+                style="font-size: 13px; padding: 8px 0"
+              >
+                No activity recorded for this container.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: details -->
+          <div class="right-col">
+            <div class="card">
+              <div class="card-h">
+                <span class="ico">
+                  <Box
+                    :size="16"
+                    :stroke-width="1.75"
+                  />
+                </span>
+                <span class="t">Container details</span>
+              </div>
+              <div class="card-b">
+                <div class="kv">
+                  <span class="k">Status</span>
+                  <span class="v">
+                    <StatusBadge :status="toStatus(container.status)" />
+                  </span>
+                  <span class="k">Image</span>
+                  <span class="v mono">{{ container.imageRef }}</span>
+                  <span class="k">Node</span>
+                  <span class="v">
+                    <NodeChip
+                      v-if="container.nodeId"
+                      :node-id="container.nodeId"
+                    />
+                    <span
+                      v-else
+                      class="faint"
+                    >—</span>
+                  </span>
+                  <span class="k">Restarts</span>
+                  <span class="v mono">{{ container.restartCount }}</span>
+                  <span class="k">Health</span>
+                  <span class="v">{{ container.healthStatus ?? '—' }}</span>
+                  <span class="k">Service</span>
+                  <span class="v mono">{{ container.serviceId?.slice(0, 12) ?? '—' }}</span>
+                  <span class="k">Stack</span>
+                  <span class="v mono">{{ container.composeProject ?? '—' }}</span>
+                  <span class="k">Created</span>
+                  <span class="v">{{ fmtDate(container.createdAt) }}</span>
+                  <span class="k">Started</span>
+                  <span class="v">{{ fmtDate(container.startedAt) }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
     </div>
-
-    <ConfirmDangerDialog
-      :open="showRestartConfirm"
-      title="Restart container"
-      :description="`Restart '${container?.name}'?`"
-      confirm-label="Restart"
-      :protected="false"
-      @confirm="handleRestart"
-      @cancel="showRestartConfirm = false"
-    />
 
     <ConfirmDangerDialog
       :open="showStopConfirm"
       title="Stop container"
-      :description="`Stop '${container?.name}'? It will not restart automatically.`"
+      :description="`Stop container ${container?.name}? The container will be stopped but not removed.`"
       confirm-label="Stop"
       :protected="false"
       @confirm="handleStop"
@@ -289,7 +346,7 @@ async function openInspect() {
     <ConfirmDangerDialog
       :open="showRemoveConfirm"
       title="Remove container"
-      :description="`Permanently remove '${container?.name}'?`"
+      :description="`Remove container ${container?.name}? This cannot be undone.`"
       confirm-label="Remove"
       :protected="isProtected"
       @confirm="handleRemove"
@@ -303,129 +360,198 @@ async function openInspect() {
       :loading="inspectLoading"
       @close="showInspect = false"
     />
-  </div>
+  </TooltipProvider>
 </template>
 
 <style scoped>
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 
-.detail__back {
+.back-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  gap: 4px;
+  font-size: 13px;
   color: var(--fg-muted);
-  text-decoration: none;
-  margin-bottom: var(--space-1);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
 }
 
-.detail__back:hover { color: var(--fg); }
+.back-btn:hover { color: var(--fg); }
 
-.detail__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.title-skel {
+  height: 32px;
+  width: 240px;
+  background: var(--surface-3);
+  border-radius: var(--radius-md);
 }
 
-.detail__title-row {
+.page-head {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.detail__title {
-  font-size: var(--text-2xl);
+.detail-title {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
-}
-
-.detail__title-skeleton {
-  height: 32px;
-  width: 200px;
-  background: var(--surface-3);
-  border-radius: var(--radius-md);
-}
-
-.detail__subtitle {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin: 0;
-}
-
-.detail__actions {
   display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
-.detail__btn {
+.substatus {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.img-ref {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faint { color: var(--fg-faint); }
+.mono { font-family: var(--font-mono); }
+.subtle { color: var(--fg-subtle); }
+
+.actions {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: 7px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
-.detail__btn:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
-.detail__btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.detail__btn--danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+.act-btn {
+  height: 30px !important;
+  padding: 0 11px !important;
+  font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.act-btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg) !important;
+  border-color: var(--danger-border) !important;
+  color: var(--danger-fg) !important;
+}
 
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: var(--space-5);
+  gap: 16px;
   align-items: start;
 }
 
-.detail-grid__main,
-.detail-grid__sidebar {
+@media (max-width: 1024px) {
+  .detail-grid { grid-template-columns: 1fr; }
+}
+
+.right-col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  overflow: hidden;
 }
 
-.card__title { font-size: var(--text-base); font-weight: 600; color: var(--fg); margin: 0; }
-.card__empty { font-size: var(--text-sm); color: var(--fg-muted); margin: 0; }
+.card-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+}
 
-.activity-list { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }
+.card-h .t { font-size: 13.5px; font-weight: 600; }
+.card-h .ico { color: var(--fg-subtle); }
 
-.info-list {
+.card-b { padding: 15px; }
+
+.timeline { display: flex; flex-direction: column; }
+
+.tl-row {
+  display: flex;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tl-row:last-child { border-bottom: none; }
+
+.tl-row .tm {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  width: 64px;
+  flex: none;
+}
+
+.tl-row .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex: none;
+  background: var(--fg-faint);
+}
+
+.tl-row.ok .dot { background: var(--ok); }
+.tl-row.info .dot { background: var(--info); }
+.tl-row.warn .dot { background: var(--warn); }
+.tl-row.danger .dot { background: var(--danger); }
+
+.tl-row .tx { font-size: 13px; color: var(--fg); }
+
+.kv {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 6px var(--space-4);
-  margin: 0;
-  font-size: var(--text-sm);
+  gap: 9px 16px;
+  align-items: center;
 }
 
-.info-list dt { color: var(--fg-faint); white-space: nowrap; }
-.info-list dd { color: var(--fg); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info-list__mono { font-family: var(--font-mono); font-size: var(--text-xs); }
+.kv .k {
+  font-family: var(--font-cond);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+}
 
-@media (max-width: 1024px) {
-  .detail-grid { grid-template-columns: 1fr; }
+.kv .v {
+  font-size: 13px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kv .v.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }
 </style>
