@@ -121,11 +121,11 @@ function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, on
         </button>
 
         <div className="topbar-user">
-          <button className="user-chip" aria-label="Account: roberto, Operator" title="roberto · Operator">
+          <button className="user-chip" aria-label="Account: Roberto, Operator" title="Roberto · Admin">
             <span className="avatar">ro</span>
             <span className="who">
-            <span className="nm">roberto</span>
-            <span className="ro">Operator</span>
+            <span className="nm">Roberto</span>
+            <span className="ro">Admin</span>
           </span>
             <Icon name="chevron-down" size={14} className="faint" />
           </button>
