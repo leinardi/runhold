@@ -307,7 +307,7 @@ const lastChecked = computed(() =>
 }
 
 .card {
-  background: var(--surface-1);
+  background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
