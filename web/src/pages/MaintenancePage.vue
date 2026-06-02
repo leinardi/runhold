@@ -1,82 +1,350 @@
 <script setup lang="ts">
-import { RefreshCw, ScanSearch, Scissors } from '@lucide/vue'
-import EmptyState from '@/components/EmptyState.vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
+import {
+  Trash2,
+  ScanSearch,
+  GitCompare,
+  History,
+  Play,
+  Search,
+  FileCog,
+  Plus,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+} from '@lucide/vue'
+import { queryKeys } from '@/composables/useQueryKeys'
+import { listAuditEvents } from '@/api/audit'
+
+const { data: auditData } = useQuery({
+  queryKey: queryKeys.audit({ limit: 20 }),
+  queryFn: () => listAuditEvents({ limit: 20 }),
+})
+
+const recentRuns = computed(() => auditData.value?.events ?? [])
+
+function fmtDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleString()
+}
+
+function outcomeIcon(result: string) {
+  if (result === 'success') return CheckCircle
+  if (result === 'failure') return XCircle
+  return AlertTriangle
+}
+
+function outcomeCls(result: string): string {
+  if (result === 'success') return 'outcome-ok'
+  if (result === 'failure') return 'outcome-danger'
+  return 'outcome-warn'
+}
 </script>
 
 <template>
   <div class="maintenance">
-    <header class="maintenance__header">
-      <h1 class="maintenance__title">
-        Maintenance
-      </h1>
-    </header>
+    <div class="page-head">
+      <div>
+        <h1>Maintenance</h1>
+        <p class="sub">
+          Scheduled image digest refresh, image scans, and prune · safe, auditable jobs
+        </p>
+      </div>
+      <div class="actions">
+        <button
+          class="act-btn secondary"
+          disabled
+        >
+          <Plus :size="15" />
+          New job
+        </button>
+      </div>
+    </div>
 
-    <div class="maintenance__grid">
-      <section class="card">
-        <h2 class="card__title">
-          <RefreshCw
+    <!-- Prune jobs group -->
+    <div
+      class="card"
+      style="overflow: hidden; margin-bottom: 16px"
+    >
+      <div class="card-h">
+        <span class="ico">
+          <Trash2
             :size="16"
             :stroke-width="1.75"
-            aria-hidden="true"
           />
-          Image digest refresh jobs
-        </h2>
-        <EmptyState
-          heading="No jobs configured"
-          body="Maintenance scheduling coming in a future release."
-        />
-        <div class="card__table-header">
-          Recent runs
+        </span>
+        <span class="t">Prune jobs</span>
+      </div>
+      <div class="maint-row">
+        <div class="mic">
+          <Trash2
+            :size="17"
+            :stroke-width="1.75"
+          />
         </div>
-        <EmptyState
-          heading="No runs yet"
-          body="Completed jobs will appear here."
-        />
-      </section>
+        <div style="width: 230px">
+          <div class="nm">
+            Node prune
+          </div>
+          <div class="sc">
+            Daily at 03:00 · all nodes
+          </div>
+        </div>
+        <span class="pill ok">Enabled</span>
+        <div
+          class="res"
+          style="flex: 1"
+        >
+          <span class="outcome-ok run-outcome">
+            <CheckCircle :size="13" />Succeeded
+          </span>
+          <span class="faint"> · last run pending ·</span> waiting for agent
+        </div>
+        <div class="next">
+          Next: —
+        </div>
+        <div
+          class="qa"
+          role="toolbar"
+          aria-label="Actions for Node prune"
+        >
+          <button
+            class="act-btn primary sm"
+            disabled
+          >
+            <Play :size="14" />
+            Run now
+          </button>
+          <button
+            class="iconact"
+            title="Dry run"
+            aria-label="Dry run"
+            disabled
+          >
+            <Search :size="15" />
+          </button>
+          <button
+            class="iconact"
+            title="View history"
+            aria-label="View history"
+            disabled
+          >
+            <History :size="15" />
+          </button>
+          <button
+            class="iconact"
+            title="View config"
+            aria-label="View config"
+            disabled
+          >
+            <FileCog :size="15" />
+          </button>
+        </div>
+      </div>
+    </div>
 
-      <section class="card">
-        <h2 class="card__title">
+    <!-- Digest refresh jobs group -->
+    <div
+      class="card"
+      style="overflow: hidden; margin-bottom: 16px"
+    >
+      <div class="card-h">
+        <span class="ico">
+          <GitCompare
+            :size="16"
+            :stroke-width="1.75"
+          />
+        </span>
+        <span class="t">Digest refresh jobs</span>
+      </div>
+      <div class="maint-row">
+        <div class="mic">
+          <GitCompare
+            :size="17"
+            :stroke-width="1.75"
+          />
+        </div>
+        <div style="width: 230px">
+          <div class="nm">
+            Image digest refresh
+          </div>
+          <div class="sc">
+            Every 6h · all services
+          </div>
+        </div>
+        <span class="pill ok">Enabled</span>
+        <div
+          class="res"
+          style="flex: 1"
+        >
+          <span class="outcome-ok run-outcome">
+            <CheckCircle :size="13" />Succeeded
+          </span>
+          <span class="faint"> · last run pending ·</span> waiting for registry
+        </div>
+        <div class="next">
+          Next: —
+        </div>
+        <div
+          class="qa"
+          role="toolbar"
+          aria-label="Actions for Image digest refresh"
+        >
+          <button
+            class="act-btn primary sm"
+            disabled
+          >
+            <Play :size="14" />
+            Run now
+          </button>
+          <button
+            class="iconact"
+            title="Dry run"
+            aria-label="Dry run"
+            disabled
+          >
+            <Search :size="15" />
+          </button>
+          <button
+            class="iconact"
+            title="View history"
+            aria-label="View history"
+            disabled
+          >
+            <History :size="15" />
+          </button>
+          <button
+            class="iconact"
+            title="View config"
+            aria-label="View config"
+            disabled
+          >
+            <FileCog :size="15" />
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scan jobs group -->
+    <div
+      class="card"
+      style="overflow: hidden; margin-bottom: 16px"
+    >
+      <div class="card-h">
+        <span class="ico">
           <ScanSearch
             :size="16"
             :stroke-width="1.75"
-            aria-hidden="true"
           />
-          Image scan jobs
-        </h2>
-        <EmptyState
-          heading="No jobs configured"
-          body="Maintenance scheduling coming in a future release."
-        />
-        <div class="card__table-header">
-          Recent runs
+        </span>
+        <span class="t">Scan jobs</span>
+      </div>
+      <div class="maint-row maint-row--unavail">
+        <div class="mic">
+          <ScanSearch
+            :size="17"
+            :stroke-width="1.75"
+          />
         </div>
-        <EmptyState
-          heading="No runs yet"
-          body="Completed jobs will appear here."
-        />
-      </section>
+        <div style="width: 230px">
+          <div class="nm">
+            Image security scan
+          </div>
+          <div class="sc">
+            Weekly · all images
+          </div>
+        </div>
+        <span class="pill neutral">Coming in v0.3</span>
+        <div
+          class="res faint"
+          style="flex: 1"
+        >
+          Image scanning is not yet available.
+        </div>
+      </div>
+    </div>
 
-      <section class="card">
-        <h2 class="card__title">
-          <Scissors
+    <!-- Recent runs -->
+    <div
+      class="card"
+      style="overflow: hidden"
+    >
+      <div class="card-h">
+        <span class="ico">
+          <History
             :size="16"
             :stroke-width="1.75"
-            aria-hidden="true"
           />
-          Prune jobs
-        </h2>
-        <EmptyState
-          heading="No jobs configured"
-          body="Maintenance scheduling coming in a future release."
-        />
-        <div class="card__table-header">
-          Recent runs
-        </div>
-        <EmptyState
-          heading="No runs yet"
-          body="Completed jobs will appear here."
-        />
-      </section>
+        </span>
+        <span class="t">Recent runs</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl flip">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Job</th>
+              <th>Result</th>
+              <th>Detail</th>
+              <th class="num">
+                Duration
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="event in recentRuns"
+              :key="event.operationId"
+            >
+              <td
+                data-label="When"
+                class="mono subtle"
+                style="font-size: 12px"
+              >
+                {{ fmtDate(event.startedAt) }}
+              </td>
+              <td
+                data-label="Job"
+                style="font-weight: 600"
+              >
+                {{ event.action }}
+              </td>
+              <td data-label="Result">
+                <span
+                  class="run-outcome"
+                  :class="outcomeCls(event.result)"
+                >
+                  <component
+                    :is="outcomeIcon(event.result)"
+                    :size="13"
+                  />
+                  {{ event.result }}
+                </span>
+              </td>
+              <td
+                data-label="Detail"
+                class="subtle"
+              >
+                {{ event.targetName ?? event.targetType }}
+              </td>
+              <td
+                data-label="Duration"
+                class="num mono"
+              >
+                {{ event.endedAt ? Math.round((new Date(event.endedAt).getTime() - new Date(event.startedAt).getTime()) / 1000) + 's' : '—' }}
+              </td>
+            </tr>
+            <tr v-if="!recentRuns.length">
+              <td
+                colspan="5"
+                class="empty-cell"
+              >
+                No maintenance runs yet.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </template>
@@ -85,54 +353,277 @@ import EmptyState from '@/components/EmptyState.vue'
 .maintenance {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: 0;
 }
 
-.maintenance__header {
+.page-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
-.maintenance__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
 }
 
-.maintenance__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-4);
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
 }
 
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
-.card__title {
+.card-h {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--fg);
-  margin: 0;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.card__table-header {
-  font-size: var(--text-xs);
+.card-h .t {
+  font-size: 13.5px;
   font-weight: 600;
+}
+
+.card-h .ico {
+  color: var(--fg-subtle);
+}
+
+.maint-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.maint-row:last-child {
+  border-bottom: none;
+}
+
+.maint-row--unavail {
+  opacity: 0.6;
+}
+
+.mic {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-subtle);
+}
+
+.nm {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sc {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  margin-top: 2px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+}
+
+.pill.ok {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  border: 1px solid var(--ok-border);
+}
+
+.pill.neutral {
+  background: var(--surface-3);
+  color: var(--fg-subtle);
+  border: 1px solid var(--border-default);
+}
+
+.res {
+  font-size: 13px;
+  color: var(--fg-subtle);
+}
+
+.run-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.outcome-ok { color: var(--ok-fg); }
+.outcome-danger { color: var(--danger-fg); }
+.outcome-warn { color: var(--warn-fg); }
+
+.next {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.faint {
   color: var(--fg-faint);
+}
+
+.qa {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+
+.act-btn.secondary {
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.act-btn.secondary:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.act-btn.primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+.act-btn.primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.act-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.act-btn.sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.iconact {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+
+.iconact:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+  border-color: var(--border-subtle);
+}
+
+.iconact:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tbl-wrap {
+  overflow-x: auto;
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tbl th,
+.tbl td {
+  padding: 10px 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tbl th {
+  font-family: var(--font-cond);
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-3);
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  font-weight: 600;
+}
+
+.tbl tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tbl tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.tbl .num {
+  text-align: right;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.subtle {
+  color: var(--fg-subtle);
+}
+
+.empty-cell {
+  text-align: center;
+  color: var(--fg-muted);
+  padding: 24px !important;
 }
 </style>
