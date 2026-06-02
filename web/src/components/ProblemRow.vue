@@ -1,0 +1,155 @@
+<script setup lang="ts">
+import { ChevronRight } from '@lucide/vue'
+import type { Component } from 'vue'
+
+defineProps<{
+  icon: Component
+  severity: 'danger' | 'warn'
+  title: string
+  detail: string
+  kind: string
+}>()
+
+defineEmits<{
+  click: []
+}>()
+</script>
+
+<template>
+  <button
+    class="prob-row"
+    @click="$emit('click')"
+  >
+    <span
+      class="prob-ic"
+      :class="severity"
+      aria-hidden="true"
+    >
+      <component
+        :is="icon"
+        :size="16"
+        :stroke-width="1.75"
+      />
+    </span>
+    <span class="prob-main">
+      <span class="prob-main__nm">{{ title }}</span>
+      <span class="prob-main__dt">{{ detail }}</span>
+    </span>
+    <span
+      class="prob-tag"
+      :class="severity"
+    >{{ kind }}</span>
+    <ChevronRight
+      :size="16"
+      :stroke-width="1.75"
+      class="prob-row__chevron"
+      aria-hidden="true"
+    />
+  </button>
+</template>
+
+<style scoped>
+.prob-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 15px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.prob-row:last-child {
+  border-bottom: none;
+}
+
+.prob-row:hover {
+  background: var(--surface-2);
+}
+
+.prob-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.prob-ic {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.prob-ic.danger {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border: 1px solid var(--danger-border);
+}
+
+.prob-ic.warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
+}
+
+.prob-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prob-main__nm {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prob-main__dt {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prob-tag {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  border: 1px solid;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.prob-tag.danger {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.prob-tag.warn {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.prob-row__chevron {
+  color: var(--fg-faint);
+  flex-shrink: 0;
+}
+</style>
