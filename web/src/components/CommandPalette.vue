@@ -237,11 +237,13 @@ function runAction(action: () => void, danger: boolean) {
 }
 
 :deep([cmdk-item][data-selected='true']) {
-  background: var(--surface-3);
+  background: var(--primary-bg);
+  color: var(--primary);
 }
 
 :deep([cmdk-item]:hover) {
-  background: var(--surface-3);
+  background: var(--primary-bg);
+  color: var(--primary);
 }
 
 .pal-item-icon {
@@ -250,7 +252,11 @@ function runAction(action: () => void, danger: boolean) {
 }
 
 :deep([cmdk-item][data-selected='true']) .pal-item-icon {
-  color: var(--fg);
+  color: var(--primary);
+}
+
+:deep([cmdk-item]:hover) .pal-item-icon {
+  color: var(--primary);
 }
 
 .danger-tag {
