@@ -1,166 +1,200 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import {
+  Shield,
+  Users,
+  Radio,
+  Package,
+  Bell,
+  GitBranch,
+  SquareTerminal,
+  Archive,
+  Palette,
+  Monitor,
+  Sun,
+  Moon,
+} from '@lucide/vue'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
 import EmptyState from '@/components/EmptyState.vue'
 
-type SettingsSection =
-  | 'appearance'
-  | 'authentication'
-  | 'rbac'
-  | 'agents'
-  | 'registries'
-  | 'notifications'
-  | 'maintenance-config'
-  | 'terminal-policy'
-  | 'audit-sinks'
+type Section = 'authentication' | 'rbac' | 'agents' | 'registries' | 'notifications' | 'maintenance' | 'terminal' | 'audit' | 'appearance'
 
-const activeSection = ref<SettingsSection>('appearance')
+const SECTIONS: { id: Section; label: string; icon: typeof Shield }[] = [
+  { id: 'authentication', label: 'Authentication', icon: Shield },
+  { id: 'rbac', label: 'RBAC', icon: Users },
+  { id: 'agents', label: 'Agents', icon: Radio },
+  { id: 'registries', label: 'Registries', icon: Package },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'maintenance', label: 'Maintenance config source', icon: GitBranch },
+  { id: 'terminal', label: 'Terminal policy', icon: SquareTerminal },
+  { id: 'audit', label: 'Audit sinks', icon: Archive },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+]
+
+const activeSection = ref<Section>('appearance')
 
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
+const reducedMotion = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
-const reduceMotion = ref(
-  localStorage.getItem('driftlock.reduceMotion') === 'true' ||
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-)
-
-function toggleReduceMotion() {
-  reduceMotion.value = !reduceMotion.value
-  document.documentElement.setAttribute('data-reduce-motion', String(reduceMotion.value))
-  localStorage.setItem('driftlock.reduceMotion', String(reduceMotion.value))
+function toggleReducedMotion() {
+  reducedMotion.value = !reducedMotion.value
+  document.documentElement.dataset.reducedMotion = reducedMotion.value ? '1' : ''
 }
-
-const navItems: { key: SettingsSection; label: string }[] = [
-  { key: 'appearance', label: 'Appearance' },
-  { key: 'authentication', label: 'Authentication' },
-  { key: 'rbac', label: 'RBAC' },
-  { key: 'agents', label: 'Agents' },
-  { key: 'registries', label: 'Registries' },
-  { key: 'notifications', label: 'Notifications' },
-  { key: 'maintenance-config', label: 'Maintenance config' },
-  { key: 'terminal-policy', label: 'Terminal policy' },
-  { key: 'audit-sinks', label: 'Audit sinks' },
-]
 </script>
 
 <template>
   <div class="settings">
-    <header class="settings__header">
-      <h1 class="settings__title">
-        Settings
-      </h1>
-    </header>
+    <div class="page-head">
+      <div>
+        <h1>Settings</h1>
+        <p class="sub">
+          Cluster-wide configuration · most operators rarely need to be here
+        </p>
+      </div>
+    </div>
 
     <div class="settings-grid">
+      <!-- Left nav -->
       <nav
         class="settings-nav"
-        aria-label="Settings navigation"
+        aria-label="Settings sections"
       >
         <button
-          v-for="item in navItems"
-          :key="item.key"
-          class="settings-nav__item"
-          :class="{ 'settings-nav__item--active': activeSection === item.key }"
-          @click="activeSection = item.key"
+          v-for="s in SECTIONS"
+          :key="s.id"
+          class="set-item"
+          :class="{ active: activeSection === s.id }"
+          :aria-current="activeSection === s.id ? 'true' : undefined"
+          @click="activeSection = s.id"
         >
-          {{ item.label }}
+          <component
+            :is="s.icon"
+            :size="16"
+            :stroke-width="1.75"
+          />
+          {{ s.label }}
         </button>
       </nav>
 
-      <div class="settings-pane">
-        <!-- Appearance -->
+      <!-- Panel -->
+      <div class="card settings-panel">
+        <!-- Appearance section -->
         <template v-if="activeSection === 'appearance'">
-          <section class="pane-section">
-            <h2 class="pane-section__title">
-              Appearance
-            </h2>
-
-            <div class="setting-group">
-              <div class="setting-group__label">
-                Theme
+          <div class="card-b">
+            <!-- Theme -->
+            <div class="set-row">
+              <div>
+                <div class="set-label">
+                  Theme
+                </div>
+                <div class="set-help">
+                  System follows your device appearance; Light and Dark override it.
+                </div>
               </div>
               <div
-                class="radio-group"
+                class="seg"
                 role="radiogroup"
                 aria-label="Theme"
               >
-                <label
-                  v-for="opt in ['system', 'dark', 'light']"
-                  :key="opt"
-                  class="radio-option"
-                  :class="{ 'radio-option--active': theme === opt }"
+                <button
+                  role="radio"
+                  :aria-checked="theme === 'system'"
+                  class="seg-btn"
+                  :class="{ on: theme === 'system' }"
+                  @click="setTheme('system')"
                 >
-                  <input
-                    type="radio"
-                    name="theme"
-                    :value="opt"
-                    :checked="theme === opt"
-                    class="radio-option__input"
-                    @change="setTheme(opt as 'system' | 'dark' | 'light')"
-                  >
-                  <span class="radio-option__label">{{ opt.charAt(0).toUpperCase() + opt.slice(1) }}</span>
-                </label>
+                  <Monitor :size="14" />System
+                </button>
+                <button
+                  role="radio"
+                  :aria-checked="theme === 'light'"
+                  class="seg-btn"
+                  :class="{ on: theme === 'light' }"
+                  @click="setTheme('light')"
+                >
+                  <Sun :size="14" />Light
+                </button>
+                <button
+                  role="radio"
+                  :aria-checked="theme === 'dark'"
+                  class="seg-btn"
+                  :class="{ on: theme === 'dark' }"
+                  @click="setTheme('dark')"
+                >
+                  <Moon :size="14" />Dark
+                </button>
               </div>
             </div>
 
-            <div class="setting-group">
-              <div class="setting-group__label">
-                Density
+            <!-- Reduce motion -->
+            <div class="set-row">
+              <div>
+                <div class="set-label">
+                  Reduce motion
+                </div>
+                <div class="set-help">
+                  Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference.
+                </div>
+              </div>
+              <button
+                role="switch"
+                :aria-checked="reducedMotion"
+                class="switch"
+                :class="{ on: reducedMotion }"
+                @click="toggleReducedMotion"
+              >
+                <span class="knob" />
+              </button>
+            </div>
+
+            <!-- Density -->
+            <div class="set-row">
+              <div>
+                <div class="set-label">
+                  Density
+                </div>
+                <div class="set-help">
+                  Comfortable spacing suits most operators; compact fits more rows on screen.
+                </div>
               </div>
               <div
-                class="radio-group"
+                class="seg"
                 role="radiogroup"
                 aria-label="Density"
               >
-                <label
-                  v-for="opt in ['comfortable', 'compact']"
-                  :key="opt"
-                  class="radio-option"
-                  :class="{ 'radio-option--active': density === opt }"
+                <button
+                  role="radio"
+                  :aria-checked="density === 'comfortable'"
+                  class="seg-btn"
+                  :class="{ on: density === 'comfortable' }"
+                  @click="setDensity('comfortable')"
                 >
-                  <input
-                    type="radio"
-                    name="density"
-                    :value="opt"
-                    :checked="density === opt"
-                    class="radio-option__input"
-                    @change="setDensity(opt as 'comfortable' | 'compact')"
-                  >
-                  <span class="radio-option__label">{{ opt.charAt(0).toUpperCase() + opt.slice(1) }}</span>
-                </label>
+                  Comfortable
+                </button>
+                <button
+                  role="radio"
+                  :aria-checked="density === 'compact'"
+                  class="seg-btn"
+                  :class="{ on: density === 'compact' }"
+                  @click="setDensity('compact')"
+                >
+                  Compact
+                </button>
               </div>
             </div>
-
-            <div class="setting-group">
-              <div class="setting-group__label">
-                Reduce motion
-              </div>
-              <button
-                class="toggle"
-                :class="{ 'toggle--on': reduceMotion }"
-                role="switch"
-                :aria-checked="reduceMotion"
-                aria-label="Reduce motion"
-                @click="toggleReduceMotion"
-              >
-                <span class="toggle__thumb" />
-              </button>
-            </div>
-          </section>
+          </div>
         </template>
 
-        <!-- Stub sections -->
+        <!-- Placeholder sections -->
         <template v-else>
-          <section class="pane-section">
-            <h2 class="pane-section__title">
-              {{ navItems.find(n => n.key === activeSection)?.label }}
-            </h2>
+          <div class="card-b">
             <EmptyState
-              heading="Coming soon"
-              body="This settings section will be available in a future release."
+              :heading="SECTIONS.find((s) => s.id === activeSection)?.label ?? activeSection"
+              body="This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces."
             />
-          </section>
+          </div>
         </template>
       </div>
     </div>
@@ -171,161 +205,184 @@ const navItems: { key: SettingsSection; label: string }[] = [
 .settings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
-.settings__header {
-  display: flex;
-  align-items: center;
-}
-
-.settings__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
 }
 
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: 232px 1fr;
-  gap: var(--space-6);
+  gap: 18px;
   align-items: start;
-}
-
-.settings-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-2);
-}
-
-.settings-nav__item {
-  text-align: left;
-  padding: 8px 12px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--fg-muted);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.settings-nav__item:hover { background: var(--surface-3); color: var(--fg); }
-.settings-nav__item--active { background: var(--primary-bg); color: var(--primary); }
-
-.settings-pane {
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-}
-
-.pane-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.pane-section__title {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--fg);
-  margin: 0;
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.setting-group {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.setting-group__label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--fg);
-}
-
-.radio-group {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.radio-option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.radio-option--active {
-  background: var(--primary-bg);
-  border-color: var(--primary-border);
-  color: var(--primary);
-}
-
-.radio-option__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.toggle {
-  width: 42px;
-  height: 24px;
-  background: var(--surface-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  position: relative;
-  transition: background var(--dur-base) var(--ease-out);
-  flex-shrink: 0;
-}
-
-.toggle--on {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.toggle__thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  background: oklch(1 0 0);
-  border-radius: var(--radius-full);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-
-.toggle--on .toggle__thumb {
-  transform: translateX(18px);
 }
 
 @media (max-width: 768px) {
   .settings-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.set-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  background: none;
+  border: 1px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.set-item:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.set-item.active {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-color: var(--border-subtle);
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.settings-panel {
+  min-height: 280px;
+}
+
+.card-b {
+  padding: 15px;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-row:first-child {
+  padding-top: 4px;
+}
+
+.set-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.set-row > div:first-child {
+  flex: 1;
+}
+
+.set-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.set-help {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  margin-top: 3px;
+  line-height: 1.5;
+  max-width: 420px;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-1);
+  flex: none;
+}
+
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: none;
+  border: none;
+  color: var(--fg-muted);
+  border-right: 1px solid var(--border-subtle);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.seg-btn:last-child {
+  border-right: none;
+}
+
+.seg-btn.on {
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.switch {
+  width: 42px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--surface-4, var(--surface-3));
+  border: 1px solid var(--border-default);
+  position: relative;
+  cursor: pointer;
+  transition: background var(--dur-fast);
+  flex: none;
+}
+
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fg-subtle);
+  transition:
+    transform var(--dur-fast),
+    background var(--dur-fast);
+}
+
+.switch.on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.switch.on .knob {
+  transform: translateX(18px);
+  background: #fff;
 }
 </style>
