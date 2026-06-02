@@ -1,2 +1,14 @@
+@import "./tokens.css";
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/* Base reset — apply token-based defaults to root */
+html {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--lh-normal);
+  background-color: var(--bg-void);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
