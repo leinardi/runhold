@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteServiceByID = `-- name: DeleteServiceByID :exec
+DELETE FROM services WHERE service_id = ?
+`
+
+func (q *Queries) DeleteServiceByID(ctx context.Context, serviceID string) error {
+	_, err := q.db.ExecContext(ctx, deleteServiceByID, serviceID)
+	return err
+}
+
 const deleteStaleServices = `-- name: DeleteStaleServices :exec
 DELETE FROM services WHERE collected_at < ?
 `
