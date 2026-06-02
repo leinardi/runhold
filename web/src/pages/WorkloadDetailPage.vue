@@ -8,6 +8,7 @@ import { getService, inspectService } from '@/api/services'
 import { listTasks } from '@/api/tasks'
 import { listAuditEvents } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
+import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
@@ -79,7 +80,7 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('restart service failed', err)
-    toast.error('Failed to restart service')
+    toast.error(errorMessage(err, 'Failed to restart service'))
   } finally {
     actionPending.value = false
   }
@@ -95,7 +96,7 @@ async function handleRemove() {
     await router.push('/workloads')
   } catch (err) {
     console.error('remove service failed', err)
-    toast.error('Failed to remove service')
+    toast.error(errorMessage(err, 'Failed to remove service'))
   } finally {
     actionPending.value = false
   }

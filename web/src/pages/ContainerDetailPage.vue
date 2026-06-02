@@ -7,6 +7,7 @@ import { queryKeys } from '@/composables/useQueryKeys'
 import { getContainer, inspectContainer } from '@/api/containers'
 import { listAuditEvents } from '@/api/audit'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
+import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
@@ -66,7 +67,7 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('restart container failed', err)
-    toast.error('Failed to restart container')
+    toast.error(errorMessage(err, 'Failed to restart container'))
   } finally {
     actionPending.value = false
   }
@@ -82,7 +83,7 @@ async function handleStop() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('stop container failed', err)
-    toast.error('Failed to stop container')
+    toast.error(errorMessage(err, 'Failed to stop container'))
   } finally {
     actionPending.value = false
   }
@@ -98,7 +99,7 @@ async function handleRemove() {
     await router.push('/containers')
   } catch (err) {
     console.error('remove container failed', err)
-    toast.error('Failed to remove container')
+    toast.error(errorMessage(err, 'Failed to remove container'))
   } finally {
     actionPending.value = false
   }

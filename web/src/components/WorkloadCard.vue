@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { Boxes, RotateCcw, Trash2, Search, MoreHorizontal } from '@lucide/vue'
 import type { Service } from '@/api/services'
 import { restartService, deleteService } from '@/api/mutations'
+import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
@@ -50,7 +51,7 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('restart service failed', err)
-    toast.error(`Failed to restart ${props.service.name}`)
+    toast.error(errorMessage(err, `Failed to restart ${props.service.name}`))
   } finally {
     actionPending.value = false
   }
@@ -69,7 +70,7 @@ async function handleRemove() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('remove service failed', err)
-    toast.error(`Failed to remove ${props.service.name}`)
+    toast.error(errorMessage(err, `Failed to remove ${props.service.name}`))
   } finally {
     actionPending.value = false
   }
