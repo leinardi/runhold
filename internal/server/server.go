@@ -188,7 +188,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 	router.Get("/healthz", srv.handleHealthz)
 	router.Get("/readyz", srv.handleReadyz)
-	router.Handle("/metrics", promhttp.Handler())
+	router.Get("/metrics", promhttp.Handler().ServeHTTP)
 
 	router.Route("/api", func(apiRouter chi.Router) {
 		// Public endpoints — no auth.
@@ -292,11 +292,15 @@ func (srv *Server) buildAuthMiddleware() func(http.Handler) http.Handler {
 }
 
 func (*Server) handleHealthz(resp http.ResponseWriter, _ *http.Request) {
+	resp.Header().Set("Content-Type", contentTypeJSON)
 	resp.WriteHeader(http.StatusOK)
+	_, _ = resp.Write([]byte(`{"status":"ok"}`))
 }
 
 func (*Server) handleReadyz(resp http.ResponseWriter, _ *http.Request) {
+	resp.Header().Set("Content-Type", contentTypeJSON)
 	resp.WriteHeader(http.StatusOK)
+	_, _ = resp.Write([]byte(`{"status":"ready"}`))
 }
 
 func (srv *Server) handleDebugAudit(resp http.ResponseWriter, req *http.Request) {

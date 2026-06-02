@@ -615,6 +615,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/agents/connect:
+    get:
+      tags: [agents]
+      summary: Agent transport stream (WebSocket)
+      description: >
+        **WebSocket endpoint.** Agents connect here after enrollment using their persistent
+        agent token. This endpoint is for controller-agent transport, not browser events.
+      security:
+        - bearerAuth: []
+      responses:
+        "101":
+          description: Switching Protocols (WebSocket upgrade)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/agents:
     get:
       tags: [agents]
@@ -631,49 +646,6 @@ paths:
                   $ref: "#/components/schemas/Agent"
         "401":
           $ref: "#/components/responses/Unauthorized"
-
-  /api/agents/{agentId}:
-    get:
-      tags: [agents]
-      summary: Get agent
-      parameters:
-        - name: agentId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: Agent detail
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Agent"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    delete:
-      tags: [agents]
-      summary: Revoke agent enrollment
-      description: Invalidates the agent token and removes the agent record. Requires admin role.
-      parameters:
-        - name: agentId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "204":
-          description: Revoked
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
 
   # ---------- Nodes ----------
 
@@ -879,6 +851,33 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{serviceId}/logs:
+    post:
+      tags: [services]
+      summary: Start service log stream
+      description: Starts a server-managed log stream for tasks belonging to a service.
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Log stream started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [streamId]
+                properties:
+                  streamId:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1120,6 +1119,33 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/containers/{containerId}/logs:
+    post:
+      tags: [containers]
+      summary: Start container log stream
+      description: Starts a server-managed log stream for a container.
+      parameters:
+        - name: containerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Log stream started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [streamId]
+                properties:
+                  streamId:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ---------- Networks ----------
 
   /api/networks:
@@ -1195,6 +1221,28 @@ paths:
                     type: integer
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/volumes/{volumeName}:
+    get:
+      tags: [volumes]
+      summary: Get volume detail
+      parameters:
+        - name: volumeName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Volume detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Volume"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # ---------- Configs ----------
 
@@ -1378,6 +1426,25 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # ---------- Stream ----------
+
+  /api/streams/{streamId}:
+    delete:
+      tags: [stream]
+      summary: Stop log stream
+      description: Stops a server-managed log stream and notifies the owning agent when possible.
+      parameters:
+        - name: streamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Log stream stopped
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/stream/events:
     get:
