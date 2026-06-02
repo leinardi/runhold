@@ -1,28 +1,17 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import DashboardPage from '@/pages/DashboardPage.vue'
-import WorkloadsPage from '@/pages/WorkloadsPage.vue'
-import WorkloadDetailPage from '@/pages/WorkloadDetailPage.vue'
-import ContainersPage from '@/pages/ContainersPage.vue'
-import ContainerDetailPage from '@/pages/ContainerDetailPage.vue'
-import NodesPage from '@/pages/NodesPage.vue'
-import NodeDetailPage from '@/pages/NodeDetailPage.vue'
-import ResourcesPage from '@/pages/ResourcesPage.vue'
-import MaintenancePage from '@/pages/MaintenancePage.vue'
-import ActivityPage from '@/pages/ActivityPage.vue'
-import SettingsPage from '@/pages/SettingsPage.vue'
 
 const routes: RouteRecordRaw[] = [
-  { path: '/', name: 'dashboard', component: DashboardPage },
-  { path: '/workloads', name: 'workloads', component: WorkloadsPage },
-  { path: '/workloads/:workloadId', name: 'workload-detail', component: WorkloadDetailPage },
-  { path: '/containers', name: 'containers', component: ContainersPage },
-  { path: '/containers/:containerId', name: 'container-detail', component: ContainerDetailPage },
-  { path: '/nodes', name: 'nodes', component: NodesPage },
-  { path: '/nodes/:nodeId', name: 'node-detail', component: NodeDetailPage },
-  { path: '/resources/:type?', name: 'resources', component: ResourcesPage },
-  { path: '/maintenance', name: 'maintenance', component: MaintenancePage },
-  { path: '/activity', name: 'activity', component: ActivityPage },
-  { path: '/settings', name: 'settings', component: SettingsPage },
+  { path: '/', name: 'dashboard', component: () => import('@/pages/DashboardPage.vue') },
+  { path: '/workloads', name: 'workloads', component: () => import('@/pages/WorkloadsPage.vue') },
+  { path: '/workloads/:workloadId', name: 'workload-detail', component: () => import('@/pages/WorkloadDetailPage.vue') },
+  { path: '/containers', name: 'containers', component: () => import('@/pages/ContainersPage.vue') },
+  { path: '/containers/:containerId', name: 'container-detail', component: () => import('@/pages/ContainerDetailPage.vue') },
+  { path: '/nodes', name: 'nodes', component: () => import('@/pages/NodesPage.vue') },
+  { path: '/nodes/:nodeId', name: 'node-detail', component: () => import('@/pages/NodeDetailPage.vue') },
+  { path: '/resources/:type?', name: 'resources', component: () => import('@/pages/ResourcesPage.vue') },
+  { path: '/maintenance', name: 'maintenance', component: () => import('@/pages/MaintenancePage.vue') },
+  { path: '/activity', name: 'activity', component: () => import('@/pages/ActivityPage.vue') },
+  { path: '/settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
 ]
 
 export const router = createRouter({
