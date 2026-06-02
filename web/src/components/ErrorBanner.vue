@@ -3,6 +3,7 @@ import { CloudOff } from '@lucide/vue'
 
 defineProps<{
   message: string
+  detail?: string
 }>()
 </script>
 
@@ -18,6 +19,10 @@ defineProps<{
       aria-hidden="true"
     />
     <span>{{ message }}</span>
+    <span
+      v-if="detail"
+      class="error-banner__detail"
+    >{{ detail }}</span>
   </div>
 </template>
 
@@ -31,6 +36,12 @@ defineProps<{
   color: var(--danger-fg);
   padding: 7px 22px;
   font-size: 12.5px;
-  font-weight: 500;
+}
+
+.error-banner__detail {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-muted);
 }
 </style>

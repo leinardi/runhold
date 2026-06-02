@@ -37,6 +37,7 @@ useEventStream()
         <ErrorBanner
           v-if="!isConnected"
           message="Lost connection to the controller. Reconnecting…"
+          detail="cached data shown · mutating actions disabled"
         />
       </Transition>
 
