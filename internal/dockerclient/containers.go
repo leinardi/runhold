@@ -86,7 +86,7 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		Name:           name,
 		ImageRef:       summary.Image,
 		ImageID:        summary.ImageID,
-		Status:         summary.Status,
+		Status:         summary.State,
 		HealthStatus:   "",
 		RestartCount:   0,
 		Ports:          formatContainerPorts(summary.Ports),

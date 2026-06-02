@@ -54,6 +54,69 @@ type actionAcceptedResponse struct {
 	Message     string `json:"message"`
 }
 
+// Inspect handles GET /api/services/{id}/inspect by dispatching an
+// inspect action to the owning agent and returning the raw Docker JSON.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	serviceID := chi.URLParam(req, "id")
+
+	svc, err := hdl.queries.GetServiceByID(req.Context(), serviceID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	if !svc.AgentID.Valid {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_agent",
+			"service has no associated agent",
+		)
+
+		return
+	}
+
+	result, runErr := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
+		AgentID:    svc.AgentID.String,
+		Action:     wire.ActionInspectService,
+		TargetID:   serviceID,
+		TargetType: audit.TargetService,
+		TargetName: svc.Name,
+	})
+	if runErr != nil {
+		writeDispatchError(resp, runErr)
+
+		return
+	}
+
+	if result.Status == wire.ActionStatusFailure {
+		writeActionFailure(resp, result)
+
+		return
+	}
+
+	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_output",
+			"agent returned empty inspect payload",
+		)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	_, _ = resp.Write(result.OutputRef.Inline)
+}
+
 // Restart handles POST /api/services/{id}/restart.
 func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
