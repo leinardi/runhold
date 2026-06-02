@@ -1,233 +1,490 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { ArrowLeft, Search } from '@lucide/vue'
+import {
+  ChevronLeft,
+  FileJson,
+  Search,
+  Trash2,
+  Box,
+  ScrollText,
+  Boxes,
+  History,
+  WifiOff,
+} from '@lucide/vue'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { getNode, inspectNode } from '@/api/nodes'
 import { listTasks } from '@/api/tasks'
 import { listAuditEvents } from '@/api/audit'
+import { listServices } from '@/api/services'
+import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
-import ActivityRow from '@/components/ActivityRow.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
-import SkeletonCard from '@/components/SkeletonCard.vue'
 
 const route = useRoute()
+const router = useRouter()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
+const showPrune = ref(true)
 const showInspect = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
 
-const { data: node, isPending: nodePending } = useQuery({
+const { data: node, isPending } = useQuery({
   queryKey: computed(() => queryKeys.node(nodeId.value)),
   queryFn: () => getNode(nodeId.value),
 })
 
-const { data: tasksData, isPending: tasksPending } = useQuery({
+const { data: tasksData } = useQuery({
   queryKey: computed(() => queryKeys.tasks({ nodeId: nodeId.value })),
   queryFn: () => listTasks({ nodeId: nodeId.value, limit: 50 }),
 })
 
-const { data: auditData, isPending: auditPending } = useQuery({
+const { data: auditData } = useQuery({
   queryKey: computed(() => queryKeys.audit({ targetId: nodeId.value, limit: 10 })),
   queryFn: () => listAuditEvents({ targetId: nodeId.value, limit: 10 }),
 })
 
-function formatBytes(bytes: number | null | undefined): string {
-  if (!bytes) return '—'
-  return `${(bytes / 1_073_741_824).toFixed(1)} GB`
+const { data: servicesData } = useQuery({
+  queryKey: queryKeys.services(),
+  queryFn: () => listServices({ limit: 200 }),
+})
+
+const isOffline = computed(() => node.value?.agentStatus === 'offline')
+const isLeader = computed(() => node.value?.managerStatus === 'leader')
+const auditEvents = computed(() => auditData.value?.events ?? [])
+
+type AgentStatus = 'online' | 'degraded' | 'offline'
+function toAgentStatus(s: string | null | undefined): AgentStatus {
+  if (s === 'online' || s === 'degraded' || s === 'offline') return s
+  return 'offline'
 }
 
-function formatDate(dateStr: string | null | undefined): string {
+function fmtEventTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+function eventKind(result: string): string {
+  if (result === 'success') return 'ok'
+  if (result === 'failure') return 'danger'
+  return 'warn'
+}
+
+function formatRelative(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleString()
+  const ms = Date.now() - new Date(dateStr).getTime()
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s ago`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
 }
 
-async function openInspect() {
+const localServiceIds = computed(() => {
+  const tasks = tasksData.value?.items ?? []
+  return new Set(tasks.filter((t) => t.nodeId === nodeId.value).map((t) => t.serviceId))
+})
+
+const nodeServices = computed(() => {
+  if (!servicesData.value) return []
+  return (servicesData.value.items ?? []).filter((s) => localServiceIds.value.has(s.serviceId))
+})
+
+async function handleInspect() {
   showInspect.value = true
   inspectLoading.value = true
   try {
     inspectData.value = await inspectNode(nodeId.value)
-  } catch (err) {
-    console.error('inspect node failed', err)
+  } catch {
     inspectData.value = null
   } finally {
     inspectLoading.value = false
   }
 }
+
+
 </script>
 
 <template>
-  <div class="detail">
-    <header class="detail__header">
-      <RouterLink
-        to="/nodes"
-        class="detail__back"
+  <TooltipProvider :delay-duration="300">
+    <div class="detail">
+      <button
+        class="back-btn"
+        @click="router.push('/nodes')"
       >
-        <ArrowLeft
-          :size="16"
+        <ChevronLeft
+          :size="15"
           :stroke-width="1.75"
         />
         Nodes
-      </RouterLink>
+      </button>
 
-      <template v-if="nodePending">
-        <div class="detail__title-skeleton" />
+      <template v-if="isPending">
+        <div class="title-skel" />
       </template>
       <template v-else-if="node">
-        <div class="detail__title-row">
-          <h1 class="detail__title">
-            {{ node.hostname }}
-          </h1>
-          <AgentPill
-            v-if="node.agentStatus"
-            :status="node.agentStatus"
-          />
-          <span
-            v-if="node.managerStatus === 'leader'"
-            class="detail__leader"
-          >Leader</span>
+        <!-- Node head -->
+        <div class="nd-head">
+          <div style="flex: 1">
+            <h1 class="detail-title">
+              {{ node.hostname }}
+              <AgentPill
+                :status="toAgentStatus(node.agentStatus)"
+                :pulse="node.agentStatus === 'online'"
+              />
+              <span
+                v-if="isLeader"
+                class="leadtag"
+              >leader</span>
+            </h1>
+            <div class="meta">
+              <span>{{ node.role === 'manager' ? 'Swarm manager' : 'Swarm worker' }}</span>
+              <span class="faint">·</span>
+              <span>Docker <span class="mono">{{ node.engineVersion }}</span></span>
+              <span class="faint">·</span>
+              <span>heartbeat <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span></span>
+            </div>
+          </div>
         </div>
-        <p class="detail__subtitle">
-          {{ node.nodeId }}
-        </p>
-      </template>
 
-      <div class="detail__actions">
-        <button
-          class="detail__btn"
-          @click="openInspect"
+        <!-- Offline banner -->
+        <div
+          v-if="isOffline"
+          class="banner warn"
         >
-          <Search
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Inspect
-        </button>
-      </div>
-    </header>
+          <span class="x">
+            <WifiOff
+              :size="17"
+              :stroke-width="1.75"
+            />
+          </span>
+          <div class="body">
+            This node's agent is unreachable. Last contact
+            <b>{{ formatRelative(node.lastSeenAt) }}</b>. Read-only inventory is shown below and may be stale —
+            logs, terminal, prune, restart, and remove are unavailable on this node.
+          </div>
+        </div>
 
-    <!-- Summary tiles -->
-    <div class="nd-grid">
-      <div class="nd-tile">
-        <span class="nd-tile__label">Agent</span>
-        <span class="nd-tile__value">{{ node?.agentStatus ?? 'Not enrolled' }}</span>
-      </div>
-      <div class="nd-tile">
-        <span class="nd-tile__label">Docker engine</span>
-        <span class="nd-tile__value">{{ node?.engineVersion ?? '—' }}</span>
-      </div>
-      <div class="nd-tile">
-        <span class="nd-tile__label">Swarm role</span>
-        <span class="nd-tile__value">{{ node?.role ?? '—' }}</span>
-      </div>
-      <div class="nd-tile">
-        <span class="nd-tile__label">Memory</span>
-        <span class="nd-tile__value">{{ formatBytes(node?.memBytes) }}</span>
-      </div>
-    </div>
+        <!-- Action bar -->
+        <div class="actions">
+          <!-- Inspect -->
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            @click="handleInspect"
+          >
+            <FileJson :size="15" />
+            Inspect
+          </Button>
 
-    <div class="detail-grid">
-      <div class="detail-grid__main">
-        <!-- Tasks on this node -->
-        <section class="card">
-          <h2 class="card__title">
-            Workloads on this node
-          </h2>
-          <template v-if="tasksPending">
-            <SkeletonCard :rows="3" />
-          </template>
-          <template v-else-if="tasksData?.items.length">
-            <div class="tasks-table">
-              <div class="tasks-table__header">
-                <span>Service</span>
-                <span>State</span>
-                <span>Started</span>
-              </div>
-              <div
-                v-for="task in tasksData.items"
-                :key="task.taskId"
-                class="tasks-table__row"
+          <!-- Prune preview -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                :disabled="isOffline"
+                @click="showPrune = !showPrune"
               >
-                <RouterLink
-                  :to="`/workloads/${task.serviceId}`"
-                  class="tasks-table__cell tasks-table__cell--link"
-                >
-                  {{ task.serviceId.slice(0, 12) }}
-                </RouterLink>
-                <span class="tasks-table__cell">{{ task.currentState }}</span>
-                <span class="tasks-table__cell tasks-table__cell--mono">{{ formatDate(task.startedAt) }}</span>
+                <Search :size="15" />
+                Prune preview
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent v-if="isOffline">
+              Agent offline — cannot reach the Docker engine
+            </TooltipContent>
+          </Tooltip>
+
+          <!-- Run prune -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                :disabled="isOffline"
+              >
+                <Trash2 :size="15" />
+                Run prune
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent v-if="isOffline">
+              Agent offline — actions are disabled on this node
+            </TooltipContent>
+          </Tooltip>
+
+          <!-- View containers -->
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            @click="router.push('/containers')"
+          >
+            <Box :size="15" />
+            View containers
+          </Button>
+
+          <!-- View agent logs -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="act-btn"
+                :disabled="isOffline"
+              >
+                <ScrollText :size="15" />
+                View agent logs
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent v-if="isOffline">
+              Agent offline — no live log stream
+            </TooltipContent>
+          </Tooltip>
+        </div>
+
+        <!-- Summary tiles -->
+        <div class="nd-grid">
+          <div class="sumcard">
+            <div class="k">
+              Agent
+            </div>
+            <div class="v">
+              <AgentPill
+                :status="toAgentStatus(node.agentStatus)"
+                :pulse="node.agentStatus === 'online'"
+              />
+            </div>
+            <div class="sub">
+              last seen {{ formatRelative(node.lastSeenAt) }}
+            </div>
+          </div>
+          <div class="sumcard">
+            <div class="k">
+              Docker engine
+            </div>
+            <div
+              class="v mono"
+              style="font-size: 14px"
+            >
+              {{ node.engineVersion }}
+            </div>
+            <div class="sub">
+              {{ node.addr ?? '—' }}
+            </div>
+          </div>
+          <div class="sumcard">
+            <div class="k">
+              Swarm role
+            </div>
+            <div class="v">
+              {{ node.role === 'manager' ? 'Manager' : 'Worker' }}{{ isLeader ? ' · leader' : '' }}
+            </div>
+            <div class="sub">
+              availability {{ node.availability }}
+            </div>
+          </div>
+          <div class="sumcard">
+            <div class="k">
+              Disk reclaimable
+            </div>
+            <div
+              class="v mono"
+              style="font-size: 14px"
+              :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--warn-fg)' }"
+            >
+              —
+            </div>
+            <div class="sub">
+              {{ isOffline ? 'unknown · stale' : 'disk data pending v0.3' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Detail grid -->
+        <div class="detail-grid">
+          <div class="left-col">
+            <!-- Workloads card -->
+            <div class="card">
+              <div class="card-h">
+                <span class="ico">
+                  <Boxes
+                    :size="16"
+                    :stroke-width="1.75"
+                  />
+                </span>
+                <span class="t">Workloads on this node</span>
+                <span
+                  class="right subtle"
+                  style="font-size: 12px"
+                >{{ nodeServices.length }} workloads</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="tbl flip">
+                  <thead>
+                    <tr>
+                      <th>Workload</th>
+                      <th>Image</th>
+                      <th>State</th>
+                      <th class="num">
+                        Replicas
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="svc in nodeServices"
+                      :key="svc.serviceId"
+                    >
+                      <td
+                        data-label="Workload"
+                        style="font-weight: 600"
+                      >
+                        {{ svc.name }}
+                      </td>
+                      <td
+                        data-label="Image"
+                        class="img-cell mono"
+                      >
+                        {{ svc.imageRef }}
+                      </td>
+                      <td data-label="State">
+                        <StatusBadge
+                          :status="(svc.replicasRunning ?? 0) === (svc.replicasDesired ?? 0) ? 'running' : 'failed'"
+                        />
+                      </td>
+                      <td
+                        data-label="Replicas"
+                        class="num"
+                      >
+                        {{ svc.replicasRunning ?? 0 }} / {{ svc.replicasDesired ?? 0 }}
+                      </td>
+                    </tr>
+                    <tr v-if="!nodeServices.length">
+                      <td
+                        colspan="4"
+                        class="empty-cell"
+                      >
+                        No workloads on this node.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
-          </template>
-          <p
-            v-else
-            class="card__empty"
-          >
-            No tasks on this node.
-          </p>
-        </section>
 
-        <!-- Prune preview stub -->
-        <section class="card">
-          <h2 class="card__title">
-            Prune preview
-          </h2>
-          <p class="card__empty">
-            Prune scheduling coming in a future release.
-          </p>
-        </section>
-      </div>
-
-      <aside class="detail-grid__sidebar">
-        <section class="card">
-          <h2 class="card__title">
-            Node info
-          </h2>
-          <dl class="info-list">
-            <dt>Status</dt>
-            <dd>{{ node?.status ?? '—' }}</dd>
-            <dt>Availability</dt>
-            <dd>{{ node?.availability ?? '—' }}</dd>
-            <dt>OS</dt>
-            <dd>{{ node?.os ?? '—' }}</dd>
-            <dt>Arch</dt>
-            <dd>{{ node?.arch ?? '—' }}</dd>
-            <dt>CPUs</dt>
-            <dd>{{ node?.cpuCount ?? '—' }}</dd>
-            <dt>Address</dt>
-            <dd>{{ node?.addr ?? '—' }}</dd>
-            <dt>Last seen</dt>
-            <dd>{{ formatDate(node?.lastSeenAt) }}</dd>
-          </dl>
-        </section>
-
-        <section class="card">
-          <h2 class="card__title">
-            Recent events
-          </h2>
-          <template v-if="auditPending">
-            <SkeletonCard :rows="3" />
-          </template>
-          <div
-            v-else-if="auditData?.events.length"
-            class="activity-list"
-          >
-            <ActivityRow
-              v-for="event in auditData.events"
-              :key="event.operationId"
-              :event="event"
-            />
+            <!-- Prune preview card -->
+            <div class="card">
+              <div class="card-h">
+                <span class="ico">
+                  <Search
+                    :size="16"
+                    :stroke-width="1.75"
+                  />
+                </span>
+                <span class="t">Prune preview</span>
+                <span
+                  v-if="!isOffline"
+                  class="right"
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    class="toggle-btn"
+                    @click="showPrune = !showPrune"
+                  >
+                    {{ showPrune ? 'Hide' : 'Show' }}
+                  </Button>
+                </span>
+              </div>
+              <div
+                v-if="showPrune || isOffline"
+                class="card-b"
+              >
+                <div
+                  v-if="isOffline"
+                  class="subtle"
+                  style="font-size: 13px; display: flex; gap: 8px; align-items: center"
+                >
+                  <WifiOff
+                    :size="15"
+                    :stroke-width="1.75"
+                  />
+                  Prune preview is unavailable while
+                  <span class="mono">{{ node.hostname }}</span>'s agent is offline.
+                </div>
+                <template v-else>
+                  <div
+                    class="subtle"
+                    style="font-size: 12.5px; margin-bottom: 12px; line-height: 1.5"
+                  >
+                    Dry-run of <span class="mono">docker system prune</span> on
+                    <span class="mono">{{ node.hostname }}</span>.
+                    Running resources are never touched. Review before you run.
+                  </div>
+                  <div class="prune-empty">
+                    Prune data requires agent v0.3+.
+                  </div>
+                </template>
+              </div>
+            </div>
           </div>
-          <p
-            v-else
-            class="card__empty"
-          >
-            No events.
-          </p>
-        </section>
-      </aside>
+
+          <!-- Recent node events -->
+          <div class="card">
+            <div class="card-h">
+              <span class="ico">
+                <History
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </span>
+              <span class="t">Recent node events</span>
+            </div>
+            <div
+              class="card-b"
+              style="padding-top: 6px; padding-bottom: 6px"
+            >
+              <div
+                v-if="isOffline"
+                class="subtle"
+                style="font-size: 13px; padding: 6px 0; line-height: 1.5"
+              >
+                No events since the agent went offline at
+                <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span>.
+              </div>
+              <div
+                v-else-if="auditEvents.length"
+                class="timeline"
+              >
+                <div
+                  v-for="event in auditEvents"
+                  :key="event.operationId"
+                  class="tl-row"
+                  :class="eventKind(event.result)"
+                >
+                  <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
+                  <span class="dot" />
+                  <span class="tx">{{ event.action }}</span>
+                </div>
+              </div>
+              <p
+                v-else
+                class="subtle"
+                style="font-size: 13px; padding: 8px 0"
+              >
+                No events recorded for this node.
+              </p>
+            </div>
+          </div>
+        </div>
+      </template>
     </div>
 
     <InspectDrawer
@@ -237,202 +494,318 @@ async function openInspect() {
       :loading="inspectLoading"
       @close="showInspect = false"
     />
-  </div>
+  </TooltipProvider>
 </template>
 
 <style scoped>
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 
-.detail__back {
+.back-btn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  gap: 4px;
+  font-size: 13px;
   color: var(--fg-muted);
-  text-decoration: none;
-  margin-bottom: var(--space-1);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
 }
 
-.detail__back:hover { color: var(--fg); }
+.back-btn:hover {
+  color: var(--fg);
+}
 
-.detail__header {
+.title-skel {
+  height: 32px;
+  width: 240px;
+  background: var(--surface-3);
+  border-radius: var(--radius-md);
+}
+
+.nd-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.detail__title-row {
+.detail-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.detail__title {
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  color: var(--fg);
-  margin: 0;
-}
-
-.detail__title-skeleton {
-  height: 32px;
-  width: 200px;
-  background: var(--surface-3);
-  border-radius: var(--radius-md);
-}
-
-.detail__leader {
-  font-size: 10px;
-  font-weight: 700;
+.leadtag {
+  font-family: var(--font-cond);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
   letter-spacing: 0.05em;
-  background: var(--primary-bg);
-  border: 1px solid var(--primary-border);
-  color: var(--primary);
+  color: var(--fg-subtle);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 2px 6px;
+  padding: 2px 8px;
 }
 
-.detail__subtitle {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin: 0;
-}
-
-.detail__actions {
+.meta {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--fg-muted);
 }
 
-.detail__btn {
+.mono {
+  font-family: var(--font-mono);
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.subtle {
+  color: var(--fg-subtle);
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.banner.warn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-fg);
+}
+
+.banner .x {
+  flex: none;
+  margin-top: 1px;
+}
+
+.actions {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: 7px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  flex-wrap: wrap;
 }
 
-.detail__btn:hover { background: var(--surface-2); color: var(--fg); }
+.act-btn {
+  height: 30px !important;
+  padding: 0 11px !important;
+  font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
 
 .nd-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
 }
 
-.nd-tile {
+.sumcard {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-4);
+  padding: 14px 15px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 4px;
 }
 
-.nd-tile__label {
-  font-size: var(--text-xs);
-  color: var(--fg-faint);
+.sumcard .k {
+  font-family: var(--font-cond);
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
 }
 
-.nd-tile__value {
-  font-size: var(--text-base);
+.sumcard .v {
+  font-size: 16px;
   font-weight: 600;
   color: var(--fg);
-  text-transform: capitalize;
+}
+
+.sumcard .sub {
+  font-size: 11.5px;
+  color: var(--fg-subtle);
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: var(--space-5);
+  gap: 16px;
   align-items: start;
 }
 
-.detail-grid__main,
-.detail-grid__sidebar {
+@media (max-width: 1024px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.left-col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.card__title { font-size: var(--text-base); font-weight: 600; color: var(--fg); margin: 0; }
-.card__empty { font-size: var(--text-sm); color: var(--fg-muted); margin: 0; }
-
-.tasks-table {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.tasks-table__header,
-.tasks-table__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
+.card-h {
+  display: flex;
   align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.tasks-table__header {
-  font-size: var(--text-xs);
+.card-h .t {
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--fg-faint);
+}
+
+.card-h .ico {
+  color: var(--fg-subtle);
+}
+
+.card-h .right {
+  margin-left: auto;
+}
+
+.card-b {
+  padding: 15px;
+}
+
+.tbl-wrap {
+  overflow-x: auto;
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tbl th,
+.tbl td {
+  padding: 10px 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tbl th {
+  font-family: var(--font-cond);
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  font-weight: 600;
+}
+
+.tbl tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tbl tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.tbl .num {
+  text-align: right;
+}
+
+.img-cell {
+  font-size: 12px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.empty-cell {
+  color: var(--fg-muted);
+  text-align: center;
+  padding: 20px !important;
+}
+
+.prune-empty {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-row {
+  display: flex;
+  gap: 12px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.tasks-table__row {
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border-subtle);
+.tl-row:last-child {
+  border-bottom: none;
 }
 
-.tasks-table__row:last-child { border-bottom: none; }
-
-.tasks-table__cell--mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-.tasks-table__cell--link { color: var(--primary); text-decoration: none; }
-.tasks-table__cell--link:hover { text-decoration: underline; }
-
-.activity-list { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }
-
-.info-list {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px var(--space-4);
-  margin: 0;
-  font-size: var(--text-sm);
+.tl-row .tm {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  width: 64px;
+  flex: none;
 }
 
-.info-list dt { color: var(--fg-faint); white-space: nowrap; }
-.info-list dd { color: var(--fg); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-row .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex: none;
+  background: var(--fg-faint);
+}
 
-@media (max-width: 1024px) {
-  .nd-grid { grid-template-columns: repeat(2, 1fr); }
-  .detail-grid { grid-template-columns: 1fr; }
+.tl-row.ok .dot { background: var(--ok); }
+.tl-row.info .dot { background: var(--info); }
+.tl-row.warn .dot { background: var(--warn); }
+.tl-row.danger .dot { background: var(--danger); }
+
+.tl-row .tx {
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.toggle-btn {
+  height: 24px !important;
+  font-size: 12px !important;
+  padding: 0 8px !important;
 }
 </style>

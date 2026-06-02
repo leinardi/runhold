@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Server } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import AgentPill from './AgentPill.vue'
 
@@ -8,209 +11,336 @@ const props = defineProps<{
   node: Node
 }>()
 
+const router = useRouter()
+
+const isOffline = computed(() => props.node.agentStatus === 'offline')
 const isLeader = computed(() => props.node.managerStatus === 'leader')
 
-function formatBytes(bytes: number | null | undefined): string {
-  if (!bytes) return '—'
-  const gb = bytes / 1_073_741_824
-  return `${gb.toFixed(1)} GB`
+function navigateToDetail() {
+  void router.push(`/nodes/${props.node.nodeId}`)
+}
+
+function handleKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    navigateToDetail()
+  }
+}
+
+type AgentStatus = 'online' | 'degraded' | 'offline'
+
+function toAgentStatus(s: string | null | undefined): AgentStatus {
+  if (s === 'online' || s === 'degraded' || s === 'offline') return s
+  return 'offline'
 }
 </script>
 
 <template>
-  <article class="ncard">
-    <header class="ncard__header">
-      <div class="ncard__icon">
-        <Server
-          :size="18"
-          :stroke-width="1.75"
-          aria-hidden="true"
+  <TooltipProvider :delay-duration="300">
+    <article
+      class="ncard"
+      role="button"
+      tabindex="0"
+      :aria-label="`Open node ${node.hostname}`"
+      @click="navigateToDetail"
+      @keydown="handleKeyDown"
+    >
+      <!-- Header -->
+      <div class="ncard-h">
+        <span class="si">
+          <Server
+            :size="17"
+            :stroke-width="1.75"
+          />
+        </span>
+        <div class="ncard-id">
+          <div class="nm">
+            {{ node.hostname }}
+            <span
+              v-if="isLeader"
+              class="leadtag"
+            >leader</span>
+          </div>
+          <div class="faint mono sub">
+            {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role }}
+          </div>
+        </div>
+        <AgentPill
+          :status="toAgentStatus(node.agentStatus)"
+          :pulse="node.agentStatus === 'online'"
         />
       </div>
-      <div class="ncard__meta">
-        <RouterLink
-          :to="`/nodes/${node.nodeId}`"
-          class="ncard__name"
-        >
-          {{ node.hostname }}
-        </RouterLink>
-        <div class="ncard__chips">
-          <span
-            v-if="isLeader"
-            class="ncard__leader"
-          >Leader</span>
-          <span class="ncard__role">{{ node.role }}</span>
+
+      <!-- Disk gauge (no disk data in API yet — show empty bar) -->
+      <div class="ncard-disk">
+        <div class="bar-row">
+          <div class="lab">
+            <span>Disk</span>
+            <span class="mono">{{ isOffline ? 'unknown' : '—' }}</span>
+          </div>
+          <div
+            class="gauge"
+            aria-hidden="true"
+          >
+            <i />
+          </div>
+          <div class="lab">
+            <span class="faint">{{ isOffline ? 'agent offline · stale' : 'reclaimable' }}</span>
+            <span
+              class="mono"
+              :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--fg)' }"
+            >—</span>
+          </div>
         </div>
       </div>
-      <AgentPill
-        v-if="node.agentStatus"
-        :status="node.agentStatus"
-      />
-    </header>
 
-    <dl class="ncard__stats">
-      <dt>OS</dt>
-      <dd>{{ node.os }}</dd>
-      <dt>Engine</dt>
-      <dd>{{ node.engineVersion }}</dd>
-      <dt>CPUs</dt>
-      <dd>{{ node.cpuCount ?? '—' }}</dd>
-      <dt>Memory</dt>
-      <dd>{{ formatBytes(node.memBytes) }}</dd>
-    </dl>
+      <!-- Stats row -->
+      <div class="ncard-stats">
+        <span class="nstat">
+          <Boxes
+            :size="14"
+            class="faint"
+          />
+          <b class="mono">—</b> services
+        </span>
+        <span class="nstat">
+          <Box
+            :size="14"
+            class="faint"
+          />
+          <b class="mono">—</b> containers
+        </span>
+        <span class="nstat">
+          <span class="faint">CPU</span>
+          <b class="mono">{{ node.cpuCount ?? '—' }}</b>
+        </span>
+      </div>
 
-    <footer class="ncard__footer">
-      <span
-        class="ncard__status"
-        :class="`ncard__status--${node.status}`"
-      >{{ node.status }}</span>
-      <RouterLink
-        :to="`/nodes/${node.nodeId}`"
-        class="ncard__btn"
+      <!-- Footer -->
+      <div
+        class="ncard-foot"
+        @click.stop
       >
-        Open
-      </RouterLink>
-    </footer>
-  </article>
+        <!-- Inspect -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="cardact"
+              aria-label="Inspect"
+              @click="navigateToDetail"
+            >
+              <FileJson :size="16" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Inspect</TooltipContent>
+        </Tooltip>
+
+        <!-- Prune -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="cardact"
+              :disabled="isOffline"
+              aria-label="Prune"
+              @click="navigateToDetail"
+            >
+              <Trash2 :size="16" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{{ isOffline ? 'Agent offline — prune disabled' : 'Prune' }}</TooltipContent>
+        </Tooltip>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          class="open-btn"
+          @click="navigateToDetail"
+        >
+          Open
+        </Button>
+      </div>
+    </article>
+  </TooltipProvider>
 </template>
 
 <style scoped>
 .ncard {
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  gap: 12px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 15px 12px;
+  min-width: 0;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.ncard:hover { border-color: var(--border-default); }
+.ncard:hover {
+  border-color: var(--border-default);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-sm, 0 1px 4px oklch(0 0 0 / 0.08));
+}
 
-.ncard__header {
+.ncard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ncard-h {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  align-items: center;
+  gap: 11px;
 }
 
-.ncard__icon {
+.si {
   width: 32px;
   height: 32px;
-  background: var(--surface-3);
+  flex: none;
   border-radius: var(--radius-md);
+  background: var(--surface-3);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--fg-muted);
-  flex-shrink: 0;
+  color: var(--fg-subtle);
 }
 
-.ncard__meta {
+.ncard-id {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
-.ncard__name {
-  font-size: var(--text-sm);
+.nm {
   font-weight: 600;
+  font-size: 14.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--fg);
-  text-decoration: none;
+}
+
+.sub {
+  font-size: 11.5px;
+  margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ncard__name:hover { color: var(--primary); }
-
-.ncard__chips {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.mono {
+  font-family: var(--font-mono);
 }
 
-.ncard__leader {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  background: var(--primary-bg);
-  border: 1px solid var(--primary-border);
-  color: var(--primary);
-  border-radius: var(--radius-xs);
-  padding: 1px 5px;
-}
-
-.ncard__role {
-  font-size: var(--text-xs);
+.faint {
   color: var(--fg-faint);
-  text-transform: capitalize;
 }
 
-.ncard__stats {
-  display: grid;
-  grid-template-columns: auto 1fr auto 1fr;
-  gap: 4px var(--space-3);
-  margin: 0;
-  font-size: var(--text-xs);
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-3);
+.leadtag {
+  font-family: var(--font-cond);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-subtle);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
 }
 
-.ncard__stats dt { color: var(--fg-faint); }
-.ncard__stats dd { color: var(--fg); margin: 0; }
+.ncard-disk {
+  padding: 0;
+}
 
-.ncard__footer {
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lab {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+.gauge {
+  display: flex;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+
+.ncard-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12.5px;
+  color: var(--fg-subtle);
+}
+
+.nstat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nstat b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.ncard-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 11px;
   border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-3);
 }
 
-.ncard__status {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-transform: capitalize;
-  border-radius: var(--radius-full);
-  padding: 2px 8px;
-  border: 1px solid transparent;
+.cardact {
+  width: 36px !important;
+  height: 36px !important;
+  flex: none;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: transparent !important;
+  color: var(--fg-muted) !important;
+  padding: 0 !important;
 }
 
-.ncard__status--ready {
-  background: var(--ok-bg);
-  border-color: var(--ok-border);
-  color: var(--ok);
+.cardact:hover:not(:disabled) {
+  background: var(--surface-3) !important;
+  color: var(--fg) !important;
+  border-color: var(--border-default) !important;
 }
 
-.ncard__status--down,
-.ncard__status--disconnected {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger);
+.cardact:disabled {
+  opacity: 0.4;
 }
 
-.ncard__status--unknown {
-  background: var(--surface-3);
-  border-color: var(--border-default);
-  color: var(--fg-muted);
-}
-
-.ncard__btn {
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--fg-muted);
-  text-decoration: none;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: 4px 10px;
-  transition: background var(--dur-fast) var(--ease-out);
-}
-
-.ncard__btn:hover {
-  background: var(--surface-3);
-  color: var(--fg);
+.open-btn {
+  margin-left: auto;
+  height: 28px !important;
+  font-size: 12.5px !important;
+  color: var(--fg-muted) !important;
 }
 </style>
