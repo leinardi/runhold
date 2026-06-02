@@ -115,7 +115,8 @@ const sidebarClass = computed(() => ({
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  padding: var(--space-4) 0;
+  padding: 14px 12px;
+  gap: 2px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -180,7 +181,7 @@ const sidebarClass = computed(() => ({
   height: 36px;
   padding: 0 10px;
   border-radius: var(--radius-md);
-  margin: 0 var(--space-2);
+  margin: 0;
   color: var(--fg-muted);
   text-decoration: none;
   font-size: 13.5px;
@@ -202,6 +203,11 @@ const sidebarClass = computed(() => ({
   background: var(--primary-bg);
   color: var(--primary);
   border-color: var(--primary-border);
+}
+
+.sidebar__link--active .sidebar__icon,
+.sidebar__link--active .sidebar__label {
+  color: var(--primary);
 }
 
 .sidebar__link--active:hover {
@@ -281,6 +287,7 @@ kbd {
 @media (max-width: 1024px) {
   .sidebar {
     width: 60px;
+    padding: 14px 4px;
   }
 
   .sidebar__logo,
@@ -296,7 +303,7 @@ kbd {
   .sidebar__link {
     justify-content: center;
     padding: 10px;
-    margin: 0 var(--space-1);
+    margin: 0;
   }
 }
 
@@ -310,6 +317,7 @@ kbd {
     transform: translateX(-100%);
     transition: transform var(--dur-base) var(--ease-out);
     width: 236px !important;
+    padding: 14px 12px;
   }
 
   .sidebar__logo,
@@ -325,7 +333,7 @@ kbd {
   .sidebar__link {
     justify-content: flex-start !important;
     padding: 0 10px !important;
-    margin: 0 var(--space-2) !important;
+    margin: 0 !important;
     min-height: 44px;
   }
 }
