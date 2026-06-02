@@ -19,9 +19,10 @@ Guidelines should state:
 - Vue components should be small and focused.
 - Do not add deployment-authoring features.
 - Do not add UI forms that modify Docker service specs.
-- Do not introduce full Nuxt unless explicitly decided later.
+- Do not introduce full Nuxt.
 - Do not add SSR.
 - Do not add GraphQL unless explicitly decided later.
+- Use shadcn-vue primitives for production Vue UI chrome.
 - Prefer typed API clients.
 - Prefer testable business logic outside UI components.
 - Do not log secrets.

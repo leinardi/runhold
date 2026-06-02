@@ -1,26 +1,44 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
-import { Box, RotateCcw, Search } from '@lucide/vue'
+import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import type { Container } from '@/api/containers'
+import { inspectContainer } from '@/api/containers'
 import { restartContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
+import TypeChip from './TypeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import InspectDrawer from './InspectDrawer.vue'
-import { inspectContainer } from '@/api/containers'
+import LogsDrawer from './LogsDrawer.vue'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+
+export interface CardWorkload {
+  id: string
+  type: 'swarm' | 'compose' | 'standalone'
+}
 
 const props = defineProps<{
   container: Container
+  stale?: boolean
+  workload?: CardWorkload
 }>()
 
+const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
 
 const showRestartConfirm = ref(false)
 const showInspect = ref(false)
+const showLogs = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
 const actionPending = ref(false)
@@ -48,6 +66,32 @@ function formatUptime(startedAt: string | null | undefined): string {
   return `${mins}m`
 }
 
+// Shorten Swarm-task names: "service.slot.taskid25charhash" → "service.slot.taskid6"
+const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
+
+function shortContainerName(name: string): string {
+  const m = TASK_NAME_RE.exec(name)
+  if (m) return `${m[1]}.${m[2]}.${m[3].slice(0, 6)}`
+  return name
+}
+
+const displayName = computed(() => shortContainerName(props.container.name))
+
+function navigateToWorkload() {
+  if (props.workload && props.workload.type !== 'standalone') {
+    void router.push(`/workloads/${props.workload.id}`)
+  } else {
+    void router.push(`/containers/${props.container.containerId}`)
+  }
+}
+
+function onCardKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    navigateToWorkload()
+  }
+}
+
 async function handleRestart() {
   showRestartConfirm.value = false
   actionPending.value = true
@@ -60,7 +104,6 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(props.container.containerId) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('restart container failed', err)
     toast.error(errorMessage(err, `Failed to restart ${props.container.name}`))
   } finally {
     actionPending.value = false
@@ -72,73 +115,155 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectContainer(props.container.containerId)
-  } catch (err) {
-    console.error('inspect container failed', err)
+  } catch {
     inspectData.value = null
   } finally {
     inspectLoading.value = false
   }
 }
+
+const actionsDisabled = computed(() => props.stale === true || actionPending.value)
+const staleTooltip = 'Agent offline — action unavailable'
+const terminalTooltip = 'Available in v0.3'
 </script>
 
 <template>
-  <article class="ccard">
-    <header class="ccard__header">
-      <div class="ccard__icon">
-        <Box
-          :size="18"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-      </div>
-      <div class="ccard__meta">
-        <RouterLink
-          :to="`/containers/${container.containerId}`"
-          class="ccard__name"
-        >
-          {{ container.name }}
-        </RouterLink>
-        <div class="ccard__row">
-          <span class="ccard__id">{{ container.containerId.slice(0, 12) }}</span>
-          <span
-            v-if="container.nodeId"
-            class="ccard__node"
-          >{{ container.nodeId.slice(0, 12) }}</span>
+  <TooltipProvider>
+    <article
+      class="ccard"
+      role="button"
+      tabindex="0"
+      :aria-label="`Open ${workload?.id ?? container.name}`"
+      @click="navigateToWorkload"
+      @keydown="onCardKeydown"
+    >
+      <!-- Card header: instance id + workload / type chip -->
+      <div class="ccard-h">
+        <div class="ccard-id">
+          <div class="nm mono">
+            {{ displayName }}
+          </div>
+          <div
+            v-if="workload"
+            class="sub"
+          >
+            {{ workload.id }}
+            <span aria-hidden="true">·</span>
+            <TypeChip :workload-type="workload.type" />
+          </div>
         </div>
       </div>
-      <StatusBadge :status="containerStatus" />
-    </header>
 
-    <div class="ccard__body">
-      <span class="ccard__image">{{ container.imageRef }}</span>
-      <span class="ccard__uptime">Up {{ formatUptime(container.startedAt) }}</span>
-    </div>
+      <!-- Status row: StatusBadge + stale chip + node chip -->
+      <div class="ccard-status">
+        <StatusBadge :status="containerStatus" />
+        <span
+          v-if="stale"
+          class="stale-chip"
+        >stale</span>
+        <span
+          v-if="container.nodeId"
+          class="nodechip"
+        >{{ container.nodeId.slice(0, 12) }}</span>
+      </div>
 
-    <footer class="ccard__footer">
-      <button
-        class="ccard__btn"
-        title="Restart container"
-        :disabled="actionPending"
-        @click="showRestartConfirm = true"
+      <!-- Fields grid: Image / Uptime -->
+      <div class="wcard-fields">
+        <span class="fk">Image</span>
+        <span class="fv mono">{{ container.imageRef }}</span>
+        <span class="fk">Uptime</span>
+        <span class="fv mono">{{ formatUptime(container.startedAt) }}</span>
+      </div>
+
+      <!-- Action toolbar -->
+      <div
+        class="ccard-foot"
+        role="toolbar"
+        :aria-label="`Actions for ${container.name}`"
+        @click.stop
       >
-        <RotateCcw
-          :size="13"
-          :stroke-width="1.75"
-        />
-        Restart
-      </button>
-      <button
-        class="ccard__btn ccard__btn--icon"
-        title="Inspect"
-        @click="openInspect"
-      >
-        <Search
-          :size="13"
-          :stroke-width="1.75"
-        />
-      </button>
-    </footer>
-  </article>
+        <div class="qa">
+          <!-- Logs -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="cardact"
+                aria-label="Logs"
+                :disabled="actionsDisabled"
+                @click.stop="showLogs = true"
+              >
+                <ScrollText
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {{ stale ? staleTooltip : 'Logs' }}
+            </TooltipContent>
+          </Tooltip>
+
+          <!-- Terminal (v0.3) -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="cardact"
+                aria-label="Terminal"
+                disabled
+                @click.stop
+              >
+                <SquareTerminal
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
+          </Tooltip>
+
+          <!-- Restart -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="cardact"
+                aria-label="Restart"
+                :disabled="actionsDisabled"
+                @click.stop="showRestartConfirm = true"
+              >
+                <RotateCcw
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {{ stale ? staleTooltip : 'Restart' }}
+            </TooltipContent>
+          </Tooltip>
+
+          <!-- Inspect -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <button
+                class="cardact"
+                aria-label="Inspect"
+                :disabled="actionsDisabled"
+                @click.stop="openInspect"
+              >
+                <FileJson
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {{ stale ? staleTooltip : 'Inspect' }}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </div>
+    </article>
+  </TooltipProvider>
 
   <ConfirmDangerDialog
     :open="showRestartConfirm"
@@ -157,124 +282,171 @@ async function openInspect() {
     :loading="inspectLoading"
     @close="showInspect = false"
   />
+
+  <LogsDrawer
+    :open="showLogs"
+    :container-id="container.containerId"
+    :container-name="container.name"
+    @close="showLogs = false"
+  />
 </template>
 
 <style scoped>
 .ccard {
-  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  padding: 14px 15px 12px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
 }
 
-.ccard:hover { border-color: var(--border-default); }
-
-.ccard__header {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+.ccard:hover {
+  border-color: var(--border-default);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-sm);
 }
 
-.ccard__icon {
-  width: 32px;
-  height: 32px;
-  background: var(--surface-3);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--fg-muted);
-  flex-shrink: 0;
+.ccard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
-.ccard__meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.ccard__name {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--fg);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ccard__name:hover { color: var(--primary); }
-
-.ccard__row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.ccard__id,
-.ccard__node {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--fg-faint);
-}
-
-.ccard__body {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-3);
+.ccard-id {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.ccard__image {
+.nm {
+  font-weight: 600;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.mono {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ccard-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.stale-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-cond, var(--font-sans));
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-fg);
+}
+
+.nodechip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+}
+
+.wcard-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  align-items: baseline;
+}
+
+.fk {
+  font-family: var(--font-cond, var(--font-sans));
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+
+.fv {
+  font-size: 11.5px;
   color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ccard__uptime {
-  font-size: var(--text-xs);
-  color: var(--fg-faint);
+.fv.mono {
+  font-family: var(--font-mono);
 }
 
-.ccard__footer {
+.ccard-foot {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.ccard__btn {
+.qa {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--fg-muted);
-  background: transparent;
-  border: 1px solid transparent;
+  gap: 4px;
+}
+
+.cardact {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-md);
-  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--fg-subtle);
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
-.ccard__btn:hover:not(:disabled) {
+.cardact:hover:not(:disabled) {
   background: var(--surface-3);
   color: var(--fg);
+  border-color: var(--border-default);
 }
 
-.ccard__btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.ccard__btn--icon { padding: 5px; }
+.cardact:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
 </style>

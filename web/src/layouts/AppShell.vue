@@ -5,7 +5,6 @@ import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { useEventStream } from '@/composables/useEventStream'
 import { useConnectionState } from '@/composables/useConnectionState'
-import ToastStack from '@/components/ToastStack.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 
@@ -54,7 +53,6 @@ useEventStream()
     </div>
   </div>
 
-  <ToastStack />
   <CommandPalette />
   <ShortcutOverlay />
 </template>

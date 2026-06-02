@@ -3,8 +3,8 @@
 High-fidelity, interactive recreation of the **DriftLock runtime console**. This is a cosmetic
 prototype (mock data, no real Docker connection) that demonstrates the product's screens, components,
 and signature safe-action flows so they can be translated into the production Vue 3 + Vite stack using
-the Nuxt UI component library. This does **not** imply a full Nuxt app, Nuxt routing, SSR, or any
-frontend-server behavior.
+shadcn-vue components on Reka UI primitives. This does **not** imply a full Nuxt app, Nuxt routing, SSR,
+or any frontend-server behavior.
 
 ## Run it
 
@@ -70,6 +70,9 @@ targets only).
 
 - Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
   real ES modules / SFCs.
+- Production Vue UI uses shadcn-vue primitives from `web/src/components/ui/`; compose them into DriftLock
+  components instead of changing generated primitive internals.
+- Token values come from DriftLock semantic tokens and are bridged to shadcn-vue CSS variables.
 - Icons are Lucide; in Vue use `lucide-vue-next` with `stroke-width="1.75"`.
 - Components are intentionally cosmetic — wire real state to TanStack Query and the DriftLock API.
 - All destructive actions route through `ConfirmModal` with an explicit blast-radius description and an

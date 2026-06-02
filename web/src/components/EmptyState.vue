@@ -8,6 +8,10 @@ defineProps<{
   ctaLabel?: string
   ctaTo?: string
 }>()
+
+const emit = defineEmits<{
+  cta: []
+}>()
 </script>
 
 <template>
@@ -36,6 +40,13 @@ defineProps<{
     >
       {{ ctaLabel }}
     </RouterLink>
+    <button
+      v-else-if="ctaLabel"
+      class="empty-state__cta"
+      @click="emit('cta')"
+    >
+      {{ ctaLabel }}
+    </button>
   </div>
 </template>
 

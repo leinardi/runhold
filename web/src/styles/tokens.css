@@ -356,3 +356,32 @@
   letter-spacing: var(--tracking-caps);
   color: var(--fg-subtle);
 }
+
+/* ============================================================================
+   7. SHADCN-VUE TOKEN BRIDGE
+   Maps DriftLock semantic tokens to the CSS variable names shadcn-vue expects.
+   ============================================================================ */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+  --background: var(--bg-base);
+  --foreground: var(--fg);
+  --card: var(--surface-1);
+  --card-foreground: var(--fg);
+  --popover: var(--surface-2);
+  --popover-foreground: var(--fg);
+  --primary: var(--primary);
+  --primary-foreground: var(--primary-fg);
+  --secondary: var(--surface-3);
+  --secondary-foreground: var(--fg);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--fg-muted);
+  --accent: var(--surface-3);
+  --accent-foreground: var(--fg);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--fg-on-accent);
+  --border: var(--border-subtle);
+  --input: var(--border-default);
+  --ring: var(--ring);
+  --radius: var(--radius-md);
+}

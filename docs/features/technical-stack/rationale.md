@@ -30,21 +30,25 @@ Benefits:
 - Frontend can be built as static assets and served by the Go controller.
 - No Node.js runtime is required in production.
 
-## Nuxt UI Without Full Nuxt
+## shadcn-vue on Plain Vue/Vite
 
-The chosen UI direction is Nuxt UI with a plain Vue/Vite app rather than a full Nuxt application.
+The chosen UI direction is shadcn-vue with a plain Vue/Vite app rather than a full Nuxt application.
 
 Why:
 
 - DriftLock does not need SSR.
 - DriftLock does not need SEO-oriented rendering.
 - DriftLock does not need frontend server routes because the backend is Go.
-- DriftLock benefits from polished UI components and Tailwind styling.
+- DriftLock benefits from polished UI primitives, Tailwind styling, and predictable markup that can match the design-system UI kit closely.
+- shadcn-vue mirrors the shadcn/ui component model while staying native to Vue through Reka UI primitives.
+- Generated components are easy to inspect and compose, which keeps product-specific behavior in DriftLock components rather than hidden inside a
+  large component framework.
 
-Important implementation note:
+Important implementation notes:
 
-- At project bootstrap, verify that the selected Nuxt UI version works smoothly in a plain Vue 3 + Vite setup.
-- If the integration is awkward, the preferred fallback should be **shadcn-vue + Reka UI + Tailwind CSS**, not a switch to full Nuxt by default.
+- Keep DriftLock semantic tokens as the source of truth and map them to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
+- Keep generated shadcn-vue primitives under `web/src/components/ui/` and compose them from product components.
+- Use `vue-sonner` for toasts and `lucide-vue-next` for icons.
 
 ## TanStack Query
 
@@ -66,18 +70,27 @@ Good fits:
 TanStack Query should handle fetching, caching, retries, mutations, invalidating stale resources after actions, and periodic polling for non-streamed
 resources.
 
-## WebSockets for Logs and Terminals
+## Streaming for Logs and Terminals
 
-WebSockets should be used for live container logs, follow-mode service logs, terminal sessions, and possibly live Docker event streams.
+Browser log streams use a request/stream split: the UI starts a log stream with the REST API, then consumes `logs.chunk` / `logs.end` events from the
+shared event WebSocket. Terminal sessions also use WebSockets.
 
-Do not force these through standard request/response APIs.
+Do not force terminal sessions through standard request/response APIs.
 
 Expected flow:
 
 ```text
 Browser
-  -> xterm.js / log viewer
-  -> WebSocket
+  -> log viewer
+  -> POST /api/containers/{id}/logs
+  -> /api/stream/events WebSocket
+  -> DriftLock controller
+  -> DriftLock agent
+  -> local Docker Engine
+
+Browser
+  -> xterm.js
+  -> WebSocket terminal stream
   -> DriftLock controller
   -> DriftLock agent
   -> local Docker Engine

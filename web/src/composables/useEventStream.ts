@@ -1,6 +1,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthToken } from '@/api/auth'
+import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
 import { isConnected, isReconnecting } from './useConnectionState'
 import { queryKeys } from './useQueryKeys'
 
@@ -75,6 +76,16 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
       case 'audit.event':
         void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
         break
+      case 'logs.chunk': {
+        const chunk = payload as unknown as { streamId: string; lines: { line: string }[] }
+        if (chunk?.streamId) dispatchLogChunk(chunk.streamId, chunk.lines ?? [])
+        break
+      }
+      case 'logs.end': {
+        const end = payload as unknown as { streamId: string }
+        if (end?.streamId) dispatchLogEnd(end.streamId)
+        break
+      }
     }
   }
 

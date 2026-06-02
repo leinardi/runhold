@@ -7,7 +7,8 @@
 - **Language:** Go
 - **HTTP server:** Go standard `net/http`
 - **API style:** REST or ConnectRPC; prefer ConnectRPC if type-safe generated APIs are desired
-- **Real-time transport:** WebSocket for logs, terminal sessions, and live event streams
+- **Real-time transport:** REST-created log streams delivered over the event WebSocket; WebSocket for terminal sessions, agent connections, and live
+  event streams
 - **Docker integration:** Docker Go SDK
 - **Registry integration:** `go-containerregistry` and/or `oras-go`
 - **Persistence:** SQLite first
@@ -24,8 +25,10 @@
 - **Framework:** Vue 3
 - **Build tool:** Vite
 - **Language:** TypeScript
-- **UI library:** Nuxt UI component library inside plain Vue/Vite; no full Nuxt app, Nuxt routing, or SSR
+- **UI library:** shadcn-vue components on Reka UI primitives inside plain Vue/Vite; no full Nuxt app, Nuxt routing, or SSR
 - **Styling:** Tailwind CSS
+- **Toasts:** vue-sonner
+- **Icons:** lucide-vue-next
 - **Server-state management:** TanStack Query for Vue
 - **Routing:** Vue Router
 - **Tables:** TanStack Table for Vue or a Vue-native table abstraction if it proves simpler
