@@ -370,7 +370,6 @@
   --card-foreground: var(--fg);
   --popover: var(--surface-2);
   --popover-foreground: var(--fg);
-  --primary: var(--primary);
   --primary-foreground: var(--primary-fg);
   --secondary: var(--surface-3);
   --secondary-foreground: var(--fg);
@@ -382,6 +381,5 @@
   --destructive-foreground: var(--fg-on-accent);
   --border: var(--border-subtle);
   --input: var(--border-default);
-  --ring: var(--ring);
   --radius: var(--radius-md);
 }
