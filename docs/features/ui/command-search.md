@@ -32,6 +32,40 @@ For an operations tool, this can be faster than clicking through pages.
 
 The command palette must respect permissions and show warnings before dangerous actions.
 
+### Dynamic Candidates
+
+The palette is a dynamic candidate registry, not a static list of links. It builds commands from the
+current navigation model, loaded runtime inventory, user permissions, and feature availability.
+
+Candidate groups:
+
+- `Go to` — generated from the canonical navigation items, not duplicated by hand.
+- `Workloads` — services, standalone containers, and later Compose workloads; labels include the
+  workload name, with image or status context as a hint when available.
+- `Containers` — concrete container/task instances when instance-level logs, inspect, terminal, or
+  remove actions are available.
+- `Nodes` — nodes with address, role, availability, and agent-state hints.
+- `Resources` — networks, volumes, configs, secrets, images, digests, and labels once those list and
+  inspect endpoints are loaded.
+- `Actions` — global and contextual actions derived from the same action definitions used by row,
+  card, and detail-page action bars.
+- `Recent events` — audit and runtime events once event data is loaded.
+- `Maintenance` — configured jobs, manual triggers, prune previews, and digest-refresh opportunities
+  once scheduler and maintenance reports exist.
+
+Candidate rules:
+
+- A command must only appear when its target data is loaded and the current user is allowed to see or
+  invoke it.
+- Disabled or blocked mutating actions should either be omitted or shown with the same blocked reason
+  used by the action bar; they must never execute directly.
+- Destructive commands (`restart`, `remove`, `prune`, `refresh digest`) navigate to the shared
+  confirmation or preflight surface before doing anything.
+- Search matches both labels and hints, so queries such as image names, node addresses, digests,
+  labels, and event targets can surface the relevant object.
+- As new milestones add data domains, they extend the same candidate builder instead of introducing
+  separate palette implementations.
+
 ### Palette Safety
 
 Destructive palette commands (`restart`, `remove`, `prune`, `refresh digest`) must open the same review and confirmation surfaces as the
