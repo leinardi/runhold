@@ -373,20 +373,26 @@ const lastChecked = computed(() =>
 .mo-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 12px;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--fg-subtle);
-  background: none;
-  border: none;
+  color: var(--fg-muted);
+  background: transparent;
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
 .mo-btn:hover {
-  color: var(--primary);
+  background: var(--surface-3);
+  color: var(--fg);
 }
 </style>
