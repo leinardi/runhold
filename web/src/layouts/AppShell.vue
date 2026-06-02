@@ -5,6 +5,7 @@ import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { useEventStream } from '@/composables/useEventStream'
 import { useConnectionState } from '@/composables/useConnectionState'
+import ToastStack from '@/components/ToastStack.vue'
 
 const { mobileOpen, closeMobile } = useSidebar()
 const { isConnected, isReconnecting } = useConnectionState()
@@ -50,6 +51,8 @@ useEventStream()
       </main>
     </div>
   </div>
+
+  <ToastStack />
 </template>
 
 <style scoped>
