@@ -77,7 +77,8 @@ async function handleRestart() {
     })
     void queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('restart service failed', err)
     toast.error('Failed to restart service')
   } finally {
     actionPending.value = false
@@ -92,7 +93,8 @@ async function handleRemove() {
     toast.success(`Removed ${service.value?.name ?? serviceId.value}`)
     void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
     await router.push('/workloads')
-  } catch {
+  } catch (err) {
+    console.error('remove service failed', err)
     toast.error('Failed to remove service')
   } finally {
     actionPending.value = false
@@ -104,7 +106,8 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectService(serviceId.value)
-  } catch {
+  } catch (err) {
+    console.error('inspect service failed', err)
     inspectData.value = null
   } finally {
     inspectLoading.value = false

@@ -48,7 +48,8 @@ async function handleRestart() {
     })
     void queryClient.invalidateQueries({ queryKey: queryKeys.service(props.service.serviceId) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('restart service failed', err)
     toast.error(`Failed to restart ${props.service.name}`)
   } finally {
     actionPending.value = false
@@ -66,7 +67,8 @@ async function handleRemove() {
     })
     void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('remove service failed', err)
     toast.error(`Failed to remove ${props.service.name}`)
   } finally {
     actionPending.value = false
@@ -79,7 +81,8 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectService(props.service.serviceId)
-  } catch {
+  } catch (err) {
+    console.error('inspect service failed', err)
     inspectData.value = null
   } finally {
     inspectLoading.value = false

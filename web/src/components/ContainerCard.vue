@@ -58,7 +58,8 @@ async function handleRestart() {
     })
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(props.container.containerId) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('restart container failed', err)
     toast.error(`Failed to restart ${props.container.name}`)
   } finally {
     actionPending.value = false
@@ -70,7 +71,8 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectContainer(props.container.containerId)
-  } catch {
+  } catch (err) {
+    console.error('inspect container failed', err)
     inspectData.value = null
   } finally {
     inspectLoading.value = false
