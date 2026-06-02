@@ -4,11 +4,14 @@ import { useQuery } from '@tanstack/vue-query'
 import { Search } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listContainers } from '@/api/containers'
+import { listServices } from '@/api/services'
+import { listAgents } from '@/api/agents'
 import ContainerCard from '@/components/ContainerCard.vue'
+import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
-type Filter = 'all' | 'running' | 'stopped'
+type Filter = 'all' | 'running' | 'not-running'
 
 const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
@@ -16,6 +19,34 @@ const activeFilter = ref<Filter>('all')
 const { data, isPending, isError } = useQuery({
   queryKey: queryKeys.containers(),
   queryFn: () => listContainers({ limit: 200 }),
+})
+
+const { data: servicesData } = useQuery({
+  queryKey: queryKeys.services(),
+  queryFn: () => listServices({ limit: 200 }),
+})
+
+const { data: agentsData } = useQuery({
+  queryKey: queryKeys.agents(),
+  queryFn: () => listAgents(),
+})
+
+const offlineNodeIds = computed<Set<string>>(() => {
+  const ids = new Set<string>()
+  for (const agent of agentsData.value ?? []) {
+    if (agent.status === 'offline' && agent.nodeId) {
+      ids.add(agent.nodeId)
+    }
+  }
+  return ids
+})
+
+const serviceMap = computed<Map<string, string>>(() => {
+  const m = new Map<string, string>()
+  for (const svc of servicesData.value?.items ?? []) {
+    m.set(svc.serviceId, svc.name)
+  }
+  return m
 })
 
 const containers = computed(() => data.value?.items ?? [])
@@ -26,13 +57,17 @@ const filtered = computed(() => {
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
     list = list.filter(
-      (c) => c.name.toLowerCase().includes(q) || c.imageRef.toLowerCase().includes(q),
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.imageRef.toLowerCase().includes(q) ||
+        (c.nodeId?.toLowerCase().includes(q) ?? false) ||
+        (c.serviceId ? (serviceMap.value.get(c.serviceId) ?? '').toLowerCase().includes(q) : false),
     )
   }
 
   if (activeFilter.value === 'running') {
     list = list.filter((c) => c.status === 'running')
-  } else if (activeFilter.value === 'stopped') {
+  } else if (activeFilter.value === 'not-running') {
     list = list.filter((c) => c.status !== 'running')
   }
 
@@ -42,19 +77,55 @@ const filtered = computed(() => {
 const tallies = computed(() => ({
   all: containers.value.length,
   running: containers.value.filter((c) => c.status === 'running').length,
-  stopped: containers.value.filter((c) => c.status !== 'running').length,
+  'not-running': containers.value.filter((c) => c.status !== 'running').length,
 }))
+
+// Strip Swarm-task suffix: "service.slot.taskid" → "service"
+const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
+
+function baseWorkloadName(name: string): string {
+  const m = TASK_NAME_RE.exec(name)
+  return m ? m[1]! : name
+}
+
+function workloadFor(container: typeof containers.value[number]): CardWorkload | undefined {
+  if (container.serviceId) {
+    const name = serviceMap.value.get(container.serviceId) ?? container.serviceId
+    return { id: name, type: 'swarm' }
+  }
+  if (container.composeProject) {
+    const name = container.composeService
+      ? `${container.composeProject}/${container.composeService}`
+      : container.composeProject
+    return { id: name, type: 'compose' }
+  }
+  return { id: baseWorkloadName(container.name), type: 'standalone' }
+}
+
+function clearFilters() {
+  searchQuery.value = ''
+  activeFilter.value = 'all'
+}
 </script>
 
 <template>
   <div class="containers">
     <header class="containers__header">
-      <h1 class="containers__title">
-        Containers
-      </h1>
+      <div>
+        <h1 class="containers__title">
+          Containers
+        </h1>
+        <p class="containers__sub">
+          Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces
+        </p>
+      </div>
     </header>
 
-    <div class="containers__bar">
+    <div
+      class="filterbar"
+      role="group"
+      aria-label="Filter containers"
+    >
       <div class="search-wrap">
         <Search
           class="search-wrap__icon"
@@ -65,7 +136,7 @@ const tallies = computed(() => ({
         <input
           v-model="searchQuery"
           class="search-wrap__input"
-          placeholder="Search containers…"
+          placeholder="Filter by container, workload, node, image…"
           aria-label="Search containers"
           type="search"
         >
@@ -75,6 +146,7 @@ const tallies = computed(() => ({
         <button
           class="chip"
           :class="{ 'chip--active': activeFilter === 'all' }"
+          :aria-pressed="activeFilter === 'all'"
           @click="activeFilter = 'all'"
         >
           All <span class="chip__tally">{{ tallies.all }}</span>
@@ -82,18 +154,22 @@ const tallies = computed(() => ({
         <button
           class="chip"
           :class="{ 'chip--active': activeFilter === 'running' }"
+          :aria-pressed="activeFilter === 'running'"
           @click="activeFilter = 'running'"
         >
           Running <span class="chip__tally">{{ tallies.running }}</span>
         </button>
         <button
           class="chip"
-          :class="{ 'chip--active': activeFilter === 'stopped' }"
-          @click="activeFilter = 'stopped'"
+          :class="{ 'chip--active': activeFilter === 'not-running' }"
+          :aria-pressed="activeFilter === 'not-running'"
+          @click="activeFilter = 'not-running'"
         >
-          Stopped <span class="chip__tally">{{ tallies.stopped }}</span>
+          Not running <span class="chip__tally">{{ tallies['not-running'] }}</span>
         </button>
       </div>
+
+      <span class="fb-count">{{ filtered.length }} of {{ containers.length }}</span>
     </div>
 
     <template v-if="isPending">
@@ -113,19 +189,26 @@ const tallies = computed(() => ({
     </div>
 
     <template v-else-if="filtered.length">
-      <div class="containers__grid">
+      <div
+        class="containers__grid"
+        role="list"
+        aria-label="Containers"
+      >
         <ContainerCard
           v-for="container in filtered"
           :key="container.containerId"
           :container="container"
+          :stale="container.nodeId ? offlineNodeIds.has(container.nodeId) : false"
+          :workload="workloadFor(container)"
         />
       </div>
     </template>
 
     <EmptyState
       v-else
-      heading="No containers found"
-      :body="searchQuery ? 'Try a different search term.' : 'No containers are running on enrolled agents.'"
+      heading="No containers match this filter."
+      cta-label="Clear filters"
+      @cta="clearFilters"
     />
   </div>
 </template>
@@ -139,21 +222,27 @@ const tallies = computed(() => ({
 
 .containers__header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
 }
 
 .containers__title {
-  font-size: var(--text-2xl);
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   color: var(--fg);
   margin: 0;
 }
 
-.containers__bar {
+.containers__sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
+.filterbar {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -174,14 +263,20 @@ const tallies = computed(() => ({
 
 .search-wrap__input {
   width: 100%;
-  height: 34px;
-  padding: 0 var(--space-3) 0 34px;
-  border: 1px solid var(--border-subtle);
+  height: 30px;
+  padding: 0 var(--space-3) 0 32px;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  background: var(--surface-3);
+  background: var(--surface-2);
   color: var(--fg);
-  font-size: var(--text-sm);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   outline: none;
+}
+
+.search-wrap__input::placeholder {
+  font-family: var(--font-sans);
+  color: var(--fg-faint);
 }
 
 .search-wrap__input:focus {
@@ -194,36 +289,51 @@ const tallies = computed(() => ({
 }
 
 .chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-default);
-  background: var(--surface-3);
+  background: var(--surface-2);
   color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 
-.chip:hover { background: var(--surface-2); color: var(--fg); }
-.chip--active { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary); }
+.chip:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.chip--active {
+  background: var(--primary-bg);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
 
 .chip__tally {
-  font-size: var(--text-xs);
-  background: var(--surface-2);
-  border-radius: var(--radius-full);
-  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.fb-count {
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin-left: auto;
 }
 
 .containers__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 14px;
 }
 
 .containers__error {

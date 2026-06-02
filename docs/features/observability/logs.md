@@ -17,6 +17,17 @@ Required features:
 - Preserve timestamps where available.
 - Download logs if practical.
 
+Current browser streaming flow:
+
+- The UI creates a stream with `POST /api/containers/{id}/logs` or `POST /api/services/{id}/logs`.
+- The controller returns a `streamId`.
+- The UI receives `logs.chunk` and `logs.end` messages for that stream ID on `/api/stream/events`.
+- Closing the drawer or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers.
+
+The controller still routes log collection through the responsible agent and local Docker Engine. Log lines share the browser event WebSocket;
+terminal
+sessions use their own WebSocket stream.
+
 Heads-up:
 
 - Docker log availability depends on the configured logging driver.

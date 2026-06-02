@@ -27,6 +27,16 @@ depending on the need.
 - `ui_kits/console/` — the product: copy components / patterns from here for any in-app screen.
 - `ui_kits/web/` — the open-source landing/marketing site.
 
+## Production Vue translation
+
+- Use shadcn-vue primitives on Reka UI for shared chrome: buttons, inputs, badges, tooltips, dialogs,
+  sheets, skeletons, menus, and toasts.
+- Keep generated primitives under `web/src/components/ui/`; compose them from DriftLock components rather
+  than editing generated internals for product behavior.
+- Bridge DriftLock semantic tokens to shadcn-vue CSS variables; `colors_and_type.css` and `tokens.md`
+  remain the visual source of truth.
+- Use `lucide-vue-next` for icons and `vue-sonner` for toasts.
+
 ## Non-negotiables when designing for DriftLock
 
 1. **Dark-first control room.** Cool slate-ink neutrals; elevation by surface lightness + hairline

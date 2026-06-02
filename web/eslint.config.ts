@@ -3,7 +3,7 @@ import vueTsConfig from '@vue/eslint-config-typescript'
 
 export default [
   {
-    ignores: ['dist/', 'node_modules/', 'src/api/types.gen.ts'],
+    ignores: ['dist/', 'node_modules/', 'src/api/types.gen.ts', 'src/components/ui/'],
   },
   ...pluginVue.configs['flat/recommended'],
   ...vueTsConfig(),

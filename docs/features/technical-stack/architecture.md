@@ -22,7 +22,9 @@ DriftLock Agent on each Docker node
 Local Docker Engine socket
 ```
 
-Streaming surfaces (logs, terminal, events) use WebSocket over the same authenticated channel.
+Browser log streams use REST-created streams with chunks delivered over the event WebSocket. Terminal sessions and live event streams use WebSocket
+over
+the same authenticated channel.
 
 ## Deployment Modes
 

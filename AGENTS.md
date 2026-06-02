@@ -45,7 +45,7 @@ The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on
 - Controller ↔ Agent communication: authenticated (mTLS or agent tokens).
 - Connectivity models: direct (controller → agent) or reverse (agent dials out to controller).
 - Database: SQLite initially, optional Postgres later.
-- Frontend: Vue 3 + TypeScript (Vite, Vue Router, TanStack Query/Table, xterm.js).
+- Frontend: Vue 3 + TypeScript (Vite, Vue Router, TanStack Query/Table, shadcn-vue, xterm.js).
 
 See `docs/features/architecture.md` for the full architecture section.
 
@@ -67,6 +67,7 @@ Do not introduce:
 Match the visual contracts in [`docs/design_system/`](docs/design_system/); consume tokens
 from `colors_and_type.css` and `tokens.md`; visually mirror
 [`ui_kits/console/`](docs/design_system/ui_kits/console/) as the canonical UI prototype.
+Use shadcn-vue primitives for shared Vue UI chrome.
 
 ## Go / backend constraints
 

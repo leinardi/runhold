@@ -49,37 +49,41 @@ const config = computed(() => {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: var(--text-xs);
-  font-weight: 500;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px 0 7px;
   border-radius: var(--radius-full);
-  padding: 2px 8px 2px 6px;
+  font-family: var(--font-cond);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   border: 1px solid transparent;
-  text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .status--ok {
   background: var(--ok-bg);
   border-color: var(--ok-border);
-  color: var(--ok);
+  color: var(--ok-fg);
 }
 
 .status--warn {
   background: var(--warn-bg);
   border-color: var(--warn-border);
-  color: var(--warn);
+  color: var(--warn-fg);
 }
 
 .status--danger {
   background: var(--danger-bg);
   border-color: var(--danger-border);
-  color: var(--danger);
+  color: var(--danger-fg);
 }
 
 .status--info {
   background: var(--info-bg);
   border-color: var(--info-border);
-  color: var(--info);
+  color: var(--info-fg);
 }
 
 .status--muted {

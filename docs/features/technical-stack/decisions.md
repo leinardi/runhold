@@ -4,8 +4,8 @@
 
 ## Stack Decisions to Avoid
 
-- Full Nuxt application, Nuxt routing, SSR, or frontend-server behavior. Nuxt UI as a component library inside plain Vue/Vite is allowed.
-- Next.js or React migration unless Vue becomes a blocker.
+- Full Nuxt application, Nuxt routing, SSR, or frontend-server behavior.
+- Next.js or React rewrite unless Vue becomes a blocker.
 - GraphQL.
 - Heavy ORM.
 - Generic scripting engine.
@@ -84,18 +84,30 @@ Decision locked now to avoid re-evaluating at v0.2 implementation time.
 **Not chosen:** `oras-go` (OCI-push focused; better for artifact push, not pull-only digest
 inspection).
 
+### 9. Frontend component system — `shadcn-vue` + Reka UI
+
+Production Vue UI uses shadcn-vue components generated under `web/src/components/ui/`, backed by Reka UI primitives and Tailwind classes. DriftLock
+semantic tokens remain the source of truth and are mapped to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
+
+Supporting frontend decisions:
+
+- Toasts use `vue-sonner` and are mounted once at the app root.
+- Icons use `lucide-vue-next`.
+- Generated primitives stay generic; DriftLock components own product behavior, copy, API wiring, disabled reasons, and audit-sensitive flows.
+
+**Not chosen:** full Nuxt application, Nuxt routing, SSR, GraphQL, or frontend-server behavior.
+
 ## Open Technical Decisions
 
 Deferred; must be revisited at the milestone noted.
 
-| #  | Decision                                                        | Milestone                   |
-|----|-----------------------------------------------------------------|-----------------------------|
-| 9  | Whether logs are streamed only or optionally persisted/indexed  | v0.3                        |
-| 10 | Terminal reconnect model                                        | v0.3                        |
-| 11 | Whether Postgres support is needed and when                     | v0.8+                       |
-| 12 | Exact Nuxt UI integration strategy / fallback component library | Step 4 (frontend bootstrap) |
-| 13 | mTLS as alternative agent auth                                  | v0.8                        |
-| 14 | Multi-cluster controller support (affects DB tenancy model)     | post-v0.8                   |
+| #  | Decision                                                       | Milestone |
+|----|----------------------------------------------------------------|-----------|
+| 10 | Whether logs are streamed only or optionally persisted/indexed | v0.3      |
+| 11 | Terminal reconnect model                                       | v0.3      |
+| 12 | Whether Postgres support is needed and when                    | v0.8+     |
+| 13 | mTLS as alternative agent auth                                 | v0.8      |
+| 14 | Multi-cluster controller support (affects DB tenancy model)    | post-v0.8 |
 
 ## Related
 

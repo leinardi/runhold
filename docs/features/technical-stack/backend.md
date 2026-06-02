@@ -67,12 +67,15 @@ GET    /api/audit
 Streaming APIs:
 
 ```text
-WS /api/stream/logs
-WS /api/stream/terminal
+POST /api/containers/{id}/logs
+POST /api/services/{id}/logs
+DELETE /api/streams/{streamId}
 WS /api/stream/events
+WS /api/stream/terminal
 ```
 
-If using ConnectRPC, keep WebSockets separate for terminal/log streaming.
+Browser log viewers create and stop streams with REST. Log chunks are delivered as `logs.chunk` / `logs.end` events on `/api/stream/events`.
+Terminal sessions use WebSockets.
 
 ## CLI Companion
 
