@@ -2,14 +2,14 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Activity,
-  Box,
   Boxes,
+  CalendarClock,
+  Container,
+  History,
   LayoutDashboard,
-  Layers,
+  Network,
   Server,
   Settings,
-  Wrench,
 } from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
 
@@ -19,11 +19,11 @@ const { collapsed } = useSidebar()
 const navItems = [
   { name: 'Dashboard', to: '/', routeName: 'dashboard', icon: LayoutDashboard },
   { name: 'Workloads', to: '/workloads', routeName: 'workloads', icon: Boxes },
-  { name: 'Containers', to: '/containers', routeName: 'containers', icon: Box },
-  { name: 'Resources', to: '/resources/networks', routeName: 'resources', icon: Layers },
+  { name: 'Containers', to: '/containers', routeName: 'containers', icon: Container },
+  { name: 'Resources', to: '/resources/networks', routeName: 'resources', icon: Network },
   { name: 'Nodes', to: '/nodes', routeName: 'nodes', icon: Server },
-  { name: 'Maintenance', to: '/maintenance', routeName: 'maintenance', icon: Wrench },
-  { name: 'Activity', to: '/activity', routeName: 'activity', icon: Activity },
+  { name: 'Maintenance', to: '/maintenance', routeName: 'maintenance', icon: CalendarClock },
+  { name: 'Activity', to: '/activity', routeName: 'activity', icon: History },
   { name: 'Settings', to: '/settings', routeName: 'settings', icon: Settings },
 ]
 
@@ -70,7 +70,7 @@ const sidebarClass = computed(() => ({
             <component
               :is="item.icon"
               class="sidebar__icon"
-              :size="18"
+              :size="17"
               :stroke-width="1.75"
             />
             <span class="sidebar__label">{{ item.name }}</span>
@@ -79,11 +79,13 @@ const sidebarClass = computed(() => ({
       </ul>
     </nav>
 
+    <div class="spacer" />
+
     <div
       class="sidebar__hint"
       aria-hidden="true"
     >
-      <span class="sidebar__hint-text">Press <kbd>?</kbd> for shortcuts</span>
+      <span class="sidebar__hint-text">Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate</span>
     </div>
   </aside>
 </template>
@@ -134,7 +136,6 @@ const sidebarClass = computed(() => ({
 }
 
 .sidebar__nav {
-  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -196,10 +197,13 @@ const sidebarClass = computed(() => ({
   pointer-events: none;
 }
 
+.spacer {
+  flex: 1;
+}
+
 .sidebar__hint {
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--border-subtle);
-  margin-top: auto;
 }
 
 .sidebar__hint-text {
