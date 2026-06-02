@@ -1,220 +1,547 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff } from '@lucide/vue'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listNetworks } from '@/api/networks'
 import { listVolumes } from '@/api/volumes'
 import { listConfigs } from '@/api/configs'
 import { listSecrets } from '@/api/secrets'
+import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import SkeletonCard from '@/components/SkeletonCard.vue'
 
-type ResourceTab = 'networks' | 'volumes' | 'configs' | 'secrets'
-const VALID_TABS: ResourceTab[] = ['networks', 'volumes', 'configs', 'secrets']
+type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
-const route = useRoute()
-const router = useRouter()
+const RES_TABS: { id: ResTab; label: string; icon: typeof Network }[] = [
+  { id: 'networks', label: 'Networks', icon: Network },
+  { id: 'volumes', label: 'Volumes', icon: HardDrive },
+  { id: 'configs', label: 'Configs', icon: FileCog },
+  { id: 'secrets', label: 'Secrets', icon: KeyRound },
+  { id: 'images', label: 'Images', icon: Layers },
+]
 
-const activeTab = computed<ResourceTab>(() => {
-  const t = route.params['type'] as string
-  return VALID_TABS.includes(t as ResourceTab) ? (t as ResourceTab) : 'networks'
-})
+const activeTab = ref<ResTab>('networks')
+const searchQuery = ref('')
 
-watch(activeTab, (tab) => {
-  if (route.params['type'] !== tab) {
-    void router.replace(`/resources/${tab}`)
-  }
-}, { immediate: true })
-
-const { data: networksData, isPending: networksPending } = useQuery({
+const { data: networksData } = useQuery({
   queryKey: queryKeys.networks(),
   queryFn: () => listNetworks(),
-  enabled: computed(() => activeTab.value === 'networks'),
 })
-
-const { data: volumesData, isPending: volumesPending } = useQuery({
+const { data: volumesData } = useQuery({
   queryKey: queryKeys.volumes(),
   queryFn: () => listVolumes(),
-  enabled: computed(() => activeTab.value === 'volumes'),
 })
-
-const { data: configsData, isPending: configsPending } = useQuery({
+const { data: configsData } = useQuery({
   queryKey: queryKeys.configs(),
   queryFn: () => listConfigs(),
-  enabled: computed(() => activeTab.value === 'configs'),
 })
-
-const { data: secretsData, isPending: secretsPending } = useQuery({
+const { data: secretsData } = useQuery({
   queryKey: queryKeys.secrets(),
   queryFn: () => listSecrets(),
-  enabled: computed(() => activeTab.value === 'secrets'),
 })
 
-const tabs = computed(() => [
-  { key: 'networks' as ResourceTab, label: 'Networks', count: networksData.value?.items.length ?? 0 },
-  { key: 'volumes' as ResourceTab, label: 'Volumes', count: volumesData.value?.items.length ?? 0 },
-  { key: 'configs' as ResourceTab, label: 'Configs', count: configsData.value?.items.length ?? 0 },
-  { key: 'secrets' as ResourceTab, label: 'Secrets', count: secretsData.value?.items.length ?? 0 },
-])
+const networks = computed(() => networksData.value?.items ?? [])
+const volumes = computed(() => volumesData.value?.items ?? [])
+const configs = computed(() => configsData.value?.items ?? [])
+const secrets = computed(() => secretsData.value?.items ?? [])
 
-const isPending = computed(() => {
-  if (activeTab.value === 'networks') return networksPending.value
-  if (activeTab.value === 'volumes') return volumesPending.value
-  if (activeTab.value === 'configs') return configsPending.value
-  return secretsPending.value
+const tabCounts = computed(() => ({
+  networks: networks.value.length,
+  volumes: volumes.value.length,
+  configs: configs.value.length,
+  secrets: secrets.value.length,
+  images: 0,
+}))
+
+const ql = computed(() => searchQuery.value.trim().toLowerCase())
+
+const filteredNetworks = computed(() =>
+  networks.value.filter(
+    (n) =>
+      !ql.value ||
+      n.name.toLowerCase().includes(ql.value) ||
+      n.driver.toLowerCase().includes(ql.value) ||
+      n.scope.toLowerCase().includes(ql.value),
+  ),
+)
+
+const filteredVolumes = computed(() =>
+  volumes.value.filter(
+    (v) =>
+      !ql.value ||
+      v.volumeName.toLowerCase().includes(ql.value) ||
+      v.driver.toLowerCase().includes(ql.value),
+  ),
+)
+
+const filteredConfigs = computed(() =>
+  configs.value.filter((c) => !ql.value || c.name.toLowerCase().includes(ql.value)),
+)
+
+const filteredSecrets = computed(() =>
+  secrets.value.filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
+)
+
+const currentRows = computed(() => {
+  switch (activeTab.value) {
+    case 'networks': return filteredNetworks.value.length
+    case 'volumes': return filteredVolumes.value.length
+    case 'configs': return filteredConfigs.value.length
+    case 'secrets': return filteredSecrets.value.length
+    default: return 0
+  }
 })
 
-function formatDate(dateStr: string | null | undefined): string {
+const totalRows = computed(() => tabCounts.value[activeTab.value])
+
+function changeTab(id: ResTab) {
+  activeTab.value = id
+  searchQuery.value = ''
+}
+
+function clearFilters() {
+  searchQuery.value = ''
+}
+
+function fmtDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
   return new Date(dateStr).toLocaleDateString()
+}
+
+function fmtLabels(labels: Record<string, string> | undefined): string[] {
+  if (!labels) return []
+  return Object.entries(labels).map(([k, v]) => `${k}=${v}`)
 }
 </script>
 
 <template>
-  <div class="resources">
-    <header class="resources__header">
-      <h1 class="resources__title">
-        Resources
-      </h1>
-    </header>
+  <TooltipProvider :delay-duration="300">
+    <div class="resources">
+      <div class="page-head">
+        <div>
+          <h1>Resources</h1>
+          <p class="sub">
+            Networks, volumes, configs, secrets, and images · observation and actions together
+          </p>
+        </div>
+      </div>
 
-    <div
-      class="tab-strip"
-      role="tablist"
-    >
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        class="tab"
-        :class="{ 'tab--active': activeTab === tab.key }"
-        role="tab"
-        :aria-selected="activeTab === tab.key"
-        @click="router.push(`/resources/${tab.key}`)"
+      <!-- Tab bar -->
+      <div
+        class="tabs scroll-x"
+        style="margin-bottom: 14px"
       >
-        {{ tab.label }}
-        <span class="tab__count">{{ tab.count }}</span>
-      </button>
+        <button
+          v-for="t in RES_TABS"
+          :key="t.id"
+          class="tab"
+          :class="{ active: activeTab === t.id }"
+          @click="changeTab(t.id)"
+        >
+          <component
+            :is="t.icon"
+            :size="15"
+            :stroke-width="1.75"
+          />
+          {{ t.label }}
+          <span
+            class="faint mono"
+            style="margin-left: 2px"
+          >{{ tabCounts[t.id] }}</span>
+        </button>
+      </div>
+
+      <!-- Filter bar -->
+      <div
+        class="filterbar"
+        role="group"
+        :aria-label="`Filter ${activeTab}`"
+      >
+        <SearchInput
+          v-model="searchQuery"
+          :placeholder="`Filter ${activeTab} by name…`"
+          :max-width="280"
+        />
+        <span class="fb-count">{{ currentRows }} of {{ totalRows }}</span>
+      </div>
+
+      <!-- Networks -->
+      <template v-if="activeTab === 'networks'">
+        <EmptyState
+          v-if="!filteredNetworks.length"
+          heading="No networks match this filter."
+          cta-label="Clear filters"
+          @cta="clearFilters"
+        />
+        <div
+          v-else
+          class="card"
+          style="overflow: hidden"
+        >
+          <div class="tbl-wrap">
+            <table class="tbl flip">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Driver</th>
+                  <th>Scope</th>
+                  <th>Internal</th>
+                  <th class="col-actions">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="n in filteredNetworks"
+                  :key="n.networkId"
+                >
+                  <th
+                    scope="row"
+                    class="rowhead"
+                  >
+                    {{ n.name }}
+                  </th>
+                  <td
+                    data-label="Driver"
+                    class="subtle"
+                  >
+                    {{ n.driver }}
+                  </td>
+                  <td
+                    data-label="Scope"
+                    class="subtle"
+                  >
+                    {{ n.scope }}
+                  </td>
+                  <td data-label="Internal">
+                    <span class="subtle">{{ n.internal ? 'Yes' : 'No' }}</span>
+                  </td>
+                  <td class="col-actions">
+                    <div
+                      class="qa"
+                      role="toolbar"
+                      aria-label="Resource actions"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            aria-label="Inspect"
+                          >
+                            <FileJson :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Inspect</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            disabled
+                            aria-label="Remove"
+                          >
+                            <Trash2 :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>In use — removal blocked</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- Volumes -->
+      <template v-else-if="activeTab === 'volumes'">
+        <EmptyState
+          v-if="!filteredVolumes.length"
+          heading="No volumes match this filter."
+          cta-label="Clear filters"
+          @cta="clearFilters"
+        />
+        <div
+          v-else
+          class="card"
+          style="overflow: hidden"
+        >
+          <div class="tbl-wrap">
+            <table class="tbl flip">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Driver</th>
+                  <th>Scope</th>
+                  <th>Mountpoint</th>
+                  <th class="col-actions">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="v in filteredVolumes"
+                  :key="v.volumeName"
+                >
+                  <th
+                    scope="row"
+                    class="rowhead"
+                  >
+                    {{ v.volumeName }}
+                  </th>
+                  <td
+                    data-label="Driver"
+                    class="subtle"
+                  >
+                    {{ v.driver }}
+                  </td>
+                  <td
+                    data-label="Scope"
+                    class="subtle"
+                  >
+                    {{ v.scope }}
+                  </td>
+                  <td
+                    data-label="Mountpoint"
+                    class="subtle mono"
+                    style="font-size: 11.5px"
+                  >
+                    {{ v.mountPoint ?? '—' }}
+                  </td>
+                  <td class="col-actions">
+                    <div
+                      class="qa"
+                      role="toolbar"
+                      aria-label="Resource actions"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            aria-label="Inspect"
+                          >
+                            <FileJson :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Inspect</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            disabled
+                            aria-label="Remove"
+                          >
+                            <Trash2 :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>In use — removal blocked</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- Configs -->
+      <template v-else-if="activeTab === 'configs'">
+        <EmptyState
+          v-if="!filteredConfigs.length"
+          heading="No configs match this filter."
+          cta-label="Clear filters"
+          @cta="clearFilters"
+        />
+        <div
+          v-else
+          class="card"
+          style="overflow: hidden"
+        >
+          <div class="tbl-wrap">
+            <table class="tbl flip">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Created</th>
+                  <th>Labels</th>
+                  <th class="col-actions">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="c in filteredConfigs"
+                  :key="c.configId"
+                >
+                  <th
+                    scope="row"
+                    class="rowhead"
+                  >
+                    {{ c.name }}
+                  </th>
+                  <td
+                    data-label="Created"
+                    class="subtle"
+                  >
+                    {{ fmtDate(c.createdAt) }}
+                  </td>
+                  <td data-label="Labels">
+                    <template v-if="fmtLabels(c.labels).length">
+                      <span
+                        v-for="l in fmtLabels(c.labels)"
+                        :key="l"
+                        class="label-chip mono"
+                      >{{ l }}</span>
+                    </template>
+                    <span
+                      v-else
+                      class="subtle"
+                    >—</span>
+                  </td>
+                  <td class="col-actions">
+                    <div
+                      class="qa"
+                      role="toolbar"
+                      aria-label="Resource actions"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            aria-label="Inspect"
+                          >
+                            <FileJson :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Inspect</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            disabled
+                            aria-label="Remove"
+                          >
+                            <Trash2 :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>In use — removal blocked</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- Secrets -->
+      <template v-else-if="activeTab === 'secrets'">
+        <EmptyState
+          v-if="!filteredSecrets.length"
+          heading="No secrets match this filter."
+          cta-label="Clear filters"
+          @cta="clearFilters"
+        />
+        <div
+          v-else
+          class="card"
+          style="overflow: hidden"
+        >
+          <div class="res-note">
+            <EyeOff
+              :size="14"
+              :stroke-width="1.75"
+            />
+            Metadata only — secret values are never shown.
+          </div>
+          <div class="tbl-wrap">
+            <table class="tbl flip">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Created</th>
+                  <th>Labels</th>
+                  <th class="col-actions">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="s in filteredSecrets"
+                  :key="s.secretId"
+                >
+                  <th
+                    scope="row"
+                    class="rowhead"
+                  >
+                    {{ s.name }}
+                  </th>
+                  <td
+                    data-label="Created"
+                    class="subtle"
+                  >
+                    {{ fmtDate(s.createdAt) }}
+                  </td>
+                  <td data-label="Labels">
+                    <span class="subtle">—</span>
+                  </td>
+                  <td class="col-actions">
+                    <div
+                      class="qa"
+                      role="toolbar"
+                      aria-label="Resource actions"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            aria-label="Inspect"
+                          >
+                            <FileJson :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Inspect</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <button
+                            class="iconact"
+                            disabled
+                            aria-label="Remove"
+                          >
+                            <Trash2 :size="15" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>In use — removal blocked</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- Images (placeholder) -->
+      <template v-else>
+        <EmptyState
+          heading="Image inventory coming in v0.3."
+          body="Image scanning, digest comparison, and policy badges will appear here."
+        />
+      </template>
     </div>
-
-    <template v-if="isPending">
-      <SkeletonCard :rows="5" />
-    </template>
-
-    <!-- Networks -->
-    <template v-else-if="activeTab === 'networks'">
-      <template v-if="networksData?.items.length">
-        <div class="tbl">
-          <div class="tbl__header">
-            <span>Name</span>
-            <span>Driver</span>
-            <span>Scope</span>
-            <span>Attachable</span>
-            <span>Internal</span>
-          </div>
-          <div
-            v-for="n in networksData.items"
-            :key="n.networkId"
-            class="tbl__row"
-          >
-            <span class="tbl__cell tbl__cell--mono">{{ n.name }}</span>
-            <span class="tbl__cell">{{ n.driver }}</span>
-            <span class="tbl__cell">{{ n.scope }}</span>
-            <span class="tbl__cell">{{ n.labels?.['com.docker.network.bridge.enable_icc'] ?? '—' }}</span>
-            <span class="tbl__cell">{{ n.internal ? 'Yes' : 'No' }}</span>
-          </div>
-        </div>
-      </template>
-      <EmptyState
-        v-else
-        heading="No networks"
-        body="No Docker networks found."
-      />
-    </template>
-
-    <!-- Volumes -->
-    <template v-else-if="activeTab === 'volumes'">
-      <template v-if="volumesData?.items.length">
-        <div class="tbl">
-          <div class="tbl__header">
-            <span>Name</span>
-            <span>Driver</span>
-            <span>Scope</span>
-            <span>Mount point</span>
-          </div>
-          <div
-            v-for="v in volumesData.items"
-            :key="v.volumeName"
-            class="tbl__row"
-          >
-            <span class="tbl__cell tbl__cell--mono">{{ v.volumeName }}</span>
-            <span class="tbl__cell">{{ v.driver }}</span>
-            <span class="tbl__cell">{{ v.scope }}</span>
-            <span class="tbl__cell tbl__cell--mono tbl__cell--truncate">{{ v.mountPoint ?? '—' }}</span>
-          </div>
-        </div>
-      </template>
-      <EmptyState
-        v-else
-        heading="No volumes"
-        body="No Docker volumes found on enrolled agents."
-      />
-    </template>
-
-    <!-- Configs -->
-    <template v-else-if="activeTab === 'configs'">
-      <template v-if="configsData?.items.length">
-        <div class="tbl">
-          <div class="tbl__header">
-            <span>Name</span>
-            <span>Created</span>
-            <span>Updated</span>
-          </div>
-          <div
-            v-for="c in configsData.items"
-            :key="c.configId"
-            class="tbl__row"
-          >
-            <span class="tbl__cell tbl__cell--mono">{{ c.name }}</span>
-            <span class="tbl__cell">{{ formatDate(c.createdAt) }}</span>
-            <span class="tbl__cell">{{ formatDate(c.updatedAt) }}</span>
-          </div>
-        </div>
-      </template>
-      <EmptyState
-        v-else
-        heading="No configs"
-        body="No Swarm configs found."
-      />
-    </template>
-
-    <!-- Secrets -->
-    <template v-else-if="activeTab === 'secrets'">
-      <template v-if="secretsData?.items.length">
-        <div class="tbl">
-          <div class="tbl__header">
-            <span>Name</span>
-            <span>Created</span>
-            <span>Updated</span>
-          </div>
-          <div
-            v-for="s in secretsData.items"
-            :key="s.secretId"
-            class="tbl__row"
-          >
-            <span class="tbl__cell tbl__cell--mono">{{ s.name }}</span>
-            <span class="tbl__cell">{{ formatDate(s.createdAt) }}</span>
-            <span class="tbl__cell">{{ formatDate(s.updatedAt) }}</span>
-          </div>
-        </div>
-      </template>
-      <EmptyState
-        v-else
-        heading="No secrets"
-        body="No Swarm secrets found."
-      />
-    </template>
-  </div>
+  </TooltipProvider>
 </template>
 
 <style scoped>
@@ -224,117 +551,192 @@ function formatDate(dateStr: string | null | undefined): string {
   gap: var(--space-5);
 }
 
-.resources__header {
-  display: flex;
-  align-items: center;
-}
-
-.resources__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
 }
 
-.tab-strip {
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
+.tabs {
   display: flex;
   gap: 2px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.tab {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 8px 16px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--fg-muted);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  margin-bottom: -1px;
-  transition: color var(--dur-fast) var(--ease-out);
+.scroll-x {
+  overflow-x: auto;
 }
 
-.tab:hover { color: var(--fg); }
+.tab {
+  height: 36px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-subtle);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
 
-.tab--active {
-  color: var(--primary);
+.tab:hover {
+  color: var(--fg);
+}
+
+.tab.active {
+  color: var(--fg);
   border-bottom-color: var(--primary);
 }
 
-.tab__count {
-  font-size: var(--text-xs);
-  background: var(--surface-3);
-  border-radius: var(--radius-full);
-  padding: 0 6px;
+.faint {
+  color: var(--fg-faint);
 }
 
-.tab--active .tab__count {
-  background: var(--primary-bg);
-  color: var(--primary);
+.mono {
+  font-family: var(--font-mono);
 }
 
-.tbl {
+.subtle {
+  color: var(--fg-subtle);
+}
+
+.filterbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: calc(-1 * var(--space-5) + var(--space-3));
+}
+
+.fb-count {
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin-left: auto;
+}
+
+.card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
-.tbl__header,
-.tbl__row {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
-  align-items: center;
+.tbl-wrap {
+  overflow-x: auto;
 }
 
-.tbl__header {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--fg-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tbl th,
+.tbl td {
+  padding: 10px 15px;
+  text-align: left;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.tbl th {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  font-weight: 600;
+  background: var(--surface-1);
+}
+
+.tbl tbody tr:last-child td,
+.tbl tbody tr:last-child th {
+  border-bottom: none;
+}
+
+.tbl tbody tr:hover {
   background: var(--surface-2);
 }
 
-.tbl__row {
-  font-size: var(--text-sm);
+.rowhead {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tbl .col-actions {
+  position: sticky;
+  right: 0;
+  background: var(--surface-1);
+  width: 100px;
+  text-align: left;
+}
+
+.tbl tbody tr:hover .col-actions {
+  background: var(--surface-2);
+}
+
+.qa {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.iconact {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+
+.iconact:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+  border-color: var(--border-subtle);
+}
+
+.iconact:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+.res-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  font-size: 12px;
+  color: var(--fg-subtle);
+  background: var(--surface-1);
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.tbl__row:last-child { border-bottom: none; }
-.tbl__row:hover { background: var(--surface-2); }
-
-.tbl__cell--mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-.tbl__cell--truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 3-column tables for configs/secrets */
-.tbl:has(.tbl__header > span:nth-child(3):last-child) .tbl__header,
-.tbl:has(.tbl__header > span:nth-child(3):last-child) .tbl__row {
-  grid-template-columns: 2fr 1fr 1fr;
-}
-
-/* 4-column for volumes */
-.tbl:has(.tbl__header > span:nth-child(4):last-child) .tbl__header,
-.tbl:has(.tbl__header > span:nth-child(4):last-child) .tbl__row {
-  grid-template-columns: 2fr 1fr 1fr 2fr;
-}
-
-@media (max-width: 768px) {
-  .tbl__header,
-  .tbl__row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .tbl__header > span:nth-child(n+3),
-  .tbl__row > span:nth-child(n+3) {
-    display: none;
-  }
+.label-chip {
+  display: inline-flex;
+  font-size: 11px;
+  color: var(--fg-muted);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+  margin-right: 4px;
 }
 </style>
