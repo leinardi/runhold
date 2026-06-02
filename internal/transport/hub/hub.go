@@ -434,18 +434,34 @@ func (hub *Hub) handleInventorySnapshot(
 		}
 	}
 
+	containerIDs := make([]string, 0, len(payload.Containers))
 	for idx := range payload.Containers {
 		err = hub.upsertContainer(ctx, sess.agentID, &payload.Containers[idx])
 		if err != nil {
 			return err
 		}
+
+		containerIDs = append(containerIDs, payload.Containers[idx].ContainerID)
 	}
 
+	err = hub.queries.PruneContainersNotIn(ctx, sess.agentID, containerIDs)
+	if err != nil {
+		return fmt.Errorf("prune containers: %w", err)
+	}
+
+	serviceIDs := make([]string, 0, len(payload.Services))
 	for idx := range payload.Services {
 		err = hub.upsertService(ctx, sess.agentID, &payload.Services[idx])
 		if err != nil {
 			return err
 		}
+
+		serviceIDs = append(serviceIDs, payload.Services[idx].ServiceID)
+	}
+
+	err = hub.queries.PruneServicesNotIn(ctx, sess.agentID, serviceIDs)
+	if err != nil {
+		return fmt.Errorf("prune services: %w", err)
 	}
 
 	return nil

@@ -134,6 +134,13 @@ func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) err
 	return nil
 }
 
+// PruneServicesNotIn removes service rows for the given agent whose service_id
+// is not in the provided set. If keep is empty, all services for the agent are
+// removed.
+func (qrs *Queries) PruneServicesNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "services", "service_id", agentID, keep)
+}
+
 func serviceFromRow(row *sqlcgen.Service) Service {
 	return Service{
 		ID:              row.ID,

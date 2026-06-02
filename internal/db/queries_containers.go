@@ -210,6 +210,13 @@ func (qrs *Queries) DeleteContainerByID(ctx context.Context, containerID string)
 	return nil
 }
 
+// PruneContainersNotIn removes container rows for the given agent whose
+// container_id is not in the provided set. If keep is empty, all containers
+// for the agent are removed.
+func (qrs *Queries) PruneContainersNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "containers", "container_id", agentID, keep)
+}
+
 func containerFromRow(row *sqlcgen.Container) Container {
 	return Container{
 		ID:             row.ID,
