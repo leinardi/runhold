@@ -6,9 +6,13 @@ import { listNodes } from '@/api/nodes'
 import NodeCard from '@/components/NodeCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import SearchInput from '@/components/SearchInput.vue'
+import FilterChip from '@/components/FilterChip.vue'
 
-type Filter = 'all' | 'online' | 'offline'
-const activeFilter = ref<Filter>('all')
+type AgentFilter = 'all' | 'online' | 'offline'
+
+const searchQuery = ref('')
+const agentFilter = ref<AgentFilter>('all')
 
 const { data, isPending, isError } = useQuery({
   queryKey: queryKeys.nodes(),
@@ -18,54 +22,92 @@ const { data, isPending, isError } = useQuery({
 const nodes = computed(() => data.value ?? [])
 
 const filtered = computed(() => {
-  if (activeFilter.value === 'online') return nodes.value.filter((n) => n.status === 'ready')
-  if (activeFilter.value === 'offline') return nodes.value.filter((n) => n.status !== 'ready')
-  return nodes.value
+  let list = nodes.value
+
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.trim().toLowerCase()
+    list = list.filter(
+      (n) =>
+        n.hostname.toLowerCase().includes(q) ||
+        (n.addr ?? '').toLowerCase().includes(q) ||
+        n.role.toLowerCase().includes(q),
+    )
+  }
+
+  if (agentFilter.value === 'online') {
+    list = list.filter((n) => n.agentStatus === 'online')
+  } else if (agentFilter.value === 'offline') {
+    list = list.filter((n) => n.agentStatus !== 'online')
+  }
+
+  return list
 })
 
 const tallies = computed(() => ({
   all: nodes.value.length,
-  online: nodes.value.filter((n) => n.status === 'ready').length,
-  offline: nodes.value.filter((n) => n.status !== 'ready').length,
+  online: nodes.value.filter((n) => n.agentStatus === 'online').length,
+  offline: nodes.value.filter((n) => n.agentStatus !== 'online').length,
 }))
+
+function clearFilters() {
+  searchQuery.value = ''
+  agentFilter.value = 'all'
+}
 </script>
 
 <template>
   <div class="nodes">
-    <header class="nodes__header">
-      <h1 class="nodes__title">
-        Nodes
-      </h1>
-    </header>
+    <div class="page-head">
+      <div>
+        <h1>Nodes</h1>
+        <p class="sub">
+          Swarm node health &amp; agent connectivity · multi-node is first-class
+        </p>
+      </div>
+    </div>
 
-    <div class="filter-chips">
-      <button
-        class="chip"
-        :class="{ 'chip--active': activeFilter === 'all' }"
-        @click="activeFilter = 'all'"
-      >
-        All <span class="chip__tally">{{ tallies.all }}</span>
-      </button>
-      <button
-        class="chip"
-        :class="{ 'chip--active': activeFilter === 'online' }"
-        @click="activeFilter = 'online'"
-      >
-        Online <span class="chip__tally">{{ tallies.online }}</span>
-      </button>
-      <button
-        class="chip"
-        :class="{ 'chip--active': activeFilter === 'offline' }"
-        @click="activeFilter = 'offline'"
-      >
-        Offline <span class="chip__tally">{{ tallies.offline }}</span>
-      </button>
+    <div
+      class="filterbar"
+      role="group"
+      aria-label="Filter nodes"
+    >
+      <SearchInput
+        v-model="searchQuery"
+        placeholder="Filter by node, address, role…"
+        :max-width="280"
+      />
+
+      <div class="filter-chips">
+        <FilterChip
+          :active="agentFilter === 'all'"
+          :count="tallies.all"
+          @click="agentFilter = 'all'"
+        >
+          All
+        </FilterChip>
+        <FilterChip
+          :active="agentFilter === 'online'"
+          :count="tallies.online"
+          @click="agentFilter = 'online'"
+        >
+          Online
+        </FilterChip>
+        <FilterChip
+          :active="agentFilter === 'offline'"
+          :count="tallies.offline"
+          @click="agentFilter = 'offline'"
+        >
+          Offline / degraded
+        </FilterChip>
+      </div>
+
+      <span class="fb-count">{{ filtered.length }} of {{ nodes.length }}</span>
     </div>
 
     <template v-if="isPending">
-      <div class="nodes__grid">
+      <div class="cardgrid">
         <SkeletonCard
-          v-for="i in 4"
+          v-for="i in 3"
           :key="i"
         />
       </div>
@@ -79,7 +121,11 @@ const tallies = computed(() => ({
     </div>
 
     <template v-else-if="filtered.length">
-      <div class="nodes__grid">
+      <div
+        class="cardgrid"
+        role="list"
+        aria-label="Nodes"
+      >
         <NodeCard
           v-for="node in filtered"
           :key="node.nodeId"
@@ -90,8 +136,9 @@ const tallies = computed(() => ({
 
     <EmptyState
       v-else
-      heading="No nodes found"
-      body="No Swarm nodes are currently enrolled."
+      heading="No nodes match this filter."
+      cta-label="Clear filters"
+      @cta="clearFilters"
     />
   </div>
 </template>
@@ -103,17 +150,24 @@ const tallies = computed(() => ({
   gap: var(--space-5);
 }
 
-.nodes__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.nodes__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
+}
+
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
+.filterbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .filter-chips {
@@ -121,30 +175,20 @@ const tallies = computed(() => ({
   gap: var(--space-2);
 }
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+.fb-count {
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin-left: auto;
 }
 
-.chip:hover { background: var(--surface-2); color: var(--fg); }
-.chip--active { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary); }
-.chip__tally { font-size: var(--text-xs); background: var(--surface-2); border-radius: var(--radius-full); padding: 0 6px; }
-
-.nodes__grid {
+.cardgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 14px;
 }
 
-.nodes__error { color: var(--danger); font-size: var(--text-sm); }
+.nodes__error {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
 </style>
