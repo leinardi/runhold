@@ -242,6 +242,7 @@ function Maintenance({ data, onRun }) {
 
 /* Activity action_type → glyph. */
 const ACT_ICON = {
+  "inspect.container": "file-json", "inspect.node": "file-json", container_inspect: "file-json", node_inspect: "file-json",
   image_digest_refresh: "refresh-cw", service_restart: "rotate-cw", node_prune: "trash-2",
   container_remove: "trash-2", terminal_session: "terminal-square", image_scan: "scan-search"
 };
@@ -250,6 +251,15 @@ const ACT_ICON = {
 function ActivityRows({ rows, compact, onNav }) {
   return (
       <div className="act-list">
+        <div className={"act-head" + (compact ? " compact" : "")} aria-hidden="true">
+          <span>When</span>
+          <span />
+          <span>Actor</span>
+          <span>Action</span>
+          <span>Target</span>
+          <span>Detail</span>
+          {!compact && <span />}
+        </div>
         {rows.map((a, i) => (
             <div key={i} className="act-row">
               <span className="act-t mono">{a.t}</span>

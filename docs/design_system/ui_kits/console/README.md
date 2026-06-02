@@ -42,7 +42,7 @@ targets only).
   preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
   unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, kill session).
-- **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
+- **Activity** — the audit/event log: local date/time, snake_case action types, actor, target, and a result
   detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
 - **Settings → Appearance** owns the **theme** selector (**System / Light / Dark**) and reduce-motion —
   the theme toggle is intentionally NOT in the top bar.

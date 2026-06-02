@@ -395,11 +395,11 @@ window.DL = (function() {
     { t: "2026-05-25 04:30", job: "Weekly prune", outcome: "ok", detail: "Reclaimed 1.84 GB across 3 nodes", duration: "1:07" }
   ];
 
-  /* Activity (audit/event log). Canonical format: HH:MM · actor · action_type
+  /* Activity (audit/event log). Canonical format: date/time · actor · action_type
      (snake_case) · target · result detail. Each row links to its entry. */
   const activity = [
     {
-      t: "14:01",
+      t: "2026-06-02 14:01:00",
       actor: "roberto",
       action: "image_digest_refresh",
       target: "traefik",
@@ -409,7 +409,7 @@ window.DL = (function() {
       detail: "updated sha256:8be4… → sha256:e210…"
     },
     {
-      t: "13:46",
+      t: "2026-06-02 13:46:00",
       actor: "roberto",
       action: "service_restart",
       target: "traefik",
@@ -419,7 +419,7 @@ window.DL = (function() {
       detail: "rolling · 2 tasks"
     },
     {
-      t: "11:20",
+      t: "2026-06-02 11:20:00",
       actor: "scheduler",
       action: "node_prune",
       target: "pollux",
@@ -429,7 +429,7 @@ window.DL = (function() {
       detail: "reclaimed 1.84 GB"
     },
     {
-      t: "10:58",
+      t: "2026-06-02 10:58:00",
       actor: "ada",
       action: "container_remove",
       target: "redis-cache.1",
@@ -439,7 +439,7 @@ window.DL = (function() {
       detail: "removed stopped container"
     },
     {
-      t: "08:31",
+      t: "2026-06-02 08:31:00",
       actor: "scheduler",
       action: "image_scan",
       target: "helios",
@@ -449,7 +449,7 @@ window.DL = (function() {
       detail: "partial · agent offline · 1 skipped"
     },
     {
-      t: "03:30",
+      t: "2026-06-02 03:30:00",
       actor: "roberto",
       action: "terminal_session",
       target: "jellyfin",
@@ -459,7 +459,7 @@ window.DL = (function() {
       detail: "opened shell on pollux"
     },
     {
-      t: "03:01",
+      t: "2026-06-02 03:01:00",
       actor: "scheduler",
       action: "image_digest_refresh",
       target: "qbittorrent",
@@ -469,7 +469,7 @@ window.DL = (function() {
       detail: "skipped: pinned tag"
     },
     {
-      t: "03:00",
+      t: "2026-06-02 03:00:00",
       actor: "scheduler",
       action: "image_digest_refresh",
       target: "postgres",

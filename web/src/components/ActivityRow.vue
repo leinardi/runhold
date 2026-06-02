@@ -3,6 +3,7 @@ import { computed, defineComponent } from 'vue'
 import {
   ArrowUpRight,
   Dot,
+  FileJson,
   RefreshCw,
   RotateCw,
   ScanSearch,
@@ -10,7 +11,7 @@ import {
   Trash2,
 } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
-import { formatTimeShort } from '@/composables/useTimeFormat'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   event: AuditEvent
@@ -20,6 +21,10 @@ const props = defineProps<{
 const ACT_ICON: Record<string, ReturnType<typeof defineComponent>> = {
   'image.digest.refresh': RefreshCw,
   'image_digest_refresh': RefreshCw,
+  'inspect.container': FileJson,
+  'inspect.node': FileJson,
+  'container_inspect': FileJson,
+  'node_inspect': FileJson,
   'service.restart': RotateCw,
   'service_restart': RotateCw,
   'container.restart': RotateCw,
@@ -51,7 +56,7 @@ const detail = computed(() => {
 
 <template>
   <div class="act-row">
-    <span class="act-t">{{ formatTimeShort(event.startedAt) }}</span>
+    <span class="act-t">{{ formatDateTime(event.startedAt) }}</span>
     <span
       class="act-ic"
       :class="iconClass"
@@ -86,7 +91,7 @@ const detail = computed(() => {
 <style scoped>
 .act-row {
   display: grid;
-  grid-template-columns: 52px 26px 84px 168px 110px 1fr auto;
+  grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
   align-items: center;
   gap: 10px;
   padding: 10px 15px;
@@ -102,6 +107,9 @@ const detail = computed(() => {
   color: var(--fg-faint);
   font-size: 12px;
   font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .act-ic {
