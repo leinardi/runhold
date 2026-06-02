@@ -189,6 +189,9 @@ Features:
 - New patch/minor/major visual status.
 - Notification for new major releases.
 - Configurable release detection policy.
+- Controller diagnostics popover from the topbar health indicator: controller readiness,
+  event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics. See
+  [UI — Navigation](ui/navigation.md#top-bar).
 
 Note: basic "release status" badges in the UI (v0.2 onwards) are acceptable as stubs. Full release
 detection (tag listing, semver parsing, configurable policy) lands in v0.7.

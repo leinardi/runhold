@@ -81,6 +81,8 @@ the degradation rules.
 The topbar holds exactly three elements:
 
 - **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable).
+  In v0.1 this is a passive status indicator, not a command trigger. A future version may make it open a compact controller diagnostics popover with
+  controller readiness, event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics.
 - **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
   [Command palette and search](command-search.md).
 - **User chip** — current user name, role, and session controls.

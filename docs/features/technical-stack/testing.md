@@ -47,17 +47,17 @@ make go-test-integration-vm           # 1 manager + 2 workers, real VMs
 
 ### Environment variables
 
-| Variable                         | Default              | Description                        |
-|----------------------------------|----------------------|------------------------------------|
-| `DRIFTLOCK_TEST_PROVIDER`        | `dind`               | `dind` or `multipass`              |
-| `DRIFTLOCK_TEST_MANAGERS`        | `1`                  | Number of Swarm managers           |
-| `DRIFTLOCK_TEST_WORKERS`         | `2`                  | Number of Swarm workers            |
-| `DRIFTLOCK_TEST_KEEP_ON_FAILURE` | `false`              | Keep cluster alive on test failure |
-| `DRIFTLOCK_TEST_BINARY`          | `dist/controller`    | Absolute path to controller binary |
-| `DRIFTLOCK_TEST_DIND_IMAGE`      | `docker:27.5-dind`   | Override DinD node image           |
-| `DRIFTLOCK_TEST_VM_CPUS`         | `2`                  | CPUs per Multipass VM              |
-| `DRIFTLOCK_TEST_VM_MEMORY`       | `2G`                 | Memory per Multipass VM            |
-| `DRIFTLOCK_TEST_VM_DISK`         | `10G`                | Disk per Multipass VM              |
+| Variable                         | Default            | Description                        |
+|----------------------------------|--------------------|------------------------------------|
+| `DRIFTLOCK_TEST_PROVIDER`        | `dind`             | `dind` or `multipass`              |
+| `DRIFTLOCK_TEST_MANAGERS`        | `1`                | Number of Swarm managers           |
+| `DRIFTLOCK_TEST_WORKERS`         | `2`                | Number of Swarm workers            |
+| `DRIFTLOCK_TEST_KEEP_ON_FAILURE` | `false`            | Keep cluster alive on test failure |
+| `DRIFTLOCK_TEST_BINARY`          | `dist/controller`  | Absolute path to controller binary |
+| `DRIFTLOCK_TEST_DIND_IMAGE`      | `docker:27.5-dind` | Override DinD node image           |
+| `DRIFTLOCK_TEST_VM_CPUS`         | `2`                | CPUs per Multipass VM              |
+| `DRIFTLOCK_TEST_VM_MEMORY`       | `2G`               | Memory per Multipass VM            |
+| `DRIFTLOCK_TEST_VM_DISK`         | `10G`              | Disk per Multipass VM              |
 
 ### MVP fixture coverage
 
