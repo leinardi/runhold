@@ -2,7 +2,19 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowLeft, RotateCcw, Trash2, Search } from '@lucide/vue'
+import {
+  ChevronLeft,
+  ScrollText,
+  SquareTerminal,
+  RotateCcw,
+  RefreshCw,
+  FileJson,
+  Trash2,
+  Copy,
+  Layers,
+  Activity,
+  WifiOff,
+} from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { getService, inspectService } from '@/api/services'
 import { listTasks } from '@/api/tasks'
@@ -10,11 +22,20 @@ import { listAuditEvents } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import StatusBadge from '@/components/StatusBadge.vue'
-import ActivityRow from '@/components/ActivityRow.vue'
+import UpdateBadge from '@/components/UpdateBadge.vue'
+import TypeChip from '@/components/TypeChip.vue'
+import NodeChip from '@/components/NodeChip.vue'
+import StaleMarker from '@/components/StaleMarker.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
-import SkeletonCard from '@/components/SkeletonCard.vue'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
+import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
+import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +43,7 @@ const queryClient = useQueryClient()
 const toast = useToast()
 const serviceId = computed(() => route.params['workloadId'] as string)
 
-const showRestartConfirm = ref(false)
+const activeTab = ref<'instances' | 'history'>('instances')
 const showRemoveConfirm = ref(false)
 const showInspect = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
@@ -34,41 +55,78 @@ const { data: service, isPending: servicePending } = useQuery({
   queryFn: () => getService(serviceId.value),
 })
 
-const { data: tasksData, isPending: tasksPending } = useQuery({
+const { data: tasksData } = useQuery({
   queryKey: computed(() => queryKeys.tasks({ serviceId: serviceId.value })),
   queryFn: () => listTasks({ serviceId: serviceId.value, limit: 50 }),
 })
 
-const { data: auditData, isPending: auditPending } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ targetId: serviceId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ targetId: serviceId.value, limit: 10 }),
+const { data: auditData } = useQuery({
+  queryKey: computed(() => queryKeys.audit({ targetId: serviceId.value, limit: 20 })),
+  queryFn: () => listAuditEvents({ targetId: serviceId.value, limit: 20 }),
 })
 
 const isProtected = computed(() => service.value?.labels?.['driftlock.protect'] === 'true')
 
 const serviceStatus = computed(() => {
   if (!service.value) return 'pending' as const
-  const running = service.value.replicasRunning ?? 0
-  const desired = service.value.replicasDesired ?? 0
-  if (running === 0 && desired > 0) return 'failed' as const
-  if (running < desired) return 'restarting' as const
-  return 'running' as const
+  const r = service.value.replicasRunning ?? 0
+  const d = service.value.replicasDesired ?? 0
+  if (d === 0) return 'paused' as const
+  if (r === d) return 'running' as const
+  if (r === 0) return 'failed' as const
+  return 'pending' as const
 })
 
+const replicaText = computed(() => {
+  const r = service.value?.replicasRunning ?? 0
+  const d = service.value?.replicasDesired ?? 0
+  return `${r}/${d}`
+})
+
+const tasks = computed(() => tasksData.value?.items ?? [])
+const auditEvents = computed(() => auditData.value?.events ?? [])
+
 type TaskState = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
+const VALID_TASK_STATES: TaskState[] = ['running', 'failed', 'pending', 'paused', 'shutdown', 'starting', 'restarting', 'complete']
 
 function toTaskState(s: string): TaskState {
-  const valid: TaskState[] = ['running', 'failed', 'pending', 'paused', 'shutdown', 'starting', 'restarting', 'complete']
-  return valid.includes(s as TaskState) ? (s as TaskState) : 'pending'
+  return VALID_TASK_STATES.includes(s as TaskState) ? (s as TaskState) : 'pending'
 }
 
-function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleString()
+function fmtDigest(d: string | null | undefined): string {
+  if (!d || d === '—') return '—'
+  let s = String(d)
+  if (!s.startsWith('sha256:')) s = 'sha256:' + s
+  const hex = s.slice(7)
+  if (hex.includes('…')) return s
+  if (hex.length <= 13) return s
+  return 'sha256:' + hex.slice(0, 9) + '…' + hex.slice(-4)
+}
+
+function fmtUptime(startedAt: string | null | undefined): string {
+  if (!startedAt) return '—'
+  const ms = Date.now() - new Date(startedAt).getTime()
+  if (ms < 0) return '—'
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h`
+  return `${Math.floor(h / 24)}d`
+}
+
+function fmtEventTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+function eventKind(result: string): string {
+  if (result === 'success') return 'ok'
+  if (result === 'failure') return 'danger'
+  return 'warn'
 }
 
 async function handleRestart() {
-  showRestartConfirm.value = false
   actionPending.value = true
   try {
     await restartService(serviceId.value)
@@ -79,7 +137,6 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('restart service failed', err)
     toast.error(errorMessage(err, 'Failed to restart service'))
   } finally {
     actionPending.value = false
@@ -95,214 +152,417 @@ async function handleRemove() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
     await router.push('/workloads')
   } catch (err) {
-    console.error('remove service failed', err)
     toast.error(errorMessage(err, 'Failed to remove service'))
   } finally {
     actionPending.value = false
   }
 }
 
-async function openInspect() {
+async function handleInspect() {
   showInspect.value = true
   inspectLoading.value = true
   try {
     inspectData.value = await inspectService(serviceId.value)
-  } catch (err) {
-    console.error('inspect service failed', err)
+  } catch {
     inspectData.value = null
   } finally {
     inspectLoading.value = false
   }
 }
+
+async function handleCopyId() {
+  await navigator.clipboard.writeText(serviceId.value)
+  toast.success('Workload ID copied')
+}
+
+const terminalTooltip = 'Available in v0.3'
 </script>
 
 <template>
-  <div class="detail">
-    <header class="detail__header">
-      <RouterLink
-        to="/workloads"
-        class="detail__back"
-      >
-        <ArrowLeft
-          :size="16"
-          :stroke-width="1.75"
-        />
-        Workloads
-      </RouterLink>
+  <TooltipProvider :delay-duration="300">
+    <div class="detail">
+      <!-- Page head -->
+      <div class="page-head">
+        <div>
+          <button
+            class="btn ghost sm back-btn"
+            @click="router.push('/workloads')"
+          >
+            <ChevronLeft
+              :size="15"
+              :stroke-width="1.75"
+            />
+            Workloads
+          </button>
 
-      <template v-if="servicePending">
-        <div class="detail__title-skeleton" />
-      </template>
-      <template v-else-if="service">
-        <div class="detail__title-row">
-          <h1 class="detail__title">
-            {{ service.name }}
-          </h1>
-          <StatusBadge :status="serviceStatus" />
-        </div>
-        <p class="detail__subtitle">
-          {{ service.imageRef }}
-        </p>
-      </template>
-
-      <div class="detail__actions">
-        <button
-          class="detail__btn"
-          :disabled="actionPending"
-          @click="showRestartConfirm = true"
-        >
-          <RotateCcw
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Restart
-        </button>
-        <button
-          class="detail__btn"
-          @click="openInspect"
-        >
-          <Search
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Inspect
-        </button>
-        <button
-          class="detail__btn detail__btn--danger"
-          :disabled="actionPending"
-          @click="showRemoveConfirm = true"
-        >
-          <Trash2
-            :size="14"
-            :stroke-width="1.75"
-          />
-          Remove
-        </button>
-      </div>
-    </header>
-
-    <div class="detail-grid">
-      <div class="detail-grid__main">
-        <section class="card">
-          <h2 class="card__title">
-            Instances
-          </h2>
-          <template v-if="tasksPending">
-            <SkeletonCard :rows="3" />
+          <template v-if="servicePending">
+            <div class="title-skel" />
           </template>
-          <template v-else-if="tasksData?.items.length">
-            <div class="tasks-table">
-              <div class="tasks-table__header">
-                <span>Node</span>
-                <span>State</span>
-                <span>Started</span>
-                <span>Container</span>
-              </div>
-              <div
-                v-for="task in tasksData.items"
-                :key="task.taskId"
-                class="tasks-table__row"
-              >
-                <span class="tasks-table__cell">{{ task.nodeId ?? '—' }}</span>
-                <span class="tasks-table__cell">
-                  <StatusBadge :status="toTaskState(task.currentState)" />
-                </span>
-                <span class="tasks-table__cell tasks-table__cell--mono">
-                  {{ formatDate(task.startedAt) }}
-                </span>
-                <span class="tasks-table__cell tasks-table__cell--mono tasks-table__cell--truncate">
-                  {{ task.containerId ? task.containerId.slice(0, 12) : '—' }}
-                </span>
-              </div>
+          <template v-else-if="service">
+            <h1 class="detail-title">
+              {{ service.name }}
+              <TypeChip
+                workload-type="swarm"
+                size="lg"
+              />
+            </h1>
+            <div class="wl-substatus">
+              <StatusBadge :status="serviceStatus" />
+              <span class="faint">·</span>
+              <span class="mono">{{ replicaText }}</span>
+              <span class="faint">·</span>
+              <span class="mono img-ref">{{ service.imageRef }}</span>
+              <UpdateBadge :update-status="service.updateState ?? undefined" />
+              <StaleMarker :last-seen-at="undefined" />
             </div>
           </template>
-          <p
-            v-else
-            class="card__empty"
-          >
-            No tasks found.
-          </p>
-        </section>
+        </div>
 
-        <section class="card">
-          <h2 class="card__title">
-            Timeline
-          </h2>
-          <template v-if="auditPending">
-            <SkeletonCard :rows="4" />
-          </template>
-          <div
-            v-else-if="auditData?.events.length"
-            class="activity-list"
-          >
-            <ActivityRow
-              v-for="event in auditData.events"
-              :key="event.operationId"
-              :event="event"
-            />
-          </div>
-          <p
-            v-else
-            class="card__empty"
-          >
-            No activity yet.
-          </p>
-        </section>
+        <!-- Action bar -->
+        <div
+          v-if="service"
+          class="actions"
+          role="toolbar"
+          :aria-label="`Actions for ${service.name}`"
+        >
+          <!-- Logs -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                aria-label="Logs"
+              >
+                <ScrollText :size="15" />
+                Logs
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Logs</TooltipContent>
+          </Tooltip>
+
+          <!-- Terminal -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                disabled
+                aria-label="Terminal"
+              >
+                <SquareTerminal :size="15" />
+                Terminal
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
+          </Tooltip>
+
+          <!-- Restart -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                :disabled="actionPending"
+                aria-label="Restart"
+                @click="handleRestart"
+              >
+                <RotateCcw :size="15" />
+                Restart
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Restart</TooltipContent>
+          </Tooltip>
+
+          <!-- Refresh digest (disabled — no update data yet) -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="default"
+                size="sm"
+                class="act-btn"
+                disabled
+                aria-label="Refresh digest"
+              >
+                <RefreshCw :size="15" />
+                Refresh digest
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Already current — running the declared digest.</TooltipContent>
+          </Tooltip>
+
+          <!-- Inspect -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn"
+                aria-label="Inspect"
+                @click="handleInspect"
+              >
+                <FileJson :size="15" />
+                Inspect
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Inspect</TooltipContent>
+          </Tooltip>
+
+          <!-- Overflow -->
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="act-btn act-btn--icon"
+                aria-label="More actions"
+              >
+                <span style="font-size: 18px; line-height: 1; letter-spacing: 2px">···</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem @click="handleCopyId">
+                <Copy :size="15" />
+                Copy workload ID
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                :disabled="isProtected"
+                class="item-danger"
+                @click="showRemoveConfirm = true"
+              >
+                <Trash2 :size="15" />
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
-      <aside class="detail-grid__sidebar">
-        <section class="card">
-          <h2 class="card__title">
-            Image &amp; Update
-          </h2>
-          <dl class="info-list">
-            <dt>Image ref</dt>
-            <dd class="info-list__mono">
-              {{ service?.imageRef ?? '—' }}
-            </dd>
-            <dt>Digest</dt>
-            <dd class="info-list__mono">
-              {{ service?.imageDigest ?? 'Not resolved' }}
-            </dd>
-          </dl>
-        </section>
+      <!-- detail-grid -->
+      <div
+        v-if="service"
+        class="detail-grid"
+      >
+        <!-- Left: tabs card -->
+        <div class="card">
+          <div class="tabs">
+            <button
+              class="tab"
+              :class="{ active: activeTab === 'instances' }"
+              @click="activeTab = 'instances'"
+            >
+              <Layers
+                :size="15"
+                :stroke-width="1.75"
+              />
+              Instances
+              <span class="faint mono">{{ tasks.length }}</span>
+            </button>
+            <button
+              class="tab"
+              :class="{ active: activeTab === 'history' }"
+              @click="activeTab = 'history'"
+            >
+              <Activity
+                :size="15"
+                :stroke-width="1.75"
+              />
+              Timeline
+            </button>
+          </div>
 
-        <section class="card">
-          <h2 class="card__title">
-            Runtime
-          </h2>
-          <dl class="info-list">
-            <dt>Mode</dt>
-            <dd>{{ service?.mode ?? '—' }}</dd>
-            <dt>Replicas desired</dt>
-            <dd>{{ service?.replicasDesired ?? '—' }}</dd>
-            <dt>Replicas running</dt>
-            <dd>{{ service?.replicasRunning ?? '—' }}</dd>
-            <dt>Stack</dt>
-            <dd>{{ service?.stackName ?? 'None' }}</dd>
-            <dt>Update state</dt>
-            <dd>{{ service?.updateState ?? 'idle' }}</dd>
-            <dt>Last collected</dt>
-            <dd>{{ formatDate(service?.collectedAt) }}</dd>
-          </dl>
-        </section>
-      </aside>
+          <!-- Instances -->
+          <template v-if="activeTab === 'instances'">
+            <div class="tbl-wrap">
+              <table class="tbl flip">
+                <thead>
+                  <tr>
+                    <th>Instance</th>
+                    <th>Node</th>
+                    <th>State</th>
+                    <th class="num">
+                      Uptime
+                    </th>
+                    <th>Digest</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="task in tasks"
+                    :key="task.taskId"
+                  >
+                    <th
+                      scope="row"
+                      class="rowhead mono"
+                    >
+                      {{ service.serviceId.slice(0, 7) }}.{{ task.slot ?? '?' }}
+                    </th>
+                    <td data-label="Node">
+                      <NodeChip
+                        v-if="task.nodeId"
+                        :node-id="task.nodeId"
+                      />
+                      <span
+                        v-else
+                        class="faint"
+                      >—</span>
+                    </td>
+                    <td data-label="State">
+                      <StatusBadge :status="toTaskState(task.currentState)" />
+                      <span
+                        v-if="task.error"
+                        class="task-err"
+                      >{{ task.error }}</span>
+                    </td>
+                    <td
+                      data-label="Uptime"
+                      class="num"
+                    >
+                      {{ fmtUptime(task.startedAt) }}
+                    </td>
+                    <td
+                      data-label="Digest"
+                      class="mono digest-col"
+                    >
+                      {{ fmtDigest(task.image) }}
+                    </td>
+                  </tr>
+                  <tr v-if="!tasks.length">
+                    <td
+                      colspan="5"
+                      class="empty-cell"
+                    >
+                      No tasks found.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <!-- Timeline -->
+          <template v-else>
+            <div class="card-b">
+              <div
+                v-if="auditEvents.length"
+                class="timeline"
+              >
+                <div
+                  v-for="event in auditEvents"
+                  :key="event.operationId"
+                  class="tl-row"
+                  :class="eventKind(event.result)"
+                >
+                  <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
+                  <span class="dot" />
+                  <span class="tx">
+                    {{ event.action }}
+                    <span
+                      v-if="event.actor"
+                      class="src"
+                    >{{ event.actor }}</span>
+                  </span>
+                </div>
+              </div>
+              <p
+                v-else
+                class="subtle"
+                style="font-size: 13px; padding: 8px 0"
+              >
+                No changes recorded in this window.
+              </p>
+            </div>
+          </template>
+        </div>
+
+        <!-- Right column -->
+        <div class="right-col">
+          <!-- Image & update card -->
+          <div class="card">
+            <div class="card-h">
+              <span class="ico">
+                <Layers
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </span>
+              <span class="t">Image &amp; update</span>
+              <span class="right">
+                <UpdateBadge :update-status="service.updateState ?? undefined" />
+              </span>
+            </div>
+            <div class="card-b">
+              <div class="digest">
+                <div class="digline">
+                  <span class="tag">Declared ref</span>
+                  <span class="hash declared mono">{{ service.imageRef }}</span>
+                </div>
+                <div class="digline">
+                  <span class="tag">Running</span>
+                  <span class="hash same mono">{{ fmtDigest(service.imageDigest) }}</span>
+                </div>
+              </div>
+
+              <div class="updnote">
+                <div class="us">
+                  Status: {{ service.updateState ?? '—' }}
+                </div>
+                <div class="um">
+                  Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.
+                </div>
+              </div>
+
+              <div class="scope">
+                <WifiOff
+                  :size="14"
+                  style="color: var(--ok); flex: none; margin-top: 1px"
+                />
+                Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.
+              </div>
+            </div>
+          </div>
+
+          <!-- Runtime & placement card -->
+          <div class="card">
+            <div class="card-h">
+              <span class="ico">
+                <Activity
+                  :size="16"
+                  :stroke-width="1.75"
+                />
+              </span>
+              <span class="t">Runtime &amp; placement</span>
+            </div>
+            <div class="card-b">
+              <div class="kv">
+                <span class="k">Replicas</span>
+                <span class="v mono">{{ replicaText }}</span>
+                <span class="k">Mode</span>
+                <span class="v">{{ service.mode ?? '—' }}</span>
+                <span class="k">Stack</span>
+                <span class="v mono">{{ service.stackName ?? '—' }}</span>
+                <span class="k">Update state</span>
+                <span class="v">{{ service.updateState ?? 'idle' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading skeleton -->
+      <div
+        v-else-if="servicePending"
+        class="skel-page"
+      />
     </div>
-
-    <ConfirmDangerDialog
-      :open="showRestartConfirm"
-      title="Restart service"
-      :description="`Force-recreate all tasks for '${service?.name}'?`"
-      confirm-label="Restart"
-      :protected="false"
-      @confirm="handleRestart"
-      @cancel="showRestartConfirm = false"
-    />
 
     <ConfirmDangerDialog
       :open="showRemoveConfirm"
       title="Remove service"
-      :description="`Permanently remove '${service?.name}'?`"
+      :description="`Remove ${service?.name} from the cluster? This stops all tasks and deletes the service.`"
       confirm-label="Remove"
       :protected="isProtected"
       @confirm="handleRemove"
@@ -316,196 +576,442 @@ async function openInspect() {
       :loading="inspectLoading"
       @close="showInspect = false"
     />
-  </div>
+  </TooltipProvider>
 </template>
 
 <style scoped>
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
 }
 
-.detail__back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  text-decoration: none;
-  margin-bottom: var(--space-1);
-}
-
-.detail__back:hover { color: var(--fg); }
-
-.detail__header {
+.page-head {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.detail__title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
-.detail__title {
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  color: var(--fg);
-  margin: 0;
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  background: none;
+  border: none;
+  padding: 0 0 8px;
+  cursor: pointer;
 }
 
-.detail__title-skeleton {
+.back-btn:hover {
+  color: var(--fg);
+}
+
+.title-skel {
   height: 32px;
   width: 240px;
   background: var(--surface-3);
   border-radius: var(--radius-md);
 }
 
-.detail__subtitle {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+.detail-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--fg);
   margin: 0;
-}
-
-.detail__actions {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.detail__btn {
+.wl-substatus {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: 7px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-size: 13px;
   color: var(--fg-muted);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
 }
 
-.detail__btn:hover:not(:disabled) {
-  background: var(--surface-2);
+.wl-substatus .mono {
+  font-family: var(--font-mono);
   color: var(--fg);
 }
 
-.detail__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.img-ref {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-.detail__btn--danger:hover:not(:disabled) {
+.faint {
+  color: var(--fg-faint);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.act-btn {
+  height: 30px !important;
+  padding: 0 11px !important;
+  font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.act-btn--icon {
+  padding: 0 10px !important;
+}
+
+.item-danger {
+  color: var(--danger-fg);
+}
+
+.item-danger:hover {
+  color: var(--danger-fg);
   background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger);
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: var(--space-5);
+  gap: 16px;
   align-items: start;
 }
 
-.detail-grid__main,
-.detail-grid__sidebar {
+@media (max-width: 1024px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.right-col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 16px;
 }
 
 .card {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.card__title {
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--fg);
-  margin: 0;
-}
-
-.card__empty {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-  margin: 0;
-}
-
-.tasks-table {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
-.tasks-table__header,
-.tasks-table__row {
+.card-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.card-h .t {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.card-h .ico {
+  color: var(--fg-subtle);
+}
+
+.card-h .right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-b {
+  padding: 15px;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 12px;
+}
+
+.tab {
+  height: 36px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-subtle);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--fg);
+}
+
+.tab.active {
+  color: var(--fg);
+  border-bottom-color: var(--primary);
+}
+
+.tbl-wrap {
+  overflow-x: auto;
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tbl th,
+.tbl td {
+  padding: 10px 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tbl th {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  font-weight: 600;
+}
+
+.tbl tbody tr:last-child td,
+.tbl tbody tr:last-child th {
+  border-bottom: none;
+}
+
+.tbl tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.tbl .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowhead {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.digest-col {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.task-err {
+  font-size: 11px;
+  color: var(--danger-fg);
+  font-family: var(--font-mono);
+  margin-left: 8px;
+}
+
+.empty-cell {
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 24px 15px !important;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-row {
+  display: flex;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tl-row:last-child {
+  border-bottom: none;
+}
+
+.tl-row .tm {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-faint);
+  width: 64px;
+  flex: none;
+}
+
+.tl-row .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex: none;
+  background: var(--fg-faint);
+}
+
+.tl-row.ok .dot {
+  background: var(--ok);
+}
+
+.tl-row.info .dot {
+  background: var(--info);
+}
+
+.tl-row.warn .dot {
+  background: var(--warn);
+}
+
+.tl-row.danger .dot {
+  background: var(--danger);
+}
+
+.tl-row .tx {
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.src {
+  font-family: var(--font-cond);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 0 5px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.subtle {
+  color: var(--fg-subtle);
+}
+
+.digest {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.digline {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.digline .tag {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  white-space: nowrap;
+  min-width: 80px;
+}
+
+.digline .hash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+
+.updnote {
+  margin-top: 14px;
+  padding: 11px 13px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.updnote .us {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.updnote .um {
+  font-size: 12px;
+  color: var(--fg-subtle);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--fg-subtle);
+  line-height: 1.5;
+}
+
+.kv {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
+  grid-template-columns: auto 1fr;
+  gap: 9px 16px;
   align-items: center;
 }
 
-.tasks-table__header {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--fg-faint);
+.kv .k {
+  font-family: var(--font-cond);
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid var(--border-subtle);
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
 }
 
-.tasks-table__row {
-  font-size: var(--text-sm);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tasks-table__row:last-child { border-bottom: none; }
-
-.tasks-table__cell--mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.tasks-table__cell--truncate {
+.kv .v {
+  font-size: 13px;
+  color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.activity-list {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+.kv .v.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }
 
-.info-list {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px var(--space-4);
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.info-list dt { color: var(--fg-faint); white-space: nowrap; }
-.info-list dd { color: var(--fg); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info-list__mono { font-family: var(--font-mono); font-size: var(--text-xs); }
-
-@media (max-width: 1024px) {
-  .detail-grid { grid-template-columns: 1fr; }
+.skel-page {
+  height: 200px;
+  background: var(--surface-2);
+  border-radius: var(--radius-lg);
 }
 </style>

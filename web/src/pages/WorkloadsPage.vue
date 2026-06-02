@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { Search } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listServices } from '@/api/services'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import SearchInput from '@/components/SearchInput.vue'
+import FilterChip from '@/components/FilterChip.vue'
 
-type Filter = 'all' | 'attention' | 'updates'
+type Filter = 'all' | 'attention'
 
 const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
@@ -25,15 +26,16 @@ const filtered = computed(() => {
 
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter((s) => s.name.toLowerCase().includes(q) || s.imageRef.toLowerCase().includes(q))
+    list = list.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.imageRef.toLowerCase().includes(q) ||
+        (s.stackName ?? '').toLowerCase().includes(q),
+    )
   }
 
   if (activeFilter.value === 'attention') {
-    list = list.filter((s) => {
-      const running = s.replicasRunning ?? 0
-      const desired = s.replicasDesired ?? 0
-      return running < desired
-    })
+    list = list.filter((s) => (s.replicasRunning ?? 0) < (s.replicasDesired ?? 0))
   }
 
   return list
@@ -43,53 +45,57 @@ const tallies = computed(() => ({
   all: services.value.length,
   attention: services.value.filter((s) => (s.replicasRunning ?? 0) < (s.replicasDesired ?? 0)).length,
 }))
+
+function clearFilters() {
+  searchQuery.value = ''
+  activeFilter.value = 'all'
+}
 </script>
 
 <template>
   <div class="workloads">
-    <header class="workloads__header">
-      <h1 class="workloads__title">
-        Workloads
-      </h1>
-    </header>
-
-    <div class="workloads__bar">
-      <div class="search-wrap">
-        <Search
-          class="search-wrap__icon"
-          :size="15"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        <input
-          v-model="searchQuery"
-          class="search-wrap__input"
-          placeholder="Search workloads…"
-          aria-label="Search workloads"
-          type="search"
-        >
-      </div>
-
-      <div class="filter-chips">
-        <button
-          class="chip"
-          :class="{ 'chip--active': activeFilter === 'all' }"
-          @click="activeFilter = 'all'"
-        >
-          All <span class="chip__tally">{{ tallies.all }}</span>
-        </button>
-        <button
-          class="chip"
-          :class="{ 'chip--active': activeFilter === 'attention' }"
-          @click="activeFilter = 'attention'"
-        >
-          Needs attention <span class="chip__tally">{{ tallies.attention }}</span>
-        </button>
+    <div class="page-head">
+      <div>
+        <h1>Workloads</h1>
+        <p class="sub">
+          Applications running across the cluster · Swarm services, Compose services, and standalone containers
+        </p>
       </div>
     </div>
 
+    <div
+      class="filterbar"
+      role="group"
+      aria-label="Filter workloads"
+    >
+      <SearchInput
+        v-model="searchQuery"
+        placeholder="Filter by name, image, stack…"
+        :max-width="280"
+      />
+
+      <div class="filter-chips">
+        <FilterChip
+          :active="activeFilter === 'all'"
+          :count="tallies.all"
+          @click="activeFilter = 'all'"
+        >
+          All
+        </FilterChip>
+        <FilterChip
+          :active="activeFilter === 'attention'"
+          :count="tallies.attention"
+          @click="activeFilter = 'attention'"
+        >
+          Needs attention
+        </FilterChip>
+      </div>
+
+      <span class="fb-count">{{ filtered.length }} of {{ services.length }}</span>
+    </div>
+
     <template v-if="isPending">
-      <div class="workloads__grid">
+      <div class="cardgrid">
         <SkeletonCard
           v-for="i in 6"
           :key="i"
@@ -105,7 +111,11 @@ const tallies = computed(() => ({
     </div>
 
     <template v-else-if="filtered.length">
-      <div class="workloads__grid">
+      <div
+        class="cardgrid"
+        role="list"
+        aria-label="Workloads"
+      >
         <WorkloadCard
           v-for="service in filtered"
           :key="service.serviceId"
@@ -116,8 +126,9 @@ const tallies = computed(() => ({
 
     <EmptyState
       v-else
-      heading="No workloads found"
-      :body="searchQuery ? 'Try a different search term.' : 'No services are running in this cluster.'"
+      heading="No workloads match this filter."
+      cta-label="Clear filters"
+      @cta="clearFilters"
     />
   </div>
 </template>
@@ -129,56 +140,28 @@ const tallies = computed(() => ({
   gap: var(--space-5);
 }
 
-.workloads__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.page-head {
+  margin-bottom: 0;
 }
 
-.workloads__title {
-  font-size: var(--text-2xl);
+.page-head h1 {
+  font-size: 22px;
   font-weight: 700;
   color: var(--fg);
   margin: 0;
 }
 
-.workloads__bar {
+.sub {
+  font-size: 13px;
+  color: var(--fg-subtle);
+  margin: 4px 0 0;
+}
+
+.filterbar {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   flex-wrap: wrap;
-}
-
-.search-wrap {
-  position: relative;
-  flex: 1;
-  max-width: 320px;
-}
-
-.search-wrap__icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--fg-faint);
-  pointer-events: none;
-}
-
-.search-wrap__input {
-  width: 100%;
-  height: 34px;
-  padding: 0 var(--space-3) 0 34px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-3);
-  color: var(--fg);
-  font-size: var(--text-sm);
-  outline: none;
-}
-
-.search-wrap__input:focus {
-  border-color: var(--ring);
-  box-shadow: 0 0 0 2px var(--ring-muted, oklch(from var(--ring) l c h / 0.25));
 }
 
 .filter-chips {
@@ -186,49 +169,16 @@ const tallies = computed(() => ({
   gap: var(--space-2);
 }
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+.fb-count {
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin-left: auto;
 }
 
-.chip:hover {
-  background: var(--surface-2);
-  color: var(--fg);
-}
-
-.chip--active {
-  background: var(--primary-bg);
-  border-color: var(--primary-border);
-  color: var(--primary);
-}
-
-.chip__tally {
-  font-size: var(--text-xs);
-  background: var(--surface-2);
-  border-radius: var(--radius-full);
-  padding: 0 6px;
-}
-
-.chip--active .chip__tally {
-  background: var(--primary-bg);
-}
-
-.workloads__grid {
+.cardgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 14px;
 }
 
 .workloads__error {

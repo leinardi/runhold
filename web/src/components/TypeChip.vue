@@ -5,6 +5,7 @@ type WorkloadType = 'swarm' | 'compose' | 'standalone'
 
 const props = defineProps<{
   workloadType: WorkloadType
+  size?: 'sm' | 'lg'
 }>()
 
 const label = computed(() => {
@@ -19,7 +20,7 @@ const label = computed(() => {
 <template>
   <span
     class="type-chip"
-    :class="`type-chip--${workloadType}`"
+    :class="[`type-chip--${workloadType}`, size === 'lg' && 'type-chip--lg']"
   >{{ label }}</span>
 </template>
 
@@ -34,5 +35,10 @@ const label = computed(() => {
   border: 1px solid var(--border-default);
   background: var(--surface-3);
   color: var(--fg-muted);
+}
+
+.type-chip--lg {
+  font-size: 13px;
+  padding: 2px 10px;
 }
 </style>
