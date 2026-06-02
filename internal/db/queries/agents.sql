@@ -17,7 +17,7 @@
 
 -- name: InsertAgent :exec
 INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?);
 
 -- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
