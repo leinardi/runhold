@@ -296,7 +296,7 @@ func TestE2E_Enrollment(t *testing.T) {
 			"swarmRole":      "worker",
 		}
 
-		fix.mustPost(subT, "/api/agents/enroll", body, http.StatusForbidden, nil)
+		fix.mustPost(subT, "/api/agents/enroll", body, http.StatusUnauthorized, nil)
 	})
 
 	t.Run("duplicate_hostname_rejected", func(subT *testing.T) {
@@ -409,26 +409,22 @@ func TestE2E_InventoryAndAudit(t *testing.T) {
 
 	// Wait for the agent to appear in /api/agents.
 	agentUp := poll(t, inventoryWait, func() bool {
-		var result struct {
-			Items []map[string]any `json:"items"`
-		}
+		var result []map[string]any
 
 		fix.get(t, "/api/agents", &result)
 
-		return len(result.Items) > 0
+		return len(result) > 0
 	})
 
 	require.True(t, agentUp, "agent must appear in /api/agents within %s", inventoryWait)
 
 	t.Run("nodes_populated", func(subT *testing.T) {
 		ok := poll(subT, inventoryWait, func() bool {
-			var result struct {
-				Items []map[string]any `json:"items"`
-			}
+			var result []map[string]any
 
 			fix.get(subT, "/api/nodes", &result)
 
-			return len(result.Items) > 0
+			return len(result) > 0
 		})
 
 		assert.True(subT, ok, "nodes inventory must be populated")
@@ -529,13 +525,11 @@ func TestE2E_Mutations(t *testing.T) {
 
 	// Wait for the agent to appear.
 	agentUp := poll(t, inventoryWait, func() bool {
-		var result struct {
-			Items []map[string]any `json:"items"`
-		}
+		var result []map[string]any
 
 		fix.get(t, "/api/agents", &result)
 
-		return len(result.Items) > 0
+		return len(result) > 0
 	})
 	require.True(t, agentUp, "agent must appear in /api/agents within %s", inventoryWait)
 
@@ -603,9 +597,10 @@ func TestE2E_ProtectLabel(t *testing.T) {
 	fix := newController(t, testBootstrapToken)
 
 	t.Run("service_remove_blocked_by_protect_label", func(subT *testing.T) {
+		realAgentID, _ := fix.enroll(subT, testBootstrapToken, "protect-svc-node")
 		upsertErr := fix.queries.UpsertService(subT.Context(), &db.UpsertServiceParams{
 			ServiceID:   "svc-protect-001",
-			AgentID:     sql.NullString{String: "fake-agent-id", Valid: true},
+			AgentID:     sql.NullString{String: realAgentID, Valid: true},
 			Name:        "protected-svc",
 			Mode:        "replicated",
 			ImageRef:    "nginx:alpine",
@@ -625,9 +620,10 @@ func TestE2E_ProtectLabel(t *testing.T) {
 	})
 
 	t.Run("swarm_managed_container_stop_returns_409", func(subT *testing.T) {
+		realAgentID, _ := fix.enroll(subT, testBootstrapToken, "protect-ctr-node")
 		upsertErr := fix.queries.UpsertContainer(subT.Context(), &db.UpsertContainerParams{
 			ContainerID:  "ctr-swarm-001",
-			AgentID:      sql.NullString{String: "fake-agent-id", Valid: true},
+			AgentID:      sql.NullString{String: realAgentID, Valid: true},
 			Name:         "swarm-ctr",
 			ImageRef:     "nginx:alpine",
 			Status:       "running",
