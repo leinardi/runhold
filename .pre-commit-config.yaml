@@ -61,6 +61,12 @@ repos:
         additional_dependencies: ["prettier@3.7.4"]
         files: \.(yml|yaml)$
         args: ["--write"]
+      - id: sqlc-generate
+        name: sqlc generate
+        entry: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
+        language: system
+        pass_filenames: false
+        files: ^(internal/db/(queries|migrations)/.*\.sql|sqlc\.yaml)$
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:
