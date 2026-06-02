@@ -67,6 +67,18 @@ repos:
         language: system
         pass_filenames: false
         files: ^(internal/db/(queries|migrations)/.*\.sql|sqlc\.yaml)$
+      - id: frontend-eslint
+        name: frontend eslint
+        entry: npm --prefix web run lint
+        language: system
+        pass_filenames: false
+        files: ^web/(src/.*\.(vue|ts|tsx)|eslint\.config\.ts|package(-lock)?\.json)$
+      - id: frontend-typecheck
+        name: frontend typecheck
+        entry: npm --prefix web run typecheck
+        language: system
+        pass_filenames: false
+        files: ^web/(src/.*\.(vue|ts|tsx)|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:
