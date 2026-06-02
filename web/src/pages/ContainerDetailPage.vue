@@ -64,7 +64,8 @@ async function handleRestart() {
     toast.success(`Restarting ${container.value?.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('restart container failed', err)
     toast.error('Failed to restart container')
   } finally {
     actionPending.value = false
@@ -79,7 +80,8 @@ async function handleStop() {
     toast.success(`Stopped ${container.value?.name}`)
     void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-  } catch {
+  } catch (err) {
+    console.error('stop container failed', err)
     toast.error('Failed to stop container')
   } finally {
     actionPending.value = false
@@ -94,7 +96,8 @@ async function handleRemove() {
     toast.success(`Removed ${container.value?.name}`)
     void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
     await router.push('/containers')
-  } catch {
+  } catch (err) {
+    console.error('remove container failed', err)
     toast.error('Failed to remove container')
   } finally {
     actionPending.value = false
@@ -106,7 +109,8 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectContainer(containerId.value)
-  } catch {
+  } catch (err) {
+    console.error('inspect container failed', err)
     inspectData.value = null
   } finally {
     inspectLoading.value = false

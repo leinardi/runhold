@@ -49,7 +49,8 @@ async function openInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectNode(nodeId.value)
-  } catch {
+  } catch (err) {
+    console.error('inspect node failed', err)
     inspectData.value = null
   } finally {
     inspectLoading.value = false

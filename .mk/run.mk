@@ -11,9 +11,11 @@ run: go-build ## Build and start controller + agent for local dev (Ctrl+C stops 
 	rm -rf "$$DATA_DIR"; \
 	mkdir -p "$$DATA_DIR"; \
 	echo "DriftLock dev stack — http://localhost:8080  (Ctrl+C to stop)"; \
+	DRIFTLOCK_LOG__LEVEL=debug \
 	DRIFTLOCK_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
 	  ./dist/controller & CTRL_PID=$$!; \
 	sleep 1; \
+	DRIFTLOCK_LOG__LEVEL=debug \
 	DRIFTLOCK_CONTROLLER__URL=ws://localhost:8080 \
 	DRIFTLOCK_CONTROLLER__BOOTSTRAP_TOKEN=$$TOKEN \
 	DRIFTLOCK_DATA_DIR="$$DATA_DIR" \
