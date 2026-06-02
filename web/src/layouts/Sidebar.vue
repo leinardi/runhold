@@ -12,9 +12,12 @@ import {
   Settings,
 } from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
+import { useProblems } from '@/composables/useProblems'
+import logomarkUrl from '@/assets/logomark.svg'
 
 const route = useRoute()
 const { collapsed } = useSidebar()
+const { count: problemCount } = useProblems()
 
 const navItems = [
   { name: 'Dashboard', to: '/', routeName: 'dashboard', icon: LayoutDashboard },
@@ -46,7 +49,16 @@ const sidebarClass = computed(() => ({
       class="sidebar__logo"
       aria-hidden="true"
     >
-      <span class="sidebar__logo-drift">Drift</span><span class="sidebar__logo-lock">Lock</span>
+      <img
+        :src="logomarkUrl"
+        alt=""
+        class="sidebar__logomark"
+        width="26"
+        height="26"
+      >
+      <span class="sidebar__wordmark">
+        <span class="sidebar__logo-drift">Drift</span><span class="sidebar__logo-lock">Lock</span>
+      </span>
     </div>
 
     <nav
@@ -74,6 +86,11 @@ const sidebarClass = computed(() => ({
               :stroke-width="1.75"
             />
             <span class="sidebar__label">{{ item.name }}</span>
+            <span
+              v-if="item.routeName === 'dashboard' && problemCount > 0"
+              class="sidebar__count"
+              :title="`${problemCount} items need attention`"
+            >{{ problemCount }}</span>
           </RouterLink>
         </li>
       </ul>
@@ -113,13 +130,25 @@ const sidebarClass = computed(() => ({
 }
 
 .sidebar__logo {
-  padding: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4);
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: var(--text-lg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 16px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.sidebar__logomark {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.sidebar__wordmark {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .sidebar--collapsed .sidebar__logo {
@@ -147,14 +176,16 @@ const sidebarClass = computed(() => ({
 .sidebar__link {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
+  gap: 11px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: var(--radius-md);
   margin: 0 var(--space-2);
   color: var(--fg-muted);
   text-decoration: none;
-  font-size: var(--text-sm);
+  font-size: 13.5px;
   font-weight: 500;
+  border: 1px solid transparent;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -170,6 +201,7 @@ const sidebarClass = computed(() => ({
 .sidebar__link--active {
   background: var(--primary-bg);
   color: var(--primary);
+  border-color: var(--primary-border);
 }
 
 .sidebar__link--active:hover {
@@ -186,6 +218,7 @@ const sidebarClass = computed(() => ({
 }
 
 .sidebar__label {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -197,20 +230,36 @@ const sidebarClass = computed(() => ({
   pointer-events: none;
 }
 
+.sidebar__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
 .spacer {
   flex: 1;
 }
 
 .sidebar__hint {
-  padding: var(--space-3) var(--space-4);
+  padding: 10px 9px 4px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .sidebar__hint-text {
-  font-size: var(--text-sm);
+  font-size: 11px;
   color: var(--fg-faint);
-  white-space: nowrap;
-  overflow: hidden;
+  line-height: 1.6;
   display: block;
 }
 
@@ -220,11 +269,12 @@ const sidebarClass = computed(() => ({
 
 kbd {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   background: var(--surface-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 1px 4px;
+  padding: 0 4px;
+  color: var(--fg-muted);
 }
 
 /* Tablet: icon rail */
@@ -235,7 +285,8 @@ kbd {
 
   .sidebar__logo,
   .sidebar__label,
-  .sidebar__hint {
+  .sidebar__hint,
+  .sidebar__count {
     opacity: 0;
     width: 0;
     overflow: hidden;
@@ -263,7 +314,8 @@ kbd {
 
   .sidebar__logo,
   .sidebar__label,
-  .sidebar__hint {
+  .sidebar__hint,
+  .sidebar__count {
     opacity: 1 !important;
     width: auto !important;
     overflow: visible !important;
@@ -272,7 +324,7 @@ kbd {
 
   .sidebar__link {
     justify-content: flex-start !important;
-    padding: 10px var(--space-4) !important;
+    padding: 0 10px !important;
     margin: 0 var(--space-2) !important;
     min-height: 44px;
   }

@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert, WifiOff } from '@lucide/vue'
+import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
-import { listServices } from '@/api/services'
 import { listNodes } from '@/api/nodes'
 import { listContainers } from '@/api/containers'
 import { listAgents } from '@/api/agents'
+import { listServices } from '@/api/services'
 import { listAuditEvents } from '@/api/audit'
+import { useProblems } from '@/composables/useProblems'
+import { formatRelative } from '@/composables/useTimeFormat'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 import ProblemRow from '@/components/ProblemRow.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
-const router = useRouter()
+const { problems } = useProblems()
 
 const { data: servicesData, isPending: servicesPending } = useQuery({
   queryKey: queryKeys.services(),
@@ -36,7 +37,7 @@ const { data: agentsData, isPending: agentsPending } = useQuery({
   queryFn: () => listAgents(),
 })
 
-const { data: auditData, isPending: auditPending } = useQuery({
+const { data: auditData, isPending: auditPending, dataUpdatedAt } = useQuery({
   queryKey: queryKeys.audit({ limit: 5 }),
   queryFn: () => listAuditEvents({ limit: 5 }),
 })
@@ -53,50 +54,11 @@ const agents = computed(() => agentsData.value ?? [])
 const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)
 const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'online').length)
 
-type Problem = {
-  icon: typeof WifiOff
-  severity: 'danger' | 'warn'
-  title: string
-  detail: string
-  kind: string
-  navigate: () => void
-}
-
-const problems = computed<Problem[]>(() => {
-  const out: Problem[] = []
-
-  for (const svc of services.value) {
-    const desired = svc.replicasDesired ?? 0
-    const running = svc.replicasRunning ?? 0
-    if (desired > 0 && running < desired) {
-      out.push({
-        icon: WifiOff,
-        severity: 'danger',
-        title: svc.name,
-        detail: `${running}/${desired} replicas running`,
-        kind: 'replica deficit',
-        navigate: () => router.push(`/workloads/${svc.serviceId}`),
-      })
-    }
-  }
-
-  for (const agent of agents.value) {
-    if (agent.status === 'offline') {
-      out.push({
-        icon: WifiOff,
-        severity: 'warn',
-        title: agent.displayName || agent.hostname,
-        detail: `agent offline`,
-        kind: 'agent offline',
-        navigate: () => router.push('/nodes'),
-      })
-    }
-  }
-
-  return out
-})
-
 const recentEvents = computed(() => auditData.value?.events ?? [])
+
+const lastChecked = computed(() =>
+  dataUpdatedAt.value > 0 ? formatRelative(dataUpdatedAt.value) : null,
+)
 </script>
 
 <template>
@@ -106,6 +68,9 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
         <h1>Dashboard</h1>
         <div class="sub">
           What needs your attention
+          <template v-if="lastChecked">
+            · last checked {{ lastChecked }}
+          </template>
         </div>
       </div>
     </div>
@@ -202,7 +167,7 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
           </span>
           <RouterLink
             to="/maintenance"
-            class="mo-btn mo-btn--ghost"
+            class="mo-btn"
           >
             Preview &amp; run prune
             <ChevronRight
@@ -269,10 +234,11 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
 }
 
 .page-head h1 {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   color: var(--fg);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .sub {
@@ -402,30 +368,22 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
 }
 
 .mo-btn {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-subtle);
+  background: none;
+  border: none;
   text-decoration: none;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
-.mo-btn--ghost {
-  background: transparent;
-  color: var(--fg-muted);
-  border: 1px solid var(--border-default);
-}
-
-.mo-btn--ghost:hover {
-  background: var(--surface-3);
-  color: var(--fg);
+.mo-btn:hover {
+  color: var(--primary);
 }
 </style>
