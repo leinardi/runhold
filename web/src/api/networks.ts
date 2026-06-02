@@ -4,7 +4,8 @@ import type { components } from './types.gen'
 export type Network = components['schemas']['Network']
 
 export interface ListNetworksResponse {
-  networks: Network[]
+  items: Network[]
+  total: number
 }
 
 export function listNetworks(): Promise<ListNetworksResponse> {

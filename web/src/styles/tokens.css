@@ -312,8 +312,17 @@
 /* ============================================================================
    5. REDUCE-MOTION OVERRIDE
    ============================================================================ */
-@media (prefers-reduced-motion: reduce),
-  [data-reduce-motion="true"] * {
+@media (prefers-reduced-motion: reduce) {
+  * {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+[data-reduce-motion="true"] * {
   --dur-fast: 0ms;
   --dur-base: 0ms;
   --dur-slow: 0ms;

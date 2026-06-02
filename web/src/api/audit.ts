@@ -6,8 +6,8 @@ export type PaginationMeta = components['schemas']['PaginationMeta']
 
 export interface ListAuditParams {
   actor?: string
-  target_type?: string
-  target_id?: string
+  targetType?: string
+  targetId?: string
   action?: string
   result?: 'success' | 'failure' | 'partial'
   since?: string
@@ -24,8 +24,8 @@ export interface ListAuditResponse {
 export function listAuditEvents(params: ListAuditParams = {}): Promise<ListAuditResponse> {
   const q = new URLSearchParams()
   if (params.actor) q.set('actor', params.actor)
-  if (params.target_type) q.set('target_type', params.target_type)
-  if (params.target_id) q.set('target_id', params.target_id)
+  if (params.targetType) q.set('targetType', params.targetType)
+  if (params.targetId) q.set('targetId', params.targetId)
   if (params.action) q.set('action', params.action)
   if (params.result) q.set('result', params.result)
   if (params.since) q.set('since', params.since)

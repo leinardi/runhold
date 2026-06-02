@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/leinardi/driftlock/internal/agent/collector"
@@ -164,7 +165,9 @@ func enroll(
 		return nil, fmt.Errorf("marshal enroll request: %w", err)
 	}
 
-	enrollURL := cfg.Controller.URL + "/api/agents/enroll"
+	httpBase := strings.NewReplacer("ws://", "http://", "wss://", "https://").
+		Replace(cfg.Controller.URL)
+	enrollURL := httpBase + "/api/agents/enroll"
 
 	req, err := http.NewRequestWithContext(
 		ctx,

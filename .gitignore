@@ -35,3 +35,8 @@ vendor/
 scripts/node_modules/
 scripts/package.json
 scripts/package-lock.json
+
+# SQLite runtime artifacts
+driftlock.db
+driftlock.db-shm
+driftlock.db-wal

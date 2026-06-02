@@ -51,12 +51,12 @@ async function handleRestart() {
   showRestartConfirm.value = false
   actionPending.value = true
   try {
-    await restartContainer(props.container.container_id)
+    await restartContainer(props.container.containerId)
     toast.success(`Restarting ${props.container.name}`, {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.container(props.container.container_id) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.container(props.container.containerId) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch {
     toast.error(`Failed to restart ${props.container.name}`)
@@ -69,7 +69,7 @@ async function openInspect() {
   showInspect.value = true
   inspectLoading.value = true
   try {
-    inspectData.value = await inspectContainer(props.container.container_id)
+    inspectData.value = await inspectContainer(props.container.containerId)
   } catch {
     inspectData.value = null
   } finally {
@@ -90,25 +90,25 @@ async function openInspect() {
       </div>
       <div class="ccard__meta">
         <RouterLink
-          :to="`/containers/${container.container_id}`"
+          :to="`/containers/${container.containerId}`"
           class="ccard__name"
         >
           {{ container.name }}
         </RouterLink>
         <div class="ccard__row">
-          <span class="ccard__id">{{ container.container_id.slice(0, 12) }}</span>
+          <span class="ccard__id">{{ container.containerId.slice(0, 12) }}</span>
           <span
-            v-if="container.node_id"
+            v-if="container.nodeId"
             class="ccard__node"
-          >{{ container.node_id.slice(0, 12) }}</span>
+          >{{ container.nodeId.slice(0, 12) }}</span>
         </div>
       </div>
       <StatusBadge :status="containerStatus" />
     </header>
 
     <div class="ccard__body">
-      <span class="ccard__image">{{ container.image_ref }}</span>
-      <span class="ccard__uptime">Up {{ formatUptime(container.started_at) }}</span>
+      <span class="ccard__image">{{ container.imageRef }}</span>
+      <span class="ccard__uptime">Up {{ formatUptime(container.startedAt) }}</span>
     </div>
 
     <footer class="ccard__footer">

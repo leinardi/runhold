@@ -13,10 +13,10 @@ interface EventEnvelope {
   type: string
   payload?: {
     id?: string
-    service_id?: string
-    container_id?: string
-    node_id?: string
-    agent_id?: string
+    serviceId?: string
+    containerId?: string
+    nodeId?: string
+    agentId?: string
   }
 }
 
@@ -58,14 +58,14 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
         void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
         break
       case 'service.status_changed':
-        if (payload?.service_id) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.service(payload.service_id) })
+        if (payload?.serviceId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.service(payload.serviceId) })
         }
         void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
         break
       case 'container.status_changed':
-        if (payload?.container_id) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.container(payload.container_id) })
+        if (payload?.containerId) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.container(payload.containerId) })
         }
         void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
         break

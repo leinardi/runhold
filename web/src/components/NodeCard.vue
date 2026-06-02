@@ -8,7 +8,7 @@ const props = defineProps<{
   node: Node
 }>()
 
-const isLeader = computed(() => props.node.manager_status === 'leader')
+const isLeader = computed(() => props.node.managerStatus === 'leader')
 
 function formatBytes(bytes: number | null | undefined): string {
   if (!bytes) return '—'
@@ -29,7 +29,7 @@ function formatBytes(bytes: number | null | undefined): string {
       </div>
       <div class="ncard__meta">
         <RouterLink
-          :to="`/nodes/${node.node_id}`"
+          :to="`/nodes/${node.nodeId}`"
           class="ncard__name"
         >
           {{ node.hostname }}
@@ -43,8 +43,8 @@ function formatBytes(bytes: number | null | undefined): string {
         </div>
       </div>
       <AgentPill
-        v-if="node.agent_status"
-        :status="node.agent_status"
+        v-if="node.agentStatus"
+        :status="node.agentStatus"
       />
     </header>
 
@@ -52,11 +52,11 @@ function formatBytes(bytes: number | null | undefined): string {
       <dt>OS</dt>
       <dd>{{ node.os }}</dd>
       <dt>Engine</dt>
-      <dd>{{ node.engine_version }}</dd>
+      <dd>{{ node.engineVersion }}</dd>
       <dt>CPUs</dt>
-      <dd>{{ node.cpu_count ?? '—' }}</dd>
+      <dd>{{ node.cpuCount ?? '—' }}</dd>
       <dt>Memory</dt>
-      <dd>{{ formatBytes(node.mem_bytes) }}</dd>
+      <dd>{{ formatBytes(node.memBytes) }}</dd>
     </dl>
 
     <footer class="ncard__footer">
@@ -65,7 +65,7 @@ function formatBytes(bytes: number | null | undefined): string {
         :class="`ncard__status--${node.status}`"
       >{{ node.status }}</span>
       <RouterLink
-        :to="`/nodes/${node.node_id}`"
+        :to="`/nodes/${node.nodeId}`"
         class="ncard__btn"
       >
         Open

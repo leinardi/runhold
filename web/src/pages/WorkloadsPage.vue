@@ -18,20 +18,20 @@ const { data, isPending, isError } = useQuery({
   queryFn: () => listServices({ limit: 200 }),
 })
 
-const services = computed(() => data.value?.services ?? [])
+const services = computed(() => data.value?.items ?? [])
 
 const filtered = computed(() => {
   let list = services.value
 
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter((s) => s.name.toLowerCase().includes(q) || s.image_ref.toLowerCase().includes(q))
+    list = list.filter((s) => s.name.toLowerCase().includes(q) || s.imageRef.toLowerCase().includes(q))
   }
 
   if (activeFilter.value === 'attention') {
     list = list.filter((s) => {
-      const running = s.replicas_running ?? 0
-      const desired = s.replicas_desired ?? 0
+      const running = s.replicasRunning ?? 0
+      const desired = s.replicasDesired ?? 0
       return running < desired
     })
   }
@@ -41,7 +41,7 @@ const filtered = computed(() => {
 
 const tallies = computed(() => ({
   all: services.value.length,
-  attention: services.value.filter((s) => (s.replicas_running ?? 0) < (s.replicas_desired ?? 0)).length,
+  attention: services.value.filter((s) => (s.replicasRunning ?? 0) < (s.replicasDesired ?? 0)).length,
 }))
 </script>
 
@@ -108,7 +108,7 @@ const tallies = computed(() => ({
       <div class="workloads__grid">
         <WorkloadCard
           v-for="service in filtered"
-          :key="service.service_id"
+          :key="service.serviceId"
           :service="service"
         />
       </div>

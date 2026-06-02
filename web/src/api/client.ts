@@ -33,10 +33,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     let operationId: string | undefined
 
     try {
-      const body = (await response.json()) as { code?: string; message?: string; operation_id?: string }
+      const body = (await response.json()) as { code?: string; message?: string; operationId?: string }
       code = body.code ?? code
       message = body.message ?? message
-      operationId = body.operation_id
+      operationId = body.operationId
     } catch {
       // use defaults
     }

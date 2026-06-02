@@ -4,16 +4,17 @@ import type { components } from './types.gen'
 export type Volume = components['schemas']['Volume']
 
 export interface ListVolumesParams {
-  agent_id?: string
+  agentId?: string
 }
 
 export interface ListVolumesResponse {
-  volumes: Volume[]
+  items: Volume[]
+  total: number
 }
 
 export function listVolumes(params: ListVolumesParams = {}): Promise<ListVolumesResponse> {
   const q = new URLSearchParams()
-  if (params.agent_id) q.set('agent_id', params.agent_id)
+  if (params.agentId) q.set('agentId', params.agentId)
   const qs = q.toString()
   return apiFetch<ListVolumesResponse>(`/api/volumes${qs ? `?${qs}` : ''}`)
 }

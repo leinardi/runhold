@@ -1,0 +1,24 @@
+ifndef MK_LOCAL_RUN_INCLUDED
+MK_LOCAL_RUN_INCLUDED := 1
+
+# Bootstrap token used only for local dev. Override via DEV_BOOTSTRAP_TOKEN env var.
+DEV_BOOTSTRAP_TOKEN ?= dev-bootstrap-token
+
+.PHONY: run
+run: go-build ## Build and start controller + agent for local dev (Ctrl+C stops both)
+	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
+	DATA_DIR="$${TMPDIR:-/tmp}/driftlock-agent-dev"; \
+	rm -rf "$$DATA_DIR"; \
+	mkdir -p "$$DATA_DIR"; \
+	echo "DriftLock dev stack — http://localhost:8080  (Ctrl+C to stop)"; \
+	DRIFTLOCK_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
+	  ./dist/controller & CTRL_PID=$$!; \
+	sleep 1; \
+	DRIFTLOCK_CONTROLLER__URL=ws://localhost:8080 \
+	DRIFTLOCK_CONTROLLER__BOOTSTRAP_TOKEN=$$TOKEN \
+	DRIFTLOCK_DATA_DIR="$$DATA_DIR" \
+	  ./dist/agent & AGENT_PID=$$!; \
+	trap "kill $$CTRL_PID $$AGENT_PID 2>/dev/null" INT TERM EXIT; \
+	wait
+
+endif  # MK_LOCAL_RUN_INCLUDED

@@ -34,21 +34,21 @@ const { data: service, isPending: servicePending } = useQuery({
 })
 
 const { data: tasksData, isPending: tasksPending } = useQuery({
-  queryKey: computed(() => queryKeys.tasks({ service_id: serviceId.value })),
-  queryFn: () => listTasks({ service_id: serviceId.value, limit: 50 }),
+  queryKey: computed(() => queryKeys.tasks({ serviceId: serviceId.value })),
+  queryFn: () => listTasks({ serviceId: serviceId.value, limit: 50 }),
 })
 
 const { data: auditData, isPending: auditPending } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ target_id: serviceId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ target_id: serviceId.value, limit: 10 }),
+  queryKey: computed(() => queryKeys.audit({ targetId: serviceId.value, limit: 10 })),
+  queryFn: () => listAuditEvents({ targetId: serviceId.value, limit: 10 }),
 })
 
 const isProtected = computed(() => service.value?.labels?.['driftlock.protect'] === 'true')
 
 const serviceStatus = computed(() => {
   if (!service.value) return 'pending' as const
-  const running = service.value.replicas_running ?? 0
-  const desired = service.value.replicas_desired ?? 0
+  const running = service.value.replicasRunning ?? 0
+  const desired = service.value.replicasDesired ?? 0
   if (running === 0 && desired > 0) return 'failed' as const
   if (running < desired) return 'restarting' as const
   return 'running' as const
@@ -137,7 +137,7 @@ async function openInspect() {
           <StatusBadge :status="serviceStatus" />
         </div>
         <p class="detail__subtitle">
-          {{ service.image_ref }}
+          {{ service.imageRef }}
         </p>
       </template>
 
@@ -186,7 +186,7 @@ async function openInspect() {
           <template v-if="tasksPending">
             <SkeletonCard :rows="3" />
           </template>
-          <template v-else-if="tasksData?.tasks.length">
+          <template v-else-if="tasksData?.items.length">
             <div class="tasks-table">
               <div class="tasks-table__header">
                 <span>Node</span>
@@ -195,19 +195,19 @@ async function openInspect() {
                 <span>Container</span>
               </div>
               <div
-                v-for="task in tasksData.tasks"
-                :key="task.task_id"
+                v-for="task in tasksData.items"
+                :key="task.taskId"
                 class="tasks-table__row"
               >
-                <span class="tasks-table__cell">{{ task.node_id ?? '—' }}</span>
+                <span class="tasks-table__cell">{{ task.nodeId ?? '—' }}</span>
                 <span class="tasks-table__cell">
-                  <StatusBadge :status="toTaskState(task.current_state)" />
+                  <StatusBadge :status="toTaskState(task.currentState)" />
                 </span>
                 <span class="tasks-table__cell tasks-table__cell--mono">
-                  {{ formatDate(task.started_at) }}
+                  {{ formatDate(task.startedAt) }}
                 </span>
                 <span class="tasks-table__cell tasks-table__cell--mono tasks-table__cell--truncate">
-                  {{ task.container_id ? task.container_id.slice(0, 12) : '—' }}
+                  {{ task.containerId ? task.containerId.slice(0, 12) : '—' }}
                 </span>
               </div>
             </div>
@@ -254,11 +254,11 @@ async function openInspect() {
           <dl class="info-list">
             <dt>Image ref</dt>
             <dd class="info-list__mono">
-              {{ service?.image_ref ?? '—' }}
+              {{ service?.imageRef ?? '—' }}
             </dd>
             <dt>Digest</dt>
             <dd class="info-list__mono">
-              {{ service?.image_digest ?? 'Not resolved' }}
+              {{ service?.imageDigest ?? 'Not resolved' }}
             </dd>
           </dl>
         </section>
@@ -271,15 +271,15 @@ async function openInspect() {
             <dt>Mode</dt>
             <dd>{{ service?.mode ?? '—' }}</dd>
             <dt>Replicas desired</dt>
-            <dd>{{ service?.replicas_desired ?? '—' }}</dd>
+            <dd>{{ service?.replicasDesired ?? '—' }}</dd>
             <dt>Replicas running</dt>
-            <dd>{{ service?.replicas_running ?? '—' }}</dd>
+            <dd>{{ service?.replicasRunning ?? '—' }}</dd>
             <dt>Stack</dt>
-            <dd>{{ service?.stack_name ?? 'None' }}</dd>
+            <dd>{{ service?.stackName ?? 'None' }}</dd>
             <dt>Update state</dt>
-            <dd>{{ service?.update_state ?? 'idle' }}</dd>
+            <dd>{{ service?.updateState ?? 'idle' }}</dd>
             <dt>Last collected</dt>
-            <dd>{{ formatDate(service?.collected_at) }}</dd>
+            <dd>{{ formatDate(service?.collectedAt) }}</dd>
           </dl>
         </section>
       </aside>

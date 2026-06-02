@@ -17,7 +17,7 @@ const offset = ref(0)
 
 const queryParams = computed<ListAuditParams>(() => ({
   result: filterResult.value || undefined,
-  target_type: filterTargetType.value || undefined,
+  targetType: filterTargetType.value || undefined,
   action: filterAction.value || undefined,
   since: filterSince.value || undefined,
   limit: PAGE_SIZE,

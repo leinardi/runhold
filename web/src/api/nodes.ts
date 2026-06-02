@@ -8,16 +8,12 @@ export interface ListNodesParams {
   availability?: 'active' | 'pause' | 'drain'
 }
 
-export interface ListNodesResponse {
-  nodes: Node[]
-}
-
-export function listNodes(params: ListNodesParams = {}): Promise<ListNodesResponse> {
+export function listNodes(params: ListNodesParams = {}): Promise<Node[]> {
   const q = new URLSearchParams()
   if (params.role) q.set('role', params.role)
   if (params.availability) q.set('availability', params.availability)
   const qs = q.toString()
-  return apiFetch<ListNodesResponse>(`/api/nodes${qs ? `?${qs}` : ''}`)
+  return apiFetch<Node[]>(`/api/nodes${qs ? `?${qs}` : ''}`)
 }
 
 export function getNode(nodeId: string): Promise<Node> {
