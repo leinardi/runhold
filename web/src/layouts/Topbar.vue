@@ -65,16 +65,16 @@ const healthLabel = computed(() =>
     <div class="topbar__user">
       <button
         class="topbar__user-chip"
-        aria-label="Account: roberto, Operator"
-        title="roberto · Operator"
+        aria-label="Account: Roberto, Admin"
+        title="Roberto · Admin"
       >
         <span
           class="topbar__avatar"
           aria-hidden="true"
         >ro</span>
         <span class="topbar__who">
-          <span class="topbar__name">roberto</span>
-          <span class="topbar__role">Operator</span>
+          <span class="topbar__name">Roberto</span>
+          <span class="topbar__role">Admin</span>
         </span>
         <ChevronDown
           :size="14"
@@ -91,12 +91,12 @@ const healthLabel = computed(() =>
 .topbar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  height: 52px;
-  padding: 0 var(--space-6);
-  background: var(--surface-1);
+  gap: 12px;
+  height: 54px;
+  padding: 0 18px;
+  background: color-mix(in oklch, var(--bg-base) 80%, transparent);
   border-bottom: 1px solid var(--border-subtle);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -129,12 +129,12 @@ const healthLabel = computed(() =>
 .topbar__health {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border-subtle);
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-full);
-  background: transparent;
+  background: var(--surface-2);
   color: var(--fg-muted);
   font-size: 12.5px;
   font-weight: 500;
@@ -157,12 +157,14 @@ const healthLabel = computed(() =>
 }
 
 .topbar__health--bad {
-  border-color: var(--warn-border);
-  color: var(--warn);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
 }
 
 .topbar__health--bad .topbar__health-dot {
-  background: var(--warn);
+  background: var(--danger);
+  box-shadow: none;
 }
 
 .topbar__health-dot {
@@ -170,6 +172,7 @@ const healthLabel = computed(() =>
   height: 7px;
   border-radius: var(--radius-full);
   background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-bg);
   flex-shrink: 0;
 }
 
@@ -180,17 +183,19 @@ const healthLabel = computed(() =>
 .topbar__search {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-  max-width: 480px;
+  gap: 9px;
+  flex: 0 1 360px;
+  min-width: 240px;
+  max-width: 420px;
   height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-subtle);
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  background: var(--surface-3);
+  background: var(--surface-2);
   cursor: pointer;
-  color: var(--fg-faint);
+  color: var(--fg-subtle);
   text-align: left;
+  white-space: nowrap;
 }
 
 .topbar__search:hover {
@@ -232,17 +237,18 @@ const healthLabel = computed(() =>
 
 .topbar__user {
   flex-shrink: 0;
+  margin-left: 2px;
 }
 
 .topbar__user-chip {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   height: 34px;
-  padding: 0 var(--space-2) 0 var(--space-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: transparent;
+  padding: 0 9px 0 5px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
   cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease-out),
@@ -260,18 +266,18 @@ const healthLabel = computed(() =>
 }
 
 .topbar__avatar {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: var(--radius-full);
   background: var(--primary-bg);
-  border: 1px solid var(--primary-border);
   color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   font-family: var(--font-sans);
+  text-transform: uppercase;
   flex-shrink: 0;
 }
 
@@ -279,18 +285,18 @@ const healthLabel = computed(() =>
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .topbar__name {
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--fg);
 }
 
 .topbar__role {
-  font-size: 11px;
-  color: var(--fg-faint);
+  font-size: 10.5px;
+  color: var(--fg-subtle);
 }
 
 .topbar__chevron {
