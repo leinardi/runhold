@@ -68,7 +68,7 @@ defineEmits<{
 }
 
 .prob-row:hover {
-  background: var(--surface-2);
+  background: var(--surface-1);
 }
 
 .prob-row:focus-visible {
