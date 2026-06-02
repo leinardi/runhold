@@ -1,0 +1,30 @@
+ifndef MK_LOCAL_FRONTEND_INCLUDED
+MK_LOCAL_FRONTEND_INCLUDED := 1
+
+FRONTEND_DIR := $(REPO_ROOT)/web
+
+.PHONY: frontend-install
+frontend-install: ## Install frontend npm dependencies
+	cd "$(FRONTEND_DIR)" && npm install
+
+.PHONY: frontend-dev
+frontend-dev: ## Start Vite dev server (http://localhost:5173)
+	cd "$(FRONTEND_DIR)" && npm run dev
+
+.PHONY: frontend-build
+frontend-build: ## Build frontend for production (outputs to web/dist/)
+	cd "$(FRONTEND_DIR)" && npm run build
+
+.PHONY: frontend-lint
+frontend-lint: ## Run ESLint on frontend source
+	cd "$(FRONTEND_DIR)" && npm run lint
+
+.PHONY: frontend-typecheck
+frontend-typecheck: ## Run TypeScript type check on frontend source
+	cd "$(FRONTEND_DIR)" && npm run typecheck
+
+.PHONY: api-types
+api-types: ## Regenerate TypeScript types from api/openapi.yaml
+	cd "$(FRONTEND_DIR)" && npx openapi-typescript "$(REPO_ROOT)/api/openapi.yaml" -o src/api/types.gen.ts
+
+endif  # MK_LOCAL_FRONTEND_INCLUDED
