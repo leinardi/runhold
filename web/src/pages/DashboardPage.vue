@@ -232,6 +232,7 @@ const lastChecked = computed(() =>
 
 .page-head {
   margin-bottom: 20px;
+  line-height: normal;
 }
 
 .page-head h1 {
@@ -245,7 +246,6 @@ const lastChecked = computed(() =>
 .sub {
   font-size: 13px;
   color: var(--fg-subtle);
-  margin-top: 4px;
 }
 
 .inv-skeleton {
