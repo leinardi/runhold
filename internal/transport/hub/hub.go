@@ -432,48 +432,113 @@ func (hub *Hub) handleInventorySnapshot(
 		kinds[k] = true
 	}
 
-	for idx := range payload.Nodes {
-		err = hub.upsertNode(ctx, sess.agentID, &payload.Nodes[idx])
+	for _, step := range hub.snapshotSteps(&payload, kinds) {
+		err = step(ctx, sess.agentID)
 		if err != nil {
 			return err
-		}
-	}
-
-	containerIDs := make([]string, 0, len(payload.Containers))
-	for idx := range payload.Containers {
-		err = hub.upsertContainer(ctx, sess.agentID, &payload.Containers[idx])
-		if err != nil {
-			return err
-		}
-
-		containerIDs = append(containerIDs, payload.Containers[idx].ContainerID)
-	}
-
-	if kinds[wire.KindContainer] {
-		err = hub.queries.PruneContainersNotIn(ctx, sess.agentID, containerIDs)
-		if err != nil {
-			return fmt.Errorf("prune containers: %w", err)
-		}
-	}
-
-	serviceIDs := make([]string, 0, len(payload.Services))
-	for idx := range payload.Services {
-		err = hub.upsertService(ctx, sess.agentID, &payload.Services[idx])
-		if err != nil {
-			return err
-		}
-
-		serviceIDs = append(serviceIDs, payload.Services[idx].ServiceID)
-	}
-
-	if kinds[wire.KindService] {
-		err = hub.queries.PruneServicesNotIn(ctx, sess.agentID, serviceIDs)
-		if err != nil {
-			return fmt.Errorf("prune services: %w", err)
 		}
 	}
 
 	return nil
+}
+
+type snapshotStep func(ctx context.Context, agentID string) error
+
+func (hub *Hub) snapshotSteps(
+	payload *wire.InventorySnapshotPayload,
+	kinds map[wire.InventoryKind]bool,
+) []snapshotStep {
+	return []snapshotStep{
+		func(ctx context.Context, agentID string) error {
+			for idx := range payload.Nodes {
+				err := hub.upsertNode(ctx, agentID, &payload.Nodes[idx])
+				if err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
+		upsertAndPrune(
+			payload.Containers,
+			func(rec *wire.ContainerRecord) string { return rec.ContainerID },
+			hub.upsertContainer,
+			hub.queries.PruneContainersNotIn,
+			"containers",
+			kinds[wire.KindContainer],
+		),
+		upsertAndPrune(
+			payload.Services,
+			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
+			hub.upsertService,
+			hub.queries.PruneServicesNotIn,
+			"services",
+			kinds[wire.KindService],
+		),
+		upsertAndPrune(
+			payload.Networks,
+			func(rec *wire.NetworkRecord) string { return rec.NetworkID },
+			hub.upsertNetwork,
+			hub.queries.PruneNetworksNotIn,
+			"networks",
+			kinds[wire.KindNetwork],
+		),
+		upsertAndPrune(
+			payload.Volumes,
+			func(rec *wire.VolumeRecord) string { return rec.VolumeName },
+			hub.upsertVolume,
+			hub.queries.PruneVolumesNotIn,
+			"volumes",
+			kinds[wire.KindVolume],
+		),
+		upsertAndPrune(
+			payload.Configs,
+			func(rec *wire.ConfigRecord) string { return rec.ConfigID },
+			hub.upsertConfig,
+			hub.queries.PruneConfigsNotIn,
+			"configs",
+			kinds[wire.KindConfig],
+		),
+		upsertAndPrune(
+			payload.Secrets,
+			func(rec *wire.SecretRecord) string { return rec.SecretID },
+			hub.upsertSecret,
+			hub.queries.PruneSecretsNotIn,
+			"secrets",
+			kinds[wire.KindSecret],
+		),
+	}
+}
+
+func upsertAndPrune[T any](
+	items []T,
+	idFn func(*T) string,
+	upsert func(context.Context, string, *T) error,
+	prune func(context.Context, string, []string) error,
+	kindName string,
+	pruneAuthoritative bool,
+) snapshotStep {
+	return func(ctx context.Context, agentID string) error {
+		ids := make([]string, 0, len(items))
+
+		for idx := range items {
+			err := upsert(ctx, agentID, &items[idx])
+			if err != nil {
+				return err
+			}
+
+			ids = append(ids, idFn(&items[idx]))
+		}
+
+		if pruneAuthoritative {
+			err := prune(ctx, agentID, ids)
+			if err != nil {
+				return fmt.Errorf("prune %s: %w", kindName, err)
+			}
+		}
+
+		return nil
+	}
 }
 
 func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
@@ -679,4 +744,154 @@ func parseBearerToken(authorization string) (agentID, rawToken string, err error
 
 func isClosedError(err error) bool {
 	return websocket.CloseStatus(err) != -1
+}
+
+func (hub *Hub) upsertNetwork(ctx context.Context, agentID string, rec *wire.NetworkRecord) error {
+	labelsJSON, err := marshalLabels(rec.Labels, "network")
+	if err != nil {
+		return err
+	}
+
+	var ipamJSON sql.NullString
+
+	if len(rec.IPAM) > 0 {
+		data, mErr := json.Marshal(rec.IPAM)
+		if mErr != nil {
+			return fmt.Errorf("marshal network ipam: %w", mErr)
+		}
+
+		ipamJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	err = hub.queries.UpsertNetwork(ctx, &db.UpsertNetworkParams{
+		NetworkID:   rec.NetworkID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        rec.Name,
+		Driver:      rec.Driver,
+		Scope:       rec.Scope,
+		IPAMJson:    ipamJSON,
+		Labels:      labelsJSON,
+		Internal:    rec.Internal,
+		Attachable:  rec.Attachable,
+		Ingress:     rec.Ingress,
+		CollectedAt: collectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert network %q: %w", rec.NetworkID, err)
+	}
+
+	return nil
+}
+
+func (hub *Hub) upsertVolume(ctx context.Context, agentID string, rec *wire.VolumeRecord) error {
+	labelsJSON, err := marshalLabels(rec.Labels, "volume")
+	if err != nil {
+		return err
+	}
+
+	var optsJSON sql.NullString
+
+	if len(rec.Options) > 0 {
+		data, mErr := json.Marshal(rec.Options)
+		if mErr != nil {
+			return fmt.Errorf("marshal volume options: %w", mErr)
+		}
+
+		optsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	err = hub.queries.UpsertVolume(ctx, &db.UpsertVolumeParams{
+		VolumeName:  rec.VolumeName,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Driver:      rec.Driver,
+		Scope:       rec.Scope,
+		Mountpoint:  sql.NullString{String: rec.Mountpoint, Valid: rec.Mountpoint != ""},
+		Labels:      labelsJSON,
+		Options:     optsJSON,
+		CollectedAt: collectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert volume %q: %w", rec.VolumeName, err)
+	}
+
+	return nil
+}
+
+//nolint:dupl // upsertConfig and upsertSecret are deliberately separate per-kind functions
+func (hub *Hub) upsertConfig(ctx context.Context, agentID string, rec *wire.ConfigRecord) error {
+	labelsJSON, err := marshalLabels(rec.Labels, "config")
+	if err != nil {
+		return err
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	err = hub.queries.UpsertConfig(ctx, &db.UpsertConfigParams{
+		ConfigID:    rec.ConfigID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        rec.Name,
+		Labels:      labelsJSON,
+		CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+		UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
+		CollectedAt: collectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert config %q: %w", rec.ConfigID, err)
+	}
+
+	return nil
+}
+
+//nolint:dupl // upsertConfig and upsertSecret are deliberately separate per-kind functions
+func (hub *Hub) upsertSecret(ctx context.Context, agentID string, rec *wire.SecretRecord) error {
+	labelsJSON, err := marshalLabels(rec.Labels, "secret")
+	if err != nil {
+		return err
+	}
+
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	err = hub.queries.UpsertSecret(ctx, &db.UpsertSecretParams{
+		SecretID:    rec.SecretID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        rec.Name,
+		Labels:      labelsJSON,
+		CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+		UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
+		CollectedAt: collectedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert secret %q: %w", rec.SecretID, err)
+	}
+
+	return nil
+}
+
+func marshalLabels(labels map[string]string, kind string) (sql.NullString, error) {
+	if len(labels) == 0 {
+		return sql.NullString{}, nil
+	}
+
+	data, err := json.Marshal(labels)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("marshal %s labels: %w", kind, err)
+	}
+
+	return sql.NullString{String: string(data), Valid: true}, nil
 }

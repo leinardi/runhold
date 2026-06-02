@@ -123,3 +123,9 @@ func configFromRow(row *sqlcgen.Config) Config {
 		CollectedAt: row.CollectedAt,
 	}
 }
+
+// PruneConfigsNotIn removes config rows for the given agent whose config_id
+// is not in the provided set. Empty keep removes all rows for the agent.
+func (qrs *Queries) PruneConfigsNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "configs", "config_id", agentID, keep)
+}
