@@ -23,6 +23,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/leinardi/driftlock/internal/db/sqlcgen"
@@ -307,4 +308,47 @@ func nullTimeToNullString(nullTime sql.NullTime) sql.NullString {
 	}
 
 	return sql.NullString{String: nullTime.Time.UTC().Format(time.RFC3339), Valid: true}
+}
+
+// pruneByAgentNotIn deletes rows from table where agent_id = agentID and idColumn
+// is not in keep. If keep is empty, all rows for the agent are removed.
+// table and idColumn are caller-controlled constants (never user input), so the
+// fmt.Sprintf is safe; gosec G201 is suppressed accordingly.
+func (qrs *Queries) pruneByAgentNotIn(
+	ctx context.Context,
+	table, idColumn, agentID string,
+	keep []string,
+) error {
+	if len(keep) == 0 {
+		//nolint:gosec // table is a code constant
+		query := fmt.Sprintf("DELETE FROM %s WHERE agent_id = ?", table)
+
+		_, err := qrs.sqlDB.ExecContext(ctx, query, agentID)
+		if err != nil {
+			return fmt.Errorf("prune %s for agent %q: %w", table, agentID, err)
+		}
+
+		return nil
+	}
+
+	placeholders := strings.Repeat("?,", len(keep)-1) + "?"
+	//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
+	query := fmt.Sprintf(
+		"DELETE FROM %s WHERE agent_id = ? AND %s NOT IN (%s)",
+		table, idColumn, placeholders,
+	)
+
+	args := make([]any, 0, len(keep)+1)
+	args = append(args, agentID)
+
+	for _, id := range keep {
+		args = append(args, id)
+	}
+
+	_, err := qrs.sqlDB.ExecContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("prune %s for agent %q: %w", table, agentID, err)
+	}
+
+	return nil
 }
