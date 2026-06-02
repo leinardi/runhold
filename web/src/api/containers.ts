@@ -2,27 +2,26 @@ import { apiFetch } from './client'
 import type { components } from './types.gen'
 
 export type Container = components['schemas']['Container']
-export type PaginationMeta = components['schemas']['PaginationMeta']
 
 export interface ListContainersParams {
-  agent_id?: string
-  node_id?: string
-  service_id?: string
+  agentId?: string
+  nodeId?: string
+  serviceId?: string
   status?: string
   limit?: number
   offset?: number
 }
 
 export interface ListContainersResponse {
-  containers: Container[]
-  meta: PaginationMeta
+  items: Container[]
+  total: number
 }
 
 export function listContainers(params: ListContainersParams = {}): Promise<ListContainersResponse> {
   const q = new URLSearchParams()
-  if (params.agent_id) q.set('agent_id', params.agent_id)
-  if (params.node_id) q.set('node_id', params.node_id)
-  if (params.service_id) q.set('service_id', params.service_id)
+  if (params.agentId) q.set('agentId', params.agentId)
+  if (params.nodeId) q.set('nodeId', params.nodeId)
+  if (params.serviceId) q.set('serviceId', params.serviceId)
   if (params.status) q.set('status', params.status)
   if (params.limit != null) q.set('limit', String(params.limit))
   if (params.offset != null) q.set('offset', String(params.offset))

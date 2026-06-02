@@ -25,13 +25,13 @@ const { data: node, isPending: nodePending } = useQuery({
 })
 
 const { data: tasksData, isPending: tasksPending } = useQuery({
-  queryKey: computed(() => queryKeys.tasks({ node_id: nodeId.value })),
-  queryFn: () => listTasks({ node_id: nodeId.value, limit: 50 }),
+  queryKey: computed(() => queryKeys.tasks({ nodeId: nodeId.value })),
+  queryFn: () => listTasks({ nodeId: nodeId.value, limit: 50 }),
 })
 
 const { data: auditData, isPending: auditPending } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ target_id: nodeId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ target_id: nodeId.value, limit: 10 }),
+  queryKey: computed(() => queryKeys.audit({ targetId: nodeId.value, limit: 10 })),
+  queryFn: () => listAuditEvents({ targetId: nodeId.value, limit: 10 }),
 })
 
 function formatBytes(bytes: number | null | undefined): string {
@@ -80,16 +80,16 @@ async function openInspect() {
             {{ node.hostname }}
           </h1>
           <AgentPill
-            v-if="node.agent_status"
-            :status="node.agent_status"
+            v-if="node.agentStatus"
+            :status="node.agentStatus"
           />
           <span
-            v-if="node.manager_status === 'leader'"
+            v-if="node.managerStatus === 'leader'"
             class="detail__leader"
           >Leader</span>
         </div>
         <p class="detail__subtitle">
-          {{ node.node_id }}
+          {{ node.nodeId }}
         </p>
       </template>
 
@@ -111,11 +111,11 @@ async function openInspect() {
     <div class="nd-grid">
       <div class="nd-tile">
         <span class="nd-tile__label">Agent</span>
-        <span class="nd-tile__value">{{ node?.agent_status ?? 'Not enrolled' }}</span>
+        <span class="nd-tile__value">{{ node?.agentStatus ?? 'Not enrolled' }}</span>
       </div>
       <div class="nd-tile">
         <span class="nd-tile__label">Docker engine</span>
-        <span class="nd-tile__value">{{ node?.engine_version ?? '—' }}</span>
+        <span class="nd-tile__value">{{ node?.engineVersion ?? '—' }}</span>
       </div>
       <div class="nd-tile">
         <span class="nd-tile__label">Swarm role</span>
@@ -123,7 +123,7 @@ async function openInspect() {
       </div>
       <div class="nd-tile">
         <span class="nd-tile__label">Memory</span>
-        <span class="nd-tile__value">{{ formatBytes(node?.mem_bytes) }}</span>
+        <span class="nd-tile__value">{{ formatBytes(node?.memBytes) }}</span>
       </div>
     </div>
 
@@ -137,7 +137,7 @@ async function openInspect() {
           <template v-if="tasksPending">
             <SkeletonCard :rows="3" />
           </template>
-          <template v-else-if="tasksData?.tasks.length">
+          <template v-else-if="tasksData?.items.length">
             <div class="tasks-table">
               <div class="tasks-table__header">
                 <span>Service</span>
@@ -145,18 +145,18 @@ async function openInspect() {
                 <span>Started</span>
               </div>
               <div
-                v-for="task in tasksData.tasks"
-                :key="task.task_id"
+                v-for="task in tasksData.items"
+                :key="task.taskId"
                 class="tasks-table__row"
               >
                 <RouterLink
-                  :to="`/workloads/${task.service_id}`"
+                  :to="`/workloads/${task.serviceId}`"
                   class="tasks-table__cell tasks-table__cell--link"
                 >
-                  {{ task.service_id.slice(0, 12) }}
+                  {{ task.serviceId.slice(0, 12) }}
                 </RouterLink>
-                <span class="tasks-table__cell">{{ task.current_state }}</span>
-                <span class="tasks-table__cell tasks-table__cell--mono">{{ formatDate(task.started_at) }}</span>
+                <span class="tasks-table__cell">{{ task.currentState }}</span>
+                <span class="tasks-table__cell tasks-table__cell--mono">{{ formatDate(task.startedAt) }}</span>
               </div>
             </div>
           </template>
@@ -194,11 +194,11 @@ async function openInspect() {
             <dt>Arch</dt>
             <dd>{{ node?.arch ?? '—' }}</dd>
             <dt>CPUs</dt>
-            <dd>{{ node?.cpu_count ?? '—' }}</dd>
+            <dd>{{ node?.cpuCount ?? '—' }}</dd>
             <dt>Address</dt>
             <dd>{{ node?.addr ?? '—' }}</dd>
             <dt>Last seen</dt>
-            <dd>{{ formatDate(node?.last_seen_at) }}</dd>
+            <dd>{{ formatDate(node?.lastSeenAt) }}</dd>
           </dl>
         </section>
 

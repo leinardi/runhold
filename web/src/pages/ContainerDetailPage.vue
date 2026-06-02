@@ -34,8 +34,8 @@ const { data: container, isPending: containerPending } = useQuery({
 })
 
 const { data: auditData, isPending: auditPending } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ target_id: containerId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ target_id: containerId.value, limit: 10 }),
+  queryKey: computed(() => queryKeys.audit({ targetId: containerId.value, limit: 10 })),
+  queryFn: () => listAuditEvents({ targetId: containerId.value, limit: 10 }),
 })
 
 const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')
@@ -139,7 +139,7 @@ async function openInspect() {
           <StatusBadge :status="containerStatus" />
         </div>
         <p class="detail__subtitle">
-          {{ container.container_id.slice(0, 12) }}
+          {{ container.containerId.slice(0, 12) }}
         </p>
       </template>
 
@@ -226,11 +226,11 @@ async function openInspect() {
           <dl class="info-list">
             <dt>Image ref</dt>
             <dd class="info-list__mono">
-              {{ container?.image_ref ?? '—' }}
+              {{ container?.imageRef ?? '—' }}
             </dd>
             <dt>Image ID</dt>
             <dd class="info-list__mono">
-              {{ container?.image_id ? container.image_id.slice(0, 16) : '—' }}
+              {{ container?.imageId ? container.imageId.slice(0, 16) : '—' }}
             </dd>
           </dl>
         </section>
@@ -243,19 +243,19 @@ async function openInspect() {
             <dt>Status</dt>
             <dd>{{ container?.status ?? '—' }}</dd>
             <dt>Health</dt>
-            <dd>{{ container?.health_status ?? 'N/A' }}</dd>
+            <dd>{{ container?.healthStatus ?? 'N/A' }}</dd>
             <dt>Restarts</dt>
-            <dd>{{ container?.restart_count ?? 0 }}</dd>
+            <dd>{{ container?.restartCount ?? 0 }}</dd>
             <dt>Node</dt>
-            <dd>{{ container?.node_id ?? '—' }}</dd>
+            <dd>{{ container?.nodeId ?? '—' }}</dd>
             <dt>Compose project</dt>
-            <dd>{{ container?.compose_project ?? 'N/A' }}</dd>
+            <dd>{{ container?.composeProject ?? 'N/A' }}</dd>
             <dt>Service</dt>
-            <dd>{{ container?.service_id ?? 'standalone' }}</dd>
+            <dd>{{ container?.serviceId ?? 'standalone' }}</dd>
             <dt>Created</dt>
-            <dd>{{ formatDate(container?.created_at) }}</dd>
+            <dd>{{ formatDate(container?.createdAt) }}</dd>
             <dt>Started</dt>
-            <dd>{{ formatDate(container?.started_at) }}</dd>
+            <dd>{{ formatDate(container?.startedAt) }}</dd>
           </dl>
         </section>
       </aside>

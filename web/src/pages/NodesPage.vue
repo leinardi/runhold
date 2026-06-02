@@ -15,7 +15,7 @@ const { data, isPending, isError } = useQuery({
   queryFn: () => listNodes(),
 })
 
-const nodes = computed(() => data.value?.nodes ?? [])
+const nodes = computed(() => data.value ?? [])
 
 const filtered = computed(() => {
   if (activeFilter.value === 'online') return nodes.value.filter((n) => n.status === 'ready')
@@ -82,7 +82,7 @@ const tallies = computed(() => ({
       <div class="nodes__grid">
         <NodeCard
           v-for="node in filtered"
-          :key="node.node_id"
+          :key="node.nodeId"
           :node="node"
         />
       </div>

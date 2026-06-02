@@ -30,8 +30,8 @@ const actionPending = ref(false)
 const isProtected = computed(() => props.service.labels?.['driftlock.protect'] === 'true')
 
 const serviceStatus = computed(() => {
-  const running = props.service.replicas_running ?? 0
-  const desired = props.service.replicas_desired ?? 0
+  const running = props.service.replicasRunning ?? 0
+  const desired = props.service.replicasDesired ?? 0
   if (running === 0 && desired > 0) return 'failed' as const
   if (running < desired) return 'restarting' as const
   return 'running' as const
@@ -41,12 +41,12 @@ async function handleRestart() {
   showRestartConfirm.value = false
   actionPending.value = true
   try {
-    await restartService(props.service.service_id)
+    await restartService(props.service.serviceId)
     toast.success(`Restarting ${props.service.name}`, {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.service(props.service.service_id) })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.service(props.service.serviceId) })
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch {
     toast.error(`Failed to restart ${props.service.name}`)
@@ -59,7 +59,7 @@ async function handleRemove() {
   showRemoveConfirm.value = false
   actionPending.value = true
   try {
-    await deleteService(props.service.service_id)
+    await deleteService(props.service.serviceId)
     toast.success(`Removed ${props.service.name}`, {
       actionLabel: 'View in activity',
       actionTo: '/activity',
@@ -78,7 +78,7 @@ async function openInspect() {
   showInspect.value = true
   inspectLoading.value = true
   try {
-    inspectData.value = await inspectService(props.service.service_id)
+    inspectData.value = await inspectService(props.service.serviceId)
   } catch {
     inspectData.value = null
   } finally {
@@ -99,7 +99,7 @@ async function openInspect() {
       </div>
       <div class="wcard__meta">
         <RouterLink
-          :to="`/workloads/${service.service_id}`"
+          :to="`/workloads/${service.serviceId}`"
           class="wcard__name"
         >
           {{ service.name }}
@@ -107,7 +107,7 @@ async function openInspect() {
         <div class="wcard__chips">
           <TypeChip workload-type="swarm" />
           <span class="wcard__replicas">
-            {{ service.replicas_running ?? 0 }}/{{ service.replicas_desired ?? 0 }} replicas
+            {{ service.replicasRunning ?? 0 }}/{{ service.replicasDesired ?? 0 }} replicas
           </span>
         </div>
       </div>
@@ -115,7 +115,7 @@ async function openInspect() {
     </header>
 
     <div class="wcard__body">
-      <span class="wcard__image">{{ service.image_ref }}</span>
+      <span class="wcard__image">{{ service.imageRef }}</span>
     </div>
 
     <footer class="wcard__footer">

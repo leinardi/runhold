@@ -18,7 +18,7 @@ const { data, isPending, isError } = useQuery({
   queryFn: () => listContainers({ limit: 200 }),
 })
 
-const containers = computed(() => data.value?.containers ?? [])
+const containers = computed(() => data.value?.items ?? [])
 
 const filtered = computed(() => {
   let list = containers.value
@@ -26,7 +26,7 @@ const filtered = computed(() => {
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
     list = list.filter(
-      (c) => c.name.toLowerCase().includes(q) || c.image_ref.toLowerCase().includes(q),
+      (c) => c.name.toLowerCase().includes(q) || c.imageRef.toLowerCase().includes(q),
     )
   }
 
@@ -116,7 +116,7 @@ const tallies = computed(() => ({
       <div class="containers__grid">
         <ContainerCard
           v-for="container in filtered"
-          :key="container.container_id"
+          :key="container.containerId"
           :container="container"
         />
       </div>

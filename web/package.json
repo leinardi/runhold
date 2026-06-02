@@ -4,12 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "dev": "NODE_OPTIONS='--disable-warning=DEP0205' vite",
+    "build": "vue-tsc --noEmit && NODE_OPTIONS='--disable-warning=DEP0205' vite build",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
-    "preview": "vite preview"
+    "preview": "NODE_OPTIONS='--disable-warning=DEP0205' vite preview"
   },
   "dependencies": {
     "@lucide/vue": "^1.17.0",

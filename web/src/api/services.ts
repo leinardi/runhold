@@ -2,7 +2,6 @@ import { apiFetch } from './client'
 import type { components } from './types.gen'
 
 export type Service = components['schemas']['Service']
-export type PaginationMeta = components['schemas']['PaginationMeta']
 
 export interface ListServicesParams {
   stack?: string
@@ -11,8 +10,8 @@ export interface ListServicesParams {
 }
 
 export interface ListServicesResponse {
-  services: Service[]
-  meta: PaginationMeta
+  items: Service[]
+  total: number
 }
 
 export function listServices(params: ListServicesParams = {}): Promise<ListServicesResponse> {

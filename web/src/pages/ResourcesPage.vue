@@ -52,10 +52,10 @@ const { data: secretsData, isPending: secretsPending } = useQuery({
 })
 
 const tabs = computed(() => [
-  { key: 'networks' as ResourceTab, label: 'Networks', count: networksData.value?.networks.length ?? 0 },
-  { key: 'volumes' as ResourceTab, label: 'Volumes', count: volumesData.value?.volumes.length ?? 0 },
-  { key: 'configs' as ResourceTab, label: 'Configs', count: configsData.value?.configs.length ?? 0 },
-  { key: 'secrets' as ResourceTab, label: 'Secrets', count: secretsData.value?.secrets.length ?? 0 },
+  { key: 'networks' as ResourceTab, label: 'Networks', count: networksData.value?.items.length ?? 0 },
+  { key: 'volumes' as ResourceTab, label: 'Volumes', count: volumesData.value?.items.length ?? 0 },
+  { key: 'configs' as ResourceTab, label: 'Configs', count: configsData.value?.items.length ?? 0 },
+  { key: 'secrets' as ResourceTab, label: 'Secrets', count: secretsData.value?.items.length ?? 0 },
 ])
 
 const isPending = computed(() => {
@@ -103,7 +103,7 @@ function formatDate(dateStr: string | null | undefined): string {
 
     <!-- Networks -->
     <template v-else-if="activeTab === 'networks'">
-      <template v-if="networksData?.networks.length">
+      <template v-if="networksData?.items.length">
         <div class="tbl">
           <div class="tbl__header">
             <span>Name</span>
@@ -113,8 +113,8 @@ function formatDate(dateStr: string | null | undefined): string {
             <span>Internal</span>
           </div>
           <div
-            v-for="n in networksData.networks"
-            :key="n.network_id"
+            v-for="n in networksData.items"
+            :key="n.networkId"
             class="tbl__row"
           >
             <span class="tbl__cell tbl__cell--mono">{{ n.name }}</span>
@@ -134,7 +134,7 @@ function formatDate(dateStr: string | null | undefined): string {
 
     <!-- Volumes -->
     <template v-else-if="activeTab === 'volumes'">
-      <template v-if="volumesData?.volumes.length">
+      <template v-if="volumesData?.items.length">
         <div class="tbl">
           <div class="tbl__header">
             <span>Name</span>
@@ -143,14 +143,14 @@ function formatDate(dateStr: string | null | undefined): string {
             <span>Mount point</span>
           </div>
           <div
-            v-for="v in volumesData.volumes"
-            :key="v.volume_name"
+            v-for="v in volumesData.items"
+            :key="v.volumeName"
             class="tbl__row"
           >
-            <span class="tbl__cell tbl__cell--mono">{{ v.volume_name }}</span>
+            <span class="tbl__cell tbl__cell--mono">{{ v.volumeName }}</span>
             <span class="tbl__cell">{{ v.driver }}</span>
             <span class="tbl__cell">{{ v.scope }}</span>
-            <span class="tbl__cell tbl__cell--mono tbl__cell--truncate">{{ v.mount_point ?? '—' }}</span>
+            <span class="tbl__cell tbl__cell--mono tbl__cell--truncate">{{ v.mountPoint ?? '—' }}</span>
           </div>
         </div>
       </template>
@@ -163,7 +163,7 @@ function formatDate(dateStr: string | null | undefined): string {
 
     <!-- Configs -->
     <template v-else-if="activeTab === 'configs'">
-      <template v-if="configsData?.configs.length">
+      <template v-if="configsData?.items.length">
         <div class="tbl">
           <div class="tbl__header">
             <span>Name</span>
@@ -171,13 +171,13 @@ function formatDate(dateStr: string | null | undefined): string {
             <span>Updated</span>
           </div>
           <div
-            v-for="c in configsData.configs"
-            :key="c.config_id"
+            v-for="c in configsData.items"
+            :key="c.configId"
             class="tbl__row"
           >
             <span class="tbl__cell tbl__cell--mono">{{ c.name }}</span>
-            <span class="tbl__cell">{{ formatDate(c.created_at) }}</span>
-            <span class="tbl__cell">{{ formatDate(c.updated_at) }}</span>
+            <span class="tbl__cell">{{ formatDate(c.createdAt) }}</span>
+            <span class="tbl__cell">{{ formatDate(c.updatedAt) }}</span>
           </div>
         </div>
       </template>
@@ -190,7 +190,7 @@ function formatDate(dateStr: string | null | undefined): string {
 
     <!-- Secrets -->
     <template v-else-if="activeTab === 'secrets'">
-      <template v-if="secretsData?.secrets.length">
+      <template v-if="secretsData?.items.length">
         <div class="tbl">
           <div class="tbl__header">
             <span>Name</span>
@@ -198,13 +198,13 @@ function formatDate(dateStr: string | null | undefined): string {
             <span>Updated</span>
           </div>
           <div
-            v-for="s in secretsData.secrets"
-            :key="s.secret_id"
+            v-for="s in secretsData.items"
+            :key="s.secretId"
             class="tbl__row"
           >
             <span class="tbl__cell tbl__cell--mono">{{ s.name }}</span>
-            <span class="tbl__cell">{{ formatDate(s.created_at) }}</span>
-            <span class="tbl__cell">{{ formatDate(s.updated_at) }}</span>
+            <span class="tbl__cell">{{ formatDate(s.createdAt) }}</span>
+            <span class="tbl__cell">{{ formatDate(s.updatedAt) }}</span>
           </div>
         </div>
       </template>

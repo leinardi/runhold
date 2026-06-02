@@ -41,22 +41,22 @@ const isLoading = computed(
   () => servicesPending.value || nodesPending.value || containersPending.value || agentsPending.value,
 )
 
-const serviceCount = computed(() => servicesData.value?.services.length ?? 0)
-const nodeCount = computed(() => nodesData.value?.nodes.length ?? 0)
+const serviceCount = computed(() => servicesData.value?.items.length ?? 0)
+const nodeCount = computed(() => nodesData.value?.length ?? 0)
 
 const runningContainerCount = computed(
-  () => containersData.value?.containers.filter((c) => c.status === 'running').length ?? 0,
+  () => containersData.value?.items.filter((c) => c.status === 'running').length ?? 0,
 )
 
 const onlineAgentCount = computed(
-  () => agentsData.value?.agents.filter((a) => a.status === 'online').length ?? 0,
+  () => agentsData.value?.filter((a) => a.status === 'online').length ?? 0,
 )
 
 const failedContainers = computed(() =>
-  containersData.value?.containers.filter((c) => c.health_status === 'unhealthy') ?? [],
+  containersData.value?.items.filter((c) => c.healthStatus === 'unhealthy') ?? [],
 )
 
-const offlineAgents = computed(() => agentsData.value?.agents.filter((a) => a.status === 'offline') ?? [])
+const offlineAgents = computed(() => agentsData.value?.filter((a) => a.status === 'offline') ?? [])
 
 const hasProblems = computed(
   () => failedContainers.value.length > 0 || offlineAgents.value.length > 0,
@@ -129,8 +129,8 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
           <div class="problems-list">
             <RouterLink
               v-for="c in failedContainers"
-              :key="c.container_id"
-              :to="`/containers/${c.container_id}`"
+              :key="c.containerId"
+              :to="`/containers/${c.containerId}`"
               class="problem-row"
             >
               <span class="problem-row__type">Unhealthy container</span>
@@ -138,7 +138,7 @@ const recentEvents = computed(() => auditData.value?.events ?? [])
             </RouterLink>
             <RouterLink
               v-for="a in offlineAgents"
-              :key="a.agent_id"
+              :key="a.agentId"
               to="/nodes"
               class="problem-row"
             >

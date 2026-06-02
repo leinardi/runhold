@@ -4,7 +4,8 @@ import type { components } from './types.gen'
 export type SwarmConfig = components['schemas']['SwarmConfig']
 
 export interface ListConfigsResponse {
-  configs: SwarmConfig[]
+  items: SwarmConfig[]
+  total: number
 }
 
 export function listConfigs(): Promise<ListConfigsResponse> {

@@ -215,9 +215,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            agents: components["schemas"]["Agent"][];
-                        };
+                        "application/json": components["schemas"]["Agent"][];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -231,7 +229,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agent_id}": {
+    "/api/agents/{agentId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -244,7 +242,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    agent_id: string;
+                    agentId: string;
                 };
                 cookie?: never;
             };
@@ -274,7 +272,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    agent_id: string;
+                    agentId: string;
                 };
                 cookie?: never;
             };
@@ -323,9 +321,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            nodes: components["schemas"]["Node"][];
-                        };
+                        "application/json": components["schemas"]["Node"][];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -339,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/nodes/{node_id}": {
+    "/api/nodes/{nodeId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -352,7 +348,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    node_id: string;
+                    nodeId: string;
                 };
                 cookie?: never;
             };
@@ -379,7 +375,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/nodes/{node_id}/inspect": {
+    "/api/nodes/{nodeId}/inspect": {
         parameters: {
             query?: never;
             header?: never;
@@ -392,7 +388,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    node_id: string;
+                    nodeId: string;
                 };
                 cookie?: never;
             };
@@ -448,8 +444,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            services: components["schemas"]["Service"][];
-                            meta: components["schemas"]["PaginationMeta"];
+                            items: components["schemas"]["Service"][];
+                            total: number;
                         };
                     };
                 };
@@ -464,7 +460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/services/{service_id}": {
+    "/api/services/{serviceId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -477,7 +473,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    service_id: string;
+                    serviceId: string;
                 };
                 cookie?: never;
             };
@@ -507,7 +503,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    service_id: string;
+                    serviceId: string;
                 };
                 cookie?: never;
             };
@@ -532,7 +528,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/services/{service_id}/inspect": {
+    "/api/services/{serviceId}/inspect": {
         parameters: {
             query?: never;
             header?: never;
@@ -545,7 +541,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    service_id: string;
+                    serviceId: string;
                 };
                 cookie?: never;
             };
@@ -572,7 +568,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/services/{service_id}/restart": {
+    "/api/services/{serviceId}/restart": {
         parameters: {
             query?: never;
             header?: never;
@@ -590,7 +586,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    service_id: string;
+                    serviceId: string;
                 };
                 cookie?: never;
             };
@@ -627,9 +623,9 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    service_id?: string;
-                    node_id?: string;
-                    current_state?: string;
+                    serviceId?: string;
+                    nodeId?: string;
+                    currentState?: string;
                     limit?: number;
                     offset?: number;
                 };
@@ -646,8 +642,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            tasks: components["schemas"]["Task"][];
-                            meta: components["schemas"]["PaginationMeta"];
+                            items: components["schemas"]["Task"][];
+                            total: number;
                         };
                     };
                 };
@@ -662,7 +658,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tasks/{task_id}": {
+    "/api/tasks/{taskId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -675,7 +671,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    task_id: string;
+                    taskId: string;
                 };
                 cookie?: never;
             };
@@ -713,9 +709,9 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    agent_id?: string;
-                    node_id?: string;
-                    service_id?: string;
+                    agentId?: string;
+                    nodeId?: string;
+                    serviceId?: string;
                     status?: string;
                     limit?: number;
                     offset?: number;
@@ -733,8 +729,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            containers: components["schemas"]["Container"][];
-                            meta: components["schemas"]["PaginationMeta"];
+                            items: components["schemas"]["Container"][];
+                            total: number;
                         };
                     };
                 };
@@ -749,7 +745,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/containers/{container_id}": {
+    "/api/containers/{containerId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -762,7 +758,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    container_id: string;
+                    containerId: string;
                 };
                 cookie?: never;
             };
@@ -792,7 +788,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    container_id: string;
+                    containerId: string;
                 };
                 cookie?: never;
             };
@@ -817,7 +813,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/containers/{container_id}/inspect": {
+    "/api/containers/{containerId}/inspect": {
         parameters: {
             query?: never;
             header?: never;
@@ -830,7 +826,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    container_id: string;
+                    containerId: string;
                 };
                 cookie?: never;
             };
@@ -857,7 +853,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/containers/{container_id}/restart": {
+    "/api/containers/{containerId}/restart": {
         parameters: {
             query?: never;
             header?: never;
@@ -875,7 +871,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    container_id: string;
+                    containerId: string;
                 };
                 cookie?: never;
             };
@@ -901,7 +897,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/containers/{container_id}/stop": {
+    "/api/containers/{containerId}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -919,7 +915,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    container_id: string;
+                    containerId: string;
                 };
                 cookie?: never;
             };
@@ -969,7 +965,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            networks: components["schemas"]["Network"][];
+                            items: components["schemas"]["Network"][];
+                            total: number;
                         };
                     };
                 };
@@ -984,7 +981,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/networks/{network_id}": {
+    "/api/networks/{networkId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -997,7 +994,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    network_id: string;
+                    networkId: string;
                 };
                 cookie?: never;
             };
@@ -1035,7 +1032,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    agent_id?: string;
+                    agentId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1050,7 +1047,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            volumes: components["schemas"]["Volume"][];
+                            items: components["schemas"]["Volume"][];
+                            total: number;
                         };
                     };
                 };
@@ -1089,7 +1087,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            configs: components["schemas"]["SwarmConfig"][];
+                            items: components["schemas"]["SwarmConfig"][];
+                            total: number;
                         };
                     };
                 };
@@ -1104,7 +1103,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/configs/{config_id}": {
+    "/api/configs/{configId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1117,7 +1116,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    config_id: string;
+                    configId: string;
                 };
                 cookie?: never;
             };
@@ -1168,7 +1167,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            secrets: components["schemas"]["SwarmSecret"][];
+                            items: components["schemas"]["SwarmSecret"][];
+                            total: number;
                         };
                     };
                 };
@@ -1183,7 +1183,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/secrets/{secret_id}": {
+    "/api/secrets/{secretId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1196,7 +1196,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    secret_id: string;
+                    secretId: string;
                 };
                 cookie?: never;
             };
@@ -1235,8 +1235,8 @@ export interface paths {
             parameters: {
                 query?: {
                     actor?: string;
-                    target_type?: string;
-                    target_id?: string;
+                    targetType?: string;
+                    targetId?: string;
                     action?: string;
                     result?: "success" | "failure" | "partial";
                     since?: string;
@@ -1273,7 +1273,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/audit/{operation_id}": {
+    "/api/audit/{operationId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1286,7 +1286,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    operation_id: string;
+                    operationId: string;
                 };
                 cookie?: never;
             };
@@ -1367,7 +1367,7 @@ export interface components {
              * Format: uuid
              * @description Present on mutating-action errors to allow log correlation.
              */
-            operation_id?: string;
+            operationId?: string;
         };
         PaginationMeta: {
             total: number;
@@ -1375,40 +1375,40 @@ export interface components {
             offset: number;
         };
         AgentEnrollRequest: {
-            display_name: string;
+            displayName: string;
             hostname: string;
             os: string;
             arch: string;
-            engine_version: string;
+            engineVersion: string;
         };
         AgentEnrollResponse: {
             /** Format: uuid */
-            agent_id: string;
+            agentId: string;
             /** @description Persistent bearer token for WebSocket connections. Returned exactly once; store securely. */
-            agent_token: string;
+            agentToken: string;
         };
         Agent: {
             /** Format: uuid */
-            agent_id: string;
-            display_name: string;
+            agentId: string;
+            displayName: string;
             hostname: string;
             os: string;
             arch: string;
-            engine_version: string;
+            engineVersion: string;
             /** @enum {string|null} */
-            swarm_role?: "manager" | "worker" | null;
+            swarmRole?: "manager" | "worker" | null;
             /** @description Swarm node ID; null on non-Swarm hosts. */
-            node_id?: string | null;
+            nodeId?: string | null;
             /** @enum {string} */
             status: "online" | "degraded" | "offline";
             /** Format: date-time */
-            enrolled_at: string;
+            enrolledAt: string;
             /** Format: date-time */
-            last_seen_at?: string | null;
-            last_error?: string | null;
+            lastSeenAt?: string | null;
+            lastError?: string | null;
         };
         Node: {
-            node_id: string;
+            nodeId: string;
             hostname: string;
             /** @enum {string} */
             role: "manager" | "worker";
@@ -1417,90 +1417,90 @@ export interface components {
             /** @enum {string} */
             status: "ready" | "down" | "disconnected" | "unknown";
             /** @enum {string|null} */
-            manager_status?: "leader" | "reachable" | "unavailable" | null;
-            engine_version: string;
+            managerStatus?: "leader" | "reachable" | "unavailable" | null;
+            engineVersion: string;
             os: string;
             arch: string;
             addr?: string | null;
             labels?: {
                 [key: string]: string;
             };
-            cpu_count?: number | null;
+            cpuCount?: number | null;
             /** Format: int64 */
-            mem_bytes?: number | null;
+            memBytes?: number | null;
             /**
              * @description Status of the DriftLock agent on this node; null if no agent enrolled.
              * @enum {string|null}
              */
-            agent_status?: "online" | "degraded" | "offline" | null;
+            agentStatus?: "online" | "degraded" | "offline" | null;
             /** Format: date-time */
-            last_seen_at?: string | null;
+            lastSeenAt?: string | null;
         };
         Service: {
-            service_id: string;
+            serviceId: string;
             name: string;
-            image_ref: string;
+            imageRef: string;
             /** @description Resolved current digest (v0.2+). */
-            image_digest?: string | null;
+            imageDigest?: string | null;
             /** @enum {string} */
             mode: "replicated" | "global" | "replicated-job" | "global-job";
-            replicas_desired?: number | null;
-            replicas_running?: number | null;
-            update_state?: string | null;
-            stack_name?: string | null;
+            replicasDesired?: number | null;
+            replicasRunning?: number | null;
+            updateState?: string | null;
+            stackName?: string | null;
             labels?: {
                 [key: string]: string;
             };
             /** Format: date-time */
-            collected_at: string;
+            collectedAt: string;
         };
         Task: {
-            task_id: string;
-            service_id: string;
+            taskId: string;
+            serviceId: string;
             slot?: number | null;
-            node_id?: string | null;
-            desired_state: string;
-            current_state: string;
+            nodeId?: string | null;
+            desiredState: string;
+            currentState: string;
             error?: string | null;
-            exit_code?: number | null;
+            exitCode?: number | null;
             image: string;
-            container_id?: string | null;
+            containerId?: string | null;
             /** Format: date-time */
-            created_at?: string | null;
+            createdAt?: string | null;
             /** Format: date-time */
-            started_at?: string | null;
+            startedAt?: string | null;
             /** Format: date-time */
-            finished_at?: string | null;
+            finishedAt?: string | null;
         };
         Container: {
-            container_id: string;
+            containerId: string;
             name: string;
             /** Format: uuid */
-            agent_id: string;
-            node_id?: string | null;
-            image_ref: string;
-            image_id?: string | null;
+            agentId: string;
+            nodeId?: string | null;
+            imageRef: string;
+            imageId?: string | null;
             status: string;
             /** @enum {string|null} */
-            health_status?: "healthy" | "unhealthy" | "starting" | null;
-            restart_count: number;
-            task_id?: string | null;
-            service_id?: string | null;
-            compose_project?: string | null;
-            compose_service?: string | null;
+            healthStatus?: "healthy" | "unhealthy" | "starting" | null;
+            restartCount: number;
+            taskId?: string | null;
+            serviceId?: string | null;
+            composeProject?: string | null;
+            composeService?: string | null;
             labels?: {
                 [key: string]: string;
             };
             ports?: Record<string, never>[];
             /** Format: date-time */
-            created_at?: string | null;
+            createdAt?: string | null;
             /** Format: date-time */
-            started_at?: string | null;
+            startedAt?: string | null;
             /** Format: date-time */
-            collected_at: string;
+            collectedAt: string;
         };
         Network: {
-            network_id: string;
+            networkId: string;
             name: string;
             driver: string;
             /** @enum {string} */
@@ -1511,38 +1511,38 @@ export interface components {
             };
         };
         Volume: {
-            volume_name: string;
+            volumeName: string;
             /** Format: uuid */
-            agent_id: string;
+            agentId: string;
             driver: string;
             /** @enum {string} */
             scope: "local" | "global";
             labels?: {
                 [key: string]: string;
             };
-            mount_point?: string | null;
+            mountPoint?: string | null;
         };
         SwarmConfig: {
-            config_id: string;
+            configId: string;
             name: string;
             labels?: {
                 [key: string]: string;
             };
             /** Format: date-time */
-            created_at?: string | null;
+            createdAt?: string | null;
             /** Format: date-time */
-            updated_at?: string | null;
+            updatedAt?: string | null;
         };
         SwarmSecret: {
-            secret_id: string;
+            secretId: string;
             name: string;
             labels?: {
                 [key: string]: string;
             };
             /** Format: date-time */
-            created_at?: string | null;
+            createdAt?: string | null;
             /** Format: date-time */
-            updated_at?: string | null;
+            updatedAt?: string | null;
         };
         AuditEvent: {
             /** Format: uuid */
@@ -1567,7 +1567,7 @@ export interface components {
         };
         ActionAccepted: {
             /** Format: uuid */
-            operation_id: string;
+            operationId: string;
             /** @enum {string} */
             status: "accepted";
             message?: string;
