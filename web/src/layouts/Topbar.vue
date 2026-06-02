@@ -194,6 +194,7 @@ const healthLabel = computed(() =>
   background: var(--surface-2);
   cursor: pointer;
   color: var(--fg-subtle);
+  line-height: normal;
   text-align: left;
   white-space: nowrap;
 }
@@ -228,11 +229,10 @@ const healthLabel = computed(() =>
 .topbar__kbd {
   font-family: var(--font-mono);
   font-size: 11px;
-  background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 1px 5px;
-  color: var(--fg-muted);
+  padding: 1px 6px;
+  color: var(--fg-faint);
 }
 
 .topbar__user {
