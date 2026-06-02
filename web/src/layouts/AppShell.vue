@@ -3,10 +3,14 @@ import Sidebar from './Sidebar.vue'
 import Topbar from './Topbar.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
+import { useEventStream } from '@/composables/useEventStream'
+import { useConnectionState } from '@/composables/useConnectionState'
 
 const { mobileOpen, closeMobile } = useSidebar()
+const { isConnected, isReconnecting } = useConnectionState()
 
 useKeyboardNav()
+useEventStream()
 </script>
 
 <template>
@@ -25,6 +29,19 @@ useKeyboardNav()
 
     <div class="shell__body">
       <Topbar />
+
+      <Transition name="banner">
+        <div
+          v-if="!isConnected"
+          class="shell__banner"
+          role="alert"
+          aria-live="assertive"
+        >
+          <span v-if="isReconnecting">Reconnecting to server…</span>
+          <span v-else>Connection lost. Waiting to reconnect…</span>
+        </div>
+      </Transition>
+
       <main
         role="main"
         class="shell__content"
@@ -89,5 +106,30 @@ useKeyboardNav()
 .scrim-enter-from,
 .scrim-leave-to {
   opacity: 0;
+}
+
+.shell__banner {
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: 8px var(--space-6);
+  text-align: center;
+}
+
+.banner-enter-active,
+.banner-leave-active {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    max-height var(--dur-base) var(--ease-out);
+  overflow: hidden;
+  max-height: 48px;
+}
+
+.banner-enter-from,
+.banner-leave-to {
+  opacity: 0;
+  max-height: 0;
 }
 </style>
