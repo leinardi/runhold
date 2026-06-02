@@ -121,6 +121,9 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
   refresh running; blocked during active service updates by default. See [Maintenance](maintenance.md).
 - Durable maintenance run reports (per-run summary + per-resource detail; separate from audit log;
   linked from Activity). See [Maintenance](maintenance.md) and [UI — Maintenance](ui/maintenance.md).
+- Complete dynamic command-palette candidate registry: generated navigation commands, runtime objects,
+  shared action-bar actions, audit/event targets, digest-refresh opportunities, and maintenance jobs.
+  See [UI — Command palette and search](ui/command-search.md).
 
 **v0.4b — Prune:**
 
