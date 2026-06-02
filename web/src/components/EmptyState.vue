@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
-
 defineProps<{
-  icon?: Component
   heading: string
   body?: string
   ctaLabel?: string
@@ -16,14 +13,13 @@ const emit = defineEmits<{
 
 <template>
   <div class="empty-state">
-    <component
-      :is="icon"
-      v-if="icon"
-      class="empty-state__icon"
-      :size="40"
-      :stroke-width="1.5"
+    <div
+      v-if="$slots.icon"
+      class="empty-state__tile"
       aria-hidden="true"
-    />
+    >
+      <slot name="icon" />
+    </div>
     <p class="empty-state__heading">
       {{ heading }}
     </p>
@@ -56,27 +52,36 @@ const emit = defineEmits<{
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-10, 64px) var(--space-6);
+  gap: 10px;
+  padding: 40px var(--space-6);
   text-align: center;
 }
 
-.empty-state__icon {
-  color: var(--fg-faint);
+.empty-state__tile {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-subtle);
 }
 
 .empty-state__heading {
-  font-size: var(--text-base);
+  font-size: 14px;
   font-weight: 600;
   color: var(--fg);
   margin: 0;
 }
 
 .empty-state__body {
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  font-size: 13px;
+  color: var(--fg-subtle);
   margin: 0;
-  max-width: 400px;
+  max-width: 420px;
+  line-height: 1.55;
 }
 
 .empty-state__cta {

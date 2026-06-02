@@ -7,9 +7,10 @@ import { useEventStream } from '@/composables/useEventStream'
 import { useConnectionState } from '@/composables/useConnectionState'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
+import ErrorBanner from '@/components/ErrorBanner.vue'
 
 const { mobileOpen, closeMobile } = useSidebar()
-const { isConnected, isReconnecting } = useConnectionState()
+const { isConnected } = useConnectionState()
 
 useKeyboardNav()
 useEventStream()
@@ -33,15 +34,10 @@ useEventStream()
       <Topbar />
 
       <Transition name="banner">
-        <div
+        <ErrorBanner
           v-if="!isConnected"
-          class="shell__banner"
-          role="alert"
-          aria-live="assertive"
-        >
-          <span v-if="isReconnecting">Reconnecting to server…</span>
-          <span v-else>Connection lost. Waiting to reconnect…</span>
-        </div>
+          message="Lost connection to the controller. Reconnecting…"
+        />
       </Transition>
 
       <main
@@ -111,16 +107,6 @@ useEventStream()
 .scrim-enter-from,
 .scrim-leave-to {
   opacity: 0;
-}
-
-.shell__banner {
-  background: var(--warn-bg);
-  border-bottom: 1px solid var(--warn-border);
-  color: var(--warn);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  padding: 8px var(--space-6);
-  text-align: center;
 }
 
 .banner-enter-active,

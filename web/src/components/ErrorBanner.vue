@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle } from '@lucide/vue'
+import { CloudOff } from '@lucide/vue'
 
 defineProps<{
   message: string
@@ -12,9 +12,9 @@ defineProps<{
     role="alert"
     aria-live="assertive"
   >
-    <AlertTriangle
-      :size="16"
-      :stroke-width="2"
+    <CloudOff
+      :size="15"
+      :stroke-width="1.75"
       aria-hidden="true"
     />
     <span>{{ message }}</span>
@@ -25,13 +25,12 @@ defineProps<{
 .error-banner {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 9px;
   background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  color: var(--danger);
-  border-radius: var(--radius-md);
-  padding: 10px var(--space-4);
-  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--danger-border);
+  color: var(--danger-fg);
+  padding: 7px 22px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 </style>

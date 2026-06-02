@@ -10,7 +10,7 @@ const { open: openPalette } = useCommandPalette()
 const { isConnected } = useConnectionState()
 
 const healthLabel = computed(() =>
-  isConnected.value ? 'Controller connected' : 'Controller unreachable',
+  isConnected.value ? 'Connected' : 'Controller unreachable',
 )
 </script>
 
