@@ -210,6 +210,7 @@ const lastChecked = computed(() =>
             v-for="event in recentEvents"
             :key="event.operationId"
             :event="event"
+            compact
           />
         </template>
         <EmptyState

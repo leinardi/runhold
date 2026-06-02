@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineComponent } from 'vue'
 import {
+  ArrowUpRight,
   Dot,
   RefreshCw,
   RotateCw,
@@ -13,6 +14,7 @@ import { formatTimeShort } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   event: AuditEvent
+  compact?: boolean
 }>()
 
 const ACT_ICON: Record<string, ReturnType<typeof defineComponent>> = {
@@ -65,13 +67,26 @@ const detail = computed(() => {
     <span class="act-action">{{ event.action }}</span>
     <span class="act-target">{{ event.targetName ?? event.targetId }}</span>
     <span class="act-detail">{{ detail }}</span>
+    <RouterLink
+      v-if="!compact"
+      to="/activity"
+      class="act-jump"
+      title="View in activity"
+      aria-label="View in activity"
+    >
+      <ArrowUpRight
+        :size="13"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
+    </RouterLink>
   </div>
 </template>
 
 <style scoped>
 .act-row {
   display: grid;
-  grid-template-columns: 52px 26px 84px 168px 110px 1fr;
+  grid-template-columns: 52px 26px 84px 168px 110px 1fr auto;
   align-items: center;
   gap: 10px;
   padding: 10px 15px;
@@ -145,24 +160,54 @@ const detail = computed(() => {
   white-space: nowrap;
 }
 
+.act-jump {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+  background: none;
+  border: 1px solid transparent;
+}
+
+.act-jump:hover {
+  color: var(--primary);
+  background: var(--surface-3);
+  border-color: var(--border-subtle);
+}
+
 @media (max-width: 768px) {
   .act-row {
-    grid-template-columns: 52px 26px 1fr;
-    grid-template-rows: auto auto;
-    gap: 6px 10px;
+    grid-template-columns: auto 1fr;
+    grid-auto-rows: auto;
+    gap: 4px 10px;
+    padding: 12px 14px;
+  }
+
+  .act-t {
+    grid-column: 2;
+    font-size: 11.5px;
+  }
+
+  .act-ic {
+    grid-row: 1 / span 2;
   }
 
   .act-actor,
-  .act-detail {
-    display: none;
+  .act-action,
+  .act-target {
+    grid-column: 2;
   }
 
-  .act-target {
-    grid-column: 3;
-    grid-row: 2;
-    font-size: 11px;
-    color: var(--fg-muted);
-    font-weight: 400;
+  .act-detail {
+    grid-column: 2;
+    white-space: normal;
+  }
+
+  .act-jump {
+    display: none;
   }
 }
 </style>
