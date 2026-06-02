@@ -12,6 +12,13 @@ export class ApiError extends Error {
   }
 }
 
+export function errorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.message) {
+    return err.message
+  }
+  return fallback
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const { getToken } = useAuthToken()
   const token = getToken()

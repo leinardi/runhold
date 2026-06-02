@@ -25,12 +25,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/leinardi/driftlock/internal/audit"
 	"github.com/leinardi/driftlock/internal/auth/identity"
+	"github.com/leinardi/driftlock/internal/logger"
 	"github.com/leinardi/driftlock/internal/transport/hub"
 	"github.com/leinardi/driftlock/internal/transport/wire"
 )
@@ -109,6 +111,13 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 
 	defer disp.hub.UnregisterPending(envelopeID)
 
+	logger.L().Debug("dispatcher: sending action",
+		slog.String("operation_id", operationID),
+		slog.String("agent_id", opts.AgentID),
+		slog.String("action", string(opts.Action)),
+		slog.String("target_id", opts.TargetID),
+	)
+
 	err = disp.hub.Send(opts.AgentID, env)
 	if err != nil {
 		_ = disp.recordAudit(ctx, &auditParams{
@@ -138,6 +147,11 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 
 	select {
 	case result := <-resultCh:
+		logger.L().Debug("dispatcher: received result",
+			slog.String("operation_id", operationID),
+			slog.String("status", string(result.Status)),
+		)
+
 		auditResult := audit.ResultSuccess
 		errorDetails := ""
 

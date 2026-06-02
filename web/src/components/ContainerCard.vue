@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { Box, RotateCcw, Search } from '@lucide/vue'
 import type { Container } from '@/api/containers'
 import { restartContainer } from '@/api/mutations'
+import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
@@ -60,7 +61,7 @@ async function handleRestart() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
     console.error('restart container failed', err)
-    toast.error(`Failed to restart ${props.container.name}`)
+    toast.error(errorMessage(err, `Failed to restart ${props.container.name}`))
   } finally {
     actionPending.value = false
   }
