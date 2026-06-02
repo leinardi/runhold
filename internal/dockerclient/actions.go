@@ -48,13 +48,14 @@ func (cli *Client) StopContainer(ctx context.Context, containerID string) error 
 	return nil
 }
 
-// RemoveContainer removes the given container. The container must already be stopped
-// unless a Swarm-managed container override is explicitly provided by the caller.
-// Volumes are never removed automatically.
+// RemoveContainer removes the given container, killing it first if running.
+// The protect-label preflight and the UI's destructive-action confirm dialog
+// gate intent; once those pass, the user expects removal to succeed regardless
+// of running state. Volumes are never removed automatically.
 func (cli *Client) RemoveContainer(ctx context.Context, containerID string) error {
 	err := cli.docker.ContainerRemove(ctx, containerID, container.RemoveOptions{
 		RemoveVolumes: false,
-		Force:         false,
+		Force:         true,
 	})
 	if err != nil {
 		return fmt.Errorf("remove container %q: %w", containerID, err)
