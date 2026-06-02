@@ -120,7 +120,7 @@ func (qrs *Queries) ReenrollAgent(
 ) (string, error) {
 	const reenrollQuery = `UPDATE agents
 	SET token_hash = ?, os = ?, arch = ?, engine_version = ?, swarm_role = ?,
-	    enrolled_at = ?, status = 'active', last_error = NULL
+	    enrolled_at = ?, status = 'offline', last_error = NULL
 	WHERE hostname = ?
 	RETURNING agent_id`
 

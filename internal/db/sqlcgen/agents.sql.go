@@ -39,7 +39,7 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 const insertAgent = `-- name: InsertAgent :exec
 
 INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?)
 `
 
 type InsertAgentParams struct {
