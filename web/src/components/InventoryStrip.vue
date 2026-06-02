@@ -83,6 +83,7 @@ defineProps<{
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
+  line-height: normal;
 }
 
 .inv-item {

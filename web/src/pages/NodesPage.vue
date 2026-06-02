@@ -150,17 +150,22 @@ function clearFilters() {
   gap: var(--space-5);
 }
 
+.page-head {
+  line-height: normal;
+}
+
 .page-head h1 {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   color: var(--fg);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .sub {
   font-size: 13px;
   color: var(--fg-subtle);
-  margin: 4px 0 0;
+  margin: 0;
 }
 
 .filterbar {

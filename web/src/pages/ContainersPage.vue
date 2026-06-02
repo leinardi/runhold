@@ -224,6 +224,7 @@ function clearFilters() {
   display: flex;
   align-items: flex-end;
   gap: var(--space-4);
+  line-height: normal;
 }
 
 .containers__title {
@@ -231,12 +232,13 @@ function clearFilters() {
   font-weight: 600;
   color: var(--fg);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .containers__sub {
   font-size: 13px;
   color: var(--fg-subtle);
-  margin: 4px 0 0;
+  margin: 0;
 }
 
 .filterbar {
