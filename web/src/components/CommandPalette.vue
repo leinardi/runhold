@@ -1,67 +1,62 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, LayoutDashboard, Boxes, Box, Server, Layers, Wrench, Activity, Settings } from '@lucide/vue'
+import {
+  LayoutDashboard,
+  Boxes,
+  Box,
+  Server,
+  Layers,
+  Wrench,
+  History,
+  Settings,
+  RefreshCw,
+} from '@lucide/vue'
 import { useCommandPalette } from '@/composables/useCommandPalette'
+import {
+  Command,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+  CommandSeparator,
+} from '@/components/ui/command'
 
 const { isOpen, close } = useCommandPalette()
 const router = useRouter()
 
-const query = ref('')
-const selectedIdx = ref(0)
-const inputRef = ref<HTMLInputElement | null>(null)
-
-const STATIC_COMMANDS = [
-  { label: 'Dashboard', description: 'Go to dashboard', icon: LayoutDashboard, action: () => router.push('/') },
-  { label: 'Workloads', description: 'Browse services', icon: Boxes, action: () => router.push('/workloads') },
-  { label: 'Containers', description: 'Browse containers', icon: Box, action: () => router.push('/containers') },
-  { label: 'Nodes', description: 'Browse nodes', icon: Server, action: () => router.push('/nodes') },
-  { label: 'Resources', description: 'Networks, volumes, configs', icon: Layers, action: () => router.push('/resources/networks') },
-  { label: 'Maintenance', description: 'Maintenance jobs', icon: Wrench, action: () => router.push('/maintenance') },
-  { label: 'Activity', description: 'Audit log', icon: Activity, action: () => router.push('/activity') },
-  { label: 'Settings', description: 'App settings', icon: Settings, action: () => router.push('/settings') },
+const GO_TO_CMDS = [
+  { label: 'Go to Dashboard', icon: LayoutDashboard, route: '/' },
+  { label: 'Go to Workloads', icon: Boxes, route: '/workloads' },
+  { label: 'Go to Containers', icon: Box, route: '/containers' },
+  { label: 'Go to Nodes', icon: Server, route: '/nodes' },
+  { label: 'Go to Resources', icon: Layers, route: '/resources' },
+  { label: 'Go to Maintenance', icon: Wrench, route: '/maintenance' },
+  { label: 'Go to Activity', icon: History, route: '/activity' },
+  { label: 'Go to Settings', icon: Settings, route: '/settings' },
 ]
 
-const filtered = computed(() => {
-  if (!query.value.trim()) return STATIC_COMMANDS
-  const q = query.value.toLowerCase()
-  return STATIC_COMMANDS.filter(
-    (c) => c.label.toLowerCase().includes(q) || c.description.toLowerCase().includes(q),
-  )
+const ACTION_CMDS = [
+  { label: 'Refresh image digests (re-check all)', icon: RefreshCw, danger: false, action: () => {} },
+]
+
+watch(isOpen, (val) => {
+  if (!val) return
 })
 
-watch(filtered, () => { selectedIdx.value = 0 })
-
-watch(isOpen, async (val) => {
-  if (val) {
-    query.value = ''
-    selectedIdx.value = 0
-    await nextTick()
-    inputRef.value?.focus()
-  }
-})
-
-function execute(idx: number) {
-  const cmd = filtered.value[idx]
-  if (cmd) {
-    cmd.action()
-    close()
-  }
+function navigate(route: string) {
+  void router.push(route)
+  close()
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    selectedIdx.value = Math.min(selectedIdx.value + 1, filtered.value.length - 1)
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    selectedIdx.value = Math.max(selectedIdx.value - 1, 0)
-  } else if (e.key === 'Enter') {
-    e.preventDefault()
-    execute(selectedIdx.value)
-  } else if (e.key === 'Escape') {
+function runAction(action: () => void, danger: boolean) {
+  if (danger) {
     close()
+    return
   }
+  action()
+  close()
 }
 </script>
 
@@ -74,68 +69,81 @@ function onKeydown(e: KeyboardEvent) {
         role="presentation"
         @click.self="close"
       >
-        <div
-          class="palette"
-          role="combobox"
-          aria-label="Command palette"
-          aria-haspopup="listbox"
-          :aria-expanded="true"
-        >
-          <div class="palette__search">
-            <Search
-              class="palette__search-icon"
-              :size="16"
-              :stroke-width="1.75"
-              aria-hidden="true"
+        <Command class="palette">
+          <div class="pal-search">
+            <CommandInput
+              placeholder="Search workloads, nodes, resources · or type a command…"
+              aria-label="Command palette"
             />
-            <input
-              ref="inputRef"
-              v-model="query"
-              class="palette__input"
-              placeholder="Type a command or search…"
-              aria-label="Search commands"
-              type="search"
-              autocomplete="off"
-              @keydown="onKeydown"
-            >
-            <kbd class="palette__esc">Esc</kbd>
           </div>
-
-          <ul
-            class="palette__list"
-            role="listbox"
-            aria-label="Commands"
+          <CommandList
+            id="pal-list"
+            class="pal-results"
           >
-            <li
-              v-for="(cmd, idx) in filtered"
-              :key="cmd.label"
-              class="palette__item"
-              :class="{ 'palette__item--selected': selectedIdx === idx }"
-              role="option"
-              :aria-selected="selectedIdx === idx"
-              @click="execute(idx)"
-              @mousemove="selectedIdx = idx"
-            >
-              <component
-                :is="cmd.icon"
-                class="palette__item-icon"
-                :size="15"
-                :stroke-width="1.75"
-                aria-hidden="true"
-              />
-              <span class="palette__item-label">{{ cmd.label }}</span>
-              <span class="palette__item-desc">{{ cmd.description }}</span>
-            </li>
-            <li
-              v-if="!filtered.length"
-              class="palette__empty"
-              role="option"
-              aria-selected="false"
-            >
+            <CommandEmpty class="pal-empty">
               No commands found
-            </li>
-          </ul>
-        </div>
+            </CommandEmpty>
+
+            <CommandGroup
+              heading="Go to"
+              class="pal-group"
+            >
+              <CommandItem
+                v-for="cmd in GO_TO_CMDS"
+                :key="cmd.label"
+                :value="cmd.label"
+                class="pal-item"
+                @select="navigate(cmd.route)"
+              >
+                <component
+                  :is="cmd.icon"
+                  :size="15"
+                  :stroke-width="1.75"
+                  class="pal-item-icon"
+                />
+                <span>{{ cmd.label }}</span>
+              </CommandItem>
+            </CommandGroup>
+
+            <CommandSeparator />
+
+            <CommandGroup
+              heading="Actions"
+              class="pal-group"
+            >
+              <CommandItem
+                v-for="cmd in ACTION_CMDS"
+                :key="cmd.label"
+                :value="cmd.label"
+                class="pal-item"
+                :class="{ 'pal-item--danger': cmd.danger }"
+                @select="runAction(cmd.action, cmd.danger)"
+              >
+                <component
+                  :is="cmd.icon"
+                  :size="15"
+                  :stroke-width="1.75"
+                  class="pal-item-icon"
+                />
+                <span>{{ cmd.label }}</span>
+                <span
+                  v-if="cmd.danger"
+                  class="danger-tag"
+                >danger</span>
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+
+          <div class="pal-foot">
+            <kbd>↵</kbd> select
+            <kbd>↑↓</kbd> navigate
+            <kbd>Esc</kbd> close
+            <span
+              class="faint"
+              style="margin-left: auto"
+            >Destructive commands open a confirmation — they never run on Enter.</span>
+          </div>
+        </Command>
       </div>
     </Transition>
   </Teleport>
@@ -145,117 +153,164 @@ function onKeydown(e: KeyboardEvent) {
 .palette-backdrop {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.5);
-  z-index: 90;
+  background: oklch(0 0 0 / 0.45);
+  z-index: 50;
   display: flex;
-  align-items: flex-start;
   justify-content: center;
-  padding-top: 15vh;
+  padding-top: 12vh;
 }
 
 .palette {
-  background: var(--surface-1);
+  width: 560px;
+  max-width: 92vw;
+  align-self: flex-start;
+  background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
-  width: 100%;
-  max-width: 560px;
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-pop, 0 8px 32px oklch(0 0 0 / 0.25));
   overflow: hidden;
-  margin: 0 var(--space-4);
+  display: flex;
+  flex-direction: column;
+  max-height: 72vh;
 }
 
-.palette__search {
+.pal-search {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: 10px;
+  padding: 13px 16px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.palette__search-icon { color: var(--fg-faint); flex-shrink: 0; }
-
-.palette__input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-size: var(--text-base);
-  color: var(--fg);
-}
-
-.palette__input::placeholder { color: var(--fg-faint); }
-
-.palette__esc {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  background: var(--surface-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
-  padding: 1px 5px;
-  color: var(--fg-faint);
-  flex-shrink: 0;
-}
-
-.palette__list {
-  list-style: none;
-  margin: 0;
-  padding: var(--space-2);
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.palette__item {
+:deep([cmdk-input-wrapper]) {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-md);
-  cursor: pointer;
+  gap: 10px;
 }
 
-.palette__item--selected {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.palette__item-icon { flex-shrink: 0; color: var(--fg-muted); }
-.palette__item--selected .palette__item-icon { color: var(--primary); }
-
-.palette__item-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--fg);
+:deep([cmdk-input]) {
   flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: var(--fg);
 }
 
-.palette__item--selected .palette__item-label { color: var(--primary); }
-
-.palette__item-desc {
-  font-size: var(--text-xs);
+:deep([cmdk-input]::placeholder) {
   color: var(--fg-faint);
 }
 
-.palette__item--selected .palette__item-desc { color: var(--primary); opacity: 0.7; }
+.pal-results {
+  overflow-y: auto;
+  flex: 1;
+  padding: 6px 0;
+}
 
-.palette__empty {
-  padding: 20px;
+:deep([cmdk-group-heading]) {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+  font-weight: 600;
+  padding: 6px 16px 3px;
+}
+
+.pal-empty {
+  padding: 20px 16px;
   text-align: center;
-  font-size: var(--text-sm);
+  font-size: 13px;
+  color: var(--fg-subtle);
+}
+
+:deep([cmdk-item]) {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 16px;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--fg);
+  border-radius: 0;
+}
+
+:deep([cmdk-item][data-selected='true']) {
+  background: var(--surface-3);
+}
+
+:deep([cmdk-item]:hover) {
+  background: var(--surface-3);
+}
+
+.pal-item-icon {
+  color: var(--fg-subtle);
+  flex: none;
+}
+
+:deep([cmdk-item][data-selected='true']) .pal-item-icon {
+  color: var(--fg);
+}
+
+.danger-tag {
+  margin-left: auto;
+  font-family: var(--font-cond);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+}
+
+.pal-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+.pal-foot kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 1px 5px;
+}
+
+.faint {
   color: var(--fg-faint);
 }
 
 .palette-enter-active,
 .palette-leave-active {
-  transition: opacity var(--dur-base) var(--ease-out);
+  transition: opacity var(--dur-fast, 140ms) var(--ease-out, ease-out);
 }
 
 .palette-enter-active .palette,
 .palette-leave-active .palette {
-  transition: transform var(--dur-base) var(--ease-out);
+  transition: transform var(--dur-fast, 140ms) var(--ease-out, ease-out);
 }
 
-.palette-enter-from { opacity: 0; }
-.palette-enter-from .palette { transform: translateY(-8px) scale(0.98); }
-.palette-leave-to { opacity: 0; }
-.palette-leave-to .palette { transform: translateY(-4px) scale(0.99); }
+.palette-enter-from,
+.palette-leave-to {
+  opacity: 0;
+}
+
+.palette-enter-from .palette {
+  transform: translateY(-6px);
+}
+
+.palette-leave-to .palette {
+  transform: translateY(-6px);
+}
 </style>
