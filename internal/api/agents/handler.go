@@ -96,20 +96,6 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	_, hostnameErr := hdl.queries.GetAgentByHostname(req.Context(), body.Hostname)
-	if hostnameErr == nil {
-		http.Error(resp, "hostname already enrolled", http.StatusConflict)
-
-		return
-	}
-
-	if !errors.Is(hostnameErr, sql.ErrNoRows) {
-		logger.L().Error("check hostname", slog.String("err", hostnameErr.Error()))
-		http.Error(resp, "internal error", http.StatusInternalServerError)
-
-		return
-	}
-
 	rawToken, hash, tokenErr := agenttoken.Generate()
 	if tokenErr != nil {
 		logger.L().Error("generate agent token", slog.String("err", tokenErr.Error()))
@@ -118,32 +104,64 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	agentID := uuid.New().String()
 	now := time.Now().UTC()
 
-	params := &db.InsertAgentParams{
-		AgentID:       agentID,
-		TokenHash:     hash,
-		Hostname:      body.Hostname,
-		OS:            body.OS,
-		Arch:          body.Arch,
-		EngineVersion: body.EngineVersion,
-		SwarmRole:     body.SwarmRole,
-		EnrolledAt:    now,
-	}
-
-	err = hdl.queries.InsertAgent(req.Context(), params)
-	if err != nil {
-		logger.L().Error("insert agent", slog.String("err", err.Error()))
+	existing, hostnameErr := hdl.queries.GetAgentByHostname(req.Context(), body.Hostname)
+	if hostnameErr != nil && !errors.Is(hostnameErr, sql.ErrNoRows) {
+		logger.L().Error("check hostname", slog.String("err", hostnameErr.Error()))
 		http.Error(resp, "internal error", http.StatusInternalServerError)
 
 		return
 	}
 
-	logger.L().Info("agent enrolled",
-		slog.String("agent_id", agentID),
-		slog.String("hostname", body.Hostname),
-	)
+	var agentID string
+
+	if existing != nil {
+		agentID, hostnameErr = hdl.queries.ReenrollAgent(req.Context(), &db.ReenrollAgentParams{
+			Hostname:      body.Hostname,
+			TokenHash:     hash,
+			OS:            body.OS,
+			Arch:          body.Arch,
+			EngineVersion: body.EngineVersion,
+			SwarmRole:     body.SwarmRole,
+			EnrolledAt:    now,
+		})
+		if hostnameErr != nil {
+			logger.L().Error("reenroll agent", slog.String("err", hostnameErr.Error()))
+			http.Error(resp, "internal error", http.StatusInternalServerError)
+
+			return
+		}
+
+		logger.L().Info("agent re-enrolled",
+			slog.String("agent_id", agentID),
+			slog.String("hostname", body.Hostname),
+		)
+	} else {
+		agentID = uuid.New().String()
+
+		insertErr := hdl.queries.InsertAgent(req.Context(), &db.InsertAgentParams{
+			AgentID:       agentID,
+			TokenHash:     hash,
+			Hostname:      body.Hostname,
+			OS:            body.OS,
+			Arch:          body.Arch,
+			EngineVersion: body.EngineVersion,
+			SwarmRole:     body.SwarmRole,
+			EnrolledAt:    now,
+		})
+		if insertErr != nil {
+			logger.L().Error("insert agent", slog.String("err", insertErr.Error()))
+			http.Error(resp, "internal error", http.StatusInternalServerError)
+
+			return
+		}
+
+		logger.L().Info("agent enrolled",
+			slog.String("agent_id", agentID),
+			slog.String("hostname", body.Hostname),
+		)
+	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
 	resp.WriteHeader(http.StatusCreated)

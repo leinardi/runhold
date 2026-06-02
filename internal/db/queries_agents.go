@@ -101,6 +101,47 @@ func (qrs *Queries) GetAgentByID(ctx context.Context, agentID string) (*Agent, e
 	return &agent, nil
 }
 
+// ReenrollAgentParams holds the parameters for ReenrollAgent.
+type ReenrollAgentParams struct {
+	Hostname      string
+	TokenHash     string
+	OS            string
+	Arch          string
+	EngineVersion string
+	SwarmRole     string
+	EnrolledAt    time.Time
+}
+
+// ReenrollAgent rotates the token for an existing agent identified by hostname
+// and updates its runtime metadata. Returns the agent's existing ID.
+func (qrs *Queries) ReenrollAgent(
+	ctx context.Context,
+	params *ReenrollAgentParams,
+) (string, error) {
+	const reenrollQuery = `UPDATE agents
+	SET token_hash = ?, os = ?, arch = ?, engine_version = ?, swarm_role = ?,
+	    enrolled_at = ?, status = 'active', last_error = NULL
+	WHERE hostname = ?
+	RETURNING agent_id`
+
+	var agentID string
+
+	err := qrs.sqlDB.QueryRowContext(ctx, reenrollQuery,
+		params.TokenHash,
+		params.OS,
+		params.Arch,
+		params.EngineVersion,
+		params.SwarmRole,
+		params.EnrolledAt.UTC().Format(time.RFC3339),
+		params.Hostname,
+	).Scan(&agentID)
+	if err != nil {
+		return "", fmt.Errorf("reenroll agent %q: %w", params.Hostname, err)
+	}
+
+	return agentID, nil
+}
+
 // UpdateAgentLastSeenParams holds the parameters for UpdateAgentLastSeen.
 type UpdateAgentLastSeenParams struct {
 	AgentID    string
