@@ -123,3 +123,9 @@ func secretFromRow(row *sqlcgen.Secret) Secret {
 		CollectedAt: row.CollectedAt,
 	}
 }
+
+// PruneSecretsNotIn removes secret rows for the given agent whose secret_id
+// is not in the provided set. Empty keep removes all rows for the agent.
+func (qrs *Queries) PruneSecretsNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "secrets", "secret_id", agentID, keep)
+}

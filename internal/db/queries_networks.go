@@ -138,6 +138,12 @@ func networkFromRow(row *sqlcgen.Network) Network {
 	}
 }
 
+// PruneNetworksNotIn removes network rows for the given agent whose network_id
+// is not in the provided set. Empty keep removes all rows for the agent.
+func (qrs *Queries) PruneNetworksNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "networks", "network_id", agentID, keep)
+}
+
 func boolToInt64(b bool) int64 {
 	if b {
 		return 1

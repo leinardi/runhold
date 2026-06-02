@@ -134,3 +134,9 @@ func volumeFromRow(row *sqlcgen.Volume) Volume {
 		CollectedAt: row.CollectedAt,
 	}
 }
+
+// PruneVolumesNotIn removes volume rows for the given agent whose volume_name
+// is not in the provided set. Empty keep removes all rows for the agent.
+func (qrs *Queries) PruneVolumesNotIn(ctx context.Context, agentID string, keep []string) error {
+	return qrs.pruneByAgentNotIn(ctx, "volumes", "volume_name", agentID, keep)
+}
