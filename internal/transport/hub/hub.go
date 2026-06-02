@@ -326,16 +326,14 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 
 	defer log.Info("agent disconnected")
 
-	hub.publishAgentStatus(sess.agentID, "connected")
-
 	statusErr := hub.queries.UpdateAgentStatus(ctx, sess.agentID, "online")
 	if statusErr != nil {
 		log.Warn("set agent online", slog.String("err", statusErr.Error()))
 	}
 
-	defer func() {
-		hub.publishAgentStatus(sess.agentID, "disconnected")
+	hub.publishAgentStatus(sess.agentID, "connected")
 
+	defer func() {
 		statusErr := hub.queries.UpdateAgentStatus(
 			ctx,
 			sess.agentID,
@@ -344,6 +342,8 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 		if statusErr != nil {
 			log.Warn("set agent offline", slog.String("err", statusErr.Error()))
 		}
+
+		hub.publishAgentStatus(sess.agentID, "disconnected")
 	}()
 
 	go writeLoop(ctx, sess)
