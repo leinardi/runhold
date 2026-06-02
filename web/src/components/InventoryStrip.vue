@@ -79,6 +79,7 @@ defineProps<{
   align-items: center;
   gap: 18px;
   padding: 12px 16px;
+  margin-bottom: 22px;
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);

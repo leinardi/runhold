@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import type { Component } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   LayoutDashboard,
@@ -11,38 +12,70 @@ import {
   History,
   Settings,
   RefreshCw,
+  Search,
 } from '@lucide/vue'
 import { useCommandPalette } from '@/composables/useCommandPalette'
-import {
-  Command,
-  CommandInput,
-  CommandList,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandSeparator,
-} from '@/components/ui/command'
 
 const { isOpen, close } = useCommandPalette()
 const router = useRouter()
+const query = ref('')
+const selectedIndex = ref(0)
+const inputRef = ref<HTMLInputElement | null>(null)
 
-const GO_TO_CMDS = [
-  { label: 'Go to Dashboard', icon: LayoutDashboard, route: '/' },
-  { label: 'Go to Workloads', icon: Boxes, route: '/workloads' },
-  { label: 'Go to Containers', icon: Box, route: '/containers' },
-  { label: 'Go to Nodes', icon: Server, route: '/nodes' },
-  { label: 'Go to Resources', icon: Layers, route: '/resources' },
-  { label: 'Go to Maintenance', icon: Wrench, route: '/maintenance' },
-  { label: 'Go to Activity', icon: History, route: '/activity' },
-  { label: 'Go to Settings', icon: Settings, route: '/settings' },
+type CommandEntry = {
+  group: 'Go to' | 'Actions'
+  label: string
+  icon: Component
+  route?: string
+  danger?: boolean
+  action?: () => void
+}
+
+const GO_TO_CMDS: CommandEntry[] = [
+  { group: 'Go to', label: 'Go to Dashboard', icon: LayoutDashboard, route: '/' },
+  { group: 'Go to', label: 'Go to Workloads', icon: Boxes, route: '/workloads' },
+  { group: 'Go to', label: 'Go to Containers', icon: Box, route: '/containers' },
+  { group: 'Go to', label: 'Go to Nodes', icon: Server, route: '/nodes' },
+  { group: 'Go to', label: 'Go to Resources', icon: Layers, route: '/resources' },
+  { group: 'Go to', label: 'Go to Maintenance', icon: Wrench, route: '/maintenance' },
+  { group: 'Go to', label: 'Go to Activity', icon: History, route: '/activity' },
+  { group: 'Go to', label: 'Go to Settings', icon: Settings, route: '/settings' },
 ]
 
-const ACTION_CMDS = [
-  { label: 'Refresh image digests (re-check all)', icon: RefreshCw, danger: false, action: () => {} },
+const ACTION_CMDS: CommandEntry[] = [
+  { group: 'Actions', label: 'Refresh image digests (re-check all)', icon: RefreshCw, danger: false, action: () => {} },
 ]
 
 watch(isOpen, (val) => {
   if (!val) return
+  query.value = ''
+  selectedIndex.value = 0
+  void nextTick(() => inputRef.value?.focus())
+})
+
+watch(query, () => {
+  selectedIndex.value = 0
+})
+
+const commands = computed<CommandEntry[]>(() => [...GO_TO_CMDS, ...ACTION_CMDS])
+
+const filteredCommands = computed(() => {
+  const normalizedQuery = query.value.trim().toLowerCase()
+
+  return commands.value
+    .filter((cmd) => !normalizedQuery || cmd.label.toLowerCase().includes(normalizedQuery))
+    .slice(0, 9)
+})
+
+const groupedCommands = computed(() => {
+  const groups: Array<{ name: CommandEntry['group'], items: CommandEntry[] }> = []
+
+  for (const name of ['Go to', 'Actions'] as const) {
+    const items = filteredCommands.value.filter((cmd) => cmd.group === name)
+    if (items.length > 0) groups.push({ name, items })
+  }
+
+  return groups
 })
 
 function navigate(route: string) {
@@ -58,6 +91,41 @@ function runAction(action: () => void, danger: boolean) {
   action()
   close()
 }
+
+function runCommand(cmd: CommandEntry) {
+  if (cmd.route) {
+    navigate(cmd.route)
+    return
+  }
+
+  runAction(cmd.action ?? (() => {}), Boolean(cmd.danger))
+}
+
+function onKeydown(event: KeyboardEvent) {
+  const lastIndex = filteredCommands.value.length - 1
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    selectedIndex.value = Math.min(selectedIndex.value + 1, lastIndex)
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
+  } else if (event.key === 'Enter') {
+    const selected = filteredCommands.value[selectedIndex.value]
+    if (!selected) return
+    event.preventDefault()
+    runCommand(selected)
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    close()
+  }
+}
+
+function flatIndex(groupIndex: number, itemIndex: number) {
+  return groupedCommands.value
+    .slice(0, groupIndex)
+    .reduce((total, group) => total + group.items.length, itemIndex)
+}
 </script>
 
 <template>
@@ -69,81 +137,79 @@ function runAction(action: () => void, danger: boolean) {
         role="presentation"
         @click.self="close"
       >
-        <Command class="palette">
-          <div class="pal-search">
-            <CommandInput
+        <div
+          class="palette"
+          role="combobox"
+          aria-expanded="true"
+          aria-haspopup="listbox"
+          @keydown="onKeydown"
+        >
+          <div class="pal-input">
+            <Search
+              :size="17"
+              :stroke-width="1.75"
+              class="faint"
+              aria-hidden="true"
+            />
+            <input
+              id="pal-input"
+              ref="inputRef"
+              v-model="query"
               placeholder="Search workloads, nodes, resources · or type a command…"
               aria-label="Command palette"
-            />
+              aria-controls="pal-list"
+            >
+            <span class="kbd">esc</span>
           </div>
-          <CommandList
+          <div
             id="pal-list"
-            class="pal-results"
+            class="pal-list"
+            role="listbox"
           >
-            <CommandEmpty class="pal-empty">
-              No commands found
-            </CommandEmpty>
+            <div
+              v-if="filteredCommands.length === 0"
+              class="pal-empty"
+            >
+              No matches for “{{ query }}”
+            </div>
 
-            <CommandGroup
-              heading="Go to"
+            <div
+              v-for="(group, groupIndex) in groupedCommands"
+              :key="group.name"
               class="pal-group"
             >
-              <CommandItem
-                v-for="cmd in GO_TO_CMDS"
+              <div class="pal-gh">
+                {{ group.name }}
+              </div>
+              <button
+                v-for="(cmd, itemIndex) in group.items"
                 :key="cmd.label"
-                :value="cmd.label"
                 class="pal-item"
-                @select="navigate(cmd.route)"
+                :class="{ active: flatIndex(groupIndex, itemIndex) === selectedIndex }"
+                role="option"
+                :aria-selected="flatIndex(groupIndex, itemIndex) === selectedIndex"
+                @focus="selectedIndex = flatIndex(groupIndex, itemIndex)"
+                @mouseenter="selectedIndex = flatIndex(groupIndex, itemIndex)"
+                @click="runCommand(cmd)"
               >
                 <component
                   :is="cmd.icon"
                   :size="15"
                   :stroke-width="1.75"
-                  class="pal-item-icon"
+                  class="faint"
+                  aria-hidden="true"
                 />
-                <span>{{ cmd.label }}</span>
-              </CommandItem>
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            <CommandGroup
-              heading="Actions"
-              class="pal-group"
-            >
-              <CommandItem
-                v-for="cmd in ACTION_CMDS"
-                :key="cmd.label"
-                :value="cmd.label"
-                class="pal-item"
-                :class="{ 'pal-item--danger': cmd.danger }"
-                @select="runAction(cmd.action, cmd.danger)"
-              >
-                <component
-                  :is="cmd.icon"
-                  :size="15"
-                  :stroke-width="1.75"
-                  class="pal-item-icon"
-                />
-                <span>{{ cmd.label }}</span>
-                <span
-                  v-if="cmd.danger"
-                  class="danger-tag"
-                >danger</span>
-              </CommandItem>
-            </CommandGroup>
-          </CommandList>
+                <span class="pl">{{ cmd.label }}</span>
+              </button>
+            </div>
+          </div>
 
           <div class="pal-foot">
-            <kbd>↵</kbd> select
-            <kbd>↑↓</kbd> navigate
-            <kbd>Esc</kbd> close
-            <span
-              class="faint"
-              style="margin-left: auto"
-            >Destructive commands open a confirmation — they never run on Enter.</span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+            <span><kbd>↵</kbd> select</span>
+            <span class="faint">Destructive commands open a confirmation — they never run on Enter.</span>
           </div>
-        </Command>
+        </div>
       </div>
     </Transition>
   </Teleport>
@@ -153,28 +219,29 @@ function runAction(action: () => void, danger: boolean) {
 .palette-backdrop {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.45);
-  z-index: 50;
+  background: oklch(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+  z-index: 40;
   display: flex;
+  align-items: flex-start;
   justify-content: center;
-  padding-top: 12vh;
 }
 
 .palette {
+  position: relative;
+  z-index: 51;
   width: 560px;
   max-width: 92vw;
+  margin-top: 12vh;
   align-self: flex-start;
   background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop, 0 8px 32px oklch(0 0 0 / 0.25));
+  box-shadow: var(--shadow-pop);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  max-height: 72vh;
 }
 
-.pal-search {
+.pal-input {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -182,96 +249,79 @@ function runAction(action: () => void, danger: boolean) {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-:deep([cmdk-input-wrapper]) {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-:deep([cmdk-input]) {
+.pal-input input {
   flex: 1;
   background: none;
   border: none;
   outline: none;
-  font-size: 15px;
   color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 15px;
 }
 
-:deep([cmdk-input]::placeholder) {
+.pal-input input::placeholder {
   color: var(--fg-faint);
+  opacity: 1;
 }
 
-.pal-results {
-  overflow-y: auto;
-  flex: 1;
+.pal-input .kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-faint);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+}
+
+.pal-list {
+  max-height: 56vh;
+  overflow: auto;
   padding: 6px;
 }
 
-:deep([cmdk-group-heading]) {
+.pal-group {
+  margin-bottom: 4px;
+}
+
+.pal-gh {
   font-family: var(--font-cond);
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--fg-faint);
-  font-weight: 600;
   padding: 8px 10px 4px;
 }
 
 .pal-empty {
-  padding: 20px 16px;
+  padding: 22px;
   text-align: center;
-  font-size: 13px;
   color: var(--fg-subtle);
+  font-size: 13px;
 }
 
-:deep([cmdk-item]) {
+.pal-item {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
   height: 36px;
   padding: 0 10px;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--fg);
   border-radius: var(--radius-md);
+  background: none;
+  border: none;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: left;
 }
 
-:deep([cmdk-item][data-selected='true']) {
+.pal-item .pl {
+  flex: 1;
+}
+
+.pal-item.active,
+.pal-item:hover {
   background: var(--primary-bg);
   color: var(--primary);
-}
-
-:deep([cmdk-item]:hover) {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.pal-item-icon {
-  color: var(--fg-subtle);
-  flex: none;
-}
-
-:deep([cmdk-item][data-selected='true']) .pal-item-icon {
-  color: var(--primary);
-}
-
-:deep([cmdk-item]:hover) .pal-item-icon {
-  color: var(--primary);
-}
-
-.danger-tag {
-  margin-left: auto;
-  font-family: var(--font-cond);
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--danger-fg);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-xs);
-  padding: 1px 6px;
 }
 
 .pal-foot {
@@ -284,14 +334,22 @@ function runAction(action: () => void, danger: boolean) {
   color: var(--fg-subtle);
 }
 
+.pal-foot > span:not(.faint) {
+  white-space: nowrap;
+}
+
 .pal-foot kbd {
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--fg-muted);
+  font-size: 10px;
   background: var(--surface-3);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 1px 5px;
+  padding: 0 4px;
+  color: var(--fg-muted);
+}
+
+.pal-foot kbd + kbd {
+  margin-left: 2px;
 }
 
 .faint {
