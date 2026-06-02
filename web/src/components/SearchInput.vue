@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { Search, X } from '@lucide/vue'
+
+withDefaults(defineProps<{
+  modelValue: string
+  placeholder?: string
+  maxWidth?: number
+}>(), {
+  placeholder: 'Search…',
+  maxWidth: 240,
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
+</script>
+
+<template>
+  <div
+    class="search-input"
+    :style="{ flex: `1 1 ${maxWidth}px`, maxWidth: `${maxWidth}px` }"
+  >
+    <Search
+      class="search-input__icon"
+      :size="14"
+      :stroke-width="1.75"
+      aria-hidden="true"
+    />
+    <input
+      class="search-input__field"
+      :value="modelValue"
+      :placeholder="placeholder"
+      :aria-label="placeholder"
+      type="search"
+      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+    >
+    <button
+      v-if="modelValue"
+      class="search-input__clear"
+      aria-label="Clear search"
+      @click="emit('update:modelValue', '')"
+    >
+      <X
+        :size="13"
+        :stroke-width="1.75"
+      />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.search-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  min-width: 150px;
+}
+
+.search-input:focus-within {
+  border-color: var(--ring);
+}
+
+.search-input__icon {
+  color: var(--fg-faint);
+  flex-shrink: 0;
+}
+
+.search-input__field {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-input__field::placeholder {
+  font-family: var(--font-sans);
+  color: var(--fg-faint);
+}
+
+.search-input__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--fg-faint);
+  flex-shrink: 0;
+}
+
+.search-input__clear:hover {
+  color: var(--fg);
+}
+</style>
