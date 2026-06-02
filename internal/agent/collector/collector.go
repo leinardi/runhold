@@ -202,6 +202,7 @@ func sendDeltaRemove(sendFn SendFn, kind wire.InventoryKind, resourceID string) 
 	}
 }
 
+//nolint:dupl // each send*Update fn is per-resource by design; consolidating with generics adds more noise than it saves
 func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) error {
 	containers, err := coll.docker.ListContainers(ctx)
 	if err != nil {
@@ -214,7 +215,10 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 		records = append(records, containerInfoToRecord(&containers[idx]))
 	}
 
-	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Containers: records})
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
+		Kinds:      []wire.InventoryKind{wire.KindContainer},
+		Containers: records,
+	})
 	if err != nil {
 		return err
 	}
@@ -238,7 +242,10 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 		records = append(records, serviceInfoToRecord(&services[idx]))
 	}
 
-	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Services: records})
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
+		Kinds:    []wire.InventoryKind{wire.KindService},
+		Services: records,
+	})
 	if err != nil {
 		return err
 	}
@@ -246,6 +253,7 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 	return nil
 }
 
+//nolint:dupl // each send*Update fn is per-resource by design
 func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) error {
 	networks, err := coll.docker.ListNetworks(ctx)
 	if err != nil {
@@ -258,7 +266,10 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 		records = append(records, networkInfoToRecord(&networks[idx]))
 	}
 
-	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Networks: records})
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
+		Kinds:    []wire.InventoryKind{wire.KindNetwork},
+		Networks: records,
+	})
 	if err != nil {
 		return err
 	}
@@ -266,6 +277,7 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 	return nil
 }
 
+//nolint:dupl // each send*Update fn is per-resource by design
 func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) error {
 	volumes, err := coll.docker.ListVolumes(ctx)
 	if err != nil {
@@ -278,7 +290,10 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 		records = append(records, volumeInfoToRecord(&volumes[idx]))
 	}
 
-	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{Volumes: records})
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
+		Kinds:   []wire.InventoryKind{wire.KindVolume},
+		Volumes: records,
+	})
 	if err != nil {
 		return err
 	}
@@ -287,7 +302,24 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 }
 
 func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySnapshotPayload {
-	snap := &wire.InventorySnapshotPayload{}
+	snap := &wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{
+			wire.KindNode,
+			wire.KindContainer,
+			wire.KindNetwork,
+			wire.KindVolume,
+		},
+	}
+
+	if coll.isManager {
+		snap.Kinds = append(snap.Kinds,
+			wire.KindService,
+			wire.KindTask,
+			wire.KindConfig,
+			wire.KindSecret,
+		)
+	}
+
 	log := logger.L()
 
 	nodes, err := coll.collectNodes(ctx)

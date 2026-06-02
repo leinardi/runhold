@@ -427,6 +427,11 @@ func (hub *Hub) handleInventorySnapshot(
 		return fmt.Errorf("unmarshal inventory snapshot: %w", err)
 	}
 
+	kinds := make(map[wire.InventoryKind]bool, len(payload.Kinds))
+	for _, k := range payload.Kinds {
+		kinds[k] = true
+	}
+
 	for idx := range payload.Nodes {
 		err = hub.upsertNode(ctx, sess.agentID, &payload.Nodes[idx])
 		if err != nil {
@@ -444,9 +449,11 @@ func (hub *Hub) handleInventorySnapshot(
 		containerIDs = append(containerIDs, payload.Containers[idx].ContainerID)
 	}
 
-	err = hub.queries.PruneContainersNotIn(ctx, sess.agentID, containerIDs)
-	if err != nil {
-		return fmt.Errorf("prune containers: %w", err)
+	if kinds[wire.KindContainer] {
+		err = hub.queries.PruneContainersNotIn(ctx, sess.agentID, containerIDs)
+		if err != nil {
+			return fmt.Errorf("prune containers: %w", err)
+		}
 	}
 
 	serviceIDs := make([]string, 0, len(payload.Services))
@@ -459,9 +466,11 @@ func (hub *Hub) handleInventorySnapshot(
 		serviceIDs = append(serviceIDs, payload.Services[idx].ServiceID)
 	}
 
-	err = hub.queries.PruneServicesNotIn(ctx, sess.agentID, serviceIDs)
-	if err != nil {
-		return fmt.Errorf("prune services: %w", err)
+	if kinds[wire.KindService] {
+		err = hub.queries.PruneServicesNotIn(ctx, sess.agentID, serviceIDs)
+		if err != nil {
+			return fmt.Errorf("prune services: %w", err)
+		}
 	}
 
 	return nil
