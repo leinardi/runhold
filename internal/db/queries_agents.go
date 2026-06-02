@@ -142,6 +142,18 @@ func (qrs *Queries) ReenrollAgent(
 	return agentID, nil
 }
 
+// UpdateAgentStatus sets the status column for the given agent.
+func (qrs *Queries) UpdateAgentStatus(ctx context.Context, agentID, status string) error {
+	const updateStatusQuery = `UPDATE agents SET status = ? WHERE agent_id = ?`
+
+	_, err := qrs.sqlDB.ExecContext(ctx, updateStatusQuery, status, agentID)
+	if err != nil {
+		return fmt.Errorf("update agent status %q: %w", agentID, err)
+	}
+
+	return nil
+}
+
 // UpdateAgentLastSeenParams holds the parameters for UpdateAgentLastSeen.
 type UpdateAgentLastSeenParams struct {
 	AgentID    string
