@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { Download } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listAuditEvents } from '@/api/audit'
+import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -77,6 +78,7 @@ function clearFilters() {
         <SkeletonCard :rows="8" />
       </template>
       <template v-else-if="filtered.length">
+        <ActivityListHeader />
         <ActivityRow
           v-for="event in filtered"
           :key="event.operationId"

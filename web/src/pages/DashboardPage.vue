@@ -12,6 +12,7 @@ import { useProblems } from '@/composables/useProblems'
 import { formatRelative } from '@/composables/useTimeFormat'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 import ProblemRow from '@/components/ProblemRow.vue'
+import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
@@ -206,6 +207,7 @@ const lastChecked = computed(() =>
           <div class="skel-block" />
         </template>
         <template v-else-if="recentEvents.length">
+          <ActivityListHeader compact />
           <ActivityRow
             v-for="event in recentEvents"
             :key="event.operationId"

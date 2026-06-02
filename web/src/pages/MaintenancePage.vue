@@ -16,6 +16,7 @@ import {
 } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listAuditEvents } from '@/api/audit'
+import { formatDateTime } from '@/composables/useTimeFormat'
 
 const { data: auditData } = useQuery({
   queryKey: queryKeys.audit({ limit: 20 }),
@@ -25,7 +26,7 @@ const { data: auditData } = useQuery({
 const recentRuns = computed(() => auditData.value?.events ?? [])
 
 function fmtDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleString()
+  return formatDateTime(dateStr)
 }
 
 function outcomeIcon(result: string) {

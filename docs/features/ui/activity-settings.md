@@ -29,16 +29,16 @@ Six dropdown chip filters: All resources / All nodes / All action types / All re
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 
 ```text
-timestamp (mono) | icon tile | actor | action (mono) | target | detail | jump icon (›)
+date/time (mono) | icon tile | actor | action (mono) | target | detail | jump icon (›)
 ```
 
 Example rows:
 
 ```text
-03:00  scheduler  image_digest_refresh  traefik       updated sha256:aaa -> sha256:bbb  ›
-03:01  scheduler  image_digest_refresh  qbittorrent   skipped: pinned tag               ›
-03:30  roberto    terminal_session      jellyfin       opened shell on castor            ›
-04:00  scheduler  node_prune            pollux         reclaimed 1.4 GB                 ›
+2026-06-02 03:00:00  scheduler  image_digest_refresh  traefik       updated sha256:aaa -> sha256:bbb  ›
+2026-06-02 03:01:00  scheduler  image_digest_refresh  qbittorrent   skipped: pinned tag               ›
+2026-06-02 03:30:00  roberto    terminal_session      jellyfin       opened shell on castor            ›
+2026-06-02 04:00:00  scheduler  node_prune            pollux         reclaimed 1.4 GB                 ›
 ```
 
 The jump icon navigates to the affected workload or node. The **dashboard compact variant** of ActivityRows omits the jump icon — see
@@ -46,16 +46,34 @@ The jump icon navigates to the affected workload or node. The **dashboard compac
 
 At ≤ 768 px, `.act-row` drops the 7-column grid and collapses to a 2-column layout (icon | stacked text); the jump button is hidden.
 
+### Action Icons
+
+Audit `action` is an open string in the API, so the UI owns a known-action icon mapping and falls back to a neutral dot for unknown actions.
+Known actions may use either dotted API names or legacy snake_case aliases while the backend/frontend contract settles.
+
+| Action(s)                                      | Icon              | Notes                                                            |
+|------------------------------------------------|-------------------|------------------------------------------------------------------|
+| `inspect.container`, `container_inspect`       | `file-json`       | Same glyph as the Inspect action button.                         |
+| `inspect.node`, `node_inspect`                 | `file-json`       | Same glyph as the Inspect action button.                         |
+| `image.digest.refresh`, `image_digest_refresh` | `refresh-cw`      | Same-reference digest refresh.                                   |
+| `service.restart`, `service_restart`           | `rotate-cw`       | Service rolling restart.                                         |
+| `container.restart`                            | `rotate-cw`       | Container restart.                                               |
+| `container.remove`, `container_remove`         | `trash-2`         | Container removal.                                               |
+| `node.prune`, `node_prune`                     | `trash-2`         | Node prune.                                                      |
+| `terminal.session`, `terminal_session`         | `terminal-square` | Terminal/exec session.                                           |
+| `image.scan`, `image_scan`                     | `scan-search`     | Image scan / monitor-only run.                                   |
+| unknown action                                 | `dot`             | Preserve the row even when the action type is newer than the UI. |
+
 ### Timestamp precision rules
 
 Different surfaces show timestamps at different granularities. Use the following rules consistently:
 
-| Surface                          | Format         | Rationale                                                                                 |
-|----------------------------------|----------------|-------------------------------------------------------------------------------------------|
-| Activity log rows                | `HH:MM`        | Minute precision is enough for audit browsing; seconds add noise at scale.                |
-| Dashboard — Recent activity feed | `HH:MM`        | Same data source as Activity; must agree.                                                 |
-| Workload timeline tab            | `HH:MM:SS`     | Sub-minute ordering matters when a rollback spans multiple events within the same minute. |
-| Logs drawer lines                | `HH:MM:SS.mmm` | Log lines need millisecond precision for debugging performance and race conditions.       |
+| Surface                          | Format          | Rationale                                                                                 |
+|----------------------------------|-----------------|-------------------------------------------------------------------------------------------|
+| Activity log rows                | local date/time | Matches Maintenance recent runs and keeps audit entries unambiguous across days.          |
+| Dashboard — Recent activity feed | local date/time | Same data source as Activity; must agree.                                                 |
+| Workload timeline tab            | `HH:MM:SS`      | Sub-minute ordering matters when a rollback spans multiple events within the same minute. |
+| Logs drawer lines                | `HH:MM:SS.mmm`  | Log lines need millisecond precision for debugging performance and race conditions.       |
 
 All times are displayed in the user's local timezone unless the user is explicitly viewing a UTC-sourced field (e.g., a scheduled job's cron
 expression). Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
