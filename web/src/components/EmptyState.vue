@@ -53,7 +53,7 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 40px var(--space-6);
+  padding: 54px 24px;
   text-align: center;
 }
 
