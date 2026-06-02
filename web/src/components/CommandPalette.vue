@@ -178,7 +178,7 @@ function runAction(action: () => void, danger: boolean) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 13px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -194,7 +194,7 @@ function runAction(action: () => void, danger: boolean) {
   background: none;
   border: none;
   outline: none;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--fg);
 }
 
@@ -205,7 +205,7 @@ function runAction(action: () => void, danger: boolean) {
 .pal-results {
   overflow-y: auto;
   flex: 1;
-  padding: 6px 0;
+  padding: 6px;
 }
 
 :deep([cmdk-group-heading]) {
@@ -215,7 +215,7 @@ function runAction(action: () => void, danger: boolean) {
   letter-spacing: 0.06em;
   color: var(--fg-faint);
   font-weight: 600;
-  padding: 6px 16px 3px;
+  padding: 8px 10px 4px;
 }
 
 .pal-empty {
@@ -228,12 +228,13 @@ function runAction(action: () => void, danger: boolean) {
 :deep([cmdk-item]) {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 16px;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--fg);
-  border-radius: 0;
+  border-radius: var(--radius-md);
 }
 
 :deep([cmdk-item][data-selected='true']) {
@@ -276,10 +277,10 @@ function runAction(action: () => void, danger: boolean) {
 .pal-foot {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
+  gap: 16px;
+  padding: 9px 14px;
   border-top: 1px solid var(--border-subtle);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--fg-subtle);
 }
 
