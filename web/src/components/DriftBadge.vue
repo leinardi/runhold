@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleHelp, GitCompare, Undo2, Unplug } from '@lucide/vue'
 import { computed } from 'vue'
 
 type DriftType = 'image-drift' | 'rollback' | 'unmanaged' | 'orphaned'
@@ -9,10 +10,19 @@ const props = defineProps<{
 
 const label = computed(() => {
   switch (props.type) {
-    case 'image-drift': return 'DRIFT'
-    case 'rollback': return 'ROLLBACK'
-    case 'unmanaged': return 'UNMANAGED'
-    default: return 'ORPHANED'
+    case 'image-drift': return 'Drift'
+    case 'rollback': return 'Rollback'
+    case 'unmanaged': return 'Unmanaged'
+    default: return 'Orphaned'
+  }
+})
+
+const icon = computed(() => {
+  switch (props.type) {
+    case 'image-drift': return GitCompare
+    case 'rollback': return Undo2
+    case 'unmanaged': return CircleHelp
+    default: return Unplug
   }
 })
 </script>
@@ -21,32 +31,49 @@ const label = computed(() => {
   <span
     class="drift-badge"
     :class="`drift-badge--${type}`"
-  >{{ label }}</span>
+  >
+    <component
+      :is="icon"
+      :size="12"
+      :stroke-width="2"
+      class="drift-badge__icon"
+      aria-hidden="true"
+    />
+    {{ label }}
+  </span>
 </template>
 
 <style scoped>
 .drift-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  border-radius: var(--radius-xs);
-  padding: 1px 5px;
-  border: 1px solid transparent;
-  font-family: var(--font-condensed, var(--font-sans));
+  gap: 5px;
+  height: 21px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--radius-full);
+  border: 1px solid;
+  font-family: var(--font-cond);
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.drift-badge__icon {
+  flex-shrink: 0;
 }
 
 .drift-badge--image-drift {
-  background: var(--badge-drift-bg, var(--warn-bg));
-  border-color: var(--badge-drift-border, var(--warn-border));
-  color: var(--badge-drift, var(--warn));
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-fg);
 }
 
 .drift-badge--rollback {
-  background: var(--badge-rollback-bg, var(--info-bg));
-  border-color: var(--badge-rollback-border, var(--info-border));
-  color: var(--badge-rollback, var(--info));
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-fg);
 }
 
 .drift-badge--unmanaged {
@@ -56,8 +83,8 @@ const label = computed(() => {
 }
 
 .drift-badge--orphaned {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger);
+  background: var(--surface-3);
+  border-color: var(--border-default);
+  color: var(--fg-muted);
 }
 </style>
