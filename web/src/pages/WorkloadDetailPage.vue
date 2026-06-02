@@ -592,6 +592,7 @@ const terminalTooltip = 'Available in v0.3'
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  line-height: normal;
 }
 
 .back-btn {
@@ -618,10 +619,11 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .detail-title {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   color: var(--fg);
   margin: 0;
+  letter-spacing: -0.01em;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -633,7 +635,7 @@ const terminalTooltip = 'Available in v0.3'
   align-items: center;
   gap: 9px;
   flex-wrap: wrap;
-  margin-top: 9px;
+  margin-top: 0;
   font-size: 13px;
   color: var(--fg-muted);
 }

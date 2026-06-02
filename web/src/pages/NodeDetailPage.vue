@@ -531,13 +531,15 @@ async function handleInspect() {
   display: flex;
   align-items: flex-start;
   gap: 16px;
+  line-height: normal;
 }
 
 .detail-title {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 24px;
+  font-weight: 600;
   color: var(--fg);
   margin: 0;
+  letter-spacing: -0.01em;
   display: flex;
   align-items: center;
   gap: 12px;
