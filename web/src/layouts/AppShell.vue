@@ -6,6 +6,8 @@ import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { useEventStream } from '@/composables/useEventStream'
 import { useConnectionState } from '@/composables/useConnectionState'
 import ToastStack from '@/components/ToastStack.vue'
+import CommandPalette from '@/components/CommandPalette.vue'
+import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 
 const { mobileOpen, closeMobile } = useSidebar()
 const { isConnected, isReconnecting } = useConnectionState()
@@ -53,6 +55,8 @@ useEventStream()
   </div>
 
   <ToastStack />
+  <CommandPalette />
+  <ShortcutOverlay />
 </template>
 
 <style scoped>
