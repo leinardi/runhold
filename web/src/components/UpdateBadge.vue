@@ -5,11 +5,11 @@ import { CheckCircle, ArrowUpCircle, AlertTriangle, Pin, Eye, ShieldAlert } from
 type UpdateStatus = 'current' | 'update-available' | 'major' | 'pinned' | 'monitor' | 'auth-failed'
 
 const props = defineProps<{
-  updateStatus: UpdateStatus
+  updateStatus?: string
 }>()
 
 const config = computed(() => {
-  switch (props.updateStatus) {
+  switch (props.updateStatus as UpdateStatus | undefined) {
     case 'current':
       return { icon: CheckCircle, cls: 'update--ok', label: 'Up to date' }
     case 'update-available':
@@ -20,14 +20,17 @@ const config = computed(() => {
       return { icon: Pin, cls: 'update--muted', label: 'Pinned' }
     case 'monitor':
       return { icon: Eye, cls: 'update--info', label: 'Monitoring' }
-    default:
+    case 'auth-failed':
       return { icon: ShieldAlert, cls: 'update--danger', label: 'Auth failed' }
+    default:
+      return null
   }
 })
 </script>
 
 <template>
   <span
+    v-if="config"
     class="update-badge"
     :class="config.cls"
   >

@@ -1,46 +1,71 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
-import { Boxes, RotateCcw, Trash2, Search, MoreHorizontal } from '@lucide/vue'
+import { Box, Boxes, FileJson, RotateCcw, ScrollText, SquareTerminal, Trash2 } from '@lucide/vue'
 import type { Service } from '@/api/services'
+import { inspectService } from '@/api/services'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
+import UpdateBadge from './UpdateBadge.vue'
+import StaleMarker from './StaleMarker.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import InspectDrawer from './InspectDrawer.vue'
-import { inspectService } from '@/api/services'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
+import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 
 const props = defineProps<{
   service: Service
+  stale?: boolean
 }>()
 
+const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
 
-const showRestartConfirm = ref(false)
-const showRemoveConfirm = ref(false)
-const showOverflow = ref(false)
+const showConfirm = ref(false)
 const showInspect = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
-const actionPending = ref(false)
 
 const isProtected = computed(() => props.service.labels?.['driftlock.protect'] === 'true')
 
-const serviceStatus = computed(() => {
-  const running = props.service.replicasRunning ?? 0
-  const desired = props.service.replicasDesired ?? 0
-  if (running === 0 && desired > 0) return 'failed' as const
-  if (running < desired) return 'restarting' as const
-  return 'running' as const
+const replicaText = computed(() => {
+  const r = props.service.replicasRunning ?? 0
+  const d = props.service.replicasDesired ?? 0
+  return `${r}/${d}`
 })
 
-async function handleRestart() {
-  showRestartConfirm.value = false
-  actionPending.value = true
+const serviceStatus = computed(() => {
+  const r = props.service.replicasRunning ?? 0
+  const d = props.service.replicasDesired ?? 0
+  if (d === 0) return 'paused'
+  if (r === d) return 'running'
+  if (r === 0) return 'failed'
+  return 'pending'
+})
+
+function navigateToDetail() {
+  void router.push(`/workloads/${props.service.serviceId}`)
+}
+
+function handleKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    navigateToDetail()
+  }
+}
+
+async function handleRestart(e: Event) {
+  e.stopPropagation()
   try {
     await restartService(props.service.serviceId)
     toast.success(`Restarting ${props.service.name}`, {
@@ -48,331 +73,371 @@ async function handleRestart() {
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: queryKeys.service(props.service.serviceId) })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('restart service failed', err)
     toast.error(errorMessage(err, `Failed to restart ${props.service.name}`))
-  } finally {
-    actionPending.value = false
   }
 }
 
 async function handleRemove() {
-  showRemoveConfirm.value = false
-  actionPending.value = true
   try {
     await deleteService(props.service.serviceId)
-    toast.success(`Removed ${props.service.name}`, {
-      actionLabel: 'View in activity',
-      actionTo: '/activity',
-    })
+    toast.success(`Removed ${props.service.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
     void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
   } catch (err) {
-    console.error('remove service failed', err)
     toast.error(errorMessage(err, `Failed to remove ${props.service.name}`))
-  } finally {
-    actionPending.value = false
   }
 }
 
-async function openInspect() {
-  showOverflow.value = false
+async function handleInspect(e: Event) {
+  e.stopPropagation()
   showInspect.value = true
   inspectLoading.value = true
   try {
     inspectData.value = await inspectService(props.service.serviceId)
-  } catch (err) {
-    console.error('inspect service failed', err)
+  } catch {
     inspectData.value = null
   } finally {
     inspectLoading.value = false
   }
 }
+
+const staleTooltip = 'Agent offline — action unavailable'
+const terminalTooltip = 'Available in v0.3'
 </script>
 
 <template>
-  <article class="wcard">
-    <header class="wcard__header">
-      <div class="wcard__icon">
-        <Boxes
-          :size="20"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-      </div>
-      <div class="wcard__meta">
-        <RouterLink
-          :to="`/workloads/${service.serviceId}`"
-          class="wcard__name"
-        >
-          {{ service.name }}
-        </RouterLink>
-        <div class="wcard__chips">
-          <TypeChip workload-type="swarm" />
-          <span class="wcard__replicas">
-            {{ service.replicasRunning ?? 0 }}/{{ service.replicasDesired ?? 0 }} replicas
-          </span>
-        </div>
-      </div>
-      <StatusBadge :status="serviceStatus" />
-    </header>
-
-    <div class="wcard__body">
-      <span class="wcard__image">{{ service.imageRef }}</span>
-    </div>
-
-    <footer class="wcard__footer">
-      <div class="wcard__actions">
-        <button
-          class="wcard__btn"
-          title="Restart service"
-          :disabled="actionPending"
-          @click="showRestartConfirm = true"
-        >
-          <RotateCcw
-            :size="14"
+  <TooltipProvider :delay-duration="300">
+    <article
+      class="wcard"
+      role="button"
+      tabindex="0"
+      :aria-label="`Open ${service.name}`"
+      @click="navigateToDetail"
+      @keydown="handleKeyDown"
+    >
+      <!-- Header -->
+      <div class="wcard-h">
+        <span class="si">
+          <component
+            :is="service.mode === 'replicated' || service.mode === 'global' ? Boxes : Box"
+            :size="17"
             :stroke-width="1.75"
           />
-          Restart
-        </button>
-
-        <button
-          class="wcard__btn wcard__btn--icon"
-          title="Inspect"
-          @click="openInspect"
-        >
-          <Search
-            :size="14"
-            :stroke-width="1.75"
-          />
-        </button>
-
-        <div class="wcard__overflow-wrap">
-          <button
-            class="wcard__btn wcard__btn--icon"
-            title="More actions"
-            @click="showOverflow = !showOverflow"
-          >
-            <MoreHorizontal
-              :size="14"
-              :stroke-width="1.75"
-            />
-          </button>
-
-          <div
-            v-if="showOverflow"
-            class="overflow-menu"
-            @mouseleave="showOverflow = false"
-          >
-            <button
-              class="overflow-menu__item overflow-menu__item--danger"
-              @click="showOverflow = false; showRemoveConfirm = true"
-            >
-              <Trash2
-                :size="14"
-                :stroke-width="1.75"
-              />
-              Remove
-            </button>
+        </span>
+        <div class="wcard-id">
+          <div class="nm">
+            {{ service.name }}
+          </div>
+          <div class="sub faint mono">
+            {{ replicaText }}
           </div>
         </div>
+        <TypeChip workload-type="swarm" />
       </div>
-    </footer>
-  </article>
 
-  <ConfirmDangerDialog
-    :open="showRestartConfirm"
-    title="Restart service"
-    :description="`Force-recreate all tasks for '${service.name}'? Running containers will restart briefly.`"
-    confirm-label="Restart"
-    :protected="false"
-    @confirm="handleRestart"
-    @cancel="showRestartConfirm = false"
-  />
+      <!-- Status row -->
+      <div class="wcard-status">
+        <StatusBadge :status="serviceStatus" />
+        <StaleMarker
+          v-if="stale"
+          :last-seen-at="undefined"
+        />
+      </div>
 
-  <ConfirmDangerDialog
-    :open="showRemoveConfirm"
-    title="Remove service"
-    :description="`Permanently remove '${service.name}'? This cannot be undone from DriftLock.`"
-    confirm-label="Remove"
-    :protected="isProtected"
-    @confirm="handleRemove"
-    @cancel="showRemoveConfirm = false"
-  />
+      <!-- Fields -->
+      <div class="wcard-fields">
+        <span class="fk">Image</span>
+        <span class="fv mono img">{{ service.imageRef }}</span>
+        <span class="fk">Update</span>
+        <span class="fv">
+          <UpdateBadge :update-status="service.updateState ?? undefined" />
+        </span>
+      </div>
 
-  <InspectDrawer
-    :open="showInspect"
-    :title="service.name"
-    :data="inspectData"
-    :loading="inspectLoading"
-    @close="showInspect = false"
-  />
+      <!-- Footer actions -->
+      <div
+        class="wcard-foot"
+        @click.stop
+      >
+        <div
+          class="qa"
+          role="toolbar"
+          :aria-label="`Actions for ${service.name}`"
+        >
+          <!-- Logs -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="cardact"
+                :disabled="stale"
+                aria-label="Logs"
+              >
+                <ScrollText :size="16" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ stale ? staleTooltip : 'Logs' }}</TooltipContent>
+          </Tooltip>
+
+          <!-- Terminal (always disabled) -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="cardact"
+                disabled
+                aria-label="Terminal"
+              >
+                <SquareTerminal :size="16" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
+          </Tooltip>
+
+          <!-- Restart -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="cardact"
+                :disabled="stale"
+                aria-label="Restart"
+                @click="handleRestart"
+              >
+                <RotateCcw :size="16" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{ stale ? staleTooltip : 'Restart' }}</TooltipContent>
+          </Tooltip>
+
+          <!-- Inspect -->
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="cardact"
+                aria-label="Inspect"
+                @click="handleInspect"
+              >
+                <FileJson :size="16" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Inspect</TooltipContent>
+          </Tooltip>
+
+          <!-- Overflow -->
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="cardact"
+                aria-label="More actions"
+                @click.stop
+              >
+                <span style="font-size:18px;line-height:1;letter-spacing:2px">···</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent @click.stop>
+              <DropdownMenuItem
+                :disabled="stale || isProtected"
+                class="item-danger"
+                @click="showConfirm = true"
+              >
+                <Trash2 :size="15" />Remove
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </article>
+
+    <ConfirmDangerDialog
+      :open="showConfirm"
+      title="Remove service"
+      :description="`Remove ${service.name} from the cluster? This stops all tasks and deletes the service.`"
+      confirm-label="Remove"
+      :protected="isProtected"
+      @confirm="handleRemove"
+      @cancel="showConfirm = false"
+    />
+
+    <InspectDrawer
+      :open="showInspect"
+      :title="service.name"
+      :data="inspectData"
+      :loading="inspectLoading"
+      @close="showInspect = false"
+    />
+  </TooltipProvider>
 </template>
 
 <style scoped>
 .wcard {
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  gap: 12px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 15px 12px;
+  min-width: 0;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .wcard:hover {
   border-color: var(--border-default);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-sm, 0 1px 4px oklch(0 0 0 / 0.08));
 }
 
-.wcard__header {
+.wcard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.wcard-h {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  align-items: center;
+  gap: 11px;
 }
 
-.wcard__icon {
-  width: 36px;
-  height: 36px;
-  background: var(--primary-bg);
+.si {
+  width: 32px;
+  height: 32px;
+  flex: none;
   border-radius: var(--radius-md);
+  background: var(--surface-3);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
-  flex-shrink: 0;
+  color: var(--fg-subtle);
 }
 
-.wcard__meta {
+.wcard-id {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
-.wcard__name {
-  font-size: var(--text-sm);
+.nm {
   font-weight: 600;
+  font-size: 14.5px;
   color: var(--fg);
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.wcard__name:hover {
-  color: var(--primary);
+.sub {
+  font-size: 11.5px;
+  margin-top: 2px;
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.wcard__chips {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.wcard__replicas {
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-}
-
-.wcard__body {
-  border-top: 1px solid var(--border-subtle);
-  padding-top: var(--space-3);
-}
-
-.wcard__image {
+.mono {
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.wcard-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.wcard-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.fk {
+  font-family: var(--font-cond);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+}
+
+.fv {
+  font-size: 12.5px;
+  color: var(--fg);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: block;
 }
 
-.wcard__footer {
+.fv.mono {
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.img {
+  font-size: 12px;
+}
+
+.wcard-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.wcard__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.wcard__btn {
+.qa {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--fg-muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  padding: 5px 8px;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+  flex-wrap: wrap;
 }
 
-.wcard__btn:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--fg);
+.cardact {
+  width: 36px !important;
+  height: 36px !important;
+  flex: none;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: transparent !important;
+  color: var(--fg-muted) !important;
+  padding: 0 !important;
 }
 
-.wcard__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.cardact:hover:not(:disabled) {
+  background: var(--surface-3) !important;
+  color: var(--fg) !important;
+  border-color: var(--border-default) !important;
 }
 
-.wcard__btn--icon {
-  padding: 5px;
+.cardact:disabled {
+  opacity: 0.4;
 }
 
-.wcard__overflow-wrap {
-  position: relative;
+.item-danger {
+  color: var(--danger-fg);
 }
 
-.overflow-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  background: var(--surface-1);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  min-width: 140px;
-  z-index: 20;
-  padding: var(--space-1);
-}
-
-.overflow-menu__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: 7px var(--space-3);
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  color: var(--fg-muted);
-}
-
-.overflow-menu__item:hover {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.overflow-menu__item--danger:hover {
+.item-danger:hover {
+  color: var(--danger-fg);
   background: var(--danger-bg);
-  color: var(--danger);
 }
 </style>
