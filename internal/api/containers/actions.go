@@ -171,6 +171,45 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 	writeAccepted(resp, result.OperationID, msgStopAccepted)
 }
 
+// Inspect handles GET /api/containers/{id}/inspect by dispatching an
+// inspect action to the owning agent and returning the raw Docker JSON.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	containerID := chi.URLParam(req, "id")
+
+	cont, err := hdl.queries.GetContainerByID(req.Context(), containerID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	if !cont.AgentID.Valid {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_agent",
+			"container has no associated agent",
+		)
+
+		return
+	}
+
+	writeInspectResult(resp, hdl.dispatcher, req, &dispatcher.Options{
+		AgentID:    cont.AgentID.String,
+		Action:     wire.ActionInspectContainer,
+		TargetID:   containerID,
+		TargetType: audit.TargetContainer,
+		TargetName: cont.Name,
+		NodeID:     cont.NodeID.String,
+	})
+}
+
 // Remove handles DELETE /api/containers/{id}.
 func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	containerID := chi.URLParam(req, "id")
@@ -326,6 +365,40 @@ func writeDispatchError(resp http.ResponseWriter, err error) {
 	}
 
 	apierr.WriteInternalError(resp, err)
+}
+
+func writeInspectResult(
+	resp http.ResponseWriter,
+	disp *dispatcher.Dispatcher,
+	req *http.Request,
+	opts *dispatcher.Options,
+) {
+	result, err := disp.Run(req.Context(), opts)
+	if err != nil {
+		writeDispatchError(resp, err)
+
+		return
+	}
+
+	if result.Status == wire.ActionStatusFailure {
+		writeActionFailure(resp, result)
+
+		return
+	}
+
+	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_output",
+			"agent returned empty inspect payload",
+		)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	_, _ = resp.Write(result.OutputRef.Inline)
 }
 
 func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {

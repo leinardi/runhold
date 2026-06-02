@@ -29,20 +29,103 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/leinardi/driftlock/internal/api/apierr"
+	"github.com/leinardi/driftlock/internal/audit"
 	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/driftlock/internal/dispatcher"
 	"github.com/leinardi/driftlock/internal/logger"
+	"github.com/leinardi/driftlock/internal/transport/wire"
 )
 
 const contentTypeJSON = "application/json"
 
 // Handler provides the HTTP handler for the /api/nodes route.
 type Handler struct {
-	queries *db.Queries
+	queries    *db.Queries
+	dispatcher *dispatcher.Dispatcher
 }
 
 // New returns a Handler.
-func New(queries *db.Queries) *Handler {
-	return &Handler{queries: queries}
+func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
+	return &Handler{queries: queries, dispatcher: disp}
+}
+
+// Inspect handles GET /api/nodes/{id}/inspect by dispatching an inspect
+// action to the owning agent and returning the raw Docker JSON.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	nodeID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetNodeByID(req.Context(), nodeID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	if !row.AgentID.Valid {
+		apierr.WriteError(resp, http.StatusBadGateway, "no_agent", "node has no associated agent")
+
+		return
+	}
+
+	result, runErr := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
+		AgentID:    row.AgentID.String,
+		Action:     wire.ActionInspectNode,
+		TargetID:   nodeID,
+		TargetType: audit.TargetNode,
+		TargetName: row.Hostname,
+		NodeID:     nodeID,
+	})
+	if runErr != nil {
+		if errors.Is(runErr, dispatcher.ErrAgentTimeout) {
+			apierr.WriteError(
+				resp,
+				http.StatusGatewayTimeout,
+				"timeout",
+				"agent did not respond in time",
+			)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, runErr)
+
+		return
+	}
+
+	if result.Status == wire.ActionStatusFailure {
+		code := "action_failed"
+		msg := "action failed"
+
+		if result.Error != nil {
+			code = string(result.Error.Code)
+			msg = result.Error.Message
+		}
+
+		apierr.WriteError(resp, http.StatusInternalServerError, code, msg)
+
+		return
+	}
+
+	if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_output",
+			"agent returned empty inspect payload",
+		)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	_, _ = resp.Write(result.OutputRef.Inline)
 }
 
 type nodeJSON struct {

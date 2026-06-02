@@ -113,7 +113,7 @@ func New(
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
-	nodesHdl := nodes.New(queries)
+	nodesHdl := nodes.New(queries, agentDispatcher)
 	servicesHdl := services.New(queries, agentDispatcher)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
@@ -217,6 +217,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/configs/{id}", srv.configsHdl.Get)
 			protectedRouter.Get("/secrets", srv.secretsHdl.List)
 			protectedRouter.Get("/secrets/{id}", srv.secretsHdl.Get)
+
+			protectedRouter.Get("/containers/{id}/inspect", srv.containersHdl.Inspect)
+			protectedRouter.Get("/services/{id}/inspect", srv.servicesHdl.Inspect)
+			protectedRouter.Get("/nodes/{id}/inspect", srv.nodesHdl.Inspect)
 
 			// Log stream and browser event stream — viewer role sufficient.
 			protectedRouter.Post("/containers/{id}/logs", srv.logsHdl.StartContainerLogs)
