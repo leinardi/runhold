@@ -5,7 +5,7 @@ MK_LOCAL_RUN_INCLUDED := 1
 DEV_BOOTSTRAP_TOKEN ?= dev-bootstrap-token
 
 .PHONY: run
-run: go-build ## Build and start controller + agent for local dev (Ctrl+C stops both)
+run: frontend-build go-build ## Build frontend + controller + agent and start the dev stack (Ctrl+C stops both)
 	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
 	DATA_DIR="$${TMPDIR:-/tmp}/driftlock-agent-dev"; \
 	rm -rf "$$DATA_DIR"; \
