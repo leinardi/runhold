@@ -56,6 +56,9 @@ Vue production: `lucide-vue-next`
 | `wrench`           | Maintenance nav                               |
 | `layout-dashboard` | Dashboard nav                                 |
 | `search`           | Search / command palette trigger              |
+| `monitor`          | System theme setting                          |
+| `sun`              | Light theme setting                           |
+| `moon`             | Dark theme setting                            |
 | `chevron-right`    | Row navigation affordance (`›`)               |
 | `info`             | Info banner / tooltip trigger                 |
 

@@ -1,17 +1,32 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronDown, Menu, Search } from '@lucide/vue'
+import { ChevronDown, Menu, Monitor, Moon, Search, Sun } from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
+import { useTheme, type Theme } from '@/composables/useTheme'
+
+const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
+  system: { icon: Monitor, label: 'System' },
+  light: { icon: Sun, label: 'Light' },
+  dark: { icon: Moon, label: 'Dark' },
+}
 
 const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { isConnected } = useConnectionState()
+const { theme, setTheme } = useTheme()
 
 const healthLabel = computed(() =>
   isConnected.value ? 'Connected' : 'Controller unreachable',
 )
+const themeMeta = computed(() => THEME_META[theme.value])
+const themeButtonLabel = computed(() => `Theme: ${themeMeta.value.label} · click to switch`)
+
+function cycleTheme() {
+  const nextTheme: Theme = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'
+  setTheme(nextTheme)
+}
 </script>
 
 <template>
@@ -64,17 +79,30 @@ const healthLabel = computed(() =>
 
     <div class="topbar__user">
       <button
+        class="topbar__icon-btn topbar__theme-toggle"
+        :aria-label="`${themeButtonLabel}.`"
+        :title="themeButtonLabel"
+        @click="cycleTheme"
+      >
+        <component
+          :is="themeMeta.icon"
+          :size="16"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+      </button>
+      <button
         class="topbar__user-chip"
-        aria-label="Account: Roberto, Admin"
-        title="Roberto · Admin"
+        aria-label="Account: roberto, Operator"
+        title="roberto · Operator"
       >
         <span
           class="topbar__avatar"
           aria-hidden="true"
         >ro</span>
         <span class="topbar__who">
-          <span class="topbar__name">Roberto</span>
-          <span class="topbar__role">Admin</span>
+          <span class="topbar__name">roberto</span>
+          <span class="topbar__role">Operator</span>
         </span>
         <ChevronDown
           :size="14"
@@ -222,8 +250,37 @@ const healthLabel = computed(() =>
 }
 
 .topbar__user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   flex-shrink: 0;
-  margin-left: 2px;
+}
+
+.topbar__icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 34px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.topbar__icon-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.topbar__icon-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
 }
 
 .topbar__user-chip {
