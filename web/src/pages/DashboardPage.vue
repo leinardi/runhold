@@ -266,7 +266,7 @@ const lastChecked = computed(() =>
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  margin-bottom: var(--space-2-5);
+  margin-bottom: var(--space-3);
   color: var(--fg-subtle);
 }
 
@@ -274,7 +274,7 @@ const lastChecked = computed(() =>
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   color: var(--fg);
-  letter-spacing: -0.005em;
+  letter-spacing: var(--tracking-normal);
 }
 
 .count {
