@@ -642,7 +642,7 @@ async function handleInspect() {
 
 .sumcard .sub {
   font-size: var(--text-caption);
-  color: var(--fg-muted);
+  color: var(--fg-subtle);
 }
 
 .summary-small {

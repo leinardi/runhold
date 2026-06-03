@@ -237,7 +237,7 @@ function clearFilters() {
 
 .containers__sub {
   font-size: var(--text-sm);
-  color: var(--fg-muted);
+  color: var(--fg-subtle);
   margin: 0;
 }
 
