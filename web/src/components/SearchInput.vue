@@ -5,9 +5,11 @@ withDefaults(defineProps<{
   modelValue: string
   placeholder?: string
   maxWidth?: number
+  variant?: 'default' | 'filter'
 }>(), {
   placeholder: 'Search…',
   maxWidth: 240,
+  variant: 'default',
 })
 
 const emit = defineEmits<{
@@ -18,6 +20,7 @@ const emit = defineEmits<{
 <template>
   <div
     class="search-input"
+    :class="{ 'search-input--filter': variant === 'filter' }"
     :style="{ flex: `1 1 ${maxWidth}px`, maxWidth: `${maxWidth}px` }"
   >
     <Search
@@ -76,9 +79,23 @@ const emit = defineEmits<{
   outline: none;
   color: var(--fg);
   font-family: var(--font-mono);
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   flex: 1;
   min-width: 0;
+  padding-inline: 2px;
+}
+
+.search-input--filter {
+  height: 30px;
+}
+
+.search-input--filter .search-input__field {
+  font-family: var(--font-sans);
+}
+
+.search-input--filter:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 .search-input__field::placeholder {

@@ -161,7 +161,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
         <SearchInput
           v-model="searchQuery"
           :placeholder="`Filter ${activeTab} by name…`"
-          :max-width="280"
+          variant="filter"
+          :max-width="240"
         />
         <span class="fb-count">{{ currentRows }} of {{ totalRows }}</span>
       </div>
