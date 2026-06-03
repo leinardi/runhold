@@ -35,7 +35,7 @@ function PrunePreview({ node }) {
   if (node.agent === "offline" || !node.prune) {
     return (
         <div className="card-b">
-          <div className="subtle" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+          <div className="subtle" style={{ fontSize: "var(--text-sm)", display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
             <Icon name="wifi-off" size={15} />
             Prune preview is unavailable while <span className="mono">{node.id}</span>’s agent is offline.
           </div>
@@ -58,7 +58,7 @@ function PrunePreview({ node }) {
       .reduce((a, [, v]) => a + (parseFloat(v[1]) || 0), 0);
   return (
       <div className="card-b">
-        <div className="subtle" style={{ fontSize: 12.5, marginBottom: 12, lineHeight: 1.5 }}>
+        <div className="subtle" style={{ fontSize: "var(--text-sm)", marginBottom: "var(--space-3)", lineHeight: 1.5 }}>
           Dry-run of <span className="mono">docker system prune</span> on <span className="mono">{node.id}</span>.
           Running resources are never touched. Review before you run.
         </div>
@@ -74,7 +74,7 @@ function PrunePreview({ node }) {
         </div>
         <div className="prune-foot">
           <span className="total">Reclaimable: <b>{defaultTotal.toFixed(1)} GB</b></span>
-          <span className="subtle" style={{ fontSize: 12 }}>· volumes excluded by default · dry-run estimate</span>
+          <span className="subtle" style={{ fontSize: "var(--text-caption)" }}>· volumes excluded by default · dry-run estimate</span>
         </div>
       </div>
   );
@@ -90,13 +90,21 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
 
   return (
       <div>
-        <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: 10, paddingLeft: 6 }}>
+        <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: "var(--space-2-5)", paddingLeft: "var(--space-1-5)" }}>
           <Icon name="chevron-left" size={15} />Nodes
         </button>
 
         <div className="nd-head">
           <div style={{ flex: 1 }}>
-            <h1 style={{ display: "flex", alignItems: "center", gap: 12, margin: 0, fontSize: 24, fontWeight: 600, flexWrap: "wrap" }}>
+            <h1 style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-3)",
+              margin: 0,
+              fontSize: "var(--text-3xl)",
+              fontWeight: "var(--weight-semibold)",
+              flexWrap: "wrap"
+            }}>
               {node.id}
               <AgentPill status={node.agent} pulse />
               {node.leader && <Pill variant="neutral">leader</Pill>}
@@ -120,16 +128,16 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
         </div>
 
         {offline && (
-            <div className="banner warn" style={{ marginBottom: 16 }}>
-              <span className="x"><Icon name="wifi-off" size={17} /></span>
-              <div className="body">
-                This node’s agent is unreachable. Last contact <b>{node.lastSeen}</b>. Read-only inventory is shown below and may be stale —
+            <div className="block" style={{ marginBottom: "var(--space-4)" }}>
+              <div className="h"><Icon name="wifi-off" size={16} />This node’s agent is unreachable.</div>
+              <div className="b">
+                Last contact <b>{node.lastSeen}</b>. Read-only inventory is shown below and may be stale —
                 logs, terminal, prune, restart, and remove are unavailable on this node.
               </div>
             </div>
         )}
 
-        <div className="actions" style={{ display: "flex", gap: 9, marginBottom: 18, flexWrap: "wrap" }}>
+        <div className="actions" style={{ display: "flex", gap: "var(--space-2-5)", marginBottom: "var(--space-4-5)", flexWrap: "wrap" }}>
           <button className="btn secondary"><Icon name="file-json" size={15} />Inspect</button>
           {offline ? (
               <React.Fragment>
@@ -158,7 +166,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
           </div>
           <div className="sumcard">
             <div className="k">Docker engine</div>
-            <div className="v mono" style={{ fontSize: 14 }}>{node.engine}</div>
+            <div className="v mono" style={{ fontSize: "var(--text-base)" }}>{node.engine}</div>
             <div className="sub">{node.addr}</div>
           </div>
           <div className="sumcard">
@@ -168,18 +176,20 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
           </div>
           <div className="sumcard">
             <div className="k">Disk reclaimable</div>
-            <div className="v mono" style={{ fontSize: 14, color: offline ? "var(--fg-faint)" : "var(--warn-fg)" }}>{node.disk.reclaimable}</div>
+            <div className="v mono"
+                 style={{ fontSize: "var(--text-base)", color: offline ? "var(--fg-faint)" : "var(--warn-fg)" }}>{node.disk.reclaimable}</div>
             <div className="sub">{offline ? "unknown · stale" : "of " + node.disk.total}</div>
           </div>
         </div>
 
         <div className="detail-grid" style={{ gridTemplateColumns: "1fr 320px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
             <div className="card" style={{ overflow: "hidden" }}>
               <div className="card-h">
                 <span className="ico"><Icon name="boxes" size={16} /></span>
                 <span className="t">Workloads on this node</span>
-                <span className="right subtle" style={{ fontSize: 12 }}>{locals.length} workloads · {node.containers} containers</span>
+                <span className="right subtle"
+                      style={{ fontSize: "var(--text-caption)" }}>{locals.length} workloads · {node.containers} containers</span>
               </div>
               <table className="tbl flip">
                 <thead>
@@ -193,10 +203,10 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
                 <tbody>
                 {locals.map((s) => (
                     <tr key={s.id} style={{ cursor: "default" }}>
-                      <td data-label="Workload" style={{ fontWeight: 600 }}>{s.id}</td>
+                      <td data-label="Workload" style={{ fontWeight: "var(--weight-semibold)" }}>{s.id}</td>
                       <td data-label="Image" className="img">{s.image}</td>
                       <td data-label="State">
-                      <span style={{ display: "inline-flex", gap: 7, alignItems: "center" }}>
+                      <span style={{ display: "inline-flex", gap: "var(--space-2)", alignItems: "center" }}>
                         <StatusBadge status={s.status} />
                         {offline && <Stale since={node.lastSeen} />}
                       </span>
@@ -226,9 +236,9 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
 
           <div className="card">
             <div className="card-h"><span className="ico"><Icon name="history" size={16} /></span><span className="t">Recent node events</span></div>
-            <div className="card-b" style={{ paddingTop: 6, paddingBottom: 6 }}>
+            <div className="card-b" style={{ paddingTop: "var(--space-1-5)", paddingBottom: "var(--space-1-5)" }}>
               {offline ? (
-                  <div className="subtle" style={{ fontSize: 13, padding: "6px 0", lineHeight: 1.5 }}>
+                  <div className="subtle" style={{ fontSize: "var(--text-sm)", padding: "var(--space-1-5) 0", lineHeight: 1.5 }}>
                     No events since the agent went offline at <span className="mono">{node.lastSeen}</span>.
                   </div>
               ) : (

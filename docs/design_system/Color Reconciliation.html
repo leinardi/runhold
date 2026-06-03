@@ -1,0 +1,560 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!doctype html>
+<html data-theme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1" name="viewport">
+  <title>DriftLock · Color Reconciliation</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="colors_and_type.css" rel="stylesheet">
+  <style>
+      * {
+          box-sizing: border-box;
+      }
+
+      html, body {
+          margin: 0;
+          background: var(--bg-void);
+          color: var(--fg);
+          font-family: var(--font-sans);
+      }
+
+      body {
+          font-size: var(--text-base);
+          line-height: var(--lh-normal);
+          -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+          max-width: 1080px;
+          margin: 0 auto;
+          padding: 56px 32px 96px;
+      }
+
+      .eyebrow {
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps);
+          color: var(--primary);
+      }
+
+      h1 {
+          font-size: var(--text-4xl);
+          font-weight: var(--weight-semibold);
+          letter-spacing: var(--tracking-tight);
+          margin: 10px 0 14px;
+          line-height: var(--lh-tight);
+      }
+
+      .lede {
+          font-size: var(--text-lg);
+          color: var(--fg-muted);
+          line-height: var(--lh-relaxed);
+          max-width: 72ch;
+          margin: 0;
+      }
+
+      h2 {
+          font-size: var(--text-2xl);
+          font-weight: var(--weight-semibold);
+          letter-spacing: var(--tracking-tight);
+          margin: 0 0 4px;
+      }
+
+      .sec {
+          margin-top: 56px;
+      }
+
+      .sec > .note {
+          color: var(--fg-subtle);
+          font-size: var(--text-sm);
+          margin: 0 0 20px;
+          max-width: 76ch;
+      }
+
+      .grid3 {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 14px;
+      }
+
+      .stat {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          padding: 16px 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+      }
+
+      .stat .k {
+          font-family: var(--font-cond);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-faint);
+      }
+
+      .stat .v {
+          font-family: var(--font-mono);
+          font-size: var(--text-3xl);
+          font-weight: var(--weight-medium);
+          font-variant-numeric: tabular-nums;
+      }
+
+      .stat .v small {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          font-weight: var(--weight-regular);
+      }
+
+      .stat .m {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+      }
+
+      .stat .m .up {
+          color: var(--ok-fg);
+      }
+
+      .stat .m .new {
+          color: var(--primary);
+      }
+
+      table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-top: 6px;
+      }
+
+      th {
+          font-family: var(--font-cond);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-faint);
+          text-align: left;
+          font-weight: var(--weight-semibold);
+          padding: 9px 14px;
+          border-bottom: 1px solid var(--border-default);
+      }
+
+      td {
+          padding: 10px 14px;
+          border-bottom: 1px solid var(--border-subtle);
+          font-size: var(--text-sm);
+          vertical-align: baseline;
+      }
+
+      tbody tr:hover {
+          background: var(--surface-1);
+      }
+
+      .card {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+      }
+
+      code, .mono {
+          font-family: var(--font-mono);
+          font-variant-ligatures: none;
+      }
+
+      .tok {
+          color: var(--primary);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          white-space: nowrap;
+      }
+
+      .was {
+          color: var(--fg-muted);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+      }
+
+      .px {
+          color: var(--fg-faint);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+      }
+
+      .badge {
+          display: inline-flex;
+          align-items: center;
+          height: 18px;
+          padding: 0 7px;
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          border: 1px solid;
+          white-space: nowrap;
+      }
+
+      .badge.snap {
+          color: var(--warn-fg);
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+      }
+
+      .badge.unify {
+          color: var(--info-fg);
+          background: var(--info-bg);
+          border-color: var(--info-border);
+      }
+
+      .badge.new {
+          color: var(--primary);
+          background: var(--primary-bg);
+          border-color: var(--primary-border);
+      }
+
+      .badge.doc {
+          color: var(--ok-fg);
+          background: var(--ok-bg);
+          border-color: var(--ok-border);
+      }
+
+      .swatch {
+          display: inline-block;
+          width: 34px;
+          height: 18px;
+          border-radius: var(--radius-xs);
+          border: 1px solid var(--border-default);
+          vertical-align: middle;
+      }
+
+      .panelpad {
+          padding: 18px 22px;
+      }
+
+      .callout {
+          display: flex;
+          gap: 12px;
+          align-items: flex-start;
+          background: var(--surface-2);
+          border: 1px solid var(--border-default);
+          border-left: 3px solid var(--primary);
+          border-radius: var(--radius-md);
+          padding: 14px 16px;
+          margin-top: 16px;
+      }
+
+      .callout .h {
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-sm);
+      }
+
+      .callout p {
+          margin: 4px 0 0;
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          line-height: var(--lh-normal);
+      }
+
+      .two {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+      }
+
+      .li {
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          line-height: var(--lh-relaxed);
+      }
+
+      .li b {
+          color: var(--fg);
+          font-weight: var(--weight-semibold);
+      }
+
+      @media (max-width: 820px) {
+          .grid3, .two {
+              grid-template-columns: 1fr;
+          }
+
+          .wrap {
+              padding: 40px 18px 72px;
+          }
+      }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Design system · governance</div>
+  <h1>Color reconciliation</h1>
+  <p class="lede">Unlike the type scale, the console kit was already on the semantic color model — borders, surfaces,
+    foreground, primary and the five status triads all resolve through <code>var()</code> tokens, with no raw palette
+    primitives in sight. What had drifted was the <b>edges</b>: a handful of overlay / glass / on-solid states still
+    carried raw literals (<code>#fff</code>, two different black scrims, an <code>rgba</code> gradient) or one-off
+    <code>color-mix()</code> values, and several tokens that the kit genuinely uses — terminal, stale, danger-solid, ring —
+    were never shown in the color docs. This pass closes both gaps the way the type pass did: add five small, genuinely-needed
+    utility tokens, snap the near-duplicates, re-point every literal to a token, and document the strays.</p>
+
+  <!-- SUMMARY -->
+  <div class="sec">
+    <div class="grid3">
+      <div class="stat">
+        <div class="k">Raw literals removed</div>
+        <div class="v">7 <small>→ 0</small></div>
+        <div class="m">#fff ×2 · oklch black ×2 · rgba gradient · brightness filter · color-mix hover</div>
+      </div>
+      <div class="stat">
+        <div class="k">New utility tokens added</div>
+        <div class="v">5</div>
+        <div class="m"><span class="new">scrim · surface-glass · edge-shadow · fg-on-solid · danger-solid-hover</span></div>
+      </div>
+      <div class="stat">
+        <div class="k">Existing tokens now documented</div>
+        <div class="v">4 <small>sets</small></div>
+        <div class="m"><span class="up">terminal · stale · danger-solid · ring</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LITERAL MAPPING -->
+  <div class="sec">
+    <h2>Every raw value — and where it went</h2>
+    <p class="note">Each literal in <code>console.css</code> now resolves through a token. Two backdrops that had drifted
+      apart (<code>0.55</code> vs <code>0.50</code>) collapse into one <code>--scrim</code>; the warn-hover snaps onto the
+      existing <code>--warn-bg</code> rather than minting a near-identical 14% mix.</p>
+    <div class="card">
+      <table>
+        <thead>
+        <tr>
+          <th style="width:34%">Was (literal)</th>
+          <th style="width:24%">Now</th>
+          <th>Where it lived</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td class="was">#fff</td>
+          <td><span class="tok">--fg-on-solid</span></td>
+          <td>danger-solid button text (.btn.danger-solid)</td>
+        </tr>
+        <tr>
+          <td class="was">#fff</td>
+          <td><span class="tok">--fg-on-solid</span></td>
+          <td>toggle knob, on state (.switch.on .knob)</td>
+        </tr>
+        <tr>
+          <td class="was">filter: brightness(1.08)</td>
+          <td><span class="tok">--danger-solid-hover</span></td>
+          <td>danger-solid button hover</td>
+        </tr>
+        <tr>
+          <td class="was">oklch(0 0 0 / 0.55)</td>
+          <td><span class="tok">--scrim</span></td>
+          <td>modal / drawer backdrop (.scrim)</td>
+        </tr>
+        <tr>
+          <td class="was">oklch(0 0 0 / 0.50)</td>
+          <td><span class="tok">--scrim</span> <span class="badge unify">unify</span></td>
+          <td>mobile-nav backdrop (.nav-scrim)</td>
+        </tr>
+        <tr>
+          <td class="was">color-mix(bg-base 80%)</td>
+          <td><span class="tok">--surface-glass</span></td>
+          <td>sticky top bar (.topbar)</td>
+        </tr>
+        <tr>
+          <td class="was">linear-gradient(rgba 0→.18)</td>
+          <td><span class="tok">--edge-shadow</span></td>
+          <td>pinned-column fade (.tbl-wrap th)</td>
+        </tr>
+        <tr>
+          <td class="was">color-mix(warn 14%)</td>
+          <td><span class="tok">--warn-bg</span> <span class="badge snap">snap</span></td>
+          <td>agent-banner ghost link hover</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- NEW TOKENS -->
+  <div class="sec">
+    <h2>The five new tokens</h2>
+    <p class="note">All live in a new <code>2e</code> block in <code>colors_and_type.css</code>. Each references theme-aware
+      inputs (<code>--bg-base</code>, <code>--red-*</code>) so a single definition resolves correctly in dark and light.</p>
+    <div class="card">
+      <table>
+        <thead>
+        <tr>
+          <th style="width:60px"></th>
+          <th style="width:200px">Token</th>
+          <th style="width:34%">Value</th>
+          <th>Role</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td><span class="swatch" style="background:var(--scrim)"></span></td>
+          <td><span class="tok">--scrim</span></td>
+          <td class="was">oklch(0 0 0 / 0.55)</td>
+          <td>one backdrop for every overlay</td>
+        </tr>
+        <tr>
+          <td><span class="swatch" style="background:var(--surface-glass)"></span></td>
+          <td><span class="tok">--surface-glass</span></td>
+          <td class="was">color-mix(bg-base 80%, transp.)</td>
+          <td>translucent blur-behind sticky bars</td>
+        </tr>
+        <tr>
+          <td><span class="swatch" style="background:var(--edge-shadow)"></span></td>
+          <td><span class="tok">--edge-shadow</span></td>
+          <td class="was">linear-gradient(transp.→ 0.18 blk)</td>
+          <td>fade under a pinned table column</td>
+        </tr>
+        <tr>
+          <td><span class="swatch" style="background:var(--fg-on-solid)"></span></td>
+          <td><span class="tok">--fg-on-solid</span></td>
+          <td class="was">oklch(1 0 0)</td>
+          <td>fg on a saturated solid (red / teal)</td>
+        </tr>
+        <tr>
+          <td><span class="swatch" style="background:var(--danger-solid-hover)"></span></td>
+          <td><span class="tok">--danger-solid-hover</span></td>
+          <td class="was">var(--red-5)</td>
+          <td>solid destructive button hover</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout" style="border-left-color: var(--info);">
+      <div>
+        <div class="h">Why <code>--fg-on-solid</code> isn't <code>--primary-fg</code></div>
+        <p>The existing on-accent foreground (<code>--primary-fg</code> / <code>--fg-on-accent</code>) is dark slate-ink,
+          tuned for the <b>light</b> teal primary. A saturated solid <b>red</b> destructive fill needs the opposite —
+          pure white — to clear contrast. They are different jobs, so they are different tokens.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCUMENTED -->
+  <div class="sec">
+    <h2>Tokens that existed but weren't shown</h2>
+    <p class="note">The kit consumed these correctly; the color docs just never displayed them — so an audit limited to
+      <code>colors-*.html</code> read them as "undefined". They are now visible.</p>
+    <div class="card">
+      <table>
+        <thead>
+        <tr>
+          <th style="width:230px">Token set</th>
+          <th style="width:150px">Now shown in</th>
+          <th>Note</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td><span class="tok">--term-bg · --term-fg</span></td>
+          <td><span class="badge doc">colors-overlays</span></td>
+          <td>log drawer / terminal surface — darkest, theme-independent feel</td>
+        </tr>
+        <tr>
+          <td><span class="tok">--stale · -bg · -border</span></td>
+          <td><span class="badge doc">colors-overlays</span></td>
+          <td>aliases the warn triad — agent silent past its window</td>
+        </tr>
+        <tr>
+          <td><span class="tok">--ring</span></td>
+          <td><span class="badge doc">colors-overlays</span></td>
+          <td>the 2px focus-visible outline, shown as a live specimen</td>
+        </tr>
+        <tr>
+          <td><span class="tok">--danger-solid · -hover</span></td>
+          <td><span class="badge doc">colors-status</span></td>
+          <td>added beside the soft status triads as the filled confirm variant</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout" style="border-left-color: var(--ok);">
+      <div>
+        <div class="h">Shadows were already fine</div>
+        <p>The audit flagged <code>--shadow-sm/md/lg/pop</code> as undocumented — but they live under <b>Elevation</b>
+          (<code>elevation.html</code>, the Spacing group), not the color cards. No change: they were searched for in the
+          wrong place.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXCEPTIONS -->
+  <div class="sec">
+    <h2>The two deliberate exceptions</h2>
+    <p class="note">Both are <b>effects</b> applied to whatever color is already present, not palette values — so they
+      can't (and shouldn't) be expressed as tokens. They are now commented in source as intentional.</p>
+    <div class="two">
+      <div class="callout" style="border-left-color: var(--primary);">
+        <div>
+          <div class="h">Status pulse ring · <code>currentColor</code></div>
+          <p>The live-indicator pulse derives its glow from <code>currentColor</code> so one <code>@keyframes</code> rule
+            animates correctly in ok / warn / danger / info contexts. Pinning it to a fixed token would break that.</p>
+        </div>
+      </div>
+      <div class="callout" style="border-left-color: var(--warn);">
+        <div>
+          <div class="h">Stale update badge · <code>grayscale()</code></div>
+          <p>A registry update on an offline workload is greyed with <code>opacity:0.5; filter:grayscale(0.5)</code> — a
+            desaturating treatment of whatever badge hue is present, not a color in its own right.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEEPING IT STRICT -->
+  <div class="sec">
+    <h2>What changed, and how to keep it strict</h2>
+    <div class="two">
+      <div>
+        <p class="li"><b>Files touched.</b> <code>colors_and_type.css</code> gained the five-token <code>2e</code> block.
+          <code>console.css</code> had its seven literals re-pointed and the two exceptions annotated. <code>colors-status.html</code>
+          gained the solid-destructive swatch; a new <code>colors-overlays.html</code> card documents scrim, glass, edge-shadow,
+          on-solid, ring, terminal and stale. The console JSX carried <b>no</b> hard-coded colors — it was already clean.</p>
+      </div>
+      <div>
+        <p class="li"><b>The rule.</b> Author with tokens — never a bare <code>#hex</code>, <code>rgba()</code>, raw
+          <code>oklch()</code> literal, or a fresh <code>color-mix()</code> where a token already covers the need. If a real
+          new overlay or on-solid need appears, add it to the <code>2e</code> block <i>first</i>, then reference it.
+          <code>currentColor</code>- and <code>filter</code>-based effects are the only sanctioned non-token color, and they
+          must be commented as such. The palette is the contract.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

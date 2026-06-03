@@ -1,0 +1,703 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!doctype html>
+<html data-theme="dark" lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1" name="viewport">
+  <title>DriftLock · Type Reconciliation</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="colors_and_type.css" rel="stylesheet">
+  <style>
+      * {
+          box-sizing: border-box;
+      }
+
+      html, body {
+          margin: 0;
+          background: var(--bg-void);
+          color: var(--fg);
+          font-family: var(--font-sans);
+      }
+
+      body {
+          font-size: var(--text-base);
+          line-height: var(--lh-normal);
+          -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+          max-width: 1080px;
+          margin: 0 auto;
+          padding: 56px 32px 96px;
+      }
+
+      .eyebrow {
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps);
+          color: var(--primary);
+      }
+
+      h1 {
+          font-size: var(--text-4xl);
+          font-weight: var(--weight-semibold);
+          letter-spacing: var(--tracking-tight);
+          margin: 10px 0 14px;
+          line-height: var(--lh-tight);
+      }
+
+      .lede {
+          font-size: var(--text-lg);
+          color: var(--fg-muted);
+          line-height: var(--lh-relaxed);
+          max-width: 70ch;
+          margin: 0;
+      }
+
+      h2 {
+          font-size: var(--text-2xl);
+          font-weight: var(--weight-semibold);
+          letter-spacing: var(--tracking-tight);
+          margin: 0 0 4px;
+      }
+
+      .sec {
+          margin-top: 56px;
+      }
+
+      .sec > .note {
+          color: var(--fg-subtle);
+          font-size: var(--text-sm);
+          margin: 0 0 20px;
+          max-width: 74ch;
+      }
+
+      .grid3 {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 14px;
+      }
+
+      .stat {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          padding: 16px 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+      }
+
+      .stat .k {
+          font-family: var(--font-cond);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-faint);
+      }
+
+      .stat .v {
+          font-family: var(--font-mono);
+          font-size: var(--text-3xl);
+          font-weight: var(--weight-medium);
+          font-variant-numeric: tabular-nums;
+      }
+
+      .stat .v small {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          font-weight: var(--weight-regular);
+      }
+
+      .stat .m {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+      }
+
+      .stat .m .up {
+          color: var(--ok-fg);
+      }
+
+      .stat .m .new {
+          color: var(--primary);
+      }
+
+      table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-top: 6px;
+      }
+
+      th {
+          font-family: var(--font-cond);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-faint);
+          text-align: left;
+          font-weight: var(--weight-semibold);
+          padding: 9px 14px;
+          border-bottom: 1px solid var(--border-default);
+      }
+
+      td {
+          padding: 10px 14px;
+          border-bottom: 1px solid var(--border-subtle);
+          font-size: var(--text-sm);
+          vertical-align: baseline;
+      }
+
+      tbody tr:hover {
+          background: var(--surface-1);
+      }
+
+      .card {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+      }
+
+      code, .mono {
+          font-family: var(--font-mono);
+          font-variant-ligatures: none;
+      }
+
+      .tok {
+          color: var(--primary);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          white-space: nowrap;
+      }
+
+      .was {
+          color: var(--fg-muted);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+      }
+
+      .px {
+          color: var(--fg-faint);
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+      }
+
+      .badge {
+          display: inline-flex;
+          align-items: center;
+          height: 18px;
+          padding: 0 7px;
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          border: 1px solid;
+          white-space: nowrap;
+      }
+
+      .badge.snap {
+          color: var(--warn-fg);
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+      }
+
+      .badge.tok {
+          color: var(--ok-fg);
+          background: var(--ok-bg);
+          border-color: var(--ok-border);
+      }
+
+      .badge.new {
+          color: var(--primary);
+          background: var(--primary-bg);
+          border-color: var(--primary-border);
+      }
+
+      .scaleRow {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 6px 18px;
+          align-items: baseline;
+          padding: 7px 0;
+          border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .scaleRow:last-child {
+          border-bottom: none;
+      }
+
+      .scaleRow .s {
+          color: var(--fg);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+      }
+
+      .scaleRow .m {
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          color: var(--fg-faint);
+          text-align: right;
+          white-space: nowrap;
+      }
+
+      .scaleRow .m b {
+          color: var(--primary);
+          font-weight: var(--weight-medium);
+      }
+
+      .panelpad {
+          padding: 18px 22px;
+      }
+
+      .callout {
+          display: flex;
+          gap: 12px;
+          align-items: flex-start;
+          background: var(--surface-2);
+          border: 1px solid var(--border-default);
+          border-left: 3px solid var(--primary);
+          border-radius: var(--radius-md);
+          padding: 14px 16px;
+          margin-top: 16px;
+      }
+
+      .callout .h {
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-sm);
+      }
+
+      .callout p {
+          margin: 4px 0 0;
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          line-height: var(--lh-normal);
+      }
+
+      .two {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+      }
+
+      .li {
+          font-size: var(--text-sm);
+          color: var(--fg-muted);
+          line-height: var(--lh-relaxed);
+      }
+
+      .li b {
+          color: var(--fg);
+          font-weight: var(--weight-semibold);
+      }
+
+      hr.rule {
+          border: none;
+          border-top: 1px solid var(--border-subtle);
+          margin: 0;
+      }
+
+      @media (max-width: 820px) {
+          .grid3, .two {
+              grid-template-columns: 1fr;
+          }
+
+          .wrap {
+              padding: 40px 18px 72px;
+          }
+      }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Design system · governance</div>
+  <h1>Type reconciliation</h1>
+  <p class="lede">The console kit had drifted off the documented type scale — ~11 ad-hoc sizes, two
+    undocumented weights, and five off-scale tracking values, applied as raw <code>px</code> rather than tokens.
+    This pass closes the gap <b>hybrid + strict</b>: add three small, genuinely-needed token sets, snap everything
+    else hard to the scale, and convert every raw value to a <code>var()</code> token so the system is referenced, not coincidentally matched.</p>
+
+  <!-- SUMMARY -->
+  <div class="sec">
+    <div class="grid3">
+      <div class="stat">
+        <div class="k">Off-scale sizes removed</div>
+        <div class="v">11 <small>→ 0</small></div>
+        <div class="m">8.5 / 9 / 9.5 / 10.5 / 11.5 / 12.5 / 13.5 / 14.5 / 15.5 / 17 / 21 / 26</div>
+      </div>
+      <div class="stat">
+        <div class="k">New tokens added</div>
+        <div class="v">3 <small>sets</small></div>
+        <div class="m"><span class="new">nano · weights · caps-tight</span></div>
+      </div>
+      <div class="stat">
+        <div class="k">Declarations re-pointed to tokens</div>
+        <div class="v">112+</div>
+        <div class="m">console.css <span class="up">85</span> · JSX <span class="up">27</span> · + every preview</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL SCALE -->
+  <div class="sec">
+    <h2>The reconciled scale</h2>
+    <p class="note">Thirteen steps, one new (<code>--text-nano</code>). No half-steps survive. Weights and the
+      new dense caps-tracking token are shown beneath.</p>
+    <div class="card panelpad">
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-6xl);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-tight)">Control</div>
+        <div class="m">6xl · <b>48</b></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-5xl);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-tight)">Control room</div>
+        <div class="m">5xl · <b>38</b></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-4xl);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-tight)">Runtime drift</div>
+        <div class="m">4xl · <b>30</b></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-3xl);font-weight:var(--weight-semibold)">Runtime console</div>
+        <div class="m">3xl · <b>24</b> <span class="px">← 26</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-2xl);font-weight:var(--weight-semibold)">Service detail</div>
+        <div class="m">2xl · <b>20</b> <span class="px">← 21</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-xl);font-weight:var(--weight-semibold)">Section title</div>
+        <div class="m">xl · <b>18</b></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-lg)">Observe and act together</div>
+        <div class="m">lg · <b>16</b> <span class="px">← 15.5 / 17</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-md)">Compact panel heading</div>
+        <div class="m">md · <b>15</b> <span class="px">← 14.5</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-base)">Default body copy size</div>
+        <div class="m">base · <b>14</b> <span class="px">← 13.5</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-sm);color:var(--fg-muted)">Dense table &amp; panel text</div>
+        <div class="m">sm · <b>13</b> <span class="px">← 12.5</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s" style="font-size:var(--text-caption);color:var(--fg-subtle)">Caption &amp; helper text</div>
+        <div class="m">caption · <b>12</b> <span class="px">← 11.5</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s"
+             style="font-size:var(--text-micro);color:var(--fg-subtle);text-transform:uppercase;letter-spacing:var(--tracking-caps);font-family:var(--font-cond);font-weight:var(--weight-semibold)">
+          Eyebrow label
+        </div>
+        <div class="m">micro · <b>11</b> <span class="px">← 10.5</span></div>
+      </div>
+      <div class="scaleRow">
+        <div class="s"
+             style="font-size:var(--text-nano);color:var(--fg-faint);text-transform:uppercase;letter-spacing:var(--tracking-caps-tight);font-family:var(--font-cond);font-weight:var(--weight-semibold)">
+          Kbd · level tag · dense caps
+        </div>
+        <div class="m"><b>nano · 10</b> <span class="badge new">new</span></div>
+      </div>
+    </div>
+
+    <div class="two" style="margin-top:14px;">
+      <div class="card panelpad">
+        <div class="k"
+             style="font-family:var(--font-cond);font-size:var(--text-nano);text-transform:uppercase;letter-spacing:var(--tracking-caps-tight);color:var(--fg-faint);margin-bottom:12px;">
+          Weights · formalized 4-stop set
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="font-weight:var(--weight-regular)">Regular — body, captions</div>
+          <div class="m"><b>400</b></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="font-weight:var(--weight-medium)">Medium — nav, tabs, controls</div>
+          <div class="m"><b>500</b> <span class="badge new">new</span></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="font-weight:var(--weight-semibold)">Semibold — titles, buttons</div>
+          <div class="m"><b>600</b></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="font-weight:var(--weight-bold)">Bold — avatars, dense heads</div>
+          <div class="m"><b>700</b> <span class="badge new">new</span></div>
+        </div>
+      </div>
+      <div class="card panelpad">
+        <div class="k"
+             style="font-family:var(--font-cond);font-size:var(--text-nano);text-transform:uppercase;letter-spacing:var(--tracking-caps-tight);color:var(--fg-faint);margin-bottom:12px;">
+          Tracking · one token added
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="letter-spacing:var(--tracking-tight)">Tight — display &amp; titles</div>
+          <div class="m">−0.01 <span class="px">← −0.02</span></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="letter-spacing:var(--tracking-normal)">Normal — body</div>
+          <div class="m">0 <span class="px">← −0.005</span></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s" style="letter-spacing:var(--tracking-wide)">Wide</div>
+          <div class="m">0.02</div>
+        </div>
+        <div class="scaleRow">
+          <div class="s"
+               style="text-transform:uppercase;letter-spacing:var(--tracking-caps-tight);font-family:var(--font-cond);font-weight:var(--weight-semibold);font-size:var(--text-micro)">
+            Caps-tight — th · pills · badges
+          </div>
+          <div class="m">0.05 <span class="badge new">new</span></div>
+        </div>
+        <div class="scaleRow">
+          <div class="s"
+               style="text-transform:uppercase;letter-spacing:var(--tracking-caps);font-family:var(--font-cond);font-weight:var(--weight-semibold);font-size:var(--text-micro)">
+            Caps — eyebrows
+          </div>
+          <div class="m">0.08</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIZE MAPPING -->
+  <div class="sec">
+    <h2>Size mapping — every off-scale value</h2>
+    <p class="note">Round-half-up, single target per source value. The sub-11 cluster collapses into the new
+      <code>nano</code>; the rest snap to the nearest existing step.</p>
+    <div class="card">
+      <table>
+        <thead>
+        <tr>
+          <th style="width:90px">Was</th>
+          <th style="width:150px">Now</th>
+          <th>Resolves to</th>
+          <th>Where it lived</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td class="was">8.5px</td>
+          <td><span class="tok">--text-nano</span></td>
+          <td class="px">10</td>
+          <td>percentage-option labels (.pc-opt)</td>
+        </tr>
+        <tr>
+          <td class="was">9 / 9.5px</td>
+          <td><span class="tok">--text-nano</span></td>
+          <td class="px">10</td>
+          <td>micro hints</td>
+        </tr>
+        <tr>
+          <td class="was">10px</td>
+          <td><span class="tok">--text-nano</span></td>
+          <td class="px">10</td>
+          <td>kbd, terminal level tags, digest tag</td>
+        </tr>
+        <tr>
+          <td class="was">10.5px</td>
+          <td><span class="tok">--text-micro</span></td>
+          <td class="px">11</td>
+          <td>stat keys, <code>th</code>, kv keys, pills, avatars, role</td>
+        </tr>
+        <tr>
+          <td class="was">11.5px</td>
+          <td><span class="tok">--text-caption</span></td>
+          <td class="px">12</td>
+          <td>type chips, timeline timestamps</td>
+        </tr>
+        <tr>
+          <td class="was">12.5px</td>
+          <td><span class="tok">--text-sm</span></td>
+          <td class="px">13</td>
+          <td>health, <code>btn.sm</code>, card titles, terminal, hashes, filter chips</td>
+        </tr>
+        <tr>
+          <td class="was">13.5px</td>
+          <td><span class="tok">--text-base</span></td>
+          <td class="px">14</td>
+          <td>nav items, card-header titles</td>
+        </tr>
+        <tr>
+          <td class="was">14.5px</td>
+          <td><span class="tok">--text-md</span></td>
+          <td class="px">15</td>
+          <td>workload-card names</td>
+        </tr>
+        <tr>
+          <td class="was">15.5px</td>
+          <td><span class="tok">--text-lg</span></td>
+          <td class="px">16</td>
+          <td>modal titles</td>
+        </tr>
+        <tr>
+          <td class="was">17px</td>
+          <td><span class="tok">--text-lg</span></td>
+          <td class="px">16</td>
+          <td>sidebar brand wordmark</td>
+        </tr>
+        <tr>
+          <td class="was">21px</td>
+          <td><span class="tok">--text-2xl</span></td>
+          <td class="px">20</td>
+          <td>mobile page headings</td>
+        </tr>
+        <tr>
+          <td class="was">26px</td>
+          <td><span class="tok">--text-3xl</span></td>
+          <td class="px">24</td>
+          <td>dashboard stat values</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:14px;">On-scale raw values (<code>11 · 12 · 13 · 14 · 15 · 18 · 24px</code>) were already correct in size — they
+      were re-pointed to their tokens too, so nothing is left as a literal.</p>
+  </div>
+
+  <!-- WEIGHT + TRACKING -->
+  <div class="sec">
+    <h2>Weight &amp; tracking mapping</h2>
+    <div class="two">
+      <div class="card">
+        <table>
+          <thead>
+          <tr>
+            <th style="width:80px">Was</th>
+            <th>Now</th>
+            <th>Use</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td class="was">400</td>
+            <td><span class="tok">--weight-regular</span></td>
+            <td>body, captions</td>
+          </tr>
+          <tr>
+            <td class="was">500</td>
+            <td><span class="tok">--weight-medium</span> <span class="badge new">new</span></td>
+            <td>nav, tabs, buttons, overflow items</td>
+          </tr>
+          <tr>
+            <td class="was">600</td>
+            <td><span class="tok">--weight-semibold</span></td>
+            <td>default emphasis, titles</td>
+          </tr>
+          <tr>
+            <td class="was">700</td>
+            <td><span class="tok">--weight-bold</span> <span class="badge new">new</span></td>
+            <td>avatars, compact stat labels, dense heads</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+          <tr>
+            <th style="width:80px">Was</th>
+            <th>Now</th>
+            <th>Action</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td class="was">−0.02em</td>
+            <td><span class="tok">--tracking-tight</span></td>
+            <td><span class="badge snap">snap</span></td>
+          </tr>
+          <tr>
+            <td class="was">−0.005em</td>
+            <td><span class="tok">--tracking-normal</span></td>
+            <td><span class="badge snap">snap</span></td>
+          </tr>
+          <tr>
+            <td class="was">0.04em</td>
+            <td><span class="tok">--tracking-caps-tight</span></td>
+            <td><span class="badge snap">snap</span></td>
+          </tr>
+          <tr>
+            <td class="was">0.05em</td>
+            <td><span class="tok">--tracking-caps-tight</span> <span class="badge new">new</span></td>
+            <td><span class="badge tok">token</span></td>
+          </tr>
+          <tr>
+            <td class="was">0.06em</td>
+            <td><span class="tok">--tracking-caps-tight</span></td>
+            <td><span class="badge snap">snap</span></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILES + EXCEPTION -->
+  <div class="sec">
+    <h2>What changed, and the one exception</h2>
+    <div class="two">
+      <div>
+        <p class="li"><b>Files touched.</b> <code>colors_and_type.css</code> gained the three token sets and its own
+          <code>.ds-*</code> weights were tokenized. <code>console.css</code> (85 declarations) and the six console JSX
+          files with inline overrides (<code>App, MiscViews, NodeDetail, Overlays, Resources, WorkloadDetail</code> — 27 inline
+          styles) were fully converted. Every component preview in <code>preview/</code> was normalized in the same pass so the
+          docs and the console can't disagree again.</p>
+        <p class="li"><b>How to keep it strict.</b> Author with the tokens — never a raw <code>px</code>, weight number,
+          or <code>em</code> tracking. If a real need for a new step appears, add it to <code>colors_and_type.css</code>
+          first, then reference it. The scale is the contract.</p>
+      </div>
+      <div>
+        <div class="callout">
+          <div>
+            <div class="h">Brand exception · logo lockup wordmark</div>
+            <p>The <code>25px</code> "DriftLock" wordmark in <code>logo-dark/light.html</code> is intentionally left
+              off the text scale. A logo lockup is a drawn brand artifact optically matched to its 34px mark — not typeset
+              UI text — so it sits outside the scale by design. Its weight and tracking were still tokenized
+              (<code>--weight-semibold</code>, <code>--tracking-tight</code>).</p>
+          </div>
+        </div>
+        <div class="callout" style="border-left-color: var(--warn);">
+          <div>
+            <div class="h">Eyebrows vs. dense labels</div>
+            <p>Two caps-tracking tokens now carry distinct jobs: <code>--tracking-caps</code> (0.08) for prominent
+              eyebrows / section labels, and the new <code>--tracking-caps-tight</code> (0.05) for dense inline caps —
+              table headers, kv keys, pills, status &amp; drift badges.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

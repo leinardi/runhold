@@ -33,13 +33,13 @@
       .btn {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
+          gap: 8px;
           height: 34px;
           padding: 0 14px;
           border-radius: var(--radius-md);
           font-family: var(--font-sans);
-          font-size: 13px;
-          font-weight: 600;
+          font-size: var(--text-sm);
+          font-weight: var(--weight-semibold);
           border: 1px solid transparent;
           cursor: pointer;
           transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast);
@@ -107,7 +107,7 @@
       .sm {
           height: 28px;
           padding: 0 10px;
-          font-size: 12px;
+          font-size: var(--text-caption);
       }
 
       .icon {
@@ -140,7 +140,7 @@
   <button class="btn primary disabled">Refresh image</button>
   <button class="btn secondary icon"><i data-lucide="ellipsis"></i></button>
   <button class="btn secondary icon"><i data-lucide="terminal-square"></i></button>
-  <span class="subtle" style="font-size:12px">hover lightens · press steps down · focus shows teal ring</span>
+  <span class="subtle" style="font-size: var(--text-caption)">hover lightens · press steps down · focus shows teal ring</span>
 </div>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>

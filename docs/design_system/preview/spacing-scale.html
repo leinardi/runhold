@@ -30,47 +30,130 @@
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
   <style>
+      .head {
+          display: flex;
+          align-items: baseline;
+          gap: var(--space-2);
+      }
+
+      .head .key {
+          font-family: var(--font-mono);
+          font-size: var(--text-nano);
+          color: var(--fg-faint);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+      }
+
       .rows {
           display: flex;
           flex-direction: column;
-          gap: 7px;
-          margin-top: 12px;
+          gap: var(--space-0-5);
+          margin-top: var(--space-3);
       }
 
       .r {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: var(--space-3);
+          height: 18px;
       }
 
       .r .t {
-          width: 64px;
+          width: 96px;
           font-family: var(--font-mono);
-          font-size: 11px;
+          font-size: var(--text-micro);
           color: var(--fg-subtle);
+          white-space: nowrap;
       }
 
       .r .b {
-          height: 14px;
+          height: 12px;
           background: var(--primary);
-          border-radius: 2px;
-          opacity: .85;
+          border-radius: var(--radius-xs);
+          opacity: .9;
       }
 
       .r .px {
           font-family: var(--font-mono);
-          font-size: 11px;
+          font-size: var(--text-micro);
           color: var(--fg-faint);
+          width: 34px;
+      }
+
+      /* dense sub-grid half-steps read as the secondary rhythm */
+      .r.half .b {
+          background: var(--primary);
+          opacity: .42;
+      }
+
+      .r.half .t {
+          color: var(--fg-faint);
+      }
+
+      .r.half .tag {
+          font-family: var(--font-cond);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--primary);
+          opacity: .8;
+      }
+
+      .legend {
+          display: flex;
+          gap: var(--space-4);
+          margin-top: var(--space-3-5);
+          padding-top: var(--space-2-5);
+          border-top: 1px solid var(--border-subtle);
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+      }
+
+      .legend span {
+          display: flex;
+          align-items: center;
+          gap: var(--space-1-5);
+      }
+
+      .legend i {
+          width: 14px;
+          height: 12px;
+          border-radius: var(--radius-xs);
+          display: inline-block;
       }
   </style>
 </head>
 <body>
-<div class="lbl">Spacing · 4px base grid</div>
+<div class="head">
+  <div class="lbl">Spacing · 4px grid + 2px dense sub-grid</div>
+  <div class="key">--space-*</div>
+</div>
 <div class="rows" id="rows"></div>
+<div class="legend">
+  <span><i style="background:var(--primary)"></i> Base 4px grid</span>
+  <span><i style="background:var(--primary);opacity:.42"></i> Dense sub-grid (2px)</span>
+</div>
 <script>
-  const steps = [["1", 4], ["2", 8], ["3", 12], ["4", 16], ["5", 20], ["6", 24], ["8", 32], ["10", 40], ["12", 48], ["16", 64]];
-  document.getElementById("rows").innerHTML = steps.map(([t, px]) =>
-      `<div class="r"><span class="t">--space-${t}</span><span class="b" style="width:${px}px"></span><span class="px">${px}px</span></div>`
+  // [token, px, isHalfStep]
+  const steps = [
+    ["--space-0-5", 2, true],
+    ["--space-1", 4, false],
+    ["--space-1-5", 6, true],
+    ["--space-2", 8, false],
+    ["--space-2-5", 10, true],
+    ["--space-3", 12, false],
+    ["--space-3-5", 14, true],
+    ["--space-4", 16, false],
+    ["--space-4-5", 18, true],
+    ["--space-5", 20, false],
+    ["--space-6", 24, false],
+    ["--space-8", 32, false],
+    ["--space-10", 40, false],
+    ["--space-12", 48, false],
+    ["--space-16", 64, false]
+  ];
+  document.getElementById("rows").innerHTML = steps.map(([t, px, half]) =>
+      `<div class="r${half ? " half" : ""}"><span class="t">${t}</span><span class="b" style="width:${px}px"></span><span class="px">${px}px</span></div>`
   ).join("");
 </script>
 </body>

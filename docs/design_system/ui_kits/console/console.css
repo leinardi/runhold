@@ -33,7 +33,7 @@ body {
     background: var(--bg-base);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--text-base);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
@@ -67,10 +67,10 @@ button {
     z-index: 200;
     background: var(--primary);
     color: var(--primary-fg);
-    padding: 8px 14px;
+    padding: var(--space-2) var(--space-3-5);
     border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     transition: top var(--dur-fast);
 }
 
@@ -83,15 +83,15 @@ button {
     border-right: 1px solid var(--border-subtle);
     display: flex;
     flex-direction: column;
-    padding: 14px 12px;
-    gap: 2px;
+    padding: var(--space-3-5) var(--space-3);
+    gap: var(--space-0-5);
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 6px 8px 16px;
+    gap: var(--space-2-5);
+    padding: var(--space-1-5) var(--space-2) var(--space-4);
 }
 
 .brand img {
@@ -100,14 +100,14 @@ button {
 }
 
 .brand .wm {
-    font-size: 17px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
 }
 
 .brand .wm b {
     color: var(--primary);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .nav-list {
@@ -116,20 +116,20 @@ button {
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-0-5);
 }
 
 .nav-item {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: var(--space-3);
     height: 36px;
-    padding: 0 10px;
+    padding: 0 var(--space-2-5);
     border-radius: var(--radius-md);
     color: var(--fg-muted);
-    font-size: 13.5px;
-    font-weight: 500;
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
     border: 1px solid transparent;
     background: none;
     transition: background var(--dur-fast), color var(--dur-fast);
@@ -153,8 +153,8 @@ button {
 
 .nav-item .warn-count {
     font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
     color: var(--warn-fg);
     background: var(--warn-bg);
     border: 1px solid var(--warn-border);
@@ -163,7 +163,7 @@ button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 5px;
+    padding: 0 var(--space-1-5);
     border-radius: var(--radius-full);
 }
 
@@ -172,20 +172,20 @@ button {
 }
 
 .side-hint {
-    font-size: 11px;
+    font-size: var(--text-micro);
     color: var(--fg-faint);
     line-height: 1.6;
-    padding: 10px 9px 4px;
+    padding: var(--space-2-5) var(--space-2-5) var(--space-1);
     border-top: 1px solid var(--border-subtle);
 }
 
 .side-hint kbd, .pal-foot kbd, .set-help kbd {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: var(--text-nano);
     background: var(--surface-3);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-xs);
-    padding: 0 4px;
+    padding: 0 var(--space-1);
     color: var(--fg-muted);
 }
 
@@ -201,10 +201,10 @@ button {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 18px;
+    gap: var(--space-3);
+    padding: 0 var(--space-4-5);
     border-bottom: 1px solid var(--border-subtle);
-    background: color-mix(in oklch, var(--bg-base) 80%, transparent);
+    background: var(--surface-glass);
     backdrop-filter: blur(8px);
 }
 
@@ -212,16 +212,16 @@ button {
 .health {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-2);
     height: 30px;
-    padding: 0 11px;
+    padding: 0 var(--space-3);
     white-space: nowrap;
     flex: none;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-full);
     background: var(--surface-2);
-    font-size: 12.5px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     color: var(--fg-muted);
 }
 
@@ -258,9 +258,9 @@ button {
 .topbar .search {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2-5);
     height: 34px;
-    padding: 0 12px;
+    padding: 0 var(--space-3);
     min-width: 240px;
     max-width: 420px;
     flex: 0 1 360px;
@@ -269,7 +269,7 @@ button {
     border-radius: var(--radius-md);
     background: var(--surface-2);
     color: var(--fg-subtle);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .topbar .search span:not(.kbd) {
@@ -280,22 +280,22 @@ button {
 .topbar .search .kbd {
     margin-left: auto;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-micro);
     color: var(--fg-faint);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-xs);
-    padding: 1px 6px;
+    padding: 1px var(--space-1-5);
 }
 
 .palette-btn {
     width: auto;
-    gap: 7px;
-    padding: 0 10px;
+    gap: var(--space-2);
+    padding: 0 var(--space-2-5);
 }
 
 .palette-btn .kbd-inline {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     color: var(--fg-faint);
 }
 
@@ -317,15 +317,17 @@ button {
 }
 
 .topbar-user {
-    margin-left: 2px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
 .user-chip {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     height: 34px;
-    padding: 0 9px 0 5px;
+    padding: 0 var(--space-2-5) 0 var(--space-1-5);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-full);
     background: var(--surface-2);
@@ -344,8 +346,8 @@ button {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: var(--text-micro);
+    font-weight: var(--weight-bold);
     text-transform: uppercase;
 }
 
@@ -357,13 +359,13 @@ button {
 }
 
 .user-chip .who .nm {
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     color: var(--fg);
 }
 
 .user-chip .who .ro {
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     color: var(--fg-subtle);
 }
 
@@ -375,8 +377,8 @@ button {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
     color: var(--fg-muted);
 }
 
@@ -384,55 +386,55 @@ button {
 .content {
     flex: 1;
     overflow: auto;
-    padding: 24px;
+    padding: var(--space-6);
 }
 
 .page-head {
     display: flex;
     align-items: flex-end;
-    gap: 16px;
-    margin-bottom: 20px;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
 }
 
 .page-head h1 {
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
     margin: 0;
 }
 
 .page-head .sub {
     color: var(--fg-subtle);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .page-head .actions {
     margin-left: auto;
     display: flex;
-    gap: 9px;
+    gap: var(--space-2-5);
 }
 
 /* ---- Stat strip --------------------------------------------------------- */
 .stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-bottom: 22px;
+    gap: var(--space-3-5);
+    margin-bottom: var(--space-6);
 }
 
 .stat {
     background: var(--surface-2);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    padding: 14px 16px;
+    padding: var(--space-3-5) var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-1-5);
 }
 
 .stat .k {
     font-family: var(--font-cond);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
     color: var(--fg-faint);
@@ -440,16 +442,16 @@ button {
 
 .stat .v {
     font-family: var(--font-mono);
-    font-size: 26px;
-    font-weight: 500;
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-medium);
     font-variant-numeric: tabular-nums;
 }
 
 .stat .meta {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
+    gap: var(--space-1-5);
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -457,12 +459,13 @@ button {
 .btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-2);
     height: 34px;
-    padding: 0 13px;
+    padding: 0 var(--space-3-5);
     border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     border: 1px solid transparent;
     white-space: nowrap;
     transition: background var(--dur-fast), border-color var(--dur-fast);
@@ -471,8 +474,8 @@ button {
 
 .btn.sm {
     height: 28px;
-    padding: 0 10px;
-    font-size: 12.5px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
 }
 
 .btn.primary {
@@ -519,11 +522,11 @@ button {
 
 .btn.danger-solid {
     background: var(--danger-solid);
-    color: #fff;
+    color: var(--fg-on-solid);
 }
 
 .btn.danger-solid:hover {
-    filter: brightness(1.08);
+    background: var(--danger-solid-hover);
 }
 
 .btn:disabled {
@@ -531,24 +534,90 @@ button {
     pointer-events: none;
 }
 
-.btn.iconly {
+/* Single canonical icon-only button (was .iconly / .icononly — collapsed, review 1.4). */
+.btn.icon {
     width: 34px;
     padding: 0;
     justify-content: center;
+}
+
+/* ---- Form field + input — the canonical text-input contract ------------- */
+/* One source of truth for inputs/inputs.html. Dense search wrappers
+   (.logs-search, .filter-search, .sess-bar select) are sanctioned size/density
+   variants of this contract and now share its focus-ring (review 2.x). */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+}
+
+.field .flbl {
+    font-size: var(--text-caption);
+    font-weight: var(--weight-medium);
+    color: var(--fg-muted);
+}
+
+.input {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 36px;
+    padding: 0 var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.input > svg {
+    color: var(--fg-faint);
+    flex: none;
+}
+
+.input input, .input select {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+}
+
+.input .ph, .input input::placeholder {
+    color: var(--fg-faint);
+}
+
+.input.mono, .input.mono input {
+    font-family: var(--font-mono);
+}
+
+.input.sm {
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+}
+
+.input.focused, .input:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
 }
 
 /* ---- Status pill -------------------------------------------------------- */
 .pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     height: 21px;
-    padding: 0 9px 0 7px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
     border-radius: var(--radius-full);
     font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
     text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
@@ -624,6 +693,8 @@ button {
     animation: dlpulse 1.9s var(--ease-out) infinite;
 }
 
+/* Exception: derives from currentColor (the pill's own status hue), not a fixed
+   token — so one rule pulses correctly in ok / warn / danger / info contexts. */
 @keyframes dlpulse {
     0% {
         box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent);
@@ -643,14 +714,14 @@ button {
 .card-h {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 12px 15px;
+    gap: var(--space-2-5);
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .card-h .t {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .card-h .ico {
@@ -661,11 +732,11 @@ button {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .card-b {
-    padding: 15px;
+    padding: var(--space-4);
 }
 
 .mono {
@@ -696,13 +767,13 @@ button {
 
 .tbl th {
     font-family: var(--font-cond);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
     text-align: left;
-    font-weight: 600;
-    padding: 9px 14px;
+    font-weight: var(--weight-semibold);
+    padding: var(--space-2-5) var(--space-3-5);
     border-bottom: 1px solid var(--border-default);
     position: sticky;
     top: 0;
@@ -710,9 +781,9 @@ button {
 }
 
 .tbl td {
-    padding: 11px 14px;
+    padding: var(--space-3) var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .tbl tbody tr {
@@ -737,7 +808,7 @@ button {
 .tbl .svc {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2-5);
 }
 
 .tbl .svc .si {
@@ -752,87 +823,87 @@ button {
 }
 
 .tbl .svc .nm {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .tbl .img {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-muted);
 }
 
 .nodechips {
     display: flex;
-    gap: 5px;
+    gap: var(--space-1-5);
 }
 
 .nodechip {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-micro);
     color: var(--fg-subtle);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
-    padding: 1px 6px;
+    padding: 1px var(--space-1-5);
 }
 
 /* ---- Service detail ----------------------------------------------------- */
 .detail-grid {
     display: grid;
     grid-template-columns: 1fr 320px;
-    gap: 16px;
+    gap: var(--space-4);
     align-items: start;
 }
 
 .kv {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 9px 16px;
+    gap: var(--space-2-5) var(--space-4);
     align-items: center;
 }
 
 .kv .k {
     font-family: var(--font-cond);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
 }
 
 .kv .v {
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .kv .v.mono {
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
 }
 
 /* digest comparison */
 .digest {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: var(--space-2-5);
 }
 
 .digline {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2-5);
 }
 
 .digline .tag {
     font-family: var(--font-cond);
-    font-size: 10px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     width: 62px;
     color: var(--fg-faint);
 }
 
 .hash {
     font-family: var(--font-mono);
-    font-size: 12.5px;
-    padding: 3px 9px;
+    font-size: var(--text-sm);
+    padding: var(--space-1) var(--space-2-5);
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-default);
 }
@@ -861,18 +932,18 @@ button {
 /* tabs */
 .tabs {
     display: flex;
-    gap: 2px;
+    gap: var(--space-0-5);
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .tab {
     height: 36px;
-    padding: 0 13px;
+    padding: 0 var(--space-3-5);
     display: flex;
     align-items: center;
-    gap: 7px;
-    font-size: 13px;
-    font-weight: 500;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     color: var(--fg-subtle);
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
@@ -899,8 +970,8 @@ button {
 
 .tl-row {
     display: flex;
-    gap: 12px;
-    padding: 9px 0;
+    gap: var(--space-3);
+    padding: var(--space-2-5) 0;
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -910,7 +981,7 @@ button {
 
 .tl-row .tm {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--text-caption);
     color: var(--fg-faint);
     width: 64px;
     flex: none;
@@ -920,7 +991,7 @@ button {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    margin-top: 4px;
+    margin-top: var(--space-1);
     flex: none;
 }
 
@@ -937,14 +1008,14 @@ button {
 }
 
 .tl-row .tx {
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 /* ---- Logs / terminal drawer -------------------------------------------- */
 .scrim {
     position: fixed;
     inset: 0;
-    background: oklch(0 0 0 / 0.55);
+    background: var(--scrim);
     backdrop-filter: blur(2px);
     z-index: 40;
     opacity: 0;
@@ -985,19 +1056,19 @@ button {
 .drawer-h {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 13px 16px;
+    gap: var(--space-2-5);
+    padding: var(--space-3-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .drawer-h .t {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .drawer-h .sub {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -1007,14 +1078,14 @@ button {
     background: var(--term-bg);
     color: var(--term-fg);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     line-height: 1.75;
-    padding: 14px 16px;
+    padding: var(--space-3-5) var(--space-4);
 }
 
 .term .ln {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     white-space: nowrap;
 }
 
@@ -1027,7 +1098,7 @@ button {
     flex: none;
     width: 44px;
     text-transform: uppercase;
-    font-size: 10px;
+    font-size: var(--text-nano);
     padding-top: 1px;
 }
 
@@ -1050,12 +1121,12 @@ button {
 .term-input {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-4);
     border-top: 1px solid var(--border-subtle);
     background: var(--term-bg);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     color: var(--term-fg);
 }
 
@@ -1110,8 +1181,8 @@ button {
 
 .modal .mh {
     display: flex;
-    gap: 13px;
-    padding: 17px 19px 13px;
+    gap: var(--space-3-5);
+    padding: var(--space-4-5) var(--space-5) var(--space-3-5);
 }
 
 .modal .mi {
@@ -1137,33 +1208,33 @@ button {
 }
 
 .modal .mt {
-    font-size: 15.5px;
-    font-weight: 600;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
 }
 
 .modal .md {
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
     line-height: 1.55;
-    margin-top: 4px;
+    margin-top: var(--space-1);
 }
 
 .modal .md b {
     color: var(--fg);
     font-family: var(--font-mono);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
 }
 
 .modal .scope {
-    margin: 14px 19px 0;
-    padding: 9px 12px;
+    margin: var(--space-3-5) var(--space-5) 0;
+    padding: var(--space-2-5) var(--space-3);
     border-radius: var(--radius-md);
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 12px;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -1174,10 +1245,10 @@ button {
 
 .modal .mf {
     display: flex;
-    gap: 9px;
+    gap: var(--space-2-5);
     justify-content: flex-end;
-    padding: 15px 19px;
-    margin-top: 14px;
+    padding: var(--space-4) var(--space-5);
+    margin-top: var(--space-3-5);
 }
 
 /* ---- Toast -------------------------------------------------------------- */
@@ -1188,19 +1259,19 @@ button {
     z-index: 60;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-2-5);
 }
 
 .toast {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: var(--space-2-5);
     width: 380px;
-    padding: 12px 13px;
+    padding: var(--space-3) var(--space-3-5);
     border-radius: var(--radius-md);
     border: 1px solid;
     background: var(--surface-2);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-md);
     transform: translateX(10px);
     opacity: 0;
     animation: slidein var(--dur-slow) var(--ease-out) forwards;
@@ -1238,24 +1309,32 @@ button {
     color: var(--warn);
 }
 
+.toast.release, .toast.rel {
+    border-color: var(--release-border);
+}
+
+.toast.release .i, .toast.rel .i {
+    color: var(--release);
+}
+
 .toast .i {
     flex: none;
     margin-top: 1px;
 }
 
-.toast .tt {
-    font-size: 13px;
-    font-weight: 600;
+.toast .t {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
 }
 
-.toast .tm {
-    font-size: 12px;
+.toast .m {
+    font-size: var(--text-caption);
     color: var(--fg-muted);
-    margin-top: 2px;
+    margin-top: var(--space-0-5);
     line-height: 1.45;
 }
 
-.toast .tm .mono {
+.toast .m .mono {
     color: var(--fg);
 }
 
@@ -1263,7 +1342,7 @@ button {
 .node-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .node-card .gauge {
@@ -1282,14 +1361,14 @@ button {
 .bar-row {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 12px;
+    gap: var(--space-1-5);
+    margin-top: var(--space-3);
 }
 
 .bar-row .lab {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -1301,8 +1380,8 @@ button {
 .maint-row {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1323,25 +1402,25 @@ button {
 }
 
 .maint-row .nm {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .maint-row .sc {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
-    margin-top: 2px;
+    margin-top: var(--space-0-5);
 }
 
 .maint-row .res {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-muted);
 }
 
 .maint-row .next {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
     width: 92px;
     text-align: right;
@@ -1349,18 +1428,18 @@ button {
 
 .section-title {
     font-family: var(--font-cond);
-    font-size: 11px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
     color: var(--fg-subtle);
-    margin: 0 0 11px;
+    margin: 0 0 var(--space-3);
 }
 
 .copybtn {
     color: var(--fg-faint);
     display: inline-flex;
     vertical-align: middle;
-    margin-left: 6px;
+    margin-left: var(--space-1-5);
 }
 
 .copybtn:hover {
@@ -1370,11 +1449,11 @@ button {
 .banner {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 11px 14px;
+    gap: var(--space-2-5);
+    padding: var(--space-2-5) var(--space-3-5);
     border-radius: var(--radius-md);
     border: 1px solid;
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .banner.release {
@@ -1417,15 +1496,15 @@ button {
 .badge {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--space-1-5);
     height: 21px;
-    padding: 0 9px 0 7px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
     border-radius: var(--radius-full);
     border: 1px solid;
     font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -1463,22 +1542,22 @@ button {
 .badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-1-5);
 }
 
 /* ---- Stale-data marker -------------------------------------------------- */
 .stale {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     height: 18px;
-    padding: 0 7px;
+    padding: 0 var(--space-2);
     border-radius: var(--radius-full);
     font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 10px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     background: var(--stale-bg);
     border: 1px solid var(--stale-border);
     color: var(--warn-fg);
@@ -1499,9 +1578,9 @@ button {
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-md);
-    padding: 6px 9px;
-    font-size: 11.5px;
-    font-weight: 400;
+    padding: var(--space-1-5) var(--space-2-5);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-regular);
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
@@ -1545,8 +1624,8 @@ button {
 .skel-row {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 13px 14px;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1588,8 +1667,8 @@ button {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 10px;
-    padding: 54px 24px;
+    gap: var(--space-2-5);
+    padding: var(--space-12) var(--space-6);
 }
 
 .empty .eg {
@@ -1605,13 +1684,13 @@ button {
 }
 
 .empty .et {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
     color: var(--fg);
 }
 
 .empty .em {
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--fg-subtle);
     max-width: 420px;
     line-height: 1.55;
@@ -1653,28 +1732,62 @@ button {
 .banner .ba {
     margin-left: auto;
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .banner .blink {
     font-family: var(--font-cond);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 11px;
+    letter-spacing: var(--tracking-caps-tight);
+    font-size: var(--text-micro);
     border: 1px solid currentColor;
     border-radius: var(--radius-sm);
-    padding: 2px 8px;
+    padding: var(--space-0-5) var(--space-2);
     opacity: 0.85;
+}
+
+/* ---- Agent-unreachable detail block (error family, error-states.html) ---- */
+/* Canonical “this node’s agent is unreachable” block — a header + body card in
+   the warn family. Was previously faked with a one-line .banner.warn (review 3.x). */
+.block {
+    background: var(--surface-2);
+    border: 1px solid var(--warn-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3-5) var(--space-4);
+}
+
+.block .h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--warn-fg);
+}
+
+.block .h svg {
+    flex: none;
+}
+
+.block .b {
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+    line-height: 1.55;
+    margin-top: var(--space-1-5);
+}
+
+.block .b b {
+    color: var(--fg);
 }
 
 /* ---- Connection-lost top strip ----------------------------------------- */
 .conn-lost {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 7px 22px;
-    font-size: 12.5px;
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-6);
+    font-size: var(--text-sm);
     background: var(--danger-bg);
     border-bottom: 1px solid var(--danger-border);
     color: var(--danger-fg);
@@ -1692,17 +1805,17 @@ button {
 .nd-head {
     display: flex;
     align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 18px;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4-5);
 }
 
 .nd-head .meta {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2-5);
     flex-wrap: wrap;
-    margin-top: 7px;
-    font-size: 13px;
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -1713,38 +1826,38 @@ button {
 .nd-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-bottom: 16px;
+    gap: var(--space-3-5);
+    margin-bottom: var(--space-4);
 }
 
 .sumcard {
     background: var(--surface-2);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    padding: 13px 15px;
+    padding: var(--space-3-5) var(--space-4);
 }
 
 .sumcard .k {
     font-family: var(--font-cond);
-    font-size: 10px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
     color: var(--fg-faint);
 }
 
 .sumcard .v {
-    font-size: 15px;
-    font-weight: 600;
-    margin-top: 7px;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    margin-top: var(--space-2);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .sumcard .sub {
-    font-size: 11.5px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
-    margin-top: 4px;
+    margin-top: var(--space-1);
     font-family: var(--font-mono);
 }
 
@@ -1752,34 +1865,34 @@ button {
 .prune {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 10px;
+    gap: var(--space-2-5);
 }
 
 .prune .pc {
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    padding: 11px 12px;
+    padding: var(--space-3) var(--space-3);
 }
 
 .prune .pc .k {
     font-family: var(--font-cond);
-    font-size: 9.5px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
 }
 
 .prune .pc .n {
     font-family: var(--font-mono);
-    font-size: 18px;
-    font-weight: 500;
-    margin-top: 5px;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-medium);
+    margin-top: var(--space-1-5);
 }
 
 .prune .pc .b {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-micro);
     color: var(--fg-subtle);
     margin-top: 1px;
 }
@@ -1787,14 +1900,14 @@ button {
 .prune-foot {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-top: 14px;
-    padding-top: 13px;
+    gap: var(--space-2-5);
+    margin-top: var(--space-3-5);
+    padding-top: var(--space-3-5);
     border-top: 1px solid var(--border-subtle);
 }
 
 .prune-foot .total {
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -1807,25 +1920,25 @@ button {
 .forensic {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 10px 16px;
+    gap: var(--space-2-5) var(--space-4);
     align-items: baseline;
 }
 
 .forensic .k {
     font-family: var(--font-cond);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
 }
 
 .forensic .v {
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .forensic .v.mono {
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
 }
 
 .forensic .v.muted {
@@ -1835,17 +1948,17 @@ button {
 /* richer timeline: lane markers per source */
 .tl-row .src {
     font-family: var(--font-cond);
-    font-size: 9px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
-    padding: 0 5px;
+    padding: 0 var(--space-1-5);
     height: 15px;
     display: inline-flex;
     align-items: center;
-    margin-left: 8px;
+    margin-left: var(--space-2);
     flex: none;
 }
 
@@ -1854,15 +1967,15 @@ button {
 }
 
 .tl-row .tx b {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 /* ---- Logs toolbar ------------------------------------------------------- */
 .logs-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 9px 14px;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
     background: var(--surface-1);
     flex-wrap: wrap;
@@ -1871,16 +1984,16 @@ button {
 .logs-search {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-2);
     height: 28px;
-    padding: 0 9px;
+    padding: 0 var(--space-2-5);
     flex: 1;
     min-width: 150px;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--surface-2);
     color: var(--fg-faint);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
 }
 
 .logs-search input {
@@ -1889,19 +2002,25 @@ button {
     outline: none;
     color: var(--fg);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     flex: 1;
     min-width: 0;
+}
+
+/* Honour the .input focus contract on the dense search variants (review 2.x). */
+.logs-search:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
 }
 
 .toggle {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
     border-radius: var(--radius-md);
     border: 1px solid var(--border-default);
     background: var(--surface-2);
@@ -1936,12 +2055,12 @@ button {
 .term-note {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-    padding: 11px 16px;
+    gap: var(--space-2-5);
+    padding: var(--space-3) var(--space-4);
     background: var(--warn-bg);
     border-top: 1px solid var(--warn-border);
     color: var(--warn-fg);
-    font-size: 12px;
+    font-size: var(--text-caption);
     line-height: 1.5;
 }
 
@@ -1954,11 +2073,11 @@ button {
 .sess-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
     background: var(--surface-1);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
     flex-wrap: wrap;
 }
@@ -1966,15 +2085,15 @@ button {
 .sess-bar .pick {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     height: 26px;
-    padding: 0 8px;
+    padding: 0 var(--space-2);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
     background: var(--surface-2);
     color: var(--fg);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
 }
 
 .sess-bar select {
@@ -1984,15 +2103,21 @@ button {
     border-radius: var(--radius-sm);
     height: 26px;
     font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 0 6px;
+    font-size: var(--text-caption);
+    padding: 0 var(--space-1-5);
+}
+
+.sess-bar select:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
 }
 
 .sess-bar .live {
     color: var(--ok-fg);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--space-1-5);
 }
 
 .sess-bar .live .led {
@@ -2016,14 +2141,14 @@ button {
 .sbadge {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--space-1-5);
     height: 22px;
-    padding: 0 9px 0 7px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
     border-radius: var(--radius-full);
     font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 11px;
-    letter-spacing: 0.04em;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
     text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
@@ -2068,14 +2193,14 @@ button {
 .ubadge {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--space-1-5);
     height: 21px;
-    padding: 0 9px 0 7px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
     border-radius: var(--radius-full);
     font-family: var(--font-cond);
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-caps-tight);
     text-transform: uppercase;
     border: 1px solid;
     white-space: nowrap;
@@ -2086,7 +2211,7 @@ button {
     background: transparent;
     border-color: var(--border-subtle);
     color: var(--fg-subtle);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
 }
 
 .ubadge.u-avail {
@@ -2119,7 +2244,9 @@ button {
     color: var(--danger-fg);
 }
 
-/* Registry-derived update signal on an offline/stale workload — greyed (review 3.1). */
+/* Registry-derived update signal on an offline/stale workload — greyed (review 3.1).
+   Exception: a desaturating EFFECT on whatever badge color is present, not a color
+   value — it can't be expressed as a palette token. */
 .ubadge.is-stale {
     opacity: 0.5;
     filter: grayscale(0.5);
@@ -2130,9 +2257,9 @@ button {
     display: inline-flex;
     align-items: center;
     height: 20px;
-    padding: 0 8px;
-    font-size: 11px;
-    font-weight: 600;
+    padding: 0 var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
     border-radius: var(--radius-xs);
     background: var(--surface-3);
     border: 1px solid var(--border-subtle);
@@ -2141,40 +2268,40 @@ button {
 
 .typechip.lg {
     height: 24px;
-    font-size: 12px;
+    font-size: var(--text-caption);
 }
 
 /* ---- Table rowheader (a11y) -------------------------------------------- */
 .tbl th.rowhead, .tbl .rowhead {
     font-family: var(--font-sans);
-    font-weight: 600;
-    font-size: 13px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
     text-transform: none;
     letter-spacing: 0;
     color: var(--fg);
     text-align: left;
     position: static;
     background: none;
-    padding: 11px 14px;
+    padding: var(--space-3) var(--space-3-5);
 }
 
 /* ---- Filter bar / chips ------------------------------------------------- */
 .filterbar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 14px;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3-5);
     flex-wrap: wrap;
 }
 
 .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     height: 30px;
-    padding: 0 12px;
-    font-size: 12.5px;
-    font-weight: 600;
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     border-radius: var(--radius-full);
     border: 1px solid var(--border-default);
     background: var(--surface-2);
@@ -2195,7 +2322,7 @@ button {
 
 .chip .n {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-micro);
     opacity: 0.8;
 }
 
@@ -2231,11 +2358,11 @@ button {
     width: 1px;
     height: 20px;
     background: var(--border-subtle);
-    margin: 0 2px;
+    margin: 0 var(--space-0-5);
 }
 
 .filterbar .fb-count {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-faint);
     margin-left: auto;
     white-space: nowrap;
@@ -2245,7 +2372,7 @@ button {
 .qa {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     justify-content: flex-end;
 }
 
@@ -2278,19 +2405,16 @@ button {
     pointer-events: none;
 }
 
-.btn.icononly {
-    width: 34px;
-    padding: 0;
-    justify-content: center;
-}
-
 /* ---- Inventory strip (dashboard) --------------------------------------- */
+/* Auto-fit grid so the metrics reflow onto multiple lines on narrow viewports
+   instead of clipping (4-up → 2-up → 1-up). */
 .inv-strip {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     align-items: center;
-    gap: 18px;
-    padding: 12px 16px;
-    margin-bottom: 22px;
+    gap: var(--space-2-5) var(--space-5);
+    padding: var(--space-3) var(--space-4-5);
+    margin-bottom: var(--space-6);
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
@@ -2299,20 +2423,20 @@ button {
 .inv-item {
     display: inline-flex;
     align-items: baseline;
-    gap: 7px;
+    gap: var(--space-2);
     white-space: nowrap;
 }
 
 .inv-item .iv {
     font-family: var(--font-mono);
-    font-size: 18px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
     color: var(--fg);
 }
 
 .inv-item .ik {
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     color: var(--fg-subtle);
 }
 
@@ -2320,40 +2444,34 @@ button {
     align-self: center;
 }
 
-.inv-sep {
-    width: 1px;
-    height: 22px;
-    background: var(--border-subtle);
-}
-
 /* ---- Dashboard sections ------------------------------------------------- */
 .dash-section {
-    margin-bottom: 26px;
+    margin-bottom: var(--space-6);
 }
 
 .dash-h {
     display: flex;
     align-items: center;
-    gap: 9px;
-    margin-bottom: 11px;
+    gap: var(--space-2-5);
+    margin-bottom: var(--space-3);
     color: var(--fg-subtle);
 }
 
 .dash-h .t {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
     color: var(--fg);
-    letter-spacing: -0.005em;
+    letter-spacing: var(--tracking-normal);
 }
 
 .dash-h .count {
     font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
     color: var(--danger-fg);
     background: var(--danger-bg);
     border: 1px solid var(--danger-border);
-    padding: 0 7px;
+    padding: 0 var(--space-2);
     height: 18px;
     display: inline-flex;
     align-items: center;
@@ -2364,9 +2482,9 @@ button {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    font-size: 12px;
-    font-weight: 600;
+    gap: var(--space-1);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
     color: var(--fg-subtle);
     background: none;
     border: none;
@@ -2381,8 +2499,8 @@ button {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 13px;
-    padding: 13px 15px;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-4);
     background: none;
     border: none;
     border-bottom: 1px solid var(--border-subtle);
@@ -2424,26 +2542,26 @@ button {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-0-5);
 }
 
 .prob-main .nm {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .prob-main .dt {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
 .prob-tag {
     font-family: var(--font-cond);
-    font-size: 10px;
-    font-weight: 600;
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 2px 8px;
+    letter-spacing: var(--tracking-caps-tight);
+    padding: var(--space-0-5) var(--space-2);
     border-radius: var(--radius-full);
     border: 1px solid;
 }
@@ -2464,8 +2582,8 @@ button {
 .maint-opp {
     display: flex;
     align-items: center;
-    gap: 13px;
-    padding: 13px 15px;
+    gap: var(--space-3-5);
+    padding: var(--space-3-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -2499,16 +2617,16 @@ button {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-0-5);
 }
 
 .maint-opp .mo-main .nm {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .maint-opp .mo-main .dt {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -2520,31 +2638,31 @@ button {
 
 .act-head {
     display: grid;
-    grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
+    grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
     align-items: center;
-    gap: 10px;
-    padding: 9px 15px;
-    border-bottom: 1px solid var(--border-subtle);
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border-default);
+    background: var(--surface-2);
     font-family: var(--font-cond);
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-size: var(--text-micro);
     text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
-}
-
-.act-head.compact {
-    grid-template-columns: 150px 26px 84px 168px 180px 1fr;
+    font-weight: var(--weight-semibold);
+    position: sticky;
+    top: 0;
+    z-index: 1;
 }
 
 .act-row {
     display: grid;
-    grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
+    grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
     align-items: center;
-    gap: 10px;
-    padding: 10px 15px;
+    gap: var(--space-2-5);
+    padding: var(--space-2-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
-    font-size: 12.5px;
+    font-size: var(--text-sm);
 }
 
 .act-row:last-child {
@@ -2553,9 +2671,7 @@ button {
 
 .act-t {
     color: var(--fg-faint);
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: var(--text-caption);
     white-space: nowrap;
 }
 
@@ -2590,16 +2706,16 @@ button {
 
 .act-actor {
     color: var(--fg-muted);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .act-action {
     color: var(--fg);
-    font-size: 12px;
+    font-size: var(--text-caption);
 }
 
 .act-target {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .act-detail {
@@ -2631,9 +2747,9 @@ button {
 .agent-banner {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 22px;
-    font-size: 13px;
+    gap: var(--space-2-5);
+    padding: var(--space-2-5) var(--space-6);
+    font-size: var(--text-sm);
     background: var(--warn-bg);
     border-bottom: 1px solid var(--warn-border);
     color: var(--warn-fg);
@@ -2649,36 +2765,36 @@ button {
 
 .agent-banner .msg .mono {
     color: var(--fg);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .agent-banner .ba-link {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 12.5px;
-    font-weight: 600;
+    gap: var(--space-1-5);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
     flex: none;
     color: var(--warn-fg);
     background: transparent;
     border: 1px solid var(--warn-border);
     border-radius: var(--radius-md);
-    padding: 4px 10px;
+    padding: var(--space-1) var(--space-2-5);
 }
 
 .agent-banner .ba-link:hover {
-    background: color-mix(in oklch, var(--warn) 14%, transparent);
+    background: var(--warn-bg);
 }
 
 /* ---- Workload detail substatus + image panel --------------------------- */
 .wl-substatus {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2-5);
     flex-wrap: wrap;
-    margin-top: 9px;
-    font-size: 13px;
+    margin-top: var(--space-2-5);
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -2687,41 +2803,41 @@ button {
 }
 
 .updnote {
-    margin-top: 14px;
-    padding: 11px 13px;
+    margin-top: var(--space-3-5);
+    padding: var(--space-3) var(--space-3-5);
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
 }
 
 .updnote .us {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
 }
 
 .updnote .um {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
-    margin-top: 4px;
+    margin-top: var(--space-1);
     line-height: 1.5;
 }
 
 .rel-list {
-    margin-top: 9px;
+    margin-top: var(--space-2-5);
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-1-5);
     align-items: center;
 }
 
 .rel-chip {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-micro);
     color: var(--fg-muted);
     background: var(--surface-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
-    padding: 1px 7px;
+    padding: 1px var(--space-2);
 }
 
 .modal .scope, .scope {
@@ -2731,12 +2847,12 @@ button {
 .detail-grid .scope {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 9px 12px;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-3);
     border-radius: var(--radius-md);
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
@@ -2744,9 +2860,9 @@ button {
 .res-note {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 9px 15px;
-    font-size: 12px;
+    gap: var(--space-2);
+    padding: var(--space-2-5) var(--space-4);
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
     background: var(--surface-1);
     border-bottom: 1px solid var(--border-subtle);
@@ -2755,8 +2871,8 @@ button {
 .safe {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 12px;
+    gap: var(--space-1-5);
+    font-size: var(--text-caption);
 }
 
 .safe.yes {
@@ -2771,25 +2887,25 @@ button {
 .settings-grid {
     display: grid;
     grid-template-columns: 232px 1fr;
-    gap: 18px;
+    gap: var(--space-4-5);
     align-items: start;
 }
 
 .settings-nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-0-5);
 }
 
 .set-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2-5);
     height: 34px;
-    padding: 0 11px;
+    padding: 0 var(--space-3);
     border-radius: var(--radius-md);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     color: var(--fg-muted);
     background: none;
     border: 1px solid transparent;
@@ -2814,18 +2930,18 @@ button {
 .set-row {
     display: flex;
     align-items: center;
-    gap: 20px;
-    padding: 16px 0;
+    gap: var(--space-5);
+    padding: var(--space-4) 0;
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .set-row:first-child {
-    padding-top: 4px;
+    padding-top: var(--space-1);
 }
 
 .set-row:last-child {
     border-bottom: none;
-    padding-bottom: 4px;
+    padding-bottom: var(--space-1);
 }
 
 .set-row > div:first-child {
@@ -2833,14 +2949,14 @@ button {
 }
 
 .set-label {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
 }
 
 .set-help {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
-    margin-top: 3px;
+    margin-top: var(--space-1);
     line-height: 1.5;
 }
 
@@ -2855,11 +2971,11 @@ button {
 .seg-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     height: 32px;
-    padding: 0 13px;
-    font-size: 12.5px;
-    font-weight: 600;
+    padding: 0 var(--space-3-5);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
     background: none;
     border: none;
     color: var(--fg-muted);
@@ -2903,7 +3019,7 @@ button {
 
 .switch.on .knob {
     transform: translateX(18px);
-    background: #fff;
+    background: var(--fg-on-solid);
 }
 
 /* ---- Command palette ---------------------------------------------------- */
@@ -2935,9 +3051,14 @@ button {
 .pal-input {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 14px 16px;
+    gap: var(--space-2-5);
+    padding: var(--space-3-5) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
+    transition: border-color var(--dur-fast);
+}
+
+.pal-input:focus-within {
+    border-bottom-color: var(--primary);
 }
 
 .pal-input input {
@@ -2946,49 +3067,49 @@ button {
     border: none;
     outline: none;
     color: var(--fg);
-    font-size: 15px;
+    font-size: var(--text-md);
 }
 
 .pal-input .kbd {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: var(--text-nano);
     color: var(--fg-faint);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-xs);
-    padding: 1px 6px;
+    padding: 1px var(--space-1-5);
 }
 
 .pal-list {
     max-height: 56vh;
     overflow: auto;
-    padding: 6px;
+    padding: var(--space-1-5);
 }
 
 .pal-group {
-    margin-bottom: 4px;
+    margin-bottom: var(--space-1);
 }
 
 .pal-gh {
     font-family: var(--font-cond);
-    font-size: 10px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
-    padding: 8px 10px 4px;
+    padding: var(--space-2) var(--space-2-5) var(--space-1);
 }
 
 .pal-item {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2-5);
     height: 36px;
-    padding: 0 10px;
+    padding: 0 var(--space-2-5);
     border-radius: var(--radius-md);
     background: none;
     border: none;
     color: var(--fg);
-    font-size: 13px;
+    font-size: var(--text-sm);
     text-align: left;
 }
 
@@ -2997,15 +3118,15 @@ button {
 }
 
 .pal-item .ph {
-    font-size: 11.5px;
+    font-size: var(--text-caption);
     color: var(--fg-faint);
 }
 
 .pal-item .pd {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 10.5px;
+    gap: var(--space-1);
+    font-size: var(--text-micro);
     color: var(--warn-fg);
 }
 
@@ -3019,25 +3140,25 @@ button {
 }
 
 .pal-empty {
-    padding: 22px;
+    padding: var(--space-6);
     text-align: center;
     color: var(--fg-subtle);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .pal-foot {
     display: flex;
     align-items: center;
-    gap: 16px;
-    padding: 9px 14px;
+    gap: var(--space-4);
+    padding: var(--space-2-5) var(--space-3-5);
     border-top: 1px solid var(--border-subtle);
-    font-size: 11.5px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
 }
 
 /* ---- Dangerous-action preflight block ---------------------------------- */
 .preflight {
-    margin: 0 19px;
+    margin: 0 var(--space-5);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     overflow: hidden;
@@ -3046,9 +3167,9 @@ button {
 .pf-row {
     display: grid;
     grid-template-columns: 130px 1fr;
-    gap: 12px;
-    padding: 8px 12px;
-    font-size: 12.5px;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -3058,9 +3179,9 @@ button {
 
 .pf-k {
     font-family: var(--font-cond);
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
     align-self: center;
 }
@@ -3071,7 +3192,7 @@ button {
 
 .pf-v.mono {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
 }
 
 .pf-v.ok {
@@ -3131,7 +3252,7 @@ button {
     bottom: -1px;
     left: -14px;
     width: 14px;
-    background: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.18));
+    background: var(--edge-shadow);
     pointer-events: none;
 }
 
@@ -3151,7 +3272,7 @@ button {
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-pop);
-    padding: 5px;
+    padding: var(--space-1-5);
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -3162,16 +3283,16 @@ button {
 .ovf-item {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2-5);
     height: 32px;
-    padding: 0 10px;
+    padding: 0 var(--space-2-5);
     width: 100%;
     border: none;
     background: none;
     border-radius: var(--radius-sm);
     color: var(--fg-muted);
-    font-size: 12.5px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
     text-align: left;
     cursor: pointer;
     white-space: nowrap;
@@ -3201,24 +3322,24 @@ button {
 
 .ovf-item .ovf-hint {
     margin-left: auto;
-    font-size: 10.5px;
+    font-size: var(--text-micro);
     font-family: var(--font-cond);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
 }
 
 .ovf-sep {
     height: 1px;
     background: var(--border-subtle);
-    margin: 4px 6px;
+    margin: var(--space-1) var(--space-1-5);
 }
 
 /* Top-bar omni search: two shortcut hints (/ and ⌘K) grouped at the right. */
 .kbd-group {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     margin-left: auto;
 }
 
@@ -3230,12 +3351,12 @@ button {
 .run-outcome {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--space-1-5);
     font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 11px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--tracking-caps-tight);
 }
 
 .run-outcome.ok {
@@ -3262,15 +3383,15 @@ button {
 
 .pc-opt {
     font-family: var(--font-cond);
-    font-size: 8.5px;
-    font-weight: 700;
+    font-size: var(--text-nano);
+    font-weight: var(--weight-bold);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--warn-fg);
     border: 1px solid var(--warn-border);
     border-radius: var(--radius-xs);
-    padding: 0 4px;
-    margin-left: 6px;
+    padding: 0 var(--space-1);
+    margin-left: var(--space-1-5);
     vertical-align: middle;
 }
 
@@ -3279,9 +3400,9 @@ button {
     display: inline-flex;
     align-items: center;
     height: 18px;
-    padding: 0 6px;
-    margin: 1px 4px 1px 0;
-    font-size: 10.5px;
+    padding: 0 var(--space-1-5);
+    margin: 1px var(--space-1) 1px 0;
+    font-size: var(--text-micro);
     border-radius: var(--radius-xs);
     background: var(--surface-3);
     border: 1px solid var(--border-subtle);
@@ -3298,7 +3419,7 @@ button {
    ============================================================================ */
 .cardgrid {
     display: grid;
-    gap: 14px;
+    gap: var(--space-3-5);
     grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 }
 
@@ -3310,12 +3431,12 @@ button {
 .wcard, .ncard, .ccard {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-3);
     text-align: left;
     background: var(--surface-2);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    padding: 14px 15px 12px;
+    padding: var(--space-3-5) var(--space-4) var(--space-3);
     min-width: 0;
     transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast);
 }
@@ -3331,7 +3452,7 @@ button {
 .wcard-h, .ncard-h, .ccard-h {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: var(--space-3);
 }
 
 .wcard-h .si, .ncard-h .si {
@@ -3352,35 +3473,35 @@ button {
 }
 
 .wcard-id .nm, .ncard-id .nm {
-    font-weight: 600;
-    font-size: 14.5px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-md);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .ccard-id .nm {
-    font-weight: 600;
-    font-size: 12.5px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
     line-height: 1.35;
 }
 
 .wcard-id .sub, .ncard-id .sub {
-    font-size: 11.5px;
-    margin-top: 2px;
+    font-size: var(--text-caption);
+    margin-top: var(--space-0-5);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .ccard-id .sub {
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-subtle);
-    margin-top: 4px;
+    margin-top: var(--space-1);
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
     flex-wrap: wrap;
 }
 
@@ -3390,15 +3511,15 @@ button {
 
 .ncard-id .leadtag {
     font-family: var(--font-cond);
-    font-size: 9.5px;
-    font-weight: 600;
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-subtle);
     background: var(--surface-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
-    padding: 1px 6px;
+    padding: 1px var(--space-1-5);
 }
 
 /* Status / badge row — kept above the fold on every card */
@@ -3406,33 +3527,33 @@ button {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-2);
 }
 
 /* Field list (label : value) */
 .wcard-fields {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px 14px;
+    gap: var(--space-2) var(--space-3-5);
     align-items: center;
 }
 
 .wcard-fields .fk {
     font-family: var(--font-cond);
-    font-size: 10px;
+    font-size: var(--text-nano);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--fg-faint);
 }
 
 .wcard-fields .fv {
-    font-size: 13px;
+    font-size: var(--text-sm);
     min-width: 0;
 }
 
 .wcard-fields .fv.img {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-muted);
     overflow-wrap: anywhere;
 }
@@ -3445,15 +3566,15 @@ button {
 .wcard-foot, .ncard-foot, .ccard-foot {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     margin-top: auto;
-    padding-top: 11px;
+    padding-top: var(--space-3);
     border-top: 1px solid var(--border-subtle);
 }
 
 .wcard-foot .qa, .ccard-foot .qa, .ncard-foot .qa {
     justify-content: flex-start;
-    gap: 5px;
+    gap: var(--space-1-5);
     flex-wrap: wrap;
 }
 
@@ -3490,7 +3611,7 @@ button {
 /* Node card disk gauge — used segment then reclaimable segment, side by side */
 .ncard-disk .bar-row {
     margin-top: 0;
-    gap: 5px;
+    gap: var(--space-1-5);
 }
 
 .ncard-disk .lab .mono {
@@ -3508,35 +3629,35 @@ button {
 
 .ncard-disk .pressure-tag {
     font-family: var(--font-cond);
-    font-size: 9px;
-    font-weight: 700;
+    font-size: var(--text-nano);
+    font-weight: var(--weight-bold);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking-caps-tight);
     color: var(--warn-fg);
     border: 1px solid var(--warn-border);
     background: var(--warn-bg);
     border-radius: var(--radius-xs);
-    padding: 0 5px;
-    margin-left: 7px;
+    padding: 0 var(--space-1-5);
+    margin-left: var(--space-2);
 }
 
 .ncard-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: 12.5px;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
     color: var(--fg-subtle);
 }
 
 .nstat {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1-5);
 }
 
 .nstat b {
     color: var(--fg);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 /* ============================================================================
@@ -3586,7 +3707,7 @@ button {
 .nav-scrim {
     position: fixed;
     inset: 0;
-    background: oklch(0 0 0 / 0.5);
+    background: var(--scrim);
     z-index: 79;
     opacity: 0;
     animation: fade var(--dur-base) var(--ease-out) forwards;
@@ -3603,12 +3724,12 @@ button {
     }
 
     .sidebar {
-        padding: 14px 8px;
+        padding: var(--space-3-5) var(--space-2);
     }
 
     .brand {
         justify-content: center;
-        padding: 6px 0 14px;
+        padding: var(--space-1-5) 0 var(--space-3-5);
         gap: 0;
     }
 
@@ -3631,8 +3752,8 @@ button {
         right: 3px;
         min-width: 0;
         height: 15px;
-        padding: 0 4px;
-        font-size: 9.5px;
+        padding: 0 var(--space-1);
+        font-size: var(--text-nano);
     }
 
     .side-hint {
@@ -3651,7 +3772,7 @@ button {
     .settings-nav {
         flex-direction: row;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: var(--space-1-5);
     }
 
     .set-item {
@@ -3692,7 +3813,7 @@ button {
         bottom: 0;
         width: 264px;
         z-index: 80;
-        padding: 14px 12px;
+        padding: var(--space-3-5) var(--space-3);
         border-right: 1px solid var(--border-default);
         box-shadow: var(--shadow-pop);
         transform: translateX(-100%);
@@ -3705,8 +3826,8 @@ button {
 
     .brand {
         justify-content: flex-start;
-        padding: 4px 4px 14px;
-        gap: 10px;
+        padding: var(--space-1) var(--space-1) var(--space-3-5);
+        gap: var(--space-2-5);
     }
 
     .brand .wm {
@@ -3719,7 +3840,7 @@ button {
 
     .nav-item {
         justify-content: flex-start;
-        padding: 0 10px;
+        padding: 0 var(--space-2-5);
         height: 44px;
     }
 
@@ -3731,8 +3852,8 @@ button {
         position: static;
         height: 18px;
         min-width: 19px;
-        padding: 0 5px;
-        font-size: 11px;
+        padding: 0 var(--space-1-5);
+        font-size: var(--text-micro);
     }
 
     .side-hint {
@@ -3741,8 +3862,8 @@ button {
 
     .topbar {
         height: 52px;
-        padding: 0 12px;
-        gap: 9px;
+        padding: 0 var(--space-3);
+        gap: var(--space-2-5);
     }
 
     .topbar .search {
@@ -3763,22 +3884,22 @@ button {
     }
 
     .user-chip {
-        padding: 0 6px;
+        padding: 0 var(--space-1-5);
     }
 
     .content {
-        padding: 16px 13px;
+        padding: var(--space-4) var(--space-3-5);
     }
 
     .page-head {
         flex-direction: column;
         align-items: flex-start;
-        gap: 12px;
-        margin-bottom: 16px;
+        gap: var(--space-3);
+        margin-bottom: var(--space-4);
     }
 
     .page-head h1 {
-        font-size: 21px;
+        font-size: var(--text-2xl);
     }
 
     .page-head .actions {
@@ -3787,8 +3908,8 @@ button {
     }
 
     .conn-lost, .agent-banner {
-        padding-left: 13px;
-        padding-right: 13px;
+        padding-left: var(--space-3-5);
+        padding-right: var(--space-3-5);
     }
 
     .agent-banner {
@@ -3797,7 +3918,7 @@ button {
 
     .nd-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
+        gap: var(--space-2-5);
     }
 
     .stats {
@@ -3819,7 +3940,7 @@ button {
     .set-row {
         flex-direction: column;
         align-items: flex-start;
-        gap: 10px;
+        gap: var(--space-2-5);
     }
 
     .seg {
@@ -3834,7 +3955,7 @@ button {
     /* Maintenance job rows reflow to a stacked block */
     .maint-row {
         flex-wrap: wrap;
-        gap: 10px 12px;
+        gap: var(--space-2-5) var(--space-3);
     }
 
     .maint-row .res {
@@ -3854,20 +3975,20 @@ button {
     }
 
     /* Activity rows: drop the rigid 7-col grid, stack key facts */
-    .act-row {
-        grid-template-columns: auto 1fr;
-        grid-auto-rows: auto;
-        gap: 4px 10px;
-        padding: 12px 14px;
-    }
-
     .act-head {
         display: none;
     }
 
+    .act-row {
+        grid-template-columns: auto 1fr;
+        grid-auto-rows: auto;
+        gap: var(--space-1) var(--space-2-5);
+        padding: var(--space-3) var(--space-3-5);
+    }
+
     .act-row .act-t {
         grid-column: 2;
-        font-size: 11.5px;
+        font-size: var(--text-caption);
     }
 
     .act-row .act-ic {
@@ -3939,8 +4060,8 @@ button {
         background: var(--surface-1);
         border: 1px solid var(--border-subtle);
         border-radius: var(--radius-md);
-        margin-bottom: 12px;
-        padding: 4px 2px 6px;
+        margin-bottom: var(--space-3);
+        padding: var(--space-1) var(--space-0-5) var(--space-1-5);
     }
 
     .tbl.flip tr:hover {
@@ -3952,21 +4073,21 @@ button {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 16px;
+        gap: var(--space-4);
         width: auto;
         border: none;
-        padding: 7px 13px;
+        padding: var(--space-2) var(--space-3-5);
         text-align: right;
         overflow-wrap: anywhere;
-        font-size: 12.5px;
+        font-size: var(--text-sm);
     }
 
     .tbl.flip th.rowhead {
         display: block;
         text-align: left;
-        font-size: 13.5px;
-        padding: 8px 13px 6px;
-        margin-bottom: 4px;
+        font-size: var(--text-base);
+        padding: var(--space-2) var(--space-3-5) var(--space-1-5);
+        margin-bottom: var(--space-1);
         border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -3975,10 +4096,10 @@ button {
         flex: none;
         text-align: left;
         font-family: var(--font-cond);
-        font-size: 10px;
-        font-weight: 600;
+        font-size: var(--text-nano);
+        font-weight: var(--weight-semibold);
         text-transform: uppercase;
-        letter-spacing: 0.06em;
+        letter-spacing: var(--tracking-caps-tight);
         color: var(--fg-faint);
     }
 
@@ -3990,7 +4111,7 @@ button {
         position: static;
         background: none;
         justify-content: flex-end;
-        padding-top: 6px;
+        padding-top: var(--space-1-5);
     }
 
     .tbl.flip td.col-actions::before {

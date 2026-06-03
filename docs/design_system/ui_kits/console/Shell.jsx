@@ -82,10 +82,14 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
 }
 
 /* Top bar = global navigation chrome only (navigation.md § Top Bar):
-   health indicator · global search · command palette · user/session.
-   No per-page title (that lives in the page header), no theme toggle (Settings →
-   Appearance), no notifications bell (undefined in the spec). */
-function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, onOpenNav }) {
+   health indicator · global search · quick theme cycle · user/session.
+   No per-page title (that lives in the page header), no notifications bell
+   (undefined in the spec). The theme button is a fast cycle (System → Light →
+   Dark) over the same state owned by the full selector in Settings → Appearance. */
+const THEME_META = { system: ["monitor", "System"], light: ["sun", "Light"], dark: ["moon", "Dark"] };
+
+function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, onOpenNav, theme, onCycleTheme }) {
+  const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
   return (
       <header className="topbar" role="banner">
         {/* Hamburger — only shown on the mobile breakpoint (off-canvas nav). */}
@@ -121,11 +125,17 @@ function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, on
         </button>
 
         <div className="topbar-user">
-          <button className="user-chip" aria-label="Account: Roberto, Operator" title="Roberto · Admin">
+          {/* Quick theme cycle — System → Light → Dark. Full selector: Settings → Appearance. */}
+          <button className="icon-btn theme-toggle" onClick={onCycleTheme}
+                  title={"Theme: " + themeLabel + " · click to switch"}
+                  aria-label={"Theme: " + themeLabel + ". Click to switch theme."}>
+            <Icon name={themeIcon} size={16} />
+          </button>
+          <button className="user-chip" aria-label="Account: roberto, Operator" title="roberto · Operator">
             <span className="avatar">ro</span>
             <span className="who">
-            <span className="nm">Roberto</span>
-            <span className="ro">Admin</span>
+            <span className="nm">roberto</span>
+            <span className="ro">Operator</span>
           </span>
             <Icon name="chevron-down" size={14} className="faint" />
           </button>

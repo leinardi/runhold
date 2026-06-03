@@ -97,10 +97,11 @@ function Resources({ data, onPreflight }) {
           </div>
         </div>
 
-        <div className="tabs scroll-x" style={{ marginBottom: 14 }}>
+        <div className="tabs scroll-x" style={{ marginBottom: "var(--space-3-5)" }}>
           {RES_TABS.map((t) => (
               <button key={t.id} className={"tab" + (tab === t.id ? " active" : "")} onClick={() => changeTab(t.id)}>
-                <Icon name={t.icon} size={15} />{t.label}<span className="faint mono" style={{ marginLeft: 2 }}>{r[t.id].length}</span>
+                <Icon name={t.icon} size={15} />{t.label}<span className="faint mono"
+                                                               style={{ marginLeft: "var(--space-0-5)" }}>{r[t.id].length}</span>
               </button>
           ))}
         </div>
@@ -168,9 +169,9 @@ function Resources({ data, onPreflight }) {
                           <tr key={v.name} style={{ cursor: "default" }}>
                             <th scope="row" className="rowhead">{v.name}</th>
                             <td data-label="Driver" className="subtle">{v.driver}</td>
-                            <td data-label="Mountpoint" className="subtle mono" style={{ fontSize: 11.5 }}>{v.mountpoint || "—"}</td>
+                            <td data-label="Mountpoint" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{v.mountpoint || "—"}</td>
                             <td data-label="Used by" className="num">{v.usedBy}</td>
-                            <td data-label="Last seen used" className="subtle mono" style={{ fontSize: 12 }}>{v.lastUsed}</td>
+                            <td data-label="Last seen used" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{v.lastUsed}</td>
                             <td data-label="Protected?">{v.protected ? <span className="safe no"><Icon name="shield" size={13} />Protected</span> :
                                 <span className="subtle">—</span>}</td>
                             <td data-label="Reclaim candidate?">{v.reclaim ?
@@ -252,9 +253,9 @@ function Resources({ data, onPreflight }) {
                       </thead>
                       <tbody>{rows.map((im) => (
                           <tr key={im.ref} style={{ cursor: "default" }}>
-                            <th scope="row" className="rowhead mono" style={{ fontSize: 12.5 }}>{im.ref}</th>
-                            <td data-label="Digest" className="mono subtle" style={{ fontSize: 12 }}>{fmtDigest(im.digest)}</td>
-                            <td data-label="Platform" className="subtle mono" style={{ fontSize: 11.5 }}>{im.platform || "—"}</td>
+                            <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{im.ref}</th>
+                            <td data-label="Digest" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{fmtDigest(im.digest)}</td>
+                            <td data-label="Platform" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{im.platform || "—"}</td>
                             <td data-label="Size" className="num">{im.size}</td>
                             <td data-label="Used by" className="num">{im.usedBy}</td>
                             <td data-label="Policy" className="subtle">{im.policy || "—"}</td>

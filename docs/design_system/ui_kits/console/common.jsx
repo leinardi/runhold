@@ -286,7 +286,7 @@ function Skeleton({ rows = 6 }) {
         <div className="page-head">
           <div>
             <div className="skel" style={{ width: 160, height: 26 }} />
-            <div className="skel" style={{ width: 280, height: 13, marginTop: 9 }} />
+            <div className="skel" style={{ width: 280, height: 13, marginTop: "var(--space-2-5)" }} />
           </div>
         </div>
         <div className="card" style={{ overflow: "hidden" }}>
@@ -317,7 +317,7 @@ function Empty({ icon = "inbox", title, body, cta, onCta }) {
           <div className="eg"><Icon name={icon} size={20} /></div>
           <div className="et">{title}</div>
           {body && <div className="em">{body}</div>}
-          {cta && <button className="btn secondary sm" style={{ marginTop: 4 }} onClick={onCta}>{cta}</button>}
+          {cta && <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }} onClick={onCta}>{cta}</button>}
         </div>
       </div>
   );

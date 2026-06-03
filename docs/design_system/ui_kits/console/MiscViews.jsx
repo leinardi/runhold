@@ -192,7 +192,7 @@ function Maintenance({ data, onRun }) {
           const jobs = data.maintenance.filter((m) => m.category === g.cat);
           if (jobs.length === 0) return null;
           return (
-              <div key={g.cat} className="card" style={{ overflow: "hidden", marginBottom: 16 }}>
+              <div key={g.cat} className="card" style={{ overflow: "hidden", marginBottom: "var(--space-4)" }}>
                 <div className="card-h">
                   <span className="ico"><Icon name={g.icon} size={16} /></span>
                   <span className="t">{g.title}</span>
@@ -224,8 +224,8 @@ function Maintenance({ data, onRun }) {
                 const o = RUN_OUTCOME[rn.outcome] || RUN_OUTCOME.ok;
                 return (
                     <tr key={i} style={{ cursor: "default" }}>
-                      <td data-label="When" className="mono subtle" style={{ fontSize: 12 }}>{rn.t}</td>
-                      <td data-label="Job" style={{ fontWeight: 600 }}>{rn.job}</td>
+                      <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{rn.t}</td>
+                      <td data-label="Job" style={{ fontWeight: "var(--weight-semibold)" }}>{rn.job}</td>
                       <td data-label="Result"><span className={"run-outcome " + o.cls}><Icon name={o.icon} size={13} />{o.label}</span></td>
                       <td data-label="Detail" className="subtle">{rn.detail}</td>
                       <td data-label="Duration" className="num mono">{rn.duration}</td>
@@ -242,23 +242,23 @@ function Maintenance({ data, onRun }) {
 
 /* Activity action_type → glyph. */
 const ACT_ICON = {
-  "inspect.container": "file-json", "inspect.node": "file-json", container_inspect: "file-json", node_inspect: "file-json",
   image_digest_refresh: "refresh-cw", service_restart: "rotate-cw", node_prune: "trash-2",
   container_remove: "trash-2", terminal_session: "terminal-square", image_scan: "scan-search"
 };
 
-/* Shared activity rows — used by the Dashboard stream and the full Activity log. */
+/* Shared activity rows — used by the Dashboard stream and the full Activity log.
+   Carries a column header so the stream reads like the Recent-runs table. */
 function ActivityRows({ rows, compact, onNav }) {
   return (
       <div className="act-list">
-        <div className={"act-head" + (compact ? " compact" : "")} aria-hidden="true">
+        <div className="act-head" aria-hidden="true">
           <span>When</span>
-          <span />
+          <span></span>
           <span>Actor</span>
           <span>Action</span>
           <span>Target</span>
           <span>Detail</span>
-          {!compact && <span />}
+          {!compact && <span></span>}
         </div>
         {rows.map((a, i) => (
             <div key={i} className="act-row">

@@ -204,7 +204,7 @@ function LogsView({ service, data }) {
             <div className="logs-search"><Icon name="search" size={14} /><span>Search disabled</span></div>
           </div>
           <div className="term" style={{ alignItems: "center", justifyContent: "center", display: "flex" }}>
-            <div className="empty" style={{ padding: "40px 24px" }}>
+            <div className="empty" style={{ padding: "var(--space-10) var(--space-6)" }}>
               <div className="eg" style={{ color: "var(--warn-fg)", background: "var(--warn-bg)", borderColor: "var(--warn-border)" }}>
                 <Icon name="file-x" size={20} />
               </div>
@@ -227,7 +227,7 @@ function LogsView({ service, data }) {
           <div className="logs-search">
             <Icon name="search" size={14} />
             <input placeholder="Filter log lines…" value={q} onChange={(e) => setQ(e.target.value)} />
-            {q && <span className="faint mono" style={{ fontSize: 11 }}>{lines.length} match</span>}
+            {q && <span className="faint mono" style={{ fontSize: "var(--text-micro)" }}>{lines.length} match</span>}
           </div>
           <button className={"toggle" + (live ? " on" : "")} onClick={() => setLive((v) => !v)} title="Stream new lines and stick to the bottom">
             <span className="led" />Live tail
@@ -235,13 +235,13 @@ function LogsView({ service, data }) {
           <span className="pick" style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
+            gap: "var(--space-1-5)",
             height: 28,
-            padding: "0 9px",
+            padding: "0 var(--space-2-5)",
             border: "1px solid var(--border-default)",
             borderRadius: "var(--radius-md)",
             background: "var(--surface-2)",
-            fontSize: 12
+            fontSize: "var(--text-caption)"
           }}>
           <Icon name="clock" size={13} />Last 15m
         </span>
@@ -278,20 +278,20 @@ function TerminalView({ service, data }) {
       <React.Fragment>
         <div className="sess-bar">
           {replicas > 1 && (
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
                 <span className="faint">task</span>
                 <select value={task} onChange={(e) => setTask(e.target.value)}>
                   {taskOpts.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </label>
           )}
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
             <span className="faint">shell</span>
             <select value={shell} onChange={(e) => setShell(e.target.value)}>
               {(data.shells || ["/bin/sh"]).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
-          <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
           <Icon name="clock" size={13} />idle timeout 30m · resumable
         </span>
           {!killed ? (
@@ -305,14 +305,14 @@ function TerminalView({ service, data }) {
         </div>
         {killed ? (
             <div className="term" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <div className="empty" style={{ padding: "40px 24px" }}>
+              <div className="empty" style={{ padding: "var(--space-10) var(--space-6)" }}>
                 <div className="eg"><Icon name="power-off" size={20} /></div>
                 <div className="et">Session closed</div>
                 <div className="em">The PTY was terminated and recorded in the audit log (start, attach, close). Reopen the terminal to start a new
                   session.
                 </div>
-                <button className="btn secondary sm" style={{ marginTop: 4 }} onClick={() => setKilled(false)}><Icon name="terminal-square"
-                                                                                                                     size={14} />New session
+                <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }} onClick={() => setKilled(false)}><Icon
+                    name="terminal-square" size={14} />New session
                 </button>
               </div>
             </div>
@@ -362,11 +362,11 @@ function LogsDrawer({ panel, data, onClose }) {
               <div className="t">{panel.service.id}</div>
               <div className="sub">{panel.service.image}</div>
             </div>
-            <div style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
+            <div style={{ marginLeft: "auto", display: "flex", gap: "var(--space-0-5)" }}>
               <button className={"tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")} style={{ height: 32 }}>Logs</button>
               <button className={"tab" + (tab === "terminal" ? " active" : "")} onClick={() => setTab("terminal")} style={{ height: 32 }}>Terminal
               </button>
-              <button className="icon-btn" onClick={onClose} style={{ marginLeft: 8 }}><Icon name="x" size={16} /></button>
+              <button className="icon-btn" onClick={onClose} style={{ marginLeft: "var(--space-2)" }}><Icon name="x" size={16} /></button>
             </div>
           </div>
 
@@ -385,10 +385,10 @@ function Toasts({ toasts, onDismiss }) {
             <div key={t.id} className={"toast " + (t.kind || "ok")}>
               <span className="i"><Icon name={t.icon || "circle-check"} size={16} /></span>
               <div style={{ flex: 1 }}>
-                <div className="tt">{t.title}</div>
-                {t.msg && <div className="tm" dangerouslySetInnerHTML={{ __html: t.msg }} />}
+                <div className="t">{t.title}</div>
+                {t.msg && <div className="m" dangerouslySetInnerHTML={{ __html: t.msg }} />}
                 {t.actions && (
-                    <div style={{ display: "flex", gap: 8, marginTop: 9 }}>
+                    <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2-5)" }}>
                       {t.actions.map((a, i) => (
                           <button key={i} className={"btn sm " + (i === 0 ? "secondary" : "ghost")} onClick={() => {
                             a.onClick && a.onClick();
