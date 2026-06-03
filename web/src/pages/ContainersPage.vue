@@ -244,7 +244,7 @@ function clearFilters() {
 .filterbar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 

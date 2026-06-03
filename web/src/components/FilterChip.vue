@@ -31,7 +31,7 @@ defineEmits<{
   gap: var(--space-1-5);
   height: 30px;
   padding: 0 var(--space-3);
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   border-radius: var(--radius-full);
   border: 1px solid var(--border-default);

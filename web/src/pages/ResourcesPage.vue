@@ -626,7 +626,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .filterbar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   flex-wrap: wrap;
   margin-top: calc(-1 * var(--space-5) + var(--space-3));
 }
