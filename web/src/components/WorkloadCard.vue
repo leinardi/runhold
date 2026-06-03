@@ -24,7 +24,6 @@ import {
   DropdownMenuSeparator as RootDropdownMenuSeparator,
 } from 'reka-ui'
 import type { Service } from '@/api/services'
-import { inspectService } from '@/api/services'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
@@ -35,11 +34,12 @@ import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
-import StaleMarker from './StaleMarker.vue'
 import DriftBadge from './DriftBadge.vue'
 import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
-import InspectDrawer from './InspectDrawer.vue'
+import RuntimeDrawer from './RuntimeDrawer.vue'
+
+type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 
 const props = defineProps<{
   service: Service
@@ -52,9 +52,8 @@ const queryClient = useQueryClient()
 const toast = useToast()
 
 const showConfirm = ref(false)
-const showInspect = ref(false)
-const inspectData = ref<Record<string, unknown> | null>(null)
-const inspectLoading = ref(false)
+const showRuntime = ref(false)
+const runtimeTab = ref<RuntimeTab>('inspect')
 
 const isProtected = computed(() => props.service.labels?.['driftlock.protect'] === 'true')
 const isStandalone = computed(() =>
@@ -134,17 +133,10 @@ async function handleRemove() {
   }
 }
 
-async function handleInspect(e: Event) {
+function openRuntime(e: Event, tab: RuntimeTab) {
   e.stopPropagation()
-  showInspect.value = true
-  inspectLoading.value = true
-  try {
-    inspectData.value = await inspectService(props.service.serviceId)
-  } catch {
-    inspectData.value = null
-  } finally {
-    inspectLoading.value = false
-  }
+  runtimeTab.value = tab
+  showRuntime.value = true
 }
 
 async function handleCopyId(e: Event) {
@@ -198,11 +190,6 @@ const staleTooltip = 'Agent offline — action unavailable'
       <!-- Status row -->
       <div class="wcard-status">
         <StatusBadge :status="computedStatus" />
-        <StaleMarker
-          v-if="stale"
-          stale
-          :last-seen-at="service.collectedAt"
-        />
         <DriftBadge
           v-for="flag in driftFlags"
           :key="flag"
@@ -273,6 +260,7 @@ const staleTooltip = 'Agent offline — action unavailable'
                 size="icon"
                 class="cardact"
                 aria-label="Logs"
+                @click="openRuntime($event, 'logs')"
               >
                 <ScrollText :size="16" />
               </Button>
@@ -340,25 +328,30 @@ const staleTooltip = 'Agent offline — action unavailable'
                 >
                   <button
                     class="ovf-item"
-                    @click="handleInspect"
+                    @click="openRuntime($event, 'inspect')"
                   >
                     <FileJson :size="15" />
                     Inspect
                   </button>
                 </RootDropdownMenuItem>
 
-                <!-- Terminal — always disabled at v0.1 -->
+                <!-- Terminal — placeholder until v0.3 -->
                 <RootDropdownMenuItem
                   as-child
-                  disabled
+                  :disabled="stale"
+                  @select.prevent
                 >
                   <button
                     class="ovf-item"
-                    disabled
+                    :disabled="stale || undefined"
+                    @click="openRuntime($event, 'terminal')"
                   >
                     <SquareTerminal :size="15" />
                     Terminal
-                    <span class="ovf-hint">v0.3</span>
+                    <span
+                      v-if="stale"
+                      class="ovf-hint"
+                    >Agent offline</span>
                   </button>
                 </RootDropdownMenuItem>
 
@@ -477,12 +470,14 @@ const staleTooltip = 'Agent offline — action unavailable'
       @cancel="showConfirm = false"
     />
 
-    <InspectDrawer
-      :open="showInspect"
+    <RuntimeDrawer
+      :open="showRuntime"
+      target-type="service"
+      :target-id="service.serviceId"
       :title="service.name"
-      :data="inspectData"
-      :loading="inspectLoading"
-      @close="showInspect = false"
+      :subtitle="service.imageRef"
+      :initial-tab="runtimeTab"
+      @close="showRuntime = false"
     />
   </TooltipProvider>
 </template>

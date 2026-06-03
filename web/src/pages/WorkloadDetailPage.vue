@@ -16,7 +16,7 @@ import {
   WifiOff,
 } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
-import { getService, inspectService } from '@/api/services'
+import { getService } from '@/api/services'
 import { listTasks } from '@/api/tasks'
 import { listAuditEvents } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
@@ -30,7 +30,7 @@ import TypeChip from '@/components/TypeChip.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import InspectDrawer from '@/components/InspectDrawer.vue'
+import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
@@ -43,11 +43,12 @@ const queryClient = useQueryClient()
 const toast = useToast()
 const serviceId = computed(() => route.params['workloadId'] as string)
 
+type RuntimeTab = 'logs' | 'terminal' | 'inspect'
+
 const activeTab = ref<'instances' | 'history'>('instances')
 const showRemoveConfirm = ref(false)
-const showInspect = ref(false)
-const inspectData = ref<Record<string, unknown> | null>(null)
-const inspectLoading = ref(false)
+const showRuntime = ref(false)
+const runtimeTab = ref<RuntimeTab>('inspect')
 const actionPending = ref(false)
 
 const { data: service, isPending: servicePending } = useQuery({
@@ -158,16 +159,9 @@ async function handleRemove() {
   }
 }
 
-async function handleInspect() {
-  showInspect.value = true
-  inspectLoading.value = true
-  try {
-    inspectData.value = await inspectService(serviceId.value)
-  } catch {
-    inspectData.value = null
-  } finally {
-    inspectLoading.value = false
-  }
+function openRuntime(tab: RuntimeTab) {
+  runtimeTab.value = tab
+  showRuntime.value = true
 }
 
 async function handleCopyId() {
@@ -175,7 +169,7 @@ async function handleCopyId() {
   toast.success('Workload ID copied')
 }
 
-const terminalTooltip = 'Available in v0.3'
+const terminalTooltip = 'Terminal arrives in v0.3'
 </script>
 
 <template>
@@ -233,6 +227,7 @@ const terminalTooltip = 'Available in v0.3'
                 size="sm"
                 class="act-btn"
                 aria-label="Logs"
+                @click="openRuntime('logs')"
               >
                 <ScrollText :size="15" />
                 Logs
@@ -248,8 +243,8 @@ const terminalTooltip = 'Available in v0.3'
                 variant="secondary"
                 size="sm"
                 class="act-btn"
-                disabled
                 aria-label="Terminal"
+                @click="openRuntime('terminal')"
               >
                 <SquareTerminal :size="15" />
                 Terminal
@@ -301,7 +296,7 @@ const terminalTooltip = 'Available in v0.3'
                 size="sm"
                 class="act-btn"
                 aria-label="Inspect"
-                @click="handleInspect"
+                @click="openRuntime('inspect')"
               >
                 <FileJson :size="15" />
                 Inspect
@@ -569,12 +564,15 @@ const terminalTooltip = 'Available in v0.3'
       @cancel="showRemoveConfirm = false"
     />
 
-    <InspectDrawer
-      :open="showInspect"
-      :title="service?.name ?? serviceId"
-      :data="inspectData"
-      :loading="inspectLoading"
-      @close="showInspect = false"
+    <RuntimeDrawer
+      v-if="service"
+      :open="showRuntime"
+      target-type="service"
+      :target-id="service.serviceId"
+      :title="service.name"
+      :subtitle="service.imageRef"
+      :initial-tab="runtimeTab"
+      @close="showRuntime = false"
     />
   </TooltipProvider>
 </template>

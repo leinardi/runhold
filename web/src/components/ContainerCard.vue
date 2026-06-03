@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import type { Container } from '@/api/containers'
-import { inspectContainer } from '@/api/containers'
 import { restartContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
@@ -13,8 +12,7 @@ import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import StaleMarker from './StaleMarker.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
-import InspectDrawer from './InspectDrawer.vue'
-import LogsDrawer from './LogsDrawer.vue'
+import RuntimeDrawer from './RuntimeDrawer.vue'
 import {
   Tooltip,
   TooltipContent,
@@ -27,6 +25,8 @@ export interface CardWorkload {
   type: 'swarm' | 'compose' | 'standalone'
 }
 
+type RuntimeTab = 'logs' | 'terminal' | 'inspect'
+
 const props = defineProps<{
   container: Container
   stale?: boolean
@@ -38,10 +38,8 @@ const queryClient = useQueryClient()
 const toast = useToast()
 
 const showRestartConfirm = ref(false)
-const showInspect = ref(false)
-const showLogs = ref(false)
-const inspectData = ref<Record<string, unknown> | null>(null)
-const inspectLoading = ref(false)
+const showRuntime = ref(false)
+const runtimeTab = ref<RuntimeTab>('inspect')
 const actionPending = ref(false)
 
 type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
@@ -111,21 +109,14 @@ async function handleRestart() {
   }
 }
 
-async function openInspect() {
-  showInspect.value = true
-  inspectLoading.value = true
-  try {
-    inspectData.value = await inspectContainer(props.container.containerId)
-  } catch {
-    inspectData.value = null
-  } finally {
-    inspectLoading.value = false
-  }
+function openRuntime(tab: RuntimeTab) {
+  runtimeTab.value = tab
+  showRuntime.value = true
 }
 
 const actionsDisabled = computed(() => props.stale === true || actionPending.value)
 const staleTooltip = 'Agent offline — action unavailable'
-const terminalTooltip = 'Available in v0.3'
+const terminalTooltip = 'Terminal arrives in v0.3'
 </script>
 
 <template>
@@ -192,7 +183,7 @@ const terminalTooltip = 'Available in v0.3'
                 class="cardact"
                 aria-label="Logs"
                 :disabled="actionsDisabled"
-                @click.stop="showLogs = true"
+                @click.stop="openRuntime('logs')"
               >
                 <ScrollText
                   :size="16"
@@ -211,8 +202,8 @@ const terminalTooltip = 'Available in v0.3'
               <button
                 class="cardact"
                 aria-label="Terminal"
-                disabled
-                @click.stop
+                :disabled="actionsDisabled"
+                @click.stop="openRuntime('terminal')"
               >
                 <SquareTerminal
                   :size="16"
@@ -220,7 +211,7 @@ const terminalTooltip = 'Available in v0.3'
                 />
               </button>
             </TooltipTrigger>
-            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
+            <TooltipContent>{{ stale ? staleTooltip : terminalTooltip }}</TooltipContent>
           </Tooltip>
 
           <!-- Restart -->
@@ -250,7 +241,7 @@ const terminalTooltip = 'Available in v0.3'
                 class="cardact"
                 aria-label="Inspect"
                 :disabled="actionsDisabled"
-                @click.stop="openInspect"
+                @click.stop="openRuntime('inspect')"
               >
                 <FileJson
                   :size="16"
@@ -277,19 +268,14 @@ const terminalTooltip = 'Available in v0.3'
     @cancel="showRestartConfirm = false"
   />
 
-  <InspectDrawer
-    :open="showInspect"
+  <RuntimeDrawer
+    :open="showRuntime"
+    target-type="container"
+    :target-id="container.containerId"
     :title="container.name"
-    :data="inspectData"
-    :loading="inspectLoading"
-    @close="showInspect = false"
-  />
-
-  <LogsDrawer
-    :open="showLogs"
-    :container-id="container.containerId"
-    :container-name="container.name"
-    @close="showLogs = false"
+    :subtitle="container.imageRef"
+    :initial-tab="runtimeTab"
+    @close="showRuntime = false"
   />
 </template>
 

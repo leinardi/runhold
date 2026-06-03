@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronLeft,
   RotateCcw,
+  SquareTerminal,
   Square,
   Trash2,
   FileJson,
@@ -15,7 +16,7 @@ import {
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { queryKeys } from '@/composables/useQueryKeys'
-import { getContainer, inspectContainer } from '@/api/containers'
+import { getContainer } from '@/api/containers'
 import { listAuditEvents } from '@/api/audit'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
@@ -24,19 +25,20 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
-import InspectDrawer from '@/components/InspectDrawer.vue'
+import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
 
+type RuntimeTab = 'logs' | 'terminal' | 'inspect'
+
 const containerId = computed(() => route.params['containerId'] as string)
 const showStopConfirm = ref(false)
 const showRemoveConfirm = ref(false)
-const showInspect = ref(false)
-const inspectData = ref<Record<string, unknown> | null>(null)
-const inspectLoading = ref(false)
+const showRuntime = ref(false)
+const runtimeTab = ref<RuntimeTab>('inspect')
 const actionPending = ref(false)
 
 const { data: container, isPending } = useQuery({
@@ -119,16 +121,9 @@ async function handleRemove() {
   }
 }
 
-async function handleInspect() {
-  showInspect.value = true
-  inspectLoading.value = true
-  try {
-    inspectData.value = await inspectContainer(containerId.value)
-  } catch {
-    inspectData.value = null
-  } finally {
-    inspectLoading.value = false
-  }
+function openRuntime(tab: RuntimeTab) {
+  runtimeTab.value = tab
+  showRuntime.value = true
 }
 </script>
 
@@ -184,13 +179,28 @@ async function handleInspect() {
                   variant="secondary"
                   size="sm"
                   class="act-btn"
-                  disabled
                   aria-label="Logs"
+                  @click="openRuntime('logs')"
                 >
                   <ScrollText :size="15" />Logs
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Available in v0.3</TooltipContent>
+              <TooltipContent>Better Logs arrive in v0.3</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  class="act-btn"
+                  aria-label="Terminal"
+                  @click="openRuntime('terminal')"
+                >
+                  <SquareTerminal :size="15" />Terminal
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Terminal arrives in v0.3</TooltipContent>
             </Tooltip>
 
             <Button
@@ -217,7 +227,7 @@ async function handleInspect() {
               variant="secondary"
               size="sm"
               class="act-btn"
-              @click="handleInspect"
+              @click="openRuntime('inspect')"
             >
               <FileJson :size="15" />Inspect
             </Button>
@@ -352,12 +362,15 @@ async function handleInspect() {
       @cancel="showRemoveConfirm = false"
     />
 
-    <InspectDrawer
-      :open="showInspect"
-      :title="container?.name ?? containerId"
-      :data="inspectData"
-      :loading="inspectLoading"
-      @close="showInspect = false"
+    <RuntimeDrawer
+      v-if="container"
+      :open="showRuntime"
+      target-type="container"
+      :target-id="container.containerId"
+      :title="container.name"
+      :subtitle="container.imageRef"
+      :initial-tab="runtimeTab"
+      @close="showRuntime = false"
     />
   </TooltipProvider>
 </template>
