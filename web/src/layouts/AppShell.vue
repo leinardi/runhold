@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { TriangleAlert } from '@lucide/vue'
+import { ArrowRight, TriangleAlert } from '@lucide/vue'
 import Sidebar from './Sidebar.vue'
 import Topbar from './Topbar.vue'
 import { useSidebar } from '@/composables/useSidebar'
@@ -17,12 +17,37 @@ const { mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
 
-const offlineAgentLabel = computed(() => {
+function formatRelative(dateStr: string | null | undefined): string {
+  if (!dateStr) return 'unknown'
+  const diff = Date.now() - new Date(dateStr).getTime()
+  const mins = Math.floor(diff / 60_000)
+  const hours = Math.floor(diff / 3_600_000)
+  const days = Math.floor(diff / 86_400_000)
+  if (mins < 60) return `${mins}m ago`
+  if (hours < 24) return `${hours}h ago`
+  return `${days}d ago`
+}
+
+const offlineAgentBanner = computed(() => {
   const [first] = offlineAgents.value
-  if (offlineAgentCount.value === 1 && first) {
-    return `Agent ${first.displayName || first.hostname} is offline. Data may be stale.`
+  if (!first) return null
+  const nodeName = first.displayName || first.hostname
+  if (offlineAgentCount.value === 1) {
+    return {
+      kind: 'single' as const,
+      nodeId: first.nodeId ?? first.agentId,
+      nodeName,
+      message: 'is offline. Some actions are unavailable.',
+      lastContact: formatRelative(first.lastSeenAt),
+    }
   }
-  return `${offlineAgentCount.value} agents are offline. Data may be stale.`
+  return {
+    kind: 'multiple' as const,
+    nodeId: first.nodeId ?? first.agentId,
+    nodeName: `${offlineAgentCount.value} agents`,
+    message: 'are offline. Some actions are unavailable.',
+    lastContact: formatRelative(first.lastSeenAt),
+  }
 })
 
 useKeyboardNav()
@@ -48,7 +73,7 @@ useEventStream()
 
       <Transition name="banner">
         <div
-          v-if="offlineAgentCount > 0"
+          v-if="offlineAgentBanner"
           class="agent-banner"
           role="alert"
         >
@@ -56,13 +81,27 @@ useEventStream()
             :size="16"
             :stroke-width="1.75"
             aria-hidden="true"
+            class="agent-banner__icon"
           />
-          <span>{{ offlineAgentLabel }}</span>
+          <span class="agent-banner__message">
+            <template v-if="offlineAgentBanner.kind === 'single'">
+              Agent on <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
+            </template>
+            <template v-else>
+              <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
+            </template>
+            <span class="agent-banner__faint"> Last contact: {{ offlineAgentBanner.lastContact }}.</span>
+          </span>
           <RouterLink
-            to="/nodes"
+            :to="`/nodes/${offlineAgentBanner.nodeId}`"
             class="agent-banner__link"
           >
-            View node →
+            View node
+            <ArrowRight
+              :size="14"
+              :stroke-width="1.75"
+              aria-hidden="true"
+            />
           </RouterLink>
         </div>
       </Transition>
@@ -119,24 +158,55 @@ useEventStream()
 .agent-banner {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4-5);
+  gap: var(--space-2-5);
+  padding: var(--space-2-5) var(--space-6);
   background: var(--warn-bg);
   border-bottom: 1px solid var(--warn-border);
-  color: var(--fg);
+  color: var(--warn-fg);
   font-size: var(--text-sm);
 }
 
+.agent-banner__icon {
+  flex: none;
+}
+
+.agent-banner__message {
+  flex: 1;
+}
+
+.agent-banner__node {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+.agent-banner__faint {
+  color: var(--fg-faint);
+}
+
 .agent-banner__link {
-  margin-left: auto;
-  color: var(--primary);
-  font-weight: var(--weight-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex: none;
+  padding: var(--space-1) var(--space-2-5);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--warn-fg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .agent-banner__link:hover {
-  color: var(--primary-hover);
+  background: var(--warn-bg);
+}
+
+.agent-banner__link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
 }
 
 /* Tablet: icon rail */
@@ -154,6 +224,12 @@ useEventStream()
 
   .shell__content {
     padding: var(--space-4) 13px;
+  }
+
+  .agent-banner {
+    flex-wrap: wrap;
+    padding-left: var(--space-3-5);
+    padding-right: var(--space-3-5);
   }
 }
 

@@ -5,7 +5,7 @@
 html {
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: var(--lh-normal);
+  line-height: normal;
   background-color: var(--bg-void);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
