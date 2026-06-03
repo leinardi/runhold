@@ -11,6 +11,10 @@ frontend-install: ## Install frontend npm dependencies
 frontend-dev: ## Start Vite dev server (http://localhost:5173)
 	cd "$(FRONTEND_DIR)" && npm run dev
 
+.PHONY: frontend-demo
+frontend-demo: frontend-install ## Start Vite dev server with demo data (http://localhost:5173)
+	cd "$(FRONTEND_DIR)" && npm run dev:demo
+
 .PHONY: frontend-build
 frontend-build: ## Build frontend for production (outputs to web/dist/)
 	cd "$(FRONTEND_DIR)" && npm run build

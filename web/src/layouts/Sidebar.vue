@@ -37,6 +37,8 @@ function isActive(routeName: string): boolean {
 const sidebarClass = computed(() => ({
   'sidebar--collapsed': collapsed.value,
 }))
+
+const isDemoMode = import.meta.env.VITE_DEMO === '1'
 </script>
 
 <template>
@@ -97,6 +99,14 @@ const sidebarClass = computed(() => ({
     </nav>
 
     <div class="spacer" />
+
+    <div
+      v-if="isDemoMode"
+      class="sidebar__demo"
+      aria-label="Demo mode active"
+    >
+      <span class="sidebar__demo-text">DEMO MODE</span>
+    </div>
 
     <div
       class="sidebar__hint"
@@ -255,6 +265,27 @@ const sidebarClass = computed(() => ({
 
 .spacer {
   flex: 1;
+}
+
+.sidebar__demo {
+  margin: 0 var(--space-2);
+  padding: var(--space-1-5) var(--space-2-5);
+  border-radius: var(--radius-md);
+  background: var(--primary-bg);
+  border: 1px solid var(--primary-border);
+  text-align: center;
+}
+
+.sidebar__demo-text {
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  color: var(--primary);
+}
+
+.sidebar--collapsed .sidebar__demo {
+  opacity: 0;
 }
 
 .sidebar__hint {
