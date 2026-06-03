@@ -44,8 +44,8 @@ targets only).
   unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, kill session).
 - **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
   detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
-- **Settings → Appearance** owns the **theme** selector (**System / Light / Dark**) and reduce-motion —
-  the theme toggle is intentionally NOT in the top bar.
+- **Settings → Appearance** owns the full **theme** selector (**System / Light / Dark**) and reduce-motion;
+  the top bar includes a quick theme-cycle button that uses the same theme state.
 
 ## Files
 
@@ -55,7 +55,7 @@ targets only).
 | `data.js`            | Mock cluster data on `window.DL` (nodes + agent/disk/prune, **workloads** + type/status/update/flags/forensics, tasks, containers, resources, merged timeline, maintenance, activity, logs, shells). |
 | `icons.jsx`          | `<Icon name size>` — renders a Lucide glyph as inline SVG (React-safe).                                                                                                                              |
 | `common.jsx`         | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`.                                          |
-| `Shell.jsx`          | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · user).                                                             |
+| `Shell.jsx`          | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user).                                                     |
 | `Dashboard.jsx`      | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity.                                                                                                        |
 | `Workloads.jsx`      | Workload table with Type / status / update / flags / quick actions + filters + empty state.                                                                                                          |
 | `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline.                                                                                                  |

@@ -14,7 +14,9 @@ Token definitions and CSS variable names live in the canonical token reference:
 Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm-first-readaction-core).
 
 - Theme is user-selectable: `System` (default — follows `prefers-color-scheme`), `Light`, `Dark`.
-- The selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
+- The full labelled selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
+- The top bar includes a quick theme-cycle button before the user chip. It cycles `System → Light → Dark → System` and writes the same preference as
+  the Settings selector.
 - The user's choice is persisted per account in controller storage, with a session fallback for unauthenticated states.
 - Apply `data-theme="light"` on the root element to activate the paper theme. Dark is `:root` default.
 

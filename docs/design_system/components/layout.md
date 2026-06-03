@@ -21,7 +21,7 @@ content column.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
-│ 236px sidebar   │ Top bar: health | search/palette | user        │
+│ 236px sidebar   │ Top bar: health | search/palette | theme | user│
 ├─────────────────┼──────────────────────────────────────────────── │
 │  [logo]         │ Agent-offline banner (when applicable)         │
 │                 ├────────────────────────────────────────────────┤
@@ -44,8 +44,8 @@ Sidebar contents (top → bottom):
 2. Vertical nav list — 8 items, `role="navigation"`, labelled `Main`.
 3. Keyboard shortcut hint pinned at bottom.
 
-Topbar holds exactly three elements: controller health indicator, search/palette
-trigger, user chip. See [navigation.md — Top Bar](../../features/ui/navigation.md#top-bar).
+Topbar holds four elements: controller health indicator, search/palette trigger,
+quick theme cycle, user chip. See [navigation.md — Top Bar](../../features/ui/navigation.md#top-bar).
 
 The agent-offline banner renders **below** the topbar, full-width over the
 content column. See [states.md — Agent offline](states.md#agent-offline).

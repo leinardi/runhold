@@ -78,13 +78,15 @@ the degradation rules.
 
 ## Top Bar
 
-The topbar holds exactly three elements:
+The topbar holds exactly four elements:
 
 - **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable).
   In v0.1 this is a passive status indicator, not a command trigger. A future version may make it open a compact controller diagnostics popover with
   controller readiness, event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics.
 - **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
   [Command palette and search](command-search.md).
+- **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System` over the same persisted preference controlled by
+  `Settings → Appearance`; the full labelled selector remains in Settings.
 - **User chip** — current user name, role, and session controls.
 
 ### Agent-offline banner

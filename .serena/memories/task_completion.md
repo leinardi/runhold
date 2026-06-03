@@ -1,5 +1,7 @@
 # driftlock — Task Completion
 
+After each change, include a one-line commit message describing what was done in the final response.
+
 After any code change:
 
 ```bash
