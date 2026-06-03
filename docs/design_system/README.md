@@ -115,7 +115,7 @@ None. The system uses no emoji. Status is carried by typography, color, and icon
 
 ---
 
-## VISUAL FOUNDATIONS — overview
+## VISUAL FOUNDATIONS
 
 The aesthetic is **"control room"**: dark-first, cool, instrument-grade. Calm surfaces, hairline
 structure, monospace for anything machine-truthful, and color used almost exclusively to carry

@@ -114,7 +114,20 @@ function ForensicsPanel({ f }) {
   );
 }
 
-function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpenLogs, onOpenTerminal, onMore, onForceRefresh, onStop, onCopy }) {
+function WorkloadDetail({
+                          workload: w,
+                          data,
+                          onBack,
+                          onRefresh,
+                          onRestart,
+                          onOpenLogs,
+                          onOpenTerminal,
+                          onInspect,
+                          onMore,
+                          onForceRefresh,
+                          onStop,
+                          onCopy
+                        }) {
   const [tab, setTab] = _useStateDet(w.forensics ? "forensics" : "instances");
   const blocked = !!w.stale;
   const tasks = data.tasks[w.id] || Array.from({ length: w.replicas[1] }, (_, i) => ({
@@ -176,7 +189,7 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
             <Act icon="terminal-square" label="Terminal" on={onOpenTerminal} reason="Agent offline — terminal unavailable" />
             <Act icon="rotate-cw" label="Restart" on={onRestart} reason="Agent offline — runtime actions disabled" />
             <Act icon="refresh-cw" label="Refresh digest" on={onRefresh} primary disabled={w.update !== "available"} reason={refreshTip} />
-            <button className="btn secondary"><Icon name="file-json" size={15} />Inspect</button>
+            <button className="btn secondary" onClick={() => onInspect(w)}><Icon name="file-json" size={15} />Inspect</button>
             <OverflowMenu label={"More actions for " + w.id} btnClass="btn secondary icon" items={[
               { icon: "copy", label: "Copy workload ID", onClick: () => onCopy && onCopy(w.id, "workload ID") },
               (w.update !== "available" && w.update !== "current") && {

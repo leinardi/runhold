@@ -33,7 +33,7 @@ const { useState: _useStateWl } = React;
    (Inspect, Terminal, destructive) fold into the ⋯ overflow. Disabled with a
    reason when the workload's node agent is offline. Touch-friendly (≥44px) on
    the card footer. */
-function CardActions({ w, onOpen, onLogs, onTerminal, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
+function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const blocked = !!w.stale;
   const Btn = ({ icon, label, on }) => (
       blocked
@@ -50,7 +50,7 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onRestart, onRefresh, onMo
           <Btn icon="scroll-text" label="Logs" on={() => onLogs(w)} />
           <Btn icon="rotate-cw" label="Restart" on={() => onRestart(w)} />
           <OverflowMenu label={"More actions for " + w.id} btnClass="cardact" size={16} items={[
-            { icon: "file-json", label: "Inspect", onClick: () => onOpen(w.id) },
+            { icon: "file-json", label: "Inspect", onClick: () => onInspect(w) },
             {
               icon: "terminal-square",
               label: "Terminal",
@@ -119,7 +119,7 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
 
         <div className="wcard-status">
           <StatusBadge status={w.status} pulse />
-          {w.stale && <Stale since={w.lastSeen} />}
+          {w.stale && !(w.flags || []).includes("agent-offline") && <DriftBadge kind="agent-offline" />}
           {(w.flags || []).map((b) => <DriftBadge key={b} kind={b} />)}
         </div>
 
@@ -137,7 +137,7 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
   );
 }
 
-function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
+function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const [filter, setFilter] = _useStateWl("all");
   const [q, setQ] = _useStateWl("");
   const counts = {
@@ -184,7 +184,7 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onRestart, onRefr
             <div className="cardgrid" role="list" aria-label="Workloads">
               {shown.map((w) => (
                   <WorkloadCard key={w.id} w={w} onOpenWorkload={onOpenWorkload}
-                                onLogs={onLogs} onTerminal={onTerminal} onRestart={onRestart} onRefresh={onRefresh}
+                                onLogs={onLogs} onTerminal={onTerminal} onInspect={onInspect} onRestart={onRestart} onRefresh={onRefresh}
                                 onMore={onMore} onForceRefresh={onForceRefresh} onStop={onStop} onCopy={onCopy} />
               ))}
             </div>

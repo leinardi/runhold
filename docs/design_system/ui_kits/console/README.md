@@ -3,8 +3,7 @@
 High-fidelity, interactive recreation of the **DriftLock runtime console**. This is a cosmetic
 prototype (mock data, no real Docker connection) that demonstrates the product's screens, components,
 and signature safe-action flows so they can be translated into the production Vue 3 + Vite stack using
-shadcn-vue components on Reka UI primitives. This does **not** imply a full Nuxt app, Nuxt routing, SSR,
-or any frontend-server behavior.
+shadcn-vue components on Reka UI primitives.
 
 ## Run it
 
