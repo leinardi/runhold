@@ -1,9 +1,30 @@
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import type { WarningHandlerWithDefault } from 'rollup'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
+
+const ignoredRollupWarnings = [
+  {
+    code: 'INVALID_ANNOTATION',
+    idIncludes: 'node_modules/@vueuse/core/',
+    messageIncludes: 'contains an annotation that Rollup cannot interpret',
+  },
+]
+
+const onRollupWarning: WarningHandlerWithDefault = (warning, defaultHandler) => {
+  const warningId = warning.id ?? ''
+  const shouldIgnore = ignoredRollupWarnings.some(
+    ({ code, idIncludes, messageIncludes }) =>
+      warning.code === code && warningId.includes(idIncludes) && warning.message.includes(messageIncludes),
+  )
+
+  if (shouldIgnore) return
+
+  defaultHandler(warning)
+}
 
 // Provides `virtual:demo-data` — raw content of data.js in demo builds,
 // empty string otherwise.  Avoids path-resolution issues with ?raw outside root.
@@ -35,5 +56,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    rollupOptions: {
+      onwarn: onRollupWarning,
+    },
   },
 })
