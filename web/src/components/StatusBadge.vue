@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckCircle, AlertCircle, Clock, Pause, XCircle } from '@lucide/vue'
+import { AlertCircle, CheckCircle, Loader, Pause, RotateCw, XCircle } from '@lucide/vue'
 
 type Status = 'running' | 'restarting' | 'pending' | 'paused' | 'failed' | 'complete' | 'shutdown' | 'starting'
 
@@ -11,20 +11,23 @@ const props = defineProps<{
 const config = computed(() => {
   switch (props.status) {
     case 'running':
+      return { icon: CheckCircle, cls: 'status--ok', label: 'Running', pulse: true }
     case 'complete':
-      return { icon: CheckCircle, cls: 'status--ok', label: props.status }
+      return { icon: CheckCircle, cls: 'status--ok', label: 'Complete', pulse: false }
     case 'restarting':
+      return { icon: RotateCw, cls: 'status--warn', label: 'Restarting', pulse: false }
     case 'starting':
-      return { icon: Clock, cls: 'status--warn', label: props.status }
+      return { icon: RotateCw, cls: 'status--warn', label: 'Starting', pulse: false }
     case 'pending':
-      return { icon: Clock, cls: 'status--info', label: props.status }
+      return { icon: Loader, cls: 'status--info', label: 'Pending', pulse: false }
     case 'paused':
-      return { icon: Pause, cls: 'status--muted', label: props.status }
+      return { icon: Pause, cls: 'status--muted', label: 'Paused', pulse: false }
     case 'failed':
+      return { icon: XCircle, cls: 'status--danger', label: 'Failed', pulse: false }
     case 'shutdown':
-      return { icon: XCircle, cls: 'status--danger', label: props.status }
+      return { icon: XCircle, cls: 'status--danger', label: 'Shutdown', pulse: false }
     default:
-      return { icon: AlertCircle, cls: 'status--muted', label: props.status }
+      return { icon: AlertCircle, cls: 'status--muted', label: props.status, pulse: false }
   }
 })
 </script>
@@ -33,12 +36,14 @@ const config = computed(() => {
   <span
     class="status-badge"
     :class="config.cls"
+    role="status"
   >
     <component
       :is="config.icon"
       :size="13"
-      :stroke-width="2"
+      :stroke-width="1.75"
       class="status-badge__icon"
+      :class="{ 'status-badge__icon--pulse': config.pulse }"
       aria-hidden="true"
     />
     <span class="status-badge__label">{{ config.label }}</span>
@@ -49,15 +54,13 @@ const config = computed(() => {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   height: 22px;
-  padding: 0 9px 0 7px;
+  padding: 0 var(--space-2-5) 0 var(--space-2);
   border-radius: var(--radius-full);
-  font-family: var(--font-cond);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -94,5 +97,20 @@ const config = computed(() => {
 
 .status-badge__icon {
   flex-shrink: 0;
+}
+
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.status-badge__icon--pulse {
+  animation: status-pulse var(--dur-slow) var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-badge__icon--pulse {
+    animation: none;
+  }
 }
 </style>

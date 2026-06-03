@@ -11,6 +11,7 @@ import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
+import StaleMarker from './StaleMarker.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import InspectDrawer from './InspectDrawer.vue'
 import LogsDrawer from './LogsDrawer.vue'
@@ -157,10 +158,11 @@ const terminalTooltip = 'Available in v0.3'
       <!-- Status row: StatusBadge + stale chip + node chip -->
       <div class="ccard-status">
         <StatusBadge :status="containerStatus" />
-        <span
+        <StaleMarker
           v-if="stale"
-          class="stale-chip"
-        >stale</span>
+          stale
+          :last-seen-at="undefined"
+        />
         <span
           v-if="container.nodeId"
           class="nodechip"
@@ -295,11 +297,11 @@ const terminalTooltip = 'Available in v0.3'
 .ccard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 14px 15px 12px;
+  padding: var(--space-3-5) var(--space-4) var(--space-3);
   cursor: pointer;
   text-align: left;
   transition:
@@ -321,12 +323,12 @@ const terminalTooltip = 'Available in v0.3'
 .ccard-id {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .nm {
-  font-weight: 600;
-  font-size: 12.5px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-caption);
   overflow-wrap: anywhere;
   line-height: 1.35;
   color: var(--fg);
@@ -337,11 +339,11 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .sub {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-subtle);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
 }
 
@@ -349,54 +351,37 @@ const terminalTooltip = 'Available in v0.3'
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-}
-
-.stale-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: var(--radius-full);
-  font-family: var(--font-cond, var(--font-sans));
-  font-weight: 600;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  color: var(--warn-fg);
+  gap: var(--space-2);
 }
 
 .nodechip {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: var(--fg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 1px 6px;
+  padding: 1px var(--space-1-5);
 }
 
 .wcard-fields {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 3px 10px;
+  gap: var(--space-0-5) var(--space-2-5);
   align-items: baseline;
 }
 
 .fk {
   font-family: var(--font-cond, var(--font-sans));
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
   color: var(--fg-faint);
   white-space: nowrap;
 }
 
 .fv {
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -411,14 +396,14 @@ const terminalTooltip = 'Available in v0.3'
   display: flex;
   align-items: center;
   margin-top: auto;
-  padding-top: 11px;
+  padding-top: var(--space-2-5);
   border-top: 1px solid var(--border-subtle);
 }
 
 .qa {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .cardact {

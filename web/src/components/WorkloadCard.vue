@@ -140,6 +140,7 @@ const terminalTooltip = 'Available in v0.3'
         <StatusBadge :status="serviceStatus" />
         <StaleMarker
           v-if="stale"
+          stale
           :last-seen-at="undefined"
         />
       </div>
@@ -239,7 +240,7 @@ const terminalTooltip = 'Available in v0.3'
                 aria-label="More actions"
                 @click.stop
               >
-                <span style="font-size:18px;line-height:1;letter-spacing:2px">···</span>
+                <span class="more-glyph">···</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent @click.stop>
@@ -280,12 +281,12 @@ const terminalTooltip = 'Available in v0.3'
 .wcard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: left;
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 14px 15px 12px;
+  padding: var(--space-3-5) var(--space-4) var(--space-3);
   min-width: 0;
   cursor: pointer;
   transition:
@@ -297,7 +298,7 @@ const terminalTooltip = 'Available in v0.3'
 .wcard:hover {
   border-color: var(--border-default);
   background: var(--surface-1);
-  box-shadow: var(--shadow-sm, 0 1px 4px oklch(0 0 0 / 0.08));
+  box-shadow: var(--shadow-sm);
 }
 
 .wcard:focus-visible {
@@ -308,7 +309,7 @@ const terminalTooltip = 'Available in v0.3'
 .wcard-h {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: var(--space-3);
 }
 
 .si {
@@ -329,8 +330,8 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .nm {
-  font-weight: 600;
-  font-size: 14.5px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-base);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -338,8 +339,8 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .sub {
-  font-size: 11.5px;
-  margin-top: 2px;
+  font-size: var(--text-caption);
+  margin-top: var(--space-0-5);
   color: var(--fg-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -358,26 +359,27 @@ const terminalTooltip = 'Available in v0.3'
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .wcard-fields {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-3-5);
   align-items: center;
 }
 
 .fk {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
 }
 
 .fv {
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   color: var(--fg);
   min-width: 0;
   overflow: hidden;
@@ -388,26 +390,26 @@ const terminalTooltip = 'Available in v0.3'
 .fv.mono {
   font-family: var(--font-mono);
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .img {
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 
 .wcard-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: auto;
-  padding-top: 11px;
+  padding-top: var(--space-2-5);
   border-top: 1px solid var(--border-subtle);
 }
 
 .qa {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   flex-wrap: wrap;
 }
 
@@ -439,5 +441,11 @@ const terminalTooltip = 'Available in v0.3'
 .item-danger:hover {
   color: var(--danger-fg);
   background: var(--danger-bg);
+}
+
+.more-glyph {
+  font-size: var(--text-xl);
+  line-height: 1;
+  letter-spacing: var(--space-0-5);
 }
 </style>

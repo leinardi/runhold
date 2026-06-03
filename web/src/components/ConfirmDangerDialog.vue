@@ -72,7 +72,7 @@ const isBlocked = computed(() => props.protected === true)
         v-else
         class="iac-note"
       >
-        DriftLock only modifies runtime state — your deployment definition remains unchanged.
+        DriftLock won't change your Compose files.
       </p>
 
       <AlertDialogFooter>
@@ -81,7 +81,7 @@ const isBlocked = computed(() => props.protected === true)
         </AlertDialogCancel>
         <AlertDialogAction
           :disabled="isBlocked"
-          class="bg-[var(--danger)] text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="bg-[var(--danger-solid)] text-[var(--fg-on-solid)] hover:bg-[var(--danger-solid-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
           @click="!isBlocked && emit('confirm')"
         >
           {{ confirmLabel ?? 'Confirm' }}
@@ -105,7 +105,7 @@ const isBlocked = computed(() => props.protected === true)
 }
 
 .iac-note {
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   margin: 0;
 }

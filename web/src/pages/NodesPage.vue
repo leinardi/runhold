@@ -155,16 +155,16 @@ function clearFilters() {
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
 }
 
@@ -181,7 +181,7 @@ function clearFilters() {
 }
 
 .fb-count {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   margin-left: auto;
 }
@@ -189,7 +189,7 @@ function clearFilters() {
 .cardgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: 14px;
+  gap: var(--space-3-5);
 }
 
 .nodes__error {

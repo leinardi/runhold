@@ -106,21 +106,21 @@ function clearFilters() {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   line-height: normal;
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
 }
 
@@ -131,12 +131,12 @@ function clearFilters() {
 .act-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   border: 1px solid var(--border-default);
 }
@@ -164,7 +164,7 @@ function clearFilters() {
 }
 
 .fb-count {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   margin-left: auto;
 }

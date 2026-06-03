@@ -30,30 +30,30 @@ const label = computed(() => {
 .agent-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: var(--text-xs);
-  font-weight: 500;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   border-radius: var(--radius-full);
-  padding: 2px 8px 2px 6px;
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1-5);
   border: 1px solid transparent;
 }
 
 .agent-pill--online {
-  background: var(--agent-online-bg, var(--ok-bg));
-  border-color: var(--agent-online-border, var(--ok-border));
-  color: var(--agent-online, var(--ok));
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--agent-online);
 }
 
 .agent-pill--degraded {
-  background: var(--agent-degraded-bg, var(--warn-bg));
-  border-color: var(--agent-degraded-border, var(--warn-border));
-  color: var(--agent-degraded, var(--warn));
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--agent-degraded);
 }
 
 .agent-pill--offline {
-  background: var(--agent-offline-bg, var(--surface-3));
-  border-color: var(--agent-offline-border, var(--border-default));
-  color: var(--agent-offline, var(--fg-muted));
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--agent-offline);
 }
 
 .agent-pill__dot {
@@ -64,15 +64,17 @@ const label = computed(() => {
 }
 
 .agent-pill--online .agent-pill__dot {
-  background: var(--agent-online, var(--ok));
+  background: var(--agent-online);
+  box-shadow: 0 0 0 3px var(--ok-bg);
 }
 
 .agent-pill--degraded .agent-pill__dot {
-  background: var(--agent-degraded, var(--warn));
+  background: var(--agent-degraded);
 }
 
 .agent-pill--offline .agent-pill__dot {
-  background: var(--agent-offline, var(--fg-muted));
+  background: transparent;
+  border: 1px solid var(--agent-offline);
 }
 
 @keyframes pulse {
@@ -82,5 +84,11 @@ const label = computed(() => {
 
 .agent-pill__dot--pulse {
   animation: pulse 2s var(--ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-pill__dot--pulse {
+    animation: none;
+  }
 }
 </style>

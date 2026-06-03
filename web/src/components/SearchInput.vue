@@ -52,9 +52,9 @@ const emit = defineEmits<{
 .search-input {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
   height: 28px;
-  padding: 0 9px;
+  padding: 0 var(--space-2-5);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--surface-2);
@@ -76,7 +76,7 @@ const emit = defineEmits<{
   outline: none;
   color: var(--fg);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   flex: 1;
   min-width: 0;
 }

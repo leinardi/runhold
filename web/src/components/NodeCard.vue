@@ -171,12 +171,12 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .ncard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: left;
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 14px 15px 12px;
+  padding: var(--space-3-5) var(--space-4) var(--space-3);
   min-width: 0;
   cursor: pointer;
   transition:
@@ -188,7 +188,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .ncard:hover {
   border-color: var(--border-default);
   background: var(--surface-1);
-  box-shadow: var(--shadow-sm, 0 1px 4px oklch(0 0 0 / 0.08));
+  box-shadow: var(--shadow-sm);
 }
 
 .ncard:focus-visible {
@@ -199,7 +199,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .ncard-h {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: var(--space-3);
 }
 
 .si {
@@ -220,17 +220,17 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 }
 
 .nm {
-  font-weight: 600;
-  font-size: 14.5px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-base);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--fg);
 }
 
 .sub {
-  font-size: 11.5px;
-  margin-top: 2px;
+  font-size: var(--text-caption);
+  margin-top: var(--space-0-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -246,15 +246,15 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 
 .leadtag {
   font-family: var(--font-cond);
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-subtle);
   background: var(--surface-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 1px 6px;
+  padding: 1px var(--space-1-5);
 }
 
 .ncard-disk {
@@ -264,13 +264,13 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .bar-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-1);
 }
 
 .lab {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-subtle);
 }
 
@@ -291,28 +291,28 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .ncard-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  font-size: 12.5px;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-caption);
   color: var(--fg-subtle);
 }
 
 .nstat {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .nstat b {
   color: var(--fg);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .ncard-foot {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   margin-top: auto;
-  padding-top: 11px;
+  padding-top: var(--space-2-5);
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -340,7 +340,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 .open-btn {
   margin-left: auto;
   height: 28px !important;
-  font-size: 12.5px !important;
+  font-size: var(--text-caption) !important;
   color: var(--fg-muted) !important;
 }
 </style>

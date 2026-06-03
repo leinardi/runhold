@@ -84,7 +84,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .overlay-backdrop {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.5);
+  background: var(--scrim);
   z-index: 85;
   display: flex;
   align-items: center;
@@ -98,7 +98,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   border-radius: var(--radius-xl);
   width: 100%;
   max-width: 480px;
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 
@@ -134,7 +134,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .overlay__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px;
+  gap: var(--space-0-5);
   padding: var(--space-4);
 }
 

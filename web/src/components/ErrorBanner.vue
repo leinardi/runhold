@@ -30,18 +30,18 @@ defineProps<{
 .error-banner {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2-5);
   background: var(--danger-bg);
   border-bottom: 1px solid var(--danger-border);
   color: var(--danger-fg);
-  padding: 7px 22px;
-  font-size: 12.5px;
+  padding: var(--space-2) var(--space-6);
+  font-size: var(--text-caption);
 }
 
 .error-banner__detail {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-muted);
 }
 </style>

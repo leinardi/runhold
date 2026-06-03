@@ -234,6 +234,19 @@
 }
 
 /* ============================================================================
+   2e. OVERLAY AND ON-SOLID UTILITY TOKENS
+   ============================================================================ */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+  --scrim: oklch(0 0 0 / 0.55);
+  --surface-glass: color-mix(in oklch, var(--bg-base) 80%, transparent);
+  --edge-shadow: linear-gradient(to right, transparent, oklch(0 0 0 / 0.18));
+  --fg-on-solid: oklch(1 0 0);
+  --danger-solid-hover: var(--red-5);
+}
+
+/* ============================================================================
    3. TYPOGRAPHY
    ============================================================================ */
 :root {
@@ -242,6 +255,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
     monospace;
 
+  --text-nano: 10px;
   --text-micro: 11px;
   --text-caption: 12px;
   --text-sm: 13px;
@@ -260,16 +274,27 @@
   --lh-normal: 1.5;
   --lh-relaxed: 1.65;
 
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
   --tracking-tight: -0.01em;
   --tracking-normal: 0;
   --tracking-wide: 0.02em;
+  --tracking-caps-tight: 0.05em;
   --tracking-caps: 0.08em;
 
   --space-0: 0;
+  --space-0-5: 2px;
   --space-1: 4px;
+  --space-1-5: 6px;
   --space-2: 8px;
+  --space-2-5: 10px;
   --space-3: 12px;
+  --space-3-5: 14px;
   --space-4: 16px;
+  --space-4-5: 18px;
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;

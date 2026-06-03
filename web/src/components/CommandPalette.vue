@@ -219,7 +219,7 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 .palette-backdrop {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.55);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
   z-index: 40;
   display: flex;
@@ -244,8 +244,8 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 .pal-input {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: var(--space-2-5);
+  padding: var(--space-3-5) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -256,7 +256,7 @@ function flatIndex(groupIndex: number, itemIndex: number) {
   outline: none;
   color: var(--fg);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 .pal-input input::placeholder {
@@ -266,51 +266,51 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 
 .pal-input .kbd {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-nano);
   color: var(--fg-faint);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 1px 6px;
+  padding: 1px var(--space-1-5);
 }
 
 .pal-list {
   max-height: 56vh;
   overflow: auto;
-  padding: 6px;
+  padding: var(--space-1-5);
 }
 
 .pal-group {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .pal-gh {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  padding: 8px 10px 4px;
+  padding: var(--space-2) var(--space-2-5) var(--space-1);
 }
 
 .pal-empty {
   padding: 22px;
   text-align: center;
   color: var(--fg-subtle);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .pal-item {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   border-radius: var(--radius-md);
   background: none;
   border: none;
   color: var(--fg);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: left;
 }
 
@@ -327,10 +327,10 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 .pal-foot {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 9px 14px;
+  gap: var(--space-4);
+  padding: var(--space-2-5) var(--space-3-5);
   border-top: 1px solid var(--border-subtle);
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-subtle);
 }
 
@@ -340,11 +340,11 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 
 .pal-foot kbd {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-nano);
   background: var(--surface-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   color: var(--fg-muted);
 }
 

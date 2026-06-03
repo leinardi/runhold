@@ -28,14 +28,14 @@ withDefaults(defineProps<{
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   height: 21px;
-  padding: 0 9px 0 7px;
+  padding: 0 var(--space-2-5) 0 var(--space-2);
   border-radius: var(--radius-full);
   font-family: var(--font-cond);
-  font-weight: 600;
-  font-size: 10.5px;
-  letter-spacing: 0.05em;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-nano);
+  letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
   border: 1px solid;
   white-space: nowrap;

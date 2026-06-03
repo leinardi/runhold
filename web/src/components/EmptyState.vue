@@ -52,17 +52,14 @@ const emit = defineEmits<{
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 24px 24px;
+  gap: var(--space-2-5);
+  padding: var(--space-6);
   text-align: center;
 }
 
 .empty-state__tile {
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-lg);
-  background: var(--surface-3);
-  border: 1px solid var(--border-subtle);
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -70,15 +67,15 @@ const emit = defineEmits<{
 }
 
 .empty-state__heading {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   color: var(--fg);
   margin: 0;
 }
 
 .empty-state__body {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
   max-width: 420px;
   line-height: 1.55;
@@ -86,17 +83,26 @@ const emit = defineEmits<{
 
 .empty-state__cta {
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   color: var(--primary);
   text-decoration: none;
-  border: 1px solid var(--primary-border);
+  background: transparent;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  padding: 6px 14px;
+  padding: var(--space-1-5) var(--space-3-5);
   margin-top: var(--space-2);
-  transition: background var(--dur-fast) var(--ease-out);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
 .empty-state__cta:hover {
   background: var(--primary-bg);
+  border-color: var(--primary-border);
+}
+
+.empty-state__cta:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 </style>

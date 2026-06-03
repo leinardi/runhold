@@ -77,9 +77,9 @@ defineProps<{
 .inv-strip {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 12px 16px;
-  margin-bottom: 22px;
+  gap: var(--space-4-5);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-6);
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -89,7 +89,7 @@ defineProps<{
 .inv-item {
   display: inline-flex;
   align-items: baseline;
-  gap: 7px;
+  gap: var(--space-2);
   white-space: nowrap;
 }
 
@@ -101,14 +101,14 @@ defineProps<{
 .inv-item__value {
   font-family: var(--font-mono);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--fg);
 }
 
 .inv-item__label {
-  font-size: 12.5px;
-  color: var(--fg-subtle);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .inv-sep {

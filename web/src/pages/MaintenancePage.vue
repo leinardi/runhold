@@ -299,14 +299,13 @@ function outcomeCls(result: string): string {
             >
               <td
                 data-label="When"
-                class="mono subtle"
-                style="font-size: 12px"
+                class="mono subtle table-date"
               >
                 {{ fmtDate(event.startedAt) }}
               </td>
               <td
                 data-label="Job"
-                style="font-weight: 600"
+                class="table-strong"
               >
                 {{ event.action }}
               </td>
@@ -361,28 +360,28 @@ function outcomeCls(result: string): string {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
   line-height: normal;
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
 }
 
 .actions {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .card {
@@ -394,14 +393,14 @@ function outcomeCls(result: string): string {
 .card-h {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 15px;
+  gap: var(--space-2-5);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .card-h .t {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .card-h .ico {
@@ -411,8 +410,8 @@ function outcomeCls(result: string): string {
 .maint-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 15px;
+  gap: var(--space-3-5);
+  padding: var(--space-3-5) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -438,26 +437,26 @@ function outcomeCls(result: string): string {
 }
 
 .nm {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
 }
 
 .sc {
-  font-size: 12px;
-  color: var(--fg-subtle);
-  margin-top: 2px;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin-top: var(--space-0-5);
 }
 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   height: 22px;
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   border-radius: var(--radius-full);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   flex: none;
 }
@@ -475,16 +474,16 @@ function outcomeCls(result: string): string {
 }
 
 .res {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
 .run-outcome {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 500;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
 }
 
 .outcome-ok { color: var(--ok-fg); }
@@ -492,7 +491,7 @@ function outcomeCls(result: string): string {
 .outcome-warn { color: var(--warn-fg); }
 
 .next {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-muted);
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -505,19 +504,19 @@ function outcomeCls(result: string): string {
 .qa {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   flex: none;
 }
 
 .act-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   height: 28px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   border: 1px solid var(--border-default);
   white-space: nowrap;
@@ -550,8 +549,8 @@ function outcomeCls(result: string): string {
 
 .act-btn.sm {
   height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--space-2-5);
+  font-size: var(--text-caption);
 }
 
 .iconact {
@@ -585,23 +584,23 @@ function outcomeCls(result: string): string {
 .tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .tbl th,
 .tbl td {
-  padding: 10px 15px;
+  padding: var(--density-cell-padding-y) var(--space-4);
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .tbl th {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .tbl tbody tr:last-child td {
@@ -614,6 +613,14 @@ function outcomeCls(result: string): string {
 
 .tbl .num {
   text-align: right;
+}
+
+.table-date {
+  font-size: var(--text-caption);
+}
+
+.table-strong {
+  font-weight: var(--weight-semibold);
 }
 
 .mono {
