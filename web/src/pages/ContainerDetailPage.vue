@@ -13,7 +13,6 @@ import {
   Activity,
   Box,
 } from '@lucide/vue'
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { getContainer } from '@/api/containers'
@@ -128,251 +127,245 @@ function openRuntime(tab: RuntimeTab) {
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <div class="detail">
-      <button
-        class="back-btn"
-        @click="router.push('/containers')"
-      >
-        <ChevronLeft
-          :size="15"
-          :stroke-width="1.75"
-        />
-        Containers
-      </button>
+  <div class="detail">
+    <button
+      class="back-btn"
+      @click="router.push('/containers')"
+    >
+      <ChevronLeft
+        :size="15"
+        :stroke-width="1.75"
+      />
+      Containers
+    </button>
 
-      <template v-if="isPending">
-        <div class="title-skel" />
-      </template>
-      <template v-else-if="container">
-        <!-- page-head -->
-        <div class="page-head">
-          <div>
-            <h1 class="detail-title">
-              <Box
-                :size="20"
-                :stroke-width="1.75"
-                style="color: var(--fg-subtle)"
-              />
-              {{ container.name }}
-            </h1>
-            <div class="substatus">
-              <StatusBadge :status="toStatus(container.status)" />
-              <span class="faint">·</span>
-              <span class="mono img-ref">{{ container.imageRef }}</span>
-              <NodeChip
-                v-if="container.nodeId"
-                :node-id="container.nodeId"
-              />
-            </div>
-          </div>
-
-          <!-- Action bar -->
-          <div
-            class="actions"
-            role="toolbar"
-            :aria-label="`Actions for ${container.name}`"
-          >
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  class="act-btn"
-                  aria-label="Logs"
-                  @click="openRuntime('logs')"
-                >
-                  <ScrollText :size="15" />Logs
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Better Logs arrive in v0.3</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  class="act-btn"
-                  aria-label="Terminal"
-                  @click="openRuntime('terminal')"
-                >
-                  <SquareTerminal :size="15" />Terminal
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Terminal arrives in v0.3</TooltipContent>
-            </Tooltip>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              class="act-btn"
-              :disabled="actionPending"
-              @click="handleRestart"
-            >
-              <RotateCcw :size="15" />Restart
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              class="act-btn"
-              :disabled="actionPending"
-              @click="showStopConfirm = true"
-            >
-              <Square :size="15" />Stop
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              class="act-btn"
-              @click="openRuntime('inspect')"
-            >
-              <FileJson :size="15" />Inspect
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              class="act-btn act-btn--danger"
-              :disabled="actionPending || isProtected"
-              @click="showRemoveConfirm = true"
-            >
-              <Trash2 :size="15" />Remove
-            </Button>
+    <template v-if="isPending">
+      <div class="title-skel" />
+    </template>
+    <template v-else-if="container">
+      <!-- page-head -->
+      <div class="page-head">
+        <div>
+          <h1 class="detail-title">
+            <Box
+              :size="20"
+              :stroke-width="1.75"
+              style="color: var(--fg-subtle)"
+            />
+            {{ container.name }}
+          </h1>
+          <div class="substatus">
+            <StatusBadge :status="toStatus(container.status)" />
+            <span class="faint">·</span>
+            <span class="mono img-ref">{{ container.imageRef }}</span>
+            <NodeChip
+              v-if="container.nodeId"
+              :node-id="container.nodeId"
+            />
           </div>
         </div>
 
-        <!-- detail-grid -->
-        <div class="detail-grid">
-          <!-- Left: timeline -->
+        <!-- Action bar -->
+        <div
+          class="actions"
+          role="toolbar"
+          :aria-label="`Actions for ${container.name}`"
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            aria-label="Logs"
+            title="Better Logs arrive in v0.3"
+            @click="openRuntime('logs')"
+          >
+            <ScrollText :size="15" />Logs
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            aria-label="Terminal"
+            title="Terminal arrives in v0.3"
+            @click="openRuntime('terminal')"
+          >
+            <SquareTerminal :size="15" />Terminal
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            :disabled="actionPending"
+            title="Restart"
+            @click="handleRestart"
+          >
+            <RotateCcw :size="15" />Restart
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            :disabled="actionPending"
+            title="Stop"
+            @click="showStopConfirm = true"
+          >
+            <Square :size="15" />Stop
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn"
+            title="Inspect"
+            @click="openRuntime('inspect')"
+          >
+            <FileJson :size="15" />Inspect
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            class="act-btn act-btn--danger"
+            :disabled="actionPending || isProtected"
+            title="Remove"
+            @click="showRemoveConfirm = true"
+          >
+            <Trash2 :size="15" />Remove
+          </Button>
+        </div>
+      </div>
+
+      <!-- detail-grid -->
+      <div class="detail-grid">
+        <!-- Left: timeline -->
+        <div class="card">
+          <div class="card-h">
+            <span class="ico">
+              <Activity
+                :size="16"
+                :stroke-width="1.75"
+              />
+            </span>
+            <span class="t">Recent activity</span>
+          </div>
+          <div
+            class="card-b"
+            style="padding-top: 6px; padding-bottom: 6px"
+          >
+            <div
+              v-if="auditEvents.length"
+              class="timeline"
+            >
+              <div
+                v-for="event in auditEvents"
+                :key="event.operationId"
+                class="tl-row"
+                :class="eventKind(event.result)"
+              >
+                <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
+                <span class="dot" />
+                <span class="tx">{{ event.action }}</span>
+              </div>
+            </div>
+            <ActivityRow
+              v-for="event in auditEvents"
+              v-else
+              :key="event.operationId"
+              :event="event"
+            />
+            <p
+              v-if="!auditEvents.length"
+              class="subtle card-note"
+            >
+              No activity recorded for this container.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right: details -->
+        <div class="right-col">
           <div class="card">
             <div class="card-h">
               <span class="ico">
-                <Activity
+                <Box
                   :size="16"
                   :stroke-width="1.75"
                 />
               </span>
-              <span class="t">Recent activity</span>
+              <span class="t">Container details</span>
             </div>
-            <div
-              class="card-b"
-              style="padding-top: 6px; padding-bottom: 6px"
-            >
-              <div
-                v-if="auditEvents.length"
-                class="timeline"
-              >
-                <div
-                  v-for="event in auditEvents"
-                  :key="event.operationId"
-                  class="tl-row"
-                  :class="eventKind(event.result)"
-                >
-                  <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
-                  <span class="dot" />
-                  <span class="tx">{{ event.action }}</span>
-                </div>
-              </div>
-              <ActivityRow
-                v-for="event in auditEvents"
-                v-else
-                :key="event.operationId"
-                :event="event"
-              />
-              <p
-                v-if="!auditEvents.length"
-                class="subtle card-note"
-              >
-                No activity recorded for this container.
-              </p>
-            </div>
-          </div>
-
-          <!-- Right: details -->
-          <div class="right-col">
-            <div class="card">
-              <div class="card-h">
-                <span class="ico">
-                  <Box
-                    :size="16"
-                    :stroke-width="1.75"
-                  />
+            <div class="card-b">
+              <div class="kv">
+                <span class="k">Status</span>
+                <span class="v">
+                  <StatusBadge :status="toStatus(container.status)" />
                 </span>
-                <span class="t">Container details</span>
-              </div>
-              <div class="card-b">
-                <div class="kv">
-                  <span class="k">Status</span>
-                  <span class="v">
-                    <StatusBadge :status="toStatus(container.status)" />
-                  </span>
-                  <span class="k">Image</span>
-                  <span class="v mono">{{ container.imageRef }}</span>
-                  <span class="k">Node</span>
-                  <span class="v">
-                    <NodeChip
-                      v-if="container.nodeId"
-                      :node-id="container.nodeId"
-                    />
-                    <span
-                      v-else
-                      class="faint"
-                    >—</span>
-                  </span>
-                  <span class="k">Restarts</span>
-                  <span class="v mono">{{ container.restartCount }}</span>
-                  <span class="k">Health</span>
-                  <span class="v">{{ container.healthStatus ?? '—' }}</span>
-                  <span class="k">Service</span>
-                  <span class="v mono">{{ container.serviceId?.slice(0, 12) ?? '—' }}</span>
-                  <span class="k">Stack</span>
-                  <span class="v mono">{{ container.composeProject ?? '—' }}</span>
-                  <span class="k">Created</span>
-                  <span class="v">{{ fmtDate(container.createdAt) }}</span>
-                  <span class="k">Started</span>
-                  <span class="v">{{ fmtDate(container.startedAt) }}</span>
-                </div>
+                <span class="k">Image</span>
+                <span class="v mono">{{ container.imageRef }}</span>
+                <span class="k">Node</span>
+                <span class="v">
+                  <NodeChip
+                    v-if="container.nodeId"
+                    :node-id="container.nodeId"
+                  />
+                  <span
+                    v-else
+                    class="faint"
+                  >—</span>
+                </span>
+                <span class="k">Restarts</span>
+                <span class="v mono">{{ container.restartCount }}</span>
+                <span class="k">Health</span>
+                <span class="v">{{ container.healthStatus ?? '—' }}</span>
+                <span class="k">Service</span>
+                <span class="v mono">{{ container.serviceId?.slice(0, 12) ?? '—' }}</span>
+                <span class="k">Stack</span>
+                <span class="v mono">{{ container.composeProject ?? '—' }}</span>
+                <span class="k">Created</span>
+                <span class="v">{{ fmtDate(container.createdAt) }}</span>
+                <span class="k">Started</span>
+                <span class="v">{{ fmtDate(container.startedAt) }}</span>
               </div>
             </div>
           </div>
         </div>
-      </template>
-    </div>
+      </div>
+    </template>
+  </div>
 
-    <ConfirmDangerDialog
-      :open="showStopConfirm"
-      title="Stop container"
-      :description="`Stop container ${container?.name}? The container will be stopped but not removed.`"
-      confirm-label="Stop"
-      :protected="false"
-      @confirm="handleStop"
-      @cancel="showStopConfirm = false"
-    />
+  <ConfirmDangerDialog
+    :open="showStopConfirm"
+    title="Stop container"
+    :description="`Stop container ${container?.name}? The container will be stopped but not removed.`"
+    confirm-label="Stop"
+    :protected="false"
+    @confirm="handleStop"
+    @cancel="showStopConfirm = false"
+  />
 
-    <ConfirmDangerDialog
-      :open="showRemoveConfirm"
-      title="Remove container"
-      :description="`Remove container ${container?.name}? This cannot be undone.`"
-      confirm-label="Remove"
-      :protected="isProtected"
-      @confirm="handleRemove"
-      @cancel="showRemoveConfirm = false"
-    />
+  <ConfirmDangerDialog
+    :open="showRemoveConfirm"
+    title="Remove container"
+    :description="`Remove container ${container?.name}? This cannot be undone.`"
+    confirm-label="Remove"
+    :protected="isProtected"
+    @confirm="handleRemove"
+    @cancel="showRemoveConfirm = false"
+  />
 
-    <RuntimeDrawer
-      v-if="container"
-      :open="showRuntime"
-      target-type="container"
-      :target-id="container.containerId"
-      :title="container.name"
-      :subtitle="container.imageRef"
-      :initial-tab="runtimeTab"
-      @close="showRuntime = false"
-    />
-  </TooltipProvider>
+  <RuntimeDrawer
+    v-if="container"
+    :open="showRuntime"
+    target-type="container"
+    :target-id="container.containerId"
+    :title="container.name"
+    :subtitle="container.imageRef"
+    :initial-tab="runtimeTab"
+    @close="showRuntime = false"
+  />
 </template>
 
 <style scoped>

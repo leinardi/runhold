@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import AgentPill from './AgentPill.vue'
@@ -36,135 +35,140 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <article
-      class="ncard"
-      role="button"
-      tabindex="0"
-      :aria-label="`Open node ${node.hostname}`"
-      @click="navigateToDetail"
-      @keydown="handleKeyDown"
-    >
-      <!-- Header -->
-      <div class="ncard-h">
-        <span class="si">
-          <Server
-            :size="17"
-            :stroke-width="1.75"
-          />
-        </span>
-        <div class="ncard-id">
-          <div class="nm">
-            {{ node.hostname }}
-            <span
-              v-if="isLeader"
-              class="leadtag"
-            >leader</span>
-          </div>
-          <div class="faint mono sub">
-            {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role }}
-          </div>
-        </div>
-        <AgentPill
-          :status="toAgentStatus(node.agentStatus)"
-          :pulse="node.agentStatus === 'online'"
+  <article
+    class="ncard"
+    role="button"
+    tabindex="0"
+    :aria-label="`Open node ${node.hostname}`"
+    @click="navigateToDetail"
+    @keydown="handleKeyDown"
+  >
+    <!-- Header -->
+    <div class="ncard-h">
+      <span class="si">
+        <Server
+          :size="17"
+          :stroke-width="1.75"
         />
-      </div>
-
-      <!-- Disk gauge (no disk data in API yet — show empty bar) -->
-      <div class="ncard-disk">
-        <div class="bar-row">
-          <div class="lab">
-            <span>Disk</span>
-            <span class="mono">{{ isOffline ? 'unknown' : '—' }}</span>
-          </div>
-          <div
-            class="gauge"
-            aria-hidden="true"
-          >
-            <i />
-          </div>
-          <div class="lab">
-            <span class="faint">{{ isOffline ? 'agent offline · stale' : 'reclaimable' }}</span>
-            <span
-              class="mono"
-              :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--fg)' }"
-            >—</span>
-          </div>
+      </span>
+      <div class="ncard-id">
+        <div class="nm">
+          {{ node.hostname }}
+          <span
+            v-if="isLeader"
+            class="leadtag"
+          >leader</span>
+        </div>
+        <div class="faint mono sub">
+          {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role }}
         </div>
       </div>
+      <AgentPill
+        :status="toAgentStatus(node.agentStatus)"
+        :pulse="node.agentStatus === 'online'"
+      />
+    </div>
 
-      <!-- Stats row -->
-      <div class="ncard-stats">
-        <span class="nstat">
-          <Boxes
-            :size="14"
-            class="faint"
-          />
-          <b class="mono">—</b> services
-        </span>
-        <span class="nstat">
-          <Box
-            :size="14"
-            class="faint"
-          />
-          <b class="mono">—</b> containers
-        </span>
-        <span class="nstat">
-          <span class="faint">CPU</span>
-          <b class="mono">{{ node.cpuCount ?? '—' }}</b>
-        </span>
+    <!-- Disk gauge (no disk data in API yet — show empty bar) -->
+    <div class="ncard-disk">
+      <div class="bar-row">
+        <div class="lab">
+          <span>Disk</span>
+          <span class="mono">{{ isOffline ? 'unknown' : '—' }}</span>
+        </div>
+        <div
+          class="gauge"
+          aria-hidden="true"
+        >
+          <i />
+        </div>
+        <div class="lab">
+          <span class="faint">{{ isOffline ? 'agent offline · stale' : 'reclaimable' }}</span>
+          <span
+            class="mono"
+            :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--fg)' }"
+          >—</span>
+        </div>
       </div>
+    </div>
 
-      <!-- Footer -->
-      <div
-        class="ncard-foot"
-        @click.stop
+    <!-- Stats row -->
+    <div class="ncard-stats">
+      <span class="nstat">
+        <Boxes
+          :size="14"
+          class="faint"
+        />
+        <b class="mono">—</b> services
+      </span>
+      <span class="nstat">
+        <Box
+          :size="14"
+          class="faint"
+        />
+        <b class="mono">—</b> containers
+      </span>
+      <span class="nstat">
+        <span class="faint">CPU</span>
+        <b class="mono">{{ node.cpuCount ?? '—' }}</b>
+      </span>
+    </div>
+
+    <!-- Footer -->
+    <div
+      class="ncard-foot"
+      @click.stop
+    >
+      <!-- Inspect -->
+      <Button
+        variant="ghost"
+        size="icon"
+        class="cardact"
+        aria-label="Inspect"
+        title="Inspect"
+        @click="navigateToDetail"
       >
-        <!-- Inspect -->
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="cardact"
-              aria-label="Inspect"
-              @click="navigateToDetail"
-            >
-              <FileJson :size="16" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Inspect</TooltipContent>
-        </Tooltip>
+        <FileJson :size="16" />
+      </Button>
 
-        <!-- Prune -->
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="cardact"
-              :disabled="isOffline"
-              aria-label="Prune"
-              @click="navigateToDetail"
-            >
-              <Trash2 :size="16" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ isOffline ? 'Agent offline — prune disabled' : 'Prune' }}</TooltipContent>
-        </Tooltip>
-
+      <!-- Prune -->
+      <span
+        v-if="isOffline"
+        title="Agent offline — prune disabled"
+      >
         <Button
           variant="ghost"
-          size="sm"
-          class="open-btn"
-          @click="navigateToDetail"
+          size="icon"
+          class="cardact"
+          disabled
+          aria-label="Prune"
         >
-          Open
+          <Trash2 :size="16" />
         </Button>
-      </div>
-    </article>
-  </TooltipProvider>
+      </span>
+      <Button
+        v-else
+        variant="ghost"
+        size="icon"
+        class="cardact"
+        aria-label="Prune"
+        title="Prune"
+        @click="navigateToDetail"
+      >
+        <Trash2 :size="16" />
+      </Button>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        class="open-btn"
+        title="Open"
+        @click="navigateToDetail"
+      >
+        Open
+      </Button>
+    </div>
+  </article>
 </template>
 
 <style scoped>

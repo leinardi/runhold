@@ -2,7 +2,6 @@
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff } from '@lucide/vue'
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listNetworks } from '@/api/networks'
 import { listVolumes } from '@/api/volumes'
@@ -116,436 +115,406 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <div class="resources">
-      <div class="page-head">
-        <div>
-          <h1>Resources</h1>
-          <p class="sub">
-            Networks, volumes, configs, secrets, and images · observation and actions together
-          </p>
+  <div class="resources">
+    <div class="page-head">
+      <div>
+        <h1>Resources</h1>
+        <p class="sub">
+          Networks, volumes, configs, secrets, and images · observation and actions together
+        </p>
+      </div>
+    </div>
+
+    <!-- Tab bar -->
+    <div
+      class="tabs scroll-x"
+      style="margin-bottom: 14px"
+    >
+      <button
+        v-for="t in RES_TABS"
+        :key="t.id"
+        class="tab"
+        :class="{ active: activeTab === t.id }"
+        @click="changeTab(t.id)"
+      >
+        <component
+          :is="t.icon"
+          :size="15"
+          :stroke-width="1.75"
+        />
+        {{ t.label }}
+        <span
+          class="faint mono"
+          style="margin-left: 2px"
+        >{{ tabCounts[t.id] }}</span>
+      </button>
+    </div>
+
+    <!-- Filter bar -->
+    <div
+      class="filterbar"
+      role="group"
+      :aria-label="`Filter ${activeTab}`"
+    >
+      <SearchInput
+        v-model="searchQuery"
+        :placeholder="`Filter ${activeTab} by name…`"
+        variant="filter"
+        :max-width="240"
+      />
+      <span class="fb-count">{{ currentRows }} of {{ totalRows }}</span>
+    </div>
+
+    <!-- Networks -->
+    <template v-if="activeTab === 'networks'">
+      <EmptyState
+        v-if="!filteredNetworks.length"
+        heading="No networks match this filter."
+        cta-label="Clear filters"
+        @cta="clearFilters"
+      />
+      <div
+        v-else
+        class="card"
+        style="overflow: hidden"
+      >
+        <div class="tbl-wrap">
+          <table class="tbl flip">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Driver</th>
+                <th>Scope</th>
+                <th>Internal</th>
+                <th class="col-actions">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="n in filteredNetworks"
+                :key="n.networkId"
+              >
+                <th
+                  scope="row"
+                  data-label="Network"
+                  class="rowhead"
+                >
+                  {{ n.name }}
+                </th>
+                <td
+                  data-label="Driver"
+                  class="subtle"
+                >
+                  {{ n.driver }}
+                </td>
+                <td
+                  data-label="Scope"
+                  class="subtle"
+                >
+                  {{ n.scope }}
+                </td>
+                <td data-label="Internal">
+                  <span class="subtle">{{ n.internal ? 'Yes' : 'No' }}</span>
+                </td>
+                <td class="col-actions">
+                  <div
+                    class="qa"
+                    role="toolbar"
+                    aria-label="Resource actions"
+                  >
+                    <button
+                      class="iconact"
+                      aria-label="Inspect"
+                      title="Inspect"
+                    >
+                      <FileJson :size="15" />
+                    </button>
+                    <span title="In use — removal blocked">
+                      <button
+                        class="iconact"
+                        disabled
+                        aria-label="Remove"
+                      >
+                        <Trash2 :size="15" />
+                      </button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
+    </template>
 
-      <!-- Tab bar -->
+    <!-- Volumes -->
+    <template v-else-if="activeTab === 'volumes'">
+      <EmptyState
+        v-if="!filteredVolumes.length"
+        heading="No volumes match this filter."
+        cta-label="Clear filters"
+        @cta="clearFilters"
+      />
       <div
-        class="tabs scroll-x"
-        style="margin-bottom: 14px"
+        v-else
+        class="card"
+        style="overflow: hidden"
       >
-        <button
-          v-for="t in RES_TABS"
-          :key="t.id"
-          class="tab"
-          :class="{ active: activeTab === t.id }"
-          @click="changeTab(t.id)"
-        >
-          <component
-            :is="t.icon"
-            :size="15"
+        <div class="tbl-wrap">
+          <table class="tbl flip">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Driver</th>
+                <th>Scope</th>
+                <th>Mountpoint</th>
+                <th class="col-actions">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="v in filteredVolumes"
+                :key="v.volumeName"
+              >
+                <th
+                  scope="row"
+                  data-label="Volume"
+                  class="rowhead"
+                >
+                  {{ v.volumeName }}
+                </th>
+                <td
+                  data-label="Driver"
+                  class="subtle"
+                >
+                  {{ v.driver }}
+                </td>
+                <td
+                  data-label="Scope"
+                  class="subtle"
+                >
+                  {{ v.scope }}
+                </td>
+                <td
+                  data-label="Mountpoint"
+                  class="subtle mono res-path"
+                >
+                  {{ v.mountPoint ?? '—' }}
+                </td>
+                <td class="col-actions">
+                  <div
+                    class="qa"
+                    role="toolbar"
+                    aria-label="Resource actions"
+                  >
+                    <button
+                      class="iconact"
+                      aria-label="Inspect"
+                      title="Inspect"
+                    >
+                      <FileJson :size="15" />
+                    </button>
+                    <span title="In use — removal blocked">
+                      <button
+                        class="iconact"
+                        disabled
+                        aria-label="Remove"
+                      >
+                        <Trash2 :size="15" />
+                      </button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <!-- Configs -->
+    <template v-else-if="activeTab === 'configs'">
+      <EmptyState
+        v-if="!filteredConfigs.length"
+        heading="No configs match this filter."
+        cta-label="Clear filters"
+        @cta="clearFilters"
+      />
+      <div
+        v-else
+        class="card"
+        style="overflow: hidden"
+      >
+        <div class="tbl-wrap">
+          <table class="tbl flip">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Created</th>
+                <th>Labels</th>
+                <th class="col-actions">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="c in filteredConfigs"
+                :key="c.configId"
+              >
+                <th
+                  scope="row"
+                  data-label="Config"
+                  class="rowhead"
+                >
+                  {{ c.name }}
+                </th>
+                <td
+                  data-label="Created"
+                  class="subtle"
+                >
+                  {{ fmtDate(c.createdAt) }}
+                </td>
+                <td data-label="Labels">
+                  <template v-if="fmtLabels(c.labels).length">
+                    <span
+                      v-for="l in fmtLabels(c.labels)"
+                      :key="l"
+                      class="label-chip mono"
+                    >{{ l }}</span>
+                  </template>
+                  <span
+                    v-else
+                    class="subtle"
+                  >—</span>
+                </td>
+                <td class="col-actions">
+                  <div
+                    class="qa"
+                    role="toolbar"
+                    aria-label="Resource actions"
+                  >
+                    <button
+                      class="iconact"
+                      aria-label="Inspect"
+                      title="Inspect"
+                    >
+                      <FileJson :size="15" />
+                    </button>
+                    <span title="In use — removal blocked">
+                      <button
+                        class="iconact"
+                        disabled
+                        aria-label="Remove"
+                      >
+                        <Trash2 :size="15" />
+                      </button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <!-- Secrets -->
+    <template v-else-if="activeTab === 'secrets'">
+      <EmptyState
+        v-if="!filteredSecrets.length"
+        heading="No secrets match this filter."
+        cta-label="Clear filters"
+        @cta="clearFilters"
+      />
+      <div
+        v-else
+        class="card"
+        style="overflow: hidden"
+      >
+        <div class="res-note">
+          <EyeOff
+            :size="14"
             :stroke-width="1.75"
           />
-          {{ t.label }}
-          <span
-            class="faint mono"
-            style="margin-left: 2px"
-          >{{ tabCounts[t.id] }}</span>
-        </button>
+          Metadata only — secret values are never shown.
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl flip">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Created</th>
+                <th>Labels</th>
+                <th class="col-actions">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="s in filteredSecrets"
+                :key="s.secretId"
+              >
+                <th
+                  scope="row"
+                  data-label="Secret"
+                  class="rowhead"
+                >
+                  {{ s.name }}
+                </th>
+                <td
+                  data-label="Created"
+                  class="subtle"
+                >
+                  {{ fmtDate(s.createdAt) }}
+                </td>
+                <td data-label="Labels">
+                  <span class="subtle">—</span>
+                </td>
+                <td class="col-actions">
+                  <div
+                    class="qa"
+                    role="toolbar"
+                    aria-label="Resource actions"
+                  >
+                    <button
+                      class="iconact"
+                      aria-label="Inspect"
+                      title="Inspect"
+                    >
+                      <FileJson :size="15" />
+                    </button>
+                    <span title="In use — removal blocked">
+                      <button
+                        class="iconact"
+                        disabled
+                        aria-label="Remove"
+                      >
+                        <Trash2 :size="15" />
+                      </button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+    </template>
 
-      <!-- Filter bar -->
-      <div
-        class="filterbar"
-        role="group"
-        :aria-label="`Filter ${activeTab}`"
-      >
-        <SearchInput
-          v-model="searchQuery"
-          :placeholder="`Filter ${activeTab} by name…`"
-          variant="filter"
-          :max-width="240"
-        />
-        <span class="fb-count">{{ currentRows }} of {{ totalRows }}</span>
-      </div>
-
-      <!-- Networks -->
-      <template v-if="activeTab === 'networks'">
-        <EmptyState
-          v-if="!filteredNetworks.length"
-          heading="No networks match this filter."
-          cta-label="Clear filters"
-          @cta="clearFilters"
-        />
-        <div
-          v-else
-          class="card"
-          style="overflow: hidden"
-        >
-          <div class="tbl-wrap">
-            <table class="tbl flip">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Driver</th>
-                  <th>Scope</th>
-                  <th>Internal</th>
-                  <th class="col-actions">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="n in filteredNetworks"
-                  :key="n.networkId"
-                >
-                  <th
-                    scope="row"
-                    data-label="Network"
-                    class="rowhead"
-                  >
-                    {{ n.name }}
-                  </th>
-                  <td
-                    data-label="Driver"
-                    class="subtle"
-                  >
-                    {{ n.driver }}
-                  </td>
-                  <td
-                    data-label="Scope"
-                    class="subtle"
-                  >
-                    {{ n.scope }}
-                  </td>
-                  <td data-label="Internal">
-                    <span class="subtle">{{ n.internal ? 'Yes' : 'No' }}</span>
-                  </td>
-                  <td class="col-actions">
-                    <div
-                      class="qa"
-                      role="toolbar"
-                      aria-label="Resource actions"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            aria-label="Inspect"
-                          >
-                            <FileJson :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Inspect</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            disabled
-                            aria-label="Remove"
-                          >
-                            <Trash2 :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>In use — removal blocked</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
-
-      <!-- Volumes -->
-      <template v-else-if="activeTab === 'volumes'">
-        <EmptyState
-          v-if="!filteredVolumes.length"
-          heading="No volumes match this filter."
-          cta-label="Clear filters"
-          @cta="clearFilters"
-        />
-        <div
-          v-else
-          class="card"
-          style="overflow: hidden"
-        >
-          <div class="tbl-wrap">
-            <table class="tbl flip">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Driver</th>
-                  <th>Scope</th>
-                  <th>Mountpoint</th>
-                  <th class="col-actions">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="v in filteredVolumes"
-                  :key="v.volumeName"
-                >
-                  <th
-                    scope="row"
-                    data-label="Volume"
-                    class="rowhead"
-                  >
-                    {{ v.volumeName }}
-                  </th>
-                  <td
-                    data-label="Driver"
-                    class="subtle"
-                  >
-                    {{ v.driver }}
-                  </td>
-                  <td
-                    data-label="Scope"
-                    class="subtle"
-                  >
-                    {{ v.scope }}
-                  </td>
-                  <td
-                    data-label="Mountpoint"
-                    class="subtle mono res-path"
-                  >
-                    {{ v.mountPoint ?? '—' }}
-                  </td>
-                  <td class="col-actions">
-                    <div
-                      class="qa"
-                      role="toolbar"
-                      aria-label="Resource actions"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            aria-label="Inspect"
-                          >
-                            <FileJson :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Inspect</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            disabled
-                            aria-label="Remove"
-                          >
-                            <Trash2 :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>In use — removal blocked</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
-
-      <!-- Configs -->
-      <template v-else-if="activeTab === 'configs'">
-        <EmptyState
-          v-if="!filteredConfigs.length"
-          heading="No configs match this filter."
-          cta-label="Clear filters"
-          @cta="clearFilters"
-        />
-        <div
-          v-else
-          class="card"
-          style="overflow: hidden"
-        >
-          <div class="tbl-wrap">
-            <table class="tbl flip">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Created</th>
-                  <th>Labels</th>
-                  <th class="col-actions">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="c in filteredConfigs"
-                  :key="c.configId"
-                >
-                  <th
-                    scope="row"
-                    data-label="Config"
-                    class="rowhead"
-                  >
-                    {{ c.name }}
-                  </th>
-                  <td
-                    data-label="Created"
-                    class="subtle"
-                  >
-                    {{ fmtDate(c.createdAt) }}
-                  </td>
-                  <td data-label="Labels">
-                    <template v-if="fmtLabels(c.labels).length">
-                      <span
-                        v-for="l in fmtLabels(c.labels)"
-                        :key="l"
-                        class="label-chip mono"
-                      >{{ l }}</span>
-                    </template>
-                    <span
-                      v-else
-                      class="subtle"
-                    >—</span>
-                  </td>
-                  <td class="col-actions">
-                    <div
-                      class="qa"
-                      role="toolbar"
-                      aria-label="Resource actions"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            aria-label="Inspect"
-                          >
-                            <FileJson :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Inspect</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            disabled
-                            aria-label="Remove"
-                          >
-                            <Trash2 :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>In use — removal blocked</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
-
-      <!-- Secrets -->
-      <template v-else-if="activeTab === 'secrets'">
-        <EmptyState
-          v-if="!filteredSecrets.length"
-          heading="No secrets match this filter."
-          cta-label="Clear filters"
-          @cta="clearFilters"
-        />
-        <div
-          v-else
-          class="card"
-          style="overflow: hidden"
-        >
-          <div class="res-note">
-            <EyeOff
-              :size="14"
-              :stroke-width="1.75"
-            />
-            Metadata only — secret values are never shown.
-          </div>
-          <div class="tbl-wrap">
-            <table class="tbl flip">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Created</th>
-                  <th>Labels</th>
-                  <th class="col-actions">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="s in filteredSecrets"
-                  :key="s.secretId"
-                >
-                  <th
-                    scope="row"
-                    data-label="Secret"
-                    class="rowhead"
-                  >
-                    {{ s.name }}
-                  </th>
-                  <td
-                    data-label="Created"
-                    class="subtle"
-                  >
-                    {{ fmtDate(s.createdAt) }}
-                  </td>
-                  <td data-label="Labels">
-                    <span class="subtle">—</span>
-                  </td>
-                  <td class="col-actions">
-                    <div
-                      class="qa"
-                      role="toolbar"
-                      aria-label="Resource actions"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            aria-label="Inspect"
-                          >
-                            <FileJson :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>Inspect</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <button
-                            class="iconact"
-                            disabled
-                            aria-label="Remove"
-                          >
-                            <Trash2 :size="15" />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>In use — removal blocked</TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </template>
-
-      <!-- Images (placeholder) -->
-      <template v-else>
-        <EmptyState
-          heading="Image inventory coming in v0.3."
-          body="Image scanning, digest comparison, and policy badges will appear here."
-        />
-      </template>
-    </div>
-  </TooltipProvider>
+    <!-- Images (placeholder) -->
+    <template v-else>
+      <EmptyState
+        heading="Image inventory coming in v0.3."
+        body="Image scanning, digest comparison, and policy badges will appear here."
+      />
+    </template>
+  </div>
 </template>
 
 <style scoped>
