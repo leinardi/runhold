@@ -1,0 +1,215 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Colors" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      .grid {
+          display: grid;
+          grid-template-columns:repeat(4, 1fr);
+          gap: 12px;
+      }
+
+      .cell {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+      }
+
+      .demo {
+          height: 64px;
+          border-radius: var(--radius-md);
+          border: 1px solid var(--border-subtle);
+          position: relative;
+          overflow: hidden;
+      }
+
+      .nm {
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+          color: var(--fg-subtle);
+      }
+
+      .cap {
+          font-size: var(--text-caption);
+          color: var(--fg-faint);
+      }
+
+      /* scrim demo: tinted plate behind the scrim layer */
+      .plate {
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(45deg, var(--surface-3) 0 8px, var(--surface-2) 8px 16px);
+      }
+
+      .scrimlayer {
+          position: absolute;
+          inset: 0;
+          background: var(--scrim);
+      }
+
+      .glasslayer {
+          position: absolute;
+          inset: 0;
+          background: var(--surface-glass);
+          backdrop-filter: blur(3px);
+      }
+
+      .edgelayer {
+          position: absolute;
+          inset: 0;
+          background: var(--edge-shadow);
+      }
+
+      .center {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+      }
+
+      .ringbox {
+          height: 64px;
+          border-radius: var(--radius-md);
+          background: var(--surface-2);
+          outline: 2px solid var(--ring);
+          outline-offset: 2px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+          color: var(--fg-muted);
+      }
+
+      .termbox {
+          height: 64px;
+          border-radius: var(--radius-md);
+          background: var(--term-bg);
+          border: 1px solid var(--border-subtle);
+          padding: 9px 11px;
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          line-height: 1.5;
+          color: var(--term-fg);
+      }
+
+      .termbox .p {
+          color: var(--ok);
+      }
+
+      .staleboxes {
+          display: flex;
+          gap: 10px;
+      }
+
+      .solidchip {
+          height: 64px;
+          border-radius: var(--radius-md);
+          background: var(--danger-solid);
+          color: var(--fg-on-solid);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-sm);
+          border: none;
+      }
+
+      .stale-pill {
+          display: inline-flex;
+          align-items: center;
+          height: 20px;
+          padding: 0 9px;
+          border-radius: var(--radius-full);
+          background: var(--stale-bg);
+          border: 1px solid var(--stale-border);
+          color: var(--warn-fg);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-nano);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Overlays, glass &amp; utility surfaces · derived states, now tokenized</div>
+
+<div class="grid mt-3">
+  <div class="cell">
+    <div class="demo">
+      <div class="plate"></div>
+      <div class="scrimlayer"></div>
+      <div class="center" style="color:var(--fg)">scrim</div>
+    </div>
+    <span class="nm">--scrim</span><span class="cap">modal · drawer · nav backdrop</span>
+  </div>
+  <div class="cell">
+    <div class="demo">
+      <div class="plate"></div>
+      <div class="glasslayer"></div>
+      <div class="center" style="color:var(--fg)">glass</div>
+    </div>
+    <span class="nm">--surface-glass</span><span class="cap">sticky top bar · blurs content</span>
+  </div>
+  <div class="cell">
+    <div class="demo" style="background:var(--surface-2)">
+      <div class="edgelayer"></div>
+    </div>
+    <span class="nm">--edge-shadow</span><span class="cap">fade under pinned column</span>
+  </div>
+  <div class="cell">
+    <div class="ringbox">focus</div>
+    <span class="nm">--ring</span><span class="cap">2px focus-visible outline</span>
+  </div>
+</div>
+
+<div class="grid mt-4">
+  <div class="cell">
+    <div class="solidchip">Remove</div>
+    <span class="nm">--fg-on-solid</span><span class="cap">white text on saturated solid</span>
+  </div>
+  <div class="cell" style="grid-column:span 2">
+    <div class="termbox"><span class="p">drift@node-04 ~ $</span> docker inspect web<br>level=info reconcile ok &middot; digest matched</div>
+    <span class="nm">--term-bg · --term-fg</span><span class="cap">log drawer &amp; terminal surface — darkest, theme-independent feel</span>
+  </div>
+  <div class="cell">
+    <div class="demo" style="border:none;background:transparent;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="stale-pill">stale 4m</span>
+      <span class="stale-pill">offline</span>
+    </div>
+    <span class="nm">--stale · --stale-bg · --stale-border</span><span class="cap">alias warn — agent silent past window</span>
+  </div>
+</div>
+</body>
+</html>

@@ -100,6 +100,10 @@ function App() {
     if (!t.sticky) setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000);
   }, []);
 
+  // Quick theme cycle from the top bar: System → Light → Dark → System.
+  // Mirrors the explicit selector under Settings → Appearance (same state).
+  const cycleTheme = useCallback(() => setTheme((t) => t === "system" ? "light" : t === "light" ? "dark" : "system"), []);
+
   const nav = useCallback((v) => {
     setView(v);
     setSelectedId(null);
@@ -311,6 +315,14 @@ function App() {
     }
   });
 
+  // Informational “new release available” toast (release variant — never an
+  // action; adoption happens through IaC). Surfaced from the dashboard.
+  const doReleaseInfo = (w) => pushToast({
+    kind: "release", icon: "arrow-up-circle",
+    title: "New release available · informational",
+    msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. DriftLock won’t upgrade — update your IaC to adopt it.`
+  });
+
   // Action-failed demonstration handled via the offline-node toast on recheck (palette command).
   const doRecheck = () => {
     if (offlineNode) {
@@ -347,7 +359,7 @@ function App() {
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <Sidebar view={view} onNav={nav} problemCount={problemCount} navOpen={navOpen} onClose={() => setNavOpen(false)} />
         <div className="main">
-          <Topbar connLost={connLost} agentOffline={agentOffline}
+          <Topbar connLost={connLost} agentOffline={agentOffline} theme={theme} onCycleTheme={cycleTheme}
                   onToggleConn={() => setConnLost((v) => !v)} onOpenPalette={() => setPaletteOpen(true)} onNav={nav}
                   onOpenNav={() => setNavOpen(true)} />
 
@@ -356,7 +368,8 @@ function App() {
               <div className="conn-lost" role="alert">
                 <span className="x"><Icon name="cloud-off" size={15} /></span>
                 <span>Lost connection to the controller. Reconnecting…</span>
-                <span className="mono" style={{ marginLeft: "auto", fontSize: 11.5 }}>cached data shown · mutating actions disabled</span>
+                <span className="mono"
+                      style={{ marginLeft: "auto", fontSize: "var(--text-caption)" }}>cached data shown · mutating actions disabled</span>
               </div>
           )}
 
@@ -378,7 +391,8 @@ function App() {
             ) : (
                 <React.Fragment>
                   {view === "dashboard" &&
-                      <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav} />}
+                      <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav}
+                                 onReleaseInfo={doReleaseInfo} />}
                   {view === "workloads" &&
                       <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onRestart={doRestart}
                                  onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />}

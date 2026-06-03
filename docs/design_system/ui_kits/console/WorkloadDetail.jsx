@@ -55,14 +55,14 @@ function ImagePanel({ w, onRefresh, blocked }) {
             <div className="um">{U ? U.tip : ""}</div>
             {w.update === "pinned" && w.releases && (
                 <div className="rel-list">
-                  <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Newer releases visible:</div>
+                  <div className="faint" style={{ fontSize: "var(--text-micro)", marginBottom: "var(--space-1)" }}>Newer releases visible:</div>
                   {w.releases.map((r) => <span key={r} className="rel-chip">{r}</span>)}
                 </div>
             )}
           </div>
 
           {w.update === "available" && (
-              <button className="btn primary" style={{ marginTop: 14 }} disabled={blocked} onClick={() => onRefresh(w)}>
+              <button className="btn primary" style={{ marginTop: "var(--space-3-5)" }} disabled={blocked} onClick={() => onRefresh(w)}>
                 <Icon name="refresh-cw" size={15} />Refresh digest
               </button>
           )}
@@ -74,38 +74,38 @@ function ImagePanel({ w, onRefresh, blocked }) {
 function ForensicsPanel({ f }) {
   return (
       <div className="card-b">
-        {f.rollback && <div className="badge-row" style={{ marginBottom: 14 }}><DriftBadge kind="rollback-detected" /></div>}
+        {f.rollback && <div className="badge-row" style={{ marginBottom: "var(--space-3-5)" }}><DriftBadge kind="rollback-detected" /></div>}
         <div className="forensic">
           <span className="k">Requested ref</span><span className="v mono">{f.declaredRef}</span>
           <span className="k">Resolved digest</span><span className="v mono">{f.resolvedDigest}</span>
           <span className="k">Previous spec</span><span className="v mono muted">{f.previousImage}</span>
           <span className="k">Update state</span>
-          <span className="v" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="v" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
           <StatusBadge status={f.rollback ? "failed" : "running"} /><span>{f.updateState}</span>
         </span>
           <span className="k">Detail</span><span className="v muted">{f.updateMsg}</span>
           <span className="k">Window</span><span className="v mono muted">{f.lastStart} → {f.lastEnd}</span>
         </div>
         {f.failures && f.failures.length > 0 && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: "var(--space-4)" }}>
               <div className="section-title">Task failure timeline</div>
               {f.failures.map((x, i) => (
                   <div key={i} style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 9,
-                    padding: "8px 0",
+                    gap: "var(--space-2-5)",
+                    padding: "var(--space-2) 0",
                     borderTop: i ? "1px solid var(--border-subtle)" : "none"
                   }}>
                     <Icon name="circle-x" size={15} style={{ color: "var(--danger)" }} />
-                    <span className="mono" style={{ fontSize: 12.5 }}>{x.task}</span>
+                    <span className="mono" style={{ fontSize: "var(--text-sm)" }}>{x.task}</span>
                     <span className="nodechip">{x.node}</span>
-                    <span className="subtle" style={{ fontSize: 12.5 }}>{x.reason}</span>
+                    <span className="subtle" style={{ fontSize: "var(--text-sm)" }}>{x.reason}</span>
                   </div>
               ))}
             </div>
         )}
-        <div className="scope" style={{ marginTop: 16 }}>
+        <div className="scope" style={{ marginTop: "var(--space-4)" }}>
           <Icon name="shield-check" size={14} style={{ color: "var(--ok)", flex: "none", marginTop: 1 }} />
           Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it exposes no arbitrary service-update controls and
           does not change your IaC.
@@ -150,10 +150,10 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
       <div>
         <div className="page-head">
           <div>
-            <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: 8, paddingLeft: 6 }}>
+            <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: "var(--space-2)", paddingLeft: "var(--space-1-5)" }}>
               <Icon name="chevron-left" size={15} />Workloads
             </button>
-            <h1 style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <h1 style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
               {w.id}
               <span className="typechip lg">{typeLabel(w.type)}</span>
             </h1>
@@ -167,7 +167,7 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
               {w.stale && <Stale since={w.lastSeen} />}
             </div>
             {w.flags && w.flags.length > 0 && (
-                <div className="badge-row" style={{ marginTop: 10 }}>{w.flags.map((b) => <DriftBadge key={b} kind={b} />)}</div>
+                <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <DriftBadge key={b} kind={b} />)}</div>
             )}
           </div>
           {/* Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ */}
@@ -177,7 +177,7 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
             <Act icon="rotate-cw" label="Restart" on={onRestart} reason="Agent offline — runtime actions disabled" />
             <Act icon="refresh-cw" label="Refresh digest" on={onRefresh} primary disabled={w.update !== "available"} reason={refreshTip} />
             <button className="btn secondary"><Icon name="file-json" size={15} />Inspect</button>
-            <OverflowMenu label={"More actions for " + w.id} btnClass="btn secondary icononly" items={[
+            <OverflowMenu label={"More actions for " + w.id} btnClass="btn secondary icon" items={[
               { icon: "copy", label: "Copy workload ID", onClick: () => onCopy && onCopy(w.id, "workload ID") },
               (w.update !== "available" && w.update !== "current") && {
                 icon: "refresh-cw",
@@ -207,7 +207,7 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
         </div>
 
         {w.stale && (
-            <div className="banner warn" role="status" style={{ marginBottom: 18 }}>
+            <div className="banner warn" role="status" style={{ marginBottom: "var(--space-4-5)" }}>
               <span className="x"><Icon name="wifi-off" size={17} /></span>
               <div className="body">
                 <span className="mono">{w.id}</span> runs on a node whose agent is unreachable (last contact <b>{w.lastSeen}</b>).
@@ -218,7 +218,7 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
 
         <div className="detail-grid">
           <div className="card" style={{ overflow: "hidden" }}>
-            <div className="tabs" style={{ padding: "0 12px" }}>
+            <div className="tabs" style={{ padding: "0 var(--space-3)" }}>
               {w.forensics && (
                   <button className={"tab" + (tab === "forensics" ? " active" : "")} onClick={() => setTab("forensics")}>
                     <Icon name="undo-2" size={15} />Update &amp; rollback
@@ -248,14 +248,19 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
                   <tbody>
                   {tasks.map((t) => (
                       <tr key={t.slot} style={{ cursor: "default" }}>
-                        <th scope="row" className="rowhead mono" style={{ fontSize: 12.5 }}>{t.slot}</th>
+                        <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{t.slot}</th>
                         <td data-label="Node"><span className="nodechip">{t.node}</span></td>
                         <td data-label="State">
                           <StatusBadge status={t.state} />
-                          {t.err && <span className="danger mono" style={{ fontSize: 11, marginLeft: 8, color: "var(--danger-fg)" }}>{t.err}</span>}
+                          {t.err && <span className="danger mono" style={{
+                            fontSize: "var(--text-micro)",
+                            marginLeft: "var(--space-2)",
+                            color: "var(--danger-fg)"
+                          }}>{t.err}</span>}
                         </td>
                         <td data-label="Uptime" className="num">{t.since}</td>
-                        <td data-label="Digest" className="mono" style={{ fontSize: 12, color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
+                        <td data-label="Digest" className="mono"
+                            style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
                       </tr>
                   ))}
                   </tbody>
@@ -274,13 +279,14 @@ function WorkloadDetail({ workload: w, data, onBack, onRefresh, onRestart, onOpe
                         ))}
                       </div>
                   ) : (
-                      <div className="subtle" style={{ fontSize: 13, padding: "8px 0" }}>No changes recorded in this window.</div>
+                      <div className="subtle" style={{ fontSize: "var(--text-sm)", padding: "var(--space-2) 0" }}>No changes recorded in this
+                        window.</div>
                   )}
                 </div>
             )}
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
             <ImagePanel w={w} onRefresh={onRefresh} blocked={blocked} />
 
             <div className="card">

@@ -71,26 +71,23 @@ function InventoryStrip({ data }) {
     ["Nodes", data.nodes.length, "server"],
     ["Workloads", data.workloads.length, "boxes"],
     // Exception-first: surface healthy/total, not a bare running count (review 2.4).
-    ["Healthy containers", running + " / " + total, "container"],
-    ["Agents online", onlineAgents + " / " + data.nodes.length, "radio"]
+    ["Containers", running + " / " + total, "container"],
+    ["Agents", onlineAgents + " / " + data.nodes.length, "radio"]
   ];
   return (
       <div className="inv-strip" aria-label="Inventory">
-        {items.map(([k, v, ic], i) => (
-            <React.Fragment key={k}>
-              {i > 0 && <span className="inv-sep" aria-hidden="true" />}
-              <span className="inv-item">
-            <Icon name={ic} size={14} className="faint" />
-            <span className="iv">{v}</span>
-            <span className="ik">{k}</span>
-          </span>
-            </React.Fragment>
+        {items.map(([k, v, ic]) => (
+            <span className="inv-item" key={k}>
+          <Icon name={ic} size={14} className="faint" />
+          <span className="iv">{v}</span>
+          <span className="ik">{k}</span>
+        </span>
         ))}
       </div>
   );
 }
 
-function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav }) {
+function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onReleaseInfo }) {
   const problems = computeProblems(data);
   const digestRefreshes = data.workloads.filter((w) => w.update === "available");
   const majors = data.workloads.filter((w) => w.update === "major");
@@ -160,8 +157,8 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav }) {
                 <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
                 <span className="dt">Informational only: DriftLock will not upgrade. Update your IaC to adopt.</span>
               </span>
-                  <button className="btn ghost sm" onClick={() => onOpenWorkload(w.id)}>View image panel<Icon name="chevron-right" size={14} />
-                  </button>
+                  <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
+                      name="arrow-up-circle" size={14} /></button>
                 </div>
             ))}
             <div className="maint-opp">

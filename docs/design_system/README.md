@@ -13,9 +13,8 @@ DriftLock is **deliberately not a deployment platform**. It does not create serv
 files, manage stacks, or replace IaC workflows. **Infrastructure as Code stays the source of truth** —
 DriftLock observes and manages *runtime state*, it never authors deployments.
 
-This directory is the brand + product design system: foundations (color, type, spacing, motion),
-brand assets, component visual contracts, and high-fidelity UI-kit recreations of the product
-surfaces.
+This repository is the brand + product design system: foundations (color, type, spacing, motion),
+brand assets, and high-fidelity UI-kit recreations of the product surfaces.
 
 ---
 
@@ -124,9 +123,10 @@ operational *meaning*.
 
 ### Theme
 
-- **Dark is the primary theme.** A precise **light "paper" theme** is a first-class alternative for
-  dense tabular reading. Both are defined as semantic tokens in `colors_and_type.css`; switch with
-  `data-theme="light"` on the root.
+- **Dark is the primary theme** — terminals, log viewers, and long monitoring sessions feel native in
+  it, and it sets the calm, focused mood. A precise **light "paper" theme** is a first-class
+  alternative for dense tabular reading. Both are defined as semantic tokens in `colors_and_type.css`;
+  switch with `data-theme="light"` on the root.
 - Theme selector behavior and persistence: see [theming-and-i18n.md](../features/ui/theming-and-i18n.md).
 
 ### Color
@@ -142,54 +142,198 @@ operational *meaning*.
 
 ### Type
 
-- **IBM Plex Sans** for all UI text — engineered, neutral, trustworthy.
+- **IBM Plex Sans** for all UI text — engineered, neutral, trustworthy (deliberately *not* Inter/Roboto).
 - **IBM Plex Sans Condensed** for tracked uppercase eyebrows and dense column labels.
 - **IBM Plex Mono** for everything machine-truthful: digests, IDs, image refs, counts, metrics,
-  timestamps, terminals, logs.
-- Full type scale and tokens: [`tokens.md`](tokens.md#typography-tokens).
+  timestamps, terminals, logs. Mono is a core part of the brand texture, not just code.
+- Scale runs 11→48px; dense screens lean on 13–14px. Tabular numerals everywhere numbers align.
+- Headings are 600 weight with slightly negative tracking; body is 400; labels are 600 condensed.
+- **Fonts are loaded from Google Fonts** (see `colors_and_type.css` header). No licensed binaries were
+  bundled. *(See caveat at bottom.)*
 
-### Spacing, layout, and radii
+### Spacing & layout
 
-- **4px base grid.** Full spacing scale and layout grids: [`components/layout.md`](components/layout.md).
-- Corner radii: inputs/buttons `7px`, cards/panels `10px`, large containers `14px`, pills `full`.
+- **4px base grid.** Dense data UIs use 8/12/16; comfortable reading uses 16/24/32.
+- Layout is **structured and orthogonal** — app shell with a fixed left nav, a top context bar, and a
+  primary content column, often with a right-hand detail/side panel. Fixed chrome, scrolling content.
+- Tables are first-class for instance-scoped surfaces (containers, tasks, resources, activity):
+  hairline row separators, tabular-num columns, sticky headers, no zebra striping (calm),
+  right-aligned numeric columns, and runtime state shown via the icon+text status badge.
+- **Tables → Cards.** On narrow viewports table rows reflow into stacked cards. **Workloads** are the
+  exception — they carry too much per item (status + drift badges + image + update-policy outcome +
+  placement + a quick-action bar), so they are a **workload card** grid *everywhere*, not a row table.
 
-### Interaction states
+### Backgrounds
 
-- **Hover:** surfaces step up one level; ghost buttons gain a faint tinted background.
-- **Active / press:** step down in lightness — a tactile "depress", no scale-shrink.
-- **Focus:** 2px `--ring` (teal, ~55% alpha) offset outline on every interactive element — always
-  visible (operators use keyboards).
-- **Selected:** `--primary-bg` fill + `--primary` text/marker.
-- **Disabled:** reduced opacity (~0.45), no pointer.
-- **Destructive controls** use the `--danger` triad and require confirmation.
+- **No imagery, no gradients-as-decoration, no patterns** in the product UI. Backgrounds are flat
+  neutral surfaces. The only "texture" is the monospace data itself and hairline borders.
+- A single, very subtle radial wash is permitted on marketing/empty hero areas only (barely-there teal
+  at low alpha) — never behind dense data.
+
+### Borders, corners, cards
+
+- **Hairline borders** (`--border-subtle` / `--border-default`) do most structural work.
+- **Corner radii are moderate and precise:** inputs/buttons `7px`, cards/panels `10px`, large
+  containers `14px`, pills `full`. Nothing is heavily rounded or playful.
+- **Cards** = `--surface-2` + 1px `--border-subtle` + `--radius-lg`, with at most `--shadow-sm` in dark
+  mode (elevation is mostly lightness). No colored left-border-accent cards. No glow.
+
+### Shadows & elevation
+
+- Dark mode: shadows are subtle and cool; elevation reads through surface lightness steps
+  (`surface-1→4`). Popovers/menus/modals get `--shadow-lg`/`--shadow-pop` plus a border.
+- Light mode: soft, low-alpha cool shadows; borders stay present.
+
+### Transparency & blur
+
+- Used sparingly and purposefully: modal scrims (dark, ~55% black), a subtle backdrop-blur on the
+  sticky top bar and on the modal scrim, and low-alpha tints for status backgrounds. Never frosted
+  glass for decoration.
 
 ### Motion
 
-- Calm and quick. Durations 120–280ms with `--ease-out` / `--ease-standard`. No bounce, no spring.
-- Full motion tokens: [`tokens.md`](tokens.md#motion-tokens).
+- **Calm and quick. No bounce, no spring.** Durations 120–280ms with `--ease-out` / `--ease-standard`.
+- Fades and small (2–4px) translate/scale for menus, panels, toasts. Live data updates flash a brief,
+  soft highlight rather than sliding. Loading uses thin progress bars / subtle skeletons, not spinners
+  where avoidable.
 
-### No imagery or gradients in the product UI
+### Interaction states
 
-- Backgrounds are flat neutral surfaces. No imagery, no decoration gradients, no patterns.
-- A single subtle radial wash is permitted on marketing/empty hero areas only.
-
----
-
-## COMPONENT CONTRACTS
-
-Visual contracts are maintained in `components/`. Each file owns the visual specification for its
-topic and links back to `docs/features/ui/` for behavioral/IA rules.
-
-| File                                                     | What it specifies                                                                                  |
-|----------------------------------------------------------|----------------------------------------------------------------------------------------------------|
-| [`components/badges.md`](components/badges.md)           | Status badge, update badge, drift badges, type chip, agent pill, stale marker                      |
-| [`components/states.md`](components/states.md)           | Skeleton, empty, error families, action progress, toasts, banners                                  |
-| [`components/layout.md`](components/layout.md)           | App shell, named grids (`.detail-grid`, `.cardgrid`), breakpoints, reflow, card anatomy, preflight |
-| [`components/iconography.md`](components/iconography.md) | Lucide glyph set, status dots, logo/wordmark                                                       |
+- **Hover:** surfaces step up one level (`surface-2`→`surface-3`); ghost buttons gain a faint tinted
+  background; links/primary lighten slightly. Cursor + 1px border emphasis on rows.
+- **Active / press:** step *down* in lightness (`--surface-4`) — a tactile "depress", no scale-shrink.
+- **Focus:** a 2px `--ring` (teal, ~55% alpha) offset outline on every interactive element — focus is
+  always visible (operators use keyboards).
+- **Selected:** `--primary-bg` fill + `--primary` text/marker.
+- **Disabled:** reduced opacity (~0.45), no pointer.
+- **Destructive controls** use the `--danger` triad and require confirmation; they never trigger on a
+  single unconfirmed click.
 
 ---
 
-## INDEX — what's in this directory
+## OPERATIONAL VOCABULARY
+
+The product docs (`uploads/ui`, `uploads/observability`) define runtime concepts the foundations must
+carry consistently. These are the design rules for each.
+
+### Agent status (node connectivity)
+
+Every node surfaces one of three **agent** states, shown as a status pill in the node list, the node
+detail header, and a summary card. The agent is how the controller reaches a node's Docker engine, so
+its state gates what actions are possible.
+
+| State        | Color          | Dot             | Meaning                                    | Blocks                                                       |
+|--------------|----------------|-----------------|--------------------------------------------|--------------------------------------------------------------|
+| **Online**   | `--ok` green   | solid (pulsing) | Heartbeat within the expected window       | nothing                                                      |
+| **Degraded** | `--warn` amber | solid           | Heartbeat late / partial telemetry failing | live actions allowed; data may be stale                      |
+| **Offline**  | `--warn` amber | **hollow ring** | No heartbeat past the threshold            | logs, terminal, restart, prune, remove disabled on that node |
+
+**Offline is deliberately in the amber family, not red.** A lost heartbeat means *"attention · data may
+be stale"*, not that the workload failed — red is reserved for genuine failure/destruction. Offline is
+told apart from degraded by a **hollow status dot** and its label, never by hue alone. Tokens:
+`--agent-online` / `--agent-degraded` / `--agent-offline`.
+
+### Runtime drift badges
+
+A fixed vocabulary of operational tags that describe a current *condition* on a service, container, or
+node. They are **lower-key than a status pill** but share its family — a **rounded pill in condensed
+caps with an icon and a short readable label** (e.g. `Digest drift`, not the raw `image-digest-drift`
+key), never colour alone — so the headline status stays the headline. Each has one assigned hue
+(tokens `--badge-*`). The raw key is the stable identifier; the label is what operators read:
+
+| Key                          | Label              | Hue     | Meaning                                                       |
+|------------------------------|--------------------|---------|---------------------------------------------------------------|
+| `image-digest-drift`         | Digest drift       | warn    | The declared tag now resolves to a newer digest.              |
+| `rollback-detected`          | Rollback detected  | danger  | Swarm rolled back from a newer service spec.                  |
+| `unmanaged-resource`         | Unmanaged          | neutral | Resource exists without expected management labels.           |
+| `orphaned-compose-container` | Orphaned container | neutral | Compose metadata exists, but the project is no longer active. |
+| `agent-offline`              | Agent offline      | warn    | Node-local state may be stale — the agent is disconnected.    |
+
+> **Retired:** `manual-runtime-action`. A past operator action (restart / remove / refresh) is **not a
+> current runtime condition** — it is an entry in the Activity log, surfaced there with its actor,
+> target, and result. The `--badge-manual` token has been removed.
+
+### Status & update badges
+
+Two badge families carry workload state in tables and detail headers:
+
+- **Status badge** — the headline runtime state, **always icon + text, never colour alone**
+  (`Running` ● / `Restarting` ↻ / `Pending` … / `Paused` ⏸ / `Failed` ✕). The `Running` dot pulses
+  softly when live. The compact dot-and-label **status pill** remains for glanceable contexts.
+- **Update badge** — discloses the image/update **policy outcome**, never a bare "update available".
+  Each badge carries a tooltip stating exactly what DriftLock will (or won't) do: `Current`,
+  `Update available` (same reference, new digest — DriftLock can apply it), `Major available`
+  (informational; adopt via IaC), `Pinned`, `Monitor only`, `Registry auth failed`. Greyed when the
+  owning agent is offline (the signal is registry-derived and may be stale). Image updates are
+  **same-reference digest refreshes only** — never semantic upgrades.
+
+### Workload type chip
+
+Workloads carry **one canonical type label** — `Swarm` · `Compose` · `Standalone` — rendered as a
+neutral `typechip`, identical in the list, the detail header, and the Containers owner column.
+
+### Stale-data indicator
+
+When the controller hasn't heard from an agent within its heartbeat window, affected rows get a small
+amber **`stale`** marker with a tooltip naming the last-contact time. **Never silently hide stale rows
+— operators must know data is lagging.** Tokens `--stale` / `--stale-bg` / `--stale-border`.
+
+### Loading / empty / error states
+
+Every list and detail surface declares four states besides the happy path:
+
+- **Loading** — a skeleton that matches the final layout (same column widths), shown only on *initial*
+  load. Subsequent refreshes keep existing rows and show a slim non-blocking progress bar — never a
+  full-page spinner. Routine actions show inline progress (`Restart → Restarting… → Restarted ✓`), not a
+  modal.
+- **Empty** — reassuring and action-inviting, never blank. CTAs link to docs, filters, or runtime-only
+  actions, and **never imply DriftLock can author IaC** ("Nothing needs your attention.", "You're caught
+  up.").
+- **Error** — defined per family: a **connection-lost** top banner (cached data stays visible with stale
+  badges; mutating actions disable), an **agent-offline** detail block, an **action-failed** toast with
+  `Retry` / `Report`, **permission-denied** rendered inline at the action site (button visible but
+  disabled), and **blocked-by-preflight** rendered in the preflight body.
+- **Update / rollback forensics** — service detail turns Docker inspection data into an operator-readable
+  panel (requested ref, resolved digest, previous spec, update state, task-failure timeline, rollback
+  badge). It is *observability, not deployment authoring* — it exposes no arbitrary update controls.
+- **Event timeline** — merges Docker events, task state changes, DriftLock operations, notifications, and
+  audit entries into one lane-tagged stream that answers *what happened, when, where, and why*.
+
+### Token-naming convention
+
+The product frontend references tokens by the convention in `ui/theming-and-i18n.md`
+(`surface.*`, `text.*`, `status.*`, `action.*`, `border.*`, `focus.ring`). `colors_and_type.css` ships
+**hyphenated aliases** (`--surface-background`, `--text-primary`, `--status-success`, `--action-danger`,
+`--focus-ring`, …) so either scheme resolves to the same value. The full path→token map lives in section
+2d of `colors_and_type.css`. Frontend code must reference tokens only — never hard-coded hex.
+
+---
+
+## ICONOGRAPHY
+
+- **Icon system: [Lucide](https://lucide.dev).** Clean ~1.75px stroke, rounded joins, geometric — calm
+  and technical, a natural match for the control-room language. Loaded from CDN
+  (`https://unpkg.com/lucide@latest`); in the Vue stack use `lucide-vue-next`.
+- **Stroke, not fill.** Icons are outline glyphs at 16/18/20px, inheriting `currentColor`. Filled
+  shapes are reserved for tiny status dots and the logo keyhole.
+- **Common glyphs:** `server` / `boxes` (nodes & services), `box` (containers), `terminal-square`
+  (terminal), `scroll-text` / `logs` (logs), `git-compare` / `diff` (digest comparison & drift),
+  `refresh-cw` (image refresh), `shield-check` / `lock` (safe/locked state), `calendar-clock`
+  (maintenance), `history` (audit / update history), `trash-2` (prune/remove), `circle-dot` (live),
+  `triangle-alert` (drift/warn), `circle-check` (synced), `circle-x` (failed/unreachable),
+  `arrow-up-circle` (new release), `copy` (copy digest).
+- **Status dots:** small filled circles in the status colors, paired with a text pill — color is never
+  the *only* signal (a label always accompanies it) for accessibility.
+- **No emoji. No unicode pictographs as UI icons.** Occasional unicode is allowed only in monospace data
+  contexts (`→`, `·`, `…`) as typographic punctuation, not as iconography.
+- **Logo / brand mark:** original geometric mark in `assets/` — a dashed "drifted" node snapping into a
+  solid, locked declared node with a keyhole. Available as `logomark.svg` (color) and
+  `logomark-mono.svg` (currentColor); `favicon.svg` for tabs. The wordmark sets *Drift* in `--fg` and
+  *Lock* in `--primary`, IBM Plex Sans 600.
+
+---
+
+## INDEX — what's in this repo
 
 | Path                  | What it is                                                                                                                                                                                                                                                                                                                                                                                                                  |
 |-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -204,9 +348,8 @@ topic and links back to `docs/features/ui/` for behavioral/IA rules.
 | `ui_kits/web/`        | Open-source project / landing site UI kit.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `screenshots/`        | Committed PNGs of each console screen and preview card. Regenerate with `make docs-screenshots` after token, component, preview, UI-kit, or screenshot-affecting copy changes.                                                                                                                                                                                                                                              |
 
-**Start here:** read this README → consult `tokens.md` for token names →
-open `preview/` cards for component specs → open `ui_kits/console/index.html`
-for the product in motion.
+**Start here:** read this README → open `preview/` cards in the Design System tab → open
+`ui_kits/console/index.html` for the product in motion.
 
 ---
 

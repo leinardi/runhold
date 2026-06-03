@@ -20,9 +20,9 @@ targets only).
 - **Dashboard** is exception-first: a small inventory strip, then **Problems** (clickable rows that
   jump to the affected workload/node), **Available maintenance** (digest refreshes + new-major rows with
   policy framing), and a compact **Recent activity** stream. Shows a **loading skeleton** on first paint.
-- **Workloads** is the most-used screen — workload cards show Type (Swarm/Compose/Standalone),
-  icon-paired status badges, update policy outcome, node chips, and the canonical quick-action toolbar
-  (Logs / Restart / Refresh digest / ⋯).
+- **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status badges, an
+  **Update** column that always discloses the policy outcome, node chips, and the canonical quick-action
+  toolbar (Logs / Restart / Refresh digest / ⋯).
 - **Open a workload** → detail with the canonical action bar, an **Image & update** panel (declared /
   running / remote digest + framing), and **Update & rollback** forensics (open `traefik`).
 - **Refresh a digest** → a dangerous-action **preflight** names the new digest target and the rolling-
@@ -42,7 +42,7 @@ targets only).
   preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
   unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, kill session).
-- **Activity** — the audit/event log: local date/time, snake_case action types, actor, target, and a result
+- **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
   detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
 - **Settings → Appearance** owns the **theme** selector (**System / Light / Dark**) and reduce-motion —
   the theme toggle is intentionally NOT in the top bar.
@@ -57,7 +57,7 @@ targets only).
 | `common.jsx`         | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`.                                          |
 | `Shell.jsx`          | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · user).                                                             |
 | `Dashboard.jsx`      | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity.                                                                                                        |
-| `Workloads.jsx`      | Workload card grid with Type / status / update / flags / quick actions + filters + empty state.                                                                                                      |
+| `Workloads.jsx`      | Workload table with Type / status / update / flags / quick actions + filters + empty state.                                                                                                          |
 | `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline.                                                                                                  |
 | `NodeDetail.jsx`     | `<NodeDetail>` (agent status, summary cards, workloads, prune preview) and `<Containers>` (instance table).                                                                                          |
 | `Resources.jsx`      | Networks / Volumes / Configs / Secrets / Images, with removal preflight.                                                                                                                             |

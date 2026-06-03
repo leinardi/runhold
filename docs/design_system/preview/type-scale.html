@@ -47,37 +47,52 @@
 
       .scale .m {
           font-family: var(--font-mono);
-          font-size: 11px;
+          font-size: var(--text-micro);
           color: var(--fg-faint);
           text-align: right;
           white-space: nowrap;
       }
+
+      .scale .m .new {
+          color: var(--primary);
+      }
   </style>
 </head>
 <body>
-<div class="lbl">Type scale · 11 → 48px</div>
+<div class="lbl">Type scale · 10 → 48px · 13 steps</div>
 <div class="scale">
-  <div class="s" style="font-size:48px;font-weight:600;letter-spacing:-.02em">Aa control</div>
+  <div class="s" style="font-size: var(--text-6xl);font-weight: var(--weight-semibold);letter-spacing: var(--tracking-tight)">Aa control</div>
   <div class="m">6xl · 48</div>
-  <div class="s" style="font-size:30px;font-weight:600;letter-spacing:-.01em">Aa control room</div>
+  <div class="s" style="font-size: var(--text-5xl);font-weight: var(--weight-semibold);letter-spacing: var(--tracking-tight)">Aa control room</div>
+  <div class="m">5xl · 38</div>
+  <div class="s" style="font-size: var(--text-4xl);font-weight: var(--weight-semibold);letter-spacing: var(--tracking-tight)">Aa runtime drift</div>
   <div class="m">4xl · 30</div>
-  <div class="s" style="font-size:24px;font-weight:600">Aa runtime console</div>
+  <div class="s" style="font-size: var(--text-3xl);font-weight: var(--weight-semibold)">Aa runtime console</div>
   <div class="m">3xl · 24</div>
-  <div class="s" style="font-size:18px;font-weight:600">Aa service detail panel</div>
+  <div class="s" style="font-size: var(--text-2xl);font-weight: var(--weight-semibold)">Aa service detail panel</div>
+  <div class="m">2xl · 20</div>
+  <div class="s" style="font-size: var(--text-xl);font-weight: var(--weight-semibold)">Aa section title</div>
   <div class="m">xl · 18</div>
-  <div class="s" style="font-size:16px">Aa observe and act together</div>
+  <div class="s" style="font-size: var(--text-lg)">Aa observe and act together</div>
   <div class="m">lg · 16</div>
-  <div class="s" style="font-size:14px">Aa default body copy size</div>
+  <div class="s" style="font-size: var(--text-md)">Aa compact panel heading</div>
+  <div class="m">md · 15</div>
+  <div class="s" style="font-size: var(--text-base)">Aa default body copy size</div>
   <div class="m">base · 14</div>
-  <div class="s" style="font-size:13px;color:var(--fg-muted)">Aa dense table &amp; panel text</div>
+  <div class="s" style="font-size: var(--text-sm);color:var(--fg-muted)">Aa dense table &amp; panel text</div>
   <div class="m">sm · 13</div>
-  <div class="s" style="font-size:12px;color:var(--fg-subtle)">Aa caption &amp; helper text</div>
+  <div class="s" style="font-size: var(--text-caption);color:var(--fg-subtle)">Aa caption &amp; helper text</div>
   <div class="m">caption · 12</div>
   <div class="s"
-       style="font-size:11px;color:var(--fg-subtle);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font-cond);font-weight:600">Aa
-    eyebrow label
+       style="font-size: var(--text-micro);color:var(--fg-subtle);text-transform:uppercase;letter-spacing: var(--tracking-caps);font-family:var(--font-cond);font-weight: var(--weight-semibold)">
+    Aa eyebrow label
   </div>
   <div class="m">micro · 11</div>
+  <div class="s"
+       style="font-size: var(--text-nano);color:var(--fg-faint);text-transform:uppercase;letter-spacing: var(--tracking-caps-tight);font-family:var(--font-cond);font-weight: var(--weight-semibold)">
+    Aa kbd · level tag · dense caps
+  </div>
+  <div class="m"><span class="new">nano · 10</span></div>
 </div>
 </body>
 </html>
