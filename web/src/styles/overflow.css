@@ -1,0 +1,107 @@
+/* Overflow (⋯) menu — portaled by reka-ui, unreachable by scoped styles.
+   Visual contract mirrors console.css .ovf-menu / .ovf-item family. */
+
+@keyframes ovf-pop {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.ovf-menu {
+  min-width: 210px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  padding: var(--space-1-5);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  transform-origin: top right;
+  animation: ovf-pop var(--dur-fast) var(--ease-out);
+}
+
+.ovf-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  height: 32px;
+  padding: 0 var(--space-2-5);
+  width: 100%;
+  border: none;
+  background: none;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ovf-item:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.ovf-item.danger {
+  color: var(--danger-fg);
+}
+
+.ovf-item.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.ovf-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ovf-item .ovf-hint {
+  margin-left: auto;
+  font-size: var(--text-micro);
+  font-family: var(--font-cond);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+}
+
+.ovf-sep {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: var(--space-1) var(--space-1-5);
+}
+
+/* Disabled-action tooltip — CSS-only, works even when pointer-events are suppressed */
+.has-tip {
+  position: relative;
+}
+
+.has-tip .tip {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface-4, var(--surface-3));
+  color: var(--fg);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-1-5) var(--space-2-5);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast);
+  z-index: 30;
+}
+
+.has-tip:hover .tip {
+  opacity: 1;
+}

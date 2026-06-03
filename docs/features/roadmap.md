@@ -4,7 +4,7 @@
 
 ## 16. MVP Recommendation
 
-### 16.1 Version 0.1: Swarm-First Read/Action Core
+### 16.1 Version 0.1: Swarm-First Read/Action Core ✅ **Done**
 
 **Backend:**
 
@@ -40,7 +40,9 @@
 - Dashboard (exception-first: problems, available maintenance, recent activity). See
   [UI — Dashboard](ui/dashboard.md).
 - Workloads abstraction page (Swarm service + standalone container grouping; Compose grouping deferred
-  to v0.6). See [UI — Workloads](ui/workloads.md).
+  to v0.6). See [UI — Workloads](ui/workloads.md). The Workloads card renders prototype-faithful
+  placeholders for cpu, node chips (task-join), drift badges, and update-policy pills that become live in
+  later milestones. The "Updates available" filter chip is wired now and reports 0 until v0.2.
 - Containers page.
 - Nodes page.
 - Resources page: networks, volumes, configs, secrets, images. See [UI — Resources](ui/resources.md).
@@ -89,6 +91,9 @@ Features:
 - Update operation history.
 - Registry auth basics.
 - Dashboard surfacing of image-refresh failures and registry auth failures.
+- Workloads card update-policy pills (Current / Update available / Major / Pinned / Monitor / Registry
+  auth failed) become live; the "Force refresh against policy" overflow action becomes visible for Pinned,
+  Monitor, Major, and Auth-failed states.
 
 ### 16.3 Version 0.3: Terminal and Better Logs
 
@@ -161,6 +166,10 @@ Features:
 - Live Docker event stream (`/api/stream/events` WebSocket).
 - Prometheus metrics endpoint.
 - External audit sinks (Webhook, Syslog). See [Security](security.md).
+- Workloads card drift badges (image-digest-drift, rollback-detected, unmanaged-resource,
+  orphaned-compose-container, agent-offline) become live as the runtime drift signals arrive. The header
+  CPU figure (`r/d · X% cpu`) becomes live via the Prometheus metrics endpoint. The "Needs attention"
+  filter chip reaches its full definition (`status === 'failed' || rollback-detected`).
 
 Note: sections in `observability/services.md` covering rollback forensics, event timeline, and drift
 badges are v0.5 features — do not implement before this milestone.
@@ -179,7 +188,8 @@ Features:
 
 Note: v0.1 includes standalone containers and Swarm tasks. Compose project grouping and
 Compose-specific actions require v0.6. `ui/workloads.md` shows the combined workload view as a future
-target state.
+target state. The Workloads card "Stop" overflow action and Compose node chips become reachable once
+Compose and standalone workloads join this view.
 
 ### 16.7 Version 0.7: Release Detection
 

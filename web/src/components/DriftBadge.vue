@@ -14,7 +14,7 @@ type DriftType =
   | 'orphaned'
 
 const props = defineProps<{
-  type: DriftType
+  type: DriftType | string
 }>()
 
 const config = computed(() => {

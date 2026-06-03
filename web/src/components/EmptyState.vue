@@ -51,15 +51,18 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--space-2-5);
-  padding: var(--space-6);
+  padding: var(--space-12) var(--space-6);
   text-align: center;
 }
 
 .empty-state__tile {
-  width: 32px;
-  height: 32px;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -67,8 +70,8 @@ const emit = defineEmits<{
 }
 
 .empty-state__heading {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
 }

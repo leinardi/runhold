@@ -51,6 +51,29 @@ When a workload's node agent is offline, Logs, Terminal, Restart, Refresh digest
 [Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix. For loading, empty, and stale-data rendering,
 see [Error, empty, and loading states](error-empty-loading-states.md).
 
+### Progressive enrichment — placeholders
+
+The card surfaces every pill and field that its data layer can populate. Until later milestones ship the
+underlying signals, the following placeholders are used:
+
+| Field / pill                                                                                        | v0.1 behaviour                                                                                                        | Ships in                         |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|----------------------------------|
+| Header CPU figure (`r/d · X% cpu`)                                                                  | Renders `r/d · —`                                                                                                     | v0.5 (metrics endpoint)          |
+| Update pill                                                                                         | Defaults to `Current` when `updateState` is absent                                                                    | v0.2 (image digest intelligence) |
+| Update available, Major, Pinned, Monitor, Registry auth pills                                       | Rendered only when `updateState` carries the matching policy-outcome value                                            | v0.2                             |
+| Force refresh against policy overflow action                                                        | Hidden until a Pinned / Monitor / Major / Auth-failed state is present                                                | v0.2                             |
+| Node(s) field chips                                                                                 | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join)                 |
+| Drift badges: rollback-detected, image-digest-drift, unmanaged-resource, orphaned-compose-container | Rendered only when `service.flags` contains the matching key                                                          | v0.5 (runtime truth milestone)   |
+| Agent offline drift badge                                                                           | Derived from agent heartbeat; present at v0.1 when an agent is unreachable                                            | v0.1                             |
+| Stop overflow action                                                                                | Shown only for standalone workloads; reachable when Compose / standalone grouping joins this view                     | v0.6                             |
+
+**Filter chip definitions at v0.1 vs. target state:**
+
+- **Needs attention** — `status === 'failed' || flags includes 'rollback-detected'`. At v0.1 the rollback flag is
+  not emitted, so the count reflects only failed services; the full definition is reached in v0.5.
+- **Updates available** — `updateState in (available, update-available, major)`. Always 0 until v0.2 populates
+  `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
+
 ### Filter Bar
 
 A shared filter bar sits above the grid:

@@ -100,12 +100,14 @@ const config = computed(() => {
 }
 
 @keyframes status-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%   { box-shadow: 0 0 0 0   color-mix(in oklch, currentColor 55%, transparent); }
+  70%,
+  100% { box-shadow: 0 0 0 5px transparent; }
 }
 
 .status-badge__icon--pulse {
-  animation: status-pulse var(--dur-slow) var(--ease-out) infinite;
+  border-radius: 50%;
+  animation: status-pulse 1.9s var(--ease-out) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
