@@ -2,29 +2,49 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
-import { Box, Boxes, FileJson, RotateCcw, ScrollText, SquareTerminal, Trash2 } from '@lucide/vue'
+import {
+  Box,
+  Boxes,
+  Copy,
+  FileJson,
+  MoreHorizontal,
+  RefreshCw,
+  RotateCcw,
+  ScrollText,
+  SquareTerminal,
+  Square,
+  Trash2,
+} from '@lucide/vue'
+import {
+  DropdownMenuRoot as RootDropdownMenu,
+  DropdownMenuTrigger as RootDropdownMenuTrigger,
+  DropdownMenuPortal,
+  DropdownMenuContent as RootDropdownMenuContent,
+  DropdownMenuItem as RootDropdownMenuItem,
+  DropdownMenuSeparator as RootDropdownMenuSeparator,
+} from 'reka-ui'
 import type { Service } from '@/api/services'
 import { inspectService } from '@/api/services'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
+import { serviceStatus } from '@/lib/serviceStatus'
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import StaleMarker from './StaleMarker.vue'
+import DriftBadge from './DriftBadge.vue'
+import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import InspectDrawer from './InspectDrawer.vue'
-import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
-import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
-import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
-import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 
 const props = defineProps<{
   service: Service
   stale?: boolean
+  nodeIds?: string[]
 }>()
 
 const router = useRouter()
@@ -37,21 +57,47 @@ const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
 
 const isProtected = computed(() => props.service.labels?.['driftlock.protect'] === 'true')
+const isStandalone = computed(() =>
+  props.service.mode !== 'replicated' &&
+  props.service.mode !== 'global' &&
+  props.service.mode !== 'replicated-job' &&
+  props.service.mode !== 'global-job' &&
+  !props.service.stackName,
+)
 
-const replicaText = computed(() => {
-  const r = props.service.replicasRunning ?? 0
-  const d = props.service.replicasDesired ?? 0
-  return `${r}/${d}`
+const workloadType = computed(() => {
+  if (
+    props.service.mode === 'replicated' ||
+    props.service.mode === 'global' ||
+    props.service.mode === 'replicated-job' ||
+    props.service.mode === 'global-job'
+  ) return 'swarm' as const
+  if (props.service.stackName) return 'compose' as const
+  return 'standalone' as const
 })
 
-const serviceStatus = computed(() => {
+const subLine = computed(() => {
   const r = props.service.replicasRunning ?? 0
   const d = props.service.replicasDesired ?? 0
-  if (d === 0) return 'paused'
-  if (r === d) return 'running'
-  if (r === 0) return 'failed'
-  return 'pending'
+  return `${r}/${d} · —`
 })
+
+const computedStatus = computed(() => serviceStatus(props.service))
+
+const driftFlags = computed(() => {
+  const flags: string[] = []
+  if (props.stale) flags.push('agent-offline')
+  return flags
+})
+
+const showForceRefresh = computed(() => {
+  const u = props.service.updateState
+  return !!u && !['current', 'available', 'update-available'].includes(u)
+})
+
+const showRefreshDigest = computed(() =>
+  props.service.updateState === 'available' || props.service.updateState === 'update-available',
+)
 
 function navigateToDetail() {
   void router.push(`/workloads/${props.service.serviceId}`)
@@ -101,8 +147,22 @@ async function handleInspect(e: Event) {
   }
 }
 
+async function handleCopyId(e: Event) {
+  e.stopPropagation()
+  try {
+    await navigator.clipboard.writeText(props.service.serviceId)
+    toast.success('Copied workload ID')
+  } catch {
+    toast.error('Failed to copy workload ID')
+  }
+}
+
+function handleRefreshDigest(e: Event) {
+  e.stopPropagation()
+  toast.success('Digest refresh available in v0.2')
+}
+
 const staleTooltip = 'Agent offline — action unavailable'
-const terminalTooltip = 'Available in v0.3'
 </script>
 
 <template>
@@ -119,7 +179,7 @@ const terminalTooltip = 'Available in v0.3'
       <div class="wcard-h">
         <span class="si">
           <component
-            :is="service.mode === 'replicated' || service.mode === 'global' ? Boxes : Box"
+            :is="isStandalone ? Box : Boxes"
             :size="17"
             :stroke-width="1.75"
           />
@@ -129,19 +189,24 @@ const terminalTooltip = 'Available in v0.3'
             {{ service.name }}
           </div>
           <div class="sub faint mono">
-            {{ replicaText }}
+            {{ subLine }}
           </div>
         </div>
-        <TypeChip workload-type="swarm" />
+        <TypeChip :workload-type="workloadType" />
       </div>
 
       <!-- Status row -->
       <div class="wcard-status">
-        <StatusBadge :status="serviceStatus" />
+        <StatusBadge :status="computedStatus" />
         <StaleMarker
           v-if="stale"
           stale
-          :last-seen-at="undefined"
+          :last-seen-at="service.collectedAt"
+        />
+        <DriftBadge
+          v-for="flag in driftFlags"
+          :key="flag"
+          :type="flag"
         />
       </div>
 
@@ -151,7 +216,27 @@ const terminalTooltip = 'Available in v0.3'
         <span class="fv mono img">{{ service.imageRef }}</span>
         <span class="fk">Update</span>
         <span class="fv">
-          <UpdateBadge :update-status="service.updateState ?? undefined" />
+          <UpdateBadge
+            :update-status="service.updateState ?? 'current'"
+            :stale="stale"
+          />
+        </span>
+        <span class="fk">Node(s)</span>
+        <span class="fv">
+          <span
+            v-if="nodeIds && nodeIds.length"
+            class="nodechips"
+          >
+            <NodeChip
+              v-for="n in nodeIds"
+              :key="n"
+              :node-id="n"
+            />
+          </span>
+          <span
+            v-else
+            class="faint"
+          >—</span>
         </span>
       </div>
 
@@ -166,94 +251,219 @@ const terminalTooltip = 'Available in v0.3'
           :aria-label="`Actions for ${service.name}`"
         >
           <!-- Logs -->
-          <Tooltip>
+          <span
+            v-if="stale"
+            class="has-tip"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              class="cardact"
+              disabled
+              aria-label="Logs"
+            >
+              <ScrollText :size="16" />
+            </Button>
+            <span class="tip">{{ staleTooltip }}</span>
+          </span>
+          <Tooltip v-else>
             <TooltipTrigger as-child>
               <Button
                 variant="ghost"
                 size="icon"
                 class="cardact"
-                :disabled="stale"
                 aria-label="Logs"
               >
                 <ScrollText :size="16" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{{ stale ? staleTooltip : 'Logs' }}</TooltipContent>
-          </Tooltip>
-
-          <!-- Terminal (always disabled) -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="cardact"
-                disabled
-                aria-label="Terminal"
-              >
-                <SquareTerminal :size="16" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
+            <TooltipContent>Logs</TooltipContent>
           </Tooltip>
 
           <!-- Restart -->
-          <Tooltip>
+          <span
+            v-if="stale"
+            class="has-tip"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              class="cardact"
+              disabled
+              aria-label="Restart"
+            >
+              <RotateCcw :size="16" />
+            </Button>
+            <span class="tip">{{ staleTooltip }}</span>
+          </span>
+          <Tooltip v-else>
             <TooltipTrigger as-child>
               <Button
                 variant="ghost"
                 size="icon"
                 class="cardact"
-                :disabled="stale"
                 aria-label="Restart"
                 @click="handleRestart"
               >
                 <RotateCcw :size="16" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{{ stale ? staleTooltip : 'Restart' }}</TooltipContent>
+            <TooltipContent>Restart</TooltipContent>
           </Tooltip>
 
-          <!-- Inspect -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="cardact"
-                aria-label="Inspect"
-                @click="handleInspect"
-              >
-                <FileJson :size="16" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Inspect</TooltipContent>
-          </Tooltip>
-
-          <!-- Overflow -->
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child>
+          <!-- Overflow ⋯ -->
+          <RootDropdownMenu>
+            <RootDropdownMenuTrigger
+              as-child
+              @click.stop
+            >
               <Button
                 variant="ghost"
                 size="icon"
                 class="cardact"
                 aria-label="More actions"
+              >
+                <MoreHorizontal :size="16" />
+              </Button>
+            </RootDropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <RootDropdownMenuContent
+                class="ovf-menu"
+                align="end"
+                :side-offset="6"
                 @click.stop
               >
-                <span class="more-glyph">···</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent @click.stop>
-              <DropdownMenuItem
-                :disabled="stale || isProtected"
-                class="item-danger"
-                @click="showConfirm = true"
-              >
-                <Trash2 :size="15" />Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <!-- Inspect — always enabled -->
+                <RootDropdownMenuItem
+                  as-child
+                  @select.prevent
+                >
+                  <button
+                    class="ovf-item"
+                    @click="handleInspect"
+                  >
+                    <FileJson :size="15" />
+                    Inspect
+                  </button>
+                </RootDropdownMenuItem>
+
+                <!-- Terminal — always disabled at v0.1 -->
+                <RootDropdownMenuItem
+                  as-child
+                  disabled
+                >
+                  <button
+                    class="ovf-item"
+                    disabled
+                  >
+                    <SquareTerminal :size="15" />
+                    Terminal
+                    <span class="ovf-hint">v0.3</span>
+                  </button>
+                </RootDropdownMenuItem>
+
+                <!-- Copy workload ID — always enabled -->
+                <RootDropdownMenuItem
+                  as-child
+                  @select.prevent
+                >
+                  <button
+                    class="ovf-item"
+                    @click="handleCopyId"
+                  >
+                    <Copy :size="15" />
+                    Copy workload ID
+                  </button>
+                </RootDropdownMenuItem>
+
+                <!-- Force refresh against policy — only for Pinned/Monitor/Major/Auth-failed (v0.2+) -->
+                <RootDropdownMenuItem
+                  v-if="showForceRefresh"
+                  as-child
+                  :disabled="stale"
+                  @select.prevent
+                >
+                  <button
+                    class="ovf-item"
+                    :disabled="stale || undefined"
+                  >
+                    <RefreshCw :size="15" />
+                    Force refresh against policy
+                    <span
+                      v-if="stale"
+                      class="ovf-hint"
+                    >Agent offline</span>
+                  </button>
+                </RootDropdownMenuItem>
+
+                <!-- Stop — standalone workloads only (v0.6+) -->
+                <RootDropdownMenuItem
+                  v-if="isStandalone"
+                  as-child
+                  :disabled="stale"
+                  @select.prevent
+                >
+                  <button
+                    class="ovf-item"
+                    :disabled="stale || undefined"
+                  >
+                    <Square :size="15" />
+                    Stop
+                    <span
+                      v-if="stale"
+                      class="ovf-hint"
+                    >Agent offline</span>
+                  </button>
+                </RootDropdownMenuItem>
+
+                <RootDropdownMenuSeparator class="ovf-sep" />
+
+                <!-- Remove — danger -->
+                <RootDropdownMenuItem
+                  as-child
+                  :disabled="stale || isProtected"
+                  @select.prevent
+                >
+                  <button
+                    class="ovf-item danger"
+                    :disabled="stale || isProtected || undefined"
+                    @click="showConfirm = true"
+                  >
+                    <Trash2 :size="15" />
+                    Remove
+                    <span
+                      v-if="stale"
+                      class="ovf-hint"
+                    >Agent offline</span>
+                  </button>
+                </RootDropdownMenuItem>
+              </RootDropdownMenuContent>
+            </DropdownMenuPortal>
+          </RootDropdownMenu>
         </div>
+
+        <!-- Refresh digest — conditional primary, right-aligned -->
+        <span
+          v-if="showRefreshDigest && stale"
+          class="has-tip refresh-primary"
+        >
+          <Button
+            class="btn-primary-sm"
+            disabled
+          >
+            <RefreshCw :size="14" />
+            Refresh digest
+          </Button>
+          <span class="tip">{{ staleTooltip }}</span>
+        </span>
+        <Button
+          v-else-if="showRefreshDigest"
+          class="btn-primary-sm refresh-primary"
+          @click="handleRefreshDigest"
+        >
+          <RefreshCw :size="14" />
+          Refresh digest
+        </Button>
       </div>
     </article>
 
@@ -331,7 +541,7 @@ const terminalTooltip = 'Available in v0.3'
 
 .nm {
   font-weight: var(--weight-semibold);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -397,6 +607,12 @@ const terminalTooltip = 'Available in v0.3'
   font-size: var(--text-caption);
 }
 
+.nodechips {
+  display: flex;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+
 .wcard-foot {
   display: flex;
   align-items: center;
@@ -434,18 +650,32 @@ const terminalTooltip = 'Available in v0.3'
   opacity: 0.4;
 }
 
-.item-danger {
-  color: var(--danger-fg);
+.refresh-primary {
+  margin-left: auto;
 }
 
-.item-danger:hover {
-  color: var(--danger-fg);
-  background: var(--danger-bg);
+.btn-primary-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-fg, #fff);
+  border: none;
+  cursor: pointer;
+  transition: opacity var(--dur-fast);
 }
 
-.more-glyph {
-  font-size: var(--text-xl);
-  line-height: 1;
-  letter-spacing: var(--space-0-5);
+.btn-primary-sm:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-primary-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>

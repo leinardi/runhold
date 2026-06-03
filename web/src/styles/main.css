@@ -1,4 +1,5 @@
 @import "./tokens.css";
+@import "./overflow.css";
 @import "tailwindcss";
 
 /* Base reset — apply token-based defaults to root */

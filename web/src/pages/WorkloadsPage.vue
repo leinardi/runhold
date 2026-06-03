@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { Boxes, FilterX } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listServices } from '@/api/services'
+import { useOfflineAgents } from '@/composables/useOfflineAgents'
+import { useServiceNodes } from '@/composables/useServiceNodes'
+import { serviceStatus } from '@/lib/serviceStatus'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
 
-type Filter = 'all' | 'attention'
+type Filter = 'all' | 'attention' | 'updates'
 
 const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
@@ -19,7 +23,30 @@ const { data, isPending, isError } = useQuery({
   queryFn: () => listServices({ limit: 200 }),
 })
 
+const { offlineAgents } = useOfflineAgents()
+const { byService: nodeMap } = useServiceNodes()
+
 const services = computed(() => data.value?.items ?? [])
+
+const offlineNodeIds = computed(() => new Set(offlineAgents.value.map((a) => a.nodeId).filter(Boolean)))
+
+const staleServiceIds = computed(() => {
+  const stale = new Set<string>()
+  for (const [serviceId, nodes] of nodeMap.value) {
+    if (nodes.some((n) => offlineNodeIds.value.has(n))) stale.add(serviceId)
+  }
+  return stale
+})
+
+const UPDATE_STATES_AVAILABLE = new Set(['available', 'update-available', 'major'])
+
+const tallies = computed(() => ({
+  all: services.value.length,
+  attention: services.value.filter(
+    (s) => serviceStatus(s) === 'failed' || (s as { flags?: string[] }).flags?.includes('rollback-detected'),
+  ).length,
+  updates: services.value.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? '')).length,
+}))
 
 const filtered = computed(() => {
   let list = services.value
@@ -35,16 +62,15 @@ const filtered = computed(() => {
   }
 
   if (activeFilter.value === 'attention') {
-    list = list.filter((s) => (s.replicasRunning ?? 0) < (s.replicasDesired ?? 0))
+    list = list.filter(
+      (s) => serviceStatus(s) === 'failed' || (s as { flags?: string[] }).flags?.includes('rollback-detected'),
+    )
+  } else if (activeFilter.value === 'updates') {
+    list = list.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? ''))
   }
 
   return list
 })
-
-const tallies = computed(() => ({
-  all: services.value.length,
-  attention: services.value.filter((s) => (s.replicasRunning ?? 0) < (s.replicasDesired ?? 0)).length,
-}))
 
 function clearFilters() {
   searchQuery.value = ''
@@ -70,7 +96,7 @@ function clearFilters() {
     >
       <SearchInput
         v-model="searchQuery"
-        placeholder="Filter by name, image, stack…"
+        placeholder="Filter by name, image, node…"
         variant="filter"
         :max-width="240"
       />
@@ -89,6 +115,13 @@ function clearFilters() {
           @click="activeFilter = 'attention'"
         >
           Needs attention
+        </FilterChip>
+        <FilterChip
+          :active="activeFilter === 'updates'"
+          :count="tallies.updates"
+          @click="activeFilter = 'updates'"
+        >
+          Updates available
         </FilterChip>
       </div>
 
@@ -121,16 +154,34 @@ function clearFilters() {
           v-for="service in filtered"
           :key="service.serviceId"
           :service="service"
+          :stale="staleServiceIds.has(service.serviceId)"
+          :node-ids="nodeMap.get(service.serviceId) ?? []"
         />
       </div>
     </template>
 
+    <!-- filtered to zero -->
     <EmptyState
-      v-else
+      v-else-if="services.length > 0"
       heading="No workloads match this filter."
       cta-label="Clear filters"
       @cta="clearFilters"
-    />
+    >
+      <template #icon>
+        <FilterX :size="20" />
+      </template>
+    </EmptyState>
+
+    <!-- no workloads at all -->
+    <EmptyState
+      v-else
+      heading="No workloads yet."
+      body="Services and standalone containers will appear here once they are running."
+    >
+      <template #icon>
+        <Boxes :size="20" />
+      </template>
+    </EmptyState>
   </div>
 </template>
 
