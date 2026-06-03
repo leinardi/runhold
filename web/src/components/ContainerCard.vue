@@ -13,12 +13,6 @@ import TypeChip from './TypeChip.vue'
 import StaleMarker from './StaleMarker.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 
 export interface CardWorkload {
   id: string
@@ -116,147 +110,184 @@ function openRuntime(tab: RuntimeTab) {
 
 const actionsDisabled = computed(() => props.stale === true || actionPending.value)
 const staleTooltip = 'Agent offline — action unavailable'
+const actionDisabledTooltip = computed(() => (props.stale === true ? staleTooltip : 'Action pending'))
 const terminalTooltip = 'Terminal arrives in v0.3'
 </script>
 
 <template>
-  <TooltipProvider>
-    <article
-      class="ccard"
-      role="button"
-      tabindex="0"
-      :aria-label="`Open ${workload?.id ?? container.name}`"
-      @click="navigateToWorkload"
-      @keydown="onCardKeydown"
+  <article
+    class="ccard"
+    role="button"
+    tabindex="0"
+    :aria-label="`Open ${workload?.id ?? container.name}`"
+    @click="navigateToWorkload"
+    @keydown="onCardKeydown"
+  >
+    <!-- Card header: instance id + workload / type chip -->
+    <div class="ccard-h">
+      <div class="ccard-id">
+        <div class="nm mono">
+          {{ displayName }}
+        </div>
+        <div
+          v-if="workload"
+          class="sub"
+        >
+          {{ workload.id }}
+          <span aria-hidden="true">·</span>
+          <TypeChip :workload-type="workload.type" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Status row: StatusBadge + stale chip + node chip -->
+    <div class="ccard-status">
+      <StatusBadge :status="containerStatus" />
+      <StaleMarker
+        v-if="stale"
+        stale
+        :last-seen-at="undefined"
+      />
+      <span
+        v-if="container.nodeId"
+        class="nodechip"
+      >{{ container.nodeId.slice(0, 12) }}</span>
+    </div>
+
+    <!-- Fields grid: Image / Uptime -->
+    <div class="wcard-fields">
+      <span class="fk">Image</span>
+      <span class="fv mono">{{ container.imageRef }}</span>
+      <span class="fk">Uptime</span>
+      <span class="fv mono">{{ formatUptime(container.startedAt) }}</span>
+    </div>
+
+    <!-- Action toolbar -->
+    <div
+      class="ccard-foot"
+      role="toolbar"
+      :aria-label="`Actions for ${container.name}`"
+      @click.stop
     >
-      <!-- Card header: instance id + workload / type chip -->
-      <div class="ccard-h">
-        <div class="ccard-id">
-          <div class="nm mono">
-            {{ displayName }}
-          </div>
-          <div
-            v-if="workload"
-            class="sub"
-          >
-            {{ workload.id }}
-            <span aria-hidden="true">·</span>
-            <TypeChip :workload-type="workload.type" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Status row: StatusBadge + stale chip + node chip -->
-      <div class="ccard-status">
-        <StatusBadge :status="containerStatus" />
-        <StaleMarker
-          v-if="stale"
-          stale
-          :last-seen-at="undefined"
-        />
+      <div class="qa">
+        <!-- Logs -->
         <span
-          v-if="container.nodeId"
-          class="nodechip"
-        >{{ container.nodeId.slice(0, 12) }}</span>
+          v-if="actionsDisabled"
+          :title="actionDisabledTooltip"
+        >
+          <button
+            class="cardact"
+            disabled
+            aria-label="Logs"
+          >
+            <ScrollText
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </button>
+        </span>
+        <button
+          v-else
+          class="cardact"
+          aria-label="Logs"
+          title="Logs"
+          @click.stop="openRuntime('logs')"
+        >
+          <ScrollText
+            :size="16"
+            :stroke-width="1.75"
+          />
+        </button>
+
+        <!-- Terminal (v0.3) -->
+        <span
+          v-if="actionsDisabled"
+          :title="actionDisabledTooltip"
+        >
+          <button
+            class="cardact"
+            disabled
+            aria-label="Terminal"
+          >
+            <SquareTerminal
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </button>
+        </span>
+        <button
+          v-else
+          class="cardact"
+          aria-label="Terminal"
+          :title="terminalTooltip"
+          @click.stop="openRuntime('terminal')"
+        >
+          <SquareTerminal
+            :size="16"
+            :stroke-width="1.75"
+          />
+        </button>
+
+        <!-- Restart -->
+        <span
+          v-if="actionsDisabled"
+          :title="actionDisabledTooltip"
+        >
+          <button
+            class="cardact"
+            disabled
+            aria-label="Restart"
+          >
+            <RotateCcw
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </button>
+        </span>
+        <button
+          v-else
+          class="cardact"
+          aria-label="Restart"
+          title="Restart"
+          @click.stop="showRestartConfirm = true"
+        >
+          <RotateCcw
+            :size="16"
+            :stroke-width="1.75"
+          />
+        </button>
+
+        <!-- Inspect -->
+        <span
+          v-if="actionsDisabled"
+          :title="actionDisabledTooltip"
+        >
+          <button
+            class="cardact"
+            disabled
+            aria-label="Inspect"
+          >
+            <FileJson
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </button>
+        </span>
+        <button
+          v-else
+          class="cardact"
+          aria-label="Inspect"
+          title="Inspect"
+          @click.stop="openRuntime('inspect')"
+        >
+          <FileJson
+            :size="16"
+            :stroke-width="1.75"
+          />
+        </button>
       </div>
-
-      <!-- Fields grid: Image / Uptime -->
-      <div class="wcard-fields">
-        <span class="fk">Image</span>
-        <span class="fv mono">{{ container.imageRef }}</span>
-        <span class="fk">Uptime</span>
-        <span class="fv mono">{{ formatUptime(container.startedAt) }}</span>
-      </div>
-
-      <!-- Action toolbar -->
-      <div
-        class="ccard-foot"
-        role="toolbar"
-        :aria-label="`Actions for ${container.name}`"
-        @click.stop
-      >
-        <div class="qa">
-          <!-- Logs -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button
-                class="cardact"
-                aria-label="Logs"
-                :disabled="actionsDisabled"
-                @click.stop="openRuntime('logs')"
-              >
-                <ScrollText
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ stale ? staleTooltip : 'Logs' }}
-            </TooltipContent>
-          </Tooltip>
-
-          <!-- Terminal (v0.3) -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button
-                class="cardact"
-                aria-label="Terminal"
-                :disabled="actionsDisabled"
-                @click.stop="openRuntime('terminal')"
-              >
-                <SquareTerminal
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{{ stale ? staleTooltip : terminalTooltip }}</TooltipContent>
-          </Tooltip>
-
-          <!-- Restart -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button
-                class="cardact"
-                aria-label="Restart"
-                :disabled="actionsDisabled"
-                @click.stop="showRestartConfirm = true"
-              >
-                <RotateCcw
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ stale ? staleTooltip : 'Restart' }}
-            </TooltipContent>
-          </Tooltip>
-
-          <!-- Inspect -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <button
-                class="cardact"
-                aria-label="Inspect"
-                :disabled="actionsDisabled"
-                @click.stop="openRuntime('inspect')"
-              >
-                <FileJson
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {{ stale ? staleTooltip : 'Inspect' }}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
-    </article>
-  </TooltipProvider>
+    </div>
+  </article>
 
   <ConfirmDangerDialog
     :open="showRestartConfirm"

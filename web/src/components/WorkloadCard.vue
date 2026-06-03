@@ -29,7 +29,6 @@ import { errorMessage } from '@/api/client'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import { serviceStatus } from '@/lib/serviceStatus'
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
@@ -158,328 +157,320 @@ const staleTooltip = 'Agent offline — action unavailable'
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <article
-      class="wcard"
-      role="button"
-      tabindex="0"
-      :aria-label="`Open ${service.name}`"
-      @click="navigateToDetail"
-      @keydown="handleKeyDown"
-    >
-      <!-- Header -->
-      <div class="wcard-h">
-        <span class="si">
-          <component
-            :is="isStandalone ? Box : Boxes"
-            :size="17"
-            :stroke-width="1.75"
-          />
-        </span>
-        <div class="wcard-id">
-          <div class="nm">
-            {{ service.name }}
-          </div>
-          <div class="sub faint mono">
-            {{ subLine }}
-          </div>
-        </div>
-        <TypeChip :workload-type="workloadType" />
-      </div>
-
-      <!-- Status row -->
-      <div class="wcard-status">
-        <StatusBadge :status="computedStatus" />
-        <DriftBadge
-          v-for="flag in driftFlags"
-          :key="flag"
-          :type="flag"
+  <article
+    class="wcard"
+    role="button"
+    tabindex="0"
+    :aria-label="`Open ${service.name}`"
+    @click="navigateToDetail"
+    @keydown="handleKeyDown"
+  >
+    <!-- Header -->
+    <div class="wcard-h">
+      <span class="si">
+        <component
+          :is="isStandalone ? Box : Boxes"
+          :size="17"
+          :stroke-width="1.75"
         />
+      </span>
+      <div class="wcard-id">
+        <div class="nm">
+          {{ service.name }}
+        </div>
+        <div class="sub faint mono">
+          {{ subLine }}
+        </div>
       </div>
+      <TypeChip :workload-type="workloadType" />
+    </div>
 
-      <!-- Fields -->
-      <div class="wcard-fields">
-        <span class="fk">Image</span>
-        <span class="fv mono img">{{ service.imageRef }}</span>
-        <span class="fk">Update</span>
-        <span class="fv">
-          <UpdateBadge
-            :update-status="service.updateState ?? 'current'"
-            :stale="stale"
+    <!-- Status row -->
+    <div class="wcard-status">
+      <StatusBadge :status="computedStatus" />
+      <DriftBadge
+        v-for="flag in driftFlags"
+        :key="flag"
+        :type="flag"
+      />
+    </div>
+
+    <!-- Fields -->
+    <div class="wcard-fields">
+      <span class="fk">Image</span>
+      <span class="fv mono img">{{ service.imageRef }}</span>
+      <span class="fk">Update</span>
+      <span class="fv">
+        <UpdateBadge
+          :update-status="service.updateState ?? 'current'"
+          :stale="stale"
+        />
+      </span>
+      <span class="fk">Node(s)</span>
+      <span class="fv">
+        <span
+          v-if="nodeIds && nodeIds.length"
+          class="nodechips"
+        >
+          <NodeChip
+            v-for="n in nodeIds"
+            :key="n"
+            :node-id="n"
           />
         </span>
-        <span class="fk">Node(s)</span>
-        <span class="fv">
-          <span
-            v-if="nodeIds && nodeIds.length"
-            class="nodechips"
-          >
-            <NodeChip
-              v-for="n in nodeIds"
-              :key="n"
-              :node-id="n"
-            />
-          </span>
-          <span
-            v-else
-            class="faint"
-          >—</span>
-        </span>
-      </div>
-
-      <!-- Footer actions -->
-      <div
-        class="wcard-foot"
-        @click.stop
-      >
-        <div
-          class="qa"
-          role="toolbar"
-          :aria-label="`Actions for ${service.name}`"
-        >
-          <!-- Logs -->
-          <span
-            v-if="stale"
-            class="has-tip"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              class="cardact"
-              disabled
-              aria-label="Logs"
-            >
-              <ScrollText :size="16" />
-            </Button>
-            <span class="tip">{{ staleTooltip }}</span>
-          </span>
-          <Tooltip v-else>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="cardact"
-                aria-label="Logs"
-                @click="openRuntime($event, 'logs')"
-              >
-                <ScrollText :size="16" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Logs</TooltipContent>
-          </Tooltip>
-
-          <!-- Restart -->
-          <span
-            v-if="stale"
-            class="has-tip"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              class="cardact"
-              disabled
-              aria-label="Restart"
-            >
-              <RotateCcw :size="16" />
-            </Button>
-            <span class="tip">{{ staleTooltip }}</span>
-          </span>
-          <Tooltip v-else>
-            <TooltipTrigger as-child>
-              <Button
-                variant="ghost"
-                size="icon"
-                class="cardact"
-                aria-label="Restart"
-                @click="handleRestart"
-              >
-                <RotateCcw :size="16" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Restart</TooltipContent>
-          </Tooltip>
-
-          <!-- Overflow ⋯ -->
-          <RootDropdownMenu>
-            <RootDropdownMenuTrigger
-              as-child
-              @click.stop
-            >
-              <Button
-                variant="ghost"
-                size="icon"
-                class="cardact"
-                aria-label="More actions"
-              >
-                <MoreHorizontal :size="16" />
-              </Button>
-            </RootDropdownMenuTrigger>
-            <DropdownMenuPortal>
-              <RootDropdownMenuContent
-                class="ovf-menu"
-                align="end"
-                :side-offset="6"
-                @click.stop
-              >
-                <!-- Inspect — always enabled -->
-                <RootDropdownMenuItem
-                  as-child
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item"
-                    @click="openRuntime($event, 'inspect')"
-                  >
-                    <FileJson :size="15" />
-                    Inspect
-                  </button>
-                </RootDropdownMenuItem>
-
-                <!-- Terminal — placeholder until v0.3 -->
-                <RootDropdownMenuItem
-                  as-child
-                  :disabled="stale"
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item"
-                    :disabled="stale || undefined"
-                    @click="openRuntime($event, 'terminal')"
-                  >
-                    <SquareTerminal :size="15" />
-                    Terminal
-                    <span
-                      v-if="stale"
-                      class="ovf-hint"
-                    >Agent offline</span>
-                  </button>
-                </RootDropdownMenuItem>
-
-                <!-- Copy workload ID — always enabled -->
-                <RootDropdownMenuItem
-                  as-child
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item"
-                    @click="handleCopyId"
-                  >
-                    <Copy :size="15" />
-                    Copy workload ID
-                  </button>
-                </RootDropdownMenuItem>
-
-                <!-- Force refresh against policy — only for Pinned/Monitor/Major/Auth-failed (v0.2+) -->
-                <RootDropdownMenuItem
-                  v-if="showForceRefresh"
-                  as-child
-                  :disabled="stale"
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item"
-                    :disabled="stale || undefined"
-                  >
-                    <RefreshCw :size="15" />
-                    Force refresh against policy
-                    <span
-                      v-if="stale"
-                      class="ovf-hint"
-                    >Agent offline</span>
-                  </button>
-                </RootDropdownMenuItem>
-
-                <!-- Stop — standalone workloads only (v0.6+) -->
-                <RootDropdownMenuItem
-                  v-if="isStandalone"
-                  as-child
-                  :disabled="stale"
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item"
-                    :disabled="stale || undefined"
-                  >
-                    <Square :size="15" />
-                    Stop
-                    <span
-                      v-if="stale"
-                      class="ovf-hint"
-                    >Agent offline</span>
-                  </button>
-                </RootDropdownMenuItem>
-
-                <RootDropdownMenuSeparator class="ovf-sep" />
-
-                <!-- Remove — danger -->
-                <RootDropdownMenuItem
-                  as-child
-                  :disabled="stale || isProtected"
-                  @select.prevent
-                >
-                  <button
-                    class="ovf-item danger"
-                    :disabled="stale || isProtected || undefined"
-                    @click="showConfirm = true"
-                  >
-                    <Trash2 :size="15" />
-                    Remove
-                    <span
-                      v-if="stale"
-                      class="ovf-hint"
-                    >Agent offline</span>
-                  </button>
-                </RootDropdownMenuItem>
-              </RootDropdownMenuContent>
-            </DropdownMenuPortal>
-          </RootDropdownMenu>
-        </div>
-
-        <!-- Refresh digest — conditional primary, right-aligned -->
         <span
-          v-if="showRefreshDigest && stale"
-          class="has-tip refresh-primary"
+          v-else
+          class="faint"
+        >—</span>
+      </span>
+    </div>
+
+    <!-- Footer actions -->
+    <div
+      class="wcard-foot"
+      @click.stop
+    >
+      <div
+        class="qa"
+        role="toolbar"
+        :aria-label="`Actions for ${service.name}`"
+      >
+        <!-- Logs -->
+        <span
+          v-if="stale"
+          :title="staleTooltip"
         >
           <Button
-            class="btn-primary-sm"
+            variant="ghost"
+            size="icon"
+            class="cardact"
             disabled
+            aria-label="Logs"
           >
-            <RefreshCw :size="14" />
-            Refresh digest
+            <ScrollText :size="16" />
           </Button>
-          <span class="tip">{{ staleTooltip }}</span>
         </span>
         <Button
-          v-else-if="showRefreshDigest"
-          class="btn-primary-sm refresh-primary"
-          @click="handleRefreshDigest"
+          v-else
+          variant="ghost"
+          size="icon"
+          class="cardact"
+          aria-label="Logs"
+          title="Logs"
+          @click="openRuntime($event, 'logs')"
+        >
+          <ScrollText :size="16" />
+        </Button>
+
+        <!-- Restart -->
+        <span
+          v-if="stale"
+          :title="staleTooltip"
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            class="cardact"
+            disabled
+            aria-label="Restart"
+          >
+            <RotateCcw :size="16" />
+          </Button>
+        </span>
+        <Button
+          v-else
+          variant="ghost"
+          size="icon"
+          class="cardact"
+          aria-label="Restart"
+          title="Restart"
+          @click="handleRestart"
+        >
+          <RotateCcw :size="16" />
+        </Button>
+
+        <!-- Overflow ⋯ -->
+        <RootDropdownMenu>
+          <RootDropdownMenuTrigger
+            as-child
+            @click.stop
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              class="cardact"
+              aria-label="More actions"
+              title="More actions"
+            >
+              <MoreHorizontal :size="16" />
+            </Button>
+          </RootDropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <RootDropdownMenuContent
+              class="ovf-menu"
+              align="end"
+              :side-offset="6"
+              @click.stop
+            >
+              <!-- Inspect — always enabled -->
+              <RootDropdownMenuItem
+                as-child
+                @select.prevent
+              >
+                <button
+                  class="ovf-item"
+                  @click="openRuntime($event, 'inspect')"
+                >
+                  <FileJson :size="15" />
+                  Inspect
+                </button>
+              </RootDropdownMenuItem>
+
+              <!-- Terminal — placeholder until v0.3 -->
+              <RootDropdownMenuItem
+                as-child
+                :disabled="stale"
+                @select.prevent
+              >
+                <button
+                  class="ovf-item"
+                  :disabled="stale || undefined"
+                  @click="openRuntime($event, 'terminal')"
+                >
+                  <SquareTerminal :size="15" />
+                  Terminal
+                  <span
+                    v-if="stale"
+                    class="ovf-hint"
+                  >Agent offline</span>
+                </button>
+              </RootDropdownMenuItem>
+
+              <!-- Copy workload ID — always enabled -->
+              <RootDropdownMenuItem
+                as-child
+                @select.prevent
+              >
+                <button
+                  class="ovf-item"
+                  @click="handleCopyId"
+                >
+                  <Copy :size="15" />
+                  Copy workload ID
+                </button>
+              </RootDropdownMenuItem>
+
+              <!-- Force refresh against policy — only for Pinned/Monitor/Major/Auth-failed (v0.2+) -->
+              <RootDropdownMenuItem
+                v-if="showForceRefresh"
+                as-child
+                :disabled="stale"
+                @select.prevent
+              >
+                <button
+                  class="ovf-item"
+                  :disabled="stale || undefined"
+                >
+                  <RefreshCw :size="15" />
+                  Force refresh against policy
+                  <span
+                    v-if="stale"
+                    class="ovf-hint"
+                  >Agent offline</span>
+                </button>
+              </RootDropdownMenuItem>
+
+              <!-- Stop — standalone workloads only (v0.6+) -->
+              <RootDropdownMenuItem
+                v-if="isStandalone"
+                as-child
+                :disabled="stale"
+                @select.prevent
+              >
+                <button
+                  class="ovf-item"
+                  :disabled="stale || undefined"
+                >
+                  <Square :size="15" />
+                  Stop
+                  <span
+                    v-if="stale"
+                    class="ovf-hint"
+                  >Agent offline</span>
+                </button>
+              </RootDropdownMenuItem>
+
+              <RootDropdownMenuSeparator class="ovf-sep" />
+
+              <!-- Remove — danger -->
+              <RootDropdownMenuItem
+                as-child
+                :disabled="stale || isProtected"
+                @select.prevent
+              >
+                <button
+                  class="ovf-item danger"
+                  :disabled="stale || isProtected || undefined"
+                  @click="showConfirm = true"
+                >
+                  <Trash2 :size="15" />
+                  Remove
+                  <span
+                    v-if="stale"
+                    class="ovf-hint"
+                  >Agent offline</span>
+                </button>
+              </RootDropdownMenuItem>
+            </RootDropdownMenuContent>
+          </DropdownMenuPortal>
+        </RootDropdownMenu>
+      </div>
+
+      <!-- Refresh digest — conditional primary, right-aligned -->
+      <span
+        v-if="showRefreshDigest && stale"
+        class="refresh-primary"
+        :title="staleTooltip"
+      >
+        <Button
+          class="btn-primary-sm"
+          disabled
         >
           <RefreshCw :size="14" />
           Refresh digest
         </Button>
-      </div>
-    </article>
+      </span>
+      <Button
+        v-else-if="showRefreshDigest"
+        class="btn-primary-sm refresh-primary"
+        title="Refresh digest"
+        @click="handleRefreshDigest"
+      >
+        <RefreshCw :size="14" />
+        Refresh digest
+      </Button>
+    </div>
+  </article>
 
-    <ConfirmDangerDialog
-      :open="showConfirm"
-      title="Remove service"
-      :description="`Remove ${service.name} from the cluster? This stops all tasks and deletes the service.`"
-      confirm-label="Remove"
-      :protected="isProtected"
-      @confirm="handleRemove"
-      @cancel="showConfirm = false"
-    />
+  <ConfirmDangerDialog
+    :open="showConfirm"
+    title="Remove service"
+    :description="`Remove ${service.name} from the cluster? This stops all tasks and deletes the service.`"
+    confirm-label="Remove"
+    :protected="isProtected"
+    @confirm="handleRemove"
+    @cancel="showConfirm = false"
+  />
 
-    <RuntimeDrawer
-      :open="showRuntime"
-      target-type="service"
-      :target-id="service.serviceId"
-      :title="service.name"
-      :subtitle="service.imageRef"
-      :initial-tab="runtimeTab"
-      @close="showRuntime = false"
-    />
-  </TooltipProvider>
+  <RuntimeDrawer
+    :open="showRuntime"
+    target-type="service"
+    :target-id="service.serviceId"
+    :title="service.name"
+    :subtitle="service.imageRef"
+    :initial-tab="runtimeTab"
+    @close="showRuntime = false"
+  />
 </template>
 
 <style scoped>

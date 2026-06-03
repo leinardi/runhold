@@ -22,7 +22,6 @@ import { listAuditEvents } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import StatusBadge from '@/components/StatusBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
@@ -173,408 +172,388 @@ const terminalTooltip = 'Terminal arrives in v0.3'
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="300">
-    <div class="detail">
-      <!-- Page head -->
-      <div class="page-head">
-        <div>
-          <button
-            class="btn ghost sm back-btn"
-            @click="router.push('/workloads')"
+  <div class="detail">
+    <!-- Page head -->
+    <div class="page-head">
+      <div>
+        <button
+          class="btn ghost sm back-btn"
+          @click="router.push('/workloads')"
+        >
+          <ChevronLeft
+            :size="15"
+            :stroke-width="1.75"
+          />
+          Workloads
+        </button>
+
+        <template v-if="servicePending">
+          <div class="title-skel" />
+        </template>
+        <template v-else-if="service">
+          <h1 class="detail-title">
+            {{ service.name }}
+            <TypeChip
+              workload-type="swarm"
+              size="lg"
+            />
+          </h1>
+          <div class="wl-substatus">
+            <StatusBadge :status="serviceStatus" />
+            <span class="faint">·</span>
+            <span class="mono">{{ replicaText }}</span>
+            <span class="faint">·</span>
+            <span class="mono img-ref">{{ service.imageRef }}</span>
+            <UpdateBadge :update-status="service.updateState ?? undefined" />
+            <StaleMarker :last-seen-at="undefined" />
+          </div>
+        </template>
+      </div>
+
+      <!-- Action bar -->
+      <div
+        v-if="service"
+        class="actions"
+        role="toolbar"
+        :aria-label="`Actions for ${service.name}`"
+      >
+        <!-- Logs -->
+        <Button
+          variant="secondary"
+          size="sm"
+          class="act-btn"
+          aria-label="Logs"
+          title="Logs"
+          @click="openRuntime('logs')"
+        >
+          <ScrollText :size="15" />
+          Logs
+        </Button>
+
+        <!-- Terminal -->
+        <Button
+          variant="secondary"
+          size="sm"
+          class="act-btn"
+          aria-label="Terminal"
+          :title="terminalTooltip"
+          @click="openRuntime('terminal')"
+        >
+          <SquareTerminal :size="15" />
+          Terminal
+        </Button>
+
+        <!-- Restart -->
+        <Button
+          variant="secondary"
+          size="sm"
+          class="act-btn"
+          :disabled="actionPending"
+          aria-label="Restart"
+          title="Restart"
+          @click="handleRestart"
+        >
+          <RotateCcw :size="15" />
+          Restart
+        </Button>
+
+        <!-- Refresh digest (disabled — no update data yet) -->
+        <span title="Already current — running the declared digest.">
+          <Button
+            variant="default"
+            size="sm"
+            class="act-btn"
+            disabled
+            aria-label="Refresh digest"
           >
-            <ChevronLeft
+            <RefreshCw :size="15" />
+            Refresh digest
+          </Button>
+        </span>
+
+        <!-- Inspect -->
+        <Button
+          variant="secondary"
+          size="sm"
+          class="act-btn"
+          aria-label="Inspect"
+          title="Inspect"
+          @click="openRuntime('inspect')"
+        >
+          <FileJson :size="15" />
+          Inspect
+        </Button>
+
+        <!-- Overflow -->
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <Button
+              variant="secondary"
+              size="sm"
+              class="act-btn act-btn--icon"
+              aria-label="More actions"
+              title="More actions"
+            >
+              <span class="more-glyph">···</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem @click="handleCopyId">
+              <Copy :size="15" />
+              Copy workload ID
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              :disabled="isProtected"
+              class="item-danger"
+              @click="showRemoveConfirm = true"
+            >
+              <Trash2 :size="15" />
+              Remove
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+
+    <!-- detail-grid -->
+    <div
+      v-if="service"
+      class="detail-grid"
+    >
+      <!-- Left: tabs card -->
+      <div class="card">
+        <div class="tabs">
+          <button
+            class="tab"
+            :class="{ active: activeTab === 'instances' }"
+            @click="activeTab = 'instances'"
+          >
+            <Layers
               :size="15"
               :stroke-width="1.75"
             />
-            Workloads
+            Instances
+            <span class="faint mono">{{ tasks.length }}</span>
           </button>
-
-          <template v-if="servicePending">
-            <div class="title-skel" />
-          </template>
-          <template v-else-if="service">
-            <h1 class="detail-title">
-              {{ service.name }}
-              <TypeChip
-                workload-type="swarm"
-                size="lg"
-              />
-            </h1>
-            <div class="wl-substatus">
-              <StatusBadge :status="serviceStatus" />
-              <span class="faint">·</span>
-              <span class="mono">{{ replicaText }}</span>
-              <span class="faint">·</span>
-              <span class="mono img-ref">{{ service.imageRef }}</span>
-              <UpdateBadge :update-status="service.updateState ?? undefined" />
-              <StaleMarker :last-seen-at="undefined" />
-            </div>
-          </template>
+          <button
+            class="tab"
+            :class="{ active: activeTab === 'history' }"
+            @click="activeTab = 'history'"
+          >
+            <Activity
+              :size="15"
+              :stroke-width="1.75"
+            />
+            Timeline
+          </button>
         </div>
 
-        <!-- Action bar -->
-        <div
-          v-if="service"
-          class="actions"
-          role="toolbar"
-          :aria-label="`Actions for ${service.name}`"
-        >
-          <!-- Logs -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="act-btn"
-                aria-label="Logs"
-                @click="openRuntime('logs')"
-              >
-                <ScrollText :size="15" />
-                Logs
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Logs</TooltipContent>
-          </Tooltip>
-
-          <!-- Terminal -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="act-btn"
-                aria-label="Terminal"
-                @click="openRuntime('terminal')"
-              >
-                <SquareTerminal :size="15" />
-                Terminal
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{ terminalTooltip }}</TooltipContent>
-          </Tooltip>
-
-          <!-- Restart -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="act-btn"
-                :disabled="actionPending"
-                aria-label="Restart"
-                @click="handleRestart"
-              >
-                <RotateCcw :size="15" />
-                Restart
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Restart</TooltipContent>
-          </Tooltip>
-
-          <!-- Refresh digest (disabled — no update data yet) -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="default"
-                size="sm"
-                class="act-btn"
-                disabled
-                aria-label="Refresh digest"
-              >
-                <RefreshCw :size="15" />
-                Refresh digest
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Already current — running the declared digest.</TooltipContent>
-          </Tooltip>
-
-          <!-- Inspect -->
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="act-btn"
-                aria-label="Inspect"
-                @click="openRuntime('inspect')"
-              >
-                <FileJson :size="15" />
-                Inspect
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Inspect</TooltipContent>
-          </Tooltip>
-
-          <!-- Overflow -->
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="act-btn act-btn--icon"
-                aria-label="More actions"
-              >
-                <span class="more-glyph">···</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem @click="handleCopyId">
-                <Copy :size="15" />
-                Copy workload ID
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                :disabled="isProtected"
-                class="item-danger"
-                @click="showRemoveConfirm = true"
-              >
-                <Trash2 :size="15" />
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      <!-- detail-grid -->
-      <div
-        v-if="service"
-        class="detail-grid"
-      >
-        <!-- Left: tabs card -->
-        <div class="card">
-          <div class="tabs">
-            <button
-              class="tab"
-              :class="{ active: activeTab === 'instances' }"
-              @click="activeTab = 'instances'"
-            >
-              <Layers
-                :size="15"
-                :stroke-width="1.75"
-              />
-              Instances
-              <span class="faint mono">{{ tasks.length }}</span>
-            </button>
-            <button
-              class="tab"
-              :class="{ active: activeTab === 'history' }"
-              @click="activeTab = 'history'"
-            >
-              <Activity
-                :size="15"
-                :stroke-width="1.75"
-              />
-              Timeline
-            </button>
-          </div>
-
-          <!-- Instances -->
-          <template v-if="activeTab === 'instances'">
-            <div class="tbl-wrap">
-              <table class="tbl flip">
-                <thead>
-                  <tr>
-                    <th>Instance</th>
-                    <th>Node</th>
-                    <th>State</th>
-                    <th class="num">
-                      Uptime
-                    </th>
-                    <th>Digest</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="task in tasks"
-                    :key="task.taskId"
-                  >
-                    <th
-                      scope="row"
-                      data-label="Task"
-                      class="rowhead mono"
-                    >
-                      {{ service.serviceId.slice(0, 7) }}.{{ task.slot ?? '?' }}
-                    </th>
-                    <td data-label="Node">
-                      <NodeChip
-                        v-if="task.nodeId"
-                        :node-id="task.nodeId"
-                      />
-                      <span
-                        v-else
-                        class="faint"
-                      >—</span>
-                    </td>
-                    <td data-label="State">
-                      <StatusBadge :status="toTaskState(task.currentState)" />
-                      <span
-                        v-if="task.error"
-                        class="task-err"
-                      >{{ task.error }}</span>
-                    </td>
-                    <td
-                      data-label="Uptime"
-                      class="num"
-                    >
-                      {{ fmtUptime(task.startedAt) }}
-                    </td>
-                    <td
-                      data-label="Digest"
-                      class="mono digest-col"
-                    >
-                      {{ fmtDigest(task.image) }}
-                    </td>
-                  </tr>
-                  <tr v-if="!tasks.length">
-                    <td
-                      colspan="5"
-                      class="empty-cell"
-                    >
-                      No tasks found.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <!-- Timeline -->
-          <template v-else>
-            <div class="card-b">
-              <div
-                v-if="auditEvents.length"
-                class="timeline"
-              >
-                <div
-                  v-for="event in auditEvents"
-                  :key="event.operationId"
-                  class="tl-row"
-                  :class="eventKind(event.result)"
+        <!-- Instances -->
+        <template v-if="activeTab === 'instances'">
+          <div class="tbl-wrap">
+            <table class="tbl flip">
+              <thead>
+                <tr>
+                  <th>Instance</th>
+                  <th>Node</th>
+                  <th>State</th>
+                  <th class="num">
+                    Uptime
+                  </th>
+                  <th>Digest</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="task in tasks"
+                  :key="task.taskId"
                 >
-                  <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
-                  <span class="dot" />
-                  <span class="tx">
-                    {{ event.action }}
+                  <th
+                    scope="row"
+                    data-label="Task"
+                    class="rowhead mono"
+                  >
+                    {{ service.serviceId.slice(0, 7) }}.{{ task.slot ?? '?' }}
+                  </th>
+                  <td data-label="Node">
+                    <NodeChip
+                      v-if="task.nodeId"
+                      :node-id="task.nodeId"
+                    />
                     <span
-                      v-if="event.actor"
-                      class="src"
-                    >{{ event.actor }}</span>
-                  </span>
-                </div>
-              </div>
-              <p
-                v-else
-                class="subtle card-note"
+                      v-else
+                      class="faint"
+                    >—</span>
+                  </td>
+                  <td data-label="State">
+                    <StatusBadge :status="toTaskState(task.currentState)" />
+                    <span
+                      v-if="task.error"
+                      class="task-err"
+                    >{{ task.error }}</span>
+                  </td>
+                  <td
+                    data-label="Uptime"
+                    class="num"
+                  >
+                    {{ fmtUptime(task.startedAt) }}
+                  </td>
+                  <td
+                    data-label="Digest"
+                    class="mono digest-col"
+                  >
+                    {{ fmtDigest(task.image) }}
+                  </td>
+                </tr>
+                <tr v-if="!tasks.length">
+                  <td
+                    colspan="5"
+                    class="empty-cell"
+                  >
+                    No tasks found.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <!-- Timeline -->
+        <template v-else>
+          <div class="card-b">
+            <div
+              v-if="auditEvents.length"
+              class="timeline"
+            >
+              <div
+                v-for="event in auditEvents"
+                :key="event.operationId"
+                class="tl-row"
+                :class="eventKind(event.result)"
               >
-                No changes recorded in this window.
-              </p>
+                <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
+                <span class="dot" />
+                <span class="tx">
+                  {{ event.action }}
+                  <span
+                    v-if="event.actor"
+                    class="src"
+                  >{{ event.actor }}</span>
+                </span>
+              </div>
             </div>
-          </template>
-        </div>
+            <p
+              v-else
+              class="subtle card-note"
+            >
+              No changes recorded in this window.
+            </p>
+          </div>
+        </template>
+      </div>
 
-        <!-- Right column -->
-        <div class="right-col">
-          <!-- Image & update card -->
-          <div class="card">
-            <div class="card-h">
-              <span class="ico">
-                <Layers
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </span>
-              <span class="t">Image &amp; update</span>
-              <span class="right">
-                <UpdateBadge :update-status="service.updateState ?? undefined" />
-              </span>
+      <!-- Right column -->
+      <div class="right-col">
+        <!-- Image & update card -->
+        <div class="card">
+          <div class="card-h">
+            <span class="ico">
+              <Layers
+                :size="16"
+                :stroke-width="1.75"
+              />
+            </span>
+            <span class="t">Image &amp; update</span>
+            <span class="right">
+              <UpdateBadge :update-status="service.updateState ?? undefined" />
+            </span>
+          </div>
+          <div class="card-b">
+            <div class="digest">
+              <div class="digline">
+                <span class="tag">Declared ref</span>
+                <span class="hash declared mono">{{ service.imageRef }}</span>
+              </div>
+              <div class="digline">
+                <span class="tag">Running</span>
+                <span class="hash same mono">{{ fmtDigest(service.imageDigest) }}</span>
+              </div>
             </div>
-            <div class="card-b">
-              <div class="digest">
-                <div class="digline">
-                  <span class="tag">Declared ref</span>
-                  <span class="hash declared mono">{{ service.imageRef }}</span>
-                </div>
-                <div class="digline">
-                  <span class="tag">Running</span>
-                  <span class="hash same mono">{{ fmtDigest(service.imageDigest) }}</span>
-                </div>
-              </div>
 
-              <div class="updnote">
-                <div class="us">
-                  Status: {{ service.updateState ?? '—' }}
-                </div>
-                <div class="um">
-                  Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.
-                </div>
+            <div class="updnote">
+              <div class="us">
+                Status: {{ service.updateState ?? '—' }}
               </div>
+              <div class="um">
+                Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.
+              </div>
+            </div>
 
-              <div class="scope">
-                <WifiOff
-                  :size="14"
-                  style="color: var(--ok); flex: none; margin-top: 1px"
-                />
-                Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.
-              </div>
+            <div class="scope">
+              <WifiOff
+                :size="14"
+                style="color: var(--ok); flex: none; margin-top: 1px"
+              />
+              Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.
             </div>
           </div>
+        </div>
 
-          <!-- Runtime & placement card -->
-          <div class="card">
-            <div class="card-h">
-              <span class="ico">
-                <Activity
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </span>
-              <span class="t">Runtime &amp; placement</span>
-            </div>
-            <div class="card-b">
-              <div class="kv">
-                <span class="k">Replicas</span>
-                <span class="v mono">{{ replicaText }}</span>
-                <span class="k">Mode</span>
-                <span class="v">{{ service.mode ?? '—' }}</span>
-                <span class="k">Stack</span>
-                <span class="v mono">{{ service.stackName ?? '—' }}</span>
-                <span class="k">Update state</span>
-                <span class="v">{{ service.updateState ?? 'idle' }}</span>
-              </div>
+        <!-- Runtime & placement card -->
+        <div class="card">
+          <div class="card-h">
+            <span class="ico">
+              <Activity
+                :size="16"
+                :stroke-width="1.75"
+              />
+            </span>
+            <span class="t">Runtime &amp; placement</span>
+          </div>
+          <div class="card-b">
+            <div class="kv">
+              <span class="k">Replicas</span>
+              <span class="v mono">{{ replicaText }}</span>
+              <span class="k">Mode</span>
+              <span class="v">{{ service.mode ?? '—' }}</span>
+              <span class="k">Stack</span>
+              <span class="v mono">{{ service.stackName ?? '—' }}</span>
+              <span class="k">Update state</span>
+              <span class="v">{{ service.updateState ?? 'idle' }}</span>
             </div>
           </div>
         </div>
       </div>
-
-      <!-- Loading skeleton -->
-      <div
-        v-else-if="servicePending"
-        class="skel-page"
-      />
     </div>
 
-    <ConfirmDangerDialog
-      :open="showRemoveConfirm"
-      title="Remove service"
-      :description="`Remove ${service?.name} from the cluster? This stops all tasks and deletes the service.`"
-      confirm-label="Remove"
-      :protected="isProtected"
-      @confirm="handleRemove"
-      @cancel="showRemoveConfirm = false"
+    <!-- Loading skeleton -->
+    <div
+      v-else-if="servicePending"
+      class="skel-page"
     />
+  </div>
 
-    <RuntimeDrawer
-      v-if="service"
-      :open="showRuntime"
-      target-type="service"
-      :target-id="service.serviceId"
-      :title="service.name"
-      :subtitle="service.imageRef"
-      :initial-tab="runtimeTab"
-      @close="showRuntime = false"
-    />
-  </TooltipProvider>
+  <ConfirmDangerDialog
+    :open="showRemoveConfirm"
+    title="Remove service"
+    :description="`Remove ${service?.name} from the cluster? This stops all tasks and deletes the service.`"
+    confirm-label="Remove"
+    :protected="isProtected"
+    @confirm="handleRemove"
+    @cancel="showRemoveConfirm = false"
+  />
+
+  <RuntimeDrawer
+    v-if="service"
+    :open="showRuntime"
+    target-type="service"
+    :target-id="service.serviceId"
+    :title="service.name"
+    :subtitle="service.imageRef"
+    :initial-tab="runtimeTab"
+    @close="showRuntime = false"
+  />
 </template>
 
 <style scoped>
