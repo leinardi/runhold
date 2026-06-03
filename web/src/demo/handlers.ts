@@ -1,0 +1,83 @@
+// URL router for demo mode. Matches method + path, returns response payload.
+
+import { ApiError } from '@/api/client'
+import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
+import * as adapter from './adapter'
+import { DL } from './dataset'
+
+type Handler = (match: RegExpMatchArray, params: URLSearchParams) => unknown
+
+function notFound(kind: string, id: string): never {
+  throw new ApiError(404, 'not_found', `demo: ${kind} '${id}' not found`)
+}
+
+function req<T>(val: T | undefined, kind: string, id: string): T {
+  if (val === undefined) notFound(kind, id)
+  return val
+}
+
+const DEMO_STREAM_ID = 'demo-stream'
+
+function startLogs(): { streamId: string } {
+  setTimeout(() => {
+    const lines = DL.logLines.map(l => ({
+      line: `${l.t} [${l.lvl.toUpperCase()}] ${l.msg}`,
+      ts: l.t,
+      stream: 'stdout' as const,
+    }))
+    dispatchLogChunk(DEMO_STREAM_ID, lines)
+    setTimeout(() => dispatchLogEnd(DEMO_STREAM_ID), 200)
+  }, 150)
+  return { streamId: DEMO_STREAM_ID }
+}
+
+// Order matters: more specific paths (with segments) must come before catch-alls.
+const ROUTES: [string, RegExp, Handler][] = [
+  // Agents
+  ['GET', /^\/api\/agents$/, () => adapter.listAgentsData()],
+  ['GET', /^\/api\/agents\/([^/]+)$/, m => req(adapter.getAgentData(m[1]), 'agent', m[1])],
+  // Nodes
+  ['GET', /^\/api\/nodes$/, () => adapter.listNodesData()],
+  ['GET', /^\/api\/nodes\/([^/]+)\/inspect$/, m => req(adapter.inspectNodeData(m[1]), 'node', m[1])],
+  ['GET', /^\/api\/nodes\/([^/]+)$/, m => req(adapter.getNodeData(m[1]), 'node', m[1])],
+  // Services
+  ['GET', /^\/api\/services$/, (_, p) => adapter.listServicesData(p)],
+  ['GET', /^\/api\/services\/([^/]+)\/inspect$/, m => req(adapter.inspectServiceData(m[1]), 'service', m[1])],
+  ['GET', /^\/api\/services\/([^/]+)$/, m => req(adapter.getServiceData(m[1]), 'service', m[1])],
+  ['POST', /^\/api\/services\/([^/]+)\/restart$/, () => adapter.demoActionData()],
+  ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
+  // Tasks
+  ['GET', /^\/api\/tasks$/, (_, p) => adapter.listTasksData(p)],
+  ['GET', /^\/api\/tasks\/([^/]+)$/, m => req(adapter.getTaskData(m[1]), 'task', m[1])],
+  // Containers
+  ['GET', /^\/api\/containers$/, (_, p) => adapter.listContainersData(p)],
+  ['GET', /^\/api\/containers\/([^/]+)\/inspect$/, m => req(adapter.inspectContainerData(m[1]), 'container', m[1])],
+  ['GET', /^\/api\/containers\/([^/]+)$/, m => req(adapter.getContainerData(m[1]), 'container', m[1])],
+  ['POST', /^\/api\/containers\/([^/]+)\/logs$/, () => startLogs()],
+  ['POST', /^\/api\/containers\/([^/]+)\/restart$/, () => adapter.demoActionData()],
+  ['POST', /^\/api\/containers\/([^/]+)\/stop$/, () => adapter.demoActionData()],
+  ['DELETE', /^\/api\/containers\/([^/]+)$/, () => adapter.demoActionData()],
+  // Streams
+  ['DELETE', /^\/api\/streams\/([^/]+)$/, () => null],
+  // Resources
+  ['GET', /^\/api\/networks$/, () => adapter.listNetworksData()],
+  ['GET', /^\/api\/networks\/([^/]+)$/, m => req(adapter.getNetworkData(m[1]), 'network', m[1])],
+  ['GET', /^\/api\/volumes$/, () => adapter.listVolumesData()],
+  ['GET', /^\/api\/configs$/, () => adapter.listConfigsData()],
+  ['GET', /^\/api\/configs\/([^/]+)$/, m => req(adapter.getConfigData(m[1]), 'config', m[1])],
+  ['GET', /^\/api\/secrets$/, () => adapter.listSecretsData()],
+  ['GET', /^\/api\/secrets\/([^/]+)$/, m => req(adapter.getSecretData(m[1]), 'secret', m[1])],
+  // Audit
+  ['GET', /^\/api\/audit$/, (_, p) => adapter.listAuditData(p)],
+  ['GET', /^\/api\/audit\/([^/]+)$/, m => req(adapter.getAuditData(m[1]), 'audit', m[1])],
+]
+
+export function dispatch(method: string, pathname: string, params: URLSearchParams): unknown {
+  for (const [m, re, handler] of ROUTES) {
+    if (m !== method) continue
+    const match = pathname.match(re)
+    if (match) return handler(match, params)
+  }
+  console.warn('[demo] no handler for', method, pathname)
+  throw new ApiError(404, 'not_found', `demo: no handler for ${method} ${pathname}`)
+}

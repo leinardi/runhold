@@ -20,6 +20,11 @@ export function errorMessage(err: unknown, fallback: string): string {
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (import.meta.env.VITE_DEMO) {
+    const { demoFetch } = await import('@/demo')
+    return demoFetch<T>(path, options)
+  }
+
   const { getToken } = useAuthToken()
   const token = getToken()
 

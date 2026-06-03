@@ -123,6 +123,12 @@ function disconnect() {
 }
 
 export function useEventStream() {
+  if (import.meta.env.VITE_DEMO) {
+    // No WebSocket in demo mode; mark connected so the error banner stays hidden.
+    onMounted(() => { isConnected.value = true })
+    return
+  }
+
   const queryClient = useQueryClient()
   const { getToken } = useAuthToken()
 
