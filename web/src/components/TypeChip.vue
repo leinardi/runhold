@@ -28,9 +28,9 @@ const label = computed(() => {
 .type-chip {
   display: inline-flex;
   align-items: center;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 500;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   padding: 1px 6px;
   border: 1px solid var(--border-default);
   background: var(--surface-3);

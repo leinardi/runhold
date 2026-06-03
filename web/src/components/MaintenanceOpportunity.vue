@@ -46,8 +46,8 @@ defineEmits<{
 .maint-opp {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 13px 15px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -81,13 +81,13 @@ defineEmits<{
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
 .mo-main__nm {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -95,22 +95,22 @@ defineEmits<{
 }
 
 .mo-main__dt {
-  font-size: 12px;
-  color: var(--fg-subtle);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .mo-action {
   height: 28px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   transition:
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);

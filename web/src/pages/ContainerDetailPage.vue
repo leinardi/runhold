@@ -274,8 +274,7 @@ async function handleInspect() {
               />
               <p
                 v-if="!auditEvents.length"
-                class="subtle"
-                style="font-size: 13px; padding: 8px 0"
+                class="subtle card-note"
               >
                 No activity recorded for this container.
               </p>
@@ -395,35 +394,35 @@ async function handleInspect() {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   line-height: normal;
 }
 
 .detail-title {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .substatus {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
   margin-top: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg-muted);
 }
 
 .img-ref {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-caption);
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -437,18 +436,18 @@ async function handleInspect() {
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
   flex-shrink: 0;
 }
 
 .act-btn {
   height: 30px !important;
-  padding: 0 11px !important;
-  font-size: 13px !important;
+  padding: 0 var(--space-3) !important;
+  font-size: var(--text-sm) !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: var(--space-1-5) !important;
 }
 
 .act-btn--danger:hover:not(:disabled) {
@@ -460,7 +459,7 @@ async function handleInspect() {
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -471,7 +470,7 @@ async function handleInspect() {
 .right-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .card {
@@ -484,22 +483,27 @@ async function handleInspect() {
 .card-h {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 15px;
+  gap: var(--space-2-5);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.card-h .t { font-size: 13.5px; font-weight: 600; }
+.card-h .t { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .card-h .ico { color: var(--fg-subtle); }
 
-.card-b { padding: 15px; }
+.card-b { padding: var(--space-4); }
+
+.card-note {
+  font-size: var(--text-sm);
+  padding: var(--space-2) 0;
+}
 
 .timeline { display: flex; flex-direction: column; }
 
 .tl-row {
   display: flex;
-  gap: 12px;
-  padding: 9px 0;
+  gap: var(--space-3);
+  padding: var(--space-2-5) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -507,7 +511,7 @@ async function handleInspect() {
 
 .tl-row .tm {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   width: 64px;
   flex: none;
@@ -517,7 +521,7 @@ async function handleInspect() {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   flex: none;
   background: var(--fg-faint);
 }
@@ -527,25 +531,25 @@ async function handleInspect() {
 .tl-row.warn .dot { background: var(--warn); }
 .tl-row.danger .dot { background: var(--danger); }
 
-.tl-row .tx { font-size: 13px; color: var(--fg); }
+.tl-row .tx { font-size: var(--text-sm); color: var(--fg); }
 
 .kv {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 9px 16px;
+  gap: var(--space-2-5) var(--space-4);
   align-items: center;
 }
 
 .kv .k {
   font-family: var(--font-cond);
-  font-size: 10.5px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
 }
 
 .kv .v {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -554,6 +558,6 @@ async function handleInspect() {
 
 .kv .v.mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
 }
 </style>

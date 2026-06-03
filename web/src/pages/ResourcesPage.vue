@@ -199,6 +199,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   <th
                     scope="row"
+                    data-label="Network"
                     class="rowhead"
                   >
                     {{ n.name }}
@@ -289,6 +290,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   <th
                     scope="row"
+                    data-label="Volume"
                     class="rowhead"
                   >
                     {{ v.volumeName }}
@@ -307,8 +309,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                   </td>
                   <td
                     data-label="Mountpoint"
-                    class="subtle mono"
-                    style="font-size: 11.5px"
+                    class="subtle mono res-path"
                   >
                     {{ v.mountPoint ?? '—' }}
                   </td>
@@ -382,6 +383,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   <th
                     scope="row"
+                    data-label="Config"
                     class="rowhead"
                   >
                     {{ c.name }}
@@ -482,6 +484,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   <th
                     scope="row"
+                    data-label="Secret"
                     class="rowhead"
                   >
                     {{ s.name }}
@@ -556,22 +559,22 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
 }
 
 .tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -581,12 +584,12 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 
 .tab {
   height: 36px;
-  padding: 0 13px;
+  padding: 0 var(--space-3);
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 500;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--fg-subtle);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -628,7 +631,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 }
 
 .fb-count {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   margin-left: auto;
 }
@@ -646,23 +649,23 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .tbl th,
 .tbl td {
-  padding: 10px 15px;
+  padding: var(--density-cell-padding-y) var(--space-4);
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .tbl th {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   background: var(--surface-1);
 }
 
@@ -676,7 +679,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 }
 
 .rowhead {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
@@ -695,7 +698,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .qa {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .iconact {
@@ -726,22 +729,26 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .res-note {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
-  font-size: 12px;
-  color: var(--fg-subtle);
+  gap: var(--space-2);
+  padding: var(--density-cell-padding-y) var(--space-4);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
   background: var(--surface-1);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .label-chip {
   display: inline-flex;
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: var(--fg-muted);
   background: var(--surface-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 1px 6px;
-  margin-right: 4px;
+  padding: 1px var(--space-1-5);
+  margin-right: var(--space-1);
+}
+
+.res-path {
+  font-size: var(--text-caption);
 }
 </style>

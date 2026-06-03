@@ -1,28 +1,70 @@
 <script setup lang="ts">
-import { CircleHelp, GitCompare, Undo2, Unplug } from '@lucide/vue'
+import { CircleHelp, GitCompare, TriangleAlert, Undo2, Unplug, WifiOff } from '@lucide/vue'
 import { computed } from 'vue'
 
-type DriftType = 'image-drift' | 'rollback' | 'unmanaged' | 'orphaned'
+type DriftType =
+  | 'image-digest-drift'
+  | 'rollback-detected'
+  | 'unmanaged-resource'
+  | 'orphaned-compose-container'
+  | 'agent-offline'
+  | 'image-drift'
+  | 'rollback'
+  | 'unmanaged'
+  | 'orphaned'
 
 const props = defineProps<{
   type: DriftType
 }>()
 
-const label = computed(() => {
+const config = computed(() => {
   switch (props.type) {
-    case 'image-drift': return 'Drift'
-    case 'rollback': return 'Rollback'
-    case 'unmanaged': return 'Unmanaged'
-    default: return 'Orphaned'
-  }
-})
-
-const icon = computed(() => {
-  switch (props.type) {
-    case 'image-drift': return GitCompare
-    case 'rollback': return Undo2
-    case 'unmanaged': return CircleHelp
-    default: return Unplug
+    case 'image-digest-drift':
+    case 'image-drift':
+      return {
+        cls: 'drift-badge--drift',
+        icon: GitCompare,
+        label: 'Digest drift',
+        title: 'Running digest differs from the declared reference.',
+      }
+    case 'rollback-detected':
+    case 'rollback':
+      return {
+        cls: 'drift-badge--rollback',
+        icon: Undo2,
+        label: 'Rollback detected',
+        title: 'An update was rolled back to the previous spec.',
+      }
+    case 'unmanaged-resource':
+    case 'unmanaged':
+      return {
+        cls: 'drift-badge--unmanaged',
+        icon: CircleHelp,
+        label: 'Unmanaged',
+        title: 'Not declared in IaC. DriftLock observes but does not manage it.',
+      }
+    case 'agent-offline':
+      return {
+        cls: 'drift-badge--agent',
+        icon: WifiOff,
+        label: 'Agent offline',
+        title: "The node's agent is unreachable; state may be stale.",
+      }
+    case 'orphaned-compose-container':
+    case 'orphaned':
+      return {
+        cls: 'drift-badge--orphaned',
+        icon: Unplug,
+        label: 'Orphaned container',
+        title: 'A Compose container whose project is no longer declared.',
+      }
+    default:
+      return {
+        cls: 'drift-badge--unmanaged',
+        icon: TriangleAlert,
+        label: props.type,
+        title: props.type,
+      }
   }
 })
 </script>
@@ -30,16 +72,17 @@ const icon = computed(() => {
 <template>
   <span
     class="drift-badge"
-    :class="`drift-badge--${type}`"
+    :class="config.cls"
+    :title="config.title"
   >
     <component
-      :is="icon"
+      :is="config.icon"
       :size="12"
-      :stroke-width="2"
+      :stroke-width="1.75"
       class="drift-badge__icon"
       aria-hidden="true"
     />
-    {{ label }}
+    {{ config.label }}
   </span>
 </template>
 
@@ -47,15 +90,15 @@ const icon = computed(() => {
 .drift-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   height: 21px;
-  padding: 0 9px 0 7px;
+  padding: 0 var(--space-2) 0 var(--space-1-5);
   border-radius: var(--radius-full);
   border: 1px solid;
   font-family: var(--font-cond);
-  font-weight: 600;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -64,27 +107,33 @@ const icon = computed(() => {
   flex-shrink: 0;
 }
 
-.drift-badge--image-drift {
+.drift-badge--drift {
   background: var(--warn-bg);
   border-color: var(--warn-border);
-  color: var(--warn-fg);
+  color: var(--badge-drift);
 }
 
 .drift-badge--rollback {
   background: var(--danger-bg);
   border-color: var(--danger-border);
-  color: var(--danger-fg);
+  color: var(--badge-rollback);
 }
 
 .drift-badge--unmanaged {
   background: var(--surface-3);
   border-color: var(--border-default);
-  color: var(--fg-muted);
+  color: var(--badge-unmanaged);
 }
 
 .drift-badge--orphaned {
   background: var(--surface-3);
   border-color: var(--border-default);
-  color: var(--fg-muted);
+  color: var(--badge-orphaned);
+}
+
+.drift-badge--agent {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--badge-agent);
 }
 </style>

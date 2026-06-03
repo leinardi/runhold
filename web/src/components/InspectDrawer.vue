@@ -90,15 +90,15 @@ function formatJson(obj: unknown): string {
 <style scoped>
 .drawer-tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   padding: var(--space-2) var(--space-5);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .drawer-tab {
   font-size: var(--text-sm);
-  font-weight: 500;
-  padding: 6px 12px;
+  font-weight: var(--weight-medium);
+  padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-md);
   border: none;
   background: transparent;

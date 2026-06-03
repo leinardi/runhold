@@ -28,10 +28,10 @@ const defaultRows = 3
 
 <style scoped>
 .skeleton-card {
-  background: var(--surface-1);
+  background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-4);
+  padding: var(--space-3-5) var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -59,7 +59,7 @@ const defaultRows = 3
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s var(--ease-out) infinite;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
 .skeleton--title {
@@ -80,5 +80,11 @@ const defaultRows = 3
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
 }
 </style>

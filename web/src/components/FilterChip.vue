@@ -28,11 +28,11 @@ defineEmits<{
 .filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   height: 30px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 600;
+  padding: 0 var(--space-3);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   border-radius: var(--radius-full);
   border: 1px solid var(--border-default);
   background: var(--surface-2);
@@ -62,8 +62,8 @@ defineEmits<{
 
 .filter-chip__count {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
   opacity: 0.8;
 }
 </style>

@@ -93,10 +93,11 @@ const detail = computed(() => {
   display: grid;
   grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 15px;
+  gap: var(--space-2-5);
+  min-height: var(--density-row-height);
+  padding: var(--density-cell-padding-y) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
 }
 
 .act-row:last-child {
@@ -105,7 +106,7 @@ const detail = computed(() => {
 
 .act-t {
   color: var(--fg-faint);
-  font-size: 12px;
+  font-size: var(--text-caption);
   font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -139,7 +140,7 @@ const detail = computed(() => {
 
 .act-actor {
   color: var(--fg-muted);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -147,7 +148,7 @@ const detail = computed(() => {
 
 .act-action {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -155,7 +156,7 @@ const detail = computed(() => {
 }
 
 .act-target {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -190,13 +191,13 @@ const detail = computed(() => {
   .act-row {
     grid-template-columns: auto 1fr;
     grid-auto-rows: auto;
-    gap: 4px 10px;
-    padding: 12px 14px;
+    gap: var(--space-1) var(--space-2-5);
+    padding: var(--space-3) var(--space-3-5);
   }
 
   .act-t {
     grid-column: 2;
-    font-size: 11.5px;
+    font-size: var(--text-caption);
   }
 
   .act-ic {

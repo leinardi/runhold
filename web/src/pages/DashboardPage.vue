@@ -233,21 +233,21 @@ const lastChecked = computed(() =>
 }
 
 .page-head {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
   line-height: normal;
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
 .inv-skeleton {
@@ -255,36 +255,36 @@ const lastChecked = computed(() =>
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  margin-bottom: 22px;
+  margin-bottom: var(--space-6);
 }
 
 .dash-section {
-  margin-bottom: 26px;
+  margin-bottom: var(--space-6);
 }
 
 .dash-h {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 11px;
+  gap: var(--space-2-5);
+  margin-bottom: var(--space-2-5);
   color: var(--fg-subtle);
 }
 
 .dash-h .t {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
   color: var(--fg);
   letter-spacing: -0.005em;
 }
 
 .count {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
   color: var(--danger-fg);
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
-  padding: 0 7px;
+  padding: 0 var(--space-2);
   height: 18px;
   display: inline-flex;
   align-items: center;
@@ -295,9 +295,9 @@ const lastChecked = computed(() =>
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   color: var(--fg-subtle);
   background: none;
   border: none;
@@ -331,8 +331,8 @@ const lastChecked = computed(() =>
 .maint-opp {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 13px 15px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 
 .mo-ic {
@@ -355,31 +355,31 @@ const lastChecked = computed(() =>
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
 .mo-main__nm {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
 }
 
 .mo-main__dt {
-  font-size: 12px;
-  color: var(--fg-subtle);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .mo-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-2-5);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   color: var(--fg-muted);
   background: transparent;
   text-decoration: none;

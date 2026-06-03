@@ -319,7 +319,7 @@ const terminalTooltip = 'Available in v0.3'
                 class="act-btn act-btn--icon"
                 aria-label="More actions"
               >
-                <span style="font-size: 18px; line-height: 1; letter-spacing: 2px">···</span>
+                <span class="more-glyph">···</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
@@ -396,6 +396,7 @@ const terminalTooltip = 'Available in v0.3'
                   >
                     <th
                       scope="row"
+                      data-label="Task"
                       class="rowhead mono"
                     >
                       {{ service.serviceId.slice(0, 7) }}.{{ task.slot ?? '?' }}
@@ -469,8 +470,7 @@ const terminalTooltip = 'Available in v0.3'
               </div>
               <p
                 v-else
-                class="subtle"
-                style="font-size: 13px; padding: 8px 0"
+                class="subtle card-note"
               >
                 No changes recorded in this window.
               </p>
@@ -598,8 +598,8 @@ const terminalTooltip = 'Available in v0.3'
 .back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 13px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
   color: var(--fg-muted);
   background: none;
   border: none;
@@ -619,24 +619,24 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .detail-title {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .wl-substatus {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
   margin-top: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg-muted);
 }
 
@@ -647,7 +647,7 @@ const terminalTooltip = 'Available in v0.3'
 
 .img-ref {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-caption);
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -665,22 +665,22 @@ const terminalTooltip = 'Available in v0.3'
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
   flex-shrink: 0;
 }
 
 .act-btn {
   height: 30px !important;
-  padding: 0 11px !important;
-  font-size: 13px !important;
+  padding: 0 var(--space-3) !important;
+  font-size: var(--text-sm) !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: var(--space-1-5) !important;
 }
 
 .act-btn--icon {
-  padding: 0 10px !important;
+  padding: 0 var(--space-2-5) !important;
 }
 
 .item-danger {
@@ -692,10 +692,16 @@ const terminalTooltip = 'Available in v0.3'
   background: var(--danger-bg);
 }
 
+.more-glyph {
+  font-size: var(--text-xl);
+  line-height: 1;
+  letter-spacing: var(--space-0-5);
+}
+
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -708,7 +714,7 @@ const terminalTooltip = 'Available in v0.3'
 .right-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .card {
@@ -721,14 +727,14 @@ const terminalTooltip = 'Available in v0.3'
 .card-h {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 15px;
+  gap: var(--space-2-5);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .card-h .t {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .card-h .ico {
@@ -739,28 +745,33 @@ const terminalTooltip = 'Available in v0.3'
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .card-b {
-  padding: 15px;
+  padding: var(--space-4);
+}
+
+.card-note {
+  font-size: var(--text-sm);
+  padding: var(--space-2) 0;
 }
 
 .tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 0 12px;
+  padding: 0 var(--space-3);
 }
 
 .tab {
   height: 36px;
-  padding: 0 13px;
+  padding: 0 var(--space-3);
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 500;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--fg-subtle);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -787,23 +798,23 @@ const terminalTooltip = 'Available in v0.3'
 .tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .tbl th,
 .tbl td {
-  padding: 10px 15px;
+  padding: var(--density-cell-padding-y) var(--space-4);
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .tbl th {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .tbl tbody tr:last-child td,
@@ -822,28 +833,28 @@ const terminalTooltip = 'Available in v0.3'
 
 .rowhead {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
   color: var(--fg);
   white-space: nowrap;
 }
 
 .digest-col {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-muted);
 }
 
 .task-err {
-  font-size: 11px;
+  font-size: var(--text-micro);
   color: var(--danger-fg);
   font-family: var(--font-mono);
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }
 
 .empty-cell {
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: center;
-  padding: 24px 15px !important;
+  padding: var(--space-6) var(--space-4) !important;
 }
 
 .timeline {
@@ -853,8 +864,8 @@ const terminalTooltip = 'Available in v0.3'
 
 .tl-row {
   display: flex;
-  gap: 12px;
-  padding: 9px 0;
+  gap: var(--space-3);
+  padding: var(--space-2-5) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -864,7 +875,7 @@ const terminalTooltip = 'Available in v0.3'
 
 .tl-row .tm {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   width: 64px;
   flex: none;
@@ -874,7 +885,7 @@ const terminalTooltip = 'Available in v0.3'
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   flex: none;
   background: var(--fg-faint);
 }
@@ -896,7 +907,7 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .tl-row .tx {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg);
 }
 
@@ -904,15 +915,15 @@ const terminalTooltip = 'Available in v0.3'
   font-family: var(--font-cond);
   font-size: 9px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 0 5px;
+  padding: 0 var(--space-1-5);
   height: 15px;
   display: inline-flex;
   align-items: center;
-  margin-left: 8px;
+  margin-left: var(--space-2);
 }
 
 .subtle {
@@ -922,20 +933,20 @@ const terminalTooltip = 'Available in v0.3'
 .digest {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .digline {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--space-2-5);
 }
 
 .digline .tag {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
   white-space: nowrap;
   min-width: 80px;
@@ -943,7 +954,7 @@ const terminalTooltip = 'Available in v0.3'
 
 .digline .hash {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-caption);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -951,55 +962,55 @@ const terminalTooltip = 'Available in v0.3'
 }
 
 .updnote {
-  margin-top: 14px;
-  padding: 11px 13px;
+  margin-top: var(--space-3-5);
+  padding: var(--space-3) var(--space-3-5);
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
 .updnote .us {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .updnote .um {
-  font-size: 12px;
-  color: var(--fg-subtle);
-  margin-top: 4px;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
   line-height: 1.5;
 }
 
 .scope {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-1);
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--fg-subtle);
+  margin-top: var(--space-3-5);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
   line-height: 1.5;
 }
 
 .kv {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 9px 16px;
+  gap: var(--space-2-5) var(--space-4);
   align-items: center;
 }
 
 .kv .k {
   font-family: var(--font-cond);
-  font-size: 10.5px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
 }
 
 .kv .v {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1008,7 +1019,7 @@ const terminalTooltip = 'Available in v0.3'
 
 .kv .v.mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-caption);
 }
 
 .skel-page {

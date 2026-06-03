@@ -213,23 +213,23 @@ function toggleReducedMotion() {
 }
 
 .page-head h1 {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
 }
 
 .sub {
-  font-size: 13px;
-  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
   margin: 0;
 }
 
 .settings-grid {
   display: grid;
   grid-template-columns: 232px 1fr;
-  gap: 18px;
+  gap: var(--space-4-5);
   align-items: start;
 }
 
@@ -242,18 +242,18 @@ function toggleReducedMotion() {
 .settings-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .set-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   height: 34px;
-  padding: 0 11px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--fg-muted);
   background: none;
   border: 1px solid transparent;
@@ -285,24 +285,24 @@ function toggleReducedMotion() {
 }
 
 .card-b {
-  padding: 15px;
+  padding: var(--space-4);
 }
 
 .set-row {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 16px 0;
+  gap: var(--space-5);
+  padding: var(--space-4) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .set-row:first-child {
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 
 .set-row:last-child {
   border-bottom: none;
-  padding-bottom: 4px;
+  padding-bottom: var(--space-1);
 }
 
 .set-row > div:first-child {
@@ -310,14 +310,14 @@ function toggleReducedMotion() {
 }
 
 .set-label {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .set-help {
-  font-size: 12px;
-  color: var(--fg-subtle);
-  margin-top: 3px;
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin-top: var(--space-1);
   line-height: 1.5;
   max-width: 420px;
 }
@@ -334,11 +334,11 @@ function toggleReducedMotion() {
 .seg-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   height: 32px;
-  padding: 0 13px;
-  font-size: 12.5px;
-  font-weight: 600;
+  padding: 0 var(--space-3);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
   background: none;
   border: none;
   color: var(--fg-muted);
@@ -388,6 +388,6 @@ function toggleReducedMotion() {
 
 .switch.on .knob {
   transform: translateX(18px);
-  background: #fff;
+  background: var(--fg-on-solid);
 }
 </style>

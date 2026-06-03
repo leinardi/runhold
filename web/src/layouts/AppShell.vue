@@ -1,16 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { TriangleAlert } from '@lucide/vue'
 import Sidebar from './Sidebar.vue'
 import Topbar from './Topbar.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { useEventStream } from '@/composables/useEventStream'
 import { useConnectionState } from '@/composables/useConnectionState'
+import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
 
 const { mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
+const { offlineAgents, offlineAgentCount } = useOfflineAgents()
+
+const offlineAgentLabel = computed(() => {
+  const [first] = offlineAgents.value
+  if (offlineAgentCount.value === 1 && first) {
+    return `Agent ${first.displayName || first.hostname} is offline. Data may be stale.`
+  }
+  return `${offlineAgentCount.value} agents are offline. Data may be stale.`
+})
 
 useKeyboardNav()
 useEventStream()
@@ -32,6 +45,27 @@ useEventStream()
 
     <div class="shell__body">
       <Topbar />
+
+      <Transition name="banner">
+        <div
+          v-if="offlineAgentCount > 0"
+          class="agent-banner"
+          role="alert"
+        >
+          <TriangleAlert
+            :size="16"
+            :stroke-width="1.75"
+            aria-hidden="true"
+          />
+          <span>{{ offlineAgentLabel }}</span>
+          <RouterLink
+            to="/nodes"
+            class="agent-banner__link"
+          >
+            View node →
+          </RouterLink>
+        </div>
+      </Transition>
 
       <Transition name="banner">
         <ErrorBanner
@@ -78,8 +112,31 @@ useEventStream()
 .shell__scrim {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.55);
+  background: var(--scrim);
   z-index: 40;
+}
+
+.agent-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4-5);
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.agent-banner__link {
+  margin-left: auto;
+  color: var(--primary);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.agent-banner__link:hover {
+  color: var(--primary-hover);
 }
 
 /* Tablet: icon rail */

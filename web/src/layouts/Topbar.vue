@@ -91,10 +91,10 @@ const healthLabel = computed(() =>
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   height: 54px;
-  padding: 0 18px;
-  background: color-mix(in oklch, var(--bg-base) 80%, transparent);
+  padding: 0 var(--space-4-5);
+  background: var(--surface-glass);
   border-bottom: 1px solid var(--border-subtle);
   backdrop-filter: blur(8px);
   position: sticky;
@@ -129,15 +129,15 @@ const healthLabel = computed(() =>
 .topbar__health {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
   height: 30px;
-  padding: 0 11px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-full);
   background: var(--surface-2);
   color: var(--fg-muted);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -163,18 +163,18 @@ const healthLabel = computed(() =>
 }
 
 .topbar__health-label {
-  font-size: 12.5px;
+  font-size: var(--text-sm);
 }
 
 .topbar__search {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2-5);
   flex: 0 1 360px;
   min-width: 240px;
   max-width: 420px;
   height: 34px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--surface-2);
@@ -208,16 +208,16 @@ const healthLabel = computed(() =>
 
 .topbar__kbd-group {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   flex-shrink: 0;
 }
 
 .topbar__kbd {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-micro);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xs);
-  padding: 1px 6px;
+  padding: 1px var(--space-1-5);
   color: var(--fg-faint);
 }
 
@@ -229,9 +229,9 @@ const healthLabel = computed(() =>
 .topbar__user-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 34px;
-  padding: 0 9px 0 5px;
+  padding: 0 var(--space-2-5) 0 var(--space-1-5);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-full);
   background: var(--surface-2);
@@ -260,8 +260,8 @@ const healthLabel = computed(() =>
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-bold);
   font-family: var(--font-sans);
   text-transform: uppercase;
   flex-shrink: 0;
@@ -275,13 +275,13 @@ const healthLabel = computed(() =>
 }
 
 .topbar__name {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
 }
 
 .topbar__role {
-  font-size: 10.5px;
+  font-size: var(--text-nano);
   color: var(--fg-subtle);
 }
 

@@ -1,30 +1,48 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckCircle, ArrowUpCircle, AlertTriangle, Pin, Eye, ShieldAlert } from '@lucide/vue'
+import { ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, Lock, Pin } from '@lucide/vue'
 
-type UpdateStatus = 'current' | 'update-available' | 'major' | 'pinned' | 'monitor' | 'auth-failed'
+type UpdateStatus =
+  | 'current'
+  | 'available'
+  | 'update-available'
+  | 'major'
+  | 'pinned'
+  | 'monitor'
+  | 'auth-failed'
+  | 'registry-auth'
 
 const props = defineProps<{
   updateStatus?: string
+  stale?: boolean
 }>()
 
 const config = computed(() => {
   switch (props.updateStatus as UpdateStatus | undefined) {
     case 'current':
-      return { icon: CheckCircle, cls: 'update--ok', label: 'Up to date' }
+      return { icon: CheckCircle, cls: 'update--ok', label: 'Current', title: 'Running digest matches the declared reference.' }
+    case 'available':
     case 'update-available':
-      return { icon: ArrowUpCircle, cls: 'update--release', label: 'Update available' }
+      return { icon: ArrowDownCircle, cls: 'update--warn', label: 'Update available', title: 'Same reference, new digest. DriftLock can apply it.' }
     case 'major':
-      return { icon: AlertTriangle, cls: 'update--warn', label: 'Major update' }
+      return { icon: ArrowUpCircle, cls: 'update--release', label: 'Major available', title: 'Newer major version exists. Informational only; adopt via IaC.' }
     case 'pinned':
-      return { icon: Pin, cls: 'update--muted', label: 'Pinned' }
+      return { icon: Pin, cls: 'update--muted', label: 'Pinned', title: 'Semver-pinned tag; automatic refresh disabled by policy.' }
     case 'monitor':
-      return { icon: Eye, cls: 'update--info', label: 'Monitoring' }
+      return { icon: Eye, cls: 'update--muted', label: 'Monitor only', title: 'Policy: observe but never refresh.' }
     case 'auth-failed':
-      return { icon: ShieldAlert, cls: 'update--danger', label: 'Auth failed' }
+    case 'registry-auth':
+      return { icon: Lock, cls: 'update--danger', label: 'Registry auth failed', title: 'Cannot reach registry; digest check skipped.' }
     default:
       return null
   }
+})
+
+const title = computed(() => {
+  if (!config.value) return undefined
+  return props.stale
+    ? `${config.value.title} Agent offline — digest check may be stale.`
+    : config.value.title
 })
 </script>
 
@@ -32,12 +50,13 @@ const config = computed(() => {
   <span
     v-if="config"
     class="update-badge"
-    :class="config.cls"
+    :class="[config.cls, stale && 'update-badge--stale']"
+    :title="title"
   >
     <component
       :is="config.icon"
       :size="13"
-      :stroke-width="2"
+      :stroke-width="1.75"
       aria-hidden="true"
     />
     <span>{{ config.label }}</span>
@@ -48,12 +67,13 @@ const config = computed(() => {
 .update-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: var(--text-xs);
-  font-weight: 500;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   border-radius: var(--radius-full);
-  padding: 2px 8px 2px 6px;
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1-5);
   border: 1px solid transparent;
+  white-space: nowrap;
 }
 
 .update--ok {
@@ -90,5 +110,11 @@ const config = computed(() => {
   background: var(--danger-bg);
   border-color: var(--danger-border);
   color: var(--danger);
+}
+
+.update-badge--stale {
+  background: transparent;
+  border-color: var(--border-default);
+  color: var(--fg-faint);
 }
 </style>

@@ -270,8 +270,7 @@ async function handleInspect() {
               Docker engine
             </div>
             <div
-              class="v mono"
-              style="font-size: 14px"
+              class="v mono summary-small"
             >
               {{ node.engineVersion }}
             </div>
@@ -295,8 +294,7 @@ async function handleInspect() {
               Disk reclaimable
             </div>
             <div
-              class="v mono"
-              style="font-size: 14px"
+              class="v mono summary-small"
               :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--warn-fg)' }"
             >
               —
@@ -321,8 +319,7 @@ async function handleInspect() {
                 </span>
                 <span class="t">Workloads on this node</span>
                 <span
-                  class="right subtle"
-                  style="font-size: 12px"
+                  class="right subtle section-count"
                 >{{ nodeServices.length }} workloads</span>
               </div>
               <div class="tbl-wrap">
@@ -344,7 +341,7 @@ async function handleInspect() {
                     >
                       <td
                         data-label="Workload"
-                        style="font-weight: 600"
+                        class="table-strong"
                       >
                         {{ svc.name }}
                       </td>
@@ -409,8 +406,7 @@ async function handleInspect() {
               >
                 <div
                   v-if="isOffline"
-                  class="subtle"
-                  style="font-size: 13px; display: flex; gap: 8px; align-items: center"
+                  class="subtle prune-note prune-note--inline"
                 >
                   <WifiOff
                     :size="15"
@@ -421,8 +417,7 @@ async function handleInspect() {
                 </div>
                 <template v-else>
                   <div
-                    class="subtle"
-                    style="font-size: 12.5px; margin-bottom: 12px; line-height: 1.5"
+                    class="subtle prune-note"
                   >
                     Dry-run of <span class="mono">docker system prune</span> on
                     <span class="mono">{{ node.hostname }}</span>.
@@ -448,13 +443,11 @@ async function handleInspect() {
               <span class="t">Recent node events</span>
             </div>
             <div
-              class="card-b"
-              style="padding-top: 6px; padding-bottom: 6px"
+              class="card-b card-b--compact"
             >
               <div
                 v-if="isOffline"
-                class="subtle"
-                style="font-size: 13px; padding: 6px 0; line-height: 1.5"
+                class="subtle card-note card-note--compact"
               >
                 No events since the agent went offline at
                 <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span>.
@@ -476,8 +469,7 @@ async function handleInspect() {
               </div>
               <p
                 v-else
-                class="subtle"
-                style="font-size: 13px; padding: 8px 0"
+                class="subtle card-note"
               >
                 No events recorded for this node.
               </p>
@@ -530,42 +522,42 @@ async function handleInspect() {
 .nd-head {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  gap: var(--space-4);
   line-height: normal;
 }
 
 .detail-title {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
   margin: 0;
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .leadtag {
   font-family: var(--font-cond);
-  font-size: 9.5px;
-  font-weight: 600;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-subtle);
   background: var(--surface-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs);
-  padding: 2px 8px;
+  padding: var(--space-0-5) var(--space-2);
 }
 
 .meta {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2-5);
   flex-wrap: wrap;
-  margin-top: 8px;
-  font-size: 13px;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
   color: var(--fg-muted);
 }
 
@@ -584,10 +576,10 @@ async function handleInspect() {
 .banner {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 12px 15px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -605,58 +597,66 @@ async function handleInspect() {
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   flex-wrap: wrap;
 }
 
 .act-btn {
   height: 30px !important;
-  padding: 0 11px !important;
-  font-size: 13px !important;
+  padding: 0 var(--space-3) !important;
+  font-size: var(--text-sm) !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: var(--space-1-5) !important;
 }
 
 .nd-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .sumcard {
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 14px 15px;
+  padding: var(--space-3-5) var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .sumcard .k {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
 }
 
 .sumcard .v {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
   color: var(--fg);
 }
 
 .sumcard .sub {
-  font-size: 11.5px;
-  color: var(--fg-subtle);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.summary-small {
+  font-size: var(--text-base);
+}
+
+.section-count {
+  font-size: var(--text-caption);
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -669,7 +669,7 @@ async function handleInspect() {
 .left-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .card {
@@ -682,14 +682,14 @@ async function handleInspect() {
 .card-h {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 15px;
+  gap: var(--space-2-5);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .card-h .t {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .card-h .ico {
@@ -701,7 +701,22 @@ async function handleInspect() {
 }
 
 .card-b {
-  padding: 15px;
+  padding: var(--space-4);
+}
+
+.card-b--compact {
+  padding-top: var(--space-1-5);
+  padding-bottom: var(--space-1-5);
+}
+
+.card-note {
+  font-size: var(--text-sm);
+  padding: var(--space-2) 0;
+  line-height: var(--lh-normal);
+}
+
+.card-note--compact {
+  padding: var(--space-1-5) 0;
 }
 
 .tbl-wrap {
@@ -711,23 +726,23 @@ async function handleInspect() {
 .tbl {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .tbl th,
 .tbl td {
-  padding: 10px 15px;
+  padding: var(--density-cell-padding-y) var(--space-4);
   text-align: left;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .tbl th {
   font-family: var(--font-cond);
-  font-size: 10px;
+  font-size: var(--text-nano);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .tbl tbody tr:last-child td {
@@ -743,7 +758,7 @@ async function handleInspect() {
 }
 
 .img-cell {
-  font-size: 12px;
+  font-size: var(--text-caption);
   color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -758,8 +773,21 @@ async function handleInspect() {
 }
 
 .prune-empty {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+.prune-note {
+  font-size: var(--text-caption);
+  line-height: var(--lh-normal);
+  margin-bottom: var(--space-3);
+}
+
+.prune-note--inline {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: 0;
 }
 
 .timeline {
@@ -769,8 +797,8 @@ async function handleInspect() {
 
 .tl-row {
   display: flex;
-  gap: 12px;
-  padding: 9px 0;
+  gap: var(--space-3);
+  padding: var(--space-2-5) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -780,7 +808,7 @@ async function handleInspect() {
 
 .tl-row .tm {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--text-caption);
   color: var(--fg-faint);
   width: 64px;
   flex: none;
@@ -790,7 +818,7 @@ async function handleInspect() {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: var(--space-1);
   flex: none;
   background: var(--fg-faint);
 }
@@ -801,13 +829,17 @@ async function handleInspect() {
 .tl-row.danger .dot { background: var(--danger); }
 
 .tl-row .tx {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--fg);
 }
 
 .toggle-btn {
   height: 24px !important;
-  font-size: 12px !important;
-  padding: 0 8px !important;
+  font-size: var(--text-caption) !important;
+  padding: 0 var(--space-2) !important;
+}
+
+.table-strong {
+  font-weight: var(--weight-semibold);
 }
 </style>
