@@ -26,11 +26,6 @@ defineProps<{
       <span class="inv-item__label">Nodes</span>
     </span>
 
-    <span
-      class="inv-sep"
-      aria-hidden="true"
-    />
-
     <span class="inv-item">
       <Boxes
         :size="14"
@@ -41,11 +36,6 @@ defineProps<{
       <span class="inv-item__label">Workloads</span>
     </span>
 
-    <span
-      class="inv-sep"
-      aria-hidden="true"
-    />
-
     <span class="inv-item">
       <Container
         :size="14"
@@ -53,13 +43,8 @@ defineProps<{
         aria-hidden="true"
       />
       <span class="inv-item__value">{{ runningContainers }} / {{ totalContainers }}</span>
-      <span class="inv-item__label">Healthy containers</span>
+      <span class="inv-item__label">Containers</span>
     </span>
-
-    <span
-      class="inv-sep"
-      aria-hidden="true"
-    />
 
     <span class="inv-item">
       <Radio
@@ -68,22 +53,22 @@ defineProps<{
         aria-hidden="true"
       />
       <span class="inv-item__value">{{ onlineAgents }} / {{ totalAgents }}</span>
-      <span class="inv-item__label">Agents online</span>
+      <span class="inv-item__label">Agents</span>
     </span>
   </div>
 </template>
 
 <style scoped>
 .inv-strip {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   align-items: center;
-  gap: var(--space-4-5);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2-5) var(--space-5);
+  padding: var(--space-3) var(--space-4-5);
   margin-bottom: var(--space-6);
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  line-height: normal;
 }
 
 .inv-item {
@@ -100,21 +85,14 @@ defineProps<{
 
 .inv-item__value {
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--fg);
 }
 
 .inv-item__label {
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-}
-
-.inv-sep {
-  width: 1px;
-  height: 22px;
-  background: var(--border-subtle);
-  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
 }
 </style>
