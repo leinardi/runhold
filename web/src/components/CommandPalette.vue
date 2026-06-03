@@ -257,6 +257,7 @@ function flatIndex(groupIndex: number, itemIndex: number) {
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: var(--text-md);
+  padding-inline: 2px;
 }
 
 .pal-input input::placeholder {

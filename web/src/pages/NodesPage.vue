@@ -74,7 +74,8 @@ function clearFilters() {
       <SearchInput
         v-model="searchQuery"
         placeholder="Filter by node, address, role…"
-        :max-width="280"
+        variant="filter"
+        :max-width="240"
       />
 
       <div class="filter-chips">
