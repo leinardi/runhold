@@ -26,14 +26,18 @@ defineProps<{
   grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
   align-items: center;
   gap: var(--space-2-5);
-  padding: var(--density-cell-padding-y) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--surface-2);
   font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  font-weight: var(--weight-bold);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
   color: var(--fg-faint);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .act-head--compact {

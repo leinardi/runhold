@@ -94,10 +94,9 @@ const detail = computed(() => {
   grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
   align-items: center;
   gap: var(--space-2-5);
-  min-height: var(--density-row-height);
-  padding: var(--density-cell-padding-y) var(--space-4);
+  padding: var(--space-2-5) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--text-caption);
+  font-size: var(--text-sm);
 }
 
 .act-row:last-child {
