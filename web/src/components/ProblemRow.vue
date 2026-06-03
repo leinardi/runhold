@@ -53,8 +53,8 @@ defineEmits<{
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3-5);
+  padding: var(--space-3-5) var(--space-4);
   background: none;
   border: none;
   border-bottom: 1px solid var(--border-subtle);
@@ -107,7 +107,7 @@ defineEmits<{
 }
 
 .prob-main__nm {
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   color: var(--fg);
   overflow: hidden;
@@ -117,7 +117,7 @@ defineEmits<{
 
 .prob-main__dt {
   font-size: var(--text-caption);
-  color: var(--fg-muted);
+  color: var(--fg-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,11 +125,11 @@ defineEmits<{
 
 .prob-tag {
   font-family: var(--font-cond);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
+  letter-spacing: var(--tracking-caps-tight);
+  padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-full);
   border: 1px solid;
   white-space: nowrap;
