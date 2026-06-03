@@ -191,11 +191,31 @@ function highlight(text, q) {
   );
 }
 
+/* Tasks for a workload — same resolution the detail view uses, so Logs,
+   Terminal and Inspect all agree on the instance list. */
+function resolveTasks(w, data) {
+  return (data.tasks && data.tasks[w.id]) || Array.from({ length: w.replicas[1] }, (_, i) => ({
+    slot: w.id + "." + (i + 1),
+    node: w.nodes[i % w.nodes.length],
+    state: i < w.replicas[0] ? "running" : "failed",
+    since: "—", digest: w.running || "—"
+  }));
+}
+
 function LogsView({ service, data }) {
   const [q, setQ] = _useStateOv("");
   // Single "Live tail" control: streams new lines and sticks the view to the
   // bottom. Replaces the ambiguous Follow + Tail pair (review 4.3).
   const [live, setLive] = _useStateOv(true);
+  const [range, setRange] = _useStateOv("15m");   // time window retrieved
+  const [limit, setLimit] = _useStateOv("1000");  // line cap retrieved
+  const [showTs, setShowTs] = _useStateOv(true);  // display timestamps
+  const [wrap, setWrap] = _useStateOv(false);     // wrap long lines
+  // Logs are task-scoped — the same instance list the Terminal tab exposes, so
+  // an operator can read the stream from one specific replica (review note).
+  const tasks = resolveTasks(service, data);
+  const [task, setTask] = _useStateOv((tasks[0] && tasks[0].slot) || service.id + ".1");
+  const RANGE_LABEL = { "5m": "Last 5m", "15m": "Last 15m", "1h": "Last 1h", "24h": "Last 24h", custom: "Custom range" };
 
   if (service.logsAvailable === false) {
     return (
@@ -224,6 +244,14 @@ function LogsView({ service, data }) {
   return (
       <React.Fragment>
         <div className="logs-bar">
+          {tasks.length > 1 && (
+              <label className="logs-task">
+                <span className="faint">task</span>
+                <select value={task} onChange={(e) => setTask(e.target.value)} aria-label="Log source task">
+                  {tasks.map((t) => <option key={t.slot} value={t.slot}>{t.slot}</option>)}
+                </select>
+              </label>
+          )}
           <div className="logs-search">
             <Icon name="search" size={14} />
             <input placeholder="Filter log lines…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -232,34 +260,56 @@ function LogsView({ service, data }) {
           <button className={"toggle" + (live ? " on" : "")} onClick={() => setLive((v) => !v)} title="Stream new lines and stick to the bottom">
             <span className="led" />Live tail
           </button>
-          <span className="pick" style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "var(--space-1-5)",
-            height: 28,
-            padding: "0 var(--space-2-5)",
-            border: "1px solid var(--border-default)",
-            borderRadius: "var(--radius-md)",
-            background: "var(--surface-2)",
-            fontSize: "var(--text-caption)"
-          }}>
-          <Icon name="clock" size={13} />Last 15m
-        </span>
-          <button className="btn ghost sm"><Icon name="download" size={14} />Download</button>
+          <label className="logs-task" title="Time range">
+            <Icon name="clock" size={13} className="faint" />
+            <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Time range">
+              <option value="5m">Last 5m</option>
+              <option value="15m">Last 15m</option>
+              <option value="1h">Last 1h</option>
+              <option value="24h">Last 24h</option>
+              <option value="custom">Custom range…</option>
+            </select>
+          </label>
+          <label className="logs-task" title="Line limit — how many entries to retrieve">
+            <Icon name="list" size={13} className="faint" />
+            <select value={limit} onChange={(e) => setLimit(e.target.value)} aria-label="Line limit">
+              <option value="100">100 lines</option>
+              <option value="500">500 lines</option>
+              <option value="1000">1000 lines</option>
+              <option value="5000">5000 lines</option>
+              <option value="all">All available</option>
+            </select>
+          </label>
+          <OverflowMenu label="Log display options" btnClass="btn ghost sm logs-ovf" size={16} items={[
+            { icon: "clock", label: "Show timestamps", checked: showTs, keepOpen: true, onClick: () => setShowTs((v) => !v) },
+            { icon: "wrap-text", label: "Wrap lines", checked: wrap, keepOpen: true, onClick: () => setWrap((v) => !v) },
+            { divider: true },
+            {
+              icon: "download", label: "Download logs", onClick: () => {
+              }
+            }
+          ]} />
         </div>
-        <div className="term">
+        <div className={"term" + (wrap ? " wrap" : "")}>
           {lines.length === 0 ? (
               <div className="ln"><span className="mg subtle">No lines match “{q}”.</span></div>
-          ) : lines.map((l, i) => (
-              <div className="ln" key={i}>
-                <span className="ts">{l.t}</span>
-                <span className={"lv " + l.lvl}>{l.lvl}</span>
-                <span className="mg">{highlight(l.msg, q)}</span>
-              </div>
-          ))}
+          ) : (
+              <React.Fragment>
+                <div className="ln"><span
+                    className="mg subtle"># streaming {task} on {(tasks.find((t) => t.slot === task) || {}).node || service.nodes[0]} · {RANGE_LABEL[range]} · {limit === "all" ? "all lines" : limit + " line cap"}</span>
+                </div>
+                {lines.map((l, i) => (
+                    <div className="ln" key={i}>
+                      {showTs && <span className="ts">{l.t}</span>}
+                      <span className={"lv " + l.lvl}>{l.lvl}</span>
+                      <span className="mg">{highlight(l.msg, q)}</span>
+                    </div>
+                ))}
+              </React.Fragment>
+          )}
           {live && lines.length > 0 && (
-              <div className="ln"><span className="ts">{" "}</span><span className="lv" /><span className="mg"><span className="caret"
-                                                                                                                     style={{ display: "inline-block" }} /></span>
+              <div className="ln">{showTs && <span className="ts">{" "}</span>}<span className="lv" /><span className="mg"><span className="caret"
+                                                                                                                                 style={{ display: "inline-block" }} /></span>
               </div>
           )}
         </div>
@@ -317,23 +367,168 @@ function TerminalView({ service, data }) {
               </div>
             </div>
         ) : (
-            <React.Fragment>
-              <div className="term">
-                <div className="ln"><span className="mg subtle"># attached to {task} on {service.nodes[0]} · {shell}</span></div>
-                <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ ps aux</span></div>
-                <div className="ln"><span className="mg subtle">PID  USER   %CPU  COMMAND</span></div>
-                <div className="ln"><span className="mg subtle">1    root   0.4   /sbin/tini -- node server.js</span></div>
-                <div className="ln"><span className="mg subtle">14   node   12.1  node server.js</span></div>
-                <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ cat /etc/hostname</span>
-                </div>
-                <div className="ln"><span className="mg subtle">{task.replace(".", "-")}-9f2a1c</span></div>
+            <div className="term">
+              <div className="ln"><span className="mg subtle"># attached to {task} on {service.nodes[0]} · {shell}</span></div>
+              <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ ps aux</span></div>
+              <div className="ln"><span className="mg subtle">PID  USER   %CPU  COMMAND</span></div>
+              <div className="ln"><span className="mg subtle">1    root   0.4   /sbin/tini -- node server.js</span></div>
+              <div className="ln"><span className="mg subtle">14   node   12.1  node server.js</span></div>
+              <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ cat /etc/hostname</span>
               </div>
-              <div className="term-input">
-                <span className="p">operator@{task}:/app$</span>
-                <span className="caret" />
-              </div>
-            </React.Fragment>
+              <div className="ln"><span className="mg subtle">{task.replace(".", "-")}-9f2a1c</span></div>
+              <div className="ln"><span className="mg"><span style={{ color: "var(--ok)" }}>operator@{task}</span>:/app$ <span className="caret"
+                                                                                                                               style={{
+                                                                                                                                 display: "inline-block",
+                                                                                                                                 verticalAlign: "text-bottom"
+                                                                                                                               }} /></span></div>
+            </div>
         )}
+      </React.Fragment>
+  );
+}
+
+/* ---- Inspect (JSON) ----------------------------------------------------- */
+
+/* Deterministic pseudo-IDs so the same object always inspects to the same
+   digest/UUID across opens — these are mock fixtures, not live API reads. */
+function _fnv(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function _hex(seed, len) {
+  let h = _fnv(seed), out = "";
+  while (out.length < len) {
+    out += h.toString(16).padStart(8, "0");
+    h = _fnv(out);
+  }
+  return out.slice(0, len);
+}
+
+function _uuid(seed) {
+  const h = _hex(seed, 32);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
+function buildServiceInspect(w) {
+  const standalone = w.type === "Standalone";
+  const digest = w.running && w.running !== "—" ? w.running : w.declared;
+  const labels = w.compose
+      ? { "com.docker.compose.project": w.compose, "com.docker.stack.namespace": w.compose }
+      : (w.type === "Swarm" ? { "com.docker.stack.namespace": w.id } : {});
+  const obj = {
+    ID: _uuid(w.id),
+    Version: { Index: 1200 + (_fnv(w.id) % 800) },
+    CreatedAt: "2026-05-31T13:46:02.118934201Z",
+    UpdatedAt: w.lastAction && w.lastAction !== "—" ? "2026-06-03T14:01:11.402188340Z" : "2026-05-31T13:46:02.118934201Z",
+    Spec: {
+      Name: w.id,
+      Labels: labels,
+      TaskTemplate: {
+        ContainerSpec: { Image: w.image + "@" + digest, Isolation: "default" },
+        RestartPolicy: { Condition: "on-failure", Delay: 5000000000, MaxAttempts: 0 },
+        Placement: { Constraints: w.nodes.map((n) => "node.hostname==" + n) },
+        Runtime: "container", ForceUpdate: 0
+      },
+      Mode: standalone ? { Standalone: {} } : { Replicated: { Replicas: w.replicas[1] } },
+      UpdateConfig: { Parallelism: 1, FailureAction: "rollback", Order: "stop-first" }
+    },
+    Endpoint: { Spec: { Mode: "vip" } },
+    UpdateStatus: {
+      State: w.forensics ? "rollback_completed" : (w.status === "failed" ? "paused" : "completed"),
+      Message: w.forensics ? "rolled back to previous spec after task failures"
+          : (w.status === "failed" ? "update paused due to failure" : "update completed")
+    }
+  };
+  return obj;
+}
+
+function buildTaskInspect(w, t, idx) {
+  const failed = t.state === "failed";
+  return {
+    ID: _uuid(t.slot),
+    Version: { Index: 1300 + idx },
+    CreatedAt: "2026-05-31T13:46:02.200431900Z",
+    UpdatedAt: failed ? "2026-06-03T14:00:11.880210400Z" : "2026-05-31T13:46:05.640771200Z",
+    Slot: idx + 1,
+    ServiceID: _uuid(w.id),
+    NodeID: _uuid(t.node),
+    Spec: {
+      ContainerSpec: { Image: w.image + "@" + (t.digest && t.digest !== "—" ? t.digest : w.running) },
+      RestartPolicy: { Condition: "on-failure", MaxAttempts: 0 }
+    },
+    Status: {
+      Timestamp: failed ? "2026-06-03T14:00:11.870002100Z" : "2026-05-31T13:46:05.610884300Z",
+      State: failed ? "failed" : "running",
+      Message: failed ? "started" : "started",
+      Err: failed ? (t.err || "task: non-zero exit (137)") : undefined,
+      ContainerStatus: { ContainerID: _hex(t.slot, 64), PID: failed ? 0 : 14, ExitCode: failed ? 137 : 0 },
+      PortStatus: {}
+    },
+    DesiredState: failed ? "shutdown" : "running",
+    NodeHostname: t.node
+  };
+}
+
+/* Syntax highlight a JSON string into theme-aware token spans. */
+function highlightJSON(text) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc.replace(/("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g, (m) => {
+    let cls = "j-num";
+    if (/^"/.test(m)) cls = /:\s*$/.test(m) ? "j-key" : "j-str";
+    else if (/true|false/.test(m)) cls = "j-bool";
+    else if (/null/.test(m)) cls = "j-null";
+    return "<span class=\"" + cls + "\">" + m + "</span>";
+  });
+}
+
+function InspectView({ service, data }) {
+  const w = service;
+  const standalone = w.type === "Standalone";
+  const tasks = resolveTasks(w, data);
+  const targets = standalone
+      ? [{ key: "service", label: "Container", obj: buildServiceInspect(w) }]
+      : [{ key: "service", label: "Service", obj: buildServiceInspect(w) },
+        ...tasks.map((t, i) => ({ key: t.slot, label: t.slot, obj: buildTaskInspect(w, t, i) }))];
+  const [target, setTarget] = _useStateOv(targets[0].key);
+  const [pretty, setPretty] = _useStateOv(true);
+  const [copied, setCopied] = _useStateOv(false);
+  const cur = targets.find((x) => x.key === target) || targets[0];
+  const text = pretty ? JSON.stringify(cur.obj, null, 2) : JSON.stringify(cur.obj);
+
+  const copy = () => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(text);
+    } catch (e) {
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+
+  return (
+      <React.Fragment>
+        <div className="logs-bar inspect-bar">
+          <label className="logs-task">
+            <span className="faint">inspect</span>
+            <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Inspect target">
+              {targets.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>
+          </label>
+          <div className="seg seg-sm" role="group" aria-label="JSON format">
+            <button className={"seg-btn" + (pretty ? " on" : "")} aria-pressed={pretty} onClick={() => setPretty(true)}>Pretty</button>
+            <button className={"seg-btn" + (!pretty ? " on" : "")} aria-pressed={!pretty} onClick={() => setPretty(false)}>Raw</button>
+          </div>
+          <button className="btn ghost sm" onClick={copy} style={{ marginLeft: "auto" }}>
+            <Icon name={copied ? "check" : "copy"} size={14} />{copied ? "Copied" : "Copy JSON"}
+          </button>
+        </div>
+        <div className={"json-view" + (pretty ? "" : " raw")}>
+          <pre dangerouslySetInnerHTML={{ __html: highlightJSON(text) }} />
+        </div>
       </React.Fragment>
   );
 }
@@ -341,23 +536,30 @@ function TerminalView({ service, data }) {
 function LogsDrawer({ panel, data, onClose }) {
   if (!panel) return null;
   const [tab, setTab] = _useStateOv(panel.mode || "logs");
+  const [full, setFull] = _useStateOv(false);
   _useEffectOv(() => {
     setTab(panel.mode || "logs");
   }, [panel]);
   _useEffectOv(() => {
     const h = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (full) {
+          setFull(false);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, []);
+  }, [full]);
 
   return (
       <React.Fragment>
         <div className="scrim" onClick={onClose} />
-        <div className="drawer" role="dialog" aria-modal="true">
+        <div className={"drawer" + (full ? " full" : "")} role="dialog" aria-modal="true">
           <div className="drawer-h">
-            <Icon name={tab === "logs" ? "scroll-text" : "terminal-square"} size={17} className="subtle" />
+            <Icon name={tab === "logs" ? "scroll-text" : tab === "terminal" ? "terminal-square" : "file-json"} size={17} className="subtle" />
             <div>
               <div className="t">{panel.service.id}</div>
               <div className="sub">{panel.service.image}</div>
@@ -366,13 +568,20 @@ function LogsDrawer({ panel, data, onClose }) {
               <button className={"tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")} style={{ height: 32 }}>Logs</button>
               <button className={"tab" + (tab === "terminal" ? " active" : "")} onClick={() => setTab("terminal")} style={{ height: 32 }}>Terminal
               </button>
-              <button className="icon-btn" onClick={onClose} style={{ marginLeft: "var(--space-2)" }}><Icon name="x" size={16} /></button>
+              <button className={"tab" + (tab === "inspect" ? " active" : "")} onClick={() => setTab("inspect")} style={{ height: 32 }}>Inspect
+              </button>
+              <button className="icon-btn" onClick={() => setFull((f) => !f)} title={full ? "Exit full screen" : "Full screen"}
+                      aria-label={full ? "Exit full screen" : "Full screen"} aria-pressed={full} style={{ marginLeft: "var(--space-2)" }}><Icon
+                  name={full ? "minimize-2" : "maximize-2"} size={15} /></button>
+              <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
             </div>
           </div>
 
           {tab === "logs"
               ? <LogsView service={panel.service} data={data} />
-              : <TerminalView service={panel.service} data={data} />}
+              : tab === "terminal"
+                  ? <TerminalView service={panel.service} data={data} />
+                  : <InspectView service={panel.service} data={data} />}
         </div>
       </React.Fragment>
   );

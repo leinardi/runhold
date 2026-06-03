@@ -1033,7 +1033,7 @@ button {
     right: 0;
     top: 0;
     bottom: 0;
-    width: 620px;
+    width: 760px;
     max-width: 92vw;
     z-index: 41;
     background: var(--surface-1);
@@ -1044,6 +1044,14 @@ button {
     transform: translateX(12px);
     opacity: 0;
     animation: slidein var(--dur-slow) var(--ease-out) forwards;
+}
+
+.drawer.full {
+    width: 100vw;
+    max-width: 100vw;
+    left: 0;
+    right: 0;
+    border-left: none;
 }
 
 @keyframes slidein {
@@ -1116,6 +1124,15 @@ button {
 
 .term .mg {
     color: var(--term-fg);
+}
+
+.term.wrap .ln {
+    white-space: normal;
+}
+
+.term.wrap .mg {
+    overflow-wrap: anywhere;
+    min-width: 0;
 }
 
 .term-input {
@@ -1971,14 +1988,28 @@ button {
 }
 
 /* ---- Logs toolbar ------------------------------------------------------- */
+/* All three drawer toolbars (Logs / Terminal / Inspect) share one fixed height
+   so switching tabs never shifts the content below. */
+.logs-bar, .sess-bar {
+    min-height: 49px;
+    box-sizing: border-box;
+}
+
 .logs-bar {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2-5) var(--space-3-5);
+    padding: var(--space-2) var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
     background: var(--surface-1);
     flex-wrap: wrap;
+}
+
+.logs-bar .logs-ovf {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    flex: none;
 }
 
 .logs-search {
@@ -2086,7 +2117,7 @@ button {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1-5);
-    height: 26px;
+    height: 28px;
     padding: 0 var(--space-2);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
@@ -2101,7 +2132,7 @@ button {
     color: var(--fg);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
-    height: 26px;
+    height: 28px;
     font-family: var(--font-mono);
     font-size: var(--text-caption);
     padding: 0 var(--space-1-5);
@@ -2130,6 +2161,97 @@ button {
 
 .sess-bar .kill {
     margin-left: auto;
+}
+
+/* Log-source / inspect-target picker — shares the dense select contract. */
+.logs-task {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    flex: none;
+}
+
+.logs-task select {
+    background: var(--surface-2);
+    color: var(--fg);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    height: 28px;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    padding: 0 var(--space-1-5);
+}
+
+.logs-task select:focus-visible {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+    outline: none;
+}
+
+/* ---- Inspect (JSON) panel ---------------------------------------------- */
+.inspect-bar {
+    gap: var(--space-2-5);
+}
+
+.seg.seg-sm {
+    background: var(--surface-2);
+}
+
+.seg.seg-sm .seg-btn {
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+}
+
+.json-view {
+    flex: 1;
+    overflow: auto;
+    background: var(--term-bg);
+    color: var(--term-fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    padding: var(--space-3-5) var(--space-4);
+}
+
+.json-view pre {
+    margin: 0;
+    white-space: pre;
+    tab-size: 2;
+}
+
+.json-view.raw pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.json-view .j-key {
+    color: var(--info);
+}
+
+.json-view .j-str {
+    color: var(--ok);
+}
+
+.json-view .j-num {
+    color: var(--warn);
+}
+
+.json-view .j-bool {
+    color: var(--release);
+}
+
+.json-view .j-null {
+    color: var(--fg-faint);
+}
+
+/* Roomier drawer on large desktops so the session bar never wraps. */
+@media (min-width: 1680px) {
+    .drawer {
+        width: 920px;
+    }
 }
 
 /* ============================================================================
@@ -3333,6 +3455,14 @@ button {
     height: 1px;
     background: var(--border-subtle);
     margin: var(--space-1) var(--space-1-5);
+}
+
+.ovf-item .ovf-check {
+    margin-left: auto;
+    display: inline-flex;
+    width: 16px;
+    justify-content: center;
+    color: var(--primary);
 }
 
 /* Top-bar omni search: two shortcut hints (/ and ⌘K) grouped at the right. */

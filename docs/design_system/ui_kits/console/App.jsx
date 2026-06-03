@@ -341,6 +341,7 @@ function App() {
 
   const openLogs = (w) => setPanel({ service: w, mode: "logs" });
   const openTerminal = (w) => setPanel({ service: w, mode: "terminal" });
+  const openInspect = (w) => setPanel({ service: w, mode: "inspect" });
   const openAgentLogs = (n) => setPanel({
     service: {
       id: n.id + " · agent",
@@ -394,11 +395,13 @@ function App() {
                       <Dashboard data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onRefresh={doRefresh} onNav={nav}
                                  onReleaseInfo={doReleaseInfo} />}
                   {view === "workloads" &&
-                      <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onRestart={doRestart}
-                                 onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />}
+                      <Workloads data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
+                                 onRestart={doRestart} onRefresh={doRefresh} onMore={doMore} onForceRefresh={doForceRefresh} onStop={doStop}
+                                 onCopy={doCopy} />}
                   {view === "workload" && selectedWorkload && (
                       <WorkloadDetail workload={selectedWorkload} data={data} onBack={() => nav("workloads")}
-                                      onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal} onMore={doMore}
+                                      onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal}
+                                      onInspect={openInspect} onMore={doMore}
                                       onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />
                   )}
                   {view === "containers" &&

@@ -242,16 +242,18 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
               {visible.map((it, i) => it.divider
                   ? <div key={"d" + i} className="ovf-sep" role="separator" />
                   : (
-                      <button key={i} role="menuitem" disabled={it.disabled}
+                      <button key={i} role={typeof it.checked === "boolean" ? "menuitemcheckbox" : "menuitem"}
+                              aria-checked={typeof it.checked === "boolean" ? it.checked : undefined} disabled={it.disabled}
                               className={"ovf-item" + (it.danger ? " danger" : "")} title={it.disabled ? it.hint : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (it.disabled) return;
-                                setOpen(false);
+                                if (!it.keepOpen) setOpen(false);
                                 it.onClick && it.onClick();
                               }}>
                         <Icon name={it.icon} size={15} />{it.label}
                         {it.disabled && it.hint && <span className="ovf-hint">{it.hint}</span>}
+                        {typeof it.checked === "boolean" && <span className="ovf-check">{it.checked && <Icon name="check" size={15} />}</span>}
                       </button>
                   ))}
             </div>
