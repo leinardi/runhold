@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   Shield,
   Users,
@@ -33,6 +33,7 @@ const SECTIONS: { id: Section; label: string; icon: typeof Shield }[] = [
 ]
 
 const activeSection = ref<Section>('appearance')
+const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSection.value))
 
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
@@ -191,9 +192,18 @@ function toggleReducedMotion() {
         <template v-else>
           <div class="card-b">
             <EmptyState
-              :heading="SECTIONS.find((s) => s.id === activeSection)?.label ?? activeSection"
+              variant="plain"
+              :heading="currentSection?.label ?? activeSection"
               body="This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces."
-            />
+            >
+              <template #icon>
+                <component
+                  :is="currentSection?.icon"
+                  :size="20"
+                  :stroke-width="1.75"
+                />
+              </template>
+            </EmptyState>
           </div>
         </template>
       </div>

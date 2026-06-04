@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { Search } from '@lucide/vue'
+import { FilterX, Search } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listContainers } from '@/api/containers'
 import { listServices } from '@/api/services'
@@ -209,7 +209,11 @@ function clearFilters() {
       heading="No containers match this filter."
       cta-label="Clear filters"
       @cta="clearFilters"
-    />
+    >
+      <template #icon>
+        <FilterX :size="20" />
+      </template>
+    </EmptyState>
   </div>
 </template>
 

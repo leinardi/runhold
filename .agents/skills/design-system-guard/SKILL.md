@@ -198,8 +198,7 @@ and greys out update badges for all workloads owned by that agent.
    `web/src/components/ui/`, `web/src/pages/`, `web/src/composables/`, and
    `web/src/layouts/`.
 
-4. **Resolve mismatches** (§2) before writing code. Update stale sources. Regenerate
-   screenshots if any design-system source file changed (`make docs-screenshots`).
+4. **Resolve mismatches** (§2) before writing code. Update stale sources.
 
 5. **Implement using existing tokens and components.** When something new is needed,
    include an explicit justification: which existing option was evaluated, why it was
@@ -213,7 +212,6 @@ and greys out update badges for all workloads owned by that agent.
    - `npm --prefix web run lint`
    - `npm --prefix web run dev` (or `dev:demo`) — test both themes (`data-theme="light"`)
      and both densities.
-   - If tokens or screenshot-affecting docs changed: `make docs-screenshots`.
 
 8. **Summarize reconciliation** — note which file was stale, what changed, what (if
    anything) remains as a follow-up.
@@ -248,4 +246,3 @@ and greys out update badges for all workloads owned by that agent.
 - [ ] Mismatches between `docs/features/ui/` and `ui_kits/console/` resolved; stale
       source updated.
 - [ ] `npm --prefix web run typecheck && npm --prefix web run lint` clean.
-- [ ] `make docs-screenshots` run if any design-system source file changed.

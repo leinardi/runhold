@@ -113,6 +113,7 @@ const lastChecked = computed(() =>
       <template v-else-if="problems.length === 0">
         <div class="card">
           <EmptyState
+            variant="plain"
             heading="Nothing needs your attention."
             body="No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
           >
@@ -217,9 +218,14 @@ const lastChecked = computed(() =>
         </template>
         <EmptyState
           v-else
+          variant="plain"
           heading="No recent activity."
           body="Audit events will appear here as actions are performed."
-        />
+        >
+          <template #icon>
+            <History :size="20" />
+          </template>
+        </EmptyState>
       </div>
     </section>
   </div>
