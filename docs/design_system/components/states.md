@@ -74,7 +74,7 @@ Empty states are not errors. Visual contract:
 - Heading: `--text-lg 500 --fg`.
 - Body: `--text-sm --fg-muted`.
 - CTA: ghost button (never primary) or plain text link.
-- Background: none — render on the page's normal surface.
+- Card shell: `--surface-2` background, `1px --border-subtle`, `--radius-lg`.
 - Never use coloured status backgrounds for empty states.
 
 Copy and CTA rules live in
