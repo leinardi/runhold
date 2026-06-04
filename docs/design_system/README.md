@@ -45,10 +45,9 @@ DriftLock remains a plain Vite SPA: do not introduce a full Nuxt application, Nu
 a
 future technical decision explicitly changes that constraint.
 
-The UI kits in this directory are built in React/JSX + plain HTML for portability as design artifacts. They are **cosmetic, high-fidelity recreations
-**
-of the intended product. Production Vue screens translate the same tokens, structure, and utility-class patterns into shadcn-vue components. The token
-names map cleanly onto Tailwind theme extensions and the CSS variables consumed by shadcn-vue primitives.
+The UI kits in this directory are built in React/JSX + plain HTML for portability as design artifacts. They are **cosmetic, high-fidelity
+recreations** of the intended product. Production Vue screens translate the same tokens, structure, and utility-class patterns into shadcn-vue
+components. The token names map cleanly onto Tailwind theme extensions and the CSS variables consumed by shadcn-vue primitives.
 
 **The console UI kit ([`ui_kits/console/`](ui_kits/console/)) is the canonical source of truth for
 current visual appearance and interaction flows.** The kit defines current behavior; the markdown specs
