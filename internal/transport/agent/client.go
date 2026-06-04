@@ -123,6 +123,8 @@ func (cli *Client) connect(ctx context.Context) error {
 		return fmt.Errorf("dial controller: %w", err)
 	}
 
+	conn.SetReadLimit(wire.MaxMessageBytes)
+
 	defer conn.CloseNow() //nolint:errcheck // best-effort close on session exit
 
 	logger.L().Info("connected to controller", slog.String("url", connectURL))

@@ -25,6 +25,11 @@ import (
 	"time"
 )
 
+const (
+	// MaxMessageBytes is the largest JSON wire message accepted on agent websockets.
+	MaxMessageBytes = 4 * 1024 * 1024
+)
+
 // MessageType identifies the kind of a wire message.
 type MessageType string
 
