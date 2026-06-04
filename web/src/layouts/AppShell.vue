@@ -13,7 +13,7 @@ import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
 
-const { mobileOpen, closeMobile } = useSidebar()
+const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
 
@@ -55,7 +55,10 @@ useEventStream()
 </script>
 
 <template>
-  <div class="shell">
+  <div
+    class="shell"
+    :class="{ 'shell--sidebar-collapsed': collapsed }"
+  >
     <!-- Mobile scrim -->
     <Transition name="scrim">
       <div
@@ -133,6 +136,11 @@ useEventStream()
   grid-template-columns: 236px 1fr;
   min-height: 100dvh;
   background: var(--bg-void);
+  transition: grid-template-columns var(--dur-base) var(--ease-out);
+}
+
+.shell--sidebar-collapsed {
+  grid-template-columns: 60px 1fr;
 }
 
 .shell__body {
