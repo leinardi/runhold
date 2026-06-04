@@ -54,6 +54,9 @@ const emit = defineEmits<{
   gap: var(--space-2-5);
   padding: var(--space-12) var(--space-6);
   text-align: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
 }
 
 .empty-state__tile {
