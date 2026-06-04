@@ -541,10 +541,10 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .resources {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
 }
 
 .page-head {
+  margin-bottom: var(--space-5);
   line-height: normal;
 }
 
@@ -565,6 +565,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 .tabs {
   display: flex;
   gap: var(--space-0-5);
+  margin-bottom: var(--space-3-5);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -617,7 +618,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  margin-top: calc(-1 * var(--space-5) + var(--space-3));
+  margin-bottom: var(--space-3-5);
 }
 
 .fb-count {

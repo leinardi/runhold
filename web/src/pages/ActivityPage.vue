@@ -104,7 +104,6 @@ function clearFilters() {
 .activity {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
 }
 
 .page-head {
@@ -112,6 +111,7 @@ function clearFilters() {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
+  margin-bottom: var(--space-5);
   line-height: normal;
 }
 
@@ -165,6 +165,7 @@ function clearFilters() {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-bottom: var(--space-3-5);
   flex-wrap: wrap;
 }
 
