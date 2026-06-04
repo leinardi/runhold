@@ -179,6 +179,8 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	conn.SetReadLimit(wire.MaxMessageBytes)
+
 	sess := &session{
 		agentID: agentID,
 		conn:    conn,

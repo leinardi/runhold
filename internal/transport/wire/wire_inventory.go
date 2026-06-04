@@ -38,7 +38,7 @@ const (
 // Kinds lists the resource kinds this snapshot is authoritative for: the receiver
 // must replace its view of those kinds with what is carried here and prune anything
 // not present. Kinds not listed are untouched. Individual snapshots MUST NOT exceed
-// 4 MiB; use inventory.delta for larger loads.
+// MaxMessageBytes; use inventory.delta for larger loads.
 type InventorySnapshotPayload struct {
 	Kinds      []InventoryKind   `json:"kinds"`
 	Nodes      []NodeRecord      `json:"nodes"`

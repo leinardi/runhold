@@ -24,6 +24,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,6 +142,100 @@ func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
 
 	if received.ID != "test-msg-001" {
 		t.Errorf("envelope id: got %q, want %q", received.ID, "test-msg-001")
+	}
+
+	conn.Close(websocket.StatusNormalClosure, "test done")
+}
+
+func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	largeLabel := strings.Repeat("x", 400)
+	snapshot := wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{wire.KindNode},
+		Nodes: make([]wire.NodeRecord, 0, 100),
+	}
+
+	for idx := range 100 {
+		snapshot.Nodes = append(snapshot.Nodes, wire.NodeRecord{
+			NodeID:        "node-large-" + strconv.Itoa(idx),
+			Hostname:      "large-node-" + strconv.Itoa(idx),
+			Role:          "worker",
+			Availability:  "active",
+			Status:        "ready",
+			EngineVersion: "27.0.0",
+			OS:            "linux",
+			Arch:          "amd64",
+			Addr:          "10.0.0.1",
+			Labels: map[string]string{
+				"large": largeLabel,
+			},
+		})
+	}
+
+	rawPayload, marshalErr := json.Marshal(snapshot)
+	if marshalErr != nil {
+		t.Fatalf("marshal snapshot: %v", marshalErr)
+	}
+
+	if len(rawPayload) <= 32768 {
+		t.Fatalf(
+			"test snapshot size = %d, want larger than websocket default limit",
+			len(rawPayload),
+		)
+	}
+
+	env := wire.Envelope{
+		Type:    wire.TypeInventorySnapshot,
+		ID:      "large-snapshot-001",
+		TS:      time.Now().UTC(),
+		Payload: rawPayload,
+	}
+
+	writeErr := wsjson.Write(ctx, conn, env)
+	if writeErr != nil {
+		t.Fatalf("write large snapshot: %v", writeErr)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	err = h.Send(agentID, &wire.Envelope{Type: wire.TypePing, ID: "post-large-snapshot"})
+	if err != nil {
+		t.Fatalf("send after large snapshot: %v", err)
+	}
+
+	var received wire.Envelope
+
+	err = wsjson.Read(ctx, conn, &received)
+	if err != nil {
+		t.Fatalf("read after large snapshot: %v", err)
+	}
+
+	if received.ID != "post-large-snapshot" {
+		t.Errorf("envelope id: got %q, want post-large-snapshot", received.ID)
 	}
 
 	conn.Close(websocket.StatusNormalClosure, "test done")
