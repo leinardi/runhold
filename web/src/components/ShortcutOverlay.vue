@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { X } from '@lucide/vue'
+import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
 const isOpen = ref(false)
 
@@ -14,7 +15,7 @@ const SHORTCUTS = [
   { keys: 'g a', description: 'Go to Activity' },
   { keys: 'g s', description: 'Go to Settings' },
   { keys: '\\', description: 'Toggle sidebar' },
-  { keys: '⌘K / Ctrl+K', description: 'Open command palette' },
+  { keys: commandPaletteShortcutLabel, description: 'Open command palette' },
   { keys: '?', description: 'Show this overlay' },
 ]
 

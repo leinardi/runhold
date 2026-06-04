@@ -5,6 +5,7 @@ import { useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useTheme, type Theme } from '@/composables/useTheme'
+import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
 const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
   system: { icon: Monitor, label: 'System' },
@@ -73,7 +74,7 @@ function cycleTheme() {
       <span class="topbar__search-text">Search or run a command…</span>
       <span class="topbar__kbd-group">
         <span class="topbar__kbd">/</span>
-        <span class="topbar__kbd">⌘K</span>
+        <span class="topbar__kbd">{{ commandPaletteShortcutLabel }}</span>
       </span>
     </button>
 
