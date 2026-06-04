@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff } from '@lucide/vue'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listNetworks } from '@/api/networks'
 import { listVolumes } from '@/api/volumes'
@@ -172,7 +172,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
         heading="No networks match this filter."
         cta-label="Clear filters"
         @cta="clearFilters"
-      />
+      >
+        <template #icon>
+          <FilterX :size="20" />
+        </template>
+      </EmptyState>
       <div
         v-else
         class="card"
@@ -256,7 +260,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
         heading="No volumes match this filter."
         cta-label="Clear filters"
         @cta="clearFilters"
-      />
+      >
+        <template #icon>
+          <FilterX :size="20" />
+        </template>
+      </EmptyState>
       <div
         v-else
         class="card"
@@ -343,7 +351,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
         heading="No configs match this filter."
         cta-label="Clear filters"
         @cta="clearFilters"
-      />
+      >
+        <template #icon>
+          <FilterX :size="20" />
+        </template>
+      </EmptyState>
       <div
         v-else
         class="card"
@@ -430,7 +442,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
         heading="No secrets match this filter."
         cta-label="Clear filters"
         @cta="clearFilters"
-      />
+      >
+        <template #icon>
+          <FilterX :size="20" />
+        </template>
+      </EmptyState>
       <div
         v-else
         class="card"
@@ -512,7 +528,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       <EmptyState
         heading="Image inventory coming in v0.3."
         body="Image scanning, digest comparison, and policy badges will appear here."
-      />
+      >
+        <template #icon>
+          <Layers :size="20" />
+        </template>
+      </EmptyState>
     </template>
   </div>
 </template>

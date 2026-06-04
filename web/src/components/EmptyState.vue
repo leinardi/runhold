@@ -1,10 +1,16 @@
 <script setup lang="ts">
-defineProps<{
+withDefaults(defineProps<{
   heading: string
   body?: string
   ctaLabel?: string
   ctaTo?: string
-}>()
+  variant?: 'card' | 'plain'
+}>(), {
+  body: undefined,
+  ctaLabel: undefined,
+  ctaTo: undefined,
+  variant: 'card',
+})
 
 const emit = defineEmits<{
   cta: []
@@ -12,7 +18,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="empty-state">
+  <div
+    class="empty-state"
+    :class="{ 'empty-state--card': variant === 'card' }"
+  >
     <div
       v-if="$slots.icon"
       class="empty-state__tile"
@@ -38,6 +47,7 @@ const emit = defineEmits<{
     </RouterLink>
     <button
       v-else-if="ctaLabel"
+      type="button"
       class="empty-state__cta"
       @click="emit('cta')"
     >
@@ -54,6 +64,9 @@ const emit = defineEmits<{
   gap: var(--space-2-5);
   padding: var(--space-12) var(--space-6);
   text-align: center;
+}
+
+.empty-state--card {
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -88,23 +101,27 @@ const emit = defineEmits<{
 }
 
 .empty-state__cta {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
   text-decoration: none;
-  background: transparent;
+  background: var(--surface-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  padding: var(--space-1-5) var(--space-3-5);
-  margin-top: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-2-5);
+  margin-top: var(--space-1);
   transition:
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
 }
 
 .empty-state__cta:hover {
-  background: var(--primary-bg);
-  border-color: var(--primary-border);
+  background: var(--surface-4);
 }
 
 .empty-state__cta:focus-visible {

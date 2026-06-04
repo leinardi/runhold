@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { Download } from '@lucide/vue'
+import { Download, History } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listAuditEvents } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
@@ -87,10 +87,15 @@ function clearFilters() {
       </template>
       <EmptyState
         v-else
+        variant="plain"
         heading="No activity in this range."
         cta-label="Clear filter"
         @cta="clearFilters"
-      />
+      >
+        <template #icon>
+          <History :size="20" />
+        </template>
+      </EmptyState>
     </div>
   </div>
 </template>

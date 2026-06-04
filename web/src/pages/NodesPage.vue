@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
+import { FilterX } from '@lucide/vue'
 import { queryKeys } from '@/composables/useQueryKeys'
 import { listNodes } from '@/api/nodes'
 import NodeCard from '@/components/NodeCard.vue'
@@ -140,7 +141,11 @@ function clearFilters() {
       heading="No nodes match this filter."
       cta-label="Clear filters"
       @cta="clearFilters"
-    />
+    >
+      <template #icon>
+        <FilterX :size="20" />
+      </template>
+    </EmptyState>
   </div>
 </template>
 
