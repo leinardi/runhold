@@ -61,15 +61,15 @@ Each Swarm service should have a dedicated update state panel that turns Docker 
 
 Required fields:
 
-| Field                           | Purpose                                                            |
-|---------------------------------|--------------------------------------------------------------------|
-| Current service image reference | Shows what IaC requested.                                          |
-| Resolved image digest           | Shows what is actually running.                                    |
-| Previous service spec image     | Helps explain failed updates and rollbacks.                        |
-| Update status state/message     | Shows updating, paused, rollback started, rollback completed, etc. |
-| Last update start/end           | Makes stuck or failed updates visible.                             |
-| Task failure timeline           | Shows exactly which task and node failed.                          |
-| Rollback detected badge         | Makes rollback state obvious instead of buried in raw JSON.        |
+| Field | Purpose |
+| --- | --- |
+| Current service image reference | Shows what IaC requested. |
+| Resolved image digest | Shows what is actually running. |
+| Previous service spec image | Helps explain failed updates and rollbacks. |
+| Update status state/message | Shows updating, paused, rollback started, rollback completed, etc. |
+| Last update start/end | Makes stuck or failed updates visible. |
+| Task failure timeline | Shows exactly which task and node failed. |
+| Rollback detected badge | Makes rollback state obvious instead of buried in raw JSON. |
 
 This panel is observability, not deployment authoring. It should not expose arbitrary service update controls beyond the runtime actions already
 allowed by DriftLock.
@@ -98,14 +98,14 @@ Services and containers should expose concise runtime drift badges.
 
 Recommended badges:
 
-| Badge                        | Meaning                                                          |
-|------------------------------|------------------------------------------------------------------|
-| `image-digest-drift`         | The declared tag now resolves to a newer digest.                 |
-| `rollback-detected`          | Swarm rolled back from a newer service spec.                     |
-| `unmanaged-resource`         | Resource exists without expected management labels.              |
-| `orphaned-compose-container` | Compose metadata exists, but the project is no longer active.    |
-| `manual-runtime-action`      | Restart/remove/update was performed through DriftLock.           |
-| `agent-offline`              | Node-local state may be stale because the agent is disconnected. |
+| Badge | Meaning |
+| --- | --- |
+| `image-digest-drift` | The declared tag now resolves to a newer digest. |
+| `rollback-detected` | Swarm rolled back from a newer service spec. |
+| `unmanaged-resource` | Resource exists without expected management labels. |
+| `orphaned-compose-container` | Compose metadata exists, but the project is no longer active. |
+| `manual-runtime-action` | Restart/remove/update was performed through DriftLock. |
+| `agent-offline` | Node-local state may be stale because the agent is disconnected. |
 
 ## Related
 

@@ -30,16 +30,16 @@ Focus ring visual spec (2px teal outline, ~55% alpha):
 
 ## ARIA Roles
 
-| Surface                    | Role                                                                    |
-|----------------------------|-------------------------------------------------------------------------|
-| Top bar                    | `banner`                                                                |
-| Sidebar                    | `navigation`, labelled `Main`                                           |
-| Main content region        | `main`                                                                  |
-| Workload/container tables  | `table` with `rowheader` for the primary column                         |
-| Action bar                 | `toolbar` with descriptive `aria-label`                                 |
+| Surface | Role |
+| --- | --- |
+| Top bar | `banner` |
+| Sidebar | `navigation`, labelled `Main` |
+| Main content region | `main` |
+| Workload/container tables | `table` with `rowheader` for the primary column |
+| Action bar | `toolbar` with descriptive `aria-label` |
 | Side drawer / bottom panel | `dialog` with `aria-modal="true"` when modal, `complementary` otherwise |
-| Command palette            | `combobox` + listbox pattern (W3C combobox practice)                    |
-| Toasts / banners           | `status` (polite) or `alert` (assertive) per severity                   |
+| Command palette | `combobox` + listbox pattern (W3C combobox practice) |
+| Toasts / banners | `status` (polite) or `alert` (assertive) per severity |
 
 ## Status Colours and Badges
 

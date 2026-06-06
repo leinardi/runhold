@@ -36,7 +36,7 @@ Follow §4–§8 (sources of truth, precedence, token rules, drift rules, workfl
 ## 3. Sources of truth — read before changing anything
 
 | Source | Path | What it owns |
-| ------ | ---- | ------------ |
+| --- | --- | --- |
 | Token foundation | `colors_and_type.css` | All CSS custom properties — color, type, spacing, radii, motion. Dark `:root`; `[data-theme="light"]` for light. **Import first in every artifact.** |
 | Token spec (names + tables) | `uploads/tokens.md` | Semantic token vocabulary, grouped tables. *In the repo: `tokens.md` sibling to `SKILL.md`.* |
 | Component visual contracts | `uploads/components/{badges,iconography,layout,states}.md` | Durable per-component visual and structural contracts. *In the repo: `components/` sibling to `SKILL.md`.* |

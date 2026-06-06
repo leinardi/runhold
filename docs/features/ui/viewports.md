@@ -18,11 +18,11 @@ screen degrade to a sequential or single-pane equivalent; they are never disable
 
 Desktop is the implicit default (no media query). Two override breakpoints drive all reflow:
 
-| Viewport | Trigger            | Reflow rule                                                                                                                                  |
-|----------|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| Desktop  | default (no query) | Full shell: 236px sidebar, multi-column grids, dense tables.                                                                                 |
-| Tablet   | `≤ 1024 px`        | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; side drawer shrinks to 70vw. |
-| Mobile   | `≤ 768 px`         | Sidebar becomes off-canvas drawer (hamburger in topbar); `.tbl.flip` activates; activity rows 7-col→2-col; modals become bottom sheets.      |
+| Viewport | Trigger | Reflow rule |
+| --- | --- | --- |
+| Desktop | default (no query) | Full shell: 236px sidebar, multi-column grids, dense tables. |
+| Tablet | `≤ 1024 px` | Sidebar collapses to 60px icon rail; `detail-grid` and `settings-grid` go single-column; `nd-grid` 4→2 columns; side drawer shrinks to 70vw. |
+| Mobile | `≤ 768 px` | Sidebar becomes off-canvas drawer (hamburger in topbar); `.tbl.flip` activates; activity rows 7-col→2-col; modals become bottom sheets. |
 
 ## Layout Reflow
 
@@ -81,11 +81,11 @@ Visual contract for `.tbl.flip`:
 
 Named layout grids used throughout the kit:
 
-| Grid                                   | Desktop columns | At ≤ 1024 px                                                                          |
-|----------------------------------------|-----------------|---------------------------------------------------------------------------------------|
-| `.detail-grid`                         | `1fr 320px`     | Single column (`!important` override of any inline width).                            |
-| `.settings-grid`                       | `232px 1fr`     | Single column; the settings left rail becomes a horizontally wrapping row of buttons. |
-| `.nd-grid` (Node Detail summary tiles) | 4 columns       | 2 columns.                                                                            |
+| Grid | Desktop columns | At ≤ 1024 px |
+| --- | --- | --- |
+| `.detail-grid` | `1fr 320px` | Single column (`!important` override of any inline width). |
+| `.settings-grid` | `232px 1fr` | Single column; the settings left rail becomes a horizontally wrapping row of buttons. |
+| `.nd-grid` (Node Detail summary tiles) | 4 columns | 2 columns. |
 
 `.detail-grid` is used by Workload Detail and Node Detail. See [UX Philosophy — Resource Detail Pattern](philosophy.md#resource-detail-pattern) for
 the canonical layout description.

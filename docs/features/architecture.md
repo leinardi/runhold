@@ -133,12 +133,12 @@ Configuration should be possible through:
 For Swarm clusters, operation routing depends on operation kind. At least one DriftLock component (controller **or** agent) must run on a Swarm
 manager node. The recommended layout constrains the controller to managers and deploys the agent globally.
 
-| Operation kind                                                          | Owner                                           | Dispatch path                                                                                                                                                                                            |
-|-------------------------------------------------------------------------|-------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Swarm cluster reads / service mutate (e.g. `service update`, `node ls`) | Controller-on-manager **or** manager-side agent | Prefer the in-process Docker client on whichever component is constrained to manager nodes; fall back to an agent running on any available manager.                                                      |
-| Node-local reads (logs, inspect, image list, disk usage)                | Agent on the owning node                        | Always routed to the agent on that specific node, regardless of Swarm role.                                                                                                                              |
-| Node-local mutations (terminal, prune, container restart/remove)        | Agent on the owning node                        | Same as above; never executed remotely by a manager component.                                                                                                                                           |
-| No manager reachable                                                    | —                                               | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](ui/error-empty-loading-states.md). |
+| Operation kind | Owner | Dispatch path |
+| --- | --- | --- |
+| Swarm cluster reads / service mutate (e.g. `service update`, `node ls`) | Controller-on-manager **or** manager-side agent | Prefer the in-process Docker client on whichever component is constrained to manager nodes; fall back to an agent running on any available manager. |
+| Node-local reads (logs, inspect, image list, disk usage) | Agent on the owning node | Always routed to the agent on that specific node, regardless of Swarm role. |
+| Node-local mutations (terminal, prune, container restart/remove) | Agent on the owning node | Same as above; never executed remotely by a manager component. |
+| No manager reachable | — | Reads degrade — cluster-level surfaces show `Swarm unreachable`; mutations are blocked with the preflight error pattern defined in [Error, empty, and loading states](ui/error-empty-loading-states.md). |
 
 Required deployment constraint: the controller should run with `deploy.placement.constraints: [node.role == manager]` in the Swarm stack file.
 See [Deployment example](deployment-example.md) for the annotated stack.

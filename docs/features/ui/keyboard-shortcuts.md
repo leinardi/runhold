@@ -27,32 +27,32 @@ issuing a shortcut.
 Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 second.
 
 | Chord | Destination |
-|-------|-------------|
-| `g d` | Dashboard   |
-| `g w` | Workloads   |
-| `g c` | Containers  |
-| `g n` | Nodes       |
-| `g r` | Resources   |
+| --- | --- |
+| `g d` | Dashboard |
+| `g w` | Workloads |
+| `g c` | Containers |
+| `g n` | Nodes |
+| `g r` | Resources |
 | `g m` | Maintenance |
-| `g a` | Activity    |
-| `g s` | Settings    |
+| `g a` | Activity |
+| `g s` | Settings |
 
 ## Search and Command Palette
 
-| Key      | Action                                                                                                 |
-|----------|--------------------------------------------------------------------------------------------------------|
+| Key | Action |
+| --- | --- |
 | `Ctrl+K` | Open the command palette (also `Cmd+K` on macOS). See [Command palette and search](command-search.md). |
-| `/`      | Focus the global search input.                                                                         |
-| `?`      | Open the contextual shortcut overlay.                                                                  |
+| `/` | Focus the global search input. |
+| `?` | Open the contextual shortcut overlay. |
 
 ## List Navigation
 
-| Key     | Action                               |
-|---------|--------------------------------------|
-| `j`     | Move focus to the next row.          |
-| `k`     | Move focus to the previous row.      |
-| `Enter` | Open the focused row's detail view.  |
-| `Esc`   | Close drawer/panel; or back to list. |
+| Key | Action |
+| --- | --- |
+| `j` | Move focus to the next row. |
+| `k` | Move focus to the previous row. |
+| `Enter` | Open the focused row's detail view. |
+| `Esc` | Close drawer/panel; or back to list. |
 
 ## Row and Detail Actions
 
@@ -60,22 +60,22 @@ When a row or detail view is focused, these keys trigger the matching action-bar
 [Actions and edge cases](actions-and-edge-cases.md#examples). The set surfaced depends on the resource type; the contextual overlay (`?`) lists
 the actual bindings.
 
-| Key | Action                                                                                                               |
-|-----|----------------------------------------------------------------------------------------------------------------------|
-| `L` | Logs                                                                                                                 |
-| `T` | Terminal                                                                                                             |
-| `I` | Inspect                                                                                                              |
-| `R` | Restart                                                                                                              |
-| `D` | Refresh digest                                                                                                       |
+| Key | Action |
+| --- | --- |
+| `L` | Logs |
+| `T` | Terminal |
+| `I` | Inspect |
+| `R` | Restart |
+| `D` | Refresh digest |
 | `X` | Remove (preflight required — see [dangerous-action preflight](actions-and-edge-cases.md#dangerous-action-preflight)) |
 
 ## Pane Control
 
-| Key   | Action                                                                                                                                  |
-|-------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| `Esc` | Close the focused panel, drawer, or modal.                                                                                              |
-| `F`   | Toggle the focused panel between expanded and full-screen — see [Panels and overlays](panels-and-overlays.md#progressive-panel-states). |
-| `\`   | Toggle the sidebar between full and icons-only.                                                                                         |
+| Key | Action |
+| --- | --- |
+| `Esc` | Close the focused panel, drawer, or modal. |
+| `F` | Toggle the focused panel between expanded and full-screen — see [Panels and overlays](panels-and-overlays.md#progressive-panel-states). |
+| `\` | Toggle the sidebar between full and icons-only. |
 
 ## Related
 

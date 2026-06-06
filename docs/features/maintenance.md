@@ -114,11 +114,11 @@ maintenance:
 
 Example output:
 
-| Resource    | Current digest | Remote digest | Action                 |
-|-------------|----------------|---------------|------------------------|
-| `traefik`   | `sha256:aaa`   | `sha256:bbb`  | Would refresh          |
-| `postgres`  | `sha256:ccc`   | `sha256:ddd`  | Skipped: pinned semver |
-| `nextcloud` | unknown        | unknown       | Registry auth failed   |
+| Resource | Current digest | Remote digest | Action |
+| --- | --- | --- | --- |
+| `traefik` | `sha256:aaa` | `sha256:bbb` | Would refresh |
+| `postgres` | `sha256:ccc` | `sha256:ddd` | Skipped: pinned semver |
+| `nextcloud` | unknown | unknown | Registry auth failed |
 
 This mode should be available manually and on a schedule.
 

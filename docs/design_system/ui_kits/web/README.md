@@ -25,10 +25,10 @@ Open `index.html`. Loads React 18 + Babel, Lucide, the design tokens (`../../col
 
 ## Files
 
-| File          | Role                                                                             |
-|---------------|----------------------------------------------------------------------------------|
-| `index.html`  | Page shell; loads deps and mounts `<Site>`.                                      |
-| `site.css`    | All landing styles, built on the design tokens. Responsive at 860px.             |
+| File | Role |
+| --- | --- |
+| `index.html` | Page shell; loads deps and mounts `<Site>`. |
+| `site.css` | All landing styles, built on the design tokens. Responsive at 860px. |
 | `Landing.jsx` | `Nav`, `Hero`, `ProductPreview`, `Features`, `Scope`, `Footer` + a local `Icon`. |
 
 ## Notes

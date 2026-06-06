@@ -40,3 +40,4 @@ scripts/package-lock.json
 driftlock.db
 driftlock.db-shm
 driftlock.db-wal
+.fallow/

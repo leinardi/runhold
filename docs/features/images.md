@@ -93,14 +93,14 @@ Every image check should produce a deterministic operator-facing decision, not j
 
 Examples:
 
-| Result               | Example explanation                                  |
-|----------------------|------------------------------------------------------|
+| Result | Example explanation |
+| --- | --- |
 | Auto-refresh allowed | `traefik:3` is a floating tag; remote digest differs |
-| Auto-refresh blocked | `app:v1.2.3` is semver-pinned by policy              |
-| Informational only   | New major release `v2` exists, but service uses `v1` |
-| Unknown              | Registry auth failed                                 |
-| Skipped              | Label disabled update checks                         |
-| Unsafe               | Image is digest-pinned with an immutable reference   |
+| Auto-refresh blocked | `app:v1.2.3` is semver-pinned by policy |
+| Informational only | New major release `v2` exists, but service uses `v1` |
+| Unknown | Registry auth failed |
+| Skipped | Label disabled update checks |
+| Unsafe | Image is digest-pinned with an immutable reference |
 
 The explanation should include the policy source where possible: inferred, label, config, or default.
 
@@ -166,14 +166,14 @@ Registry failures should be classified so operators can fix the right problem.
 
 Recommended user-facing diagnostics:
 
-| Failure class     | User-facing message              |
-|-------------------|----------------------------------|
-| 401               | Registry auth failed             |
-| 403               | Token lacks pull permission      |
-| 404               | Repository or tag not found      |
-| 429               | Registry rate limit reached      |
-| TLS error         | Registry certificate not trusted |
-| Manifest mismatch | No image for this node platform  |
+| Failure class | User-facing message |
+| --- | --- |
+| 401 | Registry auth failed |
+| 403 | Token lacks pull permission |
+| 404 | Repository or tag not found |
+| 429 | Registry rate limit reached |
+| TLS error | Registry certificate not trusted |
+| Manifest mismatch | No image for this node platform |
 
 Unknown should be reserved for failures that cannot be classified after inspecting registry response details.
 

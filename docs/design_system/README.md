@@ -221,11 +221,11 @@ Every node surfaces one of three **agent** states, shown as a status pill in the
 detail header, and a summary card. The agent is how the controller reaches a node's Docker engine, so
 its state gates what actions are possible.
 
-| State        | Color          | Dot             | Meaning                                    | Blocks                                                       |
-|--------------|----------------|-----------------|--------------------------------------------|--------------------------------------------------------------|
-| **Online**   | `--ok` green   | solid (pulsing) | Heartbeat within the expected window       | nothing                                                      |
-| **Degraded** | `--warn` amber | solid           | Heartbeat late / partial telemetry failing | live actions allowed; data may be stale                      |
-| **Offline**  | `--warn` amber | **hollow ring** | No heartbeat past the threshold            | logs, terminal, restart, prune, remove disabled on that node |
+| State | Color | Dot | Meaning | Blocks |
+| --- | --- | --- | --- | --- |
+| **Online** | `--ok` green | solid (pulsing) | Heartbeat within the expected window | nothing |
+| **Degraded** | `--warn` amber | solid | Heartbeat late / partial telemetry failing | live actions allowed; data may be stale |
+| **Offline** | `--warn` amber | **hollow ring** | No heartbeat past the threshold | logs, terminal, restart, prune, remove disabled on that node |
 
 **Offline is deliberately in the amber family, not red.** A lost heartbeat means *"attention · data may
 be stale"*, not that the workload failed — red is reserved for genuine failure/destruction. Offline is
@@ -240,13 +240,13 @@ caps with an icon and a short readable label** (e.g. `Digest drift`, not the raw
 key), never colour alone — so the headline status stays the headline. Each has one assigned hue
 (tokens `--badge-*`). The raw key is the stable identifier; the label is what operators read:
 
-| Key                          | Label              | Hue     | Meaning                                                       |
-|------------------------------|--------------------|---------|---------------------------------------------------------------|
-| `image-digest-drift`         | Digest drift       | warn    | The declared tag now resolves to a newer digest.              |
-| `rollback-detected`          | Rollback detected  | danger  | Swarm rolled back from a newer service spec.                  |
-| `unmanaged-resource`         | Unmanaged          | neutral | Resource exists without expected management labels.           |
+| Key | Label | Hue | Meaning |
+| --- | --- | --- | --- |
+| `image-digest-drift` | Digest drift | warn | The declared tag now resolves to a newer digest. |
+| `rollback-detected` | Rollback detected | danger | Swarm rolled back from a newer service spec. |
+| `unmanaged-resource` | Unmanaged | neutral | Resource exists without expected management labels. |
 | `orphaned-compose-container` | Orphaned container | neutral | Compose metadata exists, but the project is no longer active. |
-| `agent-offline`              | Agent offline      | warn    | Node-local state may be stale — the agent is disconnected.    |
+| `agent-offline` | Agent offline | warn | Node-local state may be stale — the agent is disconnected. |
 
 > **Retired:** `manual-runtime-action`. A past operator action (restart / remove / refresh) is **not a
 > current runtime condition** — it is an entry in the Activity log, surfaced there with its actor,
@@ -334,18 +334,18 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 
 ## INDEX — what's in this repo
 
-| Path                  | What it is                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|-----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `README.md`           | This file — index, content fundamentals, visual overview, provenance.                                                                                                                                                                                                                                                                                                                                                       |
-| `SKILL.md`            | Agent-Skills entry point for using this system to design DriftLock artifacts.                                                                                                                                                                                                                                                                                                                                               |
-| `tokens.md`           | **Canonical semantic token table** (surfaces, text, status, action, border, focus, operational, density, type, spacing, motion).                                                                                                                                                                                                                                                                                            |
-| `components/`         | Visual contracts for badges, states, layout, and iconography.                                                                                                                                                                                                                                                                                                                                                               |
-| `colors_and_type.css` | Token foundation: color primitives + semantic tokens (dark + light), type scale, spacing, radii, motion. **Import this first.**                                                                                                                                                                                                                                                                                             |
-| `assets/`             | Brand assets: `logomark.svg`, `logomark-mono.svg`, `favicon.svg`.                                                                                                                                                                                                                                                                                                                                                           |
-| `preview/`            | Small spec cards rendered in browser (colors, type, spacing, components — workload card, data table, status & update badges, agent status, drift badges, type & filter chips, loading skeleton, empty + error states).                                                                                                                                                                                                      |
-| `ui_kits/console/`    | **Primary UI kit — canonical UI source of truth.** High-fidelity recreation of the DriftLock console: app shell, workloads + detail (digest comparison, update/rollback forensics, event timeline), node detail with agent status + prune preview, task view, logs viewer, terminal/exec session, maintenance, audit log, confirmation flows, and loading / empty / connection-lost / action-failed / agent-offline states. |
-| `ui_kits/web/`        | Open-source project / landing site UI kit.                                                                                                                                                                                                                                                                                                                                                                                  |
-| `screenshots/`        | Committed PNGs of each console screen and preview card. Regenerate with `make docs-screenshots` after token, component, preview, UI-kit, or screenshot-affecting copy changes.                                                                                                                                                                                                                                              |
+| Path | What it is |
+| --- | --- |
+| `README.md` | This file — index, content fundamentals, visual overview, provenance. |
+| `SKILL.md` | Agent-Skills entry point for using this system to design DriftLock artifacts. |
+| `tokens.md` | **Canonical semantic token table** (surfaces, text, status, action, border, focus, operational, density, type, spacing, motion). |
+| `components/` | Visual contracts for badges, states, layout, and iconography. |
+| `colors_and_type.css` | Token foundation: color primitives + semantic tokens (dark + light), type scale, spacing, radii, motion. **Import this first.** |
+| `assets/` | Brand assets: `logomark.svg`, `logomark-mono.svg`, `favicon.svg`. |
+| `preview/` | Small spec cards rendered in browser (colors, type, spacing, components — workload card, data table, status & update badges, agent status, drift badges, type & filter chips, loading skeleton, empty + error states). |
+| `ui_kits/console/` | **Primary UI kit — canonical UI source of truth.** High-fidelity recreation of the DriftLock console: app shell, workloads + detail (digest comparison, update/rollback forensics, event timeline), node detail with agent status + prune preview, task view, logs viewer, terminal/exec session, maintenance, audit log, confirmation flows, and loading / empty / connection-lost / action-failed / agent-offline states. |
+| `ui_kits/web/` | Open-source project / landing site UI kit. |
+| `screenshots/` | Committed PNGs of each console screen and preview card. Regenerate with `make docs-screenshots` after token, component, preview, UI-kit, or screenshot-affecting copy changes. |
 
 **Start here:** read this README → open `preview/` cards in the Design System tab → open
 `ui_kits/console/index.html` for the product in motion.

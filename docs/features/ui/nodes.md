@@ -101,11 +101,11 @@ At ≤ 1024 px the grid collapses to single column.
 The agent status pill in the card header and the node detail page surface one of three states. Visual contract:
 [`docs/design_system/components/badges.md`](../../design_system/components/badges.md#agent-status-pill).
 
-| Status   | Meaning                                            | Blocks                                                            |
-|----------|----------------------------------------------------|-------------------------------------------------------------------|
-| Online   | Heartbeat received within the expected window.     | Nothing.                                                          |
-| Degraded | Heartbeat is late or partial telemetry is failing. | Live actions still allowed; data may be stale.                    |
-| Offline  | No heartbeat within the offline threshold.         | Logs, terminal, restart, prune, and remove disabled on this node. |
+| Status | Meaning | Blocks |
+| --- | --- | --- |
+| Online | Heartbeat received within the expected window. | Nothing. |
+| Degraded | Heartbeat is late or partial telemetry is failing. | Live actions still allowed; data may be stale. |
+| Offline | No heartbeat within the offline threshold. | Logs, terminal, restart, prune, and remove disabled on this node. |
 
 Offline nodes are also surfaced cluster-wide via a banner (see
 [Notifications and toasts](notifications-and-toasts.md#banners)) and inline on Workloads and Containers as a stale-data indicator (see

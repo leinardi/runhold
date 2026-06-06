@@ -34,13 +34,13 @@ exception-first, not inventory: it counts problems and opportunities, never tota
 
 Eligible items and what each badge counts:
 
-| Sidebar item                              | Counts                                                                                                                                                                                                                                      |
-|-------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Dashboard                                 | Total rows in the dashboard's **Problems** section (services with failed tasks, services that rolled back, unhealthy containers, agents offline, image-refresh failures, registry-auth failures, prune failures, nodes with disk pressure). |
-| Workloads                                 | Workloads whose status would land them in the **Needs attention** filter on the Workloads list.                                                                                                                                             |
-| Maintenance                               | Scheduled jobs whose last run failed or was skipped due to an error condition.                                                                                                                                                              |
-| Activity                                  | Never. Activity is a log, not an exception surface.                                                                                                                                                                                         |
-| Containers / Resources / Nodes / Settings | Never. These are inventories or configuration surfaces.                                                                                                                                                                                     |
+| Sidebar item | Counts |
+| --- | --- |
+| Dashboard | Total rows in the dashboard's **Problems** section (services with failed tasks, services that rolled back, unhealthy containers, agents offline, image-refresh failures, registry-auth failures, prune failures, nodes with disk pressure). |
+| Workloads | Workloads whose status would land them in the **Needs attention** filter on the Workloads list. |
+| Maintenance | Scheduled jobs whose last run failed or was skipped due to an error condition. |
+| Activity | Never. Activity is a log, not an exception surface. |
+| Containers / Resources / Nodes / Settings | Never. These are inventories or configuration surfaces. |
 
 Rules:
 

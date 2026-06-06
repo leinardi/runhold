@@ -60,21 +60,21 @@ OIDC requirements:
 
 DriftLock uses a **2-role model: `viewer` and `admin`.**
 
-| Permission                   | viewer | admin |
-|------------------------------|--------|-------|
-| View inventory               | ✓      | ✓     |
-| View logs                    | ✓      | ✓     |
-| View audit log               | ✓      | ✓     |
-| View maintenance run reports | ✓      | ✓     |
-| View metrics                 | ✓      | ✓     |
-| Restart containers/services  |        | ✓     |
-| Remove containers/services   |        | ✓     |
-| Open terminal                |        | ✓     |
-| Run digest refresh           |        | ✓     |
-| Run prune                    |        | ✓     |
-| Trigger maintenance jobs     |        | ✓     |
-| Configure notifications      |        | ✓     |
-| View settings                |        | ✓     |
+| Permission | viewer | admin |
+| --- | --- | --- |
+| View inventory | ✓ | ✓ |
+| View logs | ✓ | ✓ |
+| View audit log | ✓ | ✓ |
+| View maintenance run reports | ✓ | ✓ |
+| View metrics | ✓ | ✓ |
+| Restart containers/services |  | ✓ |
+| Remove containers/services |  | ✓ |
+| Open terminal |  | ✓ |
+| Run digest refresh |  | ✓ |
+| Run prune |  | ✓ |
+| Trigger maintenance jobs |  | ✓ |
+| Configure notifications |  | ✓ |
+| View settings |  | ✓ |
 
 OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at issuance.
 

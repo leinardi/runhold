@@ -185,12 +185,12 @@ Visual contract:
 
 Severity colour/icon table for banners and toasts:
 
-| Severity | Lucide icon      | Token group | Live region |
-|----------|------------------|-------------|-------------|
-| Info     | `info`           | `--info`    | polite      |
-| Success  | `circle-check`   | `--ok`      | polite      |
-| Warning  | `triangle-alert` | `--warn`    | polite      |
-| Error    | `circle-x`       | `--danger`  | assertive   |
+| Severity | Lucide icon | Token group | Live region |
+| --- | --- | --- | --- |
+| Info | `info` | `--info` | polite |
+| Success | `circle-check` | `--ok` | polite |
+| Warning | `triangle-alert` | `--warn` | polite |
+| Error | `circle-x` | `--danger` | assertive |
 
 Colour never carries severity alone — icon + text are always present.
 

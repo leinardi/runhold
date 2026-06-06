@@ -48,22 +48,22 @@ targets only).
 
 ## Files
 
-| File                 | Role                                                                                                                                                                                                 |
-|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `index.html`         | App shell; loads deps and mounts `<App>`.                                                                                                                                                            |
-| `data.js`            | Mock cluster data on `window.DL` (nodes + agent/disk/prune, **workloads** + type/status/update/flags/forensics, tasks, containers, resources, merged timeline, maintenance, activity, logs, shells). |
-| `icons.jsx`          | `<Icon name size>` — renders a Lucide glyph as inline SVG (React-safe).                                                                                                                              |
-| `common.jsx`         | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`.                                          |
-| `Shell.jsx`          | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user).                                                     |
-| `Dashboard.jsx`      | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity.                                                                                                        |
-| `Workloads.jsx`      | Workload table with Type / status / update / flags / quick actions + filters + empty state.                                                                                                          |
-| `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline.                                                                                                  |
-| `NodeDetail.jsx`     | `<NodeDetail>` (agent status, summary cards, workloads, prune preview) and `<Containers>` (instance table).                                                                                          |
-| `Resources.jsx`      | Networks / Volumes / Configs / Secrets / Images, with removal preflight.                                                                                                                             |
-| `Settings.jsx`       | Settings IA; Appearance (theme + reduce-motion + density) is wired.                                                                                                                                  |
-| `MiscViews.jsx`      | `<Nodes>` (operational list), `<Maintenance>` (job action bar), `<Activity>` + shared `<ActivityRows>`.                                                                                              |
-| `Overlays.jsx`       | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<LogsDrawer>` (logs toolbar + resumable terminal), `<Toasts>`.                                                                         |
-| `App.jsx`            | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/drawer/toast orchestration.                                                                      |
+| File | Role |
+| --- | --- |
+| `index.html` | App shell; loads deps and mounts `<App>`. |
+| `data.js` | Mock cluster data on `window.DL` (nodes + agent/disk/prune, **workloads** + type/status/update/flags/forensics, tasks, containers, resources, merged timeline, maintenance, activity, logs, shells). |
+| `icons.jsx` | `<Icon name size>` — renders a Lucide glyph as inline SVG (React-safe). |
+| `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`. |
+| `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user). |
+| `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
+| `Workloads.jsx` | Workload table with Type / status / update / flags / quick actions + filters + empty state. |
+| `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline. |
+| `NodeDetail.jsx` | `<NodeDetail>` (agent status, summary cards, workloads, prune preview) and `<Containers>` (instance table). |
+| `Resources.jsx` | Networks / Volumes / Configs / Secrets / Images, with removal preflight. |
+| `Settings.jsx` | Settings IA; Appearance (theme + reduce-motion + density) is wired. |
+| `MiscViews.jsx` | `<Nodes>` (operational list), `<Maintenance>` (job action bar), `<Activity>` + shared `<ActivityRows>`. |
+| `Overlays.jsx` | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<LogsDrawer>` (logs toolbar + resumable terminal), `<Toasts>`. |
+| `App.jsx` | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/drawer/toast orchestration. |
 
 ## Notes for production
 

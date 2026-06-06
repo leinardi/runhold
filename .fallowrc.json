@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+
+  "workspaces": {
+    "patterns": ["web"]
+  },
+
+  "ignorePatterns": [
+    "docs/**",
+    "scripts/**",
+    "web/dist/**",
+    "web/coverage/**"
+  ],
+
+  "ignoreExports": [
+    {
+      "file": "web/src/components/ui/**/index.ts",
+      "exports": ["*"]
+    }
+  ],
+
+  "duplicates": {
+    "minOccurrences": 3,
+    "ignore": [
+      "web/src/api/types.gen.ts"
+    ]
+  },
+
+  "health": {
+    "ignore": [
+      "web/src/api/types.gen.ts"
+    ]
+  },
+
+  "overrides": [
+    {
+      "files": ["web/src/components/ui/**"],
+      "rules": {
+        "unused-files": "off",
+        "unused-exports": "off",
+        "unused-types": "off"
+      }
+    }
+  ],
+
+  "rules": {}
+}
