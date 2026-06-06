@@ -17,6 +17,7 @@ const props = defineProps<{
   stale?: boolean
 }>()
 
+// fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.updateStatus as UpdateStatus | undefined) {
     case 'current':

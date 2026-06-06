@@ -14,12 +14,11 @@ import {
   XCircle,
   AlertTriangle,
 } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listAuditEvents } from '@/api/audit'
+import { auditKeys, listAuditEvents } from '@/api/audit'
 import { formatDateTime } from '@/composables/useTimeFormat'
 
 const { data: auditData } = useQuery({
-  queryKey: queryKeys.audit({ limit: 20 }),
+  queryKey: auditKeys.list({ limit: 20 }),
   queryFn: () => listAuditEvents({ limit: 20 }),
 })
 

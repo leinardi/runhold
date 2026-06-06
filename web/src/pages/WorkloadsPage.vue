@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listServices } from '@/api/services'
+import { serviceKeys, listServices } from '@/api/services'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import { useServiceNodes } from '@/composables/useServiceNodes'
 import { serviceStatus } from '@/lib/serviceStatus'
@@ -19,7 +18,7 @@ const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
 
 const { data, isPending, isError } = useQuery({
-  queryKey: queryKeys.services(),
+  queryKey: serviceKeys.list(),
   queryFn: () => listServices({ limit: 200 }),
 })
 

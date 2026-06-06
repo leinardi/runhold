@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listNodes } from '@/api/nodes'
-import { listContainers } from '@/api/containers'
-import { listAgents } from '@/api/agents'
-import { listServices } from '@/api/services'
-import { listAuditEvents } from '@/api/audit'
+import { nodeKeys, listNodes } from '@/api/nodes'
+import { containerKeys, listContainers } from '@/api/containers'
+import { agentKeys, listAgents } from '@/api/agents'
+import { serviceKeys, listServices } from '@/api/services'
+import { auditKeys, listAuditEvents } from '@/api/audit'
 import { useProblems } from '@/composables/useProblems'
 import { formatRelative } from '@/composables/useTimeFormat'
 import InventoryStrip from '@/components/InventoryStrip.vue'
@@ -19,27 +18,27 @@ import EmptyState from '@/components/EmptyState.vue'
 const { problems } = useProblems()
 
 const { data: servicesData, isPending: servicesPending } = useQuery({
-  queryKey: queryKeys.services(),
+  queryKey: serviceKeys.list(),
   queryFn: () => listServices({ limit: 200 }),
 })
 
 const { data: nodesData, isPending: nodesPending } = useQuery({
-  queryKey: queryKeys.nodes(),
+  queryKey: nodeKeys.list(),
   queryFn: () => listNodes(),
 })
 
 const { data: containersData, isPending: containersPending } = useQuery({
-  queryKey: queryKeys.containers(),
+  queryKey: containerKeys.list(),
   queryFn: () => listContainers({ limit: 500 }),
 })
 
 const { data: agentsData, isPending: agentsPending } = useQuery({
-  queryKey: queryKeys.agents(),
+  queryKey: agentKeys.list(),
   queryFn: () => listAgents(),
 })
 
 const { data: auditData, isPending: auditPending, dataUpdatedAt } = useQuery({
-  queryKey: queryKeys.audit({ limit: 5 }),
+  queryKey: auditKeys.list({ limit: 5 }),
   queryFn: () => listAuditEvents({ limit: 5 }),
 })
 

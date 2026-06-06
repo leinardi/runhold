@@ -1,15 +1,15 @@
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { listTasks } from '@/api/tasks'
-import { queryKeys } from './useQueryKeys'
+import { taskKeys, listTasks } from '@/api/tasks'
 
 export function useServiceNodes() {
   const { data } = useQuery({
-    queryKey: queryKeys.tasks({ limit: 500 }),
+    queryKey: taskKeys.list({ limit: 500 }),
     queryFn: () => listTasks({ limit: 500 }),
     staleTime: 15_000,
   })
 
+  // fallow-ignore-next-line complexity
   const byService = computed(() => {
     const map = new Map<string, string[]>()
     for (const t of data.value?.items ?? []) {

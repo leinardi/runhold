@@ -1,0 +1,207 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { defineComponent, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+
+const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined)
+const mockDispatchLogChunk = vi.fn()
+const mockDispatchLogEnd = vi.fn()
+const mockIsConnected = ref(false)
+const mockIsReconnecting = ref(false)
+
+vi.mock('@tanstack/vue-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}))
+vi.mock('@/api/auth', () => ({
+  useAuthToken: () => ({ getToken: () => null }),
+}))
+vi.mock('@/api/logs', () => ({
+  dispatchLogChunk: mockDispatchLogChunk,
+  dispatchLogEnd: mockDispatchLogEnd,
+}))
+vi.mock('@/composables/useConnectionState', () => ({
+  isConnected: mockIsConnected,
+  isReconnecting: mockIsReconnecting,
+}))
+vi.mock('@/api/services', () => ({
+  serviceKeys: { all: ['services'], detail: (id: string) => ['services', 'detail', id] },
+}))
+vi.mock('@/api/nodes', () => ({
+  nodeKeys: { all: ['nodes'] },
+}))
+vi.mock('@/api/containers', () => ({
+  containerKeys: { all: ['containers'], detail: (id: string) => ['containers', 'detail', id] },
+}))
+vi.mock('@/api/agents', () => ({
+  agentKeys: { all: ['agents'] },
+}))
+vi.mock('@/api/audit', () => ({
+  auditKeys: { all: ['audit'] },
+}))
+
+type WsHandler<E = Event> = ((e: E) => void) | null
+
+interface MockWs {
+  url: string
+  readyState: number
+  onopen: WsHandler
+  onclose: WsHandler<CloseEvent>
+  onerror: WsHandler
+  onmessage: WsHandler<MessageEvent>
+  close: ReturnType<typeof vi.fn>
+}
+
+let lastWs: MockWs | null = null
+
+class MockWebSocket {
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+  readyState = MockWebSocket.OPEN
+  onopen: WsHandler = null
+  onclose: WsHandler<CloseEvent> = null
+  onerror: WsHandler = null
+  onmessage: WsHandler<MessageEvent> = null
+  close = vi.fn(() => {
+    this.readyState = MockWebSocket.CLOSED
+    this.onclose?.(new CloseEvent('close'))
+  })
+  constructor(public url: string) {
+    lastWs = this as unknown as MockWs
+  }
+}
+
+function fireMessage(data: unknown) {
+  lastWs!.onmessage!(new MessageEvent('message', { data: JSON.stringify(data) }))
+}
+
+describe('useEventStream / onmessage dispatch', () => {
+  let wrapper: ReturnType<typeof mount>
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    vi.resetModules()
+    lastWs = null
+    mockIsConnected.value = false
+    mockIsReconnecting.value = false
+    vi.stubGlobal('WebSocket', MockWebSocket)
+
+    const { useEventStream } = await import('./useEventStream')
+    wrapper = mount(
+      defineComponent({
+        setup() { useEventStream() },
+        template: '<div/>',
+      }),
+      { attachTo: document.body },
+    )
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('creates WebSocket on mount', () => {
+    expect(lastWs).not.toBeNull()
+    expect(lastWs!.url).toContain('/api/stream/events')
+  })
+
+  it('sets isConnected=true on open', () => {
+    lastWs!.onopen!(new Event('open'))
+    expect(mockIsConnected.value).toBe(true)
+    expect(mockIsReconnecting.value).toBe(false)
+  })
+
+  it('sets isConnected=false on close', () => {
+    mockIsConnected.value = true
+    lastWs!.onclose!(new CloseEvent('close'))
+    expect(mockIsConnected.value).toBe(false)
+  })
+
+  it('inventory.updated invalidates services, nodes, containers', () => {
+    fireMessage({ type: 'inventory.updated' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
+  it('service.status_changed with serviceId invalidates specific service + list', () => {
+    fireMessage({ type: 'service.status_changed', payload: { serviceId: 'svc-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+  })
+
+  it('service.status_changed without serviceId only invalidates list', () => {
+    fireMessage({ type: 'service.status_changed', payload: {} })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
+    expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
+  })
+
+  it('container.status_changed with containerId invalidates specific container + list', () => {
+    fireMessage({ type: 'container.status_changed', payload: { containerId: 'ctr-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'ctr-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
+  it('container.status_changed without containerId only invalidates list', () => {
+    fireMessage({ type: 'container.status_changed', payload: {} })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+    const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
+    expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
+  })
+
+  it('agent.status_changed invalidates agents', () => {
+    fireMessage({ type: 'agent.status_changed' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
+  })
+
+  it('audit.event invalidates audit', () => {
+    fireMessage({ type: 'audit.event' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+  })
+
+  it('logs.chunk with streamId calls dispatchLogChunk', () => {
+    const lines = [{ line: 'hello' }, { line: 'world' }]
+    fireMessage({ type: 'logs.chunk', payload: { streamId: 'stream-1', lines } })
+    expect(mockDispatchLogChunk).toHaveBeenCalledWith('stream-1', lines)
+  })
+
+  it('logs.chunk without streamId does not call dispatchLogChunk', () => {
+    fireMessage({ type: 'logs.chunk', payload: {} })
+    expect(mockDispatchLogChunk).not.toHaveBeenCalled()
+  })
+
+  it('logs.end with streamId calls dispatchLogEnd', () => {
+    fireMessage({ type: 'logs.end', payload: { streamId: 'stream-1' } })
+    expect(mockDispatchLogEnd).toHaveBeenCalledWith('stream-1')
+  })
+
+  it('logs.end without streamId does not call dispatchLogEnd', () => {
+    fireMessage({ type: 'logs.end', payload: {} })
+    expect(mockDispatchLogEnd).not.toHaveBeenCalled()
+  })
+
+  it('unknown event type does not throw or invalidate', () => {
+    expect(() => fireMessage({ type: 'unknown.event' })).not.toThrow()
+    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+  })
+
+  it('malformed JSON does not throw or invalidate', () => {
+    expect(() => {
+      lastWs!.onmessage!(new MessageEvent('message', { data: '{not-json}' }))
+    }).not.toThrow()
+    expect(mockInvalidateQueries).not.toHaveBeenCalled()
+  })
+
+  it('onerror closes the WebSocket', () => {
+    lastWs!.onerror!(new Event('error'))
+    expect(lastWs!.close).toHaveBeenCalled()
+  })
+
+  it('closes WebSocket on unmount', () => {
+    const ws = lastWs!
+    wrapper.unmount()
+    expect(ws.close).toHaveBeenCalled()
+  })
+})

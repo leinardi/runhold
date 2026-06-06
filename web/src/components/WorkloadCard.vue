@@ -24,9 +24,9 @@ import {
   DropdownMenuSeparator as RootDropdownMenuSeparator,
 } from 'reka-ui'
 import type { Service } from '@/api/services'
+import { serviceKeys } from '@/api/services'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
-import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import { serviceStatus } from '@/lib/serviceStatus'
 import { Button } from '@/components/ui/button'
@@ -55,6 +55,7 @@ const showRuntime = ref(false)
 const runtimeTab = ref<RuntimeTab>('inspect')
 
 const isProtected = computed(() => props.service.labels?.['driftlock.protect'] === 'true')
+// fallow-ignore-next-line complexity
 const isStandalone = computed(() =>
   props.service.mode !== 'replicated' &&
   props.service.mode !== 'global' &&
@@ -63,6 +64,7 @@ const isStandalone = computed(() =>
   !props.service.stackName,
 )
 
+// fallow-ignore-next-line complexity
 const workloadType = computed(() => {
   if (
     props.service.mode === 'replicated' ||
@@ -116,7 +118,7 @@ async function handleRestart(e: Event) {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.service(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
   } catch (err) {
     toast.error(errorMessage(err, `Failed to restart ${props.service.name}`))
   }
@@ -126,7 +128,7 @@ async function handleRemove() {
   try {
     await deleteService(props.service.serviceId)
     toast.success(`Removed ${props.service.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, `Failed to remove ${props.service.name}`))
   }

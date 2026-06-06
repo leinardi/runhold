@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Task = components['schemas']['Task']
@@ -16,17 +16,16 @@ export interface ListTasksResponse {
   total: number
 }
 
+export const taskKeys = {
+  all: ['tasks'] as const,
+  list: (params?: ListTasksParams) => [...taskKeys.all, 'list', params ?? {}] as const,
+}
+
 export function listTasks(params: ListTasksParams = {}): Promise<ListTasksResponse> {
   const q = new URLSearchParams()
   if (params.serviceId) q.set('serviceId', params.serviceId)
   if (params.nodeId) q.set('nodeId', params.nodeId)
   if (params.currentState) q.set('currentState', params.currentState)
-  if (params.limit != null) q.set('limit', String(params.limit))
-  if (params.offset != null) q.set('offset', String(params.offset))
-  const qs = q.toString()
-  return apiFetch<ListTasksResponse>(`/api/tasks${qs ? `?${qs}` : ''}`)
-}
-
-export function getTask(taskId: string): Promise<Task> {
-  return apiFetch<Task>(`/api/tasks/${taskId}`)
+  appendListParams(q, params)
+  return apiFetch<ListTasksResponse>(listUrl('/api/tasks', q))
 }

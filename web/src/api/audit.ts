@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type AuditEvent = components['schemas']['AuditEvent']
@@ -21,6 +21,11 @@ export interface ListAuditResponse {
   meta: PaginationMeta
 }
 
+export const auditKeys = {
+  all: ['audit'] as const,
+  list: (params?: ListAuditParams) => [...auditKeys.all, 'list', params ?? {}] as const,
+}
+
 export function listAuditEvents(params: ListAuditParams = {}): Promise<ListAuditResponse> {
   const q = new URLSearchParams()
   if (params.actor) q.set('actor', params.actor)
@@ -30,12 +35,6 @@ export function listAuditEvents(params: ListAuditParams = {}): Promise<ListAudit
   if (params.result) q.set('result', params.result)
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
-  if (params.limit != null) q.set('limit', String(params.limit))
-  if (params.offset != null) q.set('offset', String(params.offset))
-  const qs = q.toString()
-  return apiFetch<ListAuditResponse>(`/api/audit${qs ? `?${qs}` : ''}`)
-}
-
-export function getAuditEvent(operationId: string): Promise<AuditEvent> {
-  return apiFetch<AuditEvent>(`/api/audit/${operationId}`)
+  appendListParams(q, params)
+  return apiFetch<ListAuditResponse>(listUrl('/api/audit', q))
 }

@@ -1,9 +1,13 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthToken } from '@/api/auth'
+import { serviceKeys } from '@/api/services'
+import { nodeKeys } from '@/api/nodes'
+import { containerKeys } from '@/api/containers'
+import { agentKeys } from '@/api/agents'
+import { auditKeys } from '@/api/audit'
 import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
 import { isConnected, isReconnecting } from './useConnectionState'
-import { queryKeys } from './useQueryKeys'
 
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api/stream/events`
 
@@ -30,11 +34,43 @@ function backoffDelay(n: number): number {
   return Math.min(BACKOFF_BASE * 2 ** n, BACKOFF_MAX)
 }
 
+type Payload = EventEnvelope['payload']
+type EventHandler = (payload: Payload) => void
+
+function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
+  return {
+    'inventory.updated': () => {
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    },
+    'service.status_changed': (p) => {
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    },
+    'container.status_changed': (p) => {
+      if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
+      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    },
+    'agent.status_changed': () => void queryClient.invalidateQueries({ queryKey: agentKeys.all }),
+    'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
+    'logs.chunk': (p) => {
+      const chunk = p as unknown as { streamId: string; lines: { line: string }[] }
+      if (chunk?.streamId) dispatchLogChunk(chunk.streamId, chunk.lines ?? [])
+    },
+    'logs.end': (p) => {
+      const end = p as unknown as { streamId: string }
+      if (end?.streamId) dispatchLogEnd(end.streamId)
+    },
+  }
+}
+
 function connect(queryClient: ReturnType<typeof useQueryClient>, token: string | null) {
   if (ws && ws.readyState < WebSocket.CLOSING) return
 
   const url = token ? `${WS_URL}?token=${encodeURIComponent(token)}` : WS_URL
   ws = new WebSocket(url)
+  const handlers = buildHandlers(queryClient)
 
   ws.onopen = () => {
     isConnected.value = true
@@ -49,44 +85,7 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
     } catch {
       return
     }
-
-    const { type, payload } = envelope
-
-    switch (type) {
-      case 'inventory.updated':
-        void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.nodes() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
-        break
-      case 'service.status_changed':
-        if (payload?.serviceId) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.service(payload.serviceId) })
-        }
-        void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
-        break
-      case 'container.status_changed':
-        if (payload?.containerId) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.container(payload.containerId) })
-        }
-        void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
-        break
-      case 'agent.status_changed':
-        void queryClient.invalidateQueries({ queryKey: queryKeys.agents() })
-        break
-      case 'audit.event':
-        void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
-        break
-      case 'logs.chunk': {
-        const chunk = payload as unknown as { streamId: string; lines: { line: string }[] }
-        if (chunk?.streamId) dispatchLogChunk(chunk.streamId, chunk.lines ?? [])
-        break
-      }
-      case 'logs.end': {
-        const end = payload as unknown as { streamId: string }
-        if (end?.streamId) dispatchLogEnd(end.streamId)
-        break
-      }
-    }
+    handlers[envelope.type]?.(envelope.payload)
   }
 
   ws.onclose = () => {

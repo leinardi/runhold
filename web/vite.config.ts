@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import type { WarningHandlerWithDefault } from 'rollup'
 import vue from '@vitejs/plugin-vue'
@@ -58,6 +58,14 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       onwarn: onRollupWarning,
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
     },
   },
 })

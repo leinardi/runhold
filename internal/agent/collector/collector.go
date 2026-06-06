@@ -131,7 +131,6 @@ func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
 	return nil
 }
 
-//nolint:exhaustive // event dispatch has one branch per relevant event type; unhandled types are intentionally ignored
 func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sendFn SendFn) {
 	log := logger.L()
 
@@ -182,6 +181,14 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 		if err != nil {
 			log.Warn("volume update failed", slog.String("err", err.Error()))
 		}
+	case events.BuilderEventType,
+		events.ConfigEventType,
+		events.DaemonEventType,
+		events.ImageEventType,
+		events.NodeEventType,
+		events.PluginEventType,
+		events.SecretEventType:
+		// Not delta-tracked; these resource kinds are refreshed via periodic snapshots.
 	}
 }
 

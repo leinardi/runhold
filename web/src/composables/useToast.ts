@@ -4,6 +4,7 @@ import { toast } from 'vue-sonner'
 export function useToast() {
   const router = useRouter()
 
+  // fallow-ignore-next-line complexity
   function success(message: string, opts?: { actionLabel?: string; actionTo?: string }) {
     toast.success(message, {
       action:

@@ -14,14 +14,14 @@ import {
   WifiOff,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { getNode, inspectNode } from '@/api/nodes'
-import { listTasks } from '@/api/tasks'
-import { listAuditEvents } from '@/api/audit'
-import { listServices } from '@/api/services'
+import { nodeKeys, getNode, inspectNode } from '@/api/nodes'
+import { taskKeys, listTasks } from '@/api/tasks'
+import { auditKeys, listAuditEvents } from '@/api/audit'
+import { serviceKeys, listServices } from '@/api/services'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
+import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,22 +33,22 @@ const inspectData = ref<Record<string, unknown> | null>(null)
 const inspectLoading = ref(false)
 
 const { data: node, isPending } = useQuery({
-  queryKey: computed(() => queryKeys.node(nodeId.value)),
+  queryKey: computed(() => nodeKeys.detail(nodeId.value)),
   queryFn: () => getNode(nodeId.value),
 })
 
 const { data: tasksData } = useQuery({
-  queryKey: computed(() => queryKeys.tasks({ nodeId: nodeId.value })),
+  queryKey: computed(() => taskKeys.list({ nodeId: nodeId.value })),
   queryFn: () => listTasks({ nodeId: nodeId.value, limit: 50 }),
 })
 
 const { data: auditData } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ targetId: nodeId.value, limit: 10 })),
+  queryKey: computed(() => auditKeys.list({ targetId: nodeId.value, limit: 10 })),
   queryFn: () => listAuditEvents({ targetId: nodeId.value, limit: 10 }),
 })
 
 const { data: servicesData } = useQuery({
-  queryKey: queryKeys.services(),
+  queryKey: serviceKeys.list(),
   queryFn: () => listServices({ limit: 200 }),
 })
 
@@ -62,15 +62,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   return 'offline'
 }
 
-function fmtEventTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-function eventKind(result: string): string {
-  if (result === 'success') return 'ok'
-  if (result === 'failure') return 'danger'
-  return 'warn'
-}
-
+// fallow-ignore-next-line complexity
 function formatRelative(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
   const ms = Date.now() - new Date(dateStr).getTime()

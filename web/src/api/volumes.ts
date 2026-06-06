@@ -12,6 +12,11 @@ export interface ListVolumesResponse {
   total: number
 }
 
+export const volumeKeys = {
+  all: ['volumes'] as const,
+  list: (params?: ListVolumesParams) => [...volumeKeys.all, 'list', params ?? {}] as const,
+}
+
 export function listVolumes(params: ListVolumesParams = {}): Promise<ListVolumesResponse> {
   const q = new URLSearchParams()
   if (params.agentId) q.set('agentId', params.agentId)

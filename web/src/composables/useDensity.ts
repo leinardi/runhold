@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-export type Density = 'comfortable' | 'compact'
+type Density = 'comfortable' | 'compact'
 
 const STORAGE_KEY = 'driftlock.density'
 const density = ref<Density>('comfortable')

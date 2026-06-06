@@ -1,23 +1,7 @@
 import { useAuthToken } from './auth'
+import { ApiError } from './errors'
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-    public readonly operationId?: string,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-  }
-}
-
-export function errorMessage(err: unknown, fallback: string): string {
-  if (err instanceof ApiError && err.message) {
-    return err.message
-  }
-  return fallback
-}
+export { errorMessage } from './errors'
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (import.meta.env.VITE_DEMO) {
@@ -61,4 +45,14 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   return response.json() as Promise<T>
+}
+
+export function appendListParams(q: URLSearchParams, params: { limit?: number; offset?: number }): void {
+  if (params.limit != null) q.set('limit', String(params.limit))
+  if (params.offset != null) q.set('offset', String(params.offset))
+}
+
+export function listUrl(base: string, q: URLSearchParams): string {
+  const qs = q.toString()
+  return `${base}${qs ? `?${qs}` : ''}`
 }

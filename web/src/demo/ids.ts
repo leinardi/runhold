@@ -31,7 +31,3 @@ export function slugToId(slug: string): string {
   }
   return id
 }
-
-export function idToSlug(id: string): string | undefined {
-  return toSlug.get(id)
-}

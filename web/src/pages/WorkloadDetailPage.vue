@@ -15,10 +15,9 @@ import {
   Activity,
   WifiOff,
 } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { getService } from '@/api/services'
-import { listTasks } from '@/api/tasks'
-import { listAuditEvents } from '@/api/audit'
+import { serviceKeys, getService } from '@/api/services'
+import { taskKeys, listTasks } from '@/api/tasks'
+import { auditKeys, listAuditEvents } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
@@ -35,6 +34,7 @@ import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigg
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
+import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,22 +51,23 @@ const runtimeTab = ref<RuntimeTab>('inspect')
 const actionPending = ref(false)
 
 const { data: service, isPending: servicePending } = useQuery({
-  queryKey: computed(() => queryKeys.service(serviceId.value)),
+  queryKey: computed(() => serviceKeys.detail(serviceId.value)),
   queryFn: () => getService(serviceId.value),
 })
 
 const { data: tasksData } = useQuery({
-  queryKey: computed(() => queryKeys.tasks({ serviceId: serviceId.value })),
+  queryKey: computed(() => taskKeys.list({ serviceId: serviceId.value })),
   queryFn: () => listTasks({ serviceId: serviceId.value, limit: 50 }),
 })
 
 const { data: auditData } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ targetId: serviceId.value, limit: 20 })),
+  queryKey: computed(() => auditKeys.list({ targetId: serviceId.value, limit: 20 })),
   queryFn: () => listAuditEvents({ targetId: serviceId.value, limit: 20 }),
 })
 
 const isProtected = computed(() => service.value?.labels?.['driftlock.protect'] === 'true')
 
+// fallow-ignore-next-line complexity
 const serviceStatus = computed(() => {
   if (!service.value) return 'pending' as const
   const r = service.value.replicasRunning ?? 0
@@ -77,6 +78,7 @@ const serviceStatus = computed(() => {
   return 'pending' as const
 })
 
+// fallow-ignore-next-line complexity
 const replicaText = computed(() => {
   const r = service.value?.replicasRunning ?? 0
   const d = service.value?.replicasDesired ?? 0
@@ -93,6 +95,7 @@ function toTaskState(s: string): TaskState {
   return VALID_TASK_STATES.includes(s as TaskState) ? (s as TaskState) : 'pending'
 }
 
+// fallow-ignore-next-line complexity
 function fmtDigest(d: string | null | undefined): string {
   if (!d || d === '—') return '—'
   let s = String(d)
@@ -103,6 +106,7 @@ function fmtDigest(d: string | null | undefined): string {
   return 'sha256:' + hex.slice(0, 9) + '…' + hex.slice(-4)
 }
 
+// fallow-ignore-next-line complexity
 function fmtUptime(startedAt: string | null | undefined): string {
   if (!startedAt) return '—'
   const ms = Date.now() - new Date(startedAt).getTime()
@@ -116,16 +120,6 @@ function fmtUptime(startedAt: string | null | undefined): string {
   return `${Math.floor(h / 24)}d`
 }
 
-function fmtEventTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-
-function eventKind(result: string): string {
-  if (result === 'success') return 'ok'
-  if (result === 'failure') return 'danger'
-  return 'warn'
-}
-
 async function handleRestart() {
   actionPending.value = true
   try {
@@ -134,8 +128,8 @@ async function handleRestart() {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceId.value) })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, 'Failed to restart service'))
   } finally {
@@ -149,7 +143,7 @@ async function handleRemove() {
   try {
     await deleteService(serviceId.value)
     toast.success(`Removed ${service.value?.name ?? serviceId.value}`)
-    void queryClient.invalidateQueries({ queryKey: queryKeys.services() })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     await router.push('/workloads')
   } catch (err) {
     toast.error(errorMessage(err, 'Failed to remove service'))

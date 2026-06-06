@@ -2,8 +2,7 @@
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Download, History } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listAuditEvents } from '@/api/audit'
+import { auditKeys, listAuditEvents } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -13,16 +12,18 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 const searchQuery = ref('')
 
 const { data, isPending } = useQuery({
-  queryKey: queryKeys.audit({ limit: 100 }),
+  queryKey: auditKeys.list({ limit: 100 }),
   queryFn: () => listAuditEvents({ limit: 100 }),
 })
 
 const events = computed(() => data.value?.events ?? [])
 
+// fallow-ignore-next-line complexity
 const filtered = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   if (!q) return events.value
   return events.value.filter(
+    // fallow-ignore-next-line complexity
     (e) =>
       e.actor.toLowerCase().includes(q) ||
       e.action.toLowerCase().includes(q) ||

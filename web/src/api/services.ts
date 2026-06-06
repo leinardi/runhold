@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Service = components['schemas']['Service']
@@ -14,13 +14,17 @@ export interface ListServicesResponse {
   total: number
 }
 
+export const serviceKeys = {
+  all: ['services'] as const,
+  list: (params?: ListServicesParams) => [...serviceKeys.all, 'list', params ?? {}] as const,
+  detail: (id: string) => [...serviceKeys.all, 'detail', id] as const,
+}
+
 export function listServices(params: ListServicesParams = {}): Promise<ListServicesResponse> {
   const q = new URLSearchParams()
   if (params.stack) q.set('stack', params.stack)
-  if (params.limit != null) q.set('limit', String(params.limit))
-  if (params.offset != null) q.set('offset', String(params.offset))
-  const qs = q.toString()
-  return apiFetch<ListServicesResponse>(`/api/services${qs ? `?${qs}` : ''}`)
+  appendListParams(q, params)
+  return apiFetch<ListServicesResponse>(listUrl('/api/services', q))
 }
 
 export function getService(serviceId: string): Promise<Service> {

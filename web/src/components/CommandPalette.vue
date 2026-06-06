@@ -103,22 +103,18 @@ function runCommand(cmd: CommandEntry) {
 
 function onKeydown(event: KeyboardEvent) {
   const lastIndex = filteredCommands.value.length - 1
-
-  if (event.key === 'ArrowDown') {
-    event.preventDefault()
-    selectedIndex.value = Math.min(selectedIndex.value + 1, lastIndex)
-  } else if (event.key === 'ArrowUp') {
-    event.preventDefault()
-    selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
-  } else if (event.key === 'Enter') {
-    const selected = filteredCommands.value[selectedIndex.value]
-    if (!selected) return
-    event.preventDefault()
-    runCommand(selected)
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    close()
+  const keyHandlers: Record<string, () => void> = {
+    ArrowDown: () => { event.preventDefault(); selectedIndex.value = Math.min(selectedIndex.value + 1, lastIndex) },
+    ArrowUp: () => { event.preventDefault(); selectedIndex.value = Math.max(selectedIndex.value - 1, 0) },
+    Enter: () => {
+      const selected = filteredCommands.value[selectedIndex.value]
+      if (!selected) return
+      event.preventDefault()
+      runCommand(selected)
+    },
+    Escape: () => { event.preventDefault(); close() },
   }
+  keyHandlers[event.key]?.()
 }
 
 function flatIndex(groupIndex: number, itemIndex: number) {

@@ -1,11 +1,10 @@
 import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { listAgents } from '@/api/agents'
-import { queryKeys } from '@/composables/useQueryKeys'
+import { agentKeys, listAgents } from '@/api/agents'
 
 export function useOfflineAgents() {
   const { data } = useQuery({
-    queryKey: queryKeys.agents(),
+    queryKey: agentKeys.list(),
     queryFn: () => listAgents(),
   })
 

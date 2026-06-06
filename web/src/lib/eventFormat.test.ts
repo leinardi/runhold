@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest'
+import { fmtEventTime, eventKind } from './eventFormat'
+
+describe('fmtEventTime', () => {
+  it('returns a formatted time string', () => {
+    const result = fmtEventTime('2024-06-01T14:30:00.000Z')
+    expect(result).toMatch(/\d{1,2}:\d{2}/)
+  })
+
+  it('handles ISO strings with timezone', () => {
+    const result = fmtEventTime('2024-01-15T08:05:00.000Z')
+    expect(typeof result).toBe('string')
+    expect(result.length).toBeGreaterThan(0)
+  })
+})
+
+describe('eventKind', () => {
+  it('returns ok for success', () => {
+    expect(eventKind('success')).toBe('ok')
+  })
+
+  it('returns danger for failure', () => {
+    expect(eventKind('failure')).toBe('danger')
+  })
+
+  it('returns warn for any other value', () => {
+    expect(eventKind('partial')).toBe('warn')
+    expect(eventKind('pending')).toBe('warn')
+    expect(eventKind('')).toBe('warn')
+    expect(eventKind('unknown')).toBe('warn')
+  })
+})
