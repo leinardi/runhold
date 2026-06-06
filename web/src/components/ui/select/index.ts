@@ -1,3 +1,4 @@
+// fallow-ignore-file circular-dependency
 export { default as Select } from "./Select.vue"
 export { default as SelectContent } from "./SelectContent.vue"
 export { default as SelectGroup } from "./SelectGroup.vue"

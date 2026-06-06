@@ -4,9 +4,10 @@ import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import type { Container } from '@/api/containers'
+import { containerKeys } from '@/api/containers'
+import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
-import { queryKeys } from '@/composables/useQueryKeys'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
@@ -38,6 +39,7 @@ const actionPending = ref(false)
 
 type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
 
+// fallow-ignore-next-line complexity
 const containerStatus = computed((): ContainerStatus => {
   const s = props.container.status.toLowerCase()
   if (s === 'running') return 'running'
@@ -94,8 +96,8 @@ async function handleRestart() {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.container(props.container.containerId) })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.audit() })
+    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(props.container.containerId) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, `Failed to restart ${props.container.name}`))
   } finally {

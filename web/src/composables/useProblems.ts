@@ -2,11 +2,12 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { WifiOff } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listServices } from '@/api/services'
-import { listAgents } from '@/api/agents'
+import { serviceKeys, listServices } from '@/api/services'
+import type { Service } from '@/api/services'
+import { agentKeys, listAgents } from '@/api/agents'
+import type { Agent } from '@/api/agents'
 
-export type Problem = {
+type Problem = {
   icon: typeof WifiOff
   severity: 'danger' | 'warn'
   title: string
@@ -15,52 +16,59 @@ export type Problem = {
   navigate: () => void
 }
 
+// fallow-ignore-next-line complexity
+function replicaDeficitProblems(services: Service[], navigate: (id: string) => void): Problem[] {
+  return services.flatMap((svc) => {
+    const desired = svc.replicasDesired ?? 0
+    const running = svc.replicasRunning ?? 0
+    if (desired <= 0 || running >= desired) return []
+    return [{
+      icon: WifiOff,
+      severity: 'danger' as const,
+      title: svc.name,
+      detail: `${running}/${desired} replicas running`,
+      kind: 'replica deficit',
+      navigate: () => navigate(svc.serviceId),
+    }]
+  })
+}
+
+function agentOfflineProblems(agents: Agent[], navigate: () => void): Problem[] {
+  return agents
+    .filter((a) => a.status === 'offline')
+    .map((a) => ({
+      icon: WifiOff,
+      severity: 'warn' as const,
+      title: a.displayName || a.hostname,
+      detail: 'agent offline',
+      kind: 'agent offline',
+      navigate,
+    }))
+}
+
 export function useProblems() {
   const router = useRouter()
 
   const { data: servicesData } = useQuery({
-    queryKey: queryKeys.services(),
+    queryKey: serviceKeys.list(),
     queryFn: () => listServices({ limit: 200 }),
   })
 
   const { data: agentsData } = useQuery({
-    queryKey: queryKeys.agents(),
+    queryKey: agentKeys.list(),
     queryFn: () => listAgents(),
   })
 
-  const problems = computed<Problem[]>(() => {
-    const out: Problem[] = []
-
-    for (const svc of servicesData.value?.items ?? []) {
-      const desired = svc.replicasDesired ?? 0
-      const running = svc.replicasRunning ?? 0
-      if (desired > 0 && running < desired) {
-        out.push({
-          icon: WifiOff,
-          severity: 'danger',
-          title: svc.name,
-          detail: `${running}/${desired} replicas running`,
-          kind: 'replica deficit',
-          navigate: () => router.push(`/workloads/${svc.serviceId}`),
-        })
-      }
-    }
-
-    for (const agent of agentsData.value ?? []) {
-      if (agent.status === 'offline') {
-        out.push({
-          icon: WifiOff,
-          severity: 'warn',
-          title: agent.displayName || agent.hostname,
-          detail: 'agent offline',
-          kind: 'agent offline',
-          navigate: () => router.push('/nodes'),
-        })
-      }
-    }
-
-    return out
-  })
+  const problems = computed<Problem[]>(() => [
+    ...replicaDeficitProblems(
+      servicesData.value?.items ?? [],
+      (id) => { void router.push(`/workloads/${id}`) },
+    ),
+    ...agentOfflineProblems(
+      agentsData.value ?? [],
+      () => { void router.push('/nodes') },
+    ),
+  ])
 
   return { problems, count: computed(() => problems.value.length) }
 }

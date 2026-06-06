@@ -17,6 +17,7 @@ const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
 
+// fallow-ignore-next-line complexity
 function formatRelative(dateStr: string | null | undefined): string {
   if (!dateStr) return 'unknown'
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -28,6 +29,7 @@ function formatRelative(dateStr: string | null | undefined): string {
   return `${days}d ago`
 }
 
+// fallow-ignore-next-line complexity
 const offlineAgentBanner = computed(() => {
   const [first] = offlineAgents.value
   if (!first) return null

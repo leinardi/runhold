@@ -2,11 +2,8 @@
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listNetworks } from '@/api/networks'
-import { listVolumes } from '@/api/volumes'
-import { listConfigs } from '@/api/configs'
-import { listSecrets } from '@/api/secrets'
+import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
+import { volumeKeys, listVolumes } from '@/api/volumes'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
@@ -24,19 +21,19 @@ const activeTab = ref<ResTab>('networks')
 const searchQuery = ref('')
 
 const { data: networksData } = useQuery({
-  queryKey: queryKeys.networks(),
+  queryKey: networkKeys.list(),
   queryFn: () => listNetworks(),
 })
 const { data: volumesData } = useQuery({
-  queryKey: queryKeys.volumes(),
+  queryKey: volumeKeys.list(),
   queryFn: () => listVolumes(),
 })
 const { data: configsData } = useQuery({
-  queryKey: queryKeys.configs(),
+  queryKey: configKeys.list(),
   queryFn: () => listConfigs(),
 })
 const { data: secretsData } = useQuery({
-  queryKey: queryKeys.secrets(),
+  queryKey: secretKeys.list(),
   queryFn: () => listSecrets(),
 })
 
@@ -82,6 +79,7 @@ const filteredSecrets = computed(() =>
   secrets.value.filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
 )
 
+// fallow-ignore-next-line complexity
 const currentRows = computed(() => {
   switch (activeTab.value) {
     case 'networks': return filteredNetworks.value.length

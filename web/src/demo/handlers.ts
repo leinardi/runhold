@@ -1,6 +1,6 @@
 // URL router for demo mode. Matches method + path, returns response payload.
 
-import { ApiError } from '@/api/client'
+import { ApiError } from '@/api/errors'
 import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
 import * as adapter from './adapter'
 import { DL } from './dataset'

@@ -8,6 +8,12 @@ export interface ListNodesParams {
   availability?: 'active' | 'pause' | 'drain'
 }
 
+export const nodeKeys = {
+  all: ['nodes'] as const,
+  list: (params?: ListNodesParams) => [...nodeKeys.all, 'list', params ?? {}] as const,
+  detail: (id: string) => [...nodeKeys.all, 'detail', id] as const,
+}
+
 export function listNodes(params: ListNodesParams = {}): Promise<Node[]> {
   const q = new URLSearchParams()
   if (params.role) q.set('role', params.role)

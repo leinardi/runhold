@@ -2,8 +2,7 @@
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listNodes } from '@/api/nodes'
+import { nodeKeys, listNodes } from '@/api/nodes'
 import NodeCard from '@/components/NodeCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -16,7 +15,7 @@ const searchQuery = ref('')
 const agentFilter = ref<AgentFilter>('all')
 
 const { data, isPending, isError } = useQuery({
-  queryKey: queryKeys.nodes(),
+  queryKey: nodeKeys.list(),
   queryFn: () => listNodes(),
 })
 

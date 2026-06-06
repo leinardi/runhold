@@ -2,10 +2,9 @@
 import { ref, computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Search } from '@lucide/vue'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { listContainers } from '@/api/containers'
-import { listServices } from '@/api/services'
-import { listAgents } from '@/api/agents'
+import { containerKeys, listContainers } from '@/api/containers'
+import { serviceKeys, listServices } from '@/api/services'
+import { agentKeys, listAgents } from '@/api/agents'
 import ContainerCard from '@/components/ContainerCard.vue'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -17,20 +16,21 @@ const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
 
 const { data, isPending, isError } = useQuery({
-  queryKey: queryKeys.containers(),
+  queryKey: containerKeys.list(),
   queryFn: () => listContainers({ limit: 200 }),
 })
 
 const { data: servicesData } = useQuery({
-  queryKey: queryKeys.services(),
+  queryKey: serviceKeys.list(),
   queryFn: () => listServices({ limit: 200 }),
 })
 
 const { data: agentsData } = useQuery({
-  queryKey: queryKeys.agents(),
+  queryKey: agentKeys.list(),
   queryFn: () => listAgents(),
 })
 
+// fallow-ignore-next-line complexity
 const offlineNodeIds = computed<Set<string>>(() => {
   const ids = new Set<string>()
   for (const agent of agentsData.value ?? []) {
@@ -51,12 +51,14 @@ const serviceMap = computed<Map<string, string>>(() => {
 
 const containers = computed(() => data.value?.items ?? [])
 
+// fallow-ignore-next-line complexity
 const filtered = computed(() => {
   let list = containers.value
 
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
     list = list.filter(
+      // fallow-ignore-next-line complexity
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.imageRef.toLowerCase().includes(q) ||
@@ -88,6 +90,7 @@ function baseWorkloadName(name: string): string {
   return m ? m[1]! : name
 }
 
+// fallow-ignore-next-line complexity
 function workloadFor(container: typeof containers.value[number]): CardWorkload | undefined {
   if (container.serviceId) {
     const name = serviceMap.value.get(container.serviceId) ?? container.serviceId

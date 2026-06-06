@@ -81,6 +81,19 @@ repos:
         language: system
         pass_filenames: false
         files: ^web/(src/.*\.(vue|ts|tsx)|tsconfig.*\.json|vite\.config\.ts|eslint\.config\.ts|package(-lock)?\.json|auto-imports\.d\.ts|components\.d\.ts)$
+      - id: frontend-test
+        name: frontend test
+        entry: npm --prefix web run test
+        language: system
+        pass_filenames: false
+        files: ^web/src/.*\.(vue|ts|tsx)$
+      - id: frontend-fallow
+        name: frontend fallow
+        entry: fallow
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: ^(web/(src/.*\.(vue|ts|tsx)|package(-lock)?\.json)|\.fallowrc\.json)$
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

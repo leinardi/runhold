@@ -37,6 +37,7 @@ const isRender = computed(() => {
 
 const itemRef = ref()
 const currentElement = useCurrentElement(itemRef)
+// fallow-ignore-next-line complexity
 onMounted(() => {
   if (!(currentElement.value instanceof HTMLElement))
     return

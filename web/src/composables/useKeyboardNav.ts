@@ -31,40 +31,30 @@ export function useKeyboardNav() {
     return tag === 'input' || tag === 'textarea' || tag === 'select' || (el as HTMLElement).isContentEditable
   }
 
-  function onKeyDown(e: KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+  function resolveChord(key: string, e: KeyboardEvent) {
+    gPressed = false
+    if (gTimer) clearTimeout(gTimer)
+    const route = CHORD_ROUTES[key]
+    if (route) {
       e.preventDefault()
-      openPalette()
-      return
+      void router.push(route)
     }
+  }
 
+  function armChord() {
+    gPressed = true
+    gTimer = setTimeout(() => { gPressed = false }, G_CHORD_TIMEOUT)
+  }
+
+  // fallow-ignore-next-line complexity
+  function onKeyDown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openPalette(); return }
     if (isInputFocused()) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-
     const key = e.key
-
-    if (key === '\\') {
-      toggle()
-      return
-    }
-
-    if (gPressed) {
-      gPressed = false
-      if (gTimer) clearTimeout(gTimer)
-      const route = CHORD_ROUTES[key]
-      if (route) {
-        e.preventDefault()
-        void router.push(route)
-      }
-      return
-    }
-
-    if (key === 'g') {
-      gPressed = true
-      gTimer = setTimeout(() => {
-        gPressed = false
-      }, G_CHORD_TIMEOUT)
-    }
+    if (key === '\\') { toggle(); return }
+    if (gPressed) { resolveChord(key, e); return }
+    if (key === 'g') armChord()
   }
 
   onMounted(() => window.addEventListener('keydown', onKeyDown))

@@ -8,6 +8,7 @@ const props = defineProps<{
   status: Status
 }>()
 
+// fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.status) {
     case 'running':

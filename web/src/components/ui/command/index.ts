@@ -1,3 +1,4 @@
+// fallow-ignore-file circular-dependency
 import type { Ref } from "vue"
 import { createContext } from "reka-ui"
 

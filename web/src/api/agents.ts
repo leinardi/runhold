@@ -3,10 +3,11 @@ import type { components } from './types.gen'
 
 export type Agent = components['schemas']['Agent']
 
-export function listAgents(): Promise<Agent[]> {
-  return apiFetch<Agent[]>('/api/agents')
+export const agentKeys = {
+  all: ['agents'] as const,
+  list: () => [...agentKeys.all, 'list'] as const,
 }
 
-export function getAgent(agentId: string): Promise<Agent> {
-  return apiFetch<Agent>(`/api/agents/${agentId}`)
+export function listAgents(): Promise<Agent[]> {
+  return apiFetch<Agent[]>('/api/agents')
 }

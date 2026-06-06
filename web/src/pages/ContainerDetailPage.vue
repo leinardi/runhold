@@ -14,9 +14,8 @@ import {
   Box,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { queryKeys } from '@/composables/useQueryKeys'
-import { getContainer } from '@/api/containers'
-import { listAuditEvents } from '@/api/audit'
+import { containerKeys, getContainer } from '@/api/containers'
+import { auditKeys, listAuditEvents } from '@/api/audit'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
@@ -25,6 +24,7 @@ import NodeChip from '@/components/NodeChip.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
+import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,12 +41,12 @@ const runtimeTab = ref<RuntimeTab>('inspect')
 const actionPending = ref(false)
 
 const { data: container, isPending } = useQuery({
-  queryKey: computed(() => queryKeys.container(containerId.value)),
+  queryKey: computed(() => containerKeys.detail(containerId.value)),
   queryFn: () => getContainer(containerId.value),
 })
 
 const { data: auditData } = useQuery({
-  queryKey: computed(() => queryKeys.audit({ targetId: containerId.value, limit: 10 })),
+  queryKey: computed(() => auditKeys.list({ targetId: containerId.value, limit: 10 })),
   queryFn: () => listAuditEvents({ targetId: containerId.value, limit: 10 }),
 })
 
@@ -65,16 +65,6 @@ function fmtDate(dateStr: string | null | undefined): string {
   return new Date(dateStr).toLocaleString()
 }
 
-function fmtEventTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
-
-function eventKind(result: string): string {
-  if (result === 'success') return 'ok'
-  if (result === 'failure') return 'danger'
-  return 'warn'
-}
-
 async function handleRestart() {
   actionPending.value = true
   try {
@@ -83,7 +73,7 @@ async function handleRestart() {
       actionLabel: 'View in activity',
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
+    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
   } catch (err) {
     toast.error(errorMessage(err, 'Failed to restart container'))
   } finally {
@@ -97,7 +87,7 @@ async function handleStop() {
   try {
     await stopContainer(containerId.value)
     toast.success(`Stopped ${container.value?.name ?? containerId.value}`)
-    void queryClient.invalidateQueries({ queryKey: queryKeys.container(containerId.value) })
+    void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
   } catch (err) {
     toast.error(errorMessage(err, 'Failed to stop container'))
   } finally {
@@ -111,7 +101,7 @@ async function handleRemove() {
   try {
     await deleteContainer(containerId.value)
     toast.success(`Removed ${container.value?.name ?? containerId.value}`)
-    void queryClient.invalidateQueries({ queryKey: queryKeys.containers() })
+    void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     await router.push('/containers')
   } catch (err) {
     toast.error(errorMessage(err, 'Failed to remove container'))

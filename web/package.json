@@ -11,7 +11,10 @@
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
-    "preview": "NODE_OPTIONS='--disable-warning=DEP0205' vite preview"
+    "preview": "NODE_OPTIONS='--disable-warning=DEP0205' vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage"
   },
   "dependencies": {
     "@lucide/vue": "^1.17.0",
@@ -31,13 +34,17 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.7",
+    "@vitest/coverage-v8": "^4.1.8",
     "@vue/eslint-config-typescript": "^14.5.1",
+    "@vue/test-utils": "^2.4.11",
     "eslint": "^9.28.0",
     "eslint-plugin-vue": "^9.33.0",
     "jiti": "^2.7.0",
+    "jsdom": "^29.1.1",
     "openapi-typescript": "^7.8.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
+    "vitest": "^4.1.8",
     "vue-tsc": "^2.2.10"
   }
 }

@@ -1,3 +1,4 @@
+// fallow-ignore-next-line complexity
 function detectMacPlatform(): boolean {
   if (typeof navigator === 'undefined') return false
 
@@ -7,5 +8,5 @@ function detectMacPlatform(): boolean {
   return /Mac|iP(hone|ad)/.test(platform)
 }
 
-export const isMacPlatform = detectMacPlatform()
+const isMacPlatform = detectMacPlatform()
 export const commandPaletteShortcutLabel = isMacPlatform ? '⌘K' : 'Ctrl+K'

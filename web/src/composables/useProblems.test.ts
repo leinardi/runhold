@@ -1,0 +1,160 @@
+/* eslint-disable vue/one-component-per-file */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { defineComponent, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { useProblems } from '@/composables/useProblems'
+
+const { mockPush, mockUseQuery } = vi.hoisted(() => ({
+  mockPush: vi.fn(),
+  mockUseQuery: vi.fn(),
+}))
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+}))
+vi.mock('@tanstack/vue-query', () => ({
+  useQuery: mockUseQuery,
+}))
+vi.mock('@/api/services', () => ({
+  listServices: vi.fn(),
+  serviceKeys: { list: (p?: unknown) => ['services', 'list', p ?? {}] },
+}))
+vi.mock('@/api/agents', () => ({
+  listAgents: vi.fn(),
+  agentKeys: { list: () => ['agents', 'list'] },
+}))
+vi.mock('@lucide/vue', () => ({ WifiOff: {} }))
+
+function mountProblems(services: unknown[], agents: unknown[]) {
+  mockUseQuery
+    .mockReturnValueOnce({ data: ref({ items: services }) })
+    .mockReturnValueOnce({ data: ref(agents) })
+
+  let result: ReturnType<typeof useProblems>
+  mount(defineComponent({
+    setup() {
+      result = useProblems()
+    },
+    template: '<div/>',
+  }))
+  return result!
+}
+
+describe('useProblems / problems computed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('returns empty when no services or agents', () => {
+    const { problems, count } = mountProblems([], [])
+    expect(problems.value).toHaveLength(0)
+    expect(count.value).toBe(0)
+  })
+
+  it('adds replica deficit problem when running < desired', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'web', replicasDesired: 3, replicasRunning: 1 }],
+      [],
+    )
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('replica deficit')
+    expect(problems.value[0].severity).toBe('danger')
+    expect(problems.value[0].detail).toBe('1/3 replicas running')
+    expect(problems.value[0].title).toBe('web')
+  })
+
+  it('skips service when desired is 0', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'web', replicasDesired: 0, replicasRunning: 0 }],
+      [],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('skips service when all replicas running', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'web', replicasDesired: 2, replicasRunning: 2 }],
+      [],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('handles undefined replicasDesired/replicasRunning as 0', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'web' }],
+      [],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('adds agent offline problem', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: 'node-1', hostname: 'host-1', status: 'offline' }],
+    )
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('agent offline')
+    expect(problems.value[0].severity).toBe('warn')
+    expect(problems.value[0].detail).toBe('agent offline')
+    expect(problems.value[0].title).toBe('node-1')
+  })
+
+  it('uses hostname when displayName is falsy', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: '', hostname: 'host-1', status: 'offline' }],
+    )
+    expect(problems.value[0].title).toBe('host-1')
+  })
+
+  it('skips online agent', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: 'node-1', hostname: 'host-1', status: 'online' }],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('navigate() for replica deficit pushes to workload route', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-42', name: 'web', replicasDesired: 2, replicasRunning: 0 }],
+      [],
+    )
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/workloads/svc-42')
+  })
+
+  it('navigate() for agent offline pushes to /nodes', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: 'n1', hostname: 'h1', status: 'offline' }],
+    )
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/nodes')
+  })
+
+  it('accumulates problems from both services and agents', () => {
+    const { problems, count } = mountProblems(
+      [
+        { serviceId: 's1', name: 'a', replicasDesired: 3, replicasRunning: 1 },
+        { serviceId: 's2', name: 'b', replicasDesired: 2, replicasRunning: 2 },
+      ],
+      [{ agentId: 'a1', displayName: 'n1', hostname: 'h1', status: 'offline' }],
+    )
+    expect(count.value).toBe(2)
+    expect(problems.value.map((p) => p.kind)).toEqual(['replica deficit', 'agent offline'])
+  })
+
+  it('handles null servicesData gracefully', () => {
+    mockUseQuery
+      .mockReturnValueOnce({ data: ref(null) })
+      .mockReturnValueOnce({ data: ref([]) })
+
+    let result: ReturnType<typeof useProblems>
+    mount(defineComponent({
+      setup() { result = useProblems() },
+      template: '<div/>',
+    }))
+    expect(result!.problems.value).toHaveLength(0)
+  })
+})

@@ -17,6 +17,7 @@ const props = defineProps<{
   type: DriftType | string
 }>()
 
+// fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.type) {
     case 'image-digest-drift':

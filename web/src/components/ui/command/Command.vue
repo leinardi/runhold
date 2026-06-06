@@ -33,26 +33,17 @@ const filterState = reactive({
   },
 })
 
-function filterItems() {
-  if (!filterState.search) {
-    filterState.filtered.count = allItems.value.size
-    // Do nothing, each item will know to show itself because search is empty
-    return
-  }
-
-  // Reset the groups
-  filterState.filtered.groups = new Set()
-  let itemCount = 0
-
-  // Check which items should be included
+function scoreItems(): number {
+  let count = 0
   for (const [id, value] of allItems.value) {
-    const score = contains(value, filterState.search)
-    filterState.filtered.items.set(id, score ? 1 : 0)
-    if (score)
-      itemCount++
+    const score = contains(value, filterState.search) ? 1 : 0
+    filterState.filtered.items.set(id, score)
+    count += score
   }
+  return count
+}
 
-  // Check which groups have at least 1 item shown
+function updateVisibleGroups(): void {
   for (const [groupId, group] of allGroups.value) {
     for (const itemId of group) {
       if (filterState.filtered.items.get(itemId)! > 0) {
@@ -61,8 +52,16 @@ function filterItems() {
       }
     }
   }
+}
 
-  filterState.filtered.count = itemCount
+function filterItems() {
+  if (!filterState.search) {
+    filterState.filtered.count = allItems.value.size
+    return
+  }
+  filterState.filtered.groups = new Set()
+  filterState.filtered.count = scoreItems()
+  updateVisibleGroups()
 }
 
 watch(() => filterState.search, () => {

@@ -22,14 +22,15 @@ const SHORTCUTS = [
 function open() { isOpen.value = true }
 function close() { isOpen.value = false }
 
+function isInputActive(): boolean {
+  const el = document.activeElement
+  const tag = el?.tagName.toLowerCase()
+  return tag === 'input' || tag === 'textarea' || Boolean((el as HTMLElement)?.isContentEditable)
+}
+
+// fallow-ignore-next-line complexity
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === '?' && !isOpen.value) {
-    const el = document.activeElement
-    const tag = el?.tagName.toLowerCase()
-    if (tag === 'input' || tag === 'textarea' || (el as HTMLElement)?.isContentEditable) return
-    open()
-    return
-  }
+  if (e.key === '?' && !isOpen.value && !isInputActive()) { open(); return }
   if (e.key === 'Escape' && isOpen.value) close()
 }
 

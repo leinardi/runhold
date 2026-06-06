@@ -1,4 +1,4 @@
-import { apiFetch } from './client'
+import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Container = components['schemas']['Container']
@@ -17,16 +17,20 @@ export interface ListContainersResponse {
   total: number
 }
 
+export const containerKeys = {
+  all: ['containers'] as const,
+  list: (params?: ListContainersParams) => [...containerKeys.all, 'list', params ?? {}] as const,
+  detail: (id: string) => [...containerKeys.all, 'detail', id] as const,
+}
+
 export function listContainers(params: ListContainersParams = {}): Promise<ListContainersResponse> {
   const q = new URLSearchParams()
   if (params.agentId) q.set('agentId', params.agentId)
   if (params.nodeId) q.set('nodeId', params.nodeId)
   if (params.serviceId) q.set('serviceId', params.serviceId)
   if (params.status) q.set('status', params.status)
-  if (params.limit != null) q.set('limit', String(params.limit))
-  if (params.offset != null) q.set('offset', String(params.offset))
-  const qs = q.toString()
-  return apiFetch<ListContainersResponse>(`/api/containers${qs ? `?${qs}` : ''}`)
+  appendListParams(q, params)
+  return apiFetch<ListContainersResponse>(listUrl('/api/containers', q))
 }
 
 export function getContainer(containerId: string): Promise<Container> {

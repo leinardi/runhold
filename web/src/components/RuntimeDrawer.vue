@@ -73,6 +73,7 @@ function targetLabel(type: RuntimeTargetType): string {
   return type === 'service' ? 'workload' : 'container'
 }
 
+// fallow-ignore-next-line complexity
 async function loadInspect() {
   if (!props.open || activeTab.value !== 'inspect') return
   const request = ++inspectRequest
@@ -107,6 +108,7 @@ async function copyJson() {
   }
 }
 
+// fallow-ignore-next-line complexity
 function tokenizeJson(text: string): JsonToken[] {
   if (!text) return []
   const tokens: JsonToken[] = []
@@ -123,6 +125,7 @@ function tokenizeJson(text: string): JsonToken[] {
   return tokens
 }
 
+// fallow-ignore-next-line complexity
 function jsonTokenKind(value: string): JsonToken['kind'] {
   if (value.startsWith('"')) return value.trimEnd().endsWith(':') ? 'key' : 'string'
   if (value === 'true' || value === 'false') return 'boolean'
