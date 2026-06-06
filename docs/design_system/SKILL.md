@@ -6,70 +6,202 @@ user-invocable: true
 
 # DriftLock Design System
 
-Read the `README.md` file within this skill, and explore the other available files.
+## 1. Purpose & scope
 
-If creating visual artifacts (slides, mocks, throwaway prototypes, etc), copy assets out and create
-static HTML files for the user to view. If working on production code, you can copy assets and read the
-rules here to become an expert in designing with this brand.
+This skill designs DriftLock artifacts (HTML prototypes, mocks) and maintains the Design System
+without internal drift.
 
-If the user invokes this skill without any other guidance, ask them what they want to build or design,
-ask some questions, and act as an expert designer who outputs HTML artifacts _or_ production code,
-depending on the need.
+If the user invokes this skill without other guidance, ask what they want to build or design,
+ask clarifying questions, and act as an expert designer producing HTML artifacts or DS maintenance
+edits as needed.
 
-## Quick map
+---
 
-- `README.md` — context, content + visual foundations, iconography, full index. **Read first.**
-- `colors_and_type.css` — the token foundation (color, type, spacing, radii, motion). **Import first**
-  in any artifact, then layer your own styles on the CSS variables. Dark theme is `:root`; add
-  `data-theme="light"` for the paper theme.
-- `assets/` — `logomark.svg`, `logomark-mono.svg`, `favicon.svg`.
-- `preview/` — small spec cards (colors, type, spacing, components) you can read for exact patterns.
-- `ui_kits/console/` — the product: copy components / patterns from here for any in-app screen.
-- `ui_kits/web/` — the open-source landing/marketing site.
+## 2. Two operating modes
 
-## Production Vue translation
+### Throwaway artifacts (mocks, slides, HTML prototypes)
 
-- Use shadcn-vue primitives on Reka UI for shared chrome: buttons, inputs, badges, tooltips, dialogs,
-  sheets, skeletons, menus, and toasts.
-- Keep generated primitives under `web/src/components/ui/`; compose them from DriftLock components rather
-  than editing generated internals for product behavior.
-- Bridge DriftLock semantic tokens to shadcn-vue CSS variables; `colors_and_type.css` and `tokens.md`
-  remain the visual source of truth.
-- Use `lucide-vue-next` for icons and `vue-sonner` for toasts.
+1. Copy assets from `assets/` into the artifact.
+2. `@import` (or `<link>`) `colors_and_type.css` first — it defines every design token.
+3. Layer your own styles **on the CSS variables only** — no raw values (see §5).
+4. Use `ui_kits/console/` components and `preview/` cards as the reference for visual patterns.
+5. Drift rules (§6) still apply: don't introduce hardcoded values even in throwaway work.
 
-## Non-negotiables when designing for DriftLock
+### DS maintenance (editing `preview/`, `ui_kits/`, `colors_and_type.css`, or uploaded DS files)
 
-1. **Dark-first control room.** Cool slate-ink neutrals; elevation by surface lightness + hairline
-   borders; one calm cyan-teal accent (`--primary`) used only for interactive/live/lock meaning.
-2. **Status colors carry meaning, never decoration:** `--ok` synced, `--warn` drift, `--danger`
-   destructive/failed, `--info` neutral, `--release` new-version awareness (informational only).
-   Always pair a color with a text label.
-3. **IBM Plex Sans** for UI, **IBM Plex Mono** for anything machine-truthful (digests, refs, metrics,
-   timestamps, terminals). Eyebrows are tracked uppercase IBM Plex Sans Condensed.
-4. **Lucide icons**, ~1.75px stroke, `currentColor`. No emoji.
-5. **Voice:** calm, precise, verb-first ("Refresh image"). Sentence case. Address the operator as
-   "you". Every destructive action names its blast radius and reassures that **IaC is the source of
-   truth** and won't be touched.
-6. **Image updates are same-reference digest refreshes only** — never call them upgrades.
-7. **Calm motion** (120–280ms, ease-out, no bounce). Subtle shadows. Moderate radii (7px controls,
-   10px cards).
-8. **Agent status is tri-state** (Online green · Degraded amber · Offline amber). Offline stays in the
-   **amber/attention** family, not red, and is told apart from degraded by a **hollow status dot** —
-   never hue alone. Offline blocks logs/terminal/restart/prune/remove on that node.
-9. **Runtime drift badges** are a fixed vocabulary (`image-digest-drift`, `rollback-detected`,
-   `unmanaged-resource`, `orphaned-compose-container`, `agent-offline`) — rounded condensed-caps pills
-   with an icon + short readable label (`Digest drift`, not the raw key), one hue each, distinct from
-   the headline status pill. They describe a _current condition_ — a past operator action is an
-   **Activity-log event, not a badge** (the old `manual-runtime-action` badge is retired).
-   9b. **Status & update badges** carry workload state. The **status badge** is the headline runtime state
-   as icon + text (`Running`/`Restarting`/`Pending`/`Paused`/`Failed`), never colour alone; the
-   **update badge** discloses the image/update _policy outcome_ (`Current`, `Update available`, `Major
-   available`, `Pinned`, `Monitor only`, `Registry auth failed`) — never a bare "update available" —
-   and greys out when the owning agent is offline. **Workload type** is one canonical `typechip`
-   (`Swarm`/`Compose`/`Standalone`) everywhere it appears.
-10. **Declare loading / empty / error for every surface.** Skeleton-on-initial-load (matches final
-    layout), reassuring empties (CTAs never imply IaC authoring), and the defined error families
-    (connection-lost banner, agent-offline block, action-failed toast with Retry/Report, inline
-    permission-denied). Stale data is **marked, never hidden**.
+Follow §4–§8 (sources of truth, precedence, token rules, drift rules, workflow) for every change.
 
-When in doubt, open the closest `preview/` card or a `ui_kits/console` component and match it.
+---
+
+## 3. Sources of truth — read before changing anything
+
+| Source | Path | What it owns |
+| ------ | ---- | ------------ |
+| Token foundation | `colors_and_type.css` | All CSS custom properties — color, type, spacing, radii, motion. Dark `:root`; `[data-theme="light"]` for light. **Import first in every artifact.** |
+| Token spec (names + tables) | `uploads/tokens.md` | Semantic token vocabulary, grouped tables. *In the repo: `tokens.md` sibling to `SKILL.md`.* |
+| Component visual contracts | `uploads/components/{badges,iconography,layout,states}.md` | Durable per-component visual and structural contracts. *In the repo: `components/` sibling to `SKILL.md`.* |
+| Preview cards | `preview/*.html` | Concrete per-concept spec cards (colors, type, spacing, each component). Secondary to `ui_kits/console/` on appearance. |
+| Console UI kit — **canonical UI source of truth** | `ui_kits/console/` | High-fidelity React JSX prototype. Canonical visual + interaction authority. Any drift here leaks straight into the production Vue frontend. |
+| Web / landing UI kit | `ui_kits/web/` | Open-source landing / marketing site. |
+| Brand assets | `assets/` | `logomark.svg`, `logomark-mono.svg`, `favicon.svg`. |
+| Brand + visual narrative | `README.md` | Voice, visual foundations, operational vocabulary, iconography, index. **Read first for any new artifact.** |
+| Product spec — UI | `uploads/ui/*.md` | States, copy, keyboard shortcuts, blast-radius UX, theming, viewports. *In repo: `../features/ui/*.md`.* |
+| Product spec — observability | `uploads/observability/*.md` | Observability surface spec (logs, metrics, terminal, containers, tasks). *In repo: `../features/observability/*.md`.* |
+| Product identity | `uploads/principles.md`, `uploads/product.md` | Guiding principles and product identity. *In repo: `../features/principles.md`, `../features/product.md`.* |
+
+> **Repo readers:** In the local repo, `uploads/`-prefixed paths resolve as siblings to `SKILL.md`
+> (`tokens.md`, `components/`) or as `../features/...` for product specs. The skill is written
+> from the Claude Design point of view where those files are separate uploads.
+
+---
+
+## 4. Source-of-truth precedence (mismatch resolution)
+
+When sources conflict, apply this hierarchy — do **not** pick a winner silently:
+
+1. **`colors_and_type.css` + `uploads/tokens.md`** — define the token vocabulary.
+2. **`ui_kits/console/`** — canonical visual + interaction contract for the real frontend.
+3. **`uploads/components/*.md`** — durable per-component visual contracts.
+4. **`preview/*.html`** — concrete spec cards; secondary to the console kit on appearance.
+5. **`uploads/ui/` + `uploads/observability/`** — product behaviour, states, and copy; not
+   authoritative for visual decisions (kit wins there).
+
+When two sources disagree:
+
+1. Stop. Do not implement either version silently.
+2. Identify which source is stale and why.
+3. Update the stale source first.
+4. Only then implement.
+
+---
+
+## 5. Token rules (hard constraints)
+
+- **No raw color literals** (`#hex`, `rgb()`, `oklch()`, `hsl()`) anywhere in `preview/`,
+  `ui_kits/`, or HTML artifacts — outside `colors_and_type.css` itself.
+- **No raw numeric design values** for spacing, radii, shadows, font sizes, line-heights,
+  z-indexes, durations, or easing — always use the matching `var(--space-*)`, `var(--radius-*)`,
+  `var(--shadow-*)`, `var(--text-*)`, `var(--lh-*)`, `var(--dur-*)`, `var(--ease-*)`, `var(--z-*)`.
+- **Existing token compositions** (`color-mix(in oklch, var(--fg) 8%, transparent)`) are
+  preferable to a new named token for one-off surfaces.
+
+### Adding a new token
+
+Only add one when an existing token cannot semantically cover the need and the value will recur
+across surfaces.
+
+1. Add the CSS custom property to `colors_and_type.css` — dark (`:root`) and light
+   (`[data-theme="light"]`) values.
+2. Add a row to the matching table in `uploads/tokens.md`.
+3. Use a semantic name (`--surface-glass`, `--agent-degraded-fg`), never a visual one
+   (`--gray-overlay-3`).
+
+---
+
+## 6. Internal-drift rules — `preview/` ↔ `ui_kits/console/` ↔ DS docs
+
+### Single direction of authority for values
+
+Tokens flow **from `colors_and_type.css` / `uploads/tokens.md`** into both `preview/` and
+`ui_kits/console/`. Neither `preview/` nor `ui_kits/` may hard-code a value when a token
+already names it.
+
+### Propagation on token or component change
+
+When a token's value or a component's contract changes, audit and update every reference in
+`preview/`, `ui_kits/console/`, `ui_kits/web/`, and `uploads/components/*.md`. The console kit
+update is mandatory — never deferred.
+
+### Bidirectional DS ↔ kit sync
+
+- **Kit introduces a new component** (e.g. a date/time picker in `ui_kits/console/`): the DS
+  must be updated in the same change — add/update the `uploads/components/*.md` contract, add a
+  `preview/*.html` card, and register via `register_assets` (§7).
+- **DS-led change** (token, component contract, preview card): reflect the change in
+  `ui_kits/console/` in the same edit if the kit uses the affected piece.
+- **Workload-card grid** stays a workload-card grid everywhere (per `README.md` "Tables → Cards"
+  rule). Do not silently switch workloads to a table.
+
+---
+
+## 7. `register_assets` — surfacing DS pieces in the Claude Design DS tab
+
+Any new file added to `preview/` or `assets/`, or any new `uploads/components/*.md` contract,
+must be registered via `register_assets` so it appears in the Claude Design DS tab. When
+renaming or removing a DS asset, update the registration in the same change.
+
+This is a Claude Design-specific step with no repo equivalent — it is what makes the asset
+discoverable inside Claude Design.
+
+---
+
+## 8. Boy-scout rule — fix drift on sight
+
+**Auto-fix silently** when the drift is small and local: a hard-coded `#hex` / `12px` / `200ms`
+value sitting next to the token that already names it, a stale token alias, a component snippet
+that has drifted from its `uploads/components/*.md` contract within the file being edited. Fix it
+even if it is outside the current task scope.
+
+**Stop and report** when the fix would touch multiple files (drift spanning `preview/` +
+`ui_kits/console/` + `uploads/components/`), require a token rename, or risk regenerating
+screenshots beyond the current change. List the drift found; ask before fanning out.
+
+Always mention boy-scout fixes in the response summary so the user can audit what changed.
+
+---
+
+## 9. Voice, brand, and component non-negotiables
+
+Full rules live in `README.md` (voice, visual foundations, operational vocabulary, iconography),
+`uploads/components/*.md` (badges, states, layout, iconography contracts), and `uploads/tokens.md`
+(semantic token reference). Reminders:
+
+- **Dark-first control room.** Light theme is first-class but dark is the default.
+- **Status color + text label always.** Never communicate state with color alone.
+- **IaC is the source of truth.** DriftLock never implies it can author or own desired state.
+- **Image updates are same-reference digest refreshes only** — never call them upgrades.
+- When in doubt, open the matching `preview/` card or `ui_kits/console/` component and match it.
+
+---
+
+## 10. Product spec lookup
+
+Consult `uploads/ui/*.md`, `uploads/observability/*.md`, `uploads/principles.md`, and
+`uploads/product.md` when a DS task is driven by product behaviour: states, copy, keyboard
+shortcuts, blast-radius UX, accessibility, theming, viewports.
+
+These files are **not** authoritative for visual decisions — `ui_kits/console/` wins on
+appearance and interaction flow. When a product spec and the kit disagree, reconcile per §4.
+
+---
+
+## 11. Workflow when modifying DS files
+
+1. **Classify the change.** Token, preview card, ui_kit component, component contract, asset.
+2. **Read the relevant sources** from the table in §3.
+3. **Search for duplicates / references** across `preview/`, `ui_kits/`, and
+   `uploads/components/` before adding anything new.
+4. **Resolve mismatches** (§4) before writing. Update the stale source first.
+5. **Apply using tokens only** (§5). Propagate per §6. Register per §7 if adding a new DS piece.
+6. **Run the boy-scout pass** (§8) on every file touched.
+7. **Flag screenshot regen** when `colors_and_type.css`, `preview/`, `ui_kits/`,
+   `uploads/components/`, or screenshot-affecting copy changed. Screenshot regeneration
+   (`make docs-screenshots`) runs in the local repo, not in Claude Design — note it in the
+   summary so the developer can run it after syncing.
+8. **Summarise** reconciliations and boy-scout fixes in the response.
+
+---
+
+## 12. Hard don'ts
+
+- Don't hard-code values when a token exists.
+- Don't add a one-off token for one surface — compose existing tokens or use `color-mix(...)`.
+- Don't change a token or component without propagating to **all** of `preview/`,
+  `ui_kits/console/`, `ui_kits/web/` (where used), and `uploads/components/*.md`.
+- Don't introduce a component in `ui_kits/console/` without a matching `uploads/components/*.md`
+  contract and `preview/*.html` card.
+- Don't forget `register_assets` for new DS pieces — they won't appear in the DS tab otherwise.
+- Don't silently leave drift between `preview/` and `ui_kits/console/` — fix in-file or report.
+- Don't reference production `web/` code; it is not visible in Claude Design.
+- Don't treat `preview/` as the visual authority when it disagrees with `ui_kits/console/` —
+  reconcile first (§4), then implement.
