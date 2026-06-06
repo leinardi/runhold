@@ -148,10 +148,10 @@ volumes:
 
 ## Default Ports
 
-| Service    | Port | Purpose                                         |
-|------------|------|-------------------------------------------------|
+| Service | Port | Purpose |
+| --- | --- | --- |
 | controller | 8080 | HTTP (reverse-proxy only; do not expose to WAN) |
-| agent      | 8090 | Internal agent API (direct mode only)           |
+| agent | 8090 | Internal agent API (direct mode only) |
 
 In reverse mode the agent dials out to the controller and does not listen on port 8090.
 

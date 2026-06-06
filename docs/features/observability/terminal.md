@@ -30,14 +30,14 @@ Terminal sessions should support controlled reconnection so a transient browser/
 
 Expected behavior:
 
-| Feature                   | Behavior                                              |
-|---------------------------|-------------------------------------------------------|
-| Configurable idle timeout | For example 5 minutes, 30 minutes, or disabled.       |
-| Reconnect support         | Browser reconnects to an existing PTY if permitted.   |
-| Session ownership         | Users cannot attach to another user's active session. |
-| Explicit kill button      | Operators can close orphaned sessions.                |
-| Audit record              | Start, attach, detach, close, and timeout.            |
-| Shell detection           | Try configured shells and show clear errors.          |
+| Feature | Behavior |
+| --- | --- |
+| Configurable idle timeout | For example 5 minutes, 30 minutes, or disabled. |
+| Reconnect support | Browser reconnects to an existing PTY if permitted. |
+| Session ownership | Users cannot attach to another user's active session. |
+| Explicit kill button | Operators can close orphaned sessions. |
+| Audit record | Start, attach, detach, close, and timeout. |
+| Shell detection | Try configured shells and show clear errors. |
 
 Do not record terminal contents by default because command output can contain secrets.
 

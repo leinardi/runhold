@@ -41,15 +41,15 @@ Stale marker visual contract: [`docs/design_system/components/badges.md`](../../
 
 Empty states are not errors. Use them to invite the next action.
 
-| Surface                           | When empty                           | Recommended copy                                                                                          | CTA                                               |
-|-----------------------------------|--------------------------------------|-----------------------------------------------------------------------------------------------------------|---------------------------------------------------|
-| Workloads                         | No workloads detected on the cluster | `No workloads yet. Workloads appear when services, Compose stacks, or standalone containers are running.` | Link to `docs/features/observability/services.md` |
-| Workloads (filtered)              | Filters match nothing                | `No workloads match these filters.`                                                                       | `Clear filters`                                   |
-| Dashboard / Problems              | No actionable problems               | `Nothing needs your attention.`                                                                           | Link to Available Maintenance                     |
-| Dashboard / Available Maintenance | No opportunities                     | `No maintenance opportunities right now.`                                                                 | Link to Maintenance                               |
-| Activity                          | No events in the selected range      | `No activity in this time range.`                                                                         | `Reset time range`                                |
-| Maintenance / Recent Runs         | No runs yet                          | `No runs have completed for this job.`                                                                    | `Run now`                                         |
-| Notifications                     | No notifications                     | `You're caught up.`                                                                                       | —                                                 |
+| Surface | When empty | Recommended copy | CTA |
+| --- | --- | --- | --- |
+| Workloads | No workloads detected on the cluster | `No workloads yet. Workloads appear when services, Compose stacks, or standalone containers are running.` | Link to `docs/features/observability/services.md` |
+| Workloads (filtered) | Filters match nothing | `No workloads match these filters.` | `Clear filters` |
+| Dashboard / Problems | No actionable problems | `Nothing needs your attention.` | Link to Available Maintenance |
+| Dashboard / Available Maintenance | No opportunities | `No maintenance opportunities right now.` | Link to Maintenance |
+| Activity | No events in the selected range | `No activity in this time range.` | `Reset time range` |
+| Maintenance / Recent Runs | No runs yet | `No runs have completed for this job.` | `Run now` |
+| Notifications | No notifications | `You're caught up.` | — |
 
 Empty CTAs must never imply DriftLock can author IaC. CTAs link to docs, filters, or runtime-only actions.
 

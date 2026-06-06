@@ -27,7 +27,7 @@ skill instead.
 Read the relevant files from this list before writing any code or docs change.
 
 | Source | Path | What it owns |
-| ------ | ---- | ------------ |
+| --- | --- | --- |
 | Token foundation (runtime) | `docs/design_system/colors_and_type.css` | All CSS custom properties — color, type, spacing, radii, motion |
 | Token spec (names + tables) | `docs/design_system/tokens.md` | Semantic token vocabulary, grouped tables |
 | Component visual contracts | `docs/design_system/components/` | `badges.md`, `iconography.md`, `layout.md`, `states.md` |
@@ -141,14 +141,14 @@ Every interactive or data-bearing surface must account for the relevant states. 
 `docs/design_system/components/states.md` and `docs/features/ui/error-empty-loading-states.md`.
 
 | State | Notes |
-| ----- | ----- |
-| `default` | |
-| `hover` | |
-| `active` | |
+| --- | --- |
+| `default` |  |
+| `hover` |  |
+| `active` |  |
 | `focus-visible` | Visible ring via `var(--ring)`; do not hide it |
-| `disabled` | |
+| `disabled` |  |
 | `loading` | Skeleton that **matches the final layout** — never spinner-only on initial load |
-| `selected` | |
+| `selected` |  |
 | `error` | Use defined error families: connection-lost banner, agent-offline block, action-failed toast with Retry/Report, inline permission-denied |
 | `empty` | Reassuring message; CTA must never imply IaC authoring |
 | `destructive` | Names blast radius; confirms IaC is untouched |

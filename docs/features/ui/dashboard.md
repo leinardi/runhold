@@ -26,8 +26,8 @@ Available Maintenance, Recent Activity. There are no filters or search on this p
 A single horizontal row (`.inv-strip`) shows four bare numbers for quick orientation:
 
 | Nodes | Workloads | Healthy containers | Agents online |
-|-------|-----------|--------------------|---------------|
-| 4     | 47        | 71 / 83            | 3 / 4         |
+| --- | --- | --- | --- |
+| 4 | 47 | 71 / 83 | 3 / 4 |
 
 - **Nodes** — total Swarm/standalone nodes.
 - **Workloads** — total tracked workloads.

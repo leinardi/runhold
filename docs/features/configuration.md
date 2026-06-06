@@ -81,10 +81,10 @@ terminal:
 
 ### 13.2 Default Ports
 
-| Component  | Port | Protocol | Purpose                                                   |
-|------------|------|----------|-----------------------------------------------------------|
-| controller | 8080 | HTTP     | Web UI and API (reverse-proxy only; do not expose to WAN) |
-| agent      | 8090 | HTTP     | Internal agent API (controller→agent or agent→controller) |
+| Component | Port | Protocol | Purpose |
+| --- | --- | --- | --- |
+| controller | 8080 | HTTP | Web UI and API (reverse-proxy only; do not expose to WAN) |
+| agent | 8090 | HTTP | Internal agent API (controller→agent or agent→controller) |
 
 Ports are configurable via the config file (`server.port`, `agent.port`).
 

@@ -55,13 +55,13 @@ Page content scrolls inside `.content` with **24px padding** on all sides (→
 
 ## Named layout grids
 
-| Grid                                   | Desktop columns                         | At ≤ 1024 px                                                            |
-|----------------------------------------|-----------------------------------------|-------------------------------------------------------------------------|
-| `.detail-grid`                         | `1fr 320px`                             | Single column                                                           |
-| `.settings-grid`                       | `232px 1fr`                             | Single column; left rail becomes a horizontally-wrapping row of buttons |
-| `.nd-grid` (Node Detail summary tiles) | 4 columns                               | 2 columns                                                               |
-| `.cardgrid` (Workloads, Containers)    | `repeat(auto-fill, minmax(340px, 1fr))` | Breakpoint-free reflow                                                  |
-| `.cardgrid.narrow` (Nodes)             | `repeat(auto-fill, minmax(300px, 1fr))` | Breakpoint-free reflow                                                  |
+| Grid | Desktop columns | At ≤ 1024 px |
+| --- | --- | --- |
+| `.detail-grid` | `1fr 320px` | Single column |
+| `.settings-grid` | `232px 1fr` | Single column; left rail becomes a horizontally-wrapping row of buttons |
+| `.nd-grid` (Node Detail summary tiles) | 4 columns | 2 columns |
+| `.cardgrid` (Workloads, Containers) | `repeat(auto-fill, minmax(340px, 1fr))` | Breakpoint-free reflow |
+| `.cardgrid.narrow` (Nodes) | `repeat(auto-fill, minmax(300px, 1fr))` | Breakpoint-free reflow |
 
 `.detail-grid` is the canonical resource detail layout: left column (main) +
 320px right sidebar. Used by Workload Detail, Node Detail, Container Detail,
@@ -120,11 +120,11 @@ they reflow naturally via CSS grid `auto-fill`.
 
 Desktop is the implicit default (no media query). Two override breakpoints:
 
-| Viewport | Trigger   | Key changes                                                                                      |
-|----------|-----------|--------------------------------------------------------------------------------------------------|
-| Desktop  | default   | 236px sidebar, multi-column grids, dense tables                                                  |
-| Tablet   | ≤ 1024 px | Sidebar → 60px icon rail; `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 4→2 cols |
-| Mobile   | ≤ 768 px  | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 13px       |
+| Viewport | Trigger | Key changes |
+| --- | --- | --- |
+| Desktop | default | 236px sidebar, multi-column grids, dense tables |
+| Tablet | ≤ 1024 px | Sidebar → 60px icon rail; `.detail-grid` / `.settings-grid` → single column; `.nd-grid` 4→2 cols |
+| Mobile | ≤ 768 px | Sidebar → off-canvas drawer; `.tbl.flip` activates; modals → bottom sheets; padding → 13px |
 
 Sidebar reflow:
 
@@ -155,11 +155,11 @@ for the behavioral requirements.
 
 ## Corner radii
 
-| Element                   | Radius token    | px   |
-|---------------------------|-----------------|------|
-| Buttons, inputs           | `--radius-md`   | 7    |
-| Cards, panels             | `--radius-lg`   | 10   |
-| Large containers, modals  | `--radius-xl`   | 14   |
+| Element | Radius token | px |
+| --- | --- | --- |
+| Buttons, inputs | `--radius-md` | 7 |
+| Cards, panels | `--radius-lg` | 10 |
+| Large containers, modals | `--radius-xl` | 14 |
 | Pills, type chips, badges | `--radius-full` | 9999 |
 
 ## Shadows / elevation
@@ -167,10 +167,10 @@ for the behavioral requirements.
 Dark mode elevation reads primarily through **surface lightness steps**, not
 shadows. Shadows accent elevated surfaces:
 
-| Context                   | Token          |
-|---------------------------|----------------|
-| Cards (dark mode)         | `--shadow-sm`  |
-| Modals, menus             | `--shadow-lg`  |
+| Context | Token |
+| --- | --- |
+| Cards (dark mode) | `--shadow-sm` |
+| Modals, menus | `--shadow-lg` |
 | Popovers, command palette | `--shadow-pop` |
 
 Light mode uses soft, low-alpha cool shadows; borders remain present.

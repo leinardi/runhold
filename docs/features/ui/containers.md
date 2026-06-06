@@ -125,11 +125,11 @@ Container-level actions behave differently depending on what owns the container.
 confirmation copy and the post-action expectation differ. The canonical copy lives in
 [Actions and edge cases](actions-and-edge-cases.md#ownership-aware-actions).
 
-| Owner           | Restart                           | Stop        | Remove                                      | Notes                                      |
-|-----------------|-----------------------------------|-------------|---------------------------------------------|--------------------------------------------|
-| Swarm task      | Discouraged — use service restart | Discouraged | Allowed but Swarm will recreate immediately | Show ownership warning before confirmation |
-| Compose service | Allowed                           | Allowed     | Allowed; Compose/IaC may recreate later     | Show "Compose may recreate" hint           |
-| Standalone      | Allowed                           | Allowed     | Allowed                                     | No reconciliation; actions apply directly  |
+| Owner | Restart | Stop | Remove | Notes |
+| --- | --- | --- | --- | --- |
+| Swarm task | Discouraged — use service restart | Discouraged | Allowed but Swarm will recreate immediately | Show ownership warning before confirmation |
+| Compose service | Allowed | Allowed | Allowed; Compose/IaC may recreate later | Show "Compose may recreate" hint |
+| Standalone | Allowed | Allowed | Allowed | No reconciliation; actions apply directly |
 
 ## Mobile and Responsive
 

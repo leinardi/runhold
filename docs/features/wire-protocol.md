@@ -88,12 +88,12 @@ All messages are JSON-encoded WebSocket text frames. Every message follows this 
 }
 ```
 
-| Field     | Required | Description                                                         |
-|-----------|----------|---------------------------------------------------------------------|
-| `type`    | yes      | Dotted namespace: `<domain>.<verb>` (see message catalog below).    |
-| `id`      | yes      | UUID v4, unique per message. Used for request/response correlation. |
-| `ts`      | yes      | Sender-side timestamp at message creation (RFC 3339, UTC).          |
-| `payload` | yes      | Message-specific object (may be `{}` for messages with no body).    |
+| Field | Required | Description |
+| --- | --- | --- |
+| `type` | yes | Dotted namespace: `<domain>.<verb>` (see message catalog below). |
+| `id` | yes | UUID v4, unique per message. Used for request/response correlation. |
+| `ts` | yes | Sender-side timestamp at message creation (RFC 3339, UTC). |
+| `payload` | yes | Message-specific object (may be `{}` for messages with no body). |
 
 Unknown `type` values MUST be silently ignored (forward compatibility). Unknown fields within
 `payload` MUST be silently ignored.
@@ -376,12 +376,12 @@ Agent                                 Controller
 ### Reconnect policy (agent side)
 
 | Attempt | Wait before retry |
-|---------|-------------------|
-| 1       | 1 s               |
-| 2       | 2 s               |
-| 3       | 4 s               |
-| 4       | 8 s               |
-| 5+      | 60 s (cap)        |
+| --- | --- |
+| 1 | 1 s |
+| 2 | 2 s |
+| 3 | 4 s |
+| 4 | 8 s |
+| 5+ | 60 s (cap) |
 
 Jitter: add ±10% of the wait interval to avoid thundering herd.
 

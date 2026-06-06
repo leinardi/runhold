@@ -31,36 +31,36 @@ Vue production: `lucide-vue-next`
 
 ## Common glyph table
 
-| Glyph name         | Usage                                         |
-|--------------------|-----------------------------------------------|
-| `server`           | Nodes                                         |
-| `boxes`            | Services / workloads overview                 |
-| `box`              | Containers                                    |
-| `terminal-square`  | Terminal / exec session                       |
-| `scroll-text`      | Logs                                          |
-| `git-compare`      | Digest comparison, `image-digest-drift` badge |
-| `refresh-cw`       | Image digest refresh action                   |
-| `shield-check`     | Safe / locked state, IaC-safety callout       |
-| `lock`             | Pinned / immutable                            |
-| `calendar-clock`   | Scheduled maintenance                         |
-| `history`          | Audit log / update history                    |
-| `trash-2`          | Prune / remove                                |
-| `circle-dot`       | Live / online state                           |
-| `triangle-alert`   | Drift / warn condition                        |
-| `circle-check`     | Synced / healthy                              |
-| `circle-x`         | Failed / unreachable                          |
-| `arrow-up-circle`  | New release available                         |
-| `copy`             | Copy digest / ID affordance                   |
-| `settings`         | Settings nav                                  |
-| `activity`         | Activity / audit nav                          |
-| `wrench`           | Maintenance nav                               |
-| `layout-dashboard` | Dashboard nav                                 |
-| `search`           | Search / command palette trigger              |
-| `monitor`          | System theme setting                          |
-| `sun`              | Light theme setting                           |
-| `moon`             | Dark theme setting                            |
-| `chevron-right`    | Row navigation affordance (`›`)               |
-| `info`             | Info banner / tooltip trigger                 |
+| Glyph name | Usage |
+| --- | --- |
+| `server` | Nodes |
+| `boxes` | Services / workloads overview |
+| `box` | Containers |
+| `terminal-square` | Terminal / exec session |
+| `scroll-text` | Logs |
+| `git-compare` | Digest comparison, `image-digest-drift` badge |
+| `refresh-cw` | Image digest refresh action |
+| `shield-check` | Safe / locked state, IaC-safety callout |
+| `lock` | Pinned / immutable |
+| `calendar-clock` | Scheduled maintenance |
+| `history` | Audit log / update history |
+| `trash-2` | Prune / remove |
+| `circle-dot` | Live / online state |
+| `triangle-alert` | Drift / warn condition |
+| `circle-check` | Synced / healthy |
+| `circle-x` | Failed / unreachable |
+| `arrow-up-circle` | New release available |
+| `copy` | Copy digest / ID affordance |
+| `settings` | Settings nav |
+| `activity` | Activity / audit nav |
+| `wrench` | Maintenance nav |
+| `layout-dashboard` | Dashboard nav |
+| `search` | Search / command palette trigger |
+| `monitor` | System theme setting |
+| `sun` | Light theme setting |
+| `moon` | Dark theme setting |
+| `chevron-right` | Row navigation affordance (`›`) |
+| `info` | Info banner / tooltip trigger |
 
 ## Status dots
 

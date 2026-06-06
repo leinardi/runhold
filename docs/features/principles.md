@@ -30,13 +30,13 @@ Image updates are allowed only when the declared image reference remains unchang
 
 Examples:
 
-| Declared image reference      | Allowed automated action                                 | Forbidden automated action     |
-|-------------------------------|----------------------------------------------------------|--------------------------------|
-| `openspeedtest/latest:latest` | Refresh to newer digest behind `latest`                  | Change to another tag          |
-| `dhi.io/traefik:3`            | Refresh to newer digest behind `3`                       | Change to `3.1`, `3.2`, or `4` |
-| `myapp:v1.2.3`                | Refresh only if `v1.2.3` itself points to a newer digest | Change to `v1.2.4` or `v2.0.0` |
-| `myapp:v1.2.3@sha256:abc...`  | Monitor only                                             | Replace digest automatically   |
-| `myapp@sha256:abc...`         | Monitor only                                             | Replace digest automatically   |
+| Declared image reference | Allowed automated action | Forbidden automated action |
+| --- | --- | --- |
+| `openspeedtest/latest:latest` | Refresh to newer digest behind `latest` | Change to another tag |
+| `dhi.io/traefik:3` | Refresh to newer digest behind `3` | Change to `3.1`, `3.2`, or `4` |
+| `myapp:v1.2.3` | Refresh only if `v1.2.3` itself points to a newer digest | Change to `v1.2.4` or `v2.0.0` |
+| `myapp:v1.2.3@sha256:abc...` | Monitor only | Replace digest automatically |
+| `myapp@sha256:abc...` | Monitor only | Replace digest automatically |
 
 ### 2.4 New Release Detection Is Informational Only
 

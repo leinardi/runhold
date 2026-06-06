@@ -101,13 +101,13 @@ Supporting frontend decisions:
 
 Deferred; must be revisited at the milestone noted.
 
-| #  | Decision                                                       | Milestone |
-|----|----------------------------------------------------------------|-----------|
-| 10 | Whether logs are streamed only or optionally persisted/indexed | v0.3      |
-| 11 | Terminal reconnect model                                       | v0.3      |
-| 12 | Whether Postgres support is needed and when                    | v0.8+     |
-| 13 | mTLS as alternative agent auth                                 | v0.8      |
-| 14 | Multi-cluster controller support (affects DB tenancy model)    | post-v0.8 |
+| # | Decision | Milestone |
+| --- | --- | --- |
+| 10 | Whether logs are streamed only or optionally persisted/indexed | v0.3 |
+| 11 | Terminal reconnect model | v0.3 |
+| 12 | Whether Postgres support is needed and when | v0.8+ |
+| 13 | mTLS as alternative agent auth | v0.8 |
+| 14 | Multi-cluster controller support (affects DB tenancy model) | post-v0.8 |
 
 ## Related
 

@@ -18,11 +18,11 @@ The Workloads page should be the most-used screen.
 
 A workload represents a user-recognizable runtime unit:
 
-| Workload type        | Example                    | Underlying observability object(s)                                                                                              |
-|----------------------|----------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| Swarm service        | `proxy_traefik`            | [`Service`](../observability/services.md) + [`Task`](../observability/tasks.md) + [`Container`](../observability/containers.md) |
-| Compose service      | `prometheus/node-exporter` | [`Container`](../observability/containers.md) (grouped by Compose label)                                                        |
-| Standalone container | `open-speed-test`          | [`Container`](../observability/containers.md)                                                                                   |
+| Workload type | Example | Underlying observability object(s) |
+| --- | --- | --- |
+| Swarm service | `proxy_traefik` | [`Service`](../observability/services.md) + [`Task`](../observability/tasks.md) + [`Container`](../observability/containers.md) |
+| Compose service | `prometheus/node-exporter` | [`Container`](../observability/containers.md) (grouped by Compose label) |
+| Standalone container | `open-speed-test` | [`Container`](../observability/containers.md) |
 
 "Workload" is a **UI-layer abstraction**: it groups the underlying Service/Task/Container observability objects into a single user-recognisable unit
 so operators don't have to care upfront whether something is Swarm, Compose, or standalone Docker. The `observability/` pages document the raw Docker
@@ -56,16 +56,16 @@ see [Error, empty, and loading states](error-empty-loading-states.md).
 The card surfaces every pill and field that its data layer can populate. Until later milestones ship the
 underlying signals, the following placeholders are used:
 
-| Field / pill                                                                                        | v0.1 behaviour                                                                                                        | Ships in                         |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|----------------------------------|
-| Header CPU figure (`r/d · X% cpu`)                                                                  | Renders `r/d · —`                                                                                                     | v0.5 (metrics endpoint)          |
-| Update pill                                                                                         | Defaults to `Current` when `updateState` is absent                                                                    | v0.2 (image digest intelligence) |
-| Update available, Major, Pinned, Monitor, Registry auth pills                                       | Rendered only when `updateState` carries the matching policy-outcome value                                            | v0.2                             |
-| Force refresh against policy overflow action                                                        | Hidden until a Pinned / Monitor / Major / Auth-failed state is present                                                | v0.2                             |
-| Node(s) field chips                                                                                 | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join)                 |
-| Drift badges: rollback-detected, image-digest-drift, unmanaged-resource, orphaned-compose-container | Rendered only when `service.flags` contains the matching key                                                          | v0.5 (runtime truth milestone)   |
-| Agent offline drift badge                                                                           | Derived from agent heartbeat; present at v0.1 when an agent is unreachable                                            | v0.1                             |
-| Stop overflow action                                                                                | Shown only for standalone workloads; reachable when Compose / standalone grouping joins this view                     | v0.6                             |
+| Field / pill | v0.1 behaviour | Ships in |
+| --- | --- | --- |
+| Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | v0.5 (metrics endpoint) |
+| Update pill | Defaults to `Current` when `updateState` is absent | v0.2 (image digest intelligence) |
+| Update available, Major, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
+| Force refresh against policy overflow action | Hidden until a Pinned / Monitor / Major / Auth-failed state is present | v0.2 |
+| Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
+| Drift badges: rollback-detected, image-digest-drift, unmanaged-resource, orphaned-compose-container | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
+| Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
+| Stop overflow action | Shown only for standalone workloads; reachable when Compose / standalone grouping joins this view | v0.6 |
 
 **Filter chip definitions at v0.1 vs. target state:**
 

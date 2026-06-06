@@ -14,36 +14,36 @@ conventions resolve to the same `colors_and_type.css` value via the aliases in
 
 ## Surface tokens
 
-| Semantic name        | CSS variable  | Usage                                 |
-|----------------------|---------------|---------------------------------------|
-| `surface.background` | `--bg-base`   | Page background, main content area    |
-| `surface.elevated`   | `--surface-2` | Cards, modals, dropdowns              |
-| `surface.muted`      | `--surface-1` | Sidebar, panels, subtle inset areas   |
-| *(app void)*         | `--bg-void`   | Outermost shell / behind all surfaces |
-| *(inputs / hover)*   | `--surface-3` | Input backgrounds, row hover          |
-| *(active / pressed)* | `--surface-4` | Active/pressed state step             |
+| Semantic name | CSS variable | Usage |
+| --- | --- | --- |
+| `surface.background` | `--bg-base` | Page background, main content area |
+| `surface.elevated` | `--surface-2` | Cards, modals, dropdowns |
+| `surface.muted` | `--surface-1` | Sidebar, panels, subtle inset areas |
+| *(app void)* | `--bg-void` | Outermost shell / behind all surfaces |
+| *(inputs / hover)* | `--surface-3` | Input backgrounds, row hover |
+| *(active / pressed)* | `--surface-4` | Active/pressed state step |
 
 ## Text tokens
 
-| Semantic name    | CSS variable     | Usage                                |
-|------------------|------------------|--------------------------------------|
-| `text.primary`   | `--fg`           | All primary body text                |
-| `text.secondary` | `--fg-muted`     | Secondary labels, sub-lines          |
-| `text.muted`     | `--fg-subtle`    | Timestamps, help text, less-critical |
-| `text.faint`     | `--fg-faint`     | Placeholder, disabled label text     |
-| `text.inverse`   | `--fg-on-accent` | Text on solid accent / primary fill  |
+| Semantic name | CSS variable | Usage |
+| --- | --- | --- |
+| `text.primary` | `--fg` | All primary body text |
+| `text.secondary` | `--fg-muted` | Secondary labels, sub-lines |
+| `text.muted` | `--fg-subtle` | Timestamps, help text, less-critical |
+| `text.faint` | `--fg-faint` | Placeholder, disabled label text |
+| `text.inverse` | `--fg-on-accent` | Text on solid accent / primary fill |
 
 ## Status tokens
 
 Each status token has a **foreground / soft-bg / border triad** for building
 badges, pills, and tinted backgrounds without hard-coding colours.
 
-| Meaning                 | Foreground  | Soft bg        | Border             | Hue    |
-|-------------------------|-------------|----------------|--------------------|--------|
-| Synced / healthy        | `--ok`      | `--ok-bg`      | `--ok-border`      | Green  |
-| Drift / attention       | `--warn`    | `--warn-bg`    | `--warn-border`    | Amber  |
-| Danger / destructive    | `--danger`  | `--danger-bg`  | `--danger-border`  | Red    |
-| Neutral info            | `--info`    | `--info-bg`    | `--info-border`    | Blue   |
+| Meaning | Foreground | Soft bg | Border | Hue |
+| --- | --- | --- | --- | --- |
+| Synced / healthy | `--ok` | `--ok-bg` | `--ok-border` | Green |
+| Drift / attention | `--warn` | `--warn-bg` | `--warn-border` | Amber |
+| Danger / destructive | `--danger` | `--danger-bg` | `--danger-border` | Red |
+| Neutral info | `--info` | `--info-bg` | `--info-border` | Blue |
 | New release (info only) | `--release` | `--release-bg` | `--release-border` | Violet |
 
 > **`--release` (violet) is informational only.** It surfaces "a newer release
@@ -53,36 +53,36 @@ badges, pills, and tinted backgrounds without hard-coding colours.
 Aliased by convention for frontend code:
 
 | Conventional name | Resolves to |
-|-------------------|-------------|
-| `status.info`     | `--info`    |
-| `status.success`  | `--ok`      |
-| `status.warning`  | `--warn`    |
-| `status.error`    | `--danger`  |
+| --- | --- |
+| `status.info` | `--info` |
+| `status.success` | `--ok` |
+| `status.warning` | `--warn` |
+| `status.error` | `--danger` |
 
 ## Action tokens
 
-| Semantic name     | CSS variable                | Usage                                  |
-|-------------------|-----------------------------|----------------------------------------|
-| `action.primary`  | `--primary`                 | Primary buttons, focus ring, live dots |
-| `action.danger`   | `--danger`                  | Destructive action buttons             |
-| `action.disabled` | `--fg-faint` + 0.45 opacity | Disabled controls                      |
+| Semantic name | CSS variable | Usage |
+| --- | --- | --- |
+| `action.primary` | `--primary` | Primary buttons, focus ring, live dots |
+| `action.danger` | `--danger` | Destructive action buttons |
+| `action.disabled` | `--fg-faint` + 0.45 opacity | Disabled controls |
 
 Primary family tokens: `--primary` / `--primary-hover` / `--primary-active` /
 `--primary-fg` / `--primary-bg` / `--primary-border`.
 
 ## Border tokens
 
-| Semantic name    | CSS variable       | Usage                                     |
-|------------------|--------------------|-------------------------------------------|
-| `border.default` | `--border-default` | Default hairline borders on cards, rows   |
-| `border.strong`  | `--border-strong`  | Prominent separators, active cell borders |
-| *(subtle)*       | `--border-subtle`  | Very light structural dividers            |
+| Semantic name | CSS variable | Usage |
+| --- | --- | --- |
+| `border.default` | `--border-default` | Default hairline borders on cards, rows |
+| `border.strong` | `--border-strong` | Prominent separators, active cell borders |
+| *(subtle)* | `--border-subtle` | Very light structural dividers |
 
 ## Focus token
 
-| Semantic name | CSS variable | Usage                                    |
-|---------------|--------------|------------------------------------------|
-| `focus.ring`  | `--ring`     | 2px outline on every focused interactive |
+| Semantic name | CSS variable | Usage |
+| --- | --- | --- |
+| `focus.ring` | `--ring` | 2px outline on every focused interactive |
 
 The focus ring is always visible — never suppressed. It uses the teal primary
 colour at ~55% alpha against any surface.
@@ -93,19 +93,19 @@ Defined in `colors_and_type.css` §2c. Used by
 [components/badges.md](components/badges.md) and
 [components/states.md](components/states.md).
 
-| Token               | Resolves to     | Meaning                                        |
-|---------------------|-----------------|------------------------------------------------|
-| `--agent-online`    | `--ok`          | Agent heartbeat within expected window         |
-| `--agent-degraded`  | `--warn`        | Agent late / partial telemetry                 |
-| `--agent-offline`   | `--warn`        | No heartbeat (amber, not red — see note below) |
-| `--badge-drift`     | `--warn`        | `image-digest-drift` runtime condition         |
-| `--badge-rollback`  | `--danger`      | `rollback-detected` runtime condition          |
-| `--badge-unmanaged` | `--fg-subtle`   | `unmanaged-resource` (neutral)                 |
-| `--badge-orphaned`  | `--fg-subtle`   | `orphaned-compose-container` (neutral)         |
-| `--badge-agent`     | `--warn`        | `agent-offline` badge on workload/container    |
-| `--stale`           | `--warn`        | Stale-data foreground marker                   |
-| `--stale-bg`        | `--warn-bg`     | Stale-data tinted background                   |
-| `--stale-border`    | `--warn-border` | Stale-data border                              |
+| Token | Resolves to | Meaning |
+| --- | --- | --- |
+| `--agent-online` | `--ok` | Agent heartbeat within expected window |
+| `--agent-degraded` | `--warn` | Agent late / partial telemetry |
+| `--agent-offline` | `--warn` | No heartbeat (amber, not red — see note below) |
+| `--badge-drift` | `--warn` | `image-digest-drift` runtime condition |
+| `--badge-rollback` | `--danger` | `rollback-detected` runtime condition |
+| `--badge-unmanaged` | `--fg-subtle` | `unmanaged-resource` (neutral) |
+| `--badge-orphaned` | `--fg-subtle` | `orphaned-compose-container` (neutral) |
+| `--badge-agent` | `--warn` | `agent-offline` badge on workload/container |
+| `--stale` | `--warn` | Stale-data foreground marker |
+| `--stale-bg` | `--warn-bg` | Stale-data tinted background |
+| `--stale-border` | `--warn-border` | Stale-data border |
 
 > **Agent offline is amber, not red.** A lost heartbeat means "attention · data
 > may be stale", not that the workload failed. Red is reserved for genuine
@@ -114,11 +114,11 @@ Defined in `colors_and_type.css` §2c. Used by
 
 ## Density tokens
 
-| Token                    | Comfortable | Compact | Usage                       |
-|--------------------------|-------------|---------|-----------------------------|
-| `density.row-height`     | 48px        | 36px    | Table rows, card list items |
-| `density.cell-padding-y` | 12px        | 8px     | Table cell vertical padding |
-| `density.section-gap`    | 24px        | 16px    | Space between page sections |
+| Token | Comfortable | Compact | Usage |
+| --- | --- | --- | --- |
+| `density.row-height` | 48px | 36px | Table rows, card list items |
+| `density.cell-padding-y` | 12px | 8px | Table cell vertical padding |
+| `density.section-gap` | 24px | 16px | Space between page sections |
 
 All list tables, card grids, and timeline feeds consume density tokens. Drawers,
 modals, and the top bar are not density-sensitive (fixed sizing). See
@@ -129,43 +129,43 @@ Settings → Appearance selector behavior.
 
 Defined in `colors_and_type.css` §3.
 
-| Variable          | Value                   | Usage                               |
-|-------------------|-------------------------|-------------------------------------|
-| `--font-sans`     | IBM Plex Sans           | All UI body text                    |
-| `--font-cond`     | IBM Plex Sans Condensed | Tracked uppercase eyebrows, labels  |
-| `--font-mono`     | IBM Plex Mono           | Digests, IDs, timestamps, terminals |
-| `--text-sm`       | 13px                    | Dense table text, status labels     |
-| `--text-base`     | 14px                    | Default body                        |
-| `--text-lg`       | 16px                    | Comfortable body, sub-headings      |
-| `--tracking-caps` | 0.08em                  | Eyebrow / condensed label tracking  |
+| Variable | Value | Usage |
+| --- | --- | --- |
+| `--font-sans` | IBM Plex Sans | All UI body text |
+| `--font-cond` | IBM Plex Sans Condensed | Tracked uppercase eyebrows, labels |
+| `--font-mono` | IBM Plex Mono | Digests, IDs, timestamps, terminals |
+| `--text-sm` | 13px | Dense table text, status labels |
+| `--text-base` | 14px | Default body |
+| `--text-lg` | 16px | Comfortable body, sub-headings |
+| `--tracking-caps` | 0.08em | Eyebrow / condensed label tracking |
 
 ## Spacing and radii
 
 4px base grid. Key values:
 
-| Token           | px     | Usage                        |
-|-----------------|--------|------------------------------|
-| `--space-1`     | 4px    | Micro gaps                   |
-| `--space-2`     | 8px    | Icon padding, tight row gaps |
-| `--space-3`     | 12px   | Dense cell padding           |
-| `--space-4`     | 16px   | Standard padding             |
-| `--space-6`     | 24px   | Page padding, section gaps   |
-| `--space-8`     | 32px   | Comfortable section spacing  |
-| `--radius-md`   | 7px    | Buttons, inputs              |
-| `--radius-lg`   | 10px   | Cards, panels                |
-| `--radius-xl`   | 14px   | Large containers             |
-| `--radius-full` | 9999px | Pills, full-radius elements  |
+| Token | px | Usage |
+| --- | --- | --- |
+| `--space-1` | 4px | Micro gaps |
+| `--space-2` | 8px | Icon padding, tight row gaps |
+| `--space-3` | 12px | Dense cell padding |
+| `--space-4` | 16px | Standard padding |
+| `--space-6` | 24px | Page padding, section gaps |
+| `--space-8` | 32px | Comfortable section spacing |
+| `--radius-md` | 7px | Buttons, inputs |
+| `--radius-lg` | 10px | Cards, panels |
+| `--radius-xl` | 14px | Large containers |
+| `--radius-full` | 9999px | Pills, full-radius elements |
 
 ## Motion tokens
 
 Calm and quick — no bounce, no spring:
 
-| Token        | Value                         | Usage                     |
-|--------------|-------------------------------|---------------------------|
-| `--ease-out` | `cubic-bezier(0.22,1,0.36,1)` | Panel open, menu appear   |
-| `--dur-fast` | 120ms                         | Micro interactions, fades |
-| `--dur-base` | 180ms                         | Most transitions          |
-| `--dur-slow` | 280ms                         | Large panel transitions   |
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--ease-out` | `cubic-bezier(0.22,1,0.36,1)` | Panel open, menu appear |
+| `--dur-fast` | 120ms | Micro interactions, fades |
+| `--dur-base` | 180ms | Most transitions |
+| `--dur-slow` | 280ms | Large panel transitions |
 
 Honour `prefers-reduced-motion` — see
 [theming-and-i18n.md](../features/ui/theming-and-i18n.md#reduced-motion) for

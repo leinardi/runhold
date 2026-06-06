@@ -47,39 +47,39 @@ make go-test-integration-vm           # 1 manager + 2 workers, real VMs
 
 ### Environment variables
 
-| Variable                         | Default            | Description                        |
-|----------------------------------|--------------------|------------------------------------|
-| `DRIFTLOCK_TEST_PROVIDER`        | `dind`             | `dind` or `multipass`              |
-| `DRIFTLOCK_TEST_MANAGERS`        | `1`                | Number of Swarm managers           |
-| `DRIFTLOCK_TEST_WORKERS`         | `2`                | Number of Swarm workers            |
-| `DRIFTLOCK_TEST_KEEP_ON_FAILURE` | `false`            | Keep cluster alive on test failure |
-| `DRIFTLOCK_TEST_BINARY`          | `dist/controller`  | Absolute path to controller binary |
-| `DRIFTLOCK_TEST_DIND_IMAGE`      | `docker:27.5-dind` | Override DinD node image           |
-| `DRIFTLOCK_TEST_VM_CPUS`         | `2`                | CPUs per Multipass VM              |
-| `DRIFTLOCK_TEST_VM_MEMORY`       | `2G`               | Memory per Multipass VM            |
-| `DRIFTLOCK_TEST_VM_DISK`         | `10G`              | Disk per Multipass VM              |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DRIFTLOCK_TEST_PROVIDER` | `dind` | `dind` or `multipass` |
+| `DRIFTLOCK_TEST_MANAGERS` | `1` | Number of Swarm managers |
+| `DRIFTLOCK_TEST_WORKERS` | `2` | Number of Swarm workers |
+| `DRIFTLOCK_TEST_KEEP_ON_FAILURE` | `false` | Keep cluster alive on test failure |
+| `DRIFTLOCK_TEST_BINARY` | `dist/controller` | Absolute path to controller binary |
+| `DRIFTLOCK_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override DinD node image |
+| `DRIFTLOCK_TEST_VM_CPUS` | `2` | CPUs per Multipass VM |
+| `DRIFTLOCK_TEST_VM_MEMORY` | `2G` | Memory per Multipass VM |
+| `DRIFTLOCK_TEST_VM_DISK` | `10G` | Disk per Multipass VM |
 
 ### MVP fixture coverage
 
 Each fixture creates and cleans up Swarm resources via `t.Cleanup`:
 
-| Fixture                  | Covers                                            |
-|--------------------------|---------------------------------------------------|
-| `DeployNginxReplicated`  | Replicated service, task scheduling, ingress port |
-| `DeployNginxGlobal`      | Global service, one task per node                 |
-| `DeployWhoamiWithSecret` | Swarm Secrets, per-test token generation          |
-| `DeployOverlayPair`      | Overlay network, multi-service connectivity       |
+| Fixture | Covers |
+| --- | --- |
+| `DeployNginxReplicated` | Replicated service, task scheduling, ingress port |
+| `DeployNginxGlobal` | Global service, one task per node |
+| `DeployWhoamiWithSecret` | Swarm Secrets, per-test token generation |
+| `DeployOverlayPair` | Overlay network, multi-service connectivity |
 
 ### Which tier covers what
 
-| Test scenario                                       | DinD | Multipass |
-|-----------------------------------------------------|------|-----------|
-| Swarm service listing / restart                     | ✓    | ✓         |
-| Agent-controller communication                      | ✓    | ✓         |
-| Logs streaming                                      | ✓    | ✓         |
-| Terminal session setup                              | ✓    | ✓         |
-| Agent-controller mTLS under real network conditions | —    | ✓         |
-| Real systemd / Docker daemon socket behavior        | —    | ✓         |
+| Test scenario | DinD | Multipass |
+| --- | --- | --- |
+| Swarm service listing / restart | ✓ | ✓ |
+| Agent-controller communication | ✓ | ✓ |
+| Logs streaming | ✓ | ✓ |
+| Terminal session setup | ✓ | ✓ |
+| Agent-controller mTLS under real network conditions | — | ✓ |
+| Real systemd / Docker daemon socket behavior | — | ✓ |
 
 ### CI strategy
 

@@ -69,12 +69,12 @@ from a button the user is already looking at. Use a toast in addition when the a
 The same severity vocabulary applies across toasts, banners, and status badges. Visual contract and token table:
 [`docs/design_system/components/states.md`](../../design_system/components/states.md#banners).
 
-| Severity | Icon             | Live region |
-|----------|------------------|-------------|
-| Info     | `info`           | polite      |
-| Success  | `circle-check`   | polite      |
-| Warning  | `triangle-alert` | polite      |
-| Error    | `circle-x`       | assertive   |
+| Severity | Icon | Live region |
+| --- | --- | --- |
+| Info | `info` | polite |
+| Success | `circle-check` | polite |
+| Warning | `triangle-alert` | polite |
+| Error | `circle-x` | assertive |
 
 Colour must never be the only carrier of severity — icon + text are always present (see
 [Accessibility](accessibility.md#status-colours-and-badges)).
