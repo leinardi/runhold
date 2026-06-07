@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { AlertCircle, Clock, X } from '@lucide/vue'
 import { formatTime, normalizeTime, parseTime, type TimeValue } from '@/lib/pickers'
 
@@ -121,6 +121,10 @@ watch(open, (value) => {
   if (typeof document === 'undefined') return
   if (value) document.addEventListener('mousedown', closeOnOutside)
   else document.removeEventListener('mousedown', closeOnOutside)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('mousedown', closeOnOutside)
 })
 </script>
 

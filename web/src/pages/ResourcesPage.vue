@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
@@ -17,8 +18,24 @@ const RES_TABS: { id: ResTab; label: string; icon: typeof Network }[] = [
   { id: 'images', label: 'Images', icon: Layers },
 ]
 
-const activeTab = ref<ResTab>('networks')
+const route = useRoute()
+const router = useRouter()
+
+function tabFromRouteParam(value: unknown): ResTab {
+  const raw = Array.isArray(value) ? value[0] : value
+  return RES_TABS.some((tab) => tab.id === raw) ? raw as ResTab : 'networks'
+}
+
+const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 const searchQuery = ref('')
+
+watch(
+  () => route.params['type'],
+  (value) => {
+    activeTab.value = tabFromRouteParam(value)
+    searchQuery.value = ''
+  },
+)
 
 const { data: networksData } = useQuery({
   queryKey: networkKeys.list(),
@@ -95,6 +112,7 @@ const totalRows = computed(() => tabCounts.value[activeTab.value])
 function changeTab(id: ResTab) {
   activeTab.value = id
   searchQuery.value = ''
+  void router.push(`/resources/${id}`)
 }
 
 function clearFilters() {

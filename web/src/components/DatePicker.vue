@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { AlertCircle, Calendar, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import {
   addDays,
@@ -189,6 +189,10 @@ watch(open, (value) => {
   if (typeof document === 'undefined') return
   if (value) document.addEventListener('mousedown', closeOnOutside)
   else document.removeEventListener('mousedown', closeOnOutside)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('mousedown', closeOnOutside)
 })
 </script>
 

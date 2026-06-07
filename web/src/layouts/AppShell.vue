@@ -12,22 +12,11 @@ import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
+import { formatRelative } from '@/composables/useTimeFormat'
 
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
-
-// fallow-ignore-next-line complexity
-function formatRelative(dateStr: string | null | undefined): string {
-  if (!dateStr) return 'unknown'
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60_000)
-  const hours = Math.floor(diff / 3_600_000)
-  const days = Math.floor(diff / 86_400_000)
-  if (mins < 60) return `${mins}m ago`
-  if (hours < 24) return `${hours}h ago`
-  return `${days}d ago`
-}
 
 // fallow-ignore-next-line complexity
 const offlineAgentBanner = computed(() => {
@@ -40,7 +29,7 @@ const offlineAgentBanner = computed(() => {
       nodeId: first.nodeId ?? first.agentId,
       nodeName,
       message: 'is offline. Some actions are unavailable.',
-      lastContact: formatRelative(first.lastSeenAt),
+      lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
     }
   }
   return {
@@ -48,7 +37,7 @@ const offlineAgentBanner = computed(() => {
     nodeId: first.nodeId ?? first.agentId,
     nodeName: `${offlineAgentCount.value} agents`,
     message: 'are offline. Some actions are unavailable.',
-    lastContact: formatRelative(first.lastSeenAt),
+    lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
   }
 })
 

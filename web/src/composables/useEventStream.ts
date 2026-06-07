@@ -6,7 +6,7 @@ import { nodeKeys } from '@/api/nodes'
 import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
-import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
+import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
 import { isConnected, isReconnecting } from './useConnectionState'
 
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api/stream/events`

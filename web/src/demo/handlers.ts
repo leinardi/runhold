@@ -1,7 +1,7 @@
 // URL router for demo mode. Matches method + path, returns response payload.
 
 import { ApiError } from '@/api/errors'
-import { dispatchLogChunk, dispatchLogEnd } from '@/api/logs'
+import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
 import * as adapter from './adapter'
 import { DL } from './dataset'
 
@@ -44,6 +44,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/services$/, (_, p) => adapter.listServicesData(p)],
   ['GET', /^\/api\/services\/([^/]+)\/inspect$/, m => req(adapter.inspectServiceData(m[1]), 'service', m[1])],
   ['GET', /^\/api\/services\/([^/]+)$/, m => req(adapter.getServiceData(m[1]), 'service', m[1])],
+  ['POST', /^\/api\/services\/([^/]+)\/logs$/, () => startLogs()],
   ['POST', /^\/api\/services\/([^/]+)\/restart$/, () => adapter.demoActionData()],
   ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
   // Tasks
