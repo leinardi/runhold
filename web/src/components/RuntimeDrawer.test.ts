@@ -45,31 +45,27 @@ vi.mock('reka-ui', () => {
   }
 })
 
+const globalStubs = { RangePicker: true }
+
+function resetMocks() {
+  logMocks.startContainerLogs.mockClear()
+  logMocks.startServiceLogs.mockClear()
+  logMocks.stopLogStream.mockClear()
+  logMocks.unsubscribe.mockClear()
+  logMocks.onLines = null
+  logMocks.onEnd = null
+}
+
 describe('RuntimeDrawer logs', () => {
   it('starts, renders, and stops a container log stream', async () => {
-    logMocks.startContainerLogs.mockClear()
-    logMocks.stopLogStream.mockClear()
-    logMocks.unsubscribe.mockClear()
-    logMocks.onLines = null
-    logMocks.onEnd = null
+    resetMocks()
 
     const wrapper = mount(RuntimeDrawer, {
-      props: {
-        initialTab: 'logs',
-        open: true,
-        targetId: 'ctr-1',
-        targetType: 'container',
-        title: 'api.1',
-      },
-      global: {
-        stubs: {
-          RangePicker: true,
-        },
-      },
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs },
     })
 
     await flushPromises()
-
     expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-1')
 
     const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
@@ -85,6 +81,67 @@ describe('RuntimeDrawer logs', () => {
     await flushPromises()
 
     expect(logMocks.unsubscribe).toHaveBeenCalled()
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+  })
+
+  it('uses startServiceLogs for service target type', async () => {
+    resetMocks()
+
+    mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
+      global: { stubs: globalStubs },
+    })
+
+    await flushPromises()
+    expect(logMocks.startServiceLogs).toHaveBeenCalledWith('svc-1')
+    expect(logMocks.startContainerLogs).not.toHaveBeenCalled()
+  })
+})
+
+describe('RuntimeDrawer inspect', () => {
+  it('loads and displays inspect JSON on inspect tab', async () => {
+    const { inspectContainer } = await import('@/api/containers')
+    vi.mocked(inspectContainer).mockResolvedValueOnce({ Id: 'ctr-1', Status: 'running' })
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs },
+    })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('ctr-1')
+  })
+
+  it('shows error text when inspect fails', async () => {
+    const { inspectContainer } = await import('@/api/containers')
+    vi.mocked(inspectContainer).mockRejectedValueOnce(new Error('inspect failed'))
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' },
+      global: { stubs: globalStubs },
+    })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('inspect failed')
+  })
+})
+
+describe('RuntimeDrawer tab switching', () => {
+  it('stops the log stream when switching from logs to inspect tab', async () => {
+    resetMocks()
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs },
+    })
+
+    await flushPromises()
+    expect(logMocks.startContainerLogs).toHaveBeenCalled()
+
+    const inspectTab = wrapper.findAll('button[role="tab"]').find((b) => b.text().trim() === 'Inspect')
+    await inspectTab!.trigger('click')
+    await flushPromises()
+
     expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
   })
 })

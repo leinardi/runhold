@@ -52,17 +52,17 @@ const actionPending = ref(false)
 
 const { data: service, isPending: servicePending } = useQuery({
   queryKey: computed(() => serviceKeys.detail(serviceId.value)),
-  queryFn: () => getService(serviceId.value),
+  queryFn: ({ signal }) => getService(serviceId.value, signal),
 })
 
 const { data: tasksData } = useQuery({
   queryKey: computed(() => taskKeys.list({ serviceId: serviceId.value })),
-  queryFn: () => listTasks({ serviceId: serviceId.value, limit: 50 }),
+  queryFn: ({ signal }) => listTasks({ serviceId: serviceId.value, limit: 50 }, signal),
 })
 
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: serviceId.value, limit: 20 })),
-  queryFn: () => listAuditEvents({ targetId: serviceId.value, limit: 20 }),
+  queryFn: ({ signal }) => listAuditEvents({ targetId: serviceId.value, limit: 20 }, signal),
 })
 
 const isProtected = computed(() => service.value?.labels?.['driftlock.protect'] === 'true')

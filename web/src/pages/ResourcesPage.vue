@@ -39,19 +39,19 @@ watch(
 
 const { data: networksData } = useQuery({
   queryKey: networkKeys.list(),
-  queryFn: () => listNetworks(),
+  queryFn: ({ signal }) => listNetworks(signal),
 })
 const { data: volumesData } = useQuery({
   queryKey: volumeKeys.list(),
-  queryFn: () => listVolumes(),
+  queryFn: ({ signal }) => listVolumes({}, signal),
 })
 const { data: configsData } = useQuery({
   queryKey: configKeys.list(),
-  queryFn: () => listConfigs(),
+  queryFn: ({ signal }) => listConfigs(signal),
 })
 const { data: secretsData } = useQuery({
   queryKey: secretKeys.list(),
-  queryFn: () => listSecrets(),
+  queryFn: ({ signal }) => listSecrets(signal),
 })
 
 const networks = computed(() => networksData.value?.items ?? [])

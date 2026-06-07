@@ -20,17 +20,17 @@ export const serviceKeys = {
   detail: (id: string) => [...serviceKeys.all, 'detail', id] as const,
 }
 
-export function listServices(params: ListServicesParams = {}): Promise<ListServicesResponse> {
+export function listServices(params: ListServicesParams = {}, signal?: AbortSignal): Promise<ListServicesResponse> {
   const q = new URLSearchParams()
   if (params.stack) q.set('stack', params.stack)
   appendListParams(q, params)
-  return apiFetch<ListServicesResponse>(listUrl('/api/services', q))
+  return apiFetch<ListServicesResponse>(listUrl('/api/services', q), { signal })
 }
 
-export function getService(serviceId: string): Promise<Service> {
-  return apiFetch<Service>(`/api/services/${serviceId}`)
+export function getService(serviceId: string, signal?: AbortSignal): Promise<Service> {
+  return apiFetch<Service>(`/api/services/${serviceId}`, { signal })
 }
 
-export function inspectService(serviceId: string): Promise<Record<string, unknown>> {
-  return apiFetch<Record<string, unknown>>(`/api/services/${serviceId}/inspect`)
+export function inspectService(serviceId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return apiFetch<Record<string, unknown>>(`/api/services/${serviceId}/inspect`, { signal })
 }

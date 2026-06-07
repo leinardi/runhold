@@ -14,18 +14,18 @@ export const nodeKeys = {
   detail: (id: string) => [...nodeKeys.all, 'detail', id] as const,
 }
 
-export function listNodes(params: ListNodesParams = {}): Promise<Node[]> {
+export function listNodes(params: ListNodesParams = {}, signal?: AbortSignal): Promise<Node[]> {
   const q = new URLSearchParams()
   if (params.role) q.set('role', params.role)
   if (params.availability) q.set('availability', params.availability)
   const qs = q.toString()
-  return apiFetch<Node[]>(`/api/nodes${qs ? `?${qs}` : ''}`)
+  return apiFetch<Node[]>(`/api/nodes${qs ? `?${qs}` : ''}`, { signal })
 }
 
-export function getNode(nodeId: string): Promise<Node> {
-  return apiFetch<Node>(`/api/nodes/${nodeId}`)
+export function getNode(nodeId: string, signal?: AbortSignal): Promise<Node> {
+  return apiFetch<Node>(`/api/nodes/${nodeId}`, { signal })
 }
 
-export function inspectNode(nodeId: string): Promise<Record<string, unknown>> {
-  return apiFetch<Record<string, unknown>>(`/api/nodes/${nodeId}/inspect`)
+export function inspectNode(nodeId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return apiFetch<Record<string, unknown>>(`/api/nodes/${nodeId}/inspect`, { signal })
 }

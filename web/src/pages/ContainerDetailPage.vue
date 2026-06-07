@@ -42,12 +42,12 @@ const actionPending = ref(false)
 
 const { data: container, isPending } = useQuery({
   queryKey: computed(() => containerKeys.detail(containerId.value)),
-  queryFn: () => getContainer(containerId.value),
+  queryFn: ({ signal }) => getContainer(containerId.value, signal),
 })
 
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: containerId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ targetId: containerId.value, limit: 10 }),
+  queryFn: ({ signal }) => listAuditEvents({ targetId: containerId.value, limit: 10 }, signal),
 })
 
 const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')

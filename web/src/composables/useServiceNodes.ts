@@ -5,7 +5,7 @@ import { taskKeys, listTasks } from '@/api/tasks'
 export function useServiceNodes() {
   const { data } = useQuery({
     queryKey: taskKeys.list({ limit: 500 }),
-    queryFn: () => listTasks({ limit: 500 }),
+    queryFn: ({ signal }) => listTasks({ limit: 500 }, signal),
     staleTime: 15_000,
   })
 

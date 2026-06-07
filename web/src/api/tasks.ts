@@ -21,11 +21,11 @@ export const taskKeys = {
   list: (params?: ListTasksParams) => [...taskKeys.all, 'list', params ?? {}] as const,
 }
 
-export function listTasks(params: ListTasksParams = {}): Promise<ListTasksResponse> {
+export function listTasks(params: ListTasksParams = {}, signal?: AbortSignal): Promise<ListTasksResponse> {
   const q = new URLSearchParams()
   if (params.serviceId) q.set('serviceId', params.serviceId)
   if (params.nodeId) q.set('nodeId', params.nodeId)
   if (params.currentState) q.set('currentState', params.currentState)
   appendListParams(q, params)
-  return apiFetch<ListTasksResponse>(listUrl('/api/tasks', q))
+  return apiFetch<ListTasksResponse>(listUrl('/api/tasks', q), { signal })
 }

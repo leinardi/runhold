@@ -17,17 +17,17 @@ const activeFilter = ref<Filter>('all')
 
 const { data, isPending, isError } = useQuery({
   queryKey: containerKeys.list(),
-  queryFn: () => listContainers({ limit: 200 }),
+  queryFn: ({ signal }) => listContainers({ limit: 200 }, signal),
 })
 
 const { data: servicesData } = useQuery({
   queryKey: serviceKeys.list(),
-  queryFn: () => listServices({ limit: 200 }),
+  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
 
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
-  queryFn: () => listAgents(),
+  queryFn: ({ signal }) => listAgents(signal),
 })
 
 // fallow-ignore-next-line complexity

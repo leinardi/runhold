@@ -19,7 +19,7 @@ const activeFilter = ref<Filter>('all')
 
 const { data, isPending, isError } = useQuery({
   queryKey: serviceKeys.list(),
-  queryFn: () => listServices({ limit: 200 }),
+  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
 
 const { offlineAgents } = useOfflineAgents()

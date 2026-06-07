@@ -8,6 +8,6 @@ export const agentKeys = {
   list: () => [...agentKeys.all, 'list'] as const,
 }
 
-export function listAgents(): Promise<Agent[]> {
-  return apiFetch<Agent[]>('/api/agents')
+export function listAgents(signal?: AbortSignal): Promise<Agent[]> {
+  return apiFetch<Agent[]>('/api/agents', { signal })
 }
