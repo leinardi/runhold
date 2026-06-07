@@ -25,11 +25,90 @@
    cyan-teal primary (sync / lock), and disciplined operational status colors.
    Fonts: IBM Plex Sans (UI) + IBM Plex Mono (data, digests, terminals).
 
-   Load fonts in the host document:
-   <link rel="preconnect" href="https://fonts.googleapis.com">
-   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+   Fonts are loaded by the @font-face block below — no host <link> needed.
+   IBM Plex ships under the SIL Open Font License 1.1 (GPL-compatible);
+   the woff2 files are self-hosted under assets/fonts/ for offline /
+   redistributable GPLv3 builds. Source: https://github.com/IBM/plex
    ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   0. FONTS — IBM Plex family (SIL OFL 1.1). Self-hostable; see note above.
+   ---------------------------------------------------------------------------- */
+
+/* IBM Plex Sans — UI text (400 / 500 / 600 / 700) */
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-400.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-500.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-600.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-700.woff2") format("woff2");
+}
+
+/* IBM Plex Sans Condensed — eyebrows / section labels (500 / 600) */
+@font-face {
+    font-family: "IBM Plex Sans Condensed";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-condensed-500.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Sans Condensed";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans-condensed-600.woff2") format("woff2");
+}
+
+/* IBM Plex Mono — digests, IDs, metrics, terminals (400 / 500 / 600) */
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "IBM Plex Mono";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-mono-600.woff2") format("woff2");
+}
 
 /* ----------------------------------------------------------------------------
    1. PRIMITIVE PALETTE  (raw color scales — never reference directly in UI;

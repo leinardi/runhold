@@ -77,11 +77,10 @@ function InventoryStrip({ data }) {
   return (
       <div className="inv-strip" aria-label="Inventory">
         {items.map(([k, v, ic]) => (
-            <span className="inv-item" key={k}>
-          <Icon name={ic} size={14} className="faint" />
-          <span className="iv">{v}</span>
-          <span className="ik">{k}</span>
-        </span>
+            <div className="inv-item" key={k}>
+              <span className="ik"><Icon name={ic} size={13} className="faint" />{k}</span>
+              <span className="iv">{v}</span>
+            </div>
         ))}
       </div>
   );

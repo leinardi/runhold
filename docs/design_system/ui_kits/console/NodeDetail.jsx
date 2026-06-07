@@ -287,19 +287,22 @@ function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRes
         <div className="ccard-h">
           <div className="ccard-id">
             <div className="nm mono">{c.id}</div>
-            <div className="sub">{c.workload} · <span className="typechip">{wl ? typeLabel(wl.type) : c.owner}</span></div>
+            <div className="sub">{c.workload} · Uptime <span className="mono">{c.since}</span></div>
           </div>
+          <span className="typechip">{wl ? typeLabel(wl.type) : c.owner}</span>
         </div>
         <div className="ccard-status">
           <StatusBadge status={c.state} />
-          {stale && <Stale since="6m ago" />}
-          <span className="nodechip">{c.node}</span>
+          {stale && <DriftBadge kind="agent-offline" />}
         </div>
         <div className="wcard-fields">
           <span className="fk">Image</span>
           <span className="fv mono img">{c.image}</span>
-          <span className="fk">Uptime</span>
-          <span className="fv mono">{c.since}</span>
+          <span className="fk">Update</span>
+          <span className="fv">{wl ? <UpdateBadge update={wl.update} from={wl.major && wl.major[0]} to={wl.major && wl.major[1]} stale={stale} /> :
+              <span className="faint">—</span>}</span>
+          <span className="fk">Node</span>
+          <span className="fv"><span className="nodechips"><span className="nodechip">{c.node}</span></span></span>
         </div>
         <div className="ccard-foot" onClick={(e) => e.stopPropagation()}>
           <div className="qa" role="toolbar" aria-label={"Actions for " + c.id}>

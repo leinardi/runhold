@@ -33,6 +33,10 @@
       {
         "selector": "Literal[value=/\\b\\d+px\\b/]",
         "message": "Raw px value — use a design-system spacing token via var()."
+      },
+      {
+        "selector": "Literal[value=/font-family\\s*:\\s*(?!['\\\"]?(?:IBM Plex Sans|IBM Plex Sans Condensed|IBM Plex Mono))/i]",
+        "message": "Font not provided by the design system. Available: IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono."
       }
     ]
   },
@@ -392,6 +396,10 @@
       "--dur-base": "other",
       "--dur-slow": "other"
     },
-    "fontFamilies": []
+    "fontFamilies": [
+      "IBM Plex Mono",
+      "IBM Plex Sans",
+      "IBM Plex Sans Condensed"
+    ]
   }
 }

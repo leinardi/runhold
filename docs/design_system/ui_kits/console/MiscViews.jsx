@@ -74,15 +74,19 @@ function NodeCard({ n, onOpenNode }) {
         </div>
 
         <div className="ncard-foot" onClick={(e) => e.stopPropagation()}>
-          <button className="cardact" title="Inspect" aria-label="Inspect" onClick={() => onOpenNode(n.id)}><Icon name="file-json" size={16} />
-          </button>
-          {offline
-              ? <span className="has-tip"><button className="cardact" disabled aria-label="Prune"><Icon name="trash-2" size={16} /></button><span
-                  className="tip">Agent offline — prune disabled</span></span>
-              : <button className="cardact" title="Prune" aria-label="Prune" onClick={() => onOpenNode(n.id)}><Icon name="trash-2" size={16} />
-              </button>}
-          <button className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => onOpenNode(n.id)}>Open<Icon name="chevron-right" size={14} />
-          </button>
+          <div className="qa" role="toolbar" aria-label={"Actions for " + n.id}>
+            <button className="cardact" title="Inspect" aria-label="Inspect" onClick={(e) => {
+              e.stopPropagation();
+              onOpenNode(n.id);
+            }}><Icon name="file-json" size={16} /></button>
+            {offline
+                ? <span className="has-tip"><button className="cardact" disabled aria-label="Prune"><Icon name="trash-2" size={16} /></button><span
+                    className="tip">Agent offline — prune disabled</span></span>
+                : <button className="cardact" title="Prune" aria-label="Prune" onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenNode(n.id);
+                }}><Icon name="trash-2" size={16} /></button>}
+          </div>
         </div>
       </div>
   );

@@ -35,6 +35,12 @@ function App() {
   const [connLost, setConnLost] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  // Manual backend re-sync: refreshing state + last-success timestamp, plus a
+  // slow clock so the topbar freshness label stays roughly current without
+  // re-rendering the whole tree on every tick.
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+  const [clock, setClock] = useState(() => Date.now());
   const mainRef = useRef(null);
 
   const data = { ...DL, workloads };
@@ -63,6 +69,10 @@ function App() {
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 950);
     return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    const t = setInterval(() => setClock(Date.now()), 20000);
+    return () => clearInterval(t);
   }, []);
 
   // The pinned Actions column shows an edge gradient ONLY while its table can
@@ -103,6 +113,22 @@ function App() {
   // Quick theme cycle from the top bar: System → Light → Dark → System.
   // Mirrors the explicit selector under Settings → Appearance (same state).
   const cycleTheme = useCallback(() => setTheme((t) => t === "system" ? "light" : t === "light" ? "dark" : "system"), []);
+
+  // Manual backend re-sync (navigation.md § Top Bar — operator-initiated refresh).
+  // Read-only: pulls the latest controller state, never mutates declared/IaC.
+  // Disabled while the controller is unreachable (nothing to pull) or a refresh
+  // is already in flight. The 900ms settle simulates the round-trip in this kit.
+  const refreshData = useCallback(() => {
+    if (connLost || refreshing) return;
+    setRefreshing(true);
+    setTimeout(() => {
+      setRefreshing(false);
+      const t = Date.now();
+      setLastRefresh(t);
+      setClock(t);
+      pushToast({ kind: "ok", icon: "circle-check", title: "Data refreshed", msg: "In sync with the controller." });
+    }, 900);
+  }, [connLost, refreshing, pushToast]);
 
   const nav = useCallback((v) => {
     setView(v);
@@ -354,6 +380,19 @@ function App() {
 
   const agentOffline = !!offlineNode;
 
+  // Compact freshness label for the topbar refresh control.
+  const freshness = (() => {
+    const s = Math.max(0, Math.round((clock - lastRefresh) / 1000));
+    if (s < 45) return "just now";
+    const m = Math.round(s / 60);
+    if (m < 60) return m + "m ago";
+    return Math.round(m / 60) + "h ago";
+  })();
+  // Refresh lives in the top bar on every screen EXCEPT Settings (nothing to
+  // re-sync) and while a drawer is open (logs / terminal / inspect own their
+  // own streaming refresh).
+  const showRefresh = view !== "settings" && !panel;
+
   return (
       <div className={"app" + (navOpen ? " nav-open" : "")}>
         <a href="#dl-main" className="skip-link">Skip to content</a>
@@ -362,7 +401,8 @@ function App() {
         <div className="main">
           <Topbar connLost={connLost} agentOffline={agentOffline} theme={theme} onCycleTheme={cycleTheme}
                   onToggleConn={() => setConnLost((v) => !v)} onOpenPalette={() => setPaletteOpen(true)} onNav={nav}
-                  onOpenNav={() => setNavOpen(true)} />
+                  onOpenNav={() => setNavOpen(true)}
+                  showRefresh={showRefresh} refreshing={refreshing} freshness={freshness} onRefreshData={refreshData} />
 
           {/* Connection-lost banner (assertive) — cached data stays; mutations disabled. */}
           {connLost && (
