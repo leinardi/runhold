@@ -25,6 +25,9 @@ import {
 } from 'reka-ui'
 import type { Service } from '@/api/services'
 import { serviceKeys } from '@/api/services'
+import { containerKeys } from '@/api/containers'
+import { taskKeys } from '@/api/tasks'
+import { auditKeys } from '@/api/audit'
 import { restartService, deleteService } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
@@ -119,6 +122,7 @@ async function handleRestart(e: Event) {
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, `Failed to restart ${props.service.name}`))
   }
@@ -129,6 +133,9 @@ async function handleRemove() {
     await deleteService(props.service.serviceId)
     toast.success(`Removed ${props.service.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    void queryClient.invalidateQueries({ queryKey: taskKeys.all })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, `Failed to remove ${props.service.name}`))
   }

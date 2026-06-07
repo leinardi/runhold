@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { listAuditEvents } from './audit'
+import { ApiError } from './errors'
 
 vi.mock('@/api/auth', () => ({
   useAuthToken: () => ({ getToken: () => null, setToken: vi.fn(), clearToken: vi.fn() }),
@@ -21,6 +22,18 @@ describe('listAuditEvents', () => {
   it('calls /api/audit with no params', async () => {
     await listAuditEvents()
     expect(apiFetch).toHaveBeenCalledWith('/api/audit')
+  })
+
+  it('returns the response from apiFetch', async () => {
+    const mockResponse = { events: [{ id: '1', action: 'restart' }], meta: { total: 1 } }
+    apiFetch.mockResolvedValueOnce(mockResponse)
+    const result = await listAuditEvents()
+    expect(result).toEqual(mockResponse)
+  })
+
+  it('propagates ApiError from apiFetch', async () => {
+    apiFetch.mockRejectedValueOnce(new ApiError(403, 'FORBIDDEN', 'Not allowed'))
+    await expect(listAuditEvents()).rejects.toBeInstanceOf(ApiError)
   })
 
   it('appends actor param', async () => {
@@ -77,7 +90,7 @@ describe('listAuditEvents', () => {
     expect(url).toContain('offset=0')
   })
 
-  it('omits limit=0 — treated as unset', async () => {
+  it('sends limit=0 verbatim', async () => {
     await listAuditEvents({ limit: 0 })
     const url = apiFetch.mock.calls[0][0] as string
     expect(url).toContain('limit=0')

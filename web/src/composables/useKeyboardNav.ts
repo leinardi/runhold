@@ -58,5 +58,8 @@ export function useKeyboardNav() {
   }
 
   onMounted(() => window.addEventListener('keydown', onKeyDown))
-  onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
+  onUnmounted(() => {
+    window.removeEventListener('keydown', onKeyDown)
+    if (gTimer) clearTimeout(gTimer)
+  })
 }

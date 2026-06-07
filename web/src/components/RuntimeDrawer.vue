@@ -258,7 +258,8 @@ watch(
 
 watch(
   () => [props.open, activeTab.value, props.targetType, props.targetId] as const,
-  () => {
+  ([open]) => {
+    if (!open) return
     void loadInspect()
   },
   { immediate: true },

@@ -30,8 +30,15 @@ const navItems = [
   { name: 'Settings', to: '/settings', routeName: 'settings', icon: Settings },
 ]
 
+const ROUTE_PARENT: Record<string, string> = {
+  'workload-detail': 'workloads',
+  'container-detail': 'containers',
+  'node-detail': 'nodes',
+}
+
 function isActive(routeName: string): boolean {
-  return String(route.name ?? '').startsWith(routeName)
+  const name = String(route.name ?? '')
+  return name === routeName || ROUTE_PARENT[name] === routeName
 }
 
 const sidebarClass = computed(() => ({

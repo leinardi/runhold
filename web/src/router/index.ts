@@ -18,6 +18,9 @@ const routes: RouteRecordRaw[] = [
 export const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(_to, _from, saved) {
+    return saved ?? { top: 0 }
+  },
 })
 
 // Navigation guard following Vue Router 4 best practices (no deprecated next())

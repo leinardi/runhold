@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 
 export type Theme = 'system' | 'light' | 'dark'
 
@@ -30,9 +30,10 @@ export function useTheme() {
     theme.value = isTheme(stored) ? stored : 'system'
     apply(theme.value)
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (theme.value === 'system') apply('system')
-    })
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const handler = () => { if (theme.value === 'system') apply('system') }
+    mq.addEventListener('change', handler)
+    onScopeDispose(() => mq.removeEventListener('change', handler))
   }
 
   return { theme, setTheme, initTheme }

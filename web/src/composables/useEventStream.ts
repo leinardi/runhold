@@ -6,36 +6,47 @@ import { nodeKeys } from '@/api/nodes'
 import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
-import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
+import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { isConnected, isReconnecting } from './useConnectionState'
-
-const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/api/stream/events`
 
 const BACKOFF_BASE = 1000
 const BACKOFF_MAX = 30_000
+const BACKOFF_MAX_ATTEMPT = 8
 
-interface EventEnvelope {
-  type: string
-  payload?: {
-    id?: string
-    serviceId?: string
-    containerId?: string
-    nodeId?: string
-    agentId?: string
-  }
+interface GenericPayload {
+  id?: string
+  serviceId?: string
+  containerId?: string
+  nodeId?: string
+  agentId?: string
 }
+
+interface LogsChunkPayload {
+  streamId: string
+  lines: LogLine[]
+}
+
+interface LogsEndPayload {
+  streamId: string
+}
+
+type EventHandler = (payload: unknown) => void
 
 let ws: WebSocket | null = null
 let attempt = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let refCount = 0
 
-function backoffDelay(n: number): number {
-  return Math.min(BACKOFF_BASE * 2 ** n, BACKOFF_MAX)
+function buildWsUrl(token: string | null): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  const base = `${protocol}://${window.location.host}/api/stream/events`
+  return token ? `${base}?token=${encodeURIComponent(token)}` : base
 }
 
-type Payload = EventEnvelope['payload']
-type EventHandler = (payload: Payload) => void
+function backoffDelay(n: number): number {
+  const delay = Math.min(BACKOFF_BASE * 2 ** n, BACKOFF_MAX)
+  return delay * (0.5 + Math.random() * 0.5)
+}
 
 function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
   return {
@@ -44,32 +55,33 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     },
-    'service.status_changed': (p) => {
+    'service.status_changed': (payload) => {
+      const p = payload as GenericPayload | undefined
       if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     },
-    'container.status_changed': (p) => {
+    'container.status_changed': (payload) => {
+      const p = payload as GenericPayload | undefined
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     },
     'agent.status_changed': () => void queryClient.invalidateQueries({ queryKey: agentKeys.all }),
     'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
-    'logs.chunk': (p) => {
-      const chunk = p as unknown as { streamId: string; lines: { line: string }[] }
+    'logs.chunk': (payload) => {
+      const chunk = payload as LogsChunkPayload | undefined
       if (chunk?.streamId) dispatchLogChunk(chunk.streamId, chunk.lines ?? [])
     },
-    'logs.end': (p) => {
-      const end = p as unknown as { streamId: string }
+    'logs.end': (payload) => {
+      const end = payload as LogsEndPayload | undefined
       if (end?.streamId) dispatchLogEnd(end.streamId)
     },
   }
 }
 
-function connect(queryClient: ReturnType<typeof useQueryClient>, token: string | null) {
+function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
   if (ws && ws.readyState < WebSocket.CLOSING) return
 
-  const url = token ? `${WS_URL}?token=${encodeURIComponent(token)}` : WS_URL
-  ws = new WebSocket(url)
+  ws = new WebSocket(buildWsUrl(getToken()))
   const handlers = buildHandlers(queryClient)
 
   ws.onopen = () => {
@@ -79,9 +91,9 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
   }
 
   ws.onmessage = (event: MessageEvent<string>) => {
-    let envelope: EventEnvelope
+    let envelope: { type: string; payload?: unknown }
     try {
-      envelope = JSON.parse(event.data) as EventEnvelope
+      envelope = JSON.parse(event.data) as { type: string; payload?: unknown }
     } catch {
       return
     }
@@ -91,7 +103,7 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
   ws.onclose = () => {
     isConnected.value = false
     if (refCount > 0) {
-      schedule(queryClient, token)
+      schedule(queryClient, getToken)
     }
   }
 
@@ -100,13 +112,17 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, token: string |
   }
 }
 
-function schedule(queryClient: ReturnType<typeof useQueryClient>, token: string | null) {
+function schedule(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
   if (reconnectTimer) return
+  if (attempt >= BACKOFF_MAX_ATTEMPT) {
+    isReconnecting.value = false
+    return
+  }
   isReconnecting.value = true
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
-    attempt++
-    connect(queryClient, token)
+    attempt = Math.min(attempt + 1, BACKOFF_MAX_ATTEMPT)
+    if (refCount > 0) connect(queryClient, getToken)
   }, backoffDelay(attempt))
 }
 
@@ -123,7 +139,6 @@ function disconnect() {
 
 export function useEventStream() {
   if (import.meta.env.VITE_DEMO) {
-    // No WebSocket in demo mode; mark connected so the error banner stays hidden.
     onMounted(() => { isConnected.value = true })
     return
   }
@@ -134,7 +149,7 @@ export function useEventStream() {
   onMounted(() => {
     refCount++
     if (refCount === 1) {
-      connect(queryClient, getToken())
+      connect(queryClient, getToken)
     }
   })
 
