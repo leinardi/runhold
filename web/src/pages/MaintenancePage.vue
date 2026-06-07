@@ -19,7 +19,7 @@ import { formatDateTime } from '@/composables/useTimeFormat'
 
 const { data: auditData } = useQuery({
   queryKey: auditKeys.list({ limit: 20 }),
-  queryFn: () => listAuditEvents({ limit: 20 }),
+  queryFn: ({ signal }) => listAuditEvents({ limit: 20 }, signal),
 })
 
 const recentRuns = computed(() => auditData.value?.events ?? [])

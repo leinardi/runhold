@@ -37,22 +37,22 @@ const inspectLoading = ref(false)
 
 const { data: node, isPending } = useQuery({
   queryKey: computed(() => nodeKeys.detail(nodeId.value)),
-  queryFn: () => getNode(nodeId.value),
+  queryFn: ({ signal }) => getNode(nodeId.value, signal),
 })
 
 const { data: tasksData } = useQuery({
   queryKey: computed(() => taskKeys.list({ nodeId: nodeId.value })),
-  queryFn: () => listTasks({ nodeId: nodeId.value, limit: 50 }),
+  queryFn: ({ signal }) => listTasks({ nodeId: nodeId.value, limit: 50 }, signal),
 })
 
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: nodeId.value, limit: 10 })),
-  queryFn: () => listAuditEvents({ targetId: nodeId.value, limit: 10 }),
+  queryFn: ({ signal }) => listAuditEvents({ targetId: nodeId.value, limit: 10 }, signal),
 })
 
 const { data: servicesData } = useQuery({
   queryKey: serviceKeys.list(),
-  queryFn: () => listServices({ limit: 200 }),
+  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
 
 const isOffline = computed(() => node.value?.agentStatus === 'offline')

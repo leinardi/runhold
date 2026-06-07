@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useIntervalFn, useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
@@ -33,16 +34,17 @@ const refreshing = ref(false)
 const lastRefresh = ref(Date.now())
 const clock = ref(Date.now())
 
-let clockTimer: ReturnType<typeof setInterval> | undefined
+const { pause: pauseClock, resume: resumeClock } = useIntervalFn(() => {
+  clock.value = Date.now()
+}, 20_000)
 
-onMounted(() => {
-  clockTimer = setInterval(() => {
+useEventListener(document, 'visibilitychange', () => {
+  if (document.hidden) {
+    pauseClock()
+  } else {
     clock.value = Date.now()
-  }, 20_000)
-})
-
-onBeforeUnmount(() => {
-  clearInterval(clockTimer)
+    resumeClock()
+  }
 })
 
 const freshness = computed(() => {

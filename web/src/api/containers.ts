@@ -23,20 +23,20 @@ export const containerKeys = {
   detail: (id: string) => [...containerKeys.all, 'detail', id] as const,
 }
 
-export function listContainers(params: ListContainersParams = {}): Promise<ListContainersResponse> {
+export function listContainers(params: ListContainersParams = {}, signal?: AbortSignal): Promise<ListContainersResponse> {
   const q = new URLSearchParams()
   if (params.agentId) q.set('agentId', params.agentId)
   if (params.nodeId) q.set('nodeId', params.nodeId)
   if (params.serviceId) q.set('serviceId', params.serviceId)
   if (params.status) q.set('status', params.status)
   appendListParams(q, params)
-  return apiFetch<ListContainersResponse>(listUrl('/api/containers', q))
+  return apiFetch<ListContainersResponse>(listUrl('/api/containers', q), { signal })
 }
 
-export function getContainer(containerId: string): Promise<Container> {
-  return apiFetch<Container>(`/api/containers/${containerId}`)
+export function getContainer(containerId: string, signal?: AbortSignal): Promise<Container> {
+  return apiFetch<Container>(`/api/containers/${containerId}`, { signal })
 }
 
-export function inspectContainer(containerId: string): Promise<Record<string, unknown>> {
-  return apiFetch<Record<string, unknown>>(`/api/containers/${containerId}/inspect`)
+export function inspectContainer(containerId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return apiFetch<Record<string, unknown>>(`/api/containers/${containerId}/inspect`, { signal })
 }

@@ -19,27 +19,27 @@ const { problems } = useProblems()
 
 const { data: servicesData, isPending: servicesPending } = useQuery({
   queryKey: serviceKeys.list(),
-  queryFn: () => listServices({ limit: 200 }),
+  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
 
 const { data: nodesData, isPending: nodesPending } = useQuery({
   queryKey: nodeKeys.list(),
-  queryFn: () => listNodes(),
+  queryFn: ({ signal }) => listNodes({}, signal),
 })
 
 const { data: containersData, isPending: containersPending } = useQuery({
   queryKey: containerKeys.list(),
-  queryFn: () => listContainers({ limit: 500 }),
+  queryFn: ({ signal }) => listContainers({ limit: 500 }, signal),
 })
 
 const { data: agentsData, isPending: agentsPending } = useQuery({
   queryKey: agentKeys.list(),
-  queryFn: () => listAgents(),
+  queryFn: ({ signal }) => listAgents(signal),
 })
 
 const { data: auditData, isPending: auditPending, dataUpdatedAt } = useQuery({
   queryKey: auditKeys.list({ limit: 5 }),
-  queryFn: () => listAuditEvents({ limit: 5 }),
+  queryFn: ({ signal }) => listAuditEvents({ limit: 5 }, signal),
 })
 
 const isLoading = computed(

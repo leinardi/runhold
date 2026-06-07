@@ -51,12 +51,12 @@ export function useProblems() {
 
   const { data: servicesData } = useQuery({
     queryKey: serviceKeys.list(),
-    queryFn: () => listServices({ limit: 200 }),
+    queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
   })
 
   const { data: agentsData } = useQuery({
     queryKey: agentKeys.list(),
-    queryFn: () => listAgents(),
+    queryFn: ({ signal }) => listAgents(signal),
   })
 
   const problems = computed<Problem[]>(() => [

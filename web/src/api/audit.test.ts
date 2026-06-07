@@ -21,7 +21,7 @@ describe('listAuditEvents', () => {
 
   it('calls /api/audit with no params', async () => {
     await listAuditEvents()
-    expect(apiFetch).toHaveBeenCalledWith('/api/audit')
+    expect(apiFetch).toHaveBeenCalledWith('/api/audit', expect.objectContaining({}))
   })
 
   it('returns the response from apiFetch', async () => {
@@ -38,47 +38,56 @@ describe('listAuditEvents', () => {
 
   it('appends actor param', async () => {
     await listAuditEvents({ actor: 'alice' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('actor=alice'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('actor=alice')
   })
 
   it('appends targetType param', async () => {
     await listAuditEvents({ targetType: 'service' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('targetType=service'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('targetType=service')
   })
 
   it('appends targetId param', async () => {
     await listAuditEvents({ targetId: 'svc-1' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('targetId=svc-1'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('targetId=svc-1')
   })
 
   it('appends action param', async () => {
     await listAuditEvents({ action: 'restart' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('action=restart'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('action=restart')
   })
 
   it('appends result param', async () => {
     await listAuditEvents({ result: 'failure' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('result=failure'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('result=failure')
   })
 
   it('appends since param', async () => {
     await listAuditEvents({ since: '2024-01-01T00:00:00Z' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('since='))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('since=')
   })
 
   it('appends until param', async () => {
     await listAuditEvents({ until: '2024-12-31T23:59:59Z' })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('until='))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('until=')
   })
 
   it('appends limit param', async () => {
     await listAuditEvents({ limit: 50 })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('limit=50'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('limit=50')
   })
 
   it('appends offset param', async () => {
     await listAuditEvents({ offset: 100 })
-    expect(apiFetch).toHaveBeenCalledWith(expect.stringContaining('offset=100'))
+    const url = apiFetch.mock.calls[0][0] as string
+    expect(url).toContain('offset=100')
   })
 
   it('appends multiple params', async () => {

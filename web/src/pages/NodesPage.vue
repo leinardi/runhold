@@ -16,7 +16,7 @@ const agentFilter = ref<AgentFilter>('all')
 
 const { data, isPending, isError } = useQuery({
   queryKey: nodeKeys.list(),
-  queryFn: () => listNodes(),
+  queryFn: ({ signal }) => listNodes({}, signal),
 })
 
 const nodes = computed(() => data.value ?? [])

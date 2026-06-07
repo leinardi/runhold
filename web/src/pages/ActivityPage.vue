@@ -13,7 +13,7 @@ const searchQuery = ref('')
 
 const { data, isPending } = useQuery({
   queryKey: auditKeys.list({ limit: 100 }),
-  queryFn: () => listAuditEvents({ limit: 100 }),
+  queryFn: ({ signal }) => listAuditEvents({ limit: 100 }, signal),
 })
 
 const events = computed(() => data.value?.events ?? [])

@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -8,11 +9,14 @@ const mockDispatchLogEnd = vi.fn()
 const mockIsConnected = ref(false)
 const mockIsReconnecting = ref(false)
 
+// Mutable token so reconnect tests can rotate it
+const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
+
 vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }))
 vi.mock('@/api/auth', () => ({
-  useAuthToken: () => ({ getToken: () => null }),
+  useAuthToken: () => ({ getToken: () => mockAuth.token }),
 }))
 vi.mock('@/api/logEvents', () => ({
   dispatchLogChunk: mockDispatchLogChunk,
@@ -47,7 +51,7 @@ interface MockWs {
   onclose: WsHandler<CloseEvent>
   onerror: WsHandler
   onmessage: WsHandler<MessageEvent>
-  close: ReturnType<typeof vi.fn>
+  close: () => void
 }
 
 let lastWs: MockWs | null = null
@@ -82,6 +86,7 @@ describe('useEventStream / onmessage dispatch', () => {
     vi.clearAllMocks()
     vi.resetModules()
     lastWs = null
+    mockAuth.token = null
     mockIsConnected.value = false
     mockIsReconnecting.value = false
     vi.stubGlobal('WebSocket', MockWebSocket)
@@ -203,5 +208,78 @@ describe('useEventStream / onmessage dispatch', () => {
     const ws = lastWs!
     wrapper.unmount()
     expect(ws.close).toHaveBeenCalled()
+  })
+})
+
+describe('useEventStream reconnect behavior', () => {
+  let wrapper: ReturnType<typeof mount>
+  const wsInstances: MockWs[] = []
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    vi.clearAllMocks()
+    vi.resetModules()
+    wsInstances.length = 0
+    lastWs = null
+    mockAuth.token = null
+    mockIsConnected.value = false
+    mockIsReconnecting.value = false
+
+    class TrackingWebSocket extends MockWebSocket {
+      constructor(url: string) {
+        super(url)
+        wsInstances.push(lastWs!)
+      }
+    }
+    vi.stubGlobal('WebSocket', TrackingWebSocket)
+
+    const { useEventStream } = await import('./useEventStream')
+    wrapper = mount(
+      defineComponent({
+        setup() { useEventStream() },
+        template: '<div/>',
+      }),
+      { attachTo: document.body },
+    )
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('uses the latest token from getToken on each reconnect', async () => {
+    expect(wsInstances).toHaveLength(1)
+    expect(wsInstances[0].url).not.toContain('token=')
+
+    mockAuth.token = 'tok-v2'
+    // close() sets readyState=CLOSED then fires onclose → schedule → reconnect
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(wsInstances).toHaveLength(2)
+    expect(wsInstances[1].url).toContain('token=tok-v2')
+  })
+
+  it('stops reconnecting after BACKOFF_MAX_ATTEMPT attempts', async () => {
+    const BACKOFF_MAX_ATTEMPT = 8
+
+    for (let i = 0; i < BACKOFF_MAX_ATTEMPT; i++) {
+      lastWs!.close()
+      await vi.advanceTimersByTimeAsync(60_000)
+    }
+
+    // 1 initial + 8 reconnects
+    expect(wsInstances).toHaveLength(BACKOFF_MAX_ATTEMPT + 1)
+
+    // One more close — attempt is now at cap, no new WebSocket
+    lastWs!.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(wsInstances).toHaveLength(BACKOFF_MAX_ATTEMPT + 1)
+    expect(mockIsReconnecting.value).toBe(false)
   })
 })

@@ -5,7 +5,7 @@ import { agentKeys, listAgents } from '@/api/agents'
 export function useOfflineAgents() {
   const { data } = useQuery({
     queryKey: agentKeys.list(),
-    queryFn: () => listAgents(),
+    queryFn: ({ signal }) => listAgents(signal),
   })
 
   const offlineAgents = computed(() =>

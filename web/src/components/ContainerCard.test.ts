@@ -3,22 +3,28 @@ import { mount } from '@vue/test-utils'
 import ContainerCard from './ContainerCard.vue'
 import type { Container } from '@/api/containers'
 
-const push = vi.fn()
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+  invalidateQueries: vi.fn(),
+  restartContainer: vi.fn().mockResolvedValue(undefined),
+}))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: mocks.push }),
 }))
 
 vi.mock('@tanstack/vue-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
 }))
 
 vi.mock('@/composables/useToast', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
+  useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
 }))
 
 vi.mock('@/api/mutations', () => ({
-  restartContainer: vi.fn(),
+  restartContainer: mocks.restartContainer,
 }))
 
 vi.mock('@/api/containers', () => ({
@@ -42,35 +48,71 @@ const container = {
   startedAt: '2026-01-01T00:00:00Z',
 } as Container
 
+const stubs = {
+  Button: { template: '<button><slot /></button>' },
+  ConfirmDangerDialog: true,
+  DriftBadge: true,
+  NodeChip: true,
+  RuntimeDrawer: true,
+  StatusBadge: true,
+  TypeChip: true,
+  UpdateBadge: true,
+}
+
 describe('ContainerCard', () => {
   it('routes swarm containers to workload detail by service id, not display name', async () => {
-    push.mockClear()
+    mocks.push.mockClear()
 
     const wrapper = mount(ContainerCard, {
       props: {
         container,
-        workload: {
-          id: 'api-display-name',
-          routeId: 'service-123',
-          type: 'swarm',
-        },
+        workload: { id: 'api-display-name', routeId: 'service-123', type: 'swarm' },
       },
-      global: {
-        stubs: {
-          Button: { template: '<button><slot /></button>' },
-          ConfirmDangerDialog: true,
-          DriftBadge: true,
-          NodeChip: true,
-          RuntimeDrawer: true,
-          StatusBadge: true,
-          TypeChip: true,
-          UpdateBadge: true,
-        },
-      },
+      global: { stubs },
     })
 
     await wrapper.get('[role="button"]').trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith('/workloads/service-123')
+  })
 
-    expect(push).toHaveBeenCalledWith('/workloads/service-123')
+  it('routes standalone containers to container detail page', async () => {
+    mocks.push.mockClear()
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: { stubs },
+    })
+
+    await wrapper.get('[role="button"]').trigger('click')
+    expect(mocks.push).toHaveBeenCalledWith('/containers/ctr-1')
+  })
+
+  it('calls toast.error when restart mutation fails', async () => {
+    const { flushPromises } = await import('@vue/test-utils')
+    mocks.restartContainer.mockRejectedValueOnce(new Error('network error'))
+    mocks.toastError.mockClear()
+
+    // Stub ConfirmDangerDialog to auto-confirm when opened
+    const autoConfirmStub = {
+      props: ['open'],
+      emits: ['confirm', 'cancel'],
+      watch: { open(val: boolean) { if (val) (this as unknown as { $emit: (...a: unknown[]) => void }).$emit('confirm') } },
+      template: '<div />',
+    }
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: {
+        stubs: { ...stubs, ConfirmDangerDialog: autoConfirmStub },
+      },
+    })
+
+    const restartBtn = wrapper.findAll('button').find(
+      (b) => b.attributes('aria-label') === 'Restart' && !b.attributes('disabled'),
+    )
+    await restartBtn!.trigger('click')
+    await flushPromises()
+
+    expect(mocks.toastError).toHaveBeenCalled()
   })
 })

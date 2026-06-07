@@ -26,7 +26,7 @@ export const auditKeys = {
   list: (params?: ListAuditParams) => [...auditKeys.all, 'list', params ?? {}] as const,
 }
 
-export function listAuditEvents(params: ListAuditParams = {}): Promise<ListAuditResponse> {
+export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSignal): Promise<ListAuditResponse> {
   const q = new URLSearchParams()
   if (params.actor) q.set('actor', params.actor)
   if (params.targetType) q.set('targetType', params.targetType)
@@ -36,5 +36,5 @@ export function listAuditEvents(params: ListAuditParams = {}): Promise<ListAudit
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
   appendListParams(q, params)
-  return apiFetch<ListAuditResponse>(listUrl('/api/audit', q))
+  return apiFetch<ListAuditResponse>(listUrl('/api/audit', q), { signal })
 }
