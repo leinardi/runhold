@@ -1,0 +1,861 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   DriftLock pickers — component styles
+   <DatePicker> · <TimePicker> · <RangePicker> (+ shared <Calendar>).
+   Built entirely on the design-system tokens in colors_and_type.css so the
+   pickers inherit the control-room language and both themes for free.
+   ============================================================================ */
+
+/* ---- Field scaffold (label · control · hint) ---------------------------- */
+.dl-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+}
+
+.dl-field-label {
+    font-size: var(--text-caption);
+    font-weight: var(--weight-medium);
+    color: var(--fg-muted);
+}
+
+.dl-field-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-micro);
+    color: var(--fg-subtle);
+}
+
+.dl-field-hint.err {
+    color: var(--danger-fg);
+}
+
+.dl-pick-anchor {
+    position: relative;
+    display: block;
+}
+
+/* ---- Input shell (shared by Date + Time triggers) ----------------------- */
+.dl-pick-input {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 36px;
+    padding: 0 var(--space-2-5) 0 var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--fg);
+    cursor: text;
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.dl-pick-input > svg:first-child {
+    color: var(--fg-faint);
+    flex: none;
+}
+
+.dl-pick-input input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+.dl-pick-input input::placeholder {
+    color: var(--fg-faint);
+    font-family: var(--font-sans);
+}
+
+.dl-pick-input:hover {
+    border-color: var(--border-strong);
+}
+
+.dl-pick-input.is-open, .dl-pick-input:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.dl-pick-input.is-error {
+    border-color: var(--danger-border);
+}
+
+.dl-pick-input.is-error:focus-within {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-bg);
+}
+
+.dl-pick-input.is-warning {
+    border-color: var(--warn-border);
+}
+
+.dl-pick-input.is-warning:focus-within {
+    border-color: var(--warn);
+    box-shadow: 0 0 0 3px var(--warn-bg);
+}
+
+.dl-pick-input.is-success {
+    border-color: var(--ok-border);
+}
+
+.dl-pick-input.is-success:focus-within {
+    border-color: var(--ok);
+    box-shadow: 0 0 0 3px var(--ok-bg);
+}
+
+.dl-pick-input.is-readonly {
+    background: var(--surface-2);
+    cursor: default;
+    color: var(--fg-muted);
+}
+
+.dl-pick-input.is-disabled, .dl-field.is-disabled .dl-pick-input {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.dl-state-ic {
+    flex: none;
+}
+
+.dl-state-ic.err {
+    color: var(--danger);
+}
+
+.dl-state-ic.warn {
+    color: var(--warn);
+}
+
+.dl-state-ic.ok {
+    color: var(--ok);
+}
+
+.dl-pick-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex: none;
+    border: none;
+    background: none;
+    color: var(--fg-faint);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+}
+
+.dl-pick-clear:hover {
+    color: var(--fg);
+    background: var(--surface-3);
+}
+
+.dl-tz {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-subtle);
+    flex: none;
+    padding: 1px var(--space-1-5);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+}
+
+/* ---- Popover surface ---------------------------------------------------- */
+.dl-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    z-index: 60;
+    background: var(--surface-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-pop);
+    padding: var(--space-3);
+    transform-origin: top;
+    animation: dl-pop-in var(--dur-base) var(--ease-out);
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+}
+
+.dl-pop-start {
+    left: 0;
+}
+
+.dl-pop-end {
+    right: 0;
+}
+
+.dl-pop-inline {
+    position: static;
+    box-shadow: none;
+    animation: none;
+    display: inline-block;
+}
+
+@keyframes dl-pop-in {
+    from {
+        transform: translateY(-4px) scale(0.99);
+    }
+    to {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dl-pop {
+        animation: none;
+    }
+}
+
+/* ---- Calendar ----------------------------------------------------------- */
+.dl-cal {
+    width: 256px;
+    user-select: none;
+}
+
+.dl-cal-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+}
+
+.dl-cal-nav {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+    cursor: pointer;
+}
+
+.dl-cal-nav:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.dl-cal-nav:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.dl-cal-title {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1-5);
+}
+
+.dl-cal-mtitle {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--fg);
+    padding: var(--space-1) var(--space-2);
+}
+
+.dl-cal-mtitle:hover {
+    background: var(--surface-3);
+}
+
+.dl-cal-mtitle:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.dl-cal-grid {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+}
+
+.dl-cal-grid th {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    padding: var(--space-1) 0;
+    text-align: center;
+}
+
+.dl-cal-grid th.dl-wk, .dl-cal-grid td.dl-wk {
+    width: 26px;
+}
+
+.dl-cal-grid td.dl-wk {
+    font-family: var(--font-mono);
+    font-size: var(--text-nano);
+    color: var(--fg-faint);
+    text-align: center;
+}
+
+.dl-day-cell {
+    padding: 1px;
+    text-align: center;
+}
+
+.dl-day {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.dl-day:hover:not(:disabled) {
+    background: var(--surface-3);
+}
+
+.dl-day.out {
+    color: var(--fg-faint);
+}
+
+.dl-day.today {
+    font-weight: var(--weight-bold);
+    color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary-border);
+}
+
+.dl-day.sel {
+    background: var(--primary);
+    color: var(--primary-fg);
+    box-shadow: none;
+}
+
+.dl-day.sel.today {
+    color: var(--primary-fg);
+}
+
+.dl-day:disabled {
+    color: var(--fg-faint);
+    opacity: 0.4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+.dl-day:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* range preview */
+.dl-day-cell.in-range {
+    background: var(--primary-bg);
+}
+
+.dl-day-cell.in-range:first-child, .dl-day-cell.range-end {
+    border-radius: 0;
+}
+
+.dl-day-cell.range-end .dl-day {
+    background: var(--primary);
+    color: var(--primary-fg);
+}
+
+.dl-cal-quick {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1-5);
+    padding: var(--space-1) 0;
+}
+
+.dl-cal-quick[aria-label="Year"] {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.dl-quick-cell {
+    height: 34px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    cursor: pointer;
+}
+
+.dl-quick-cell:hover {
+    border-color: var(--primary);
+    color: var(--fg);
+}
+
+.dl-quick-cell.sel {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    color: var(--primary);
+}
+
+.dl-quick-cell.nav {
+    color: var(--fg-faint);
+}
+
+.dl-cal-foot {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.dl-cal-today {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 26px;
+    padding: 0 var(--space-2-5);
+    background: none;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--fg-muted);
+    font-size: var(--text-caption);
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+}
+
+.dl-cal-today:hover:not(:disabled) {
+    color: var(--fg);
+    border-color: var(--border-strong);
+}
+
+.dl-cal-today:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ---- Time picker -------------------------------------------------------- */
+.dl-time-pop {
+    padding: var(--space-2);
+}
+
+.dl-tcols {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-1);
+}
+
+.dl-tcol {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 188px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 0 var(--space-0-5);
+    min-width: 44px;
+    scroll-snap-type: y proximity;
+    position: relative;
+}
+
+.dl-tcol::-webkit-scrollbar {
+    width: 6px;
+}
+
+.dl-tcol::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: var(--radius-full);
+}
+
+.dl-tcol-ap {
+    min-width: 42px;
+}
+
+.dl-tcell {
+    flex: none;
+    height: 30px;
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    scroll-snap-align: center;
+    text-align: center;
+}
+
+.dl-tcell:hover:not(:disabled) {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.dl-tcell.sel {
+    background: var(--primary);
+    color: var(--primary-fg);
+    font-weight: var(--weight-semibold);
+}
+
+.dl-tcell:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.dl-tcell:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--ring);
+}
+
+.dl-tsep {
+    display: flex;
+    align-items: center;
+    color: var(--fg-faint);
+    font-family: var(--font-mono);
+    padding-top: var(--space-1);
+}
+
+.dl-time-presets {
+    display: flex;
+    gap: var(--space-1-5);
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.dl-time-preset {
+    flex: 1;
+    height: 26px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--fg-subtle);
+    font-size: var(--text-micro);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.dl-time-preset:hover {
+    color: var(--fg);
+    border-color: var(--primary);
+}
+
+/* ---- Range picker ------------------------------------------------------- */
+.dl-range-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 36px;
+    max-width: 100%;
+    padding: 0 var(--space-2-5) 0 var(--space-3);
+    background: var(--surface-1);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.dl-range-trigger > svg:first-child {
+    color: var(--fg-faint);
+    flex: none;
+}
+
+.dl-range-trigger:hover {
+    border-color: var(--border-strong);
+}
+
+.dl-range-trigger.is-open, .dl-range-trigger:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.dl-range-label {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dl-range-label.ph {
+    color: var(--fg-faint);
+    font-family: var(--font-sans);
+}
+
+.dl-range-caret {
+    color: var(--fg-faint);
+    flex: none;
+}
+
+/* No overflow:hidden — it would clip the From/To TimePicker dropdown that opens
+   inside. Rounded corners are handled per-pane instead (rail rounds its own
+   left edge; the pop surface rounds the rest). */
+.dl-range-pop {
+    display: flex;
+    padding: 0;
+    max-width: calc(100vw - 16px);
+}
+
+.dl-range-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 168px;
+    flex: none;
+    padding: var(--space-2);
+    border-right: 1px solid var(--border-subtle);
+    background: var(--surface-2);
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+
+.dl-range-presetrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 var(--space-2-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.dl-range-presetrow:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.dl-range-presetrow.active {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    color: var(--primary);
+}
+
+.dl-range-presetrow:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.dl-range-presetrow:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--ring);
+}
+
+.dl-range-main {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-3);
+    gap: var(--space-3);
+    width: 300px;
+}
+
+.dl-range-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2-5);
+}
+
+.dl-range-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+}
+
+.dl-range-inputs {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+}
+
+.dl-range-inputs > .dl-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.dl-range-inputs > .dl-timepicker {
+    flex: 0 0 116px;
+}
+
+.dl-range-collbl {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+.dl-range-main .dl-cal {
+    width: 100%;
+}
+
+.dl-range-main .dl-cal-grid {
+    width: 100%;
+}
+
+.dl-range-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.dl-range-msg {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-size: var(--text-micro);
+    color: var(--fg-subtle);
+    min-height: 18px;
+}
+
+.dl-range-msg.err {
+    color: var(--danger-fg);
+}
+
+.dl-range-dur {
+    font-family: var(--font-mono);
+    color: var(--fg-subtle);
+}
+
+.dl-range-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* Logs-toolbar density — match the 28px dense controls in the logs bar. */
+.logs-range .dl-field {
+    gap: 0;
+}
+
+.dl-range-trigger.logs-rangepick {
+    height: 28px;
+    padding: 0 var(--space-2) 0 var(--space-2-5);
+    background: var(--surface-2);
+}
+
+.dl-range-trigger.logs-rangepick .dl-range-label {
+    font-size: var(--text-caption);
+    max-width: 190px;
+}
+
+/* ---- Responsive / small viewports -------------------------------------- */
+/* The range popover is the widest surface (preset rail + fields + calendar).
+   Below ~560px it stacks: the rail becomes a horizontal chip strip on top and
+   the From/To date+time inputs stack vertically so everything fits a phone. */
+@media (max-width: 560px) {
+    .dl-range-pop {
+        flex-direction: column;
+        width: min(94vw, 380px);
+    }
+
+    .dl-range-rail {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: auto;
+        gap: var(--space-1-5);
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .dl-range-rail::-webkit-scrollbar {
+        height: 5px;
+    }
+
+    .dl-range-rail::-webkit-scrollbar-thumb {
+        background: var(--border-strong);
+        border-radius: var(--radius-full);
+    }
+
+    .dl-range-presetrow {
+        flex: 0 0 auto;
+        height: 30px;
+        justify-content: center;
+        padding: 0 var(--space-3);
+    }
+
+    .dl-range-presetrow svg {
+        display: none;
+    }
+
+    .dl-range-main {
+        width: auto;
+        min-width: 0;
+    }
+
+    .dl-range-inputs {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-1-5);
+    }
+
+    .dl-range-inputs > .dl-timepicker {
+        flex: none;
+        width: 100%;
+    }
+
+    /* Time-column popover can be tall on a phone — cap it so it never runs past
+       the fold; the columns already scroll internally. */
+    .dl-tcol {
+        height: 156px;
+    }
+}
+
+/* Light theme: day-grid hover a touch stronger for the paper surface. */
+[data-theme="light"] .dl-day:hover:not(:disabled) {
+    background: var(--surface-2);
+}

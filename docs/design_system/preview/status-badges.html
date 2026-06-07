@@ -35,9 +35,9 @@
       .sbadge {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
           height: 22px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           font-family: var(--font-cond);
           font-weight: var(--weight-semibold);
@@ -100,9 +100,9 @@
       .grid {
           display: grid;
           grid-template-columns:auto 1fr;
-          gap: 12px 16px;
+          gap: var(--space-3) var(--space-4);
           align-items: center;
-          margin-top: 4px;
+          margin-top: var(--space-1);
       }
 
       .desc {
@@ -115,7 +115,7 @@
           font-size: var(--text-caption);
           color: var(--fg-subtle);
           line-height: 1.5;
-          margin-top: 18px;
+          margin-top: var(--space-4-5);
           max-width: 560px;
       }
   </style>

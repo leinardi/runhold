@@ -66,7 +66,7 @@ On tablet (< 1024 px) the drawer becomes a full-height sheet that slides over th
 
 ### Current Implementation Note
 
-The unified runtime drawer ships now with live Inspect and placeholder Logs / Terminal tabs.
+The unified runtime drawer ships now with live Inspect, the Logs workspace shell, and a placeholder Terminal tab.
 
 - **Inspect** is fully implemented for workloads and containers.
 - **Logs** currently shows a `Better Logs arrive in v0.3` placeholder.
@@ -86,7 +86,7 @@ Toolbar contents:
   omit the selector.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
 - **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls away.
-- **Time range selector** — presets such as `5m`, `15m`, `1h`, `24h`, plus a custom range entry point when backend support exists.
+- **Time range selector** — the DriftLock `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel validation, custom ranges, and the committed label shown in the stream header.
 - **Line cap selector** — retrieval cap such as `100`, `500`, `1000`, `5000`, or `all available`.
 - **Display options menu** — timestamp visibility toggle, wrap-lines toggle, and download action.
 

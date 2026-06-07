@@ -1,0 +1,39 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   DriftLock Design System — single entry point.
+   Link this one file instead of the six CSS files individually. Import order is
+   the cascade order: token foundation first, then the shared component layers,
+   then each kit's styles.
+   ============================================================================ */
+
+/* 1 — Token foundation (colors, type, spacing, radii, shadows, motion). */
+@import "colors_and_type.css";
+
+/* 2 — Preview / doc-card shell (used by the preview/*.html spec cards). */
+@import "preview/card.css";
+
+/* 3 — Console UI kit — buttons first (pickers + console build on .btn). */
+@import "ui_kits/console/buttons.css";
+@import "ui_kits/console/pickers.css";
+@import "ui_kits/console/console.css";
+
+/* 4 — Web / landing kit. */
+@import "ui_kits/web/site.css";

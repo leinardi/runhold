@@ -35,27 +35,16 @@ brand assets, and high-fidelity UI-kit recreations of the product surfaces.
 
 This system was created **from scratch** — at kickoff there were **no existing visual brand assets,
 codebase, or Figma files**. There is therefore no external source of truth to defer to; everything here
-is original and authored against the product brief in [`docs/features/`](../features/).
-
-The intended frontend stack is:
+is original and authored against the product brief. The intended frontend stack is:
 
 > **Vue 3 + Vite + TypeScript + shadcn-vue + Reka UI + Tailwind CSS + TanStack Query**
 
-DriftLock remains a plain Vite SPA: do not introduce a full Nuxt application, Nuxt routing, server-side rendering, or frontend-server behavior unless
-a
-future technical decision explicitly changes that constraint.
-
-The UI kits in this directory are built in React/JSX + plain HTML for portability as design artifacts. They are **cosmetic, high-fidelity
-recreations** of the intended product. Production Vue screens translate the same tokens, structure, and utility-class patterns into shadcn-vue
-components. The token names map cleanly onto Tailwind theme extensions and the CSS variables consumed by shadcn-vue primitives.
-
-**The console UI kit ([`ui_kits/console/`](ui_kits/console/)) is the canonical source of truth for
-current visual appearance and interaction flows.** The kit defines current behavior; the markdown specs
-define the durable product contract. When the textual spec in `docs/features/ui/` and the kit disagree,
-reconcile the mismatch before implementation and update the stale source.
-
-**Visual drift rule:** any change to `colors_and_type.css`, `tokens.md`, `components/`, `preview/`,
-`ui_kits/`, or screenshot-affecting UI copy must regenerate committed PNGs with `make docs-screenshots`.
+The UI kits in this repo are built in React/JSX + plain HTML for portability as design artifacts. They
+are **cosmetic, high-fidelity recreations** of the intended product — translate the tokens and patterns
+into the Vue/shadcn stack when building for production. Generated shadcn-vue components live under
+`web/src/components/ui/`; product-specific components compose those primitives. The DriftLock semantic
+tokens in `colors_and_type.css` map to the CSS variables expected by shadcn-vue via
+`web/src/styles/tokens.css`. Use `lucide-vue-next` for icons and `vue-sonner` for toast notifications.
 
 ---
 
@@ -126,16 +115,21 @@ operational *meaning*.
   it, and it sets the calm, focused mood. A precise **light "paper" theme** is a first-class
   alternative for dense tabular reading. Both are defined as semantic tokens in `colors_and_type.css`;
   switch with `data-theme="light"` on the root.
-- Theme selector behavior and persistence: see [theming-and-i18n.md](../features/ui/theming-and-i18n.md).
 
 ### Color
 
 - **Neutrals** are a cool slate-ink ramp (a hint of blue, never warm gray). Elevation in dark mode is
   built from **surface lightness + a hairline border**, not heavy drop shadows.
-- **One brand accent:** a calm **cyan-teal** (`--primary`) for sync / lock / live / interactive.
-  Used for primary actions, focus rings, selected state, and live indicators. Never decoratively.
-- **Operational status palette** — each with a fg / soft-bg / border triad. Full table:
-  [`tokens.md`](tokens.md#status-tokens).
+- **One brand accent:** a calm **cyan-teal** (`--primary`) meaning *sync / lock / live / interactive*.
+  Used for primary actions, focus rings, selected state, and live indicators. It is never used
+  decoratively.
+- **Operational status palette**, each with a fg / soft-bg / border triad:
+    - `--ok` **green** — synced, healthy, running.
+    - `--warn` **amber** — drift detected, attention, degraded.
+    - `--danger` **red** — destructive actions, failed, unreachable.
+    - `--info` **blue** — neutral information, in-progress.
+    - `--release` **violet** — *new release available*; deliberately a distinct hue so "informational
+      awareness" never reads as a "warning you must act on".
 - Color is **low-chroma and meaningful**. Large fills are neutral; saturated color appears only in
   pills, indicators, thin accents, and small soft-tinted backgrounds.
 
@@ -336,16 +330,13 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | This file — index, content fundamentals, visual overview, provenance. |
+| `README.md` | This file — context, content + visual foundations, iconography, index. |
 | `SKILL.md` | Agent-Skills entry point for using this system to design DriftLock artifacts. |
-| `tokens.md` | **Canonical semantic token table** (surfaces, text, status, action, border, focus, operational, density, type, spacing, motion). |
-| `components/` | Visual contracts for badges, states, layout, and iconography. |
-| `colors_and_type.css` | Token foundation: color primitives + semantic tokens (dark + light), type scale, spacing, radii, motion. **Import this first.** |
+| `colors_and_type.css` | The token foundation: color primitives + semantic tokens (dark + light), type scale, spacing, radii, motion, and semantic type classes. **Import this first.** |
 | `assets/` | Brand assets: `logomark.svg`, `logomark-mono.svg`, `favicon.svg`. |
-| `preview/` | Small spec cards rendered in browser (colors, type, spacing, components — workload card, data table, status & update badges, agent status, drift badges, type & filter chips, loading skeleton, empty + error states). |
-| `ui_kits/console/` | **Primary UI kit — canonical UI source of truth.** High-fidelity recreation of the DriftLock console: app shell, workloads + detail (digest comparison, update/rollback forensics, event timeline), node detail with agent status + prune preview, task view, logs viewer, terminal/exec session, maintenance, audit log, confirmation flows, and loading / empty / connection-lost / action-failed / agent-offline states. |
+| `preview/` | Small spec cards rendered in the Design System tab (colors, type, spacing, components — incl. **the workload card, data table, status & update badges, agent status, runtime drift badges, type & filter chips, loading skeleton, empty + error states**). |
+| `ui_kits/console/` | **Primary UI kit** — high-fidelity recreation of the DriftLock console: app shell, services + service detail (digest comparison, **update/rollback forensics**, lane-tagged **event timeline**, drift badges), **node detail with agent status + prune preview**, **task view**, **logs viewer** (follow/tail/search + driver-unavailable), **resumable terminal/exec session**, maintenance, audit log, confirmation flows, and **loading / empty / connection-lost / action-failed / agent-offline** states. |
 | `ui_kits/web/` | Open-source project / landing site UI kit. |
-| `screenshots/` | Committed PNGs of each console screen and preview card. Regenerate with `make docs-screenshots` after token, component, preview, UI-kit, or screenshot-affecting copy changes. |
 
 **Start here:** read this README → open `preview/` cards in the Design System tab → open
 `ui_kits/console/index.html` for the product in motion.

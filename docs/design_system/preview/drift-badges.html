@@ -36,9 +36,9 @@
       .badge {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
           height: 21px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           border: 1px solid;
           font-family: var(--font-cond);
@@ -87,9 +87,9 @@
       .grid {
           display: grid;
           grid-template-columns:auto 1fr;
-          gap: 12px 16px;
+          gap: var(--space-3) var(--space-4);
           align-items: center;
-          margin-top: 4px;
+          margin-top: var(--space-1);
       }
 
       .key {
@@ -128,7 +128,7 @@
   <span class="badge agent"><i data-lucide="wifi-off"></i>Agent offline</span>
   <span class="desc"><span class="key">agent-offline</span> — node-local state may be stale; the agent is disconnected.</span>
 </div>
-<div class="desc" style="margin-top:18px;max-width:560px">
+<div class="desc" style="margin-top:var(--space-4-5);max-width:560px">
   A past operator action (restart / remove / refresh) is <b style="color:var(--fg)">not</b> a drift badge —
   it is an entry in the Activity log. The former <span class="key">manual-runtime-action</span> badge has been retired.
 </div>

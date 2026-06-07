@@ -207,15 +207,26 @@ function LogsView({ service, data }) {
   // Single "Live tail" control: streams new lines and sticks the view to the
   // bottom. Replaces the ambiguous Follow + Tail pair (review 4.3).
   const [live, setLive] = _useStateOv(true);
-  const [range, setRange] = _useStateOv("15m");   // time window retrieved
   const [limit, setLimit] = _useStateOv("1000");  // line cap retrieved
   const [showTs, setShowTs] = _useStateOv(true);  // display timestamps
   const [wrap, setWrap] = _useStateOv(false);     // wrap long lines
+  // Time window retrieved — driven by the composed <RangePicker> DS component.
+  // It owns its own draft/commit/validation; LogsView only stores the committed
+  // result + a label for the stream header. Default = Last 15 minutes.
+  const _shortDT = (d) => d ? new Date(d).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const [rangeLabel, setRangeLabel] = _useStateOv("Last 15 minutes");
+  const onRangeChange = (val, presetKey) => {
+    if (!val || !val.from || !val.to) {
+      setRangeLabel("All time");
+      return;
+    }
+    const presetLabels = { "15m": "Last 15 minutes", "1h": "Last 1 hour", "6h": "Last 6 hours", "24h": "Last 24 hours", "7d": "Last 7 days" };
+    setRangeLabel(presetKey && presetLabels[presetKey] ? presetLabels[presetKey] : `${_shortDT(val.from)} → ${_shortDT(val.to)}`);
+  };
   // Logs are task-scoped — the same instance list the Terminal tab exposes, so
   // an operator can read the stream from one specific replica (review note).
   const tasks = resolveTasks(service, data);
   const [task, setTask] = _useStateOv((tasks[0] && tasks[0].slot) || service.id + ".1");
-  const RANGE_LABEL = { "5m": "Last 5m", "15m": "Last 15m", "1h": "Last 1h", "24h": "Last 24h", custom: "Custom range" };
 
   if (service.logsAvailable === false) {
     return (
@@ -260,16 +271,13 @@ function LogsView({ service, data }) {
           <button className={"toggle" + (live ? " on" : "")} onClick={() => setLive((v) => !v)} title="Stream new lines and stick to the bottom">
             <span className="led" />Live tail
           </button>
-          <label className="logs-task" title="Time range">
-            <Icon name="clock" size={13} className="faint" />
-            <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Time range">
-              <option value="5m">Last 5m</option>
-              <option value="15m">Last 15m</option>
-              <option value="1h">Last 1h</option>
-              <option value="24h">Last 24h</option>
-              <option value="custom">Custom range…</option>
-            </select>
-          </label>
+          <div className="logs-range">
+            <RangePicker mode="datetime" align="end" defaultPreset="15m"
+                         presets={["15m", "1h", "6h", "24h", "7d"]}
+                         max={new Date()} minuteStep={1}
+                         triggerClassName="logs-rangepick"
+                         onChange={onRangeChange} />
+          </div>
           <label className="logs-task" title="Line limit — how many entries to retrieve">
             <Icon name="list" size={13} className="faint" />
             <select value={limit} onChange={(e) => setLimit(e.target.value)} aria-label="Line limit">
@@ -296,7 +304,7 @@ function LogsView({ service, data }) {
           ) : (
               <React.Fragment>
                 <div className="ln"><span
-                    className="mg subtle"># streaming {task} on {(tasks.find((t) => t.slot === task) || {}).node || service.nodes[0]} · {RANGE_LABEL[range]} · {limit === "all" ? "all lines" : limit + " line cap"}</span>
+                    className="mg subtle"># streaming {task} on {(tasks.find((t) => t.slot === task) || {}).node || service.nodes[0]} · {rangeLabel} · {limit === "all" ? "all lines" : limit + " line cap"}</span>
                 </div>
                 {lines.map((l, i) => (
                     <div className="ln" key={i}>
