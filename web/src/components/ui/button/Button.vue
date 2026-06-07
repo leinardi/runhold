@@ -26,3 +26,150 @@ const props = withDefaults(defineProps<Props>(), {
     <slot />
   </Primitive>
 </template>
+
+<style scoped>
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: calc(var(--space-8) + var(--space-0-5));
+  padding: 0 var(--space-3-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+  white-space: nowrap;
+}
+
+.dl-btn :deep(svg) {
+  width: var(--space-4);
+  height: var(--space-4);
+  flex: none;
+  pointer-events: none;
+  color: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.dl-btn-sm {
+  height: calc(var(--space-6) + var(--space-1));
+  padding: 0 var(--space-2-5);
+  font-size: var(--text-caption);
+}
+
+.dl-btn-icon {
+  width: calc(var(--space-8) + var(--space-0-5));
+  padding: 0;
+}
+
+.dl-btn-icon.dl-btn-sm {
+  width: calc(var(--space-6) + var(--space-1));
+}
+
+/* No DS counterpart — extends canonical contract for shadcn-vue compatibility. */
+.dl-btn-lg {
+  height: calc(var(--space-10) + var(--space-1));
+  padding: 0 var(--space-8);
+}
+
+.dl-btn-icon.dl-btn-lg {
+  width: calc(var(--space-10) + var(--space-1));
+}
+
+/* Card-action icon button: 36×36, subtle border, surface-1 background. Matches
+   workload-card.html .cardact spec. Shared across Workload / Container / Node cards. */
+.dl-btn-card-action {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--fg-subtle);
+  border-radius: var(--radius-md);
+}
+
+.dl-btn-card-action:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--fg);
+  border-color: var(--border-default);
+}
+
+.dl-btn-primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+.dl-btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.dl-btn-primary:active {
+  background: var(--primary-active);
+}
+
+.dl-btn-secondary {
+  border-color: var(--border-default);
+  background: var(--surface-3);
+}
+
+.dl-btn-secondary:hover {
+  background: var(--surface-4);
+}
+
+.dl-btn-ghost {
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.dl-btn-ghost:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.dl-btn-danger {
+  border-color: var(--danger-border);
+  background: transparent;
+  color: var(--danger-fg);
+}
+
+.dl-btn-danger:hover {
+  background: var(--danger-bg);
+}
+
+.dl-btn-danger-solid {
+  background: var(--danger-solid);
+  color: var(--fg-on-solid);
+}
+
+.dl-btn-danger-solid:hover {
+  background: var(--danger-solid-hover);
+}
+
+/* No DS counterpart — extends canonical contract for shadcn-vue compatibility. */
+.dl-btn-link {
+  height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--primary);
+}
+
+.dl-btn-link:hover {
+  text-decoration: underline;
+}
+
+.dl-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.dl-btn:focus-visible {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-0-5);
+}
+</style>

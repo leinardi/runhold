@@ -2,13 +2,16 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Check,
+  Clock,
   Copy,
   FileJson,
+  List,
   Loader2,
   Maximize2,
   Minimize2,
   ScrollText,
   SquareTerminal,
+  WrapText,
   X,
 } from '@lucide/vue'
 import {
@@ -20,6 +23,8 @@ import {
 } from 'reka-ui'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
+import RangePicker from '@/components/RangePicker.vue'
+import type { DateRangeValue } from '@/lib/pickers'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 type RuntimeTargetType = 'service' | 'container'
@@ -52,6 +57,11 @@ const inspectError = ref<string | null>(null)
 const inspectLoading = ref(false)
 const pretty = ref(true)
 const copied = ref(false)
+const logsLive = ref(true)
+const logsRangeLabel = ref('Last 15 minutes')
+const logsLineCap = ref('1000')
+const logsShowTimestamps = ref(true)
+const logsWrap = ref(false)
 
 let inspectRequest = 0
 let copyTimer: ReturnType<typeof setTimeout> | null = null
@@ -71,6 +81,33 @@ const inspectTokens = computed(() => tokenizeJson(inspectText.value))
 
 function targetLabel(type: RuntimeTargetType): string {
   return type === 'service' ? 'workload' : 'container'
+}
+
+// fallow-ignore-next-line complexity
+function updateLogsRange(value: DateRangeValue | null, presetKey: string | null) {
+  if (!value?.from || !value.to) {
+    logsRangeLabel.value = 'All time'
+    return
+  }
+  const presetLabels: Record<string, string> = {
+    '15m': 'Last 15 minutes',
+    '1h': 'Last 1 hour',
+    '6h': 'Last 6 hours',
+    '24h': 'Last 24 hours',
+    '7d': 'Last 7 days',
+  }
+  logsRangeLabel.value = presetKey && presetLabels[presetKey]
+    ? presetLabels[presetKey]
+    : `${shortDateTime(value.from)} -> ${shortDateTime(value.to)}`
+}
+
+function shortDateTime(value: Date): string {
+  return value.toLocaleString([], {
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    month: 'short',
+  })
 }
 
 // fallow-ignore-next-line complexity
@@ -266,20 +303,103 @@ onUnmounted(() => {
 
         <section
           v-if="activeTab === 'logs'"
-          class="runtime-placeholder"
+          class="runtime-logs"
           role="tabpanel"
           aria-label="Logs"
         >
-          <span class="runtime-placeholder__eyebrow">Roadmap v0.3</span>
-          <h2>Better Logs arrive in v0.3</h2>
-          <p>
-            This drawer tab is reserved for the upgraded logs workspace: source selection,
-            live tail, search, time range, line cap, timestamp display, wrapping, and download.
-          </p>
-          <p class="runtime-placeholder__note">
-            Basic log streaming APIs remain separate from this placeholder; the richer toolbar
-            behavior lands with the Terminal and Better Logs milestone.
-          </p>
+          <div class="runtime-toolbar logs-toolbar">
+            <button
+              class="logs-toggle"
+              :class="{ on: logsLive }"
+              type="button"
+              :aria-pressed="logsLive"
+              title="Stream new lines and stick to the bottom"
+              @click="logsLive = !logsLive"
+            >
+              <span
+                class="logs-led"
+                aria-hidden="true"
+              />
+              Live tail
+            </button>
+
+            <div class="logs-range">
+              <RangePicker
+                default-preset="15m"
+                trigger-class="logs-rangepick"
+                :presets="['15m', '1h', '6h', '24h', '7d']"
+                :max="new Date()"
+                :minute-step="1"
+                @change="updateLogsRange"
+              />
+            </div>
+
+            <label
+              class="logs-select"
+              title="Line limit — how many entries to retrieve"
+            >
+              <List
+                :size="13"
+                :stroke-width="1.75"
+                class="faint"
+                aria-hidden="true"
+              />
+              <select
+                v-model="logsLineCap"
+                aria-label="Line limit"
+              >
+                <option value="100">100 lines</option>
+                <option value="500">500 lines</option>
+                <option value="1000">1000 lines</option>
+                <option value="5000">5000 lines</option>
+                <option value="all">All available</option>
+              </select>
+            </label>
+
+            <button
+              class="logs-toggle"
+              :class="{ on: logsShowTimestamps }"
+              type="button"
+              :aria-pressed="logsShowTimestamps"
+              @click="logsShowTimestamps = !logsShowTimestamps"
+            >
+              <Clock
+                :size="13"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+              Timestamps
+            </button>
+
+            <button
+              class="logs-toggle"
+              :class="{ on: logsWrap }"
+              type="button"
+              :aria-pressed="logsWrap"
+              @click="logsWrap = !logsWrap"
+            >
+              <WrapText
+                :size="13"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+              Wrap
+            </button>
+          </div>
+
+          <div
+            class="logs-view"
+            :class="{ wrap: logsWrap }"
+          >
+            <div class="ln">
+              <span class="mg subtle">
+                # streaming {{ targetId }} · {{ logsRangeLabel }} · {{ logsLineCap === 'all' ? 'all lines' : `${logsLineCap} line cap` }}
+              </span>
+            </div>
+            <div class="runtime-state logs-empty">
+              Log streaming is waiting on the runtime API. The toolbar shell is active so range, cap, timestamp, and wrap behavior can be validated before backend streaming lands.
+            </div>
+          </div>
         </section>
 
         <section
@@ -562,6 +682,111 @@ onUnmounted(() => {
 
 .runtime-placeholder__note {
   color: var(--fg-faint) !important;
+}
+
+.runtime-logs {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}
+
+.logs-toolbar {
+  flex-wrap: wrap;
+}
+
+.logs-toggle,
+.logs-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: calc(var(--space-6) + var(--space-1));
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.logs-toggle:hover,
+.logs-select:hover {
+  border-color: var(--border-default);
+  color: var(--fg);
+}
+
+.logs-toggle.on {
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.logs-toggle:focus-visible,
+.logs-select:focus-within {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-0-5);
+}
+
+.logs-led {
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  box-shadow: 0 0 0 var(--space-1) color-mix(in oklch, currentColor 18%, transparent);
+}
+
+.logs-select select {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.logs-range {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.logs-view {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-3-5) var(--space-4);
+  color: var(--term-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--lh-relaxed);
+  white-space: pre;
+}
+
+.logs-view.wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ln {
+  min-height: var(--space-5);
+}
+
+.mg.subtle {
+  color: var(--fg-faint);
+}
+
+.logs-empty {
+  max-width: 70ch;
+  margin-top: var(--space-3);
+  white-space: normal;
 }
 
 .runtime-inspect {

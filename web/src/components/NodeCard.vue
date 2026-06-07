@@ -121,9 +121,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     >
       <!-- Inspect -->
       <Button
-        variant="ghost"
-        size="icon"
-        class="cardact"
+        variant="card-action"
         aria-label="Inspect"
         title="Inspect"
         @click="navigateToDetail"
@@ -137,9 +135,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
         title="Agent offline — prune disabled"
       >
         <Button
-          variant="ghost"
-          size="icon"
-          class="cardact"
+          variant="card-action"
           disabled
           aria-label="Prune"
         >
@@ -148,9 +144,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       </span>
       <Button
         v-else
-        variant="ghost"
-        size="icon"
-        class="cardact"
+        variant="card-action"
         aria-label="Prune"
         title="Prune"
         @click="navigateToDetail"
@@ -320,31 +314,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   border-top: 1px solid var(--border-subtle);
 }
 
-.cardact {
-  width: 36px !important;
-  height: 36px !important;
-  flex: none;
-  border-radius: var(--radius-md) !important;
-  border: 1px solid var(--border-subtle) !important;
-  background: transparent !important;
-  color: var(--fg-muted) !important;
-  padding: 0 !important;
-}
-
-.cardact:hover:not(:disabled) {
-  background: var(--surface-3) !important;
-  color: var(--fg) !important;
-  border-color: var(--border-default) !important;
-}
-
-.cardact:disabled {
-  opacity: 0.4;
-}
-
 .open-btn {
   margin-left: auto;
-  height: 28px !important;
-  font-size: var(--text-caption) !important;
-  color: var(--fg-muted) !important;
 }
 </style>

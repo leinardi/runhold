@@ -91,9 +91,9 @@ const config = computed(() => {
 .drift-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   height: 21px;
-  padding: 0 var(--space-2) 0 var(--space-1-5);
+  padding: 0 var(--space-2-5) 0 var(--space-2);
   border-radius: var(--radius-full);
   border: 1px solid;
   font-family: var(--font-cond);
