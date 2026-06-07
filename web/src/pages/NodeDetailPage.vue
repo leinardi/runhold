@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/api/errors'
@@ -27,6 +28,7 @@ import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const toast = useToast()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
@@ -95,7 +97,7 @@ async function handleInspect() {
     inspectData.value = await inspectNode(nodeId.value)
   } catch (err) {
     inspectData.value = null
-    toast.error(errorMessage(err, 'Failed to inspect node'))
+    toast.error(errorMessage(err, t('nodes.detail.action.inspect')))
   } finally {
     inspectLoading.value = false
   }
@@ -114,7 +116,7 @@ async function handleInspect() {
         :size="15"
         :stroke-width="1.75"
       />
-      Nodes
+      {{ t('nodes.detail.back') }}
     </button>
 
     <template v-if="isPending">
@@ -133,14 +135,15 @@ async function handleInspect() {
             <span
               v-if="isLeader"
               class="leadtag"
-            >leader</span>
+            >{{ t('nodes.detail.role.leader') }}</span>
           </h1>
           <div class="meta">
-            <span>{{ node.role === 'manager' ? 'Swarm manager' : 'Swarm worker' }}</span>
+            <span>{{ node.role === 'manager' ? t('nodes.detail.role.manager') : t('nodes.detail.role.worker') }}</span>
             <span class="faint">·</span>
+            <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
             <span>Docker <span class="mono">{{ node.engineVersion }}</span></span>
             <span class="faint">·</span>
-            <span>heartbeat <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span></span>
+            <span>{{ t('nodes.detail.heartbeat') }} <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span></span>
           </div>
         </div>
       </div>
@@ -157,9 +160,7 @@ async function handleInspect() {
           />
         </span>
         <div class="body">
-          This node's agent is unreachable. Last contact
-          <b>{{ formatRelative(node.lastSeenAt) }}</b>. Read-only inventory is shown below and may be stale —
-          logs, terminal, prune, restart, and remove are unavailable on this node.
+          {{ t('nodes.detail.offlineBanner', { relative: formatRelative(node.lastSeenAt) }) }}
         </div>
       </div>
 
@@ -170,17 +171,17 @@ async function handleInspect() {
           variant="secondary"
           size="sm"
           class="act-btn"
-          title="Inspect"
+          :title="t('nodes.detail.action.inspectTitle')"
           @click="handleInspect"
         >
           <FileJson :size="15" />
-          Inspect
+          {{ t('nodes.detail.action.inspect') }}
         </Button>
 
         <!-- Prune preview -->
         <span
           v-if="isOffline"
-          title="Agent offline — cannot reach the Docker engine"
+          :title="t('nodes.detail.action.inspectOfflineTitle')"
         >
           <Button
             variant="secondary"
@@ -189,7 +190,7 @@ async function handleInspect() {
             disabled
           >
             <Search :size="15" />
-            Prune preview
+            {{ t('nodes.detail.action.prunePreview') }}
           </Button>
         </span>
         <template v-else>
@@ -197,18 +198,18 @@ async function handleInspect() {
             variant="secondary"
             size="sm"
             class="act-btn"
-            title="Prune preview"
+            :title="t('nodes.detail.action.prunePreview')"
             @click="showPrune = !showPrune"
           >
             <Search :size="15" />
-            Prune preview
+            {{ t('nodes.detail.action.prunePreview') }}
           </Button>
         </template>
 
         <!-- Run prune -->
         <span
           v-if="isOffline"
-          title="Agent offline — actions are disabled on this node"
+          :title="t('nodes.detail.action.actionsOfflineTitle')"
         >
           <Button
             variant="secondary"
@@ -217,7 +218,7 @@ async function handleInspect() {
             disabled
           >
             <Trash2 :size="15" />
-            Run prune
+            {{ t('nodes.detail.action.runPrune') }}
           </Button>
         </span>
         <template v-else>
@@ -225,10 +226,10 @@ async function handleInspect() {
             variant="secondary"
             size="sm"
             class="act-btn"
-            title="Run prune"
+            :title="t('nodes.detail.action.runPrune')"
           >
             <Trash2 :size="15" />
-            Run prune
+            {{ t('nodes.detail.action.runPrune') }}
           </Button>
         </template>
 
@@ -237,17 +238,17 @@ async function handleInspect() {
           variant="secondary"
           size="sm"
           class="act-btn"
-          title="View containers"
+          :title="t('nodes.detail.action.viewContainers')"
           @click="router.push('/containers')"
         >
           <Box :size="15" />
-          View containers
+          {{ t('nodes.detail.action.viewContainers') }}
         </Button>
 
         <!-- View agent logs -->
         <span
           v-if="isOffline"
-          title="Agent offline — no live log stream"
+          :title="t('nodes.detail.action.agentLogsOffline')"
         >
           <Button
             variant="ghost"
@@ -256,7 +257,7 @@ async function handleInspect() {
             disabled
           >
             <ScrollText :size="15" />
-            View agent logs
+            {{ t('nodes.detail.action.viewAgentLogs') }}
           </Button>
         </span>
         <template v-else>
@@ -264,10 +265,10 @@ async function handleInspect() {
             variant="ghost"
             size="sm"
             class="act-btn"
-            title="View agent logs"
+            :title="t('nodes.detail.action.viewAgentLogs')"
           >
             <ScrollText :size="15" />
-            View agent logs
+            {{ t('nodes.detail.action.viewAgentLogs') }}
           </Button>
         </template>
       </div>
@@ -276,7 +277,7 @@ async function handleInspect() {
       <div class="nd-grid">
         <div class="sumcard">
           <div class="k">
-            Agent
+            {{ t('nodes.detail.sumcard.agent') }}
           </div>
           <div class="v">
             <AgentPill
@@ -285,12 +286,12 @@ async function handleInspect() {
             />
           </div>
           <div class="sub">
-            last seen {{ formatRelative(node.lastSeenAt) }}
+            {{ t('nodes.detail.sumcard.lastSeen', { relative: formatRelative(node.lastSeenAt) }) }}
           </div>
         </div>
         <div class="sumcard">
           <div class="k">
-            Docker engine
+            {{ t('nodes.detail.sumcard.dockerEngine') }}
           </div>
           <div
             class="v mono summary-small"
@@ -303,18 +304,19 @@ async function handleInspect() {
         </div>
         <div class="sumcard">
           <div class="k">
-            Swarm role
+            {{ t('nodes.detail.sumcard.swarmRole') }}
           </div>
           <div class="v">
-            {{ node.role === 'manager' ? 'Manager' : 'Worker' }}{{ isLeader ? ' · leader' : '' }}
+            <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+            {{ node.role === 'manager' ? t('nodes.detail.role.managerLabel') : t('nodes.detail.role.workerLabel') }}{{ isLeader ? ' · ' + t('nodes.detail.role.leader') : '' }}
           </div>
           <div class="sub">
-            availability {{ node.availability }}
+            {{ t('nodes.detail.sumcard.availability', { value: node.availability }) }}
           </div>
         </div>
         <div class="sumcard">
           <div class="k">
-            Disk reclaimable
+            {{ t('nodes.detail.sumcard.diskReclaimable') }}
           </div>
           <div
             class="v mono summary-small"
@@ -323,7 +325,7 @@ async function handleInspect() {
             —
           </div>
           <div class="sub">
-            {{ isOffline ? 'unknown · stale' : 'disk data pending v0.3' }}
+            {{ isOffline ? t('nodes.detail.sumcard.diskUnknown') : t('nodes.detail.sumcard.diskPending') }}
           </div>
         </div>
       </div>
@@ -340,20 +342,20 @@ async function handleInspect() {
                   :stroke-width="1.75"
                 />
               </span>
-              <span class="t">Workloads on this node</span>
+              <span class="t">{{ t('nodes.detail.card.workloadsOnNode') }}</span>
               <span
                 class="right subtle section-count"
-              >{{ nodeServices.length }} workloads</span>
+              >{{ t('nodes.detail.card.workloadCount', { n: nodeServices.length }) }}</span>
             </div>
             <div class="tbl-wrap">
               <table class="tbl flip">
                 <thead>
                   <tr>
-                    <th>Workload</th>
-                    <th>Image</th>
-                    <th>State</th>
+                    <th>{{ t('nodes.detail.tableHeaders.workload') }}</th>
+                    <th>{{ t('nodes.detail.tableHeaders.image') }}</th>
+                    <th>{{ t('nodes.detail.tableHeaders.state') }}</th>
                     <th class="num">
-                      Replicas
+                      {{ t('nodes.detail.tableHeaders.replicas') }}
                     </th>
                   </tr>
                 </thead>
@@ -391,7 +393,7 @@ async function handleInspect() {
                       colspan="4"
                       class="empty-cell"
                     >
-                      No workloads on this node.
+                      {{ t('nodes.detail.noWorkloads') }}
                     </td>
                   </tr>
                 </tbody>
@@ -408,7 +410,7 @@ async function handleInspect() {
                   :stroke-width="1.75"
                 />
               </span>
-              <span class="t">Prune preview</span>
+              <span class="t">{{ t('nodes.detail.card.prunePreview') }}</span>
               <span
                 v-if="!isOffline"
                 class="right"
@@ -419,7 +421,7 @@ async function handleInspect() {
                   class="toggle-btn"
                   @click="showPrune = !showPrune"
                 >
-                  {{ showPrune ? 'Hide' : 'Show' }}
+                  {{ showPrune ? t('nodes.detail.action.hidePrune') : t('nodes.detail.action.showPrune') }}
                 </Button>
               </span>
             </div>
@@ -435,19 +437,14 @@ async function handleInspect() {
                   :size="15"
                   :stroke-width="1.75"
                 />
-                Prune preview is unavailable while
-                <span class="mono">{{ node.hostname }}</span>'s agent is offline.
+                {{ t('nodes.detail.pruneOffline', { hostname: node.hostname }) }}
               </div>
               <template v-else>
-                <div
-                  class="subtle prune-note"
-                >
-                  Dry-run of <span class="mono">docker system prune</span> on
-                  <span class="mono">{{ node.hostname }}</span>.
-                  Running resources are never touched. Review before you run.
+                <div class="subtle prune-note">
+                  {{ t('nodes.detail.pruneDryRun', { hostname: node.hostname }) }}
                 </div>
                 <div class="prune-empty">
-                  Prune data requires agent v0.3+.
+                  {{ t('nodes.detail.pruneRequiresAgent') }}
                 </div>
               </template>
             </div>
@@ -463,7 +460,7 @@ async function handleInspect() {
                 :stroke-width="1.75"
               />
             </span>
-            <span class="t">Recent node events</span>
+            <span class="t">{{ t('nodes.detail.card.recentNodeEvents') }}</span>
           </div>
           <div
             class="card-b card-b--compact"
@@ -472,8 +469,7 @@ async function handleInspect() {
               v-if="isOffline"
               class="subtle card-note card-note--compact"
             >
-              No events since the agent went offline at
-              <span class="mono">{{ formatRelative(node.lastSeenAt) }}</span>.
+              {{ t('nodes.detail.noEventsOffline', { relative: formatRelative(node.lastSeenAt) }) }}
             </div>
             <div
               v-else-if="auditEvents.length"
@@ -494,7 +490,7 @@ async function handleInspect() {
               v-else
               class="subtle card-note"
             >
-              No events recorded for this node.
+              {{ t('nodes.detail.noEvents') }}
             </p>
           </div>
         </div>

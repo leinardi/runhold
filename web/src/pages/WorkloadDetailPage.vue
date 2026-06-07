@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronLeft,
@@ -37,6 +38,7 @@ import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSep
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
+const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -120,33 +122,35 @@ function fmtUptime(startedAt: string | null | undefined): string {
   return `${Math.floor(h / 24)}d`
 }
 
+// fallow-ignore-next-line complexity
 async function handleRestart() {
   actionPending.value = true
   try {
     await restartService(serviceId.value)
-    toast.success(`Restarting ${service.value?.name ?? serviceId.value}`, {
-      actionLabel: 'View in activity',
+    toast.success(t('toast.workload.restartStarted', { name: service.value?.name ?? serviceId.value }), {
+      actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, 'Failed to restart service'))
+    toast.error(errorMessage(err, t('toast.workload.restartError', { name: service.value?.name ?? serviceId.value })))
   } finally {
     actionPending.value = false
   }
 }
 
+// fallow-ignore-next-line complexity
 async function handleRemove() {
   showRemoveConfirm.value = false
   actionPending.value = true
   try {
     await deleteService(serviceId.value)
-    toast.success(`Removed ${service.value?.name ?? serviceId.value}`)
+    toast.success(t('toast.workload.removeSuccess', { name: service.value?.name ?? serviceId.value }))
     void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     await router.push('/workloads')
   } catch (err) {
-    toast.error(errorMessage(err, 'Failed to remove service'))
+    toast.error(errorMessage(err, t('toast.workload.removeError', { name: service.value?.name ?? serviceId.value })))
   } finally {
     actionPending.value = false
   }
@@ -159,10 +163,9 @@ function openRuntime(tab: RuntimeTab) {
 
 async function handleCopyId() {
   await navigator.clipboard.writeText(serviceId.value)
-  toast.success('Workload ID copied')
+  toast.success(t('toast.workload.idCopied'))
 }
 
-const terminalTooltip = 'Terminal arrives in v0.3'
 </script>
 
 <template>
@@ -178,7 +181,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
             :size="15"
             :stroke-width="1.75"
           />
-          Workloads
+          {{ t('workloads.detail.back') }}
         </button>
 
         <template v-if="servicePending">
@@ -209,19 +212,19 @@ const terminalTooltip = 'Terminal arrives in v0.3'
         v-if="service"
         class="actions"
         role="toolbar"
-        :aria-label="`Actions for ${service.name}`"
+        :aria-label="t('workloads.detail.actionsAriaLabel', { name: service.name })"
       >
         <!-- Logs -->
         <Button
           variant="secondary"
           size="sm"
           class="act-btn"
-          aria-label="Logs"
-          title="Logs"
+          :aria-label="t('workloads.detail.action.logs')"
+          :title="t('workloads.detail.action.logs')"
           @click="openRuntime('logs')"
         >
           <ScrollText :size="15" />
-          Logs
+          {{ t('workloads.detail.action.logs') }}
         </Button>
 
         <!-- Terminal -->
@@ -229,12 +232,12 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           variant="secondary"
           size="sm"
           class="act-btn"
-          aria-label="Terminal"
-          :title="terminalTooltip"
+          :aria-label="t('workloads.detail.action.terminal')"
+          :title="t('common.hint.terminalV03')"
           @click="openRuntime('terminal')"
         >
           <SquareTerminal :size="15" />
-          Terminal
+          {{ t('workloads.detail.action.terminal') }}
         </Button>
 
         <!-- Restart -->
@@ -243,25 +246,25 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           size="sm"
           class="act-btn"
           :disabled="actionPending"
-          aria-label="Restart"
-          title="Restart"
+          :aria-label="t('workloads.detail.action.restart')"
+          :title="t('workloads.detail.action.restart')"
           @click="handleRestart"
         >
           <RotateCcw :size="15" />
-          Restart
+          {{ t('workloads.detail.action.restart') }}
         </Button>
 
         <!-- Refresh digest (disabled — no update data yet) -->
-        <span title="Already current — running the declared digest.">
+        <span :title="t('workloads.detail.alreadyCurrent')">
           <Button
             variant="default"
             size="sm"
             class="act-btn"
             disabled
-            aria-label="Refresh digest"
+            :aria-label="t('workloads.detail.action.refreshDigest')"
           >
             <RefreshCw :size="15" />
-            Refresh digest
+            {{ t('workloads.detail.action.refreshDigest') }}
           </Button>
         </span>
 
@@ -270,12 +273,12 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           variant="secondary"
           size="sm"
           class="act-btn"
-          aria-label="Inspect"
-          title="Inspect"
+          :aria-label="t('workloads.detail.action.inspect')"
+          :title="t('workloads.detail.action.inspect')"
           @click="openRuntime('inspect')"
         >
           <FileJson :size="15" />
-          Inspect
+          {{ t('workloads.detail.action.inspect') }}
         </Button>
 
         <!-- Overflow -->
@@ -285,16 +288,17 @@ const terminalTooltip = 'Terminal arrives in v0.3'
               variant="secondary"
               size="sm"
               class="act-btn act-btn--icon"
-              aria-label="More actions"
-              title="More actions"
+              :aria-label="t('workloads.detail.action.moreActions')"
+              :title="t('workloads.detail.action.moreActions')"
             >
+              <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
               <span class="more-glyph">···</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem @click="handleCopyId">
               <Copy :size="15" />
-              Copy workload ID
+              {{ t('workloads.card.action.copyId') }}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -303,7 +307,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
               @click="showRemoveConfirm = true"
             >
               <Trash2 :size="15" />
-              Remove
+              {{ t('common.action.remove') }}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -327,7 +331,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
               :size="15"
               :stroke-width="1.75"
             />
-            Instances
+            {{ t('workloads.detail.tabs.instances') }}
             <span class="faint mono">{{ tasks.length }}</span>
           </button>
           <button
@@ -339,7 +343,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
               :size="15"
               :stroke-width="1.75"
             />
-            Timeline
+            {{ t('workloads.detail.tabs.timeline') }}
           </button>
         </div>
 
@@ -349,13 +353,13 @@ const terminalTooltip = 'Terminal arrives in v0.3'
             <table class="tbl flip">
               <thead>
                 <tr>
-                  <th>Instance</th>
-                  <th>Node</th>
-                  <th>State</th>
+                  <th>{{ t('workloads.detail.tableHeaders.instance') }}</th>
+                  <th>{{ t('workloads.detail.tableHeaders.node') }}</th>
+                  <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
                   <th class="num">
-                    Uptime
+                    {{ t('workloads.detail.tableHeaders.uptime') }}
                   </th>
-                  <th>Digest</th>
+                  <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -368,6 +372,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
                     data-label="Task"
                     class="rowhead mono"
                   >
+                    <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                     {{ service.serviceId.slice(0, 7) }}.{{ task.slot ?? '?' }}
                   </th>
                   <td data-label="Node">
@@ -405,7 +410,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
                     colspan="5"
                     class="empty-cell"
                   >
-                    No tasks found.
+                    {{ t('workloads.detail.noTasks') }}
                   </td>
                 </tr>
               </tbody>
@@ -441,7 +446,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
               v-else
               class="subtle card-note"
             >
-              No changes recorded in this window.
+              {{ t('workloads.detail.noChanges') }}
             </p>
           </div>
         </template>
@@ -458,7 +463,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
                 :stroke-width="1.75"
               />
             </span>
-            <span class="t">Image &amp; update</span>
+            <span class="t">{{ t('workloads.detail.card.imageUpdate') }}</span>
             <span class="right">
               <UpdateBadge :update-status="service.updateState ?? undefined" />
             </span>
@@ -466,21 +471,21 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           <div class="card-b">
             <div class="digest">
               <div class="digline">
-                <span class="tag">Declared ref</span>
+                <span class="tag">{{ t('workloads.detail.fields.declaredRef') }}</span>
                 <span class="hash declared mono">{{ service.imageRef }}</span>
               </div>
               <div class="digline">
-                <span class="tag">Running</span>
+                <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
                 <span class="hash same mono">{{ fmtDigest(service.imageDigest) }}</span>
               </div>
             </div>
 
             <div class="updnote">
               <div class="us">
-                Status: {{ service.updateState ?? '—' }}
+                {{ t('workloads.detail.fields.status', { status: service.updateState ?? '—' }) }}
               </div>
               <div class="um">
-                Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.
+                {{ t('workloads.detail.digestRefreshNote') }}
               </div>
             </div>
 
@@ -489,7 +494,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
                 :size="14"
                 style="color: var(--ok); flex: none; margin-top: 1px"
               />
-              Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.
+              {{ t('workloads.detail.iacNote') }}
             </div>
           </div>
         </div>
@@ -503,17 +508,17 @@ const terminalTooltip = 'Terminal arrives in v0.3'
                 :stroke-width="1.75"
               />
             </span>
-            <span class="t">Runtime &amp; placement</span>
+            <span class="t">{{ t('workloads.detail.card.runtimePlacement') }}</span>
           </div>
           <div class="card-b">
             <div class="kv">
-              <span class="k">Replicas</span>
+              <span class="k">{{ t('workloads.detail.fields.replicas') }}</span>
               <span class="v mono">{{ replicaText }}</span>
-              <span class="k">Mode</span>
+              <span class="k">{{ t('workloads.detail.fields.mode') }}</span>
               <span class="v">{{ service.mode ?? '—' }}</span>
-              <span class="k">Stack</span>
+              <span class="k">{{ t('workloads.detail.fields.stack') }}</span>
               <span class="v mono">{{ service.stackName ?? '—' }}</span>
-              <span class="k">Update state</span>
+              <span class="k">{{ t('workloads.detail.fields.updateState') }}</span>
               <span class="v">{{ service.updateState ?? 'idle' }}</span>
             </div>
           </div>
@@ -530,9 +535,9 @@ const terminalTooltip = 'Terminal arrives in v0.3'
 
   <ConfirmDangerDialog
     :open="showRemoveConfirm"
-    title="Remove service"
-    :description="`Remove ${service?.name} from the cluster? This stops all tasks and deletes the service.`"
-    confirm-label="Remove"
+    :title="t('workloads.dialog.removeTitle')"
+    :description="t('workloads.dialog.removeDescription', { name: service?.name ?? '' })"
+    :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"

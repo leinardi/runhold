@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ArrowRight, TriangleAlert } from '@lucide/vue'
 import Sidebar from './Sidebar.vue'
 import Topbar from './Topbar.vue'
@@ -14,6 +15,7 @@ import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 
+const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
@@ -28,7 +30,7 @@ const offlineAgentBanner = computed(() => {
       kind: 'single' as const,
       nodeId: first.nodeId ?? first.agentId,
       nodeName,
-      message: 'is offline. Some actions are unavailable.',
+      message: t('shell.banner.agentSingleOffline'),
       lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
     }
   }
@@ -36,7 +38,7 @@ const offlineAgentBanner = computed(() => {
     kind: 'multiple' as const,
     nodeId: first.nodeId ?? first.agentId,
     nodeName: `${offlineAgentCount.value} agents`,
-    message: 'are offline. Some actions are unavailable.',
+    message: t('shell.banner.agentMultiOffline'),
     lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
   }
 })
@@ -79,18 +81,18 @@ useEventStream()
           />
           <span class="agent-banner__message">
             <template v-if="offlineAgentBanner.kind === 'single'">
-              Agent on <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
+              {{ t('shell.banner.agentOnNode') }} <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
             </template>
             <template v-else>
               <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
             </template>
-            <span class="agent-banner__faint"> Last contact: {{ offlineAgentBanner.lastContact }}.</span>
+            <span class="agent-banner__faint"> {{ t('shell.banner.lastContact', { time: offlineAgentBanner.lastContact }) }}</span>
           </span>
           <RouterLink
             :to="`/nodes/${offlineAgentBanner.nodeId}`"
             class="agent-banner__link"
           >
-            View node
+            {{ t('shell.banner.viewNode') }}
             <ArrowRight
               :size="14"
               :stroke-width="1.75"
@@ -103,8 +105,8 @@ useEventStream()
       <Transition name="banner">
         <ErrorBanner
           v-if="!isConnected"
-          message="Lost connection to the controller. Reconnecting…"
-          detail="cached data shown · mutating actions disabled"
+          :message="t('shell.banner.connectionLost')"
+          :detail="t('shell.banner.connectionLostDetail')"
         />
       </Transition>
 

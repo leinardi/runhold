@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Sheet,
   SheetContent,
@@ -13,6 +14,8 @@ const props = defineProps<{
   data: Record<string, unknown> | null | undefined
   loading?: boolean
 }>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   close: []
@@ -44,7 +47,7 @@ function formatJson(obj: unknown): string {
     >
       <SheetHeader class="px-5 py-4 border-b border-[var(--border-subtle)]">
         <SheetTitle class="text-base font-semibold truncate">
-          Inspect: {{ title }}
+          {{ t('drawer.inspect.titlePrefix', { name: title }) }}
         </SheetTitle>
       </SheetHeader>
 
@@ -54,14 +57,14 @@ function formatJson(obj: unknown): string {
           :class="{ 'drawer-tab--active': activeTab === 'pretty' }"
           @click="activeTab = 'pretty'"
         >
-          Pretty
+          {{ t('drawer.inspect.pretty') }}
         </button>
         <button
           class="drawer-tab"
           :class="{ 'drawer-tab--active': activeTab === 'raw' }"
           @click="activeTab = 'raw'"
         >
-          Raw JSON
+          {{ t('drawer.inspect.rawJson') }}
         </button>
       </div>
 
@@ -70,7 +73,7 @@ function formatJson(obj: unknown): string {
           v-if="loading"
           class="drawer-msg"
         >
-          Loading…
+          {{ t('drawer.inspect.loadingShort') }}
         </div>
         <pre
           v-else-if="data"
@@ -80,7 +83,7 @@ function formatJson(obj: unknown): string {
           v-else
           class="drawer-msg"
         >
-          No data available.
+          {{ t('drawer.inspect.noDataShort') }}
         </p>
       </div>
     </SheetContent>

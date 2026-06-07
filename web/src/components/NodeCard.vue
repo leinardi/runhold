@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import AgentPill from './AgentPill.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   node: Node
@@ -39,7 +42,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     class="ncard"
     role="button"
     tabindex="0"
-    :aria-label="`Open node ${node.hostname}`"
+    :aria-label="t('nodes.card.openAriaLabel', { name: node.hostname })"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >
@@ -57,7 +60,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           <span
             v-if="isLeader"
             class="leadtag"
-          >leader</span>
+          >{{ t('nodes.card.leader') }}</span>
         </div>
         <div class="faint mono sub">
           {{ node.addr ?? node.nodeId.slice(0, 12) }} · {{ node.role }}
@@ -73,8 +76,8 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     <div class="ncard-disk">
       <div class="bar-row">
         <div class="lab">
-          <span>Disk</span>
-          <span class="mono">{{ isOffline ? 'unknown' : '—' }}</span>
+          <span>{{ t('nodes.card.disk') }}</span>
+          <span class="mono">{{ isOffline ? t('nodes.card.diskUnknown') : '—' }}</span>
         </div>
         <div
           class="gauge"
@@ -83,7 +86,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           <i />
         </div>
         <div class="lab">
-          <span class="faint">{{ isOffline ? 'agent offline · stale' : 'reclaimable' }}</span>
+          <span class="faint">{{ isOffline ? t('nodes.card.diskOfflineStale') : t('nodes.card.diskReclaimable') }}</span>
           <span
             class="mono"
             :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--fg)' }"
@@ -99,17 +102,17 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           :size="14"
           class="faint"
         />
-        <b class="mono">—</b> services
+        <b class="mono">—</b> {{ t('nodes.card.services') }}
       </span>
       <span class="nstat">
         <Box
           :size="14"
           class="faint"
         />
-        <b class="mono">—</b> containers
+        <b class="mono">—</b> {{ t('nodes.card.containers') }}
       </span>
       <span class="nstat">
-        <span class="faint">CPU</span>
+        <span class="faint">{{ t('nodes.card.cpu') }}</span>
         <b class="mono">{{ node.cpuCount ?? '—' }}</b>
       </span>
     </div>
@@ -122,13 +125,13 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       <div
         class="qa"
         role="toolbar"
-        :aria-label="`Actions for ${node.hostname}`"
+        :aria-label="t('nodes.card.actionsAriaLabel', { name: node.hostname })"
       >
         <!-- Inspect -->
         <Button
           variant="card-action"
-          aria-label="Inspect"
-          title="Inspect"
+          :aria-label="t('nodes.card.action.inspect')"
+          :title="t('nodes.card.action.inspectTitle')"
           @click.stop="navigateToDetail"
         >
           <FileJson :size="16" />
@@ -137,12 +140,12 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
         <!-- Prune -->
         <span
           v-if="isOffline"
-          title="Agent offline — prune disabled"
+          :title="t('nodes.card.action.pruneDisabledTitle')"
         >
           <Button
             variant="card-action"
             disabled
-            aria-label="Prune"
+            :aria-label="t('nodes.card.action.prune')"
           >
             <Trash2 :size="16" />
           </Button>
@@ -150,8 +153,8 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
         <Button
           v-else
           variant="card-action"
-          aria-label="Prune"
-          title="Prune"
+          :aria-label="t('nodes.card.action.prune')"
+          :title="t('nodes.card.action.pruneTitle')"
           @click.stop="navigateToDetail"
         >
           <Trash2 :size="16" />

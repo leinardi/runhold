@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Search } from '@lucide/vue'
 import { containerKeys, listContainers } from '@/api/containers'
@@ -9,6 +10,8 @@ import ContainerCard from '@/components/ContainerCard.vue'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+
+const { t } = useI18n()
 
 type Filter = 'all' | 'running' | 'not-running'
 
@@ -126,10 +129,10 @@ function clearFilters() {
     <header class="containers__header">
       <div>
         <h1 class="containers__title">
-          Containers
+          {{ t('containers.page.heading') }}
         </h1>
         <p class="containers__sub">
-          Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces
+          {{ t('containers.page.sub') }}
         </p>
       </div>
     </header>
@@ -137,7 +140,7 @@ function clearFilters() {
     <div
       class="filterbar"
       role="group"
-      aria-label="Filter containers"
+      :aria-label="t('containers.page.filterAriaLabel')"
     >
       <div class="search-wrap">
         <Search
@@ -149,8 +152,8 @@ function clearFilters() {
         <input
           v-model="searchQuery"
           class="search-wrap__input"
-          placeholder="Filter by container, workload, node, image…"
-          aria-label="Search containers"
+          :placeholder="t('containers.page.searchPlaceholder')"
+          :aria-label="t('containers.page.searchAriaLabel')"
           type="search"
         >
       </div>
@@ -162,7 +165,7 @@ function clearFilters() {
           :aria-pressed="activeFilter === 'all'"
           @click="activeFilter = 'all'"
         >
-          All <span class="chip__tally">{{ tallies.all }}</span>
+          {{ t('containers.page.filter.all') }} <span class="chip__tally">{{ tallies.all }}</span>
         </button>
         <button
           class="chip"
@@ -170,7 +173,7 @@ function clearFilters() {
           :aria-pressed="activeFilter === 'running'"
           @click="activeFilter = 'running'"
         >
-          Running <span class="chip__tally">{{ tallies.running }}</span>
+          {{ t('containers.page.filter.running') }} <span class="chip__tally">{{ tallies.running }}</span>
         </button>
         <button
           class="chip"
@@ -178,11 +181,11 @@ function clearFilters() {
           :aria-pressed="activeFilter === 'not-running'"
           @click="activeFilter = 'not-running'"
         >
-          Not running <span class="chip__tally">{{ tallies['not-running'] }}</span>
+          {{ t('containers.page.filter.notRunning') }} <span class="chip__tally">{{ tallies['not-running'] }}</span>
         </button>
       </div>
 
-      <span class="fb-count">{{ filtered.length }} of {{ containers.length }}</span>
+      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ containers.length }}</span>
     </div>
 
     <template v-if="isPending">
@@ -198,14 +201,14 @@ function clearFilters() {
       v-else-if="isError"
       class="containers__error"
     >
-      Failed to load containers.
+      {{ t('containers.page.error') }}
     </div>
 
     <template v-else-if="filtered.length">
       <div
         class="containers__grid"
         role="list"
-        aria-label="Containers"
+        :aria-label="t('containers.page.listAriaLabel')"
       >
         <ContainerCard
           v-for="container in filtered"
@@ -219,8 +222,8 @@ function clearFilters() {
 
     <EmptyState
       v-else
-      heading="No containers match this filter."
-      cta-label="Clear filters"
+      :heading="t('containers.page.empty.noMatch.heading')"
+      :cta-label="t('containers.page.empty.noMatch.cta')"
       @cta="clearFilters"
     >
       <template #icon>

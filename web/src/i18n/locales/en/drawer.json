@@ -1,0 +1,70 @@
+{
+  "drawer": {
+    "tabs": {
+      "logs": "Logs",
+      "terminal": "Terminal",
+      "inspect": "Inspect",
+      "ariaLabel": "Runtime panel tabs"
+    },
+    "header": {
+      "fullScreen": "Full screen",
+      "exitFullScreen": "Exit full screen",
+      "close": "Close"
+    },
+    "logs": {
+      "sectionAriaLabel": "Logs",
+      "liveTail": "Live tail",
+      "liveTailTitle": "Stream new lines and stick to the bottom",
+      "timestamps": "Timestamps",
+      "wrap": "Wrap",
+      "lineLimit": "Line limit — how many entries to retrieve",
+      "lineLimitAriaLabel": "Line limit",
+      "lines100": "100 lines",
+      "lines500": "500 lines",
+      "lines1000": "1000 lines",
+      "lines5000": "5000 lines",
+      "linesAll": "All available",
+      "streamHeader": "# streaming {targetId} · {range} · {cap}",
+      "capLines": "{count} line cap",
+      "capAll": "all lines",
+      "starting": "Starting log stream…",
+      "waiting": "Waiting for log lines…",
+      "ended": "# stream ended"
+    },
+    "terminal": {
+      "sectionAriaLabel": "Terminal",
+      "eyebrow": "Roadmap v0.3",
+      "heading": "Terminal arrives in v0.3",
+      "body": "Browser terminal sessions will add task/container selection, shell or command selection, resize, keepalive, clear no-shell errors, and terminal audit records.",
+      "note": "Terminal access is admin-gated and terminal contents must not be logged or stored."
+    },
+    "inspect": {
+      "sectionAriaLabel": "Inspect JSON",
+      "formatAriaLabel": "JSON format",
+      "pretty": "Pretty",
+      "raw": "Raw",
+      "rawJson": "Raw JSON",
+      "titlePrefix": "Inspect: {name}",
+      "loadingShort": "Loading…",
+      "noDataShort": "No data available.",
+      "copyJson": "Copy JSON",
+      "copied": "Copied",
+      "loading": "Loading inspect data…",
+      "noData": "No inspect data available.",
+      "copyError": "Failed to copy JSON",
+      "inspect": "inspect"
+    },
+    "targetLabel": {
+      "service": "workload",
+      "container": "container"
+    },
+    "range": {
+      "preset15m": "Last 15 minutes",
+      "preset1h": "Last 1 hour",
+      "preset6h": "Last 6 hours",
+      "preset24h": "Last 24 hours",
+      "preset7d": "Last 7 days",
+      "allTime": "All time"
+    }
+  }
+}

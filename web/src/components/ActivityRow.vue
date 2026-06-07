@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineComponent } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   ArrowUpRight,
   Dot,
@@ -12,6 +13,8 @@ import {
 } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
 import { formatDateTime } from '@/composables/useTimeFormat'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   event: AuditEvent
@@ -76,8 +79,8 @@ const detail = computed(() => {
       v-if="!compact"
       to="/activity"
       class="act-jump"
-      title="View in activity"
-      aria-label="View in activity"
+      :title="t('activity.list.viewInActivity')"
+      :aria-label="t('activity.list.viewInActivity')"
     >
       <ArrowUpRight
         :size="13"

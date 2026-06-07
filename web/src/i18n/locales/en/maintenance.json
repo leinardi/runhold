@@ -1,0 +1,57 @@
+{
+  "maintenance": {
+    "page": {
+      "heading": "Maintenance",
+      "sub": "Scheduled image digest refresh, image scans, and prune · safe, auditable jobs",
+      "pruneJobs": "Prune jobs",
+      "digestJobs": "Digest refresh jobs",
+      "scanJobs": "Scan jobs",
+      "recentRuns": "Recent runs",
+      "comingSoon": "Coming in v0.3",
+      "enabled": "Enabled",
+      "lastRunPending": "· last run pending ·",
+      "waitingForAgent": "waiting for agent",
+      "waitingForRegistry": "waiting for registry",
+      "tableHeaders": {
+        "when": "When",
+        "job": "Job",
+        "result": "Result",
+        "detail": "Detail",
+        "duration": "Duration"
+      },
+      "noRuns": "No maintenance runs yet."
+    },
+    "jobs": {
+      "nodePrune": {
+        "name": "Node prune",
+        "schedule": "Daily at 03:00 · all nodes",
+        "actionsAriaLabel": "Actions for Node prune"
+      },
+      "digestRefresh": {
+        "name": "Image digest refresh",
+        "schedule": "Every 6h · all services",
+        "actionsAriaLabel": "Actions for Image digest refresh"
+      },
+      "imageScan": {
+        "name": "Image security scan",
+        "schedule": "Weekly · all images",
+        "unavailable": "Image scanning is not yet available."
+      },
+      "run": {
+        "succeeded": "Succeeded",
+        "next": "Next:"
+      }
+    },
+    "action": {
+      "newJob": "New job",
+      "runNow": "Run now",
+      "dryRun": "Dry run",
+      "dryRunAriaLabel": "Dry run",
+      "viewHistory": "View history",
+      "viewHistoryAriaLabel": "View history",
+      "viewConfig": "View config",
+      "viewConfigAriaLabel": "View config",
+      "actionsAriaLabel": "Actions for {name}"
+    }
+  }
+}

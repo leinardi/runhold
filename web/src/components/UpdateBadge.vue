@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, Lock, Pin } from '@lucide/vue'
 
 type UpdateStatus =
@@ -17,23 +18,25 @@ const props = defineProps<{
   stale?: boolean
 }>()
 
+const { t } = useI18n()
+
 // fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.updateStatus as UpdateStatus | undefined) {
     case 'current':
-      return { icon: CheckCircle, cls: 'update--ok', label: 'Current', title: 'Running digest matches the declared reference.' }
+      return { icon: CheckCircle, cls: 'update--ok', label: t('badges.update.current.label'), title: t('badges.update.current.title') }
     case 'available':
     case 'update-available':
-      return { icon: ArrowDownCircle, cls: 'update--warn', label: 'Update available', title: 'Same reference, new digest. DriftLock can apply it.' }
+      return { icon: ArrowDownCircle, cls: 'update--warn', label: t('badges.update.available.label'), title: t('badges.update.available.title') }
     case 'major':
-      return { icon: ArrowUpCircle, cls: 'update--release', label: 'Major available', title: 'Newer major version exists. Informational only; adopt via IaC.' }
+      return { icon: ArrowUpCircle, cls: 'update--release', label: t('badges.update.major.label'), title: t('badges.update.major.title') }
     case 'pinned':
-      return { icon: Pin, cls: 'update--muted', label: 'Pinned', title: 'Semver-pinned tag; automatic refresh disabled by policy.' }
+      return { icon: Pin, cls: 'update--muted', label: t('badges.update.pinned.label'), title: t('badges.update.pinned.title') }
     case 'monitor':
-      return { icon: Eye, cls: 'update--muted', label: 'Monitor only', title: 'Policy: observe but never refresh.' }
+      return { icon: Eye, cls: 'update--muted', label: t('badges.update.monitor.label'), title: t('badges.update.monitor.title') }
     case 'auth-failed':
     case 'registry-auth':
-      return { icon: Lock, cls: 'update--danger', label: 'Registry auth failed', title: 'Cannot reach registry; digest check skipped.' }
+      return { icon: Lock, cls: 'update--danger', label: t('badges.update.authFailed.label'), title: t('badges.update.authFailed.title') }
     default:
       return null
   }
@@ -41,9 +44,7 @@ const config = computed(() => {
 
 const title = computed(() => {
   if (!config.value) return undefined
-  return props.stale
-    ? `${config.value.title} Agent offline — digest check may be stale.`
-    : config.value.title
+  return props.stale ? t('badges.update.staleTooltip', { base: config.value.title }) : config.value.title
 })
 </script>
 

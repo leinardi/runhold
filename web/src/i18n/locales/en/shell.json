@@ -1,0 +1,100 @@
+{
+  "shell": {
+    "topbar": {
+      "openNav": "Open navigation",
+      "searchOrCommand": "Search or run a command…",
+      "searchAriaLabel": "Search or run a command",
+      "connected": "Connected",
+      "controllerUnreachable": "Controller unreachable",
+      "refreshTitle": "Refresh backend data (updated {freshness})",
+      "refreshAriaLabel": "Refresh backend data, last updated {freshness}",
+      "refreshing": "Refreshing…",
+      "refreshingAriaLabel": "Refreshing data",
+      "controllerUnreachableTitle": "Controller unreachable — can't refresh",
+      "theme": {
+        "label": "Theme: {label} · click to switch",
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark"
+      }
+    },
+    "sidebar": {
+      "logoText": "DriftLock",
+      "mainNav": "Main navigation",
+      "mainLabel": "Main",
+      "attentionTitle": "{count} items need attention",
+      "demoMode": "DEMO MODE",
+      "shortcutsHint": "Press {key} for shortcuts · {nav} then a key to navigate",
+      "nav": {
+        "dashboard": "Dashboard",
+        "workloads": "Workloads",
+        "containers": "Containers",
+        "resources": "Resources",
+        "nodes": "Nodes",
+        "maintenance": "Maintenance",
+        "activity": "Activity",
+        "settings": "Settings"
+      }
+    },
+    "banner": {
+      "agentSingleOffline": "is offline. Some actions are unavailable.",
+      "agentMultiOffline": "are offline. Some actions are unavailable.",
+      "lastContact": "Last contact: {time}.",
+      "viewNode": "View node",
+      "connectionLost": "Lost connection to the controller. Reconnecting…",
+      "connectionLostDetail": "cached data shown · mutating actions disabled",
+      "agentOnNode": "Agent on"
+    },
+    "commandPalette": {
+      "ariaLabel": "Command palette",
+      "searchPlaceholder": "Search workloads, nodes, resources · or type a command…",
+      "searchAriaLabel": "Search commands",
+      "destructiveNote": "Destructive commands open a confirmation — they never run on Enter.",
+      "noMatches": "No matches for \"{query}\"",
+      "group": {
+        "goto": "Go to",
+        "actions": "Actions"
+      },
+      "goto": {
+        "dashboard": "Go to Dashboard",
+        "workloads": "Go to Workloads",
+        "containers": "Go to Containers",
+        "nodes": "Go to Nodes",
+        "resources": "Go to Resources",
+        "maintenance": "Go to Maintenance",
+        "activity": "Go to Activity",
+        "settings": "Go to Settings"
+      },
+      "action": {
+        "refreshDigests": "Refresh image digests (re-check all)"
+      },
+      "footer": {
+        "navigate": "navigate",
+        "select": "select"
+      }
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "ariaLabel": "Keyboard shortcuts",
+      "closeAriaLabel": "Close shortcuts overlay",
+      "description": {
+        "dashboard": "Go to Dashboard",
+        "workloads": "Go to Workloads",
+        "containers": "Go to Containers",
+        "nodes": "Go to Nodes",
+        "resources": "Go to Resources",
+        "maintenance": "Go to Maintenance",
+        "activity": "Go to Activity",
+        "settings": "Go to Settings",
+        "toggleSidebar": "Toggle sidebar",
+        "openCommandPalette": "Open command palette",
+        "showOverlay": "Show this overlay"
+      }
+    },
+    "notFound": {
+      "heading": "Page Not Found",
+      "body": "The page you are looking for does not exist or has been moved.",
+      "cta": "Return to Dashboard"
+    }
+  }
+}

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useIntervalFn, useEventListener } from '@vueuse/core'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
@@ -16,10 +17,12 @@ import { nodeKeys } from '@/api/nodes'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 
-const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
-  system: { icon: Monitor, label: 'System' },
-  light: { icon: Sun, label: 'Light' },
-  dark: { icon: Moon, label: 'Dark' },
+const { t } = useI18n()
+
+const THEME_META: Record<Theme, { icon: typeof Monitor }> = {
+  system: { icon: Monitor },
+  light: { icon: Sun },
+  dark: { icon: Moon },
 }
 
 const route = useRoute()
@@ -58,14 +61,14 @@ const freshness = computed(() => {
 const showRefresh = computed(() => !route.path.startsWith('/settings'))
 
 const refreshTitle = computed(() => {
-  if (!isConnected.value) return "Controller unreachable — can't refresh"
-  if (refreshing.value) return 'Refreshing…'
-  return `Refresh backend data (updated ${freshness.value})`
+  if (!isConnected.value) return t('shell.topbar.controllerUnreachableTitle')
+  if (refreshing.value) return t('shell.topbar.refreshing')
+  return t('shell.topbar.refreshTitle', { freshness: freshness.value })
 })
 
 const refreshAriaLabel = computed(() => {
-  if (refreshing.value) return 'Refreshing data'
-  return `Refresh backend data, last updated ${freshness.value}`
+  if (refreshing.value) return t('shell.topbar.refreshingAriaLabel')
+  return t('shell.topbar.refreshAriaLabel', { freshness: freshness.value })
 })
 
 async function refreshData() {
@@ -81,22 +84,29 @@ async function refreshData() {
     ])
     lastRefresh.value = Date.now()
     clock.value = lastRefresh.value
-    toast.success('Data refreshed')
+    toast.success(t('toast.data.refreshed'))
   } finally {
     refreshing.value = false
   }
 }
 
 const healthLabel = computed(() =>
-  isConnected.value ? 'Connected' : 'Controller unreachable',
+  isConnected.value ? t('shell.topbar.connected') : t('shell.topbar.controllerUnreachable'),
 )
 const themeMeta = computed(() => THEME_META[theme.value])
-const themeButtonLabel = computed(() => `Theme: ${themeMeta.value.label} · click to switch`)
+const themeButtonLabel = computed(() => {
+  const label = theme.value === 'light' ? t('shell.topbar.theme.light')
+    : theme.value === 'dark' ? t('shell.topbar.theme.dark')
+    : t('shell.topbar.theme.system')
+  return t('shell.topbar.theme.label', { label })
+})
 
 function cycleTheme() {
   const nextTheme: Theme = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system'
   setTheme(nextTheme)
 }
+
+const stubUser = { initials: 'ro', name: 'roberto', role: 'Operator' }
 </script>
 
 <template>
@@ -106,7 +116,7 @@ function cycleTheme() {
   >
     <button
       class="topbar__hamburger"
-      aria-label="Open navigation"
+      :aria-label="t('shell.topbar.openNav')"
       @click="toggleMobile"
     >
       <Menu
@@ -132,7 +142,7 @@ function cycleTheme() {
 
     <button
       class="topbar__search"
-      aria-label="Search or run a command"
+      :aria-label="t('shell.topbar.searchAriaLabel')"
       @click="openPalette"
     >
       <Search
@@ -140,7 +150,7 @@ function cycleTheme() {
         :stroke-width="1.75"
         class="topbar__search-icon"
       />
-      <span class="topbar__search-text">Search or run a command…</span>
+      <span class="topbar__search-text">{{ t('shell.topbar.searchOrCommand') }}</span>
       <span class="topbar__kbd-group">
         <span class="topbar__kbd">/</span>
         <span class="topbar__kbd">{{ commandPaletteShortcutLabel }}</span>
@@ -181,16 +191,16 @@ function cycleTheme() {
       </button>
       <button
         class="topbar__user-chip"
-        aria-label="Account: roberto, Operator"
-        title="roberto · Operator"
+        :aria-label="`Account: ${stubUser.name}, ${stubUser.role}`"
+        :title="`${stubUser.name} · ${stubUser.role}`"
       >
         <span
           class="topbar__avatar"
           aria-hidden="true"
-        >ro</span>
+        >{{ stubUser.initials }}</span>
         <span class="topbar__who">
-          <span class="topbar__name">roberto</span>
-          <span class="topbar__role">Operator</span>
+          <span class="topbar__name">{{ stubUser.name }}</span>
+          <span class="topbar__role">{{ stubUser.role }}</span>
         </span>
         <ChevronDown
           :size="14"

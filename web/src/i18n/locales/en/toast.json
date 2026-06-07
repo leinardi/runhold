@@ -1,0 +1,24 @@
+{
+  "toast": {
+    "workload": {
+      "restartStarted": "Restarting {name}",
+      "restartError": "Failed to restart {name}",
+      "removeSuccess": "Removed {name}",
+      "removeError": "Failed to remove {name}",
+      "idCopied": "Workload ID copied",
+      "idCopyError": "Failed to copy workload ID",
+      "digestRefreshV02": "Digest refresh available in v0.2"
+    },
+    "container": {
+      "restartStarted": "Restarting {name}",
+      "restartError": "Failed to restart {name}",
+      "stopSuccess": "Stopped {name}",
+      "stopError": "Failed to stop {name}",
+      "removeSuccess": "Removed {name}",
+      "removeError": "Failed to remove {name}"
+    },
+    "data": {
+      "refreshed": "Data refreshed"
+    }
+  }
+}

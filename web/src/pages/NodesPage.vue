@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
@@ -8,6 +9,8 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+
+const { t } = useI18n()
 
 type AgentFilter = 'all' | 'online' | 'offline'
 
@@ -59,9 +62,9 @@ function clearFilters() {
   <div class="nodes">
     <div class="page-head">
       <div>
-        <h1>Nodes</h1>
+        <h1>{{ t('nodes.page.heading') }}</h1>
         <p class="sub">
-          Swarm node health &amp; agent connectivity · multi-node is first-class
+          {{ t('nodes.page.sub') }}
         </p>
       </div>
     </div>
@@ -69,11 +72,11 @@ function clearFilters() {
     <div
       class="filterbar"
       role="group"
-      aria-label="Filter nodes"
+      :aria-label="t('nodes.page.filterAriaLabel')"
     >
       <SearchInput
         v-model="searchQuery"
-        placeholder="Filter by node, address, role…"
+        :placeholder="t('nodes.page.searchPlaceholder')"
         variant="filter"
         :max-width="240"
       />
@@ -84,25 +87,25 @@ function clearFilters() {
           :count="tallies.all"
           @click="agentFilter = 'all'"
         >
-          All
+          {{ t('nodes.page.filter.all') }}
         </FilterChip>
         <FilterChip
           :active="agentFilter === 'online'"
           :count="tallies.online"
           @click="agentFilter = 'online'"
         >
-          Online
+          {{ t('nodes.page.filter.online') }}
         </FilterChip>
         <FilterChip
           :active="agentFilter === 'offline'"
           :count="tallies.offline"
           @click="agentFilter = 'offline'"
         >
-          Offline / degraded
+          {{ t('nodes.page.filter.offline') }}
         </FilterChip>
       </div>
 
-      <span class="fb-count">{{ filtered.length }} of {{ nodes.length }}</span>
+      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ nodes.length }}</span>
     </div>
 
     <template v-if="isPending">
@@ -118,14 +121,14 @@ function clearFilters() {
       v-else-if="isError"
       class="nodes__error"
     >
-      Failed to load nodes.
+      {{ t('nodes.page.error') }}
     </div>
 
     <template v-else-if="filtered.length">
       <div
         class="cardgrid"
         role="list"
-        aria-label="Nodes"
+        :aria-label="t('nodes.page.listAriaLabel')"
       >
         <NodeCard
           v-for="node in filtered"
@@ -137,8 +140,8 @@ function clearFilters() {
 
     <EmptyState
       v-else
-      heading="No nodes match this filter."
-      cta-label="Clear filters"
+      :heading="t('nodes.page.empty.noMatch.heading')"
+      :cta-label="t('nodes.page.empty.noMatch.cta')"
       @cta="clearFilters"
     >
       <template #icon>

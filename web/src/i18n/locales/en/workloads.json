@@ -1,0 +1,92 @@
+{
+  "workloads": {
+    "page": {
+      "heading": "Workloads",
+      "sub": "Applications running across the cluster · Swarm services, Compose services, and standalone containers",
+      "filterAriaLabel": "Filter workloads",
+      "searchPlaceholder": "Filter by name, image, node…",
+      "listAriaLabel": "Workloads",
+      "filter": {
+        "all": "All",
+        "attention": "Needs attention",
+        "updates": "Updates available"
+      },
+      "error": "Failed to load workloads.",
+      "empty": {
+        "noMatch": {
+          "heading": "No workloads match this filter.",
+          "cta": "Clear filters"
+        },
+        "none": {
+          "heading": "No workloads yet.",
+          "body": "Services and standalone containers will appear here once they are running."
+        }
+      }
+    },
+    "card": {
+      "openAriaLabel": "Open {name}",
+      "actionsAriaLabel": "Actions for {name}",
+      "action": {
+        "logs": "Logs",
+        "restart": "Restart",
+        "terminal": "Terminal",
+        "inspect": "Inspect",
+        "copyId": "Copy workload ID",
+        "forceRefresh": "Force refresh against policy",
+        "stop": "Stop",
+        "remove": "Remove",
+        "refreshDigest": "Refresh digest",
+        "moreActions": "More actions"
+      },
+      "hint": {
+        "agentOffline": "Agent offline"
+      }
+    },
+    "detail": {
+      "back": "Workloads",
+      "actionsAriaLabel": "Actions for {name}",
+      "tabs": {
+        "instances": "Instances",
+        "timeline": "Timeline"
+      },
+      "tableHeaders": {
+        "instance": "Instance",
+        "node": "Node",
+        "state": "State",
+        "uptime": "Uptime",
+        "digest": "Digest"
+      },
+      "noTasks": "No tasks found.",
+      "noChanges": "No changes recorded in this window.",
+      "card": {
+        "imageUpdate": "Image & update",
+        "runtimePlacement": "Runtime & placement"
+      },
+      "fields": {
+        "declaredRef": "Declared ref",
+        "running": "Running",
+        "status": "Status: {status}",
+        "replicas": "Replicas",
+        "mode": "Mode",
+        "stack": "Stack",
+        "updateState": "Update state"
+      },
+      "digestRefreshNote": "Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.",
+      "iacNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.",
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Restart",
+        "refreshDigest": "Refresh digest",
+        "inspect": "Inspect",
+        "moreActions": "More actions"
+      },
+      "alreadyCurrent": "Already current — running the declared digest."
+    },
+    "dialog": {
+      "removeTitle": "Remove service",
+      "removeDescription": "Remove {name} from the cluster? This stops all tasks and deletes the service.",
+      "removeConfirm": "Remove"
+    }
+  }
+}

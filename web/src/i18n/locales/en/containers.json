@@ -1,0 +1,73 @@
+{
+  "containers": {
+    "page": {
+      "heading": "Containers",
+      "sub": "Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces",
+      "filterAriaLabel": "Filter containers",
+      "searchPlaceholder": "Filter by container, workload, node, image…",
+      "searchAriaLabel": "Search containers",
+      "listAriaLabel": "Containers",
+      "filter": {
+        "all": "All",
+        "running": "Running",
+        "notRunning": "Not running"
+      },
+      "error": "Failed to load containers.",
+      "empty": {
+        "noMatch": {
+          "heading": "No containers match this filter.",
+          "cta": "Clear filters"
+        }
+      }
+    },
+    "card": {
+      "openAriaLabel": "Open {name}",
+      "actionsAriaLabel": "Actions for {name}",
+      "action": {
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "restart": "Restart",
+        "inspect": "Inspect"
+      }
+    },
+    "detail": {
+      "back": "Containers",
+      "actionsAriaLabel": "Actions for {name}",
+      "heading": "Container details",
+      "recentActivity": "Recent activity",
+      "noActivity": "No activity recorded for this container.",
+      "fields": {
+        "status": "Status",
+        "image": "Image",
+        "node": "Node",
+        "restarts": "Restarts",
+        "health": "Health",
+        "service": "Service",
+        "stack": "Stack",
+        "created": "Created",
+        "started": "Started"
+      },
+      "action": {
+        "logs": "Logs",
+        "logsTitle": "Better Logs arrive in v0.3",
+        "terminal": "Terminal",
+        "terminalTitle": "Terminal arrives in v0.3",
+        "restart": "Restart",
+        "stop": "Stop",
+        "inspect": "Inspect",
+        "remove": "Remove"
+      }
+    },
+    "dialog": {
+      "restartTitle": "Restart container",
+      "restartDescription": "Restart '{name}'?",
+      "restartConfirm": "Restart",
+      "stopTitle": "Stop container",
+      "stopDescription": "Stop container {name}? The container will be stopped but not removed.",
+      "stopConfirm": "Stop",
+      "removeTitle": "Remove container",
+      "removeDescription": "Remove container {name}? This cannot be undone.",
+      "removeConfirm": "Remove"
+    }
+  }
+}

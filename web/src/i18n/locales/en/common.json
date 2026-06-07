@@ -1,0 +1,37 @@
+{
+  "common": {
+    "of": "of",
+    "yes": "Yes",
+    "no": "No",
+    "action": {
+      "inspect": "Inspect",
+      "restart": "Restart",
+      "logs": "Logs",
+      "terminal": "Terminal",
+      "remove": "Remove",
+      "stop": "Stop",
+      "copyId": "Copy workload ID",
+      "refreshDigest": "Refresh digest",
+      "forceRefresh": "Force refresh against policy",
+      "clearFilters": "Clear filters",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "moreActions": "More actions",
+      "viewInActivity": "View in activity",
+      "returnToDashboard": "Return to Dashboard"
+    },
+    "hint": {
+      "agentOffline": "Agent offline — action unavailable",
+      "actionPending": "Action pending",
+      "terminalV03": "Terminal arrives in v0.3"
+    },
+    "field": {
+      "image": "Image",
+      "update": "Update",
+      "node": "Node",
+      "nodes": "Node(s)",
+      "uptime": "Uptime",
+      "agents": "Agents"
+    }
+  }
+}

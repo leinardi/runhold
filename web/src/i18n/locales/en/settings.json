@@ -1,0 +1,40 @@
+{
+  "settings": {
+    "page": {
+      "heading": "Settings",
+      "sub": "Cluster-wide configuration · most operators rarely need to be here",
+      "navAriaLabel": "Settings sections",
+      "sections": {
+        "authentication": "Authentication",
+        "rbac": "RBAC",
+        "agents": "Agents",
+        "registries": "Registries",
+        "notifications": "Notifications",
+        "maintenance": "Maintenance config source",
+        "terminal": "Terminal policy",
+        "audit": "Audit sinks",
+        "appearance": "Appearance"
+      },
+      "placeholderBody": "This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces."
+    },
+    "appearance": {
+      "theme": {
+        "label": "Theme",
+        "help": "System follows your device appearance; Light and Dark override it.",
+        "system": "System",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "density": {
+        "label": "Density",
+        "help": "Comfortable spacing suits most operators; compact fits more rows on screen.",
+        "comfortable": "Comfortable",
+        "compact": "Compact"
+      },
+      "reduceMotion": {
+        "label": "Reduce motion",
+        "help": "Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference."
+      }
+    }
+  }
+}

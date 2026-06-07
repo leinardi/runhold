@@ -1,0 +1,30 @@
+{
+  "dashboard": {
+    "page": {
+      "heading": "Dashboard",
+      "sub": "What needs your attention",
+      "lastChecked": "· last checked {relative}",
+      "problems": "Problems",
+      "availableMaintenance": "Available maintenance",
+      "recentActivity": "Recent activity",
+      "viewAll": "View all",
+      "maintenance": {
+        "prune": {
+          "name": "Prune reclaimable space",
+          "description": "Stopped containers, dangling images, and build cache. Running resources are never touched.",
+          "action": "Preview & run prune"
+        }
+      },
+      "empty": {
+        "noProblems": {
+          "heading": "Nothing needs your attention.",
+          "body": "No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
+        },
+        "noActivity": {
+          "heading": "No recent activity.",
+          "body": "Audit events will appear here as actions are performed."
+        }
+      }
+    }
+  }
+}

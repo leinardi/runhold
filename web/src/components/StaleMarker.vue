@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Clock } from '@lucide/vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 
@@ -8,6 +9,8 @@ const props = defineProps<{
   stale?: boolean
 }>()
 
+const { t } = useI18n()
+
 const isStale = computed(() => {
   if (props.stale) return true
   if (!props.lastSeenAt) return false
@@ -15,8 +18,8 @@ const isStale = computed(() => {
 })
 
 const title = computed(() => {
-  if (!props.lastSeenAt) return 'Data may be stale.'
-  return `Last seen ${formatRelative(props.lastSeenAt)}`
+  if (!props.lastSeenAt) return t('badges.stale.noLastSeen')
+  return t('badges.stale.lastSeen', { relative: formatRelative(props.lastSeenAt) })
 })
 </script>
 
@@ -32,7 +35,7 @@ const title = computed(() => {
       :stroke-width="2"
       aria-hidden="true"
     />
-    stale
+    {{ t('badges.stale.label') }}
   </span>
 </template>
 

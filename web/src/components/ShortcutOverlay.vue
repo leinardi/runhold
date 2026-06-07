@@ -1,23 +1,25 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
+const { t } = useI18n()
 const isOpen = ref(false)
 
-const SHORTCUTS = [
-  { keys: 'g d', description: 'Go to Dashboard' },
-  { keys: 'g w', description: 'Go to Workloads' },
-  { keys: 'g c', description: 'Go to Containers' },
-  { keys: 'g n', description: 'Go to Nodes' },
-  { keys: 'g r', description: 'Go to Resources' },
-  { keys: 'g m', description: 'Go to Maintenance' },
-  { keys: 'g a', description: 'Go to Activity' },
-  { keys: 'g s', description: 'Go to Settings' },
-  { keys: '\\', description: 'Toggle sidebar' },
-  { keys: commandPaletteShortcutLabel, description: 'Open command palette' },
-  { keys: '?', description: 'Show this overlay' },
-]
+const SHORTCUTS = computed(() => [
+  { keys: 'g d', description: t('shell.shortcuts.description.dashboard') },
+  { keys: 'g w', description: t('shell.shortcuts.description.workloads') },
+  { keys: 'g c', description: t('shell.shortcuts.description.containers') },
+  { keys: 'g n', description: t('shell.shortcuts.description.nodes') },
+  { keys: 'g r', description: t('shell.shortcuts.description.resources') },
+  { keys: 'g m', description: t('shell.shortcuts.description.maintenance') },
+  { keys: 'g a', description: t('shell.shortcuts.description.activity') },
+  { keys: 'g s', description: t('shell.shortcuts.description.settings') },
+  { keys: '\\', description: t('shell.shortcuts.description.toggleSidebar') },
+  { keys: commandPaletteShortcutLabel, description: t('shell.shortcuts.description.openCommandPalette') },
+  { keys: '?', description: t('shell.shortcuts.description.showOverlay') },
+])
 
 function open() { isOpen.value = true }
 function close() { isOpen.value = false }
@@ -46,17 +48,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         class="overlay-backdrop"
         role="dialog"
         aria-modal="true"
-        aria-label="Keyboard shortcuts"
+        :aria-label="t('shell.shortcuts.ariaLabel')"
         @click.self="close"
       >
         <div class="overlay">
           <div class="overlay__header">
             <h2 class="overlay__title">
-              Keyboard shortcuts
+              {{ t('shell.shortcuts.title') }}
             </h2>
             <button
               class="overlay__close"
-              aria-label="Close shortcuts overlay"
+              :aria-label="t('shell.shortcuts.closeAriaLabel')"
               @click="close"
             >
               <X

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AlertCircle, CalendarRange, Check, ChevronDown } from '@lucide/vue'
 import DatePicker from '@/components/DatePicker.vue'
 import TimePicker from '@/components/TimePicker.vue'
@@ -45,7 +46,7 @@ const props = withDefaults(defineProps<{
   minDurationMs: undefined,
   mode: 'datetime',
   modelValue: null,
-  placeholder: 'Select range...',
+  placeholder: undefined,
   presets: () => ['15m', '1h', '6h', '24h', '7d'],
   triggerClass: undefined,
 })
@@ -54,6 +55,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: DateRangeValue | null]
   change: [value: DateRangeValue | null, presetKey: string | null]
 }>()
+
+const { t } = useI18n()
 
 const resolvedPresets = computed(() => props.presets.map(resolvePreset))
 const seedPreset = computed(() => props.defaultPreset ? resolvedPresets.value.find((preset) => preset.key === props.defaultPreset) : undefined)
@@ -80,6 +83,7 @@ const triggerLabel = computed(() => {
   const format = props.mode === 'date' ? 'MMM D, YYYY' : 'MMM D, HH:mm'
   return `${formatDate(committed.value.from, format)} -> ${formatDate(committed.value.to, format)}`
 })
+const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.range.placeholder'))
 const durationLabel = computed(() => {
   if (!validation.value.ok || !draft.value.from || !draft.value.to) return ''
   return humanDuration(draft.value.to.getTime() - draft.value.from.getTime())
@@ -92,13 +96,13 @@ function normalizeRange(value: DateRangeValue | null | undefined): DateRangeValu
 
 // fallow-ignore-next-line complexity
 function validateRange(value: DateRangeValue): { ok: boolean; message: string | null } {
-  if (!value.from || !value.to) return { ok: false, message: value.from || value.to ? 'Select both a start and an end.' : null }
-  if (value.from > value.to) return { ok: false, message: 'Start must be on or before end.' }
-  if (minDate.value && value.from < minDate.value) return { ok: false, message: 'Start is before the earliest allowed date.' }
-  if (maxDate.value && value.to > maxDate.value) return { ok: false, message: 'End is after the latest allowed date.' }
+  if (!value.from || !value.to) return { ok: false, message: value.from || value.to ? t('pickers.range.validation.bothRequired') : null }
+  if (value.from > value.to) return { ok: false, message: t('pickers.range.validation.startBeforeEnd') }
+  if (minDate.value && value.from < minDate.value) return { ok: false, message: t('pickers.range.validation.startTooEarly') }
+  if (maxDate.value && value.to > maxDate.value) return { ok: false, message: t('pickers.range.validation.endTooLate') }
   const duration = value.to.getTime() - value.from.getTime()
-  if (props.minDurationMs && duration < props.minDurationMs) return { ok: false, message: 'Range is shorter than the minimum duration.' }
-  if (props.maxDurationMs && duration > props.maxDurationMs) return { ok: false, message: 'Range exceeds the maximum duration.' }
+  if (props.minDurationMs && duration < props.minDurationMs) return { ok: false, message: t('pickers.range.validation.tooShort') }
+  if (props.maxDurationMs && duration > props.maxDurationMs) return { ok: false, message: t('pickers.range.validation.tooLong') }
   return { ok: true, message: null }
 }
 
@@ -247,7 +251,7 @@ onUnmounted(removeWindowListeners)
         <span
           class="dl-range-label"
           :class="{ ph: !triggerLabel }"
-        >{{ triggerLabel || placeholder }}</span>
+        >{{ triggerLabel || effectivePlaceholder }}</span>
         <ChevronDown
           :size="14"
           class="dl-range-caret"
@@ -262,13 +266,13 @@ onUnmounted(removeWindowListeners)
           class="dl-pop dl-range-pop"
           :style="popoverStyle"
           role="dialog"
-          aria-label="Custom range"
+          :aria-label="t('pickers.range.popoverAriaLabel')"
         >
           <div
             v-if="resolvedPresets.length"
             class="dl-range-rail"
             role="group"
-            aria-label="Presets"
+            :aria-label="t('pickers.range.presetsAriaLabel')"
           >
             <button
               v-for="preset in resolvedPresets"
@@ -292,14 +296,14 @@ onUnmounted(removeWindowListeners)
           <div class="dl-range-main">
             <div class="dl-range-fields">
               <div class="dl-range-row">
-                <span class="dl-range-collbl">From</span>
+                <span class="dl-range-collbl">{{ t('pickers.range.from') }}</span>
                 <div class="dl-range-inputs">
                   <DatePicker
                     :model-value="draft.from"
                     :min="min"
                     :max="draft.to || maxDate"
                     :clearable="false"
-                    placeholder="Start date"
+                    :placeholder="t('pickers.range.startDate')"
                     @update:model-value="setFromDate"
                   />
                   <TimePicker
@@ -307,21 +311,21 @@ onUnmounted(removeWindowListeners)
                     :model-value="timeOf(draft.from)"
                     :minute-step="minuteStep"
                     :clearable="false"
-                    placeholder="Start time"
+                    :placeholder="t('pickers.range.startTime')"
                     @update:model-value="setFromTime"
                   />
                 </div>
               </div>
 
               <div class="dl-range-row">
-                <span class="dl-range-collbl">To</span>
+                <span class="dl-range-collbl">{{ t('pickers.range.to') }}</span>
                 <div class="dl-range-inputs">
                   <DatePicker
                     :model-value="draft.to"
                     :min="draft.from || minDate"
                     :max="max"
                     :clearable="false"
-                    placeholder="End date"
+                    :placeholder="t('pickers.range.endDate')"
                     @update:model-value="setToDate"
                   />
                   <TimePicker
@@ -329,7 +333,7 @@ onUnmounted(removeWindowListeners)
                     :model-value="timeOf(draft.to)"
                     :minute-step="minuteStep"
                     :clearable="false"
-                    placeholder="End time"
+                    :placeholder="t('pickers.range.endTime')"
                     @update:model-value="setToTime"
                   />
                 </div>
@@ -368,14 +372,14 @@ onUnmounted(removeWindowListeners)
                   type="button"
                   @click="clearAll"
                 >
-                  Clear
+                  {{ t('pickers.range.clear') }}
                 </button>
                 <button
                   class="btn secondary sm"
                   type="button"
                   @click="cancel"
                 >
-                  Cancel
+                  {{ t('pickers.range.cancel') }}
                 </button>
                 <button
                   class="btn primary sm"
@@ -383,7 +387,7 @@ onUnmounted(removeWindowListeners)
                   :disabled="!validation.ok"
                   @click="commit()"
                 >
-                  Apply
+                  {{ t('pickers.range.apply') }}
                 </button>
               </div>
             </div>

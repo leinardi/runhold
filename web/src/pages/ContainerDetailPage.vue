@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronLeft,
@@ -27,6 +28,7 @@ import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
+const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -65,46 +67,49 @@ function fmtDate(dateStr: string | null | undefined): string {
   return new Date(dateStr).toLocaleString()
 }
 
+// fallow-ignore-next-line complexity
 async function handleRestart() {
   actionPending.value = true
   try {
     await restartContainer(containerId.value)
-    toast.success(`Restarting ${container.value?.name ?? containerId.value}`, {
-      actionLabel: 'View in activity',
+    toast.success(t('toast.container.restartStarted', { name: container.value?.name ?? containerId.value }), {
+      actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
   } catch (err) {
-    toast.error(errorMessage(err, 'Failed to restart container'))
+    toast.error(errorMessage(err, t('toast.container.restartError', { name: container.value?.name ?? containerId.value })))
   } finally {
     actionPending.value = false
   }
 }
 
+// fallow-ignore-next-line complexity
 async function handleStop() {
   showStopConfirm.value = false
   actionPending.value = true
   try {
     await stopContainer(containerId.value)
-    toast.success(`Stopped ${container.value?.name ?? containerId.value}`)
+    toast.success(t('toast.container.stopSuccess', { name: container.value?.name ?? containerId.value }))
     void queryClient.invalidateQueries({ queryKey: containerKeys.detail(containerId.value) })
   } catch (err) {
-    toast.error(errorMessage(err, 'Failed to stop container'))
+    toast.error(errorMessage(err, t('toast.container.stopError', { name: container.value?.name ?? containerId.value })))
   } finally {
     actionPending.value = false
   }
 }
 
+// fallow-ignore-next-line complexity
 async function handleRemove() {
   showRemoveConfirm.value = false
   actionPending.value = true
   try {
     await deleteContainer(containerId.value)
-    toast.success(`Removed ${container.value?.name ?? containerId.value}`)
+    toast.success(t('toast.container.removeSuccess', { name: container.value?.name ?? containerId.value }))
     void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     await router.push('/containers')
   } catch (err) {
-    toast.error(errorMessage(err, 'Failed to remove container'))
+    toast.error(errorMessage(err, t('toast.container.removeError', { name: container.value?.name ?? containerId.value })))
   } finally {
     actionPending.value = false
   }
@@ -126,7 +131,7 @@ function openRuntime(tab: RuntimeTab) {
         :size="15"
         :stroke-width="1.75"
       />
-      Containers
+      {{ t('containers.detail.back') }}
     </button>
 
     <template v-if="isPending">
@@ -159,28 +164,28 @@ function openRuntime(tab: RuntimeTab) {
         <div
           class="actions"
           role="toolbar"
-          :aria-label="`Actions for ${container.name}`"
+          :aria-label="t('containers.detail.actionsAriaLabel', { name: container.name })"
         >
           <Button
             variant="secondary"
             size="sm"
             class="act-btn"
-            aria-label="Logs"
-            title="Better Logs arrive in v0.3"
+            :aria-label="t('containers.detail.action.logs')"
+            :title="t('containers.detail.action.logsTitle')"
             @click="openRuntime('logs')"
           >
-            <ScrollText :size="15" />Logs
+            <ScrollText :size="15" />{{ t('containers.detail.action.logs') }}
           </Button>
 
           <Button
             variant="secondary"
             size="sm"
             class="act-btn"
-            aria-label="Terminal"
-            title="Terminal arrives in v0.3"
+            :aria-label="t('containers.detail.action.terminal')"
+            :title="t('containers.detail.action.terminalTitle')"
             @click="openRuntime('terminal')"
           >
-            <SquareTerminal :size="15" />Terminal
+            <SquareTerminal :size="15" />{{ t('containers.detail.action.terminal') }}
           </Button>
 
           <Button
@@ -188,10 +193,10 @@ function openRuntime(tab: RuntimeTab) {
             size="sm"
             class="act-btn"
             :disabled="actionPending"
-            title="Restart"
+            :title="t('containers.detail.action.restart')"
             @click="handleRestart"
           >
-            <RotateCcw :size="15" />Restart
+            <RotateCcw :size="15" />{{ t('containers.detail.action.restart') }}
           </Button>
 
           <Button
@@ -199,20 +204,20 @@ function openRuntime(tab: RuntimeTab) {
             size="sm"
             class="act-btn"
             :disabled="actionPending"
-            title="Stop"
+            :title="t('containers.detail.action.stop')"
             @click="showStopConfirm = true"
           >
-            <Square :size="15" />Stop
+            <Square :size="15" />{{ t('containers.detail.action.stop') }}
           </Button>
 
           <Button
             variant="secondary"
             size="sm"
             class="act-btn"
-            title="Inspect"
+            :title="t('containers.detail.action.inspect')"
             @click="openRuntime('inspect')"
           >
-            <FileJson :size="15" />Inspect
+            <FileJson :size="15" />{{ t('containers.detail.action.inspect') }}
           </Button>
 
           <Button
@@ -220,10 +225,10 @@ function openRuntime(tab: RuntimeTab) {
             size="sm"
             class="act-btn act-btn--danger"
             :disabled="actionPending || isProtected"
-            title="Remove"
+            :title="t('containers.detail.action.remove')"
             @click="showRemoveConfirm = true"
           >
-            <Trash2 :size="15" />Remove
+            <Trash2 :size="15" />{{ t('containers.detail.action.remove') }}
           </Button>
         </div>
       </div>
@@ -239,7 +244,7 @@ function openRuntime(tab: RuntimeTab) {
                 :stroke-width="1.75"
               />
             </span>
-            <span class="t">Recent activity</span>
+            <span class="t">{{ t('containers.detail.recentActivity') }}</span>
           </div>
           <div
             class="card-b"
@@ -270,7 +275,7 @@ function openRuntime(tab: RuntimeTab) {
               v-if="!auditEvents.length"
               class="subtle card-note"
             >
-              No activity recorded for this container.
+              {{ t('containers.detail.noActivity') }}
             </p>
           </div>
         </div>
@@ -285,17 +290,17 @@ function openRuntime(tab: RuntimeTab) {
                   :stroke-width="1.75"
                 />
               </span>
-              <span class="t">Container details</span>
+              <span class="t">{{ t('containers.detail.heading') }}</span>
             </div>
             <div class="card-b">
               <div class="kv">
-                <span class="k">Status</span>
+                <span class="k">{{ t('containers.detail.fields.status') }}</span>
                 <span class="v">
                   <StatusBadge :status="toStatus(container.status)" />
                 </span>
-                <span class="k">Image</span>
+                <span class="k">{{ t('containers.detail.fields.image') }}</span>
                 <span class="v mono">{{ container.imageRef }}</span>
-                <span class="k">Node</span>
+                <span class="k">{{ t('containers.detail.fields.node') }}</span>
                 <span class="v">
                   <NodeChip
                     v-if="container.nodeId"
@@ -306,17 +311,17 @@ function openRuntime(tab: RuntimeTab) {
                     class="faint"
                   >—</span>
                 </span>
-                <span class="k">Restarts</span>
+                <span class="k">{{ t('containers.detail.fields.restarts') }}</span>
                 <span class="v mono">{{ container.restartCount }}</span>
-                <span class="k">Health</span>
+                <span class="k">{{ t('containers.detail.fields.health') }}</span>
                 <span class="v">{{ container.healthStatus ?? '—' }}</span>
-                <span class="k">Service</span>
+                <span class="k">{{ t('containers.detail.fields.service') }}</span>
                 <span class="v mono">{{ container.serviceId?.slice(0, 12) ?? '—' }}</span>
-                <span class="k">Stack</span>
+                <span class="k">{{ t('containers.detail.fields.stack') }}</span>
                 <span class="v mono">{{ container.composeProject ?? '—' }}</span>
-                <span class="k">Created</span>
+                <span class="k">{{ t('containers.detail.fields.created') }}</span>
                 <span class="v">{{ fmtDate(container.createdAt) }}</span>
-                <span class="k">Started</span>
+                <span class="k">{{ t('containers.detail.fields.started') }}</span>
                 <span class="v">{{ fmtDate(container.startedAt) }}</span>
               </div>
             </div>
@@ -328,9 +333,9 @@ function openRuntime(tab: RuntimeTab) {
 
   <ConfirmDangerDialog
     :open="showStopConfirm"
-    title="Stop container"
-    :description="`Stop container ${container?.name}? The container will be stopped but not removed.`"
-    confirm-label="Stop"
+    :title="t('containers.dialog.stopTitle')"
+    :description="t('containers.dialog.stopDescription', { name: container?.name ?? '' })"
+    :confirm-label="t('containers.dialog.stopConfirm')"
     :protected="false"
     @confirm="handleStop"
     @cancel="showStopConfirm = false"
@@ -338,9 +343,9 @@ function openRuntime(tab: RuntimeTab) {
 
   <ConfirmDangerDialog
     :open="showRemoveConfirm"
-    title="Remove container"
-    :description="`Remove container ${container?.name}? This cannot be undone.`"
-    confirm-label="Remove"
+    :title="t('containers.dialog.removeTitle')"
+    :description="t('containers.dialog.removeDescription', { name: container?.name ?? '' })"
+    :confirm-label="t('containers.dialog.removeConfirm')"
     :protected="isProtected"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
