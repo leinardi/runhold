@@ -88,7 +88,20 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
    Dark) over the same state owned by the full selector in Settings → Appearance. */
 const THEME_META = { system: ["monitor", "System"], light: ["sun", "Light"], dark: ["moon", "Dark"] };
 
-function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, onOpenNav, theme, onCycleTheme }) {
+function Topbar({
+                  connLost,
+                  agentOffline,
+                  onToggleConn,
+                  onOpenPalette,
+                  onNav,
+                  onOpenNav,
+                  theme,
+                  onCycleTheme,
+                  showRefresh,
+                  refreshing,
+                  freshness,
+                  onRefreshData
+                }) {
   const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
   return (
       <header className="topbar" role="banner">
@@ -125,6 +138,17 @@ function Topbar({ connLost, agentOffline, onToggleConn, onOpenPalette, onNav, on
         </button>
 
         <div className="topbar-user">
+          {/* Manual backend re-sync — present on every screen except Settings and
+            the logs/terminal/inspect drawer (those stream their own data).
+            Read-only pull; disabled while the controller is unreachable. */}
+          {showRefresh && (
+              <button className="icon-btn refresh-btn" onClick={onRefreshData}
+                      disabled={connLost || refreshing} aria-busy={refreshing}
+                      title={connLost ? "Controller unreachable — can’t refresh" : refreshing ? "Refreshing…" : "Refresh backend data (updated " + freshness + ")"}
+                      aria-label={refreshing ? "Refreshing data" : "Refresh backend data, last updated " + freshness}>
+                <Icon name="refresh-cw" size={15} className={refreshing ? "spin" : ""} />
+              </button>
+          )}
           {/* Quick theme cycle — System → Light → Dark. Full selector: Settings → Appearance. */}
           <button className="icon-btn theme-toggle" onClick={onCycleTheme}
                   title={"Theme: " + themeLabel + " · click to switch"}

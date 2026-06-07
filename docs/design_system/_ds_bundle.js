@@ -17,7 +17,7 @@
  * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"ui_kits/console/App.jsx":"56d3a36b6036","ui_kits/console/Dashboard.jsx":"939fb906f9b5","ui_kits/console/DatePicker.jsx":"30ab318b101d","ui_kits/console/MiscViews.jsx":"252fee1faf18","ui_kits/console/NodeDetail.jsx":"bf45dec859cd","ui_kits/console/Overlays.jsx":"72164b96009d","ui_kits/console/RangePicker.jsx":"4e98691296d5","ui_kits/console/Resources.jsx":"1570ef8da8a8","ui_kits/console/Settings.jsx":"66b6a04f5d5d","ui_kits/console/Shell.jsx":"8ecc808cf0be","ui_kits/console/TimePicker.jsx":"f0157daf0140","ui_kits/console/WorkloadDetail.jsx":"49ace354da55","ui_kits/console/Workloads.jsx":"583d40987f31","ui_kits/console/common.jsx":"966d4a40df68","ui_kits/console/data.js":"f8e1360999bd","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"eade578905d9","ui_kits/web/Landing.jsx":"bc70a9004f4e"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"ui_kits/console/App.jsx":"ba4fe665c75e","ui_kits/console/Dashboard.jsx":"075e86d33435","ui_kits/console/DatePicker.jsx":"30ab318b101d","ui_kits/console/MiscViews.jsx":"c8d98daea4e0","ui_kits/console/NodeDetail.jsx":"6736e4c42ccf","ui_kits/console/Overlays.jsx":"72164b96009d","ui_kits/console/RangePicker.jsx":"4e98691296d5","ui_kits/console/Resources.jsx":"1570ef8da8a8","ui_kits/console/Settings.jsx":"66b6a04f5d5d","ui_kits/console/Shell.jsx":"85a543c73560","ui_kits/console/TimePicker.jsx":"f0157daf0140","ui_kits/console/WorkloadDetail.jsx":"49ace354da55","ui_kits/console/Workloads.jsx":"583d40987f31","ui_kits/console/common.jsx":"966d4a40df68","ui_kits/console/data.js":"f8e1360999bd","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"eade578905d9","ui_kits/web/Landing.jsx":"bc70a9004f4e"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -55,6 +55,12 @@
         const [connLost, setConnLost] = useState(false);
         const [paletteOpen, setPaletteOpen] = useState(false);
         const [navOpen, setNavOpen] = useState(false);
+        // Manual backend re-sync: refreshing state + last-success timestamp, plus a
+        // slow clock so the topbar freshness label stays roughly current without
+        // re-rendering the whole tree on every tick.
+        const [refreshing, setRefreshing] = useState(false);
+        const [lastRefresh, setLastRefresh] = useState(() => Date.now());
+        const [clock, setClock] = useState(() => Date.now());
         const mainRef = useRef(null);
         const data = {
           ...DL,
@@ -85,6 +91,10 @@
         useEffect(() => {
           const t = setTimeout(() => setLoading(false), 950);
           return () => clearTimeout(t);
+        }, []);
+        useEffect(() => {
+          const t = setInterval(() => setClock(Date.now()), 20000);
+          return () => clearInterval(t);
         }, []);
 
         // The pinned Actions column shows an edge gradient ONLY while its table can
@@ -129,6 +139,27 @@
         // Quick theme cycle from the top bar: System → Light → Dark → System.
         // Mirrors the explicit selector under Settings → Appearance (same state).
         const cycleTheme = useCallback(() => setTheme(t => t === "system" ? "light" : t === "light" ? "dark" : "system"), []);
+
+        // Manual backend re-sync (navigation.md § Top Bar — operator-initiated refresh).
+        // Read-only: pulls the latest controller state, never mutates declared/IaC.
+        // Disabled while the controller is unreachable (nothing to pull) or a refresh
+        // is already in flight. The 900ms settle simulates the round-trip in this kit.
+        const refreshData = useCallback(() => {
+          if (connLost || refreshing) return;
+          setRefreshing(true);
+          setTimeout(() => {
+            setRefreshing(false);
+            const t = Date.now();
+            setLastRefresh(t);
+            setClock(t);
+            pushToast({
+              kind: "ok",
+              icon: "circle-check",
+              title: "Data refreshed",
+              msg: "In sync with the controller."
+            });
+          }, 900);
+        }, [connLost, refreshing, pushToast]);
         const nav = useCallback(v => {
           setView(v);
           setSelectedId(null);
@@ -472,6 +503,19 @@
           mode: "logs"
         });
         const agentOffline = !!offlineNode;
+
+        // Compact freshness label for the topbar refresh control.
+        const freshness = (() => {
+          const s = Math.max(0, Math.round((clock - lastRefresh) / 1000));
+          if (s < 45) return "just now";
+          const m = Math.round(s / 60);
+          if (m < 60) return m + "m ago";
+          return Math.round(m / 60) + "h ago";
+        })();
+        // Refresh lives in the top bar on every screen EXCEPT Settings (nothing to
+        // re-sync) and while a drawer is open (logs / terminal / inspect own their
+        // own streaming refresh).
+        const showRefresh = view !== "settings" && !panel;
         return /*#__PURE__*/React.createElement("div", {
           className: "app" + (navOpen ? " nav-open" : "")
         }, /*#__PURE__*/React.createElement("a", {
@@ -496,7 +540,11 @@
           onToggleConn: () => setConnLost(v => !v),
           onOpenPalette: () => setPaletteOpen(true),
           onNav: nav,
-          onOpenNav: () => setNavOpen(true)
+          onOpenNav: () => setNavOpen(true),
+          showRefresh: showRefresh,
+          refreshing: refreshing,
+          freshness: freshness,
+          onRefreshData: refreshData
         }), connLost && /*#__PURE__*/React.createElement("div", {
           className: "conn-lost",
           role: "alert"
@@ -694,18 +742,18 @@
         return /*#__PURE__*/React.createElement("div", {
           className: "inv-strip",
           "aria-label": "Inventory"
-        }, items.map(([k, v, ic]) => /*#__PURE__*/React.createElement("span", {
+        }, items.map(([k, v, ic]) => /*#__PURE__*/React.createElement("div", {
           className: "inv-item",
           key: k
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ik"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: ic,
-          size: 14,
+          size: 13,
           className: "faint"
-        }), /*#__PURE__*/React.createElement("span", {
+        }), k), /*#__PURE__*/React.createElement("span", {
           className: "iv"
-        }, v), /*#__PURE__*/React.createElement("span", {
-          className: "ik"
-        }, k))));
+        }, v))));
       }
 
       function Dashboard({
@@ -1460,11 +1508,18 @@
         }, offline ? "—" : Math.round(n.cpu * 100) + "%"), " cpu")), /*#__PURE__*/React.createElement("div", {
           className: "ncard-foot",
           onClick: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "qa",
+          role: "toolbar",
+          "aria-label": "Actions for " + n.id
         }, /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: "Inspect",
           "aria-label": "Inspect",
-          onClick: () => onOpenNode(n.id)
+          onClick: e => {
+            e.stopPropagation();
+            onOpenNode(n.id);
+          }
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
           size: 16
@@ -1483,20 +1538,14 @@
           className: "cardact",
           title: "Prune",
           "aria-label": "Prune",
-          onClick: () => onOpenNode(n.id)
+          onClick: e => {
+            e.stopPropagation();
+            onOpenNode(n.id);
+          }
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "trash-2",
           size: 16
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "btn ghost sm",
-          style: {
-            marginLeft: "auto"
-          },
-          onClick: () => onOpenNode(n.id)
-        }, "Open", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-right",
-          size: 14
-        }))));
+        })))));
       }
 
       function Nodes({
@@ -2361,17 +2410,17 @@
           className: "nm mono"
         }, c.id), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, c.workload, " \xB7 ", /*#__PURE__*/React.createElement("span", {
+        }, c.workload, " \xB7 Uptime ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, c.since))), /*#__PURE__*/React.createElement("span", {
           className: "typechip"
-        }, wl ? typeLabel(wl.type) : c.owner)))), /*#__PURE__*/React.createElement("div", {
+        }, wl ? typeLabel(wl.type) : c.owner)), /*#__PURE__*/React.createElement("div", {
           className: "ccard-status"
         }, /*#__PURE__*/React.createElement(StatusBadge, {
           status: c.state
-        }), stale && /*#__PURE__*/React.createElement(Stale, {
-          since: "6m ago"
-        }), /*#__PURE__*/React.createElement("span", {
-          className: "nodechip"
-        }, c.node)), /*#__PURE__*/React.createElement("div", {
+        }), stale && /*#__PURE__*/React.createElement(DriftBadge, {
+          kind: "agent-offline"
+        })), /*#__PURE__*/React.createElement("div", {
           className: "wcard-fields"
         }, /*#__PURE__*/React.createElement("span", {
           className: "fk"
@@ -2379,9 +2428,24 @@
           className: "fv mono img"
         }, c.image), /*#__PURE__*/React.createElement("span", {
           className: "fk"
-        }, "Uptime"), /*#__PURE__*/React.createElement("span", {
-          className: "fv mono"
-        }, c.since)), /*#__PURE__*/React.createElement("div", {
+        }, "Update"), /*#__PURE__*/React.createElement("span", {
+          className: "fv"
+        }, wl ? /*#__PURE__*/React.createElement(UpdateBadge, {
+          update: wl.update,
+          from: wl.major && wl.major[0],
+          to: wl.major && wl.major[1],
+          stale: stale
+        }) : /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\u2014")), /*#__PURE__*/React.createElement("span", {
+          className: "fk"
+        }, "Node"), /*#__PURE__*/React.createElement("span", {
+          className: "fv"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "nodechips"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "nodechip"
+        }, c.node)))), /*#__PURE__*/React.createElement("div", {
           className: "ccard-foot",
           onClick: e => e.stopPropagation()
         }, /*#__PURE__*/React.createElement("div", {
@@ -4769,7 +4833,11 @@
                         onNav,
                         onOpenNav,
                         theme,
-                        onCycleTheme
+                        onCycleTheme,
+                        showRefresh,
+                        refreshing,
+                        freshness,
+                        onRefreshData
                       }) {
         const [themeIcon, themeLabel] = THEME_META[theme] || THEME_META.system;
         return /*#__PURE__*/React.createElement("header", {
@@ -4809,7 +4877,18 @@
           className: "kbd"
         }, MOD_LABEL))), /*#__PURE__*/React.createElement("div", {
           className: "topbar-user"
-        }, /*#__PURE__*/React.createElement("button", {
+        }, showRefresh && /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn refresh-btn",
+          onClick: onRefreshData,
+          disabled: connLost || refreshing,
+          "aria-busy": refreshing,
+          title: connLost ? "Controller unreachable — can’t refresh" : refreshing ? "Refreshing…" : "Refresh backend data (updated " + freshness + ")",
+          "aria-label": refreshing ? "Refreshing data" : "Refresh backend data, last updated " + freshness
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "refresh-cw",
+          size: 15,
+          className: refreshing ? "spin" : ""
+        })), /*#__PURE__*/React.createElement("button", {
           className: "icon-btn theme-toggle",
           onClick: onCycleTheme,
           title: "Theme: " + themeLabel + " · click to switch",

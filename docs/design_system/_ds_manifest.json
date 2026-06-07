@@ -1528,11 +1528,93 @@
       "label": "Light"
     }
   ],
-  "fonts": [],
+  "fonts": [
+    {
+      "family": "IBM Plex Sans",
+      "weight": "400",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-400.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Sans",
+      "weight": "500",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-500.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Sans",
+      "weight": "600",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-600.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Sans",
+      "weight": "700",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-700.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Sans Condensed",
+      "weight": "500",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-condensed-500.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Sans Condensed",
+      "weight": "600",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-sans-condensed-600.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Mono",
+      "weight": "400",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-mono-400.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Mono",
+      "weight": "500",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-mono-500.woff2"
+      ]
+    },
+    {
+      "family": "IBM Plex Mono",
+      "weight": "600",
+      "style": "normal",
+      "cssPath": "colors_and_type.css",
+      "files": [
+        "assets/fonts/ibm-plex-mono-600.woff2"
+      ]
+    }
+  ],
   "brandFonts": [
     {
       "family": "IBM Plex Sans",
-      "status": "no-face",
+      "status": "ok",
       "tokens": [
         "--font-sans"
       ],
@@ -1540,7 +1622,7 @@
     },
     {
       "family": "IBM Plex Sans Condensed",
-      "status": "no-face",
+      "status": "ok",
       "tokens": [
         "--font-cond"
       ],
@@ -1548,7 +1630,7 @@
     },
     {
       "family": "IBM Plex Mono",
-      "status": "no-face",
+      "status": "ok",
       "tokens": [
         "--font-mono"
       ],

@@ -27,7 +27,8 @@ The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px
 - **Disk section:** a two-segment gauge bar (used + reclaimable), with labels for used/total and reclaimable amount. A "pressure" tag appears on the
   label when reclaimable exceeds **5 GB**.
 - **Stats row:** services count, containers count, CPU %.
-- **Footer:** Inspect + Prune icon buttons, "Open" ghost button.
+- **Footer:** Inspect + Prune icon buttons in a `.qa` quick-action toolbar. No "Open" CTA — the whole card is the click target (`role="button"`),
+  matching the workload and container cards.
 
 This grid is breakpoint-free — it gives 3–4 columns on a wide desktop, 2 on tablet, and 1 on phone without any media query on the grid itself.
 See [Viewports — Tables → Cards](viewports.md#tables--cards).

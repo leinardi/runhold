@@ -319,6 +319,19 @@ button {
     color: var(--fg);
 }
 
+.icon-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.icon-btn .spin {
+    animation: spin 0.9s linear infinite;
+}
+
+.refresh-btn {
+    padding: 0;
+}
+
 .topbar-user {
     display: flex;
     align-items: center;
@@ -2460,25 +2473,37 @@ button {
 }
 
 /* ---- Inventory strip (dashboard) --------------------------------------- */
-/* Auto-fit grid so the metrics reflow onto multiple lines on narrow viewports
-   instead of clipping (4-up → 2-up → 1-up). */
+/* Inventory — discrete metric tiles that mirror the prune-preview boxes. Width
+   is capped so four tiles stay compact on wide screens instead of sprawling;
+   auto-fit keeps them on a single row whenever there's room and only wraps
+   (4-up → 2-up → 1-up) once a tile would get too narrow. */
 .inv-strip {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    align-items: center;
-    gap: var(--space-2-5) var(--space-5);
-    padding: var(--space-3) var(--space-4-5);
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: var(--space-2-5);
     margin-bottom: var(--space-6);
-    background: var(--surface-1);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
+    max-width: 680px;
 }
 
 .inv-item {
-    display: inline-flex;
-    align-items: baseline;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-3-5);
+}
+
+.inv-item .ik {
+    display: flex;
+    align-items: center;
     gap: var(--space-2);
-    white-space: nowrap;
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
 }
 
 .inv-item .iv {
@@ -2487,15 +2512,7 @@ button {
     font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
     color: var(--fg);
-}
-
-.inv-item .ik {
-    font-size: var(--text-sm);
-    color: var(--fg-subtle);
-}
-
-.inv-item .faint {
-    align-self: center;
+    line-height: 1.1;
 }
 
 /* ---- Dashboard sections ------------------------------------------------- */
@@ -3561,10 +3578,9 @@ button {
     font-size: var(--text-caption);
     color: var(--fg-subtle);
     margin-top: var(--space-1);
-    display: flex;
-    align-items: center;
-    gap: var(--space-1-5);
-    flex-wrap: wrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .wcard-h .typechip, .ccard-h .typechip {

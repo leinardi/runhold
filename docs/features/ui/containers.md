@@ -41,10 +41,11 @@ The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(3
 
 `.ccard` anatomy (top to bottom):
 
-- Header: container ID (monospace, small) + owning workload name + workload type chip (`Swarm` / `Compose` / `Standalone`).
-- Status row: state badge + stale marker + node chip.
-- Field list: Image, Uptime.
-- Footer: icon buttons for Logs / Terminal / Restart / Inspect.
+- Header: container ID (monospace, small) + owning workload name with uptime in the subtitle (`workload · Uptime 12h`); workload type chip
+  (`Swarm` / `Compose` / `Standalone`) rendered on the right side of the header row.
+- Status row: state badge + `DriftBadge type="agent-offline"` when the node's agent is unreachable (replaces the generic stale marker).
+- Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip).
+- Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar (`role="toolbar"`).
 
 The whole card is keyboard-focusable and opens the owning workload on click, Enter, or Space. Action buttons stop propagation so Logs, Terminal,
 Restart, and Inspect never trigger card navigation.

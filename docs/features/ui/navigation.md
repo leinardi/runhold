@@ -78,16 +78,34 @@ the degradation rules.
 
 ## Top Bar
 
-The topbar holds exactly four elements:
+The topbar holds exactly five elements:
 
 - **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable).
   In v0.1 this is a passive status indicator, not a command trigger. A future version may make it open a compact controller diagnostics popover with
   controller readiness, event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics.
 - **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
   [Command palette and search](command-search.md).
+- **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an operator-initiated read-only re-sync of the cached
+  controller state — never mutates declared or IaC intent. Disabled when the controller is unreachable or a refresh is already in flight.
+  The tooltip shows the freshness of the last successful pull (`updated just now / Nm ago / Nh ago`). Hidden on the Settings screen (nothing to
+  re-sync there) and while a logs / terminal / inspect drawer is open (those drawers own their own streaming refresh).
 - **Quick theme cycle** — icon button before the user chip. Cycles `System → Light → Dark → System` over the same persisted preference controlled by
   `Settings → Appearance`; the full labelled selector remains in Settings.
 - **User chip** — current user name, role, and session controls.
+
+### Operator-initiated refresh
+
+The refresh button triggers a global re-fetch of all cached controller data (TanStack Query `invalidateQueries()`). It is read-only: it pulls the
+latest controller state into the UI without modifying any declared service spec, Compose file, image tag, or runtime configuration. Operators use it
+when they suspect that the displayed state is stale due to a delayed event-stream update or a recent action taken outside the console.
+
+The button is disabled (and shows a tooltip) in two situations:
+
+- **Controller unreachable** — there is nothing to pull.
+- **Refresh in flight** — a previous click has not resolved yet; the icon spins while waiting.
+
+On success a toast notifies the operator that data is in sync. The freshness label in the tooltip resets to "just now" and then ages in 20 s increments
+without triggering a full re-render of the shell.
 
 ### Agent-offline banner
 
