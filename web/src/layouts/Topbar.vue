@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ChevronDown, Menu, Monitor, Moon, Search, Sun } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useQueryClient } from '@tanstack/vue-query'
+import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucide/vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useTheme, type Theme } from '@/composables/useTheme'
+import { useToast } from '@/composables/useToast'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
 
 const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
@@ -13,10 +16,63 @@ const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
   dark: { icon: Moon, label: 'Dark' },
 }
 
+const route = useRoute()
+const queryClient = useQueryClient()
+const toast = useToast()
 const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { isConnected } = useConnectionState()
 const { theme, setTheme } = useTheme()
+
+const refreshing = ref(false)
+const lastRefresh = ref(Date.now())
+const clock = ref(Date.now())
+
+let clockTimer: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    clock.value = Date.now()
+  }, 20_000)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(clockTimer)
+})
+
+const freshness = computed(() => {
+  const s = Math.max(0, Math.round((clock.value - lastRefresh.value) / 1000))
+  if (s < 45) return 'just now'
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m}m ago`
+  return `${Math.round(m / 60)}h ago`
+})
+
+const showRefresh = computed(() => !route.path.startsWith('/settings'))
+
+const refreshTitle = computed(() => {
+  if (!isConnected.value) return "Controller unreachable — can't refresh"
+  if (refreshing.value) return 'Refreshing…'
+  return `Refresh backend data (updated ${freshness.value})`
+})
+
+const refreshAriaLabel = computed(() => {
+  if (refreshing.value) return 'Refreshing data'
+  return `Refresh backend data, last updated ${freshness.value}`
+})
+
+async function refreshData() {
+  if (!isConnected.value || refreshing.value) return
+  refreshing.value = true
+  try {
+    await queryClient.invalidateQueries()
+    lastRefresh.value = Date.now()
+    clock.value = lastRefresh.value
+    toast.success('Data refreshed')
+  } finally {
+    refreshing.value = false
+  }
+}
 
 const healthLabel = computed(() =>
   isConnected.value ? 'Connected' : 'Controller unreachable',
@@ -79,6 +135,24 @@ function cycleTheme() {
     </button>
 
     <div class="topbar__user">
+      <!-- Operator-initiated re-sync. Hidden on Settings; disabled while offline. -->
+      <button
+        v-if="showRefresh"
+        class="topbar__icon-btn topbar__refresh-btn"
+        :disabled="!isConnected || refreshing"
+        :aria-busy="refreshing"
+        :title="refreshTitle"
+        :aria-label="refreshAriaLabel"
+        @click="refreshData"
+      >
+        <RefreshCw
+          :size="15"
+          :stroke-width="1.75"
+          :class="{ 'topbar__refresh-icon--spin': refreshing }"
+          aria-hidden="true"
+        />
+      </button>
+
       <button
         class="topbar__icon-btn topbar__theme-toggle"
         :aria-label="`${themeButtonLabel}.`"
@@ -282,6 +356,21 @@ function cycleTheme() {
 .topbar__icon-btn:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 0;
+}
+
+.topbar__icon-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.topbar__refresh-icon--spin {
+  animation: topbar-spin 0.9s linear infinite;
+}
+
+@keyframes topbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .topbar__user-chip {

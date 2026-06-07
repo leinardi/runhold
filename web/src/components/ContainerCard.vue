@@ -12,13 +12,16 @@ import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
-import StaleMarker from './StaleMarker.vue'
+import DriftBadge from './DriftBadge.vue'
+import NodeChip from './NodeChip.vue'
+import UpdateBadge from './UpdateBadge.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 
 export interface CardWorkload {
   id: string
   type: 'swarm' | 'compose' | 'standalone'
+  updateStatus?: string
 }
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
@@ -72,6 +75,7 @@ function shortContainerName(name: string): string {
 }
 
 const displayName = computed(() => shortContainerName(props.container.name))
+const uptime = computed(() => formatUptime(props.container.startedAt))
 
 function navigateToWorkload() {
   if (props.workload && props.workload.type !== 'standalone') {
@@ -126,7 +130,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
     @click="navigateToWorkload"
     @keydown="onCardKeydown"
   >
-    <!-- Card header: instance id + workload / type chip -->
+    <!-- Card header: instance id + uptime in subtitle; type chip on the right -->
     <div class="ccard-h">
       <div class="ccard-id">
         <div class="nm mono">
@@ -136,33 +140,53 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           v-if="workload"
           class="sub"
         >
-          {{ workload.id }}
-          <span aria-hidden="true">·</span>
-          <TypeChip :workload-type="workload.type" />
+          {{ workload.id }} <span aria-hidden="true">·</span> Uptime <span class="mono">{{ uptime }}</span>
         </div>
       </div>
+      <TypeChip
+        v-if="workload"
+        :workload-type="workload.type"
+      />
     </div>
 
-    <!-- Status row: StatusBadge + stale chip + node chip -->
+    <!-- Status row: StatusBadge + drift badge when stale -->
     <div class="ccard-status">
       <StatusBadge :status="containerStatus" />
-      <StaleMarker
+      <DriftBadge
         v-if="stale"
-        stale
-        :last-seen-at="undefined"
+        type="agent-offline"
       />
-      <span
-        v-if="container.nodeId"
-        class="nodechip"
-      >{{ container.nodeId.slice(0, 12) }}</span>
     </div>
 
-    <!-- Fields grid: Image / Uptime -->
+    <!-- Fields grid: Image / Update / Node -->
     <div class="wcard-fields">
       <span class="fk">Image</span>
       <span class="fv mono">{{ container.imageRef }}</span>
-      <span class="fk">Uptime</span>
-      <span class="fv mono">{{ formatUptime(container.startedAt) }}</span>
+      <span class="fk">Update</span>
+      <span class="fv">
+        <UpdateBadge
+          v-if="workload?.updateStatus"
+          :update-status="workload.updateStatus"
+          :stale="stale"
+        />
+        <span
+          v-else
+          class="faint"
+        >—</span>
+      </span>
+      <span class="fk">Node</span>
+      <span class="fv">
+        <span
+          v-if="container.nodeId"
+          class="nodechips"
+        >
+          <NodeChip :node-id="container.nodeId.slice(0, 12)" />
+        </span>
+        <span
+          v-else
+          class="faint"
+        >—</span>
+      </span>
     </div>
 
     <!-- Action toolbar -->
@@ -316,7 +340,15 @@ const terminalTooltip = 'Terminal arrives in v0.3'
   outline-offset: 2px;
 }
 
+.ccard-h {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
 .ccard-id {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -337,10 +369,9 @@ const terminalTooltip = 'Terminal arrives in v0.3'
 .sub {
   font-size: var(--text-caption);
   color: var(--fg-subtle);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex-wrap: wrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ccard-status {
@@ -348,15 +379,6 @@ const terminalTooltip = 'Terminal arrives in v0.3'
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.nodechip {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  color: var(--fg-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xs);
-  padding: 1px var(--space-1-5);
 }
 
 .wcard-fields {
@@ -388,6 +410,16 @@ const terminalTooltip = 'Terminal arrives in v0.3'
   font-family: var(--font-mono);
 }
 
+.faint {
+  color: var(--fg-faint);
+}
+
+.nodechips {
+  display: flex;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+
 .ccard-foot {
   display: flex;
   align-items: center;
@@ -401,5 +433,4 @@ const terminalTooltip = 'Terminal arrives in v0.3'
   align-items: center;
   gap: var(--space-1);
 }
-
 </style>
