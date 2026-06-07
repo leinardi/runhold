@@ -12,9 +12,17 @@ const routes: RouteRecordRaw[] = [
   { path: '/maintenance', name: 'maintenance', component: () => import('@/pages/MaintenancePage.vue') },
   { path: '/activity', name: 'activity', component: () => import('@/pages/ActivityPage.vue') },
   { path: '/settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFoundPage.vue') },
 ]
 
 export const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+// Navigation guard following Vue Router 4 best practices (no deprecated next())
+router.beforeEach((to) => {
+  const name = to.name ? String(to.name) : ''
+  const formattedName = name ? name.charAt(0).toUpperCase() + name.slice(1) : ''
+  document.title = formattedName ? `DriftLock - ${formattedName}` : 'DriftLock'
 })

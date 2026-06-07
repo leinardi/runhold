@@ -63,8 +63,7 @@ function outcomeCls(result: string): string {
 
     <!-- Prune jobs group -->
     <div
-      class="card"
-      style="overflow: hidden; margin-bottom: 16px"
+      class="card card--overflow card--maint"
     >
       <div class="card-h">
         <span class="ico">
@@ -82,7 +81,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </div>
-        <div style="width: 230px">
+        <div class="job-info">
           <div class="nm">
             Node prune
           </div>
@@ -145,8 +144,7 @@ function outcomeCls(result: string): string {
 
     <!-- Digest refresh jobs group -->
     <div
-      class="card"
-      style="overflow: hidden; margin-bottom: 16px"
+      class="card card--overflow card--maint"
     >
       <div class="card-h">
         <span class="ico">
@@ -164,7 +162,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </div>
-        <div style="width: 230px">
+        <div class="job-info">
           <div class="nm">
             Image digest refresh
           </div>
@@ -227,8 +225,7 @@ function outcomeCls(result: string): string {
 
     <!-- Scan jobs group -->
     <div
-      class="card"
-      style="overflow: hidden; margin-bottom: 16px"
+      class="card card--overflow card--maint"
     >
       <div class="card-h">
         <span class="ico">
@@ -246,7 +243,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </div>
-        <div style="width: 230px">
+        <div class="job-info">
           <div class="nm">
             Image security scan
           </div>
@@ -266,8 +263,7 @@ function outcomeCls(result: string): string {
 
     <!-- Recent runs -->
     <div
-      class="card"
-      style="overflow: hidden"
+      class="card card--overflow"
     >
       <div class="card-h">
         <span class="ico">
@@ -387,6 +383,18 @@ function outcomeCls(result: string): string {
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
+}
+
+.card--overflow {
+  overflow: hidden;
+}
+
+.card--maint {
+  margin-bottom: var(--space-4);
+}
+
+.job-info {
+  width: 230px;
 }
 
 .card-h {
@@ -633,6 +641,6 @@ function outcomeCls(result: string): string {
 .empty-cell {
   text-align: center;
   color: var(--fg-muted);
-  padding: 24px !important;
+  padding: var(--space-6) !important;
 }
 </style>

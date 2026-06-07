@@ -8,7 +8,7 @@ import { agentKeys, listAgents } from '@/api/agents'
 import { serviceKeys, listServices } from '@/api/services'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { useProblems } from '@/composables/useProblems'
-import { formatRelative } from '@/composables/useTimeFormat'
+import { useRelativeTime } from '@/composables/useTimeFormat'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 import ProblemRow from '@/components/ProblemRow.vue'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
@@ -56,8 +56,8 @@ const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'onl
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
 
-const lastChecked = computed(() =>
-  dataUpdatedAt.value > 0 ? formatRelative(dataUpdatedAt.value) : null,
+const lastChecked = useRelativeTime(() =>
+  dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null,
 )
 </script>
 

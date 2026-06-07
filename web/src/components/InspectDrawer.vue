@@ -88,6 +88,11 @@ function formatJson(obj: unknown): string {
 </template>
 
 <style scoped>
+.drawer-content {
+  width: 480px;
+  max-width: 100vw;
+}
+
 .drawer-tabs {
   display: flex;
   gap: var(--space-0-5);
