@@ -1,0 +1,697 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { AlertCircle, Calendar, ChevronLeft, ChevronRight, X } from '@lucide/vue'
+import {
+  addDays,
+  addMonths,
+  clampDate,
+  daysForWeek,
+  formatDate,
+  isSameDay,
+  monthGrid,
+  monthName,
+  parseDate,
+  startOfDay,
+  toDate,
+} from '@/lib/pickers'
+
+const props = withDefaults(defineProps<{
+  modelValue?: Date | string | number | null
+  min?: Date | string | number | null
+  max?: Date | string | number | null
+  placeholder?: string
+  label?: string
+  hint?: string
+  state?: 'error' | 'warning' | 'success'
+  disabled?: boolean
+  readonly?: boolean
+  clearable?: boolean
+  presentation?: 'popover' | 'inline'
+  align?: 'start' | 'end'
+  firstDayOfWeek?: number
+  rangeFrom?: Date | null
+  rangeTo?: Date | null
+}>(), {
+  align: 'start',
+  clearable: true,
+  firstDayOfWeek: 0,
+  hint: undefined,
+  label: undefined,
+  max: undefined,
+  min: undefined,
+  modelValue: null,
+  placeholder: 'Select date...',
+  presentation: 'popover',
+  rangeFrom: null,
+  rangeTo: null,
+  state: undefined,
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: Date | null]
+  change: [value: Date | null, formatted: string]
+}>()
+
+const open = ref(props.presentation === 'inline')
+const text = ref('')
+const parseError = ref(false)
+const root = ref<HTMLElement | null>(null)
+const input = ref<HTMLInputElement | null>(null)
+const grid = ref<HTMLElement | null>(null)
+
+const selected = computed(() => toDate(props.modelValue))
+const minDate = computed(() => toDate(props.min))
+const maxDate = computed(() => toDate(props.max))
+const viewMonth = ref(startOfDay(selected.value ?? new Date()))
+const focusDate = ref(startOfDay(selected.value ?? new Date()))
+const weeks = computed(() => monthGrid(viewMonth.value, props.firstDayOfWeek))
+const weekDays = computed(() => daysForWeek(props.firstDayOfWeek))
+const effectiveState = computed(() => parseError.value ? 'error' : props.state)
+
+watch(selected, (value) => {
+  text.value = formatDate(value)
+  if (value) {
+    viewMonth.value = new Date(value.getFullYear(), value.getMonth(), 1)
+    focusDate.value = startOfDay(value)
+  }
+}, { immediate: true })
+
+watch(() => props.presentation, (value) => {
+  if (value === 'inline') open.value = true
+})
+
+function disabledDate(value: Date): boolean {
+  const day = startOfDay(value)
+  return Boolean((minDate.value && day < startOfDay(minDate.value)) || (maxDate.value && day > startOfDay(maxDate.value)))
+}
+
+function setOpen(value: boolean) {
+  if (props.presentation === 'inline') return
+  open.value = value
+}
+
+function commit(value: Date | null) {
+  const clamped = value ? clampDate(value, minDate.value, maxDate.value) : null
+  parseError.value = false
+  text.value = formatDate(clamped)
+  emit('update:modelValue', clamped)
+  emit('change', clamped, formatDate(clamped, 'YYYY-MM-DD'))
+}
+
+function choose(value: Date) {
+  if (disabledDate(value)) return
+  commit(startOfDay(value))
+  setOpen(false)
+  void nextTick(() => input.value?.focus())
+}
+
+function clear(event: MouseEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+  commit(null)
+  input.value?.focus()
+}
+
+function parseTyped() {
+  if (!text.value.trim()) {
+    commit(null)
+    return
+  }
+  const parsed = parseDate(text.value)
+  if (!parsed) {
+    parseError.value = true
+    return
+  }
+  choose(parsed)
+}
+
+function moveFocus(next: Date) {
+  const clamped = clampDate(next, minDate.value, maxDate.value)
+  focusDate.value = startOfDay(clamped)
+  if (clamped.getMonth() !== viewMonth.value.getMonth() || clamped.getFullYear() !== viewMonth.value.getFullYear()) {
+    viewMonth.value = new Date(clamped.getFullYear(), clamped.getMonth(), 1)
+  }
+  void nextTick(() => {
+    const button = grid.value?.querySelector<HTMLButtonElement>('[data-focus="true"]')
+    button?.focus()
+  })
+}
+
+// fallow-ignore-next-line complexity
+function onDayKeydown(event: KeyboardEvent, value: Date) {
+  const byWeek = 7
+  switch (event.key) {
+    case 'ArrowLeft':
+      event.preventDefault()
+      moveFocus(addDays(value, -1))
+      break
+    case 'ArrowRight':
+      event.preventDefault()
+      moveFocus(addDays(value, 1))
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      moveFocus(addDays(value, -byWeek))
+      break
+    case 'ArrowDown':
+      event.preventDefault()
+      moveFocus(addDays(value, byWeek))
+      break
+    case 'PageUp':
+      event.preventDefault()
+      moveFocus(addMonths(value, event.shiftKey ? -12 : -1))
+      break
+    case 'PageDown':
+      event.preventDefault()
+      moveFocus(addMonths(value, event.shiftKey ? 12 : 1))
+      break
+    case 'Enter':
+    case ' ':
+      event.preventDefault()
+      choose(value)
+      break
+  }
+}
+
+function inRange(value: Date): boolean {
+  if (!props.rangeFrom || !props.rangeTo) return false
+  const time = startOfDay(value).getTime()
+  return time >= startOfDay(props.rangeFrom).getTime() && time <= startOfDay(props.rangeTo).getTime()
+}
+
+function closeOnOutside(event: MouseEvent) {
+  if (!open.value || props.presentation === 'inline') return
+  if (root.value?.contains(event.target as Node)) return
+  setOpen(false)
+}
+
+watch(open, (value) => {
+  if (typeof document === 'undefined') return
+  if (value) document.addEventListener('mousedown', closeOnOutside)
+  else document.removeEventListener('mousedown', closeOnOutside)
+})
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="dl-field dl-datepicker"
+    :class="{ 'is-disabled': disabled }"
+  >
+    <label
+      v-if="label"
+      class="dl-field-label"
+    >{{ label }}</label>
+
+    <div
+      v-if="presentation !== 'inline'"
+      class="dl-pick-anchor"
+    >
+      <div
+        class="dl-pick-input"
+        :class="[
+          effectiveState && `is-${effectiveState}`,
+          open && 'is-open',
+          readonly && 'is-readonly',
+        ]"
+        @click="!disabled && !readonly && setOpen(true)"
+      >
+        <Calendar
+          :size="15"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+        <input
+          ref="input"
+          v-model="text"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          role="combobox"
+          :aria-expanded="open"
+          aria-haspopup="dialog"
+          :aria-invalid="effectiveState === 'error'"
+          :placeholder="placeholder"
+          :disabled="disabled"
+          :readonly="readonly"
+          @focus="!readonly && setOpen(true)"
+          @blur="parseTyped"
+          @keydown.enter.prevent="parseTyped"
+          @keydown.down.prevent="setOpen(true)"
+          @input="parseError = false"
+        >
+        <button
+          v-if="clearable && selected && !disabled && !readonly"
+          class="dl-pick-clear"
+          type="button"
+          aria-label="Clear date"
+          @mousedown.prevent
+          @click="clear"
+        >
+          <X
+            :size="13"
+            aria-hidden="true"
+          />
+        </button>
+        <AlertCircle
+          v-if="effectiveState === 'error'"
+          :size="15"
+          class="dl-state-ic err"
+          aria-hidden="true"
+        />
+      </div>
+
+      <div
+        v-if="open"
+        class="dl-pop"
+        :class="`dl-pop-${align}`"
+        role="dialog"
+        aria-label="Choose date"
+      >
+        <div class="dl-cal">
+          <div class="dl-cal-head">
+            <button
+              class="dl-cal-nav"
+              type="button"
+              aria-label="Previous month"
+              @click="viewMonth = addMonths(viewMonth, -1)"
+            >
+              <ChevronLeft :size="16" />
+            </button>
+            <span class="dl-cal-title">{{ monthName(viewMonth) }}</span>
+            <button
+              class="dl-cal-nav"
+              type="button"
+              aria-label="Next month"
+              @click="viewMonth = addMonths(viewMonth, 1)"
+            >
+              <ChevronRight :size="16" />
+            </button>
+          </div>
+          <table
+            ref="grid"
+            class="dl-cal-grid"
+            role="grid"
+          >
+            <thead>
+              <tr>
+                <th
+                  v-for="day in weekDays"
+                  :key="day"
+                  scope="col"
+                >
+                  {{ day }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(week, weekIndex) in weeks"
+                :key="weekIndex"
+              >
+                <td
+                  v-for="day in week"
+                  :key="day.toISOString()"
+                  class="dl-day-cell"
+                  :class="{ 'in-range': inRange(day), 'range-end': isSameDay(day, rangeFrom) || isSameDay(day, rangeTo) }"
+                  role="gridcell"
+                >
+                  <button
+                    class="dl-day"
+                    :class="{
+                      out: day.getMonth() !== viewMonth.getMonth(),
+                      today: isSameDay(day, new Date()),
+                      sel: isSameDay(day, selected),
+                    }"
+                    type="button"
+                    :disabled="disabledDate(day)"
+                    :tabindex="isSameDay(day, focusDate) ? 0 : -1"
+                    :data-focus="isSameDay(day, focusDate) ? 'true' : undefined"
+                    @click="choose(day)"
+                    @keydown="onDayKeydown($event, day)"
+                  >
+                    {{ day.getDate() }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-else
+      class="dl-pop dl-pop-inline"
+      role="dialog"
+      aria-label="Calendar"
+    >
+      <div class="dl-cal">
+        <div class="dl-cal-head">
+          <button
+            class="dl-cal-nav"
+            type="button"
+            aria-label="Previous month"
+            @click="viewMonth = addMonths(viewMonth, -1)"
+          >
+            <ChevronLeft :size="16" />
+          </button>
+          <span class="dl-cal-title">{{ monthName(viewMonth) }}</span>
+          <button
+            class="dl-cal-nav"
+            type="button"
+            aria-label="Next month"
+            @click="viewMonth = addMonths(viewMonth, 1)"
+          >
+            <ChevronRight :size="16" />
+          </button>
+        </div>
+        <table
+          ref="grid"
+          class="dl-cal-grid"
+          role="grid"
+        >
+          <thead>
+            <tr>
+              <th
+                v-for="day in weekDays"
+                :key="day"
+                scope="col"
+              >
+                {{ day }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(week, weekIndex) in weeks"
+              :key="weekIndex"
+            >
+              <td
+                v-for="day in week"
+                :key="day.toISOString()"
+                class="dl-day-cell"
+                :class="{ 'in-range': inRange(day), 'range-end': isSameDay(day, rangeFrom) || isSameDay(day, rangeTo) }"
+                role="gridcell"
+              >
+                <button
+                  class="dl-day"
+                  :class="{
+                    out: day.getMonth() !== viewMonth.getMonth(),
+                    today: isSameDay(day, new Date()),
+                    sel: isSameDay(day, selected),
+                  }"
+                  type="button"
+                  :disabled="disabledDate(day)"
+                  :tabindex="isSameDay(day, focusDate) ? 0 : -1"
+                  :data-focus="isSameDay(day, focusDate) ? 'true' : undefined"
+                  @click="choose(day)"
+                  @keydown="onDayKeydown($event, day)"
+                >
+                  {{ day.getDate() }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div
+      v-if="parseError"
+      class="dl-field-hint err"
+    >
+      <AlertCircle :size="12" />Unrecognised date.
+    </div>
+    <div
+      v-else-if="hint"
+      class="dl-field-hint"
+    >
+      {{ hint }}
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.dl-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.dl-field-label {
+  color: var(--fg-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.dl-field-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-subtle);
+  font-size: var(--text-micro);
+}
+
+.dl-field-hint.err {
+  color: var(--danger-fg);
+}
+
+.dl-pick-anchor {
+  position: relative;
+  display: block;
+}
+
+.dl-pick-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: calc(var(--space-8) + var(--space-1));
+  padding: 0 var(--space-2-5) 0 var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--fg);
+  cursor: text;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.dl-pick-input:hover {
+  border-color: var(--border-strong);
+}
+
+.dl-pick-input.is-open,
+.dl-pick-input:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 var(--space-1) var(--ring);
+}
+
+.dl-pick-input.is-error {
+  border-color: var(--danger-border);
+}
+
+.dl-pick-input.is-readonly {
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+.dl-pick-input input {
+  min-width: 0;
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.dl-pick-input input::placeholder {
+  color: var(--fg-faint);
+  font-family: var(--font-sans);
+}
+
+.dl-pick-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--fg-faint);
+  cursor: pointer;
+}
+
+.dl-pick-clear:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.dl-state-ic.err {
+  color: var(--danger);
+}
+
+.dl-pop {
+  position: absolute;
+  top: calc(100% + var(--space-1-5));
+  z-index: var(--z-popover, 60);
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-pop);
+  animation: dl-pop-in var(--dur-base) var(--ease-out);
+}
+
+.dl-pop-start {
+  left: 0;
+}
+
+.dl-pop-end {
+  right: 0;
+}
+
+.dl-pop-inline {
+  position: static;
+  display: inline-block;
+  box-shadow: none;
+  animation: none;
+}
+
+.dl-cal {
+  width: calc(var(--space-16) * 4);
+  user-select: none;
+}
+
+.dl-cal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.dl-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-6) + var(--space-1));
+  height: calc(var(--space-6) + var(--space-1));
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.dl-cal-nav:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.dl-cal-nav:focus-visible,
+.dl-day:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 var(--space-0-5) var(--ring);
+}
+
+.dl-cal-title {
+  flex: 1;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+.dl-cal-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.dl-cal-grid th {
+  padding: var(--space-1) 0;
+  color: var(--fg-faint);
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps-tight);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.dl-day-cell {
+  padding: var(--space-0-5);
+  text-align: center;
+}
+
+.dl-day-cell.in-range {
+  background: var(--primary-bg);
+}
+
+.dl-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--space-8) - var(--space-0-5));
+  height: calc(var(--space-8) - var(--space-0-5));
+  margin: 0 auto;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.dl-day:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.dl-day.out {
+  color: var(--fg-faint);
+}
+
+.dl-day.today {
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+  font-weight: var(--weight-bold);
+}
+
+.dl-day.sel,
+.dl-day-cell.range-end .dl-day {
+  background: var(--primary);
+  color: var(--primary-fg);
+  box-shadow: none;
+}
+
+.dl-day:disabled {
+  color: var(--fg-faint);
+  cursor: not-allowed;
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+@keyframes dl-pop-in {
+  from {
+    transform: translateY(calc(var(--space-1) * -1)) scale(0.99);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-pop {
+    animation: none;
+  }
+}
+</style>

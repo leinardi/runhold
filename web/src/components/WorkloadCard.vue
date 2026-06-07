@@ -243,9 +243,7 @@ const staleTooltip = 'Agent offline — action unavailable'
           :title="staleTooltip"
         >
           <Button
-            variant="ghost"
-            size="icon"
-            class="cardact"
+            variant="card-action"
             disabled
             aria-label="Logs"
           >
@@ -254,9 +252,7 @@ const staleTooltip = 'Agent offline — action unavailable'
         </span>
         <Button
           v-else
-          variant="ghost"
-          size="icon"
-          class="cardact"
+          variant="card-action"
           aria-label="Logs"
           title="Logs"
           @click="openRuntime($event, 'logs')"
@@ -270,9 +266,7 @@ const staleTooltip = 'Agent offline — action unavailable'
           :title="staleTooltip"
         >
           <Button
-            variant="ghost"
-            size="icon"
-            class="cardact"
+            variant="card-action"
             disabled
             aria-label="Restart"
           >
@@ -281,9 +275,7 @@ const staleTooltip = 'Agent offline — action unavailable'
         </span>
         <Button
           v-else
-          variant="ghost"
-          size="icon"
-          class="cardact"
+          variant="card-action"
           aria-label="Restart"
           title="Restart"
           @click="handleRestart"
@@ -298,9 +290,7 @@ const staleTooltip = 'Agent offline — action unavailable'
             @click.stop
           >
             <Button
-              variant="ghost"
-              size="icon"
-              class="cardact"
+              variant="card-action"
               aria-label="More actions"
               title="More actions"
             >
@@ -435,7 +425,8 @@ const staleTooltip = 'Agent offline — action unavailable'
         :title="staleTooltip"
       >
         <Button
-          class="btn-primary-sm"
+          variant="default"
+          size="sm"
           disabled
         >
           <RefreshCw :size="14" />
@@ -444,7 +435,9 @@ const staleTooltip = 'Agent offline — action unavailable'
       </span>
       <Button
         v-else-if="showRefreshDigest"
-        class="btn-primary-sm refresh-primary"
+        variant="default"
+        size="sm"
+        class="refresh-primary"
         title="Refresh digest"
         @click="handleRefreshDigest"
       >
@@ -613,57 +606,11 @@ const staleTooltip = 'Agent offline — action unavailable'
 .qa {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   flex-wrap: wrap;
-}
-
-.cardact {
-  width: 36px !important;
-  height: 36px !important;
-  flex: none;
-  border-radius: var(--radius-md) !important;
-  border: 1px solid var(--border-subtle) !important;
-  background: transparent !important;
-  color: var(--fg-muted) !important;
-  padding: 0 !important;
-}
-
-.cardact:hover:not(:disabled) {
-  background: var(--surface-3) !important;
-  color: var(--fg) !important;
-  border-color: var(--border-default) !important;
-}
-
-.cardact:disabled {
-  opacity: 0.4;
 }
 
 .refresh-primary {
   margin-left: auto;
-}
-
-.btn-primary-sm {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 30px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  border-radius: var(--radius-md);
-  background: var(--primary);
-  color: var(--primary-fg, #fff);
-  border: none;
-  cursor: pointer;
-  transition: opacity var(--dur-fast);
-}
-
-.btn-primary-sm:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.btn-primary-sm:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 </style>

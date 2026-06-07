@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import type { Container } from '@/api/containers'
 import { containerKeys } from '@/api/containers'
 import { auditKeys } from '@/api/audit'
@@ -177,116 +178,92 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           v-if="actionsDisabled"
           :title="actionDisabledTooltip"
         >
-          <button
-            class="cardact"
+          <Button
+            variant="card-action"
             disabled
             aria-label="Logs"
           >
-            <ScrollText
-              :size="16"
-              :stroke-width="1.75"
-            />
-          </button>
+            <ScrollText :size="16" />
+          </Button>
         </span>
-        <button
+        <Button
           v-else
-          class="cardact"
+          variant="card-action"
           aria-label="Logs"
           title="Logs"
           @click.stop="openRuntime('logs')"
         >
-          <ScrollText
-            :size="16"
-            :stroke-width="1.75"
-          />
-        </button>
+          <ScrollText :size="16" />
+        </Button>
 
         <!-- Terminal (v0.3) -->
         <span
           v-if="actionsDisabled"
           :title="actionDisabledTooltip"
         >
-          <button
-            class="cardact"
+          <Button
+            variant="card-action"
             disabled
             aria-label="Terminal"
           >
-            <SquareTerminal
-              :size="16"
-              :stroke-width="1.75"
-            />
-          </button>
+            <SquareTerminal :size="16" />
+          </Button>
         </span>
-        <button
+        <Button
           v-else
-          class="cardact"
+          variant="card-action"
           aria-label="Terminal"
           :title="terminalTooltip"
           @click.stop="openRuntime('terminal')"
         >
-          <SquareTerminal
-            :size="16"
-            :stroke-width="1.75"
-          />
-        </button>
+          <SquareTerminal :size="16" />
+        </Button>
 
         <!-- Restart -->
         <span
           v-if="actionsDisabled"
           :title="actionDisabledTooltip"
         >
-          <button
-            class="cardact"
+          <Button
+            variant="card-action"
             disabled
             aria-label="Restart"
           >
-            <RotateCcw
-              :size="16"
-              :stroke-width="1.75"
-            />
-          </button>
+            <RotateCcw :size="16" />
+          </Button>
         </span>
-        <button
+        <Button
           v-else
-          class="cardact"
+          variant="card-action"
           aria-label="Restart"
           title="Restart"
           @click.stop="showRestartConfirm = true"
         >
-          <RotateCcw
-            :size="16"
-            :stroke-width="1.75"
-          />
-        </button>
+          <RotateCcw :size="16" />
+        </Button>
 
         <!-- Inspect -->
         <span
           v-if="actionsDisabled"
           :title="actionDisabledTooltip"
         >
-          <button
-            class="cardact"
+          <Button
+            variant="card-action"
             disabled
             aria-label="Inspect"
           >
-            <FileJson
-              :size="16"
-              :stroke-width="1.75"
-            />
-          </button>
+            <FileJson :size="16" />
+          </Button>
         </span>
-        <button
+        <Button
           v-else
-          class="cardact"
+          variant="card-action"
           aria-label="Inspect"
           title="Inspect"
           @click.stop="openRuntime('inspect')"
         >
-          <FileJson
-            :size="16"
-            :stroke-width="1.75"
-          />
-        </button>
+          <FileJson :size="16" />
+        </Button>
       </div>
     </div>
   </article>
@@ -425,32 +402,4 @@ const terminalTooltip = 'Terminal arrives in v0.3'
   gap: var(--space-1);
 }
 
-.cardact {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-1);
-  color: var(--fg-subtle);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-
-.cardact:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--fg);
-  border-color: var(--border-default);
-}
-
-.cardact:disabled {
-  opacity: 0.4;
-  pointer-events: none;
-}
 </style>

@@ -55,13 +55,15 @@ const config = computed(() => {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   height: 22px;
   padding: 0 var(--space-2-5) 0 var(--space-2);
   border-radius: var(--radius-full);
-  font-family: var(--font-sans);
-  font-weight: var(--weight-medium);
-  font-size: var(--text-sm);
+  font-family: var(--font-cond);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caps-tight);
+  text-transform: uppercase;
   border: 1px solid transparent;
   white-space: nowrap;
 }

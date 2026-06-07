@@ -31,11 +31,15 @@ const label = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  height: 22px;
+  padding: 0 var(--space-2-5) 0 var(--space-2);
   border-radius: var(--radius-full);
-  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1-5);
   border: 1px solid transparent;
+  font-family: var(--font-cond);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps-tight);
+  text-transform: uppercase;
 }
 
 .agent-pill--online {

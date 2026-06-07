@@ -28,17 +28,20 @@ const label = computed(() => {
 .type-chip {
   display: inline-flex;
   align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2-5);
   font-size: var(--text-caption);
-  font-weight: 500;
-  border-radius: var(--radius-sm);
-  padding: 1px 6px;
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border-default);
   background: var(--surface-3);
   color: var(--fg-muted);
 }
 
 .type-chip--lg {
-  font-size: 13px;
-  padding: 2px 10px;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
 }
 </style>

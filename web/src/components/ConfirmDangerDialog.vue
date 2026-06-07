@@ -81,7 +81,7 @@ const isBlocked = computed(() => props.protected === true)
         </AlertDialogCancel>
         <AlertDialogAction
           :disabled="isBlocked"
-          class="bg-[var(--danger-solid)] text-[var(--fg-on-solid)] hover:bg-[var(--danger-solid-hover)] disabled:opacity-50 disabled:cursor-not-allowed"
+          variant="danger-solid"
           @click="!isBlocked && emit('confirm')"
         >
           {{ confirmLabel ?? 'Confirm' }}
