@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Shield,
   Users,
@@ -18,22 +19,26 @@ import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
 import EmptyState from '@/components/EmptyState.vue'
 
+const { t } = useI18n()
+
 type Section = 'authentication' | 'rbac' | 'agents' | 'registries' | 'notifications' | 'maintenance' | 'terminal' | 'audit' | 'appearance'
 
-const SECTIONS: { id: Section; label: string; icon: typeof Shield }[] = [
-  { id: 'authentication', label: 'Authentication', icon: Shield },
-  { id: 'rbac', label: 'RBAC', icon: Users },
-  { id: 'agents', label: 'Agents', icon: Radio },
-  { id: 'registries', label: 'Registries', icon: Package },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'maintenance', label: 'Maintenance config source', icon: GitBranch },
-  { id: 'terminal', label: 'Terminal policy', icon: SquareTerminal },
-  { id: 'audit', label: 'Audit sinks', icon: Archive },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
+const SECTIONS: { id: Section; icon: typeof Shield }[] = [
+  { id: 'authentication', icon: Shield },
+  { id: 'rbac', icon: Users },
+  { id: 'agents', icon: Radio },
+  { id: 'registries', icon: Package },
+  { id: 'notifications', icon: Bell },
+  { id: 'maintenance', icon: GitBranch },
+  { id: 'terminal', icon: SquareTerminal },
+  { id: 'audit', icon: Archive },
+  { id: 'appearance', icon: Palette },
 ]
 
 const activeSection = ref<Section>('appearance')
 const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSection.value))
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const currentSectionLabel = computed(() => currentSection.value ? t(`settings.page.sections.${currentSection.value.id}`) : activeSection.value)
 
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
@@ -69,9 +74,9 @@ function toggleReducedMotion() {
   <div class="settings">
     <div class="page-head">
       <div>
-        <h1>Settings</h1>
+        <h1>{{ t('settings.page.heading') }}</h1>
         <p class="sub">
-          Cluster-wide configuration · most operators rarely need to be here
+          {{ t('settings.page.sub') }}
         </p>
       </div>
     </div>
@@ -80,7 +85,7 @@ function toggleReducedMotion() {
       <!-- Left nav -->
       <nav
         class="settings-nav"
-        aria-label="Settings sections"
+        :aria-label="t('settings.page.navAriaLabel')"
       >
         <button
           v-for="s in SECTIONS"
@@ -95,7 +100,8 @@ function toggleReducedMotion() {
             :size="16"
             :stroke-width="1.75"
           />
-          {{ s.label }}
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ t(`settings.page.sections.${s.id}`) }}
         </button>
       </nav>
 
@@ -108,16 +114,16 @@ function toggleReducedMotion() {
             <div class="set-row">
               <div>
                 <div class="set-label">
-                  Theme
+                  {{ t('settings.appearance.theme.label') }}
                 </div>
                 <div class="set-help">
-                  System follows your device appearance; Light and Dark override it.
+                  {{ t('settings.appearance.theme.help') }}
                 </div>
               </div>
               <div
                 class="seg"
                 role="radiogroup"
-                aria-label="Theme"
+                :aria-label="t('settings.appearance.theme.label')"
               >
                 <button
                   role="radio"
@@ -126,7 +132,7 @@ function toggleReducedMotion() {
                   :class="{ on: theme === 'system' }"
                   @click="setTheme('system')"
                 >
-                  <Monitor :size="14" />System
+                  <Monitor :size="14" />{{ t('settings.appearance.theme.system') }}
                 </button>
                 <button
                   role="radio"
@@ -135,7 +141,7 @@ function toggleReducedMotion() {
                   :class="{ on: theme === 'light' }"
                   @click="setTheme('light')"
                 >
-                  <Sun :size="14" />Light
+                  <Sun :size="14" />{{ t('settings.appearance.theme.light') }}
                 </button>
                 <button
                   role="radio"
@@ -144,7 +150,7 @@ function toggleReducedMotion() {
                   :class="{ on: theme === 'dark' }"
                   @click="setTheme('dark')"
                 >
-                  <Moon :size="14" />Dark
+                  <Moon :size="14" />{{ t('settings.appearance.theme.dark') }}
                 </button>
               </div>
             </div>
@@ -153,10 +159,10 @@ function toggleReducedMotion() {
             <div class="set-row">
               <div>
                 <div class="set-label">
-                  Reduce motion
+                  {{ t('settings.appearance.reduceMotion.label') }}
                 </div>
                 <div class="set-help">
-                  Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference.
+                  {{ t('settings.appearance.reduceMotion.help') }}
                 </div>
               </div>
               <button
@@ -174,16 +180,16 @@ function toggleReducedMotion() {
             <div class="set-row">
               <div>
                 <div class="set-label">
-                  Density
+                  {{ t('settings.appearance.density.label') }}
                 </div>
                 <div class="set-help">
-                  Comfortable spacing suits most operators; compact fits more rows on screen.
+                  {{ t('settings.appearance.density.help') }}
                 </div>
               </div>
               <div
                 class="seg"
                 role="radiogroup"
-                aria-label="Density"
+                :aria-label="t('settings.appearance.density.label')"
               >
                 <button
                   role="radio"
@@ -192,7 +198,7 @@ function toggleReducedMotion() {
                   :class="{ on: density === 'comfortable' }"
                   @click="setDensity('comfortable')"
                 >
-                  Comfortable
+                  {{ t('settings.appearance.density.comfortable') }}
                 </button>
                 <button
                   role="radio"
@@ -201,7 +207,7 @@ function toggleReducedMotion() {
                   :class="{ on: density === 'compact' }"
                   @click="setDensity('compact')"
                 >
-                  Compact
+                  {{ t('settings.appearance.density.compact') }}
                 </button>
               </div>
             </div>
@@ -213,8 +219,8 @@ function toggleReducedMotion() {
           <div class="card-b">
             <EmptyState
               variant="plain"
-              :heading="currentSection?.label ?? activeSection"
-              body="This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces."
+              :heading="currentSectionLabel"
+              :body="t('settings.page.placeholderBody')"
             >
               <template #icon>
                 <component

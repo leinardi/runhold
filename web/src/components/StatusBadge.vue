@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AlertCircle, CheckCircle, Loader, Pause, RotateCw, XCircle } from '@lucide/vue'
 
 type Status = 'running' | 'restarting' | 'pending' | 'paused' | 'failed' | 'complete' | 'shutdown' | 'starting'
@@ -8,27 +9,29 @@ const props = defineProps<{
   status: Status
 }>()
 
+const { t } = useI18n()
+
 // fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.status) {
     case 'running':
-      return { icon: CheckCircle, cls: 'status--ok', label: 'Running', pulse: true }
+      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.running'), pulse: true }
     case 'complete':
-      return { icon: CheckCircle, cls: 'status--ok', label: 'Complete', pulse: false }
+      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.complete'), pulse: false }
     case 'restarting':
-      return { icon: RotateCw, cls: 'status--warn', label: 'Restarting', pulse: false }
+      return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.restarting'), pulse: false }
     case 'starting':
-      return { icon: RotateCw, cls: 'status--warn', label: 'Starting', pulse: false }
+      return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.starting'), pulse: false }
     case 'pending':
-      return { icon: Loader, cls: 'status--info', label: 'Pending', pulse: false }
+      return { icon: Loader, cls: 'status--info', label: t('badges.status.pending'), pulse: false }
     case 'paused':
-      return { icon: Pause, cls: 'status--muted', label: 'Paused', pulse: false }
+      return { icon: Pause, cls: 'status--muted', label: t('badges.status.paused'), pulse: false }
     case 'failed':
-      return { icon: XCircle, cls: 'status--danger', label: 'Failed', pulse: false }
+      return { icon: XCircle, cls: 'status--danger', label: t('badges.status.failed'), pulse: false }
     case 'shutdown':
-      return { icon: XCircle, cls: 'status--danger', label: 'Shutdown', pulse: false }
+      return { icon: XCircle, cls: 'status--danger', label: t('badges.status.shutdown'), pulse: false }
     default:
-      return { icon: AlertCircle, cls: 'status--muted', label: props.status, pulse: false }
+      return { icon: AlertCircle, cls: 'status--muted', label: null, pulse: false }
   }
 })
 </script>
@@ -47,7 +50,7 @@ const config = computed(() => {
       :class="{ 'status-badge__icon--pulse': config.pulse }"
       aria-hidden="true"
     />
-    <span class="status-badge__label">{{ config.label }}</span>
+    <span class="status-badge__label">{{ config.label ?? props.status }}</span>
   </span>
 </template>
 

@@ -1,0 +1,95 @@
+{
+  "nodes": {
+    "page": {
+      "heading": "Nodes",
+      "sub": "Swarm node health & agent connectivity · multi-node is first-class",
+      "filterAriaLabel": "Filter nodes",
+      "searchPlaceholder": "Filter by node, address, role…",
+      "listAriaLabel": "Nodes",
+      "error": "Failed to load nodes.",
+      "filter": {
+        "all": "All",
+        "online": "Online",
+        "offline": "Offline / degraded"
+      },
+      "empty": {
+        "noMatch": {
+          "heading": "No nodes match this filter.",
+          "cta": "Clear filters"
+        }
+      }
+    },
+    "card": {
+      "openAriaLabel": "Open node {name}",
+      "actionsAriaLabel": "Actions for {name}",
+      "leader": "leader",
+      "disk": "Disk",
+      "diskUnknown": "unknown",
+      "diskOfflineStale": "agent offline · stale",
+      "diskReclaimable": "reclaimable",
+      "services": "services",
+      "containers": "containers",
+      "cpu": "CPU",
+      "action": {
+        "inspect": "Inspect",
+        "inspectTitle": "Inspect",
+        "prune": "Prune",
+        "pruneTitle": "Prune",
+        "pruneDisabledTitle": "Agent offline — prune disabled"
+      }
+    },
+    "detail": {
+      "back": "Nodes",
+      "role": {
+        "manager": "Swarm manager",
+        "worker": "Swarm worker",
+        "managerLabel": "Manager",
+        "workerLabel": "Worker",
+        "leader": "leader"
+      },
+      "offlineBanner": "This node's agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
+      "sumcard": {
+        "agent": "Agent",
+        "dockerEngine": "Docker engine",
+        "swarmRole": "Swarm role",
+        "diskReclaimable": "Disk reclaimable",
+        "lastSeen": "last seen {relative}",
+        "diskPending": "disk data pending v0.3",
+        "diskUnknown": "unknown · stale",
+        "availability": "availability {value}"
+      },
+      "card": {
+        "workloadsOnNode": "Workloads on this node",
+        "workloadCount": "{n} workloads",
+        "prunePreview": "Prune preview",
+        "recentNodeEvents": "Recent node events"
+      },
+      "tableHeaders": {
+        "workload": "Workload",
+        "image": "Image",
+        "state": "State",
+        "replicas": "Replicas"
+      },
+      "heartbeat": "heartbeat",
+      "noWorkloads": "No workloads on this node.",
+      "pruneOffline": "Prune preview is unavailable while {hostname}'s agent is offline.",
+      "pruneDryRun": "Dry-run of docker system prune on {hostname}. Running resources are never touched. Review before you run.",
+      "pruneRequiresAgent": "Prune data requires agent v0.3+.",
+      "noEventsOffline": "No events since the agent went offline at {relative}.",
+      "noEvents": "No events recorded for this node.",
+      "action": {
+        "inspect": "Inspect",
+        "inspectTitle": "Inspect",
+        "prunePreview": "Prune preview",
+        "inspectOfflineTitle": "Agent offline — cannot reach the Docker engine",
+        "actionsOfflineTitle": "Agent offline — actions are disabled on this node",
+        "runPrune": "Run prune",
+        "viewContainers": "View containers",
+        "viewAgentLogs": "View agent logs",
+        "agentLogsOffline": "Agent offline — no live log stream",
+        "showPrune": "Show",
+        "hidePrune": "Hide"
+      }
+    }
+  }
+}

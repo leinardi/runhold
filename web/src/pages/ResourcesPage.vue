@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
@@ -8,14 +9,16 @@ import { volumeKeys, listVolumes } from '@/api/volumes'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
+const { t } = useI18n()
+
 type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
-const RES_TABS: { id: ResTab; label: string; icon: typeof Network }[] = [
-  { id: 'networks', label: 'Networks', icon: Network },
-  { id: 'volumes', label: 'Volumes', icon: HardDrive },
-  { id: 'configs', label: 'Configs', icon: FileCog },
-  { id: 'secrets', label: 'Secrets', icon: KeyRound },
-  { id: 'images', label: 'Images', icon: Layers },
+const RES_TABS: { id: ResTab; icon: typeof Network }[] = [
+  { id: 'networks', icon: Network },
+  { id: 'volumes', icon: HardDrive },
+  { id: 'configs', icon: FileCog },
+  { id: 'secrets', icon: KeyRound },
+  { id: 'images', icon: Layers },
 ]
 
 const route = useRoute()
@@ -134,9 +137,9 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
   <div class="resources">
     <div class="page-head">
       <div>
-        <h1>Resources</h1>
+        <h1>{{ t('resources.page.heading') }}</h1>
         <p class="sub">
-          Networks, volumes, configs, secrets, and images · observation and actions together
+          {{ t('resources.page.sub') }}
         </p>
       </div>
     </div>
@@ -147,22 +150,23 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       style="margin-bottom: 14px"
     >
       <button
-        v-for="t in RES_TABS"
-        :key="t.id"
+        v-for="tab in RES_TABS"
+        :key="tab.id"
         class="tab"
-        :class="{ active: activeTab === t.id }"
-        @click="changeTab(t.id)"
+        :class="{ active: activeTab === tab.id }"
+        @click="changeTab(tab.id)"
       >
         <component
-          :is="t.icon"
+          :is="tab.icon"
           :size="15"
           :stroke-width="1.75"
         />
-        {{ t.label }}
+        <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+        {{ t(`resources.page.tabs.${tab.id}`) }}
         <span
           class="faint mono"
           style="margin-left: 2px"
-        >{{ tabCounts[t.id] }}</span>
+        >{{ tabCounts[tab.id] }}</span>
       </button>
     </div>
 
@@ -170,23 +174,23 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     <div
       class="filterbar"
       role="group"
-      :aria-label="`Filter ${activeTab}`"
+      :aria-label="t('resources.page.filterAriaLabel', { tab: activeTab })"
     >
       <SearchInput
         v-model="searchQuery"
-        :placeholder="`Filter ${activeTab} by name…`"
+        :placeholder="t('resources.page.searchPlaceholder', { tab: activeTab })"
         variant="filter"
         :max-width="240"
       />
-      <span class="fb-count">{{ currentRows }} of {{ totalRows }}</span>
+      <span class="fb-count">{{ currentRows }} {{ t('common.of') }} {{ totalRows }}</span>
     </div>
 
     <!-- Networks -->
     <template v-if="activeTab === 'networks'">
       <EmptyState
         v-if="!filteredNetworks.length"
-        heading="No networks match this filter."
-        cta-label="Clear filters"
+        :heading="t('resources.empty.networks')"
+        :cta-label="t('resources.empty.clearFilters')"
         @cta="clearFilters"
       >
         <template #icon>
@@ -202,12 +206,12 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Driver</th>
-                <th>Scope</th>
-                <th>Internal</th>
+                <th>{{ t('resources.table.networks.name') }}</th>
+                <th>{{ t('resources.table.networks.driver') }}</th>
+                <th>{{ t('resources.table.networks.scope') }}</th>
+                <th>{{ t('resources.table.networks.internal') }}</th>
                 <th class="col-actions">
-                  Actions
+                  {{ t('resources.table.networks.actions') }}
                 </th>
               </tr>
             </thead>
@@ -236,26 +240,26 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                   {{ n.scope }}
                 </td>
                 <td data-label="Internal">
-                  <span class="subtle">{{ n.internal ? 'Yes' : 'No' }}</span>
+                  <span class="subtle">{{ n.internal ? t('common.yes') : t('common.no') }}</span>
                 </td>
                 <td class="col-actions">
                   <div
                     class="qa"
                     role="toolbar"
-                    aria-label="Resource actions"
+                    :aria-label="t('resources.table.actionsAriaLabel')"
                   >
                     <button
                       class="iconact"
-                      aria-label="Inspect"
-                      title="Inspect"
+                      :aria-label="t('resources.action.inspect')"
+                      :title="t('resources.action.inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span title="In use — removal blocked">
+                    <span :title="t('resources.action.inUse')">
                       <button
                         class="iconact"
                         disabled
-                        aria-label="Remove"
+                        :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
@@ -273,8 +277,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     <template v-else-if="activeTab === 'volumes'">
       <EmptyState
         v-if="!filteredVolumes.length"
-        heading="No volumes match this filter."
-        cta-label="Clear filters"
+        :heading="t('resources.empty.volumes')"
+        :cta-label="t('resources.empty.clearFilters')"
         @cta="clearFilters"
       >
         <template #icon>
@@ -290,12 +294,12 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Driver</th>
-                <th>Scope</th>
-                <th>Mountpoint</th>
+                <th>{{ t('resources.table.volumes.name') }}</th>
+                <th>{{ t('resources.table.volumes.driver') }}</th>
+                <th>{{ t('resources.table.volumes.scope') }}</th>
+                <th>{{ t('resources.table.volumes.mountpoint') }}</th>
                 <th class="col-actions">
-                  Actions
+                  {{ t('resources.table.volumes.actions') }}
                 </th>
               </tr>
             </thead>
@@ -333,20 +337,20 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                   <div
                     class="qa"
                     role="toolbar"
-                    aria-label="Resource actions"
+                    :aria-label="t('resources.table.actionsAriaLabel')"
                   >
                     <button
                       class="iconact"
-                      aria-label="Inspect"
-                      title="Inspect"
+                      :aria-label="t('resources.action.inspect')"
+                      :title="t('resources.action.inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span title="In use — removal blocked">
+                    <span :title="t('resources.action.inUse')">
                       <button
                         class="iconact"
                         disabled
-                        aria-label="Remove"
+                        :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
@@ -364,8 +368,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     <template v-else-if="activeTab === 'configs'">
       <EmptyState
         v-if="!filteredConfigs.length"
-        heading="No configs match this filter."
-        cta-label="Clear filters"
+        :heading="t('resources.empty.configs')"
+        :cta-label="t('resources.empty.clearFilters')"
         @cta="clearFilters"
       >
         <template #icon>
@@ -381,11 +385,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Created</th>
-                <th>Labels</th>
+                <th>{{ t('resources.table.configs.name') }}</th>
+                <th>{{ t('resources.table.configs.created') }}</th>
+                <th>{{ t('resources.table.configs.labels') }}</th>
                 <th class="col-actions">
-                  Actions
+                  {{ t('resources.table.configs.actions') }}
                 </th>
               </tr>
             </thead>
@@ -424,20 +428,20 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                   <div
                     class="qa"
                     role="toolbar"
-                    aria-label="Resource actions"
+                    :aria-label="t('resources.table.actionsAriaLabel')"
                   >
                     <button
                       class="iconact"
-                      aria-label="Inspect"
-                      title="Inspect"
+                      :aria-label="t('resources.action.inspect')"
+                      :title="t('resources.action.inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span title="In use — removal blocked">
+                    <span :title="t('resources.action.inUse')">
                       <button
                         class="iconact"
                         disabled
-                        aria-label="Remove"
+                        :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
@@ -455,8 +459,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     <template v-else-if="activeTab === 'secrets'">
       <EmptyState
         v-if="!filteredSecrets.length"
-        heading="No secrets match this filter."
-        cta-label="Clear filters"
+        :heading="t('resources.empty.secrets')"
+        :cta-label="t('resources.empty.clearFilters')"
         @cta="clearFilters"
       >
         <template #icon>
@@ -473,17 +477,17 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
             :size="14"
             :stroke-width="1.75"
           />
-          Metadata only — secret values are never shown.
+          {{ t('resources.table.secrets.metadataOnly') }}
         </div>
         <div class="tbl-wrap">
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Created</th>
-                <th>Labels</th>
+                <th>{{ t('resources.table.secrets.name') }}</th>
+                <th>{{ t('resources.table.secrets.created') }}</th>
+                <th>{{ t('resources.table.secrets.labels') }}</th>
                 <th class="col-actions">
-                  Actions
+                  {{ t('resources.table.secrets.actions') }}
                 </th>
               </tr>
             </thead>
@@ -512,20 +516,20 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                   <div
                     class="qa"
                     role="toolbar"
-                    aria-label="Resource actions"
+                    :aria-label="t('resources.table.actionsAriaLabel')"
                   >
                     <button
                       class="iconact"
-                      aria-label="Inspect"
-                      title="Inspect"
+                      :aria-label="t('resources.action.inspect')"
+                      :title="t('resources.action.inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span title="In use — removal blocked">
+                    <span :title="t('resources.action.inUse')">
                       <button
                         class="iconact"
                         disabled
-                        aria-label="Remove"
+                        :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
@@ -542,8 +546,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     <!-- Images (placeholder) -->
     <template v-else>
       <EmptyState
-        heading="Image inventory coming in v0.3."
-        body="Image scanning, digest comparison, and policy badges will appear here."
+        :heading="t('resources.empty.images.heading')"
+        :body="t('resources.empty.images.body')"
       >
         <template #icon>
           <Layers :size="20" />

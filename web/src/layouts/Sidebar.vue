@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   Boxes,
   CalendarClock,
@@ -15,20 +16,21 @@ import { useSidebar } from '@/composables/useSidebar'
 import { useProblems } from '@/composables/useProblems'
 import logomarkUrl from '@/assets/logomark.svg'
 
+const { t } = useI18n()
 const route = useRoute()
 const { collapsed } = useSidebar()
 const { count: problemCount } = useProblems()
 
-const navItems = [
-  { name: 'Dashboard', to: '/', routeName: 'dashboard', icon: LayoutDashboard },
-  { name: 'Workloads', to: '/workloads', routeName: 'workloads', icon: Boxes },
-  { name: 'Containers', to: '/containers', routeName: 'containers', icon: Container },
-  { name: 'Resources', to: '/resources/networks', routeName: 'resources', icon: Network },
-  { name: 'Nodes', to: '/nodes', routeName: 'nodes', icon: Server },
-  { name: 'Maintenance', to: '/maintenance', routeName: 'maintenance', icon: CalendarClock },
-  { name: 'Activity', to: '/activity', routeName: 'activity', icon: History },
-  { name: 'Settings', to: '/settings', routeName: 'settings', icon: Settings },
-]
+const navItems = computed(() => [
+  { name: t('shell.sidebar.nav.dashboard'), to: '/', routeName: 'dashboard', icon: LayoutDashboard },
+  { name: t('shell.sidebar.nav.workloads'), to: '/workloads', routeName: 'workloads', icon: Boxes },
+  { name: t('shell.sidebar.nav.containers'), to: '/containers', routeName: 'containers', icon: Container },
+  { name: t('shell.sidebar.nav.resources'), to: '/resources/networks', routeName: 'resources', icon: Network },
+  { name: t('shell.sidebar.nav.nodes'), to: '/nodes', routeName: 'nodes', icon: Server },
+  { name: t('shell.sidebar.nav.maintenance'), to: '/maintenance', routeName: 'maintenance', icon: CalendarClock },
+  { name: t('shell.sidebar.nav.activity'), to: '/activity', routeName: 'activity', icon: History },
+  { name: t('shell.sidebar.nav.settings'), to: '/settings', routeName: 'settings', icon: Settings },
+])
 
 const ROUTE_PARENT: Record<string, string> = {
   'workload-detail': 'workloads',
@@ -52,7 +54,7 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
   <aside
     class="sidebar"
     :class="sidebarClass"
-    aria-label="Main"
+    :aria-label="t('shell.sidebar.mainLabel')"
   >
     <div
       class="sidebar__logo"
@@ -66,13 +68,14 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
         height="26"
       >
       <span class="sidebar__wordmark">
+        <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
         <span class="sidebar__logo-drift">Drift</span><span class="sidebar__logo-lock">Lock</span>
       </span>
     </div>
 
     <nav
       role="navigation"
-      aria-label="Main navigation"
+      :aria-label="t('shell.sidebar.mainNav')"
     >
       <ul
         class="sidebar__nav"
@@ -98,7 +101,7 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
             <span
               v-if="item.routeName === 'dashboard' && problemCount > 0"
               class="sidebar__count"
-              :title="`${problemCount} items need attention`"
+              :title="t('shell.sidebar.attentionTitle', { count: problemCount })"
             >{{ problemCount }}</span>
           </RouterLink>
         </li>
@@ -110,16 +113,28 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
     <div
       v-if="isDemoMode"
       class="sidebar__demo"
-      aria-label="Demo mode active"
+      :aria-label="t('shell.sidebar.demoMode')"
     >
-      <span class="sidebar__demo-text">DEMO MODE</span>
+      <span class="sidebar__demo-text">{{ t('shell.sidebar.demoMode') }}</span>
     </div>
 
     <div
       class="sidebar__hint"
       aria-hidden="true"
     >
-      <span class="sidebar__hint-text">Press <kbd>?</kbd> for shortcuts · <kbd>g</kbd> then a key to navigate</span>
+      <i18n-t
+        keypath="shell.sidebar.shortcutsHint"
+        tag="span"
+        class="sidebar__hint-text"
+        scope="global"
+      >
+        <template #key>
+          <kbd>?</kbd>
+        </template>
+        <template #nav>
+          <kbd>g</kbd>
+        </template>
+      </i18n-t>
     </div>
   </aside>
 </template>

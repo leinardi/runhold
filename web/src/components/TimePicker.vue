@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock, X } from '@lucide/vue'
 import { formatTime, normalizeTime, parseTime, type TimeValue } from '@/lib/pickers'
 
@@ -37,6 +38,8 @@ const emit = defineEmits<{
   change: [value: TimeValue | null, formatted: string]
 }>()
 
+const { t } = useI18n()
+
 const open = ref(false)
 const text = ref('')
 const parseError = ref(false)
@@ -45,7 +48,7 @@ const input = ref<HTMLInputElement | null>(null)
 
 const selected = computed(() => normalizeTime(props.modelValue))
 const effectiveState = computed(() => parseError.value ? 'error' : props.state)
-const placeholder = computed(() => props.placeholder ?? (props.format === '12h' ? 'hh:mm AM' : 'HH:mm'))
+const placeholder = computed(() => props.placeholder ?? (props.format === '12h' ? t('pickers.time.placeholder12h') : t('pickers.time.placeholder24h')))
 const hours = computed(() => props.format === '12h'
   ? Array.from({ length: 12 }, (_, index) => index + 1)
   : Array.from({ length: 24 }, (_, index) => index))
@@ -180,7 +183,7 @@ onUnmounted(() => {
           v-if="clearable && selected && !disabled && !readonly"
           class="dl-pick-clear"
           type="button"
-          aria-label="Clear time"
+          :aria-label="t('pickers.time.clearAriaLabel')"
           @mousedown.prevent
           @click="clear"
         >
@@ -202,13 +205,13 @@ onUnmounted(() => {
         class="dl-pop dl-time-pop"
         :class="`dl-pop-${align}`"
         role="dialog"
-        aria-label="Choose time"
+        :aria-label="t('pickers.time.chooseAriaLabel')"
       >
         <div class="dl-tcols">
           <div
             class="dl-tcol"
             role="listbox"
-            aria-label="Hour"
+            :aria-label="t('pickers.time.hourAriaLabel')"
           >
             <button
               v-for="hour in hours"
@@ -227,7 +230,7 @@ onUnmounted(() => {
           <div
             class="dl-tcol"
             role="listbox"
-            aria-label="Minute"
+            :aria-label="t('pickers.time.minuteAriaLabel')"
           >
             <button
               v-for="minute in minutes"
@@ -247,7 +250,7 @@ onUnmounted(() => {
             <div
               class="dl-tcol"
               role="listbox"
-              aria-label="Second"
+              :aria-label="t('pickers.time.secondAriaLabel')"
             >
               <button
                 v-for="second in seconds"
@@ -267,7 +270,7 @@ onUnmounted(() => {
             v-if="format === '12h'"
             class="dl-tcol dl-tcol-ap"
             role="listbox"
-            aria-label="Period"
+            :aria-label="t('pickers.time.periodAriaLabel')"
           >
             <button
               v-for="period in ['AM', 'PM'] as const"
@@ -290,7 +293,7 @@ onUnmounted(() => {
       v-if="parseError"
       class="dl-field-hint err"
     >
-      <AlertCircle :size="12" />Unrecognised time.
+      <AlertCircle :size="12" />{{ t('pickers.time.invalidTime') }}
     </div>
     <div
       v-else-if="hint"

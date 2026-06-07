@@ -1,0 +1,53 @@
+{
+  "pickers": {
+    "date": {
+      "placeholder": "Select date...",
+      "clearAriaLabel": "Clear date",
+      "chooseAriaLabel": "Choose date",
+      "prevMonthAriaLabel": "Previous month",
+      "nextMonthAriaLabel": "Next month",
+      "calendarAriaLabel": "Calendar",
+      "invalidDate": "Unrecognised date."
+    },
+    "time": {
+      "clearAriaLabel": "Clear time",
+      "chooseAriaLabel": "Choose time",
+      "hourAriaLabel": "Hour",
+      "minuteAriaLabel": "Minute",
+      "secondAriaLabel": "Second",
+      "periodAriaLabel": "Period",
+      "invalidTime": "Unrecognised time.",
+      "placeholder12h": "hh:mm AM",
+      "placeholder24h": "HH:mm"
+    },
+    "range": {
+      "placeholder": "Select range...",
+      "popoverAriaLabel": "Custom range",
+      "presetsAriaLabel": "Presets",
+      "from": "From",
+      "to": "To",
+      "startDate": "Start date",
+      "startTime": "Start time",
+      "endDate": "End date",
+      "endTime": "End time",
+      "clear": "Clear",
+      "cancel": "Cancel",
+      "apply": "Apply",
+      "validation": {
+        "bothRequired": "Select both a start and an end.",
+        "startBeforeEnd": "Start must be on or before end.",
+        "startTooEarly": "Start is before the earliest allowed date.",
+        "endTooLate": "End is after the latest allowed date.",
+        "tooShort": "Range is shorter than the minimum duration.",
+        "tooLong": "Range exceeds the maximum duration."
+      },
+      "presets": {
+        "15m": "Last 15 minutes",
+        "1h": "Last 1 hour",
+        "6h": "Last 6 hours",
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days"
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "badges": {
+    "status": {
+      "running": "Running",
+      "complete": "Complete",
+      "restarting": "Restarting",
+      "starting": "Starting",
+      "pending": "Pending",
+      "paused": "Paused",
+      "failed": "Failed",
+      "shutdown": "Shutdown"
+    },
+    "drift": {
+      "imageDrift": {
+        "label": "Digest drift",
+        "title": "Running digest differs from the declared reference."
+      },
+      "rollback": {
+        "label": "Rollback detected",
+        "title": "An update was rolled back to the previous spec."
+      },
+      "unmanaged": {
+        "label": "Unmanaged",
+        "title": "Not declared in IaC. DriftLock observes but does not manage it."
+      },
+      "agentOffline": {
+        "label": "Agent offline",
+        "title": "The node's agent is unreachable; state may be stale."
+      },
+      "orphaned": {
+        "label": "Orphaned container",
+        "title": "A Compose container whose project is no longer declared."
+      }
+    },
+    "update": {
+      "current": {
+        "label": "Current",
+        "title": "Running digest matches the declared reference."
+      },
+      "available": {
+        "label": "Update available",
+        "title": "Same reference, new digest. DriftLock can apply it."
+      },
+      "major": {
+        "label": "Major available",
+        "title": "Newer major version exists. Informational only; adopt via IaC."
+      },
+      "pinned": {
+        "label": "Pinned",
+        "title": "Semver-pinned tag; automatic refresh disabled by policy."
+      },
+      "monitor": {
+        "label": "Monitor only",
+        "title": "Policy: observe but never refresh."
+      },
+      "authFailed": {
+        "label": "Registry auth failed",
+        "title": "Cannot reach registry; digest check skipped."
+      },
+      "staleTooltip": "{base} Agent offline — digest check may be stale."
+    },
+    "stale": {
+      "label": "stale",
+      "noLastSeen": "Data may be stale.",
+      "lastSeen": "Last seen {relative}"
+    }
+  }
+}

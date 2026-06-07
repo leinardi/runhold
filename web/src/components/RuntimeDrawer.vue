@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Check,
   Clock,
@@ -65,7 +66,9 @@ const inspectLoading = ref(false)
 const pretty = ref(true)
 const copied = ref(false)
 const logsLive = ref(true)
-const logsRangeLabel = ref('Last 15 minutes')
+const { t } = useI18n()
+
+const logsRangeLabel = ref(t('drawer.range.preset15m'))
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
 const logsWrap = ref(false)
@@ -99,22 +102,29 @@ const visibleLogLines = computed(() => {
   return Number.isFinite(cap) ? logsLines.value.slice(-cap) : logsLines.value
 })
 
+const logsStreamHeader = computed(() => {
+  const cap = logsLineCap.value === 'all'
+    ? t('drawer.logs.capAll')
+    : t('drawer.logs.capLines', { count: logsLineCap.value })
+  return t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap })
+})
+
 function targetLabel(type: RuntimeTargetType): string {
-  return type === 'service' ? 'workload' : 'container'
+  return type === 'service' ? t('drawer.targetLabel.service') : t('drawer.targetLabel.container')
 }
 
 // fallow-ignore-next-line complexity
 function updateLogsRange(value: DateRangeValue | null, presetKey: string | null) {
   if (!value?.from || !value.to) {
-    logsRangeLabel.value = 'All time'
+    logsRangeLabel.value = t('drawer.range.allTime')
     return
   }
   const presetLabels: Record<string, string> = {
-    '15m': 'Last 15 minutes',
-    '1h': 'Last 1 hour',
-    '6h': 'Last 6 hours',
-    '24h': 'Last 24 hours',
-    '7d': 'Last 7 days',
+    '15m': t('drawer.range.preset15m'),
+    '1h': t('drawer.range.preset1h'),
+    '6h': t('drawer.range.preset6h'),
+    '24h': t('drawer.range.preset24h'),
+    '7d': t('drawer.range.preset7d'),
   }
   logsRangeLabel.value = presetKey && presetLabels[presetKey]
     ? presetLabels[presetKey]
@@ -191,7 +201,7 @@ async function startLogs() {
     )
   } catch (err) {
     if (request !== logsRequest) return
-    logsError.value = err instanceof Error ? err.message : 'Failed to start log stream'
+    logsError.value = err instanceof Error ? err.message : t('drawer.logs.starting')
   } finally {
     if (request === logsRequest) logsLoading.value = false
   }
@@ -207,7 +217,7 @@ async function copyJson() {
       copied.value = false
     }, 1400)
   } catch {
-    inspectError.value = 'Failed to copy JSON'
+    inspectError.value = t('drawer.inspect.copyError')
   }
 }
 
@@ -321,7 +331,7 @@ onUnmounted(() => {
             <div
               class="runtime-tabs"
               role="tablist"
-              aria-label="Runtime panel tabs"
+              :aria-label="t('drawer.tabs.ariaLabel')"
             >
               <button
                 class="runtime-tab"
@@ -331,7 +341,7 @@ onUnmounted(() => {
                 :aria-selected="activeTab === 'logs'"
                 @click="activeTab = 'logs'"
               >
-                Logs
+                {{ t('drawer.tabs.logs') }}
               </button>
               <button
                 class="runtime-tab"
@@ -341,7 +351,7 @@ onUnmounted(() => {
                 :aria-selected="activeTab === 'terminal'"
                 @click="activeTab = 'terminal'"
               >
-                Terminal
+                {{ t('drawer.tabs.terminal') }}
               </button>
               <button
                 class="runtime-tab"
@@ -351,13 +361,13 @@ onUnmounted(() => {
                 :aria-selected="activeTab === 'inspect'"
                 @click="activeTab = 'inspect'"
               >
-                Inspect
+                {{ t('drawer.tabs.inspect') }}
               </button>
             </div>
             <button
               class="runtime-icon-btn runtime-icon-btn--full"
               type="button"
-              :aria-label="fullScreen ? 'Exit full screen' : 'Full screen'"
+              :aria-label="fullScreen ? t('drawer.header.exitFullScreen') : t('drawer.header.fullScreen')"
               :aria-pressed="fullScreen"
               @click="fullScreen = !fullScreen"
             >
@@ -370,7 +380,7 @@ onUnmounted(() => {
             <button
               class="runtime-icon-btn"
               type="button"
-              aria-label="Close"
+              :aria-label="t('drawer.header.close')"
               @click="emit('close')"
             >
               <X
@@ -385,7 +395,7 @@ onUnmounted(() => {
           v-if="activeTab === 'logs'"
           class="runtime-logs"
           role="tabpanel"
-          aria-label="Logs"
+          :aria-label="t('drawer.logs.sectionAriaLabel')"
         >
           <div class="runtime-toolbar logs-toolbar">
             <button
@@ -393,14 +403,14 @@ onUnmounted(() => {
               :class="{ on: logsLive }"
               type="button"
               :aria-pressed="logsLive"
-              title="Stream new lines and stick to the bottom"
+              :title="t('drawer.logs.liveTailTitle')"
               @click="logsLive = !logsLive"
             >
               <span
                 class="logs-led"
                 aria-hidden="true"
               />
-              Live tail
+              {{ t('drawer.logs.liveTail') }}
             </button>
 
             <div class="logs-range">
@@ -416,7 +426,7 @@ onUnmounted(() => {
 
             <label
               class="logs-select"
-              title="Line limit — how many entries to retrieve"
+              :title="t('drawer.logs.lineLimit')"
             >
               <List
                 :size="13"
@@ -426,13 +436,13 @@ onUnmounted(() => {
               />
               <select
                 v-model="logsLineCap"
-                aria-label="Line limit"
+                :aria-label="t('drawer.logs.lineLimitAriaLabel')"
               >
-                <option value="100">100 lines</option>
-                <option value="500">500 lines</option>
-                <option value="1000">1000 lines</option>
-                <option value="5000">5000 lines</option>
-                <option value="all">All available</option>
+                <option value="100">{{ t('drawer.logs.lines100') }}</option>
+                <option value="500">{{ t('drawer.logs.lines500') }}</option>
+                <option value="1000">{{ t('drawer.logs.lines1000') }}</option>
+                <option value="5000">{{ t('drawer.logs.lines5000') }}</option>
+                <option value="all">{{ t('drawer.logs.linesAll') }}</option>
               </select>
             </label>
 
@@ -448,7 +458,7 @@ onUnmounted(() => {
                 :stroke-width="1.75"
                 aria-hidden="true"
               />
-              Timestamps
+              {{ t('drawer.logs.timestamps') }}
             </button>
 
             <button
@@ -463,7 +473,7 @@ onUnmounted(() => {
                 :stroke-width="1.75"
                 aria-hidden="true"
               />
-              Wrap
+              {{ t('drawer.logs.wrap') }}
             </button>
           </div>
 
@@ -473,7 +483,7 @@ onUnmounted(() => {
           >
             <div class="ln">
               <span class="mg subtle">
-                # streaming {{ targetId }} · {{ logsRangeLabel }} · {{ logsLineCap === 'all' ? 'all lines' : `${logsLineCap} line cap` }}
+                {{ logsStreamHeader }}
               </span>
             </div>
             <div
@@ -485,7 +495,7 @@ onUnmounted(() => {
                 class="spin"
                 aria-hidden="true"
               />
-              Starting log stream…
+              {{ t('drawer.logs.starting') }}
             </div>
             <div
               v-else-if="logsError"
@@ -505,14 +515,14 @@ onUnmounted(() => {
                 v-if="logsEnded"
                 class="ln"
               >
-                <span class="mg subtle"># stream ended</span>
+                <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
               </div>
             </template>
             <div
               v-else
               class="runtime-state logs-empty"
             >
-              Waiting for log lines…
+              {{ t('drawer.logs.waiting') }}
             </div>
           </div>
         </section>
@@ -521,16 +531,15 @@ onUnmounted(() => {
           v-else-if="activeTab === 'terminal'"
           class="runtime-placeholder"
           role="tabpanel"
-          aria-label="Terminal"
+          :aria-label="t('drawer.tabs.terminal')"
         >
-          <span class="runtime-placeholder__eyebrow">Roadmap v0.3</span>
-          <h2>Terminal arrives in v0.3</h2>
+          <span class="runtime-placeholder__eyebrow">{{ t('drawer.terminal.eyebrow') }}</span>
+          <h2>{{ t('drawer.terminal.heading') }}</h2>
           <p>
-            Browser terminal sessions will add task/container selection, shell or command
-            selection, resize, keepalive, clear no-shell errors, and terminal audit records.
+            {{ t('drawer.terminal.body') }}
           </p>
           <p class="runtime-placeholder__note">
-            Terminal access is admin-gated and terminal contents must not be logged or stored.
+            {{ t('drawer.terminal.note') }}
           </p>
         </section>
 
@@ -538,17 +547,17 @@ onUnmounted(() => {
           v-else
           class="runtime-inspect"
           role="tabpanel"
-          aria-label="Inspect JSON"
+          :aria-label="t('drawer.inspect.sectionAriaLabel')"
         >
           <div class="runtime-toolbar inspect-toolbar">
             <span class="inspect-target">
-              inspect
+              {{ t('drawer.inspect.inspect') }}
               <strong>{{ targetLabel(targetType) }}</strong>
             </span>
             <div
               class="seg seg-sm"
               role="group"
-              aria-label="JSON format"
+              :aria-label="t('drawer.inspect.formatAriaLabel')"
             >
               <button
                 class="seg-btn"
@@ -557,7 +566,7 @@ onUnmounted(() => {
                 :aria-pressed="pretty"
                 @click="pretty = true"
               >
-                Pretty
+                {{ t('drawer.inspect.pretty') }}
               </button>
               <button
                 class="seg-btn"
@@ -566,7 +575,7 @@ onUnmounted(() => {
                 :aria-pressed="!pretty"
                 @click="pretty = false"
               >
-                Raw
+                {{ t('drawer.inspect.raw') }}
               </button>
             </div>
             <button
@@ -580,7 +589,7 @@ onUnmounted(() => {
                 :size="14"
                 aria-hidden="true"
               />
-              {{ copied ? 'Copied' : 'Copy JSON' }}
+              {{ copied ? t('drawer.inspect.copied') : t('drawer.inspect.copyJson') }}
             </button>
           </div>
 
@@ -597,7 +606,7 @@ onUnmounted(() => {
                 class="spin"
                 aria-hidden="true"
               />
-              Loading inspect data…
+              {{ t('drawer.inspect.loading') }}
             </div>
             <div
               v-else-if="inspectError"
@@ -614,7 +623,7 @@ onUnmounted(() => {
               v-else
               class="runtime-state"
             >
-              No inspect data available.
+              {{ t('drawer.inspect.noData') }}
             </div>
           </div>
         </section>

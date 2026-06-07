@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   Trash2,
   ScanSearch,
@@ -16,6 +17,8 @@ import {
 } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { formatDateTime } from '@/composables/useTimeFormat'
+
+const { t } = useI18n()
 
 const { data: auditData } = useQuery({
   queryKey: auditKeys.list({ limit: 20 }),
@@ -45,9 +48,9 @@ function outcomeCls(result: string): string {
   <div class="maintenance">
     <div class="page-head">
       <div>
-        <h1>Maintenance</h1>
+        <h1>{{ t('maintenance.page.heading') }}</h1>
         <p class="sub">
-          Scheduled image digest refresh, image scans, and prune · safe, auditable jobs
+          {{ t('maintenance.page.sub') }}
         </p>
       </div>
       <div class="actions">
@@ -56,7 +59,7 @@ function outcomeCls(result: string): string {
           disabled
         >
           <Plus :size="15" />
-          New job
+          {{ t('maintenance.action.newJob') }}
         </button>
       </div>
     </div>
@@ -72,7 +75,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </span>
-        <span class="t">Prune jobs</span>
+        <span class="t">{{ t('maintenance.page.pruneJobs') }}</span>
       </div>
       <div class="maint-row">
         <div class="mic">
@@ -83,57 +86,57 @@ function outcomeCls(result: string): string {
         </div>
         <div class="job-info">
           <div class="nm">
-            Node prune
+            {{ t('maintenance.jobs.nodePrune.name') }}
           </div>
           <div class="sc">
-            Daily at 03:00 · all nodes
+            {{ t('maintenance.jobs.nodePrune.schedule') }}
           </div>
         </div>
-        <span class="pill ok">Enabled</span>
+        <span class="pill ok">{{ t('maintenance.page.enabled') }}</span>
         <div
           class="res"
           style="flex: 1"
         >
           <span class="outcome-ok run-outcome">
-            <CheckCircle :size="13" />Succeeded
+            <CheckCircle :size="13" />{{ t('maintenance.jobs.run.succeeded') }}
           </span>
-          <span class="faint"> · last run pending ·</span> waiting for agent
+          <span class="faint"> {{ t('maintenance.page.lastRunPending') }}</span> {{ t('maintenance.page.waitingForAgent') }}
         </div>
         <div class="next">
-          Next: —
+          {{ t('maintenance.jobs.run.next') }} —
         </div>
         <div
           class="qa"
           role="toolbar"
-          aria-label="Actions for Node prune"
+          :aria-label="t('maintenance.jobs.nodePrune.actionsAriaLabel')"
         >
           <button
             class="act-btn primary sm"
             disabled
           >
             <Play :size="14" />
-            Run now
+            {{ t('maintenance.action.runNow') }}
           </button>
           <button
             class="iconact"
-            title="Dry run"
-            aria-label="Dry run"
+            :title="t('maintenance.action.dryRun')"
+            :aria-label="t('maintenance.action.dryRunAriaLabel')"
             disabled
           >
             <Search :size="15" />
           </button>
           <button
             class="iconact"
-            title="View history"
-            aria-label="View history"
+            :title="t('maintenance.action.viewHistory')"
+            :aria-label="t('maintenance.action.viewHistoryAriaLabel')"
             disabled
           >
             <History :size="15" />
           </button>
           <button
             class="iconact"
-            title="View config"
-            aria-label="View config"
+            :title="t('maintenance.action.viewConfig')"
+            :aria-label="t('maintenance.action.viewConfigAriaLabel')"
             disabled
           >
             <FileCog :size="15" />
@@ -153,7 +156,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </span>
-        <span class="t">Digest refresh jobs</span>
+        <span class="t">{{ t('maintenance.page.digestJobs') }}</span>
       </div>
       <div class="maint-row">
         <div class="mic">
@@ -164,57 +167,57 @@ function outcomeCls(result: string): string {
         </div>
         <div class="job-info">
           <div class="nm">
-            Image digest refresh
+            {{ t('maintenance.jobs.digestRefresh.name') }}
           </div>
           <div class="sc">
-            Every 6h · all services
+            {{ t('maintenance.jobs.digestRefresh.schedule') }}
           </div>
         </div>
-        <span class="pill ok">Enabled</span>
+        <span class="pill ok">{{ t('maintenance.page.enabled') }}</span>
         <div
           class="res"
           style="flex: 1"
         >
           <span class="outcome-ok run-outcome">
-            <CheckCircle :size="13" />Succeeded
+            <CheckCircle :size="13" />{{ t('maintenance.jobs.run.succeeded') }}
           </span>
-          <span class="faint"> · last run pending ·</span> waiting for registry
+          <span class="faint"> {{ t('maintenance.page.lastRunPending') }}</span> {{ t('maintenance.page.waitingForRegistry') }}
         </div>
         <div class="next">
-          Next: —
+          {{ t('maintenance.jobs.run.next') }} —
         </div>
         <div
           class="qa"
           role="toolbar"
-          aria-label="Actions for Image digest refresh"
+          :aria-label="t('maintenance.jobs.digestRefresh.actionsAriaLabel')"
         >
           <button
             class="act-btn primary sm"
             disabled
           >
             <Play :size="14" />
-            Run now
+            {{ t('maintenance.action.runNow') }}
           </button>
           <button
             class="iconact"
-            title="Dry run"
-            aria-label="Dry run"
+            :title="t('maintenance.action.dryRun')"
+            :aria-label="t('maintenance.action.dryRunAriaLabel')"
             disabled
           >
             <Search :size="15" />
           </button>
           <button
             class="iconact"
-            title="View history"
-            aria-label="View history"
+            :title="t('maintenance.action.viewHistory')"
+            :aria-label="t('maintenance.action.viewHistoryAriaLabel')"
             disabled
           >
             <History :size="15" />
           </button>
           <button
             class="iconact"
-            title="View config"
-            aria-label="View config"
+            :title="t('maintenance.action.viewConfig')"
+            :aria-label="t('maintenance.action.viewConfigAriaLabel')"
             disabled
           >
             <FileCog :size="15" />
@@ -234,7 +237,7 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </span>
-        <span class="t">Scan jobs</span>
+        <span class="t">{{ t('maintenance.page.scanJobs') }}</span>
       </div>
       <div class="maint-row maint-row--unavail">
         <div class="mic">
@@ -245,18 +248,18 @@ function outcomeCls(result: string): string {
         </div>
         <div class="job-info">
           <div class="nm">
-            Image security scan
+            {{ t('maintenance.jobs.imageScan.name') }}
           </div>
           <div class="sc">
-            Weekly · all images
+            {{ t('maintenance.jobs.imageScan.schedule') }}
           </div>
         </div>
-        <span class="pill neutral">Coming in v0.3</span>
+        <span class="pill neutral">{{ t('maintenance.page.comingSoon') }}</span>
         <div
           class="res faint"
           style="flex: 1"
         >
-          Image scanning is not yet available.
+          {{ t('maintenance.jobs.imageScan.unavailable') }}
         </div>
       </div>
     </div>
@@ -272,18 +275,18 @@ function outcomeCls(result: string): string {
             :stroke-width="1.75"
           />
         </span>
-        <span class="t">Recent runs</span>
+        <span class="t">{{ t('maintenance.page.recentRuns') }}</span>
       </div>
       <div class="tbl-wrap">
         <table class="tbl flip">
           <thead>
             <tr>
-              <th>When</th>
-              <th>Job</th>
-              <th>Result</th>
-              <th>Detail</th>
+              <th>{{ t('maintenance.page.tableHeaders.when') }}</th>
+              <th>{{ t('maintenance.page.tableHeaders.job') }}</th>
+              <th>{{ t('maintenance.page.tableHeaders.result') }}</th>
+              <th>{{ t('maintenance.page.tableHeaders.detail') }}</th>
               <th class="num">
-                Duration
+                {{ t('maintenance.page.tableHeaders.duration') }}
               </th>
             </tr>
           </thead>
@@ -293,18 +296,18 @@ function outcomeCls(result: string): string {
               :key="event.operationId"
             >
               <td
-                data-label="When"
+                :data-label="t('maintenance.page.tableHeaders.when')"
                 class="mono subtle table-date"
               >
                 {{ fmtDate(event.startedAt) }}
               </td>
               <td
-                data-label="Job"
+                :data-label="t('maintenance.page.tableHeaders.job')"
                 class="table-strong"
               >
                 {{ event.action }}
               </td>
-              <td data-label="Result">
+              <td :data-label="t('maintenance.page.tableHeaders.result')">
                 <span
                   class="run-outcome"
                   :class="outcomeCls(event.result)"
@@ -317,13 +320,13 @@ function outcomeCls(result: string): string {
                 </span>
               </td>
               <td
-                data-label="Detail"
+                :data-label="t('maintenance.page.tableHeaders.detail')"
                 class="subtle"
               >
                 {{ event.targetName ?? event.targetType }}
               </td>
               <td
-                data-label="Duration"
+                :data-label="t('maintenance.page.tableHeaders.duration')"
                 class="num mono"
               >
                 {{ event.endedAt ? Math.round((new Date(event.endedAt).getTime() - new Date(event.startedAt).getTime()) / 1000) + 's' : '—' }}
@@ -334,7 +337,7 @@ function outcomeCls(result: string): string {
                 colspan="5"
                 class="empty-cell"
               >
-                No maintenance runs yet.
+                {{ t('maintenance.page.noRuns') }}
               </td>
             </tr>
           </tbody>

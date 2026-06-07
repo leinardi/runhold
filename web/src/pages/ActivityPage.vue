@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Download, History } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
@@ -8,6 +9,8 @@ import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
+
+const { t } = useI18n()
 
 const searchQuery = ref('')
 
@@ -41,10 +44,9 @@ function clearFilters() {
   <div class="activity">
     <div class="page-head">
       <div>
-        <h1>Activity</h1>
+        <h1>{{ t('activity.page.heading') }}</h1>
         <p class="sub">
-          The audit/event log — who did what, when, and the result. DriftLock has privileged
-          access to Docker, so every action lands here.
+          {{ t('activity.page.sub') }}
         </p>
       </div>
       <div class="actions">
@@ -53,7 +55,7 @@ function clearFilters() {
           disabled
         >
           <Download :size="15" />
-          Export
+          {{ t('activity.page.export') }}
         </button>
       </div>
     </div>
@@ -61,14 +63,14 @@ function clearFilters() {
     <div
       class="filterbar"
       role="group"
-      aria-label="Filter activity"
+      :aria-label="t('activity.page.filterAriaLabel')"
     >
       <SearchInput
         v-model="searchQuery"
-        placeholder="Filter by actor, action, target…"
+        :placeholder="t('activity.page.searchPlaceholder')"
         :max-width="260"
       />
-      <span class="fb-count">{{ filtered.length }} of {{ events.length }}</span>
+      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ events.length }}</span>
     </div>
 
     <div
@@ -89,8 +91,8 @@ function clearFilters() {
       <EmptyState
         v-else
         variant="plain"
-        heading="No activity in this range."
-        cta-label="Clear filter"
+        :heading="t('activity.page.empty.heading')"
+        :cta-label="t('activity.page.empty.cta')"
         @cta="clearFilters"
       >
         <template #icon>

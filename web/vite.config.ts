@@ -3,6 +3,7 @@ import type { Plugin } from 'vite'
 import type { WarningHandlerWithDefault } from 'rollup'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
+import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -48,7 +49,15 @@ function demoDataPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), demoDataPlugin()],
+  plugins: [
+    vue(),
+    tailwindcss(),
+    demoDataPlugin(),
+    VueI18nPlugin({
+      include: [fileURLToPath(new URL('./src/i18n/locales/en/', import.meta.url)) + '*.json'],
+      strictMessage: false,
+    }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

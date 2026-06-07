@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
 import { serviceKeys, listServices } from '@/api/services'
@@ -11,6 +12,8 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+
+const { t } = useI18n()
 
 type Filter = 'all' | 'attention' | 'updates'
 
@@ -81,9 +84,9 @@ function clearFilters() {
   <div class="workloads">
     <div class="page-head">
       <div>
-        <h1>Workloads</h1>
+        <h1>{{ t('workloads.page.heading') }}</h1>
         <p class="sub">
-          Applications running across the cluster · Swarm services, Compose services, and standalone containers
+          {{ t('workloads.page.sub') }}
         </p>
       </div>
     </div>
@@ -91,11 +94,11 @@ function clearFilters() {
     <div
       class="filterbar"
       role="group"
-      aria-label="Filter workloads"
+      :aria-label="t('workloads.page.filterAriaLabel')"
     >
       <SearchInput
         v-model="searchQuery"
-        placeholder="Filter by name, image, node…"
+        :placeholder="t('workloads.page.searchPlaceholder')"
         variant="filter"
         :max-width="240"
       />
@@ -106,25 +109,25 @@ function clearFilters() {
           :count="tallies.all"
           @click="activeFilter = 'all'"
         >
-          All
+          {{ t('workloads.page.filter.all') }}
         </FilterChip>
         <FilterChip
           :active="activeFilter === 'attention'"
           :count="tallies.attention"
           @click="activeFilter = 'attention'"
         >
-          Needs attention
+          {{ t('workloads.page.filter.attention') }}
         </FilterChip>
         <FilterChip
           :active="activeFilter === 'updates'"
           :count="tallies.updates"
           @click="activeFilter = 'updates'"
         >
-          Updates available
+          {{ t('workloads.page.filter.updates') }}
         </FilterChip>
       </div>
 
-      <span class="fb-count">{{ filtered.length }} of {{ services.length }}</span>
+      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ services.length }}</span>
     </div>
 
     <template v-if="isPending">
@@ -140,14 +143,14 @@ function clearFilters() {
       v-else-if="isError"
       class="workloads__error"
     >
-      Failed to load workloads.
+      {{ t('workloads.page.error') }}
     </div>
 
     <template v-else-if="filtered.length">
       <div
         class="cardgrid"
         role="list"
-        aria-label="Workloads"
+        :aria-label="t('workloads.page.listAriaLabel')"
       >
         <WorkloadCard
           v-for="service in filtered"
@@ -162,8 +165,8 @@ function clearFilters() {
     <!-- filtered to zero -->
     <EmptyState
       v-else-if="services.length > 0"
-      heading="No workloads match this filter."
-      cta-label="Clear filters"
+      :heading="t('workloads.page.empty.noMatch.heading')"
+      :cta-label="t('workloads.page.empty.noMatch.cta')"
       @cta="clearFilters"
     >
       <template #icon>
@@ -174,8 +177,8 @@ function clearFilters() {
     <!-- no workloads at all -->
     <EmptyState
       v-else
-      heading="No workloads yet."
-      body="Services and standalone containers will appear here once they are running."
+      :heading="t('workloads.page.empty.none.heading')"
+      :body="t('workloads.page.empty.none.body')"
     >
       <template #icon>
         <Boxes :size="20" />

@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Compass } from '@lucide/vue'
 import EmptyState from '@/components/EmptyState.vue'
+
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="not-found-page">
     <EmptyState
-      heading="Page Not Found"
-      body="The page you are looking for does not exist or has been moved."
-      cta-label="Return to Dashboard"
+      :heading="t('shell.notFound.heading')"
+      :body="t('shell.notFound.body')"
+      :cta-label="t('shell.notFound.cta')"
       cta-to="/"
     >
       <template #icon>

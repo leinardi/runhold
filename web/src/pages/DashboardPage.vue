@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
@@ -15,6 +16,7 @@ import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
+const { t } = useI18n()
 const { problems } = useProblems()
 
 const { data: servicesData, isPending: servicesPending } = useQuery({
@@ -65,11 +67,11 @@ const lastChecked = useRelativeTime(() =>
   <div class="dashboard">
     <div class="page-head">
       <div>
-        <h1>Dashboard</h1>
+        <h1>{{ t('dashboard.page.heading') }}</h1>
         <div class="sub">
-          What needs your attention
+          {{ t('dashboard.page.sub') }}
           <template v-if="lastChecked">
-            · last checked {{ lastChecked }}
+            {{ t('dashboard.page.lastChecked', { relative: lastChecked }) }}
           </template>
         </div>
       </div>
@@ -92,14 +94,14 @@ const lastChecked = useRelativeTime(() =>
     <!-- Problems -->
     <section
       class="dash-section"
-      aria-label="Problems"
+      :aria-label="t('dashboard.page.problems')"
     >
       <div class="dash-h">
         <TriangleAlert
           :size="15"
           :stroke-width="1.75"
         />
-        <span class="t">Problems</span>
+        <span class="t">{{ t('dashboard.page.problems') }}</span>
         <span
           v-if="problems.length > 0"
           class="count"
@@ -113,8 +115,8 @@ const lastChecked = useRelativeTime(() =>
         <div class="card">
           <EmptyState
             variant="plain"
-            heading="Nothing needs your attention."
-            body="No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
+            :heading="t('dashboard.page.empty.noProblems.heading')"
+            :body="t('dashboard.page.empty.noProblems.body')"
           >
             <template #icon>
               <ShieldCheck
@@ -145,14 +147,14 @@ const lastChecked = useRelativeTime(() =>
     <!-- Available maintenance -->
     <section
       class="dash-section"
-      aria-label="Available maintenance"
+      :aria-label="t('dashboard.page.availableMaintenance')"
     >
       <div class="dash-h">
         <CalendarClock
           :size="15"
           :stroke-width="1.75"
         />
-        <span class="t">Available maintenance</span>
+        <span class="t">{{ t('dashboard.page.availableMaintenance') }}</span>
       </div>
       <div class="card card--flush">
         <div class="maint-opp">
@@ -163,14 +165,14 @@ const lastChecked = useRelativeTime(() =>
             />
           </span>
           <span class="mo-main">
-            <span class="mo-main__nm">Prune reclaimable space</span>
-            <span class="mo-main__dt">Stopped containers, dangling images, and build cache. Running resources are never touched.</span>
+            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.prune.name') }}</span>
+            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.prune.description') }}</span>
           </span>
           <RouterLink
             to="/maintenance"
             class="mo-btn"
           >
-            Preview &amp; run prune
+            {{ t('dashboard.page.maintenance.prune.action') }}
             <ChevronRight
               :size="14"
               :stroke-width="1.75"
@@ -183,19 +185,19 @@ const lastChecked = useRelativeTime(() =>
     <!-- Recent activity -->
     <section
       class="dash-section"
-      aria-label="Recent activity"
+      :aria-label="t('dashboard.page.recentActivity')"
     >
       <div class="dash-h">
         <History
           :size="15"
           :stroke-width="1.75"
         />
-        <span class="t">Recent activity</span>
+        <span class="t">{{ t('dashboard.page.recentActivity') }}</span>
         <RouterLink
           to="/activity"
           class="dash-link"
         >
-          View all
+          {{ t('dashboard.page.viewAll') }}
           <ChevronRight
             :size="13"
             :stroke-width="1.75"
@@ -218,8 +220,8 @@ const lastChecked = useRelativeTime(() =>
         <EmptyState
           v-else
           variant="plain"
-          heading="No recent activity."
-          body="Audit events will appear here as actions are performed."
+          :heading="t('dashboard.page.empty.noActivity.heading')"
+          :body="t('dashboard.page.empty.noActivity.body')"
         >
           <template #icon>
             <History :size="20" />

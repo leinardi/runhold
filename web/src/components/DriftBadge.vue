@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleHelp, GitCompare, TriangleAlert, Undo2, Unplug, WifiOff } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 type DriftType =
   | 'image-digest-drift'
@@ -17,6 +18,8 @@ const props = defineProps<{
   type: DriftType | string
 }>()
 
+const { t } = useI18n()
+
 // fallow-ignore-next-line complexity
 const config = computed(() => {
   switch (props.type) {
@@ -25,46 +28,46 @@ const config = computed(() => {
       return {
         cls: 'drift-badge--drift',
         icon: GitCompare,
-        label: 'Digest drift',
-        title: 'Running digest differs from the declared reference.',
+        label: t('badges.drift.imageDrift.label'),
+        title: t('badges.drift.imageDrift.title'),
       }
     case 'rollback-detected':
     case 'rollback':
       return {
         cls: 'drift-badge--rollback',
         icon: Undo2,
-        label: 'Rollback detected',
-        title: 'An update was rolled back to the previous spec.',
+        label: t('badges.drift.rollback.label'),
+        title: t('badges.drift.rollback.title'),
       }
     case 'unmanaged-resource':
     case 'unmanaged':
       return {
         cls: 'drift-badge--unmanaged',
         icon: CircleHelp,
-        label: 'Unmanaged',
-        title: 'Not declared in IaC. DriftLock observes but does not manage it.',
+        label: t('badges.drift.unmanaged.label'),
+        title: t('badges.drift.unmanaged.title'),
       }
     case 'agent-offline':
       return {
         cls: 'drift-badge--agent',
         icon: WifiOff,
-        label: 'Agent offline',
-        title: "The node's agent is unreachable; state may be stale.",
+        label: t('badges.drift.agentOffline.label'),
+        title: t('badges.drift.agentOffline.title'),
       }
     case 'orphaned-compose-container':
     case 'orphaned':
       return {
         cls: 'drift-badge--orphaned',
         icon: Unplug,
-        label: 'Orphaned container',
-        title: 'A Compose container whose project is no longer declared.',
+        label: t('badges.drift.orphaned.label'),
+        title: t('badges.drift.orphaned.title'),
       }
     default:
       return {
         cls: 'drift-badge--unmanaged',
         icon: TriangleAlert,
-        label: props.type,
-        title: props.type,
+        label: null,
+        title: null,
       }
   }
 })
@@ -74,7 +77,7 @@ const config = computed(() => {
   <span
     class="drift-badge"
     :class="config.cls"
-    :title="config.title"
+    :title="config.title ?? props.type"
   >
     <component
       :is="config.icon"
@@ -83,7 +86,7 @@ const config = computed(() => {
       class="drift-badge__icon"
       aria-hidden="true"
     />
-    {{ config.label }}
+    {{ config.label ?? props.type }}
   </span>
 </template>
 

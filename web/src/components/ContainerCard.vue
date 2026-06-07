@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,7 @@ const props = defineProps<{
   workload?: CardWorkload
 }>()
 
+const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -98,14 +100,14 @@ async function handleRestart() {
   actionPending.value = true
   try {
     await restartContainer(props.container.containerId)
-    toast.success(`Restarting ${props.container.name}`, {
-      actionLabel: 'View in activity',
+    toast.success(t('toast.container.restartStarted', { name: props.container.name }), {
+      actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: containerKeys.detail(props.container.containerId) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, `Failed to restart ${props.container.name}`))
+    toast.error(errorMessage(err, t('toast.container.restartError', { name: props.container.name })))
   } finally {
     actionPending.value = false
   }
@@ -141,7 +143,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           v-if="workload"
           class="sub"
         >
-          {{ workload.id }} <span aria-hidden="true">·</span> Uptime <span class="mono">{{ uptime }}</span>
+          {{ workload.id }} <span aria-hidden="true">·</span> {{ t('common.field.uptime') }} <span class="mono">{{ uptime }}</span>
         </div>
       </div>
       <TypeChip
@@ -161,9 +163,9 @@ const terminalTooltip = 'Terminal arrives in v0.3'
 
     <!-- Fields grid: Image / Update / Node -->
     <div class="wcard-fields">
-      <span class="fk">Image</span>
+      <span class="fk">{{ t('common.field.image') }}</span>
       <span class="fv mono">{{ container.imageRef }}</span>
-      <span class="fk">Update</span>
+      <span class="fk">{{ t('common.field.update') }}</span>
       <span class="fv">
         <UpdateBadge
           v-if="workload?.updateStatus"
@@ -175,7 +177,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           class="faint"
         >—</span>
       </span>
-      <span class="fk">Node</span>
+      <span class="fk">{{ t('common.field.node') }}</span>
       <span class="fv">
         <span
           v-if="container.nodeId"

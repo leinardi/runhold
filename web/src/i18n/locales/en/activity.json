@@ -1,0 +1,25 @@
+{
+  "activity": {
+    "list": {
+      "headers": {
+        "when": "When",
+        "actor": "Actor",
+        "action": "Action",
+        "target": "Target",
+        "detail": "Detail"
+      },
+      "viewInActivity": "View in activity"
+    },
+    "page": {
+      "heading": "Activity",
+      "sub": "The audit/event log — who did what, when, and the result. DriftLock has privileged access to Docker, so every action lands here.",
+      "filterAriaLabel": "Filter activity",
+      "searchPlaceholder": "Filter by actor, action, target…",
+      "export": "Export",
+      "empty": {
+        "heading": "No activity in this range.",
+        "cta": "Clear filter"
+      }
+    }
+  }
+}

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+
 defineProps<{
   compact?: boolean
 }>()
@@ -10,12 +14,12 @@ defineProps<{
     :class="{ 'act-head--compact': compact }"
     aria-hidden="true"
   >
-    <span>When</span>
+    <span>{{ t('activity.list.headers.when') }}</span>
     <span />
-    <span>Actor</span>
-    <span>Action</span>
-    <span>Target</span>
-    <span>Detail</span>
+    <span>{{ t('activity.list.headers.actor') }}</span>
+    <span>{{ t('activity.list.headers.action') }}</span>
+    <span>{{ t('activity.list.headers.target') }}</span>
+    <span>{{ t('activity.list.headers.detail') }}</span>
     <span v-if="!compact" />
   </div>
 </template>

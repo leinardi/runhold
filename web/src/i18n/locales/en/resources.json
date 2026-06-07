@@ -1,0 +1,63 @@
+{
+  "resources": {
+    "page": {
+      "heading": "Resources",
+      "sub": "Networks, volumes, configs, secrets, and images · observation and actions together",
+      "filterAriaLabel": "Filter {tab}",
+      "searchPlaceholder": "Filter {tab} by name…",
+      "tabs": {
+        "networks": "Networks",
+        "volumes": "Volumes",
+        "configs": "Configs",
+        "secrets": "Secrets",
+        "images": "Images"
+      }
+    },
+    "table": {
+      "actionsAriaLabel": "Resource actions",
+      "networks": {
+        "name": "Name",
+        "driver": "Driver",
+        "scope": "Scope",
+        "internal": "Internal",
+        "actions": "Actions"
+      },
+      "volumes": {
+        "name": "Name",
+        "driver": "Driver",
+        "scope": "Scope",
+        "mountpoint": "Mountpoint",
+        "actions": "Actions"
+      },
+      "configs": {
+        "name": "Name",
+        "created": "Created",
+        "labels": "Labels",
+        "actions": "Actions"
+      },
+      "secrets": {
+        "name": "Name",
+        "created": "Created",
+        "labels": "Labels",
+        "actions": "Actions",
+        "metadataOnly": "Metadata only — secret values are never shown."
+      }
+    },
+    "action": {
+      "inspect": "Inspect",
+      "remove": "Remove",
+      "inUse": "In use — removal blocked"
+    },
+    "empty": {
+      "networks": "No networks match this filter.",
+      "volumes": "No volumes match this filter.",
+      "configs": "No configs match this filter.",
+      "secrets": "No secrets match this filter.",
+      "clearFilters": "Clear filters",
+      "images": {
+        "heading": "Image inventory coming in v0.3.",
+        "body": "Image scanning, digest comparison, and policy badges will appear here."
+      }
+    }
+  }
+}

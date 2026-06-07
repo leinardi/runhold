@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ShieldAlert, AlertTriangle } from '@lucide/vue'
 import {
   AlertDialog,
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
+const { t } = useI18n()
 const isBlocked = computed(() => props.protected === true)
 </script>
 
@@ -64,27 +66,34 @@ const isBlocked = computed(() => props.protected === true)
           :stroke-width="2"
           aria-hidden="true"
         />
-        This resource is protected by the <code>driftlock.protect=true</code> label and cannot be removed.
-        Remove the label in your deployment definition first.
+        <i18n-t
+          keypath="dialogs.confirm.protectedNotice"
+          tag="span"
+          scope="global"
+        >
+          <template #label>
+            <code>driftlock.protect=true</code>
+          </template>
+        </i18n-t>
       </div>
 
       <p
         v-else
         class="iac-note"
       >
-        DriftLock won't change your Compose files.
+        {{ t('dialogs.confirm.iacNote') }}
       </p>
 
       <AlertDialogFooter>
         <AlertDialogCancel @click="emit('cancel')">
-          Cancel
+          {{ t('dialogs.confirm.cancel') }}
         </AlertDialogCancel>
         <AlertDialogAction
           :disabled="isBlocked"
           variant="danger-solid"
           @click="!isBlocked && emit('confirm')"
         >
-          {{ confirmLabel ?? 'Confirm' }}
+          {{ confirmLabel ?? t('dialogs.confirm.confirm') }}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

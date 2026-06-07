@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 import type { LogLine } from '@/api/logs'
+import { makeTestI18n } from '@/test/i18n'
 
 const logMocks = vi.hoisted(() => ({
   onEnd: null as (() => void) | null,
@@ -62,7 +63,7 @@ describe('RuntimeDrawer logs', () => {
 
     const wrapper = mount(RuntimeDrawer, {
       props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
     })
 
     await flushPromises()
@@ -89,7 +90,7 @@ describe('RuntimeDrawer logs', () => {
 
     mount(RuntimeDrawer, {
       props: { initialTab: 'logs', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
-      global: { stubs: globalStubs },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
     })
 
     await flushPromises()
@@ -105,7 +106,7 @@ describe('RuntimeDrawer inspect', () => {
 
     const wrapper = mount(RuntimeDrawer, {
       props: { initialTab: 'inspect', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
     })
 
     await flushPromises()
@@ -118,7 +119,7 @@ describe('RuntimeDrawer inspect', () => {
 
     const wrapper = mount(RuntimeDrawer, {
       props: { initialTab: 'inspect', open: true, targetId: 'ctr-bad', targetType: 'container', title: 'bad' },
-      global: { stubs: globalStubs },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
     })
 
     await flushPromises()
@@ -132,7 +133,7 @@ describe('RuntimeDrawer tab switching', () => {
 
     const wrapper = mount(RuntimeDrawer, {
       props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
     })
 
     await flushPromises()

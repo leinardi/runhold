@@ -1,0 +1,10 @@
+{
+  "dialogs": {
+    "confirm": {
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "iacNote": "DriftLock won't change your Compose files.",
+      "protectedNotice": "This resource is protected by the {label} label and cannot be removed. Remove the label in your deployment definition first."
+    }
+  }
+}

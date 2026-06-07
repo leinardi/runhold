@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ContainerCard from './ContainerCard.vue'
 import type { Container } from '@/api/containers'
+import { makeTestI18n } from '@/test/i18n'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -68,7 +69,7 @@ describe('ContainerCard', () => {
         container,
         workload: { id: 'api-display-name', routeId: 'service-123', type: 'swarm' },
       },
-      global: { stubs },
+      global: { stubs, plugins: [makeTestI18n()] },
     })
 
     await wrapper.get('[role="button"]').trigger('click')
@@ -80,7 +81,7 @@ describe('ContainerCard', () => {
 
     const wrapper = mount(ContainerCard, {
       props: { container },
-      global: { stubs },
+      global: { stubs, plugins: [makeTestI18n()] },
     })
 
     await wrapper.get('[role="button"]').trigger('click')
@@ -104,6 +105,7 @@ describe('ContainerCard', () => {
       props: { container },
       global: {
         stubs: { ...stubs, ConfirmDangerDialog: autoConfirmStub },
+        plugins: [makeTestI18n()],
       },
     })
 

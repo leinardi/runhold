@@ -1,6 +1,7 @@
 import { ref, reactive } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { makeTestI18n } from '@/test/i18n'
 import ResourcesPage from './ResourcesPage.vue'
 
 const push = vi.fn()
@@ -36,13 +37,13 @@ const stubs = {
 
 describe('ResourcesPage routing', () => {
   it('uses the route type param as the active tab', () => {
-    const wrapper = mount(ResourcesPage, { global: { stubs } })
+    const wrapper = mount(ResourcesPage, { global: { stubs, plugins: [makeTestI18n()] } })
     expect(wrapper.get('button.active').text()).toContain('Volumes')
   })
 
   it('pushes a resource route when clicking the Configs tab', async () => {
     push.mockClear()
-    const wrapper = mount(ResourcesPage, { global: { stubs } })
+    const wrapper = mount(ResourcesPage, { global: { stubs, plugins: [makeTestI18n()] } })
     const configsTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Configs'))
     await configsTab!.trigger('click')
     expect(push).toHaveBeenCalledWith('/resources/configs')
@@ -50,7 +51,7 @@ describe('ResourcesPage routing', () => {
 
   it('pushes a resource route when clicking the Networks tab', async () => {
     push.mockClear()
-    const wrapper = mount(ResourcesPage, { global: { stubs } })
+    const wrapper = mount(ResourcesPage, { global: { stubs, plugins: [makeTestI18n()] } })
     const networksTab = wrapper.findAll('button.tab').find((b) => b.text().includes('Networks'))
     await networksTab!.trigger('click')
     expect(push).toHaveBeenCalledWith('/resources/networks')

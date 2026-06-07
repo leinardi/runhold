@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
   Box,
@@ -49,6 +50,7 @@ const props = defineProps<{
   nodeIds?: string[]
 }>()
 
+const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -117,27 +119,27 @@ async function handleRestart(e: Event) {
   e.stopPropagation()
   try {
     await restartService(props.service.serviceId)
-    toast.success(`Restarting ${props.service.name}`, {
-      actionLabel: 'View in activity',
+    toast.success(t('toast.workload.restartStarted', { name: props.service.name }), {
+      actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, `Failed to restart ${props.service.name}`))
+    toast.error(errorMessage(err, t('toast.workload.restartError', { name: props.service.name })))
   }
 }
 
 async function handleRemove() {
   try {
     await deleteService(props.service.serviceId)
-    toast.success(`Removed ${props.service.name}`, { actionLabel: 'View in activity', actionTo: '/activity' })
+    toast.success(t('toast.workload.removeSuccess', { name: props.service.name }), { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     void queryClient.invalidateQueries({ queryKey: taskKeys.all })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, `Failed to remove ${props.service.name}`))
+    toast.error(errorMessage(err, t('toast.workload.removeError', { name: props.service.name })))
   }
 }
 
@@ -151,15 +153,15 @@ async function handleCopyId(e: Event) {
   e.stopPropagation()
   try {
     await navigator.clipboard.writeText(props.service.serviceId)
-    toast.success('Copied workload ID')
+    toast.success(t('toast.workload.idCopied'))
   } catch {
-    toast.error('Failed to copy workload ID')
+    toast.error(t('toast.workload.idCopyError'))
   }
 }
 
 function handleRefreshDigest(e: Event) {
   e.stopPropagation()
-  toast.success('Digest refresh available in v0.2')
+  toast.success(t('toast.workload.digestRefreshV02'))
 }
 
 const staleTooltip = 'Agent offline — action unavailable'
@@ -206,16 +208,16 @@ const staleTooltip = 'Agent offline — action unavailable'
 
     <!-- Fields -->
     <div class="wcard-fields">
-      <span class="fk">Image</span>
+      <span class="fk">{{ t('common.field.image') }}</span>
       <span class="fv mono img">{{ service.imageRef }}</span>
-      <span class="fk">Update</span>
+      <span class="fk">{{ t('common.field.update') }}</span>
       <span class="fv">
         <UpdateBadge
           :update-status="service.updateState ?? 'current'"
           :stale="stale"
         />
       </span>
-      <span class="fk">Node(s)</span>
+      <span class="fk">{{ t('common.field.nodes') }}</span>
       <span class="fv">
         <span
           v-if="nodeIds && nodeIds.length"
@@ -321,7 +323,7 @@ const staleTooltip = 'Agent offline — action unavailable'
                   @click="openRuntime($event, 'inspect')"
                 >
                   <FileJson :size="15" />
-                  Inspect
+                  {{ t('workloads.card.action.inspect') }}
                 </button>
               </RootDropdownMenuItem>
 
@@ -337,11 +339,11 @@ const staleTooltip = 'Agent offline — action unavailable'
                   @click="openRuntime($event, 'terminal')"
                 >
                   <SquareTerminal :size="15" />
-                  Terminal
+                  {{ t('workloads.card.action.terminal') }}
                   <span
                     v-if="stale"
                     class="ovf-hint"
-                  >Agent offline</span>
+                  >{{ t('workloads.card.hint.agentOffline') }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -355,7 +357,7 @@ const staleTooltip = 'Agent offline — action unavailable'
                   @click="handleCopyId"
                 >
                   <Copy :size="15" />
-                  Copy workload ID
+                  {{ t('workloads.card.action.copyId') }}
                 </button>
               </RootDropdownMenuItem>
 
@@ -371,11 +373,11 @@ const staleTooltip = 'Agent offline — action unavailable'
                   :disabled="stale || undefined"
                 >
                   <RefreshCw :size="15" />
-                  Force refresh against policy
+                  {{ t('workloads.card.action.forceRefresh') }}
                   <span
                     v-if="stale"
                     class="ovf-hint"
-                  >Agent offline</span>
+                  >{{ t('workloads.card.hint.agentOffline') }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -391,11 +393,11 @@ const staleTooltip = 'Agent offline — action unavailable'
                   :disabled="stale || undefined"
                 >
                   <Square :size="15" />
-                  Stop
+                  {{ t('workloads.card.action.stop') }}
                   <span
                     v-if="stale"
                     class="ovf-hint"
-                  >Agent offline</span>
+                  >{{ t('workloads.card.hint.agentOffline') }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -413,11 +415,11 @@ const staleTooltip = 'Agent offline — action unavailable'
                   @click="showConfirm = true"
                 >
                   <Trash2 :size="15" />
-                  Remove
+                  {{ t('workloads.card.action.remove') }}
                   <span
                     v-if="stale"
                     class="ovf-hint"
-                  >Agent offline</span>
+                  >{{ t('workloads.card.hint.agentOffline') }}</span>
                 </button>
               </RootDropdownMenuItem>
             </RootDropdownMenuContent>
@@ -437,7 +439,7 @@ const staleTooltip = 'Agent offline — action unavailable'
           disabled
         >
           <RefreshCw :size="14" />
-          Refresh digest
+          {{ t('workloads.card.action.refreshDigest') }}
         </Button>
       </span>
       <Button
@@ -445,11 +447,11 @@ const staleTooltip = 'Agent offline — action unavailable'
         variant="default"
         size="sm"
         class="refresh-primary"
-        title="Refresh digest"
+        :title="t('workloads.card.action.refreshDigest')"
         @click="handleRefreshDigest"
       >
         <RefreshCw :size="14" />
-        Refresh digest
+        {{ t('workloads.card.action.refreshDigest') }}
       </Button>
     </div>
   </article>

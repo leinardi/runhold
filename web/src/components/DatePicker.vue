@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { AlertCircle, Calendar, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import {
   addDays,
@@ -40,7 +41,7 @@ const props = withDefaults(defineProps<{
   max: undefined,
   min: undefined,
   modelValue: null,
-  placeholder: 'Select date...',
+  placeholder: undefined,
   presentation: 'popover',
   rangeFrom: null,
   rangeTo: null,
@@ -51,6 +52,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: Date | null]
   change: [value: Date | null, formatted: string]
 }>()
+
+const { t } = useI18n()
 
 const open = ref(props.presentation === 'inline')
 const text = ref('')
@@ -67,6 +70,7 @@ const focusDate = ref(startOfDay(selected.value ?? new Date()))
 const weeks = computed(() => monthGrid(viewMonth.value, props.firstDayOfWeek))
 const weekDays = computed(() => daysForWeek(props.firstDayOfWeek))
 const effectiveState = computed(() => parseError.value ? 'error' : props.state)
+const effectivePlaceholder = computed(() => props.placeholder ?? t('pickers.date.placeholder'))
 
 watch(selected, (value) => {
   text.value = formatDate(value)
@@ -235,7 +239,7 @@ onUnmounted(() => {
           :aria-expanded="open"
           aria-haspopup="dialog"
           :aria-invalid="effectiveState === 'error'"
-          :placeholder="placeholder"
+          :placeholder="effectivePlaceholder"
           :disabled="disabled"
           :readonly="readonly"
           @focus="!readonly && setOpen(true)"
@@ -248,7 +252,7 @@ onUnmounted(() => {
           v-if="clearable && selected && !disabled && !readonly"
           class="dl-pick-clear"
           type="button"
-          aria-label="Clear date"
+          :aria-label="t('pickers.date.clearAriaLabel')"
           @mousedown.prevent
           @click="clear"
         >
@@ -270,14 +274,14 @@ onUnmounted(() => {
         class="dl-pop"
         :class="`dl-pop-${align}`"
         role="dialog"
-        aria-label="Choose date"
+        :aria-label="t('pickers.date.chooseAriaLabel')"
       >
         <div class="dl-cal">
           <div class="dl-cal-head">
             <button
               class="dl-cal-nav"
               type="button"
-              aria-label="Previous month"
+              :aria-label="t('pickers.date.prevMonthAriaLabel')"
               @click="viewMonth = addMonths(viewMonth, -1)"
             >
               <ChevronLeft :size="16" />
@@ -286,7 +290,7 @@ onUnmounted(() => {
             <button
               class="dl-cal-nav"
               type="button"
-              aria-label="Next month"
+              :aria-label="t('pickers.date.nextMonthAriaLabel')"
               @click="viewMonth = addMonths(viewMonth, 1)"
             >
               <ChevronRight :size="16" />
@@ -348,7 +352,7 @@ onUnmounted(() => {
       v-else
       class="dl-pop dl-pop-inline"
       role="dialog"
-      aria-label="Calendar"
+      :aria-label="t('pickers.date.calendarAriaLabel')"
     >
       <div class="dl-cal">
         <div class="dl-cal-head">
@@ -425,7 +429,7 @@ onUnmounted(() => {
       v-if="parseError"
       class="dl-field-hint err"
     >
-      <AlertCircle :size="12" />Unrecognised date.
+      <AlertCircle :size="12" />{{ t('pickers.date.invalidDate') }}
     </div>
     <div
       v-else-if="hint"

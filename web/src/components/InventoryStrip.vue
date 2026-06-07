@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Boxes, Container, Radio, Server } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{
   nodeCount: number
@@ -9,6 +10,8 @@ defineProps<{
   onlineAgents: number
   totalAgents: number
 }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -21,7 +24,7 @@ defineProps<{
         <Server
           :size="13"
           aria-hidden="true"
-        />Nodes
+        />{{ t('nodes.page.heading') }}
       </span>
       <span class="iv">{{ nodeCount }}</span>
     </div>
@@ -31,7 +34,7 @@ defineProps<{
         <Boxes
           :size="13"
           aria-hidden="true"
-        />Workloads
+        />{{ t('workloads.page.heading') }}
       </span>
       <span class="iv">{{ workloadCount }}</span>
     </div>
@@ -41,7 +44,7 @@ defineProps<{
         <Container
           :size="13"
           aria-hidden="true"
-        />Containers
+        />{{ t('containers.page.heading') }}
       </span>
       <span class="iv">{{ runningContainers }} / {{ totalContainers }}</span>
     </div>
@@ -51,7 +54,7 @@ defineProps<{
         <Radio
           :size="13"
           aria-hidden="true"
-        />Agents
+        />{{ t('common.field.agents') }}
       </span>
       <span class="iv">{{ onlineAgents }} / {{ totalAgents }}</span>
     </div>

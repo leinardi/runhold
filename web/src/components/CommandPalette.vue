@@ -2,6 +2,7 @@
 import type { Component } from 'vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   LayoutDashboard,
   Boxes,
@@ -17,14 +18,17 @@ import {
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 
+const { t } = useI18n()
 const { isOpen, close } = useCommandPalette()
 const router = useRouter()
 const query = ref('')
 const selectedIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
+type GroupKey = 'goto' | 'actions'
+
 type CommandEntry = {
-  group: 'Go to' | 'Actions'
+  group: GroupKey
   label: string
   icon: Component
   route?: string
@@ -32,20 +36,20 @@ type CommandEntry = {
   action?: () => void
 }
 
-const GO_TO_CMDS: CommandEntry[] = [
-  { group: 'Go to', label: 'Go to Dashboard', icon: LayoutDashboard, route: '/' },
-  { group: 'Go to', label: 'Go to Workloads', icon: Boxes, route: '/workloads' },
-  { group: 'Go to', label: 'Go to Containers', icon: Box, route: '/containers' },
-  { group: 'Go to', label: 'Go to Nodes', icon: Server, route: '/nodes' },
-  { group: 'Go to', label: 'Go to Resources', icon: Layers, route: '/resources' },
-  { group: 'Go to', label: 'Go to Maintenance', icon: Wrench, route: '/maintenance' },
-  { group: 'Go to', label: 'Go to Activity', icon: History, route: '/activity' },
-  { group: 'Go to', label: 'Go to Settings', icon: Settings, route: '/settings' },
-]
+const GO_TO_CMDS = computed<CommandEntry[]>(() => [
+  { group: 'goto', label: t('shell.commandPalette.goto.dashboard'), icon: LayoutDashboard, route: '/' },
+  { group: 'goto', label: t('shell.commandPalette.goto.workloads'), icon: Boxes, route: '/workloads' },
+  { group: 'goto', label: t('shell.commandPalette.goto.containers'), icon: Box, route: '/containers' },
+  { group: 'goto', label: t('shell.commandPalette.goto.nodes'), icon: Server, route: '/nodes' },
+  { group: 'goto', label: t('shell.commandPalette.goto.resources'), icon: Layers, route: '/resources' },
+  { group: 'goto', label: t('shell.commandPalette.goto.maintenance'), icon: Wrench, route: '/maintenance' },
+  { group: 'goto', label: t('shell.commandPalette.goto.activity'), icon: History, route: '/activity' },
+  { group: 'goto', label: t('shell.commandPalette.goto.settings'), icon: Settings, route: '/settings' },
+])
 
-const ACTION_CMDS: CommandEntry[] = [
-  { group: 'Actions', label: 'Refresh image digests (re-check all)', icon: RefreshCw, danger: false, action: () => {} },
-]
+const ACTION_CMDS = computed<CommandEntry[]>(() => [
+  { group: 'actions', label: t('shell.commandPalette.action.refreshDigests'), icon: RefreshCw, danger: false, action: () => {} },
+])
 
 watch(isOpen, (val) => {
   if (!val) return
@@ -58,24 +62,24 @@ watch(query, () => {
   selectedIndex.value = 0
 })
 
-const commands = computed<CommandEntry[]>(() => [...GO_TO_CMDS, ...ACTION_CMDS])
+const commands = computed<CommandEntry[]>(() => [...GO_TO_CMDS.value, ...ACTION_CMDS.value])
 
 const filteredCommands = computed(() => {
   const normalizedQuery = query.value.trim().toLowerCase()
-
   return commands.value
     .filter((cmd) => !normalizedQuery || cmd.label.toLowerCase().includes(normalizedQuery))
     .slice(0, 9)
 })
 
 const groupedCommands = computed(() => {
-  const groups: Array<{ name: CommandEntry['group'], items: CommandEntry[] }> = []
-
-  for (const name of ['Go to', 'Actions'] as const) {
-    const items = filteredCommands.value.filter((cmd) => cmd.group === name)
-    if (items.length > 0) groups.push({ name, items })
+  const groups: Array<{ key: GroupKey; name: string; items: CommandEntry[] }> = []
+  for (const [key, name] of [
+    ['goto', t('shell.commandPalette.group.goto')],
+    ['actions', t('shell.commandPalette.group.actions')],
+  ] as [GroupKey, string][]) {
+    const items = filteredCommands.value.filter((cmd) => cmd.group === key)
+    if (items.length > 0) groups.push({ key, name, items })
   }
-
   return groups
 })
 
@@ -98,7 +102,6 @@ function runCommand(cmd: CommandEntry) {
     navigate(cmd.route)
     return
   }
-
   runAction(cmd.action ?? (() => {}), Boolean(cmd.danger))
 }
 
@@ -134,7 +137,7 @@ function flatIndex(groupIndex: number, itemIndex: number) {
       <DialogOverlay class="palette-backdrop" />
       <DialogContent
         class="palette"
-        aria-label="Command palette"
+        :aria-label="t('shell.commandPalette.ariaLabel')"
         @keydown="onKeydown"
       >
         <div class="pal-input">
@@ -148,14 +151,14 @@ function flatIndex(groupIndex: number, itemIndex: number) {
             id="pal-input"
             ref="inputRef"
             v-model="query"
-            placeholder="Search workloads, nodes, resources · or type a command…"
-            aria-label="Search commands"
+            :placeholder="t('shell.commandPalette.searchPlaceholder')"
+            :aria-label="t('shell.commandPalette.searchAriaLabel')"
             aria-controls="pal-list"
             role="combobox"
             aria-expanded="true"
             aria-haspopup="listbox"
           >
-          <span class="kbd">esc</span>
+          <kbd>esc</kbd>
         </div>
         <div
           id="pal-list"
@@ -166,12 +169,12 @@ function flatIndex(groupIndex: number, itemIndex: number) {
             v-if="filteredCommands.length === 0"
             class="pal-empty"
           >
-            No matches for "{{ query }}"
+            {{ t('shell.commandPalette.noMatches', { query }) }}
           </div>
 
           <div
             v-for="(group, groupIndex) in groupedCommands"
-            :key="group.name"
+            :key="group.key"
             class="pal-group"
           >
             <div class="pal-gh">
@@ -201,9 +204,9 @@ function flatIndex(groupIndex: number, itemIndex: number) {
         </div>
 
         <div class="pal-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
-          <span><kbd>↵</kbd> select</span>
-          <span class="faint">Destructive commands open a confirmation — they never run on Enter.</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd> {{ t('shell.commandPalette.footer.navigate') }}</span>
+          <span><kbd>↵</kbd> {{ t('shell.commandPalette.footer.select') }}</span>
+          <span class="faint">{{ t('shell.commandPalette.destructiveNote') }}</span>
         </div>
       </DialogContent>
     </DialogPortal>
@@ -350,5 +353,4 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 .faint {
   color: var(--fg-faint);
 }
-
 </style>
