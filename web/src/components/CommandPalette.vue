@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
 } from '@lucide/vue'
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 
 const { isOpen, close } = useCommandPalette()
@@ -125,90 +126,88 @@ function flatIndex(groupIndex: number, itemIndex: number) {
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="palette">
-      <div
-        v-if="isOpen"
-        class="palette-backdrop"
-        role="presentation"
-        @click.self="close"
+  <DialogRoot
+    :open="isOpen"
+    @update:open="(val) => !val && close()"
+  >
+    <DialogPortal>
+      <DialogOverlay class="palette-backdrop" />
+      <DialogContent
+        class="palette"
+        aria-label="Command palette"
+        @keydown="onKeydown"
       >
-        <div
-          class="palette"
-          role="combobox"
-          aria-expanded="true"
-          aria-haspopup="listbox"
-          @keydown="onKeydown"
-        >
-          <div class="pal-input">
-            <Search
-              :size="17"
-              :stroke-width="1.75"
-              class="faint"
-              aria-hidden="true"
-            />
-            <input
-              id="pal-input"
-              ref="inputRef"
-              v-model="query"
-              placeholder="Search workloads, nodes, resources · or type a command…"
-              aria-label="Command palette"
-              aria-controls="pal-list"
-            >
-            <span class="kbd">esc</span>
-          </div>
-          <div
-            id="pal-list"
-            class="pal-list"
-            role="listbox"
+        <div class="pal-input">
+          <Search
+            :size="17"
+            :stroke-width="1.75"
+            class="faint"
+            aria-hidden="true"
+          />
+          <input
+            id="pal-input"
+            ref="inputRef"
+            v-model="query"
+            placeholder="Search workloads, nodes, resources · or type a command…"
+            aria-label="Search commands"
+            aria-controls="pal-list"
+            role="combobox"
+            aria-expanded="true"
+            aria-haspopup="listbox"
           >
-            <div
-              v-if="filteredCommands.length === 0"
-              class="pal-empty"
-            >
-              No matches for “{{ query }}”
-            </div>
-
-            <div
-              v-for="(group, groupIndex) in groupedCommands"
-              :key="group.name"
-              class="pal-group"
-            >
-              <div class="pal-gh">
-                {{ group.name }}
-              </div>
-              <button
-                v-for="(cmd, itemIndex) in group.items"
-                :key="cmd.label"
-                class="pal-item"
-                :class="{ active: flatIndex(groupIndex, itemIndex) === selectedIndex }"
-                role="option"
-                :aria-selected="flatIndex(groupIndex, itemIndex) === selectedIndex"
-                @focus="selectedIndex = flatIndex(groupIndex, itemIndex)"
-                @mouseenter="selectedIndex = flatIndex(groupIndex, itemIndex)"
-                @click="runCommand(cmd)"
-              >
-                <component
-                  :is="cmd.icon"
-                  :size="15"
-                  :stroke-width="1.75"
-                  class="faint"
-                  aria-hidden="true"
-                />
-                <span class="pl">{{ cmd.label }}</span>
-              </button>
-            </div>
+          <span class="kbd">esc</span>
+        </div>
+        <div
+          id="pal-list"
+          class="pal-list"
+          role="listbox"
+        >
+          <div
+            v-if="filteredCommands.length === 0"
+            class="pal-empty"
+          >
+            No matches for "{{ query }}"
           </div>
 
-          <div class="pal-foot">
-            <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
-            <span><kbd>↵</kbd> select</span>
-            <span class="faint">Destructive commands open a confirmation — they never run on Enter.</span>
+          <div
+            v-for="(group, groupIndex) in groupedCommands"
+            :key="group.name"
+            class="pal-group"
+          >
+            <div class="pal-gh">
+              {{ group.name }}
+            </div>
+            <button
+              v-for="(cmd, itemIndex) in group.items"
+              :key="cmd.label"
+              class="pal-item"
+              :class="{ active: flatIndex(groupIndex, itemIndex) === selectedIndex }"
+              role="option"
+              :aria-selected="flatIndex(groupIndex, itemIndex) === selectedIndex"
+              @focus="selectedIndex = flatIndex(groupIndex, itemIndex)"
+              @mouseenter="selectedIndex = flatIndex(groupIndex, itemIndex)"
+              @click="runCommand(cmd)"
+            >
+              <component
+                :is="cmd.icon"
+                :size="15"
+                :stroke-width="1.75"
+                class="faint"
+                aria-hidden="true"
+              />
+              <span class="pl">{{ cmd.label }}</span>
+            </button>
           </div>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+
+        <div class="pal-foot">
+          <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+          <span><kbd>↵</kbd> select</span>
+          <span class="faint">Destructive commands open a confirmation — they never run on Enter.</span>
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
@@ -218,23 +217,22 @@ function flatIndex(groupIndex: number, itemIndex: number) {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   z-index: 40;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
 }
 
 .palette {
-  position: relative;
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 51;
   width: 560px;
   max-width: 92vw;
-  margin-top: 12vh;
-  align-self: flex-start;
   background: var(--surface-2);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-pop);
   overflow: hidden;
+  outline: none;
 }
 
 .pal-input {
@@ -353,26 +351,4 @@ function flatIndex(groupIndex: number, itemIndex: number) {
   color: var(--fg-faint);
 }
 
-.palette-enter-active,
-.palette-leave-active {
-  transition: opacity var(--dur-fast, 140ms) var(--ease-out, ease-out);
-}
-
-.palette-enter-active .palette,
-.palette-leave-active .palette {
-  transition: transform var(--dur-fast, 140ms) var(--ease-out, ease-out);
-}
-
-.palette-enter-from,
-.palette-leave-to {
-  opacity: 0;
-}
-
-.palette-enter-from .palette {
-  transform: translateY(-6px);
-}
-
-.palette-leave-to .palette {
-  transform: translateY(-6px);
-}
 </style>

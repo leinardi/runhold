@@ -2,6 +2,8 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
+import { useToast } from '@/composables/useToast'
+import { errorMessage } from '@/api/errors'
 import {
   ChevronLeft,
   FileJson,
@@ -25,6 +27,7 @@ import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToast()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
 const showPrune = ref(true)
@@ -90,8 +93,9 @@ async function handleInspect() {
   inspectLoading.value = true
   try {
     inspectData.value = await inspectNode(nodeId.value)
-  } catch {
+  } catch (err) {
     inspectData.value = null
+    toast.error(errorMessage(err, 'Failed to inspect node'))
   } finally {
     inspectLoading.value = false
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Shield,
   Users,
@@ -37,11 +37,31 @@ const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSectio
 
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
-const reducedMotion = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reducedMotion = ref(mq.matches)
+
+function applyReducedMotion(value: boolean) {
+  document.documentElement.dataset.reducedMotion = value ? '1' : ''
+}
+
+function onMqChange(e: MediaQueryListEvent) {
+  reducedMotion.value = e.matches
+  applyReducedMotion(e.matches)
+}
+
+onMounted(() => {
+  applyReducedMotion(reducedMotion.value)
+  mq.addEventListener('change', onMqChange)
+})
+
+onBeforeUnmount(() => {
+  mq.removeEventListener('change', onMqChange)
+})
 
 function toggleReducedMotion() {
   reducedMotion.value = !reducedMotion.value
-  document.documentElement.dataset.reducedMotion = reducedMotion.value ? '1' : ''
+  applyReducedMotion(reducedMotion.value)
 }
 </script>
 

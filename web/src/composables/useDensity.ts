@@ -13,8 +13,8 @@ export function useDensity() {
   }
 
   function initDensity() {
-    const stored = localStorage.getItem(STORAGE_KEY) as Density | null
-    density.value = stored ?? 'comfortable'
+    const stored = localStorage.getItem(STORAGE_KEY)
+    density.value = stored === 'comfortable' || stored === 'compact' ? stored : 'comfortable'
     document.documentElement.dataset.density = density.value
   }
 

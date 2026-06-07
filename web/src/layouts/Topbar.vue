@@ -9,6 +9,11 @@ import { useConnectionState } from '@/composables/useConnectionState'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
+import { serviceKeys } from '@/api/services'
+import { containerKeys } from '@/api/containers'
+import { nodeKeys } from '@/api/nodes'
+import { agentKeys } from '@/api/agents'
+import { auditKeys } from '@/api/audit'
 
 const THEME_META: Record<Theme, { icon: typeof Monitor; label: string }> = {
   system: { icon: Monitor, label: 'System' },
@@ -65,7 +70,13 @@ async function refreshData() {
   if (!isConnected.value || refreshing.value) return
   refreshing.value = true
   try {
-    await queryClient.invalidateQueries()
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: serviceKeys.all }),
+      queryClient.invalidateQueries({ queryKey: containerKeys.all }),
+      queryClient.invalidateQueries({ queryKey: nodeKeys.all }),
+      queryClient.invalidateQueries({ queryKey: agentKeys.all }),
+      queryClient.invalidateQueries({ queryKey: auditKeys.all }),
+    ])
     lastRefresh.value = Date.now()
     clock.value = lastRefresh.value
     toast.success('Data refreshed')
