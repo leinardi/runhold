@@ -184,11 +184,7 @@ appearance and interaction flow. When a product spec and the kit disagree, recon
 4. **Resolve mismatches** (§4) before writing. Update the stale source first.
 5. **Apply using tokens only** (§5). Propagate per §6. Register per §7 if adding a new DS piece.
 6. **Run the boy-scout pass** (§8) on every file touched.
-7. **Flag screenshot regen** when `colors_and_type.css`, `preview/`, `ui_kits/`,
-   `uploads/components/`, or screenshot-affecting copy changed. Screenshot regeneration
-   (`make docs-screenshots`) runs in the local repo, not in Claude Design — note it in the
-   summary so the developer can run it after syncing.
-8. **Summarise** reconciliations and boy-scout fixes in the response.
+7. **Summarise** reconciliations and boy-scout fixes in the response.
 
 ---
 

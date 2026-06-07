@@ -1,0 +1,122 @@
+/*
+ * This file is part of DriftLock.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * DriftLock is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * DriftLock is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   DriftLock — Buttons component (canonical)
+   Single source of truth for the design-system button contract. Built entirely
+   on colors_and_type.css tokens. Imported by ui_kits/console/console.css and
+   linked directly by the preview cards (buttons.html, pickers.html) so every
+   surface shares ONE definition — no per-card / per-component reimplementation.
+
+   Variants : primary · secondary · ghost · danger · danger-solid
+   Modifiers: sm (dense, 28px) · icon (square icon-only)
+   States   : :hover · :active · :disabled · :focus-visible (teal ring)
+   ============================================================================ */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 34px;
+    padding: 0 var(--space-3-5);
+    border-radius: var(--radius-md);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    border: 1px solid transparent;
+    white-space: nowrap;
+    transition: background var(--dur-fast), border-color var(--dur-fast);
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.btn.sm {
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    font-size: var(--text-caption);
+}
+
+.btn.primary {
+    background: var(--primary);
+    color: var(--primary-fg);
+}
+
+.btn.primary:hover {
+    background: var(--primary-hover);
+}
+
+.btn.primary:active {
+    background: var(--primary-active);
+}
+
+.btn.secondary {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+}
+
+.btn.secondary:hover {
+    background: var(--surface-4);
+}
+
+.btn.ghost {
+    background: transparent;
+    color: var(--fg-muted);
+}
+
+.btn.ghost:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.btn.danger {
+    background: transparent;
+    color: var(--danger-fg);
+    border-color: var(--danger-border);
+}
+
+.btn.danger:hover {
+    background: var(--danger-bg);
+}
+
+.btn.danger-solid {
+    background: var(--danger-solid);
+    color: var(--fg-on-solid);
+}
+
+.btn.danger-solid:hover {
+    background: var(--danger-solid-hover);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* Single canonical icon-only button (was .iconly / .icononly — collapsed, review 1.4). */
+.btn.icon {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* Keyboard focus ring — matches the global control-room focus treatment so the
+   buttons stay self-sufficient in preview cards that don't load console.css. */
+.btn:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}

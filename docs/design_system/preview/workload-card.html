@@ -37,19 +37,19 @@
       .wcard {
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: var(--space-3);
           text-align: left;
           max-width: 360px;
           background: var(--surface-2);
           border: 1px solid var(--border-subtle);
           border-radius: var(--radius-lg);
-          padding: 14px 15px 12px;
+          padding: var(--space-3-5) var(--space-4) var(--space-3);
       }
 
       .wcard-h {
           display: flex;
           align-items: center;
-          gap: 11px;
+          gap: var(--space-3);
       }
 
       .wcard-h .si {
@@ -83,7 +83,7 @@
           font-family: var(--font-mono);
           font-size: var(--text-caption);
           color: var(--fg-faint);
-          margin-top: 2px;
+          margin-top: var(--space-0-5);
       }
 
       .typechip {
@@ -91,7 +91,7 @@
           display: inline-flex;
           align-items: center;
           height: 20px;
-          padding: 0 9px;
+          padding: 0 var(--space-2-5);
           font-size: var(--text-caption);
           font-weight: var(--weight-semibold);
           border-radius: var(--radius-xs);
@@ -104,15 +104,15 @@
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 7px;
+          gap: var(--space-2);
       }
 
       .sbadge {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
           height: 22px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           font-family: var(--font-cond);
           font-weight: var(--weight-semibold);
@@ -151,9 +151,9 @@
       .badge {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
           height: 21px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           border: 1px solid;
           font-family: var(--font-cond);
@@ -178,7 +178,7 @@
       .wcard-fields {
           display: grid;
           grid-template-columns:auto 1fr;
-          gap: 8px 14px;
+          gap: var(--space-2) var(--space-3-5);
           align-items: center;
       }
 
@@ -204,9 +204,9 @@
       .ubadge {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
           height: 21px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           font-family: var(--font-cond);
           font-size: var(--text-micro);
@@ -228,7 +228,7 @@
 
       .nodechips {
           display: flex;
-          gap: 5px;
+          gap: var(--space-1-5);
           flex-wrap: wrap;
       }
 
@@ -238,22 +238,22 @@
           color: var(--fg-subtle);
           border: 1px solid var(--border-subtle);
           border-radius: var(--radius-xs);
-          padding: 1px 6px;
+          padding: 1px var(--space-1-5);
       }
 
       .wcard-foot {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: var(--space-2);
           margin-top: auto;
-          padding-top: 11px;
+          padding-top: var(--space-3);
           border-top: 1px solid var(--border-subtle);
       }
 
       .qa {
           display: flex;
           align-items: center;
-          gap: 5px;
+          gap: var(--space-1-5);
       }
 
       .cardact {
@@ -279,9 +279,9 @@
           flex: none;
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: var(--space-1-5);
           height: 28px;
-          padding: 0 11px;
+          padding: 0 var(--space-3);
           white-space: nowrap;
           border-radius: var(--radius-md);
           background: var(--primary);

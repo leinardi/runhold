@@ -53,6 +53,10 @@ targets only).
 | `index.html` | App shell; loads deps and mounts `<App>`. |
 | `data.js` | Mock cluster data on `window.DL` (nodes + agent/disk/prune, **workloads** + type/status/update/flags/forensics, tasks, containers, resources, merged timeline, maintenance, activity, logs, shells). |
 | `icons.jsx` | `<Icon name size>` — renders a Lucide glyph as inline SVG (React-safe). |
+| `pickers-utils.js` | Framework-free date/time helpers on `window.DLPick` — locale labels, configurable format/parse, clamping, calendar-grid + range math. |
+| `DatePicker.jsx` | `<Calendar>` (keyboard-navigable month grid) + `<DatePicker>` (parsing input · popover/inline · min/max · disabled dates · week numbers · validation states). |
+| `TimePicker.jsx` | `<TimePicker>` — column picker (hour/minute/second/AM·PM), 12h/24h, granularity, min/max, presets, timezone, validation states. |
+| `RangePicker.jsx` | `<RangePicker>` — **composes** DatePicker + TimePicker for From/To; preset rail, shared range-highlight calendar, draft/commit, Apply/Cancel/Clear, full range validation. Drives the Logs time window. |
 | `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`. |
 | `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user). |
 | `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
@@ -67,14 +71,13 @@ targets only).
 
 ## Notes for production
 
+- The **pickers** (`DatePicker` / `TimePicker` / `RangePicker`) are styled in `pickers.css`, entirely
+  on design-system tokens. `RangePicker` portals its popover to `<body>` so it never clips against the
+  drawer; it composes the other two rather than reimplementing date/time logic. A standalone gallery of
+  all three (states, formats, presets, inline/popover) lives in `preview/pickers.html`.
 - Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
   real ES modules / SFCs.
-- Production Vue UI uses shadcn-vue primitives from `web/src/components/ui/`; compose them into DriftLock
-  components instead of changing generated primitive internals.
-- Token values come from DriftLock semantic tokens and are bridged to shadcn-vue CSS variables.
 - Icons are Lucide; in Vue use `lucide-vue-next` with `stroke-width="1.75"`.
 - Components are intentionally cosmetic — wire real state to TanStack Query and the DriftLock API.
 - All destructive actions route through `ConfirmModal` with an explicit blast-radius description and an
   IaC-safety reassurance line. Keep that pattern.
-- After changing tokens, component contracts, preview cards, UI-kit screens, or screenshot-affecting copy,
-  regenerate committed screenshots with `make docs-screenshots`.

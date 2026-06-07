@@ -18,6 +18,7 @@
   -->
 
 <!doctype html>
+<!-- @dsCard group="UI Kit — Console" name="Console UI kit" subtitle="Interactive runtime console — overview, services, detail, drawer, safe-action flows" viewport="1280x720" -->
 <html data-theme="dark" lang="en">
 <head>
   <meta charset="utf-8" />
@@ -31,6 +32,7 @@
       rel="stylesheet" />
   <link href="../../colors_and_type.css" rel="stylesheet" />
   <link href="console.css" rel="stylesheet" />
+  <link href="pickers.css" rel="stylesheet" />
 
   <script crossorigin="anonymous"
           integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"
@@ -43,12 +45,16 @@
           src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="data.js"></script>
+  <script src="pickers-utils.js"></script>
 </head>
 <body>
 <div id="root"></div>
 
 <script src="icons.jsx" type="text/babel"></script>
 <script src="common.jsx" type="text/babel"></script>
+<script src="DatePicker.jsx" type="text/babel"></script>
+<script src="TimePicker.jsx" type="text/babel"></script>
+<script src="RangePicker.jsx" type="text/babel"></script>
 <script src="Shell.jsx" type="text/babel"></script>
 <script src="Dashboard.jsx" type="text/babel"></script>
 <script src="Workloads.jsx" type="text/babel"></script>

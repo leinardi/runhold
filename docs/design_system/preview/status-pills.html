@@ -33,9 +33,9 @@
       .pill {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: var(--space-1-5);
           height: 22px;
-          padding: 0 9px 0 7px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
           border-radius: var(--radius-full);
           font-family: var(--font-cond);
           font-weight: var(--weight-semibold);
@@ -53,18 +53,15 @@
 
       .pulse {
           box-shadow: 0 0 0 0 currentColor;
-          animation: p 1.8s var(--ease-out) infinite;
+          animation: p 1.9s var(--ease-out) infinite;
       }
 
       @keyframes p {
           0% {
-              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 60%, transparent)
+              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
           }
-          70% {
+          70%, 100% {
               box-shadow: 0 0 0 5px transparent
-          }
-          100% {
-              box-shadow: 0 0 0 0 transparent
           }
       }
 
@@ -107,8 +104,8 @@
       .row2 {
           display: flex;
           flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 14px;
+          gap: var(--space-2-5);
+          margin-top: var(--space-3-5);
       }
   </style>
 </head>
