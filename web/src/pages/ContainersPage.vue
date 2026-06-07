@@ -104,7 +104,7 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   if (container.serviceId) {
     const name = serviceMap.value.get(container.serviceId) ?? container.serviceId
     const updateStatus = serviceUpdateMap.value.get(container.serviceId)
-    return { id: name, type: 'swarm', updateStatus }
+    return { id: name, routeId: container.serviceId, type: 'swarm', updateStatus }
   }
   if (container.composeProject) {
     const name = container.composeService

@@ -20,6 +20,7 @@ import RuntimeDrawer from './RuntimeDrawer.vue'
 
 export interface CardWorkload {
   id: string
+  routeId?: string
   type: 'swarm' | 'compose' | 'standalone'
   updateStatus?: string
 }
@@ -79,7 +80,7 @@ const uptime = computed(() => formatUptime(props.container.startedAt))
 
 function navigateToWorkload() {
   if (props.workload && props.workload.type !== 'standalone') {
-    void router.push(`/workloads/${props.workload.id}`)
+    void router.push(`/workloads/${props.workload.routeId ?? props.workload.id}`)
   } else {
     void router.push(`/containers/${props.container.containerId}`)
   }

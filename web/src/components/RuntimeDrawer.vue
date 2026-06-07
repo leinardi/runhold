@@ -23,6 +23,13 @@ import {
 } from 'reka-ui'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
+import {
+  startContainerLogs,
+  startServiceLogs,
+  stopLogStream,
+  type LogLine,
+} from '@/api/logs'
+import { subscribeLogStream } from '@/api/logEvents'
 import RangePicker from '@/components/RangePicker.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 
@@ -62,8 +69,15 @@ const logsRangeLabel = ref('Last 15 minutes')
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
 const logsWrap = ref(false)
+const logsLines = ref<LogLine[]>([])
+const logsLoading = ref(false)
+const logsError = ref<string | null>(null)
+const logsEnded = ref(false)
 
 let inspectRequest = 0
+let logsRequest = 0
+let activeStreamId: string | null = null
+let unsubscribeLogs: (() => void) | null = null
 let copyTimer: ReturnType<typeof setTimeout> | null = null
 
 const tabIcon = computed(() => {
@@ -78,6 +92,12 @@ const inspectText = computed(() => {
 })
 
 const inspectTokens = computed(() => tokenizeJson(inspectText.value))
+
+const visibleLogLines = computed(() => {
+  if (logsLineCap.value === 'all') return logsLines.value
+  const cap = Number(logsLineCap.value)
+  return Number.isFinite(cap) ? logsLines.value.slice(-cap) : logsLines.value
+})
 
 function targetLabel(type: RuntimeTargetType): string {
   return type === 'service' ? 'workload' : 'container'
@@ -128,6 +148,52 @@ async function loadInspect() {
     inspectError.value = err instanceof Error ? err.message : 'Failed to load inspect data'
   } finally {
     if (request === inspectRequest) inspectLoading.value = false
+  }
+}
+
+function formatLogLine(line: LogLine): string {
+  const prefix = logsShowTimestamps.value && line.ts ? `${line.ts} ` : ''
+  const stream = line.stream ? `[${line.stream}] ` : ''
+  return `${prefix}${stream}${line.line}`
+}
+
+function cleanupLogs() {
+  logsRequest++
+  unsubscribeLogs?.()
+  unsubscribeLogs = null
+  const streamId = activeStreamId
+  activeStreamId = null
+  if (streamId) void stopLogStream(streamId)
+  logsLoading.value = false
+}
+
+// fallow-ignore-next-line complexity
+async function startLogs() {
+  if (!props.open || activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
+  const request = ++logsRequest
+  logsLoading.value = true
+  logsError.value = null
+  logsEnded.value = false
+  logsLines.value = []
+  try {
+    const started = props.targetType === 'service'
+      ? await startServiceLogs(props.targetId)
+      : await startContainerLogs(props.targetId)
+    if (request !== logsRequest) {
+      void stopLogStream(started.streamId)
+      return
+    }
+    activeStreamId = started.streamId
+    unsubscribeLogs = subscribeLogStream(
+      started.streamId,
+      (lines) => { logsLines.value = [...logsLines.value, ...lines] },
+      () => { logsEnded.value = true },
+    )
+  } catch (err) {
+    if (request !== logsRequest) return
+    logsError.value = err instanceof Error ? err.message : 'Failed to start log stream'
+  } finally {
+    if (request === logsRequest) logsLoading.value = false
   }
 }
 
@@ -198,12 +264,25 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => [props.open, activeTab.value, props.targetType, props.targetId] as const,
+  ([open, tab]) => {
+    if (!open || tab !== 'logs') {
+      cleanupLogs()
+      return
+    }
+    void startLogs()
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown, true)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown, true)
+  cleanupLogs()
   if (copyTimer) clearTimeout(copyTimer)
 })
 </script>
@@ -396,8 +475,43 @@ onUnmounted(() => {
                 # streaming {{ targetId }} · {{ logsRangeLabel }} · {{ logsLineCap === 'all' ? 'all lines' : `${logsLineCap} line cap` }}
               </span>
             </div>
-            <div class="runtime-state logs-empty">
-              Log streaming is waiting on the runtime API. The toolbar shell is active so range, cap, timestamp, and wrap behavior can be validated before backend streaming lands.
+            <div
+              v-if="logsLoading"
+              class="runtime-state logs-empty"
+            >
+              <Loader2
+                :size="16"
+                class="spin"
+                aria-hidden="true"
+              />
+              Starting log stream…
+            </div>
+            <div
+              v-else-if="logsError"
+              class="runtime-state runtime-state--error logs-empty"
+            >
+              {{ logsError }}
+            </div>
+            <template v-else-if="visibleLogLines.length">
+              <div
+                v-for="(line, index) in visibleLogLines"
+                :key="`${line.ts ?? ''}-${index}-${line.line}`"
+                class="ln"
+              >
+                {{ formatLogLine(line) }}
+              </div>
+              <div
+                v-if="logsEnded"
+                class="ln"
+              >
+                <span class="mg subtle"># stream ended</span>
+              </div>
+            </template>
+            <div
+              v-else
+              class="runtime-state logs-empty"
+            >
+              Waiting for log lines…
             </div>
           </div>
         </section>

@@ -1,19 +1,18 @@
-export interface LogLine {
-  line: string
-  ts?: string
-  stream?: string
+import { apiFetch } from './client'
+export type { LogLine } from './logEvents'
+
+interface LogStreamStarted {
+  streamId: string
 }
 
-type LinesHandler = (lines: LogLine[]) => void
-type EndHandler = () => void
-
-const lineHandlers = new Map<string, LinesHandler>()
-const endHandlers = new Map<string, EndHandler>()
-
-export function dispatchLogChunk(streamId: string, lines: LogLine[]) {
-  lineHandlers.get(streamId)?.(lines)
+export function startServiceLogs(serviceId: string): Promise<LogStreamStarted> {
+  return apiFetch<LogStreamStarted>(`/api/services/${serviceId}/logs`, { method: 'POST' })
 }
 
-export function dispatchLogEnd(streamId: string) {
-  endHandlers.get(streamId)?.()
+export function startContainerLogs(containerId: string): Promise<LogStreamStarted> {
+  return apiFetch<LogStreamStarted>(`/api/containers/${containerId}/logs`, { method: 'POST' })
+}
+
+export function stopLogStream(streamId: string): Promise<void> {
+  return apiFetch<void>(`/api/streams/${streamId}`, { method: 'DELETE' })
 }

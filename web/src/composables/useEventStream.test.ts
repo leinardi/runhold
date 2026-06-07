@@ -14,7 +14,7 @@ vi.mock('@tanstack/vue-query', () => ({
 vi.mock('@/api/auth', () => ({
   useAuthToken: () => ({ getToken: () => null }),
 }))
-vi.mock('@/api/logs', () => ({
+vi.mock('@/api/logEvents', () => ({
   dispatchLogChunk: mockDispatchLogChunk,
   dispatchLogEnd: mockDispatchLogEnd,
 }))
