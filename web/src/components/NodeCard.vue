@@ -119,48 +119,44 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       class="ncard-foot"
       @click.stop
     >
-      <!-- Inspect -->
-      <Button
-        variant="card-action"
-        aria-label="Inspect"
-        title="Inspect"
-        @click="navigateToDetail"
+      <div
+        class="qa"
+        role="toolbar"
+        :aria-label="`Actions for ${node.hostname}`"
       >
-        <FileJson :size="16" />
-      </Button>
-
-      <!-- Prune -->
-      <span
-        v-if="isOffline"
-        title="Agent offline — prune disabled"
-      >
+        <!-- Inspect -->
         <Button
           variant="card-action"
-          disabled
+          aria-label="Inspect"
+          title="Inspect"
+          @click.stop="navigateToDetail"
+        >
+          <FileJson :size="16" />
+        </Button>
+
+        <!-- Prune -->
+        <span
+          v-if="isOffline"
+          title="Agent offline — prune disabled"
+        >
+          <Button
+            variant="card-action"
+            disabled
+            aria-label="Prune"
+          >
+            <Trash2 :size="16" />
+          </Button>
+        </span>
+        <Button
+          v-else
+          variant="card-action"
           aria-label="Prune"
+          title="Prune"
+          @click.stop="navigateToDetail"
         >
           <Trash2 :size="16" />
         </Button>
-      </span>
-      <Button
-        v-else
-        variant="card-action"
-        aria-label="Prune"
-        title="Prune"
-        @click="navigateToDetail"
-      >
-        <Trash2 :size="16" />
-      </Button>
-
-      <Button
-        variant="ghost"
-        size="sm"
-        class="open-btn"
-        title="Open"
-        @click="navigateToDetail"
-      >
-        Open
-      </Button>
+      </div>
     </div>
   </article>
 </template>
@@ -314,7 +310,9 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   border-top: 1px solid var(--border-subtle);
 }
 
-.open-btn {
-  margin-left: auto;
+.qa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 </style>

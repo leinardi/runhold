@@ -16,83 +16,84 @@ defineProps<{
     class="inv-strip"
     aria-label="Inventory"
   >
-    <span class="inv-item">
-      <Server
-        :size="14"
-        class="inv-item__icon"
-        aria-hidden="true"
-      />
-      <span class="inv-item__value">{{ nodeCount }}</span>
-      <span class="inv-item__label">Nodes</span>
-    </span>
+    <div class="inv-item">
+      <span class="ik">
+        <Server
+          :size="13"
+          aria-hidden="true"
+        />Nodes
+      </span>
+      <span class="iv">{{ nodeCount }}</span>
+    </div>
 
-    <span class="inv-item">
-      <Boxes
-        :size="14"
-        class="inv-item__icon"
-        aria-hidden="true"
-      />
-      <span class="inv-item__value">{{ workloadCount }}</span>
-      <span class="inv-item__label">Workloads</span>
-    </span>
+    <div class="inv-item">
+      <span class="ik">
+        <Boxes
+          :size="13"
+          aria-hidden="true"
+        />Workloads
+      </span>
+      <span class="iv">{{ workloadCount }}</span>
+    </div>
 
-    <span class="inv-item">
-      <Container
-        :size="14"
-        class="inv-item__icon"
-        aria-hidden="true"
-      />
-      <span class="inv-item__value">{{ runningContainers }} / {{ totalContainers }}</span>
-      <span class="inv-item__label">Containers</span>
-    </span>
+    <div class="inv-item">
+      <span class="ik">
+        <Container
+          :size="13"
+          aria-hidden="true"
+        />Containers
+      </span>
+      <span class="iv">{{ runningContainers }} / {{ totalContainers }}</span>
+    </div>
 
-    <span class="inv-item">
-      <Radio
-        :size="14"
-        class="inv-item__icon"
-        aria-hidden="true"
-      />
-      <span class="inv-item__value">{{ onlineAgents }} / {{ totalAgents }}</span>
-      <span class="inv-item__label">Agents</span>
-    </span>
+    <div class="inv-item">
+      <span class="ik">
+        <Radio
+          :size="13"
+          aria-hidden="true"
+        />Agents
+      </span>
+      <span class="iv">{{ onlineAgents }} / {{ totalAgents }}</span>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .inv-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  align-items: center;
-  gap: var(--space-2-5) var(--space-5);
-  padding: var(--space-3) var(--space-4-5);
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-2-5);
   margin-bottom: var(--space-6);
-  background: var(--surface-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  max-width: 680px;
 }
 
 .inv-item {
-  display: inline-flex;
-  align-items: baseline;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-3-5);
+}
+
+.inv-item .ik {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  white-space: nowrap;
-}
-
-.inv-item__icon {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
-  align-self: center;
 }
 
-.inv-item__value {
+.inv-item .iv {
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--fg);
-}
-
-.inv-item__label {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
+  line-height: 1.1;
 }
 </style>
