@@ -33,7 +33,7 @@ const isBlocked = computed(() => props.protected === true)
     :open="open"
     @update:open="(v) => !v && emit('cancel')"
   >
-    <AlertDialogContent class="max-w-[420px] gap-4">
+    <AlertDialogContent class="dialog-content gap-4">
       <AlertDialogHeader class="gap-3">
         <div class="flex items-center gap-3">
           <ShieldAlert
