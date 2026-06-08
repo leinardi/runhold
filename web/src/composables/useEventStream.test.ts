@@ -264,7 +264,7 @@ describe('useEventStream reconnect behavior', () => {
     expect(wsInstances[1].url).toContain('token=tok-v2')
   })
 
-  it('stops reconnecting after BACKOFF_MAX_ATTEMPT attempts', async () => {
+  it('keeps retrying indefinitely at the capped delay after BACKOFF_MAX_ATTEMPT', async () => {
     const BACKOFF_MAX_ATTEMPT = 8
 
     for (let i = 0; i < BACKOFF_MAX_ATTEMPT; i++) {
@@ -275,11 +275,11 @@ describe('useEventStream reconnect behavior', () => {
     // 1 initial + 8 reconnects
     expect(wsInstances).toHaveLength(BACKOFF_MAX_ATTEMPT + 1)
 
-    // One more close — attempt is now at cap, no new WebSocket
+    // Past the cap — should still reconnect after another full backoff window
     lastWs!.close()
     await vi.advanceTimersByTimeAsync(60_000)
 
-    expect(wsInstances).toHaveLength(BACKOFF_MAX_ATTEMPT + 1)
-    expect(mockIsReconnecting.value).toBe(false)
+    expect(wsInstances).toHaveLength(BACKOFF_MAX_ATTEMPT + 2)
+    expect(mockIsReconnecting.value).toBe(true)
   })
 })

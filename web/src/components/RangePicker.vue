@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, CalendarRange, Check, ChevronDown } from '@lucide/vue'
 import DatePicker from '@/components/DatePicker.vue'
@@ -113,12 +114,10 @@ function openPicker() {
   touched.value = false
   open.value = true
   void nextTick(placePopover)
-  addWindowListeners()
 }
 
 function closePicker() {
   open.value = false
-  removeWindowListeners()
 }
 
 function cancel() {
@@ -208,23 +207,12 @@ function onKeydown(event: KeyboardEvent) {
   cancel()
 }
 
-function addWindowListeners() {
-  if (typeof window === 'undefined') return
-  document.addEventListener('mousedown', onOutside)
-  document.addEventListener('keydown', onKeydown, true)
-  window.addEventListener('resize', placePopover)
-  window.addEventListener('scroll', placePopover, true)
-}
-
-function removeWindowListeners() {
-  if (typeof window === 'undefined') return
-  document.removeEventListener('mousedown', onOutside)
-  document.removeEventListener('keydown', onKeydown, true)
-  window.removeEventListener('resize', placePopover)
-  window.removeEventListener('scroll', placePopover, true)
-}
-
-onUnmounted(removeWindowListeners)
+const _docTarget = computed(() => open.value ? document : null)
+const _winTarget = computed(() => open.value ? window : null)
+useEventListener(_docTarget, 'mousedown', onOutside)
+useEventListener(_docTarget, 'keydown', onKeydown, { capture: true })
+useEventListener(_winTarget, 'resize', placePopover)
+useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
 </script>
 
 <template>

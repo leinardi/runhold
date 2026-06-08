@@ -114,10 +114,6 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
 
 function schedule(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
   if (reconnectTimer) return
-  if (attempt >= BACKOFF_MAX_ATTEMPT) {
-    isReconnecting.value = false
-    return
-  }
   isReconnecting.value = true
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null

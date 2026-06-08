@@ -47,7 +47,11 @@ const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reducedMotion = ref(mq.matches)
 
 function applyReducedMotion(value: boolean) {
-  document.documentElement.dataset.reducedMotion = value ? '1' : ''
+  if (value) {
+    document.documentElement.setAttribute('data-reduce-motion', 'true')
+  } else {
+    document.documentElement.removeAttribute('data-reduce-motion')
+  }
 }
 
 function onMqChange(e: MediaQueryListEvent) {

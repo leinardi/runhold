@@ -35,21 +35,6 @@ vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))
 
-vi.mock('@/api/services', () => ({
-  serviceKeys: { all: ['services'] },
-}))
-vi.mock('@/api/containers', () => ({
-  containerKeys: { all: ['containers'] },
-}))
-vi.mock('@/api/nodes', () => ({
-  nodeKeys: { all: ['nodes'] },
-}))
-vi.mock('@/api/agents', () => ({
-  agentKeys: { all: ['agents'] },
-}))
-vi.mock('@/api/audit', () => ({
-  auditKeys: { all: ['audit'] },
-}))
 
 vi.mock('@/lib/shortcuts', () => ({
   commandPaletteShortcutLabel: () => '⌘K',
@@ -76,23 +61,15 @@ describe('Topbar refresh button', () => {
     isConnected.value = true
   })
 
-  it('invalidates exactly the five expected query prefixes on refresh', async () => {
+  it('invalidates all queries on refresh', async () => {
     const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
 
     const refreshBtn = wrapper.find('button[aria-label*="Refresh backend data"]')
     await refreshBtn.trigger('click')
     await flushPromises()
 
-    const calledKeys = invalidateQueries.mock.calls.map(
-      (call) => (call[0] as { queryKey: unknown[] }).queryKey,
-    )
-
-    expect(calledKeys).toContainEqual(['services'])
-    expect(calledKeys).toContainEqual(['containers'])
-    expect(calledKeys).toContainEqual(['nodes'])
-    expect(calledKeys).toContainEqual(['agents'])
-    expect(calledKeys).toContainEqual(['audit'])
-    expect(invalidateQueries).toHaveBeenCalledTimes(5)
+    expect(invalidateQueries).toHaveBeenCalledOnce()
+    expect(invalidateQueries).toHaveBeenCalledWith()
   })
 
   it('does not call invalidateQueries when disconnected', async () => {
