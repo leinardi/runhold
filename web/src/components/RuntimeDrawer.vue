@@ -24,6 +24,7 @@ import {
 } from 'reka-ui'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
+import { inspectNode } from '@/api/nodes'
 import {
   startContainerLogs,
   startServiceLogs,
@@ -35,7 +36,7 @@ import RangePicker from '@/components/RangePicker.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
-type RuntimeTargetType = 'service' | 'container'
+type RuntimeTargetType = 'service' | 'container' | 'node'
 
 interface JsonToken {
   text: string
@@ -109,8 +110,12 @@ const logsStreamHeader = computed(() => {
   return t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap })
 })
 
+const hasLogs = computed(() => props.targetType !== 'node')
+
 function targetLabel(type: RuntimeTargetType): string {
-  return type === 'service' ? t('drawer.targetLabel.service') : t('drawer.targetLabel.container')
+  if (type === 'service') return t('drawer.targetLabel.service')
+  if (type === 'node') return t('drawer.targetLabel.node')
+  return t('drawer.targetLabel.container')
 }
 
 // fallow-ignore-next-line complexity
@@ -150,7 +155,9 @@ async function loadInspect() {
   try {
     const data = props.targetType === 'service'
       ? await inspectService(props.targetId)
-      : await inspectContainer(props.targetId)
+      : props.targetType === 'node'
+        ? await inspectNode(props.targetId)
+        : await inspectContainer(props.targetId)
     if (request !== inspectRequest) return
     inspectData.value = data
   } catch (err) {
@@ -334,6 +341,7 @@ onUnmounted(() => {
               :aria-label="t('drawer.tabs.ariaLabel')"
             >
               <button
+                v-if="hasLogs"
                 class="runtime-tab"
                 :class="{ active: activeTab === 'logs' }"
                 type="button"
@@ -344,6 +352,7 @@ onUnmounted(() => {
                 {{ t('drawer.tabs.logs') }}
               </button>
               <button
+                v-if="hasLogs"
                 class="runtime-tab"
                 :class="{ active: activeTab === 'terminal' }"
                 type="button"

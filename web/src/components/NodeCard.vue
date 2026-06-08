@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
 import AgentPill from './AgentPill.vue'
+import RuntimeDrawer from './RuntimeDrawer.vue'
 
 const { t } = useI18n()
 
@@ -17,6 +18,7 @@ const router = useRouter()
 
 const isOffline = computed(() => props.node.agentStatus === 'offline')
 const isLeader = computed(() => props.node.managerStatus === 'leader')
+const showInspect = ref(false)
 
 function navigateToDetail() {
   void router.push(`/nodes/${props.node.nodeId}`)
@@ -132,7 +134,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
           variant="card-action"
           :aria-label="t('nodes.card.action.inspect')"
           :title="t('nodes.card.action.inspectTitle')"
-          @click.stop="navigateToDetail"
+          @click.stop="showInspect = true"
         >
           <FileJson :size="16" />
         </Button>
@@ -162,6 +164,15 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       </div>
     </div>
   </article>
+
+  <RuntimeDrawer
+    :open="showInspect"
+    target-type="node"
+    :target-id="node.nodeId"
+    :title="node.hostname"
+    :subtitle="node.addr ?? node.nodeId.slice(0, 12)"
+    @close="showInspect = false"
+  />
 </template>
 
 <style scoped>

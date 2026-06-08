@@ -11,11 +11,6 @@ import { useConnectionState } from '@/composables/useConnectionState'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
-import { serviceKeys } from '@/api/services'
-import { containerKeys } from '@/api/containers'
-import { nodeKeys } from '@/api/nodes'
-import { agentKeys } from '@/api/agents'
-import { auditKeys } from '@/api/audit'
 
 const { t } = useI18n()
 
@@ -75,13 +70,7 @@ async function refreshData() {
   if (!isConnected.value || refreshing.value) return
   refreshing.value = true
   try {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: serviceKeys.all }),
-      queryClient.invalidateQueries({ queryKey: containerKeys.all }),
-      queryClient.invalidateQueries({ queryKey: nodeKeys.all }),
-      queryClient.invalidateQueries({ queryKey: agentKeys.all }),
-      queryClient.invalidateQueries({ queryKey: auditKeys.all }),
-    ])
+    await queryClient.invalidateQueries()
     lastRefresh.value = Date.now()
     clock.value = lastRefresh.value
     toast.success(t('toast.data.refreshed'))
