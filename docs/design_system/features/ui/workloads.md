@@ -45,7 +45,7 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
   Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available.
 
 Use badges instead of plain text for states such as Running, Update available, Major available, Rollback detected, Registry auth failed, Agent
-offline, Monitor only, Pinned, and Unmanaged.
+offline, Monitor only, and Pinned.
 
 When a workload's node agent is offline, Logs, Terminal, Restart, Refresh digest, and Remove are disabled on that workload card. See
 [Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix. For loading, empty, and stale-data rendering,
@@ -63,7 +63,7 @@ underlying signals, the following placeholders are used:
 | Update available, Major, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
 | Force refresh against policy overflow action | Hidden until a Pinned / Monitor / Major / Auth-failed state is present | v0.2 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
-| Drift badges: rollback-detected, image-digest-drift, unmanaged-resource, orphaned-compose-container | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
+| Drift badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
 | Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
 | Stop overflow action | Shown only for standalone workloads; reachable when Compose / standalone grouping joins this view | v0.6 |
 
@@ -122,40 +122,107 @@ This avoids forcing the user into a detail page for common actions while keeping
 
 ## Workload Detail
 
-Clicking a workload opens a detail view built on the `.detail-grid` (`1fr 320px` two-column layout — see
-[Viewports — Detail and Settings Grids](viewports.md#detail-and-settings-grids)).
+Clicking a workload opens the service/application-level detail. This section defines the information and actions that must be available on that
+detail screen; it deliberately does not prescribe the layout, component hierarchy, or visual treatment. Designers can decide how to group and
+prioritise these fields while preserving the product rules below.
 
-**Page header** (spans full width):
+Workload Detail is for the user-recognisable runtime unit: Swarm service, Compose service, or standalone container. There is no separate Compose
+project detail page in the current product scope; Compose project information is context on Compose service workloads.
 
-```text
-← back   traefik                                          [Swarm]
-         Running · 1/1 · dhi.io/traefik:3 · update available
-         [Logs] [Terminal] [Restart] [Refresh digest] [Inspect] [⋯]
-```
+### Required Information
 
-- Back button, H1 with workload name + type chip.
-- Substatus line: status badge + replica ratio + image ref + update badge + stale marker.
-- Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ overflow.
+| Information group | Swarm service | Compose service | Standalone container workload |
+| --- | --- | --- | --- |
+| Identity | Service name, service ID, stack label if present | Compose project, Compose service, representative container IDs | Container name, container ID |
+| Ownership/source | `Swarm service` | `Compose service`; project is context only | `Standalone container` |
+| Current state | Service status, desired/running replica count, update state, rollback state if present | Aggregate state derived from backing containers | Container state and health |
+| Image | Declared image ref, resolved/running digest, remote same-reference digest, update/release decision | Image ref, image ID/digest where available, update/release decision when supported | Image ref, image ID/digest where available; usually monitor-only unless policy says otherwise |
+| Placement | Nodes running current tasks, service mode, placement constraints when available | Node(s) where containers run | Node where the container runs |
+| Runtime resources | CPU and memory usage when metrics exist; published ports, networks, mounts | CPU and memory when metrics exist; ports, networks, mounts from backing containers | CPU and memory when metrics exist; ports, networks, mounts |
+| Configuration metadata | Service labels, environment variable names with values redacted, configs, secret metadata by name/ID only | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
+| Recent activity | Docker service/task events, DriftLock actions, notifications, audit entries | Container events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries |
+| Last action | Most recent DriftLock action and result | Most recent DriftLock action and result | Most recent DriftLock action and result |
 
-**Left column (main):** a tabbed card with three tabs:
+Do not show secret values, registry credentials, terminal session contents, or environment variable values. Secret/config references are metadata
+only. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather than guessed.
 
-- **"Update & rollback"** — forensics. Shown **only when applicable** (a rollback or update event has occurred).
-- **"Instances"** — a `.tbl.flip` table of task slots with columns: Node, State, Uptime, Digest.
-- **"Timeline"** — a vertical timeline of events.
+### Required Actions
 
-**Right column (sidebar, 320px):** two stacked cards:
+| Action | Swarm service | Compose service | Standalone container workload |
+| --- | --- | --- | --- |
+| Logs | Service/task aggregated logs when supported; can scope to an instance | Container logs for one or more backing containers | Container logs |
+| Terminal | Opens into a selected running task container | Opens into a selected running container | Opens into the container when running |
+| Restart | Service-level rolling task recreation; explain that service definition is not semantically changed | Container-level restart for backing containers | Container restart |
+| Refresh digest | Allowed only for same-reference digest refresh when policy and implementation support it | Only when Compose metadata/configuration is explicit enough to do this safely | Usually unavailable/monitor-only unless an explicit policy supports it |
+| Inspect | Service inspect plus related task/container inspect entry points | Container/Compose-label inspect entry points | Container inspect |
+| Stop | Not a service-level action | Container-level action, with Compose/IaC recreation warning | Container-level action |
+| Remove | Service remove with dangerous-action preflight | Container-level remove with Compose/IaC recreation warning | Container remove with dangerous-action preflight |
 
-- **"Image & update"** — declared ref / running digest / remote digest comparison with coloured hash chips, a status note block, and a conditional
-  Refresh digest button.
-- **"Runtime & placement"** — key/value pairs: replicas, nodes, CPU, memory, Compose project, last action.
+Action availability must follow [Actions and edge cases](actions-and-edge-cases.md). Runtime actions, logs, and terminal must be disabled for
+resources on offline agents; read-only inventory remains visible and marked stale.
 
-At ≤ 1024 px the grid collapses to single column. Action-bar conventions and dangerous-action preflight requirements are defined in
-[Actions and edge cases](actions-and-edge-cases.md). Row keyboard shortcuts are listed in
-[Keyboard shortcuts](keyboard-shortcuts.md#row-and-detail-actions).
+### State Handling
 
-## Image and Update Panel
+| State / condition | What Workload Detail must make clear |
+| --- | --- |
+| Running | Current state, image, placement, instances, and common actions are available. |
+| Failed / not running | The failed state, affected instances, errors, exit codes, and recent timeline events are prominent enough to diagnose without opening raw JSON. |
+| Updating | Active update state is visible; avoid implying a second restart/refresh is safe while an update is in progress. |
+| Rollback started / rollback completed / rollback paused | Rollback state is visible with the relevant update/rollback forensic data and failed task history. |
+| Swarm job mode | Show job mode and task/run history. Avoid automatic restart/update behaviour unless explicitly enabled by policy. |
+| Agent degraded | Show that telemetry may be partial or late. Live actions may remain available if the agent can still reach Docker. |
+| Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, refresh, stop, remove, and prune-like runtime actions for affected nodes. |
+| Registry auth/rate-limit/platform failure | Show the classified image-check failure and the policy outcome rather than a generic `unknown`. |
+| Digest-pinned image | Explain that the image is immutable or monitor-only and that refresh is unavailable unless policy explicitly allows otherwise. |
+| Unsupported logging driver | Logs action opens or explains the unsupported-driver state; it must not look like an empty log stream. |
+| Distroless/no shell | Terminal failure explains that no shell exists and is not treated as a DriftLock failure. |
 
-The "Image & update" sidebar card in the Workload Detail shows the image intelligence for the running workload.
+### Instances
+
+Workload Detail must include a concise instances view showing the runtime instances behind the workload. It should contain enough information to
+debug common cases without forcing a jump to Container Detail, but it should stay compact: use at most six data columns.
+
+Recommended columns:
+
+| Column | Swarm service | Compose service | Standalone container workload |
+| --- | --- | --- | --- |
+| Instance | Slot plus short task/container ID when available | Container name or short ID | Container name or short ID |
+| Node | Node name | Node name | Node name |
+| State | Desired/current task state summary | Container state | Container state |
+| Health / error | Health, task error, or exit code summary | Health, error, or exit code summary | Health, error, or exit code summary |
+| Age | Uptime, started age, or finished age | Uptime or started age | Uptime or started age |
+| Image | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary | Short digest, image ID, or image ref summary |
+
+Instances interaction rules:
+
+- Clicking or keyboard-opening an instance with a known container ID opens Container Detail for that container.
+- Clicking a Swarm task that failed before a container ID existed opens task inspect/details rather than Container Detail.
+- Instance-scoped Logs and Terminal actions, when present, open the runtime drawer already scoped to that instance.
+- Offline-agent instances stay visible, are marked stale, and have runtime actions disabled with an explanatory reason.
+- Failed or recently replaced instances remain visible long enough to support update/rollback forensics, following the task retention policy.
+
+### Relationship To Container Detail
+
+Workload Detail is the parent application/service view; Container Detail is the instance view. The two surfaces must link both ways:
+
+| From | To | Rule |
+| --- | --- | --- |
+| Workload Detail instances view | Container Detail | Open when the selected instance has a container ID. |
+| Workload Detail instances view | Task inspect/details | Open when a Swarm task has no container ID. |
+| Container Detail | Parent Workload Detail | Always link back to the owning workload when ownership can be derived from Swarm or Compose metadata. |
+| Container Detail | Sibling instances | Show or link to sibling containers/tasks when the parent workload has more than one instance. |
+| Node Detail / Containers page | Workload Detail or Container Detail | Node/workload context should be preserved when navigating between these details. |
+
+### Docker Metadata Limits
+
+DriftLock should classify a workload as Swarm, Compose, or standalone using Docker API data and standard Docker/Compose labels. Do not invent a fourth
+ownership category unless Docker metadata or an explicit DriftLock policy can support that classification reliably. When ownership cannot be derived,
+treat the object conservatively as standalone/unknown runtime state and avoid making claims about IaC ownership.
+
+## Image and Update Information
+
+Workload Detail must include image intelligence for the running workload. The UI may choose the layout and component structure, but the operator must
+be able to understand both the current image state and why an update action is allowed, blocked, skipped, informational, or unknown.
 
 For an available same-reference digest refresh:
 
@@ -167,7 +234,7 @@ Remote digest:      sha256:bbb...
 
 Status: Same-reference digest refresh available
 
-[Refresh digest]
+Available action: Refresh digest
 ```
 
 For pinned images:
@@ -189,7 +256,7 @@ For digest-pinned images:
 
 ```text
 Status: Immutable digest-pinned image
-Action: none
+Available action: none
 ```
 
 The explanation for why an image can or cannot update should be first-class.
