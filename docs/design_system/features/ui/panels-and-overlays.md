@@ -85,8 +85,10 @@ Toolbar contents:
 - **Source selector** — when multiple replicas/tasks exist, choose the task or container whose stream should be shown. For single-instance targets,
   omit the selector.
 - **Search / filter input** — client-side text filter over the currently loaded lines.
-- **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls away.
-- **Time range selector** — the DriftLock `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel validation, custom ranges, and the committed label shown in the stream header.
+- **Live tail toggle** — when enabled, append incoming lines and keep the viewport pinned to the bottom unless the operator intentionally scrolls
+  away.
+- **Time range selector** — the DriftLock `RangePicker` component with presets `15m`, `1h`, `6h`, `24h`, and `7d`. It owns draft / apply / cancel
+  validation, custom ranges, and the committed label shown in the stream header.
 - **Line cap selector** — retrieval cap such as `100`, `500`, `1000`, `5000`, or `all available`.
 - **Display options menu** — timestamp visibility toggle, wrap-lines toggle, and download action.
 
