@@ -47,8 +47,8 @@ The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(3
 - Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip).
 - Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar (`role="toolbar"`).
 
-The whole card is keyboard-focusable and opens the owning workload on click, Enter, or Space. Action buttons stop propagation so Logs, Terminal,
-Restart, and Inspect never trigger card navigation.
+The whole card is keyboard-focusable and opens Container Detail on click, Enter, or Space. Action buttons stop propagation so Logs, Terminal,
+Restart, and Inspect never trigger card navigation. Container Detail links back to the owning workload when Docker metadata can derive one.
 
 **Owner** classifies the runtime origin of the container: `Swarm`, `Compose`, or `Standalone`. This drives the ownership-aware confirmation copy and
 the post-action expectation documented in [§ Ownership behaviour](#ownership-behaviour) below. It is also useful on this page because Containers is
@@ -99,31 +99,93 @@ Current behavior:
 
 ## Container Detail
 
-The detail view uses the same `.detail-grid` (`1fr 320px` two-column layout) as Workload Detail — see
-[Viewports — Detail and Settings Grids](viewports.md#detail-and-settings-grids) and the canonical
-[Resource Detail Pattern](philosophy.md#resource-detail-pattern).
+Container Detail is the instance-level runtime/debug screen. This section defines the information and actions that must be available; it deliberately
+does not prescribe layout, component hierarchy, or visual treatment. Designers can decide how to structure the page while preserving the product
+rules below.
 
-**Page header:**
+Container Detail can open from the Containers page, a node-scoped container view, or the Instances section of Workload Detail. It must preserve a link
+back to the parent workload when ownership can be derived from Docker Swarm metadata or Compose labels.
 
-```text
-← back   traefik.1.x8d...                                Swarm task
-         Running on castor · traefik:3 · started 2h ago
-         [Logs] [Terminal] [Restart] [Stop] [Inspect] [Remove]
-```
+### Required Information
 
-**Left column (main):** summary cards (runtime status, image/digest, network/port bindings, mounts, labels) + logs/terminal panel (contextual —
-see [Panels and overlays](panels-and-overlays.md)) + events/timeline.
+| Information group | Swarm task container | Compose container | Standalone container |
+| --- | --- | --- | --- |
+| Identity | Container name, full and short container ID | Container name, full and short container ID | Container name, full and short container ID |
+| Ownership/source | Parent Swarm service, task ID, slot when available | Compose project, Compose service, one or more sibling containers | `Standalone container` when no Swarm or Compose metadata is present |
+| Node context | Node name/ID, agent status, Docker engine if available | Node name/ID, agent status, Docker engine if available | Node name/ID, agent status, Docker engine if available |
+| Runtime status | Container state, health, restart count, task desired/current state, task error, exit code | Container state, health, restart count, exit code | Container state, health, restart count, exit code |
+| Timing | Created, started, finished/exited times where available; current uptime or finished age | Created, started, finished/exited times where available; current uptime or finished age | Created, started, finished/exited times where available; current uptime or finished age |
+| Image | Image ref, image ID, repo digests, platform where available | Image ref, image ID, repo digests, platform where available | Image ref, image ID, repo digests, platform where available |
+| Network | Networks, IP addresses, exposed ports, published port bindings | Networks, IP addresses, exposed ports, published port bindings | Networks, IP addresses, exposed ports, published port bindings |
+| Storage | Mounts, named volumes, bind mounts, read-only flags where available | Mounts, named volumes, bind mounts, read-only flags where available | Mounts, named volumes, bind mounts, read-only flags where available |
+| Process | Entrypoint, command, working directory when available | Entrypoint, command, working directory when available | Entrypoint, command, working directory when available |
+| Resource limits | CPU/memory limits and reservations when available | CPU/memory limits and reservations when available | CPU/memory limits and reservations when available |
+| Metadata | Swarm labels, container labels, environment variable names with values redacted | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
+| Logs support | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported |
+| Recent activity | Container/task events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries |
 
-**Right column (sidebar, 320px):** image/digest card + runtime & placement card.
+Do not show secret values, registry credentials, terminal session contents, or environment variable values. Environment variable names are allowed;
+values are redacted by default. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather
+than inferred.
 
-Related resources (parent workload, sibling containers, node) link out from the detail view.
+### Required Actions
 
-At ≤ 1024 px the grid collapses to single column.
+| Action | Swarm task container | Compose container | Standalone container |
+| --- | --- | --- | --- |
+| Logs | Open logs for this container when the logging driver supports Docker API reads | Open logs for this container | Open logs for this container |
+| Terminal | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled | Open only when the container is running and terminal feature is enabled |
+| Restart | Allowed but discouraged; prefer parent service restart | Allowed with Compose/IaC recreation context | Allowed |
+| Stop | Discouraged; Swarm may recreate or replace the task | Allowed with Compose/IaC recreation context | Allowed |
+| Remove | Allowed with strong warning; Swarm may recreate immediately | Allowed with Compose/IaC recreation context | Allowed with dangerous-action preflight |
+| Inspect | Container inspect and related task inspect when available | Container inspect | Container inspect |
+| Open parent workload | Opens the parent Swarm service Workload Detail | Opens the Compose service Workload Detail | Opens the standalone workload detail for this container |
+| Open node | Opens the node detail when node metadata exists | Opens the node detail when node metadata exists | Opens the node detail when node metadata exists |
+
+Runtime actions must be disabled when the node agent is offline. Read-only inventory remains visible and is marked stale. Permission-denied and
+preflight-blocked states follow [Error, empty, and loading states](error-empty-loading-states.md) and
+[Actions and edge cases](actions-and-edge-cases.md).
+
+### State Handling
+
+| State / condition | What Container Detail must make clear |
+| --- | --- |
+| Running | Runtime state, health, image, node, logs, terminal, and restart availability are clear. |
+| Exited / failed | Exit code, error, finished time, restart count, and parent workload context are visible without opening raw JSON. |
+| Created / starting | Show that the container may not have logs, health, or terminal availability yet. |
+| Unhealthy | Health state and healthcheck error/output summary are visible when Docker exposes them. |
+| Swarm task desired state differs from current state | Show both desired and current task state so reconciliation is understandable. |
+| Swarm task failed before a container existed | There may be no Container Detail; Workload Detail should open task inspect/details instead. |
+| Agent degraded | Show that telemetry may be late or partial. Live actions may remain available if the agent can still reach Docker. |
+| Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, stop, and remove. |
+| Unsupported logging driver | Logs action explains that Docker API logs are unavailable; do not render an empty log stream as if no logs exist. |
+| Distroless/no shell | Terminal action explains that no shell exists and is not treated as a DriftLock failure. |
+| Missing Compose labels | Do not claim Compose ownership. Classify by the metadata Docker exposes. |
+
+### Relationship To Workload Detail
+
+Container Detail is the child/instance view of Workload Detail. The two surfaces must link both ways where Docker metadata supports it:
+
+| From | To | Rule |
+| --- | --- | --- |
+| Workload Detail instances view | Container Detail | Open when the selected instance has a known container ID. |
+| Workload Detail instances view | Task inspect/details | Open when a Swarm task has no container ID. |
+| Container Detail | Parent Workload Detail | Link back to the owning Swarm service, Compose service, or standalone workload. |
+| Container Detail | Sibling instances | Expose sibling containers/tasks for the same parent workload when available. |
+| Container Detail | Node Detail | Link to the node when node metadata exists. |
+
+The parent workload link must be based on Docker metadata:
+
+- Swarm ownership comes from task/service metadata.
+- Compose ownership comes from standard Compose labels such as `com.docker.compose.project` and `com.docker.compose.service`.
+- Standalone means no Swarm or Compose ownership metadata is available from Docker.
+
+Do not introduce a fourth ownership class unless Docker metadata or an explicit DriftLock policy can support that classification reliably. If
+ownership cannot be derived, treat the container conservatively as standalone/unknown runtime state and avoid claims about IaC ownership.
 
 ## Ownership Behaviour
 
-Container-level actions behave differently depending on what owns the container. The action bar shows the same buttons in every case, but the
-confirmation copy and the post-action expectation differ. The canonical copy lives in
+Container-level actions behave differently depending on what owns the container. Available actions, confirmation copy, and post-action expectations
+must reflect ownership. The canonical copy lives in
 [Actions and edge cases](actions-and-edge-cases.md#ownership-aware-actions).
 
 | Owner | Restart | Stop | Remove | Notes |
@@ -134,8 +196,8 @@ confirmation copy and the post-action expectation differ. The canonical copy liv
 
 ## Mobile and Responsive
 
-The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to single column at ≤ 1024 px. Terminal launches as a
-full-screen sheet — see [Viewports](viewports.md#dense-surface-notes).
+Container list and detail surfaces must remain usable on tablet and phone. Terminal launches as a full-screen sheet — see
+[Viewports](viewports.md#dense-surface-notes). Detailed layout decisions are intentionally left to the design pass.
 
 ## Related
 
