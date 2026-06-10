@@ -14,6 +14,9 @@ Any HTML comment will be stripped when the markdown is rendered, so you don't ne
 - [ ] I have executed `make check` locally *before creating the commit* and it has run successfully
 - [ ] I have performed a self-review of my own code
 - [ ] There are no `WIP` commits in this PR
+- [ ] **IaC safety:** no declared deployment intent is modified (service specs, image references, env vars, mounts, labels, networks, secrets, configs untouched)
+- [ ] New/changed mutating actions produce an audit event and require admin RBAC
+- [ ] I ran the validation commands for every area touched (see AGENTS.md validation matrix)
 
 ## Type of changes
 
