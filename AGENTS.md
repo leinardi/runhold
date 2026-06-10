@@ -2,175 +2,142 @@
 
 ## What this is
 
-**DriftLock** is an IaC-safe Docker Swarm and Compose runtime console. It observes runtime
-state, supports safe interventions (restart, remove, terminal, logs), refreshes image digests
-without changing declared image references, and runs scheduled maintenance (digest refresh,
-node prune). It deliberately does not author or modify service/stack definitions.
+**DriftLock**: IaC-safe Docker Swarm/Compose runtime console. Observes runtime state, safe
+interventions (restart, remove, terminal, logs), same-reference image digest refresh, scheduled
+maintenance. Never authors or modifies service/stack definitions.
 
-See [`docs/features/`](docs/features/) for the full product specification and architecture.
-Implementation progress per feature area is tracked in [`docs/STATUS.md`](docs/STATUS.md) —
-do not assume a feature exists (or doesn't) without checking it.
+Full spec: [`docs/features/`](docs/features/). Per-feature implementation status:
+[`docs/STATUS.md`](docs/STATUS.md) — check before assuming a feature exists or not.
 
 ## Components
 
-Two Go binaries plus a Vue SPA:
-
-- **controller** (`cmd/controller/`) — public REST API, auth, cluster inventory, audit log,
-  agent hub, embedded web UI.
-- **agent** (`cmd/agent/`) — runs on each Docker node, connects to the local Docker Engine
-  socket, dials the controller over WebSocket (reverse connectivity).
-- **web UI** (`web/`) — Vue 3 SPA, embedded into the controller binary via `web/static.go`
-  (`go:embed` of `web/dist/`).
+- **controller** (`cmd/controller/`) — REST API, auth, inventory, audit log, agent hub, embedded web UI.
+- **agent** (`cmd/agent/`) — per Docker node, local Engine socket, dials controller via WebSocket.
+- **web UI** (`web/`) — Vue 3 SPA, embedded via `web/static.go` (`go:embed` of `web/dist/`).
 
 ### Backend package map (`internal/`)
 
 | Package | Responsibility |
 | --- | --- |
-| `agent/collector` | Agent-side inventory collection from the local Docker engine |
-| `agent/executor` | Runs controller-dispatched actions against the local Docker engine |
-| `agent/logstream` | Agent-side container/service log streaming |
-| `agentstate` | Persists the agent's enrolled identity (agent_id + token) |
-| `api/*` | One HTTP handler package per resource (`containers`, `services`, `nodes`, `tasks`, `volumes`, `networks`, `secrets`, `configs`, `agents`, `audit`, `logs`); `apierr` for error envelopes; `stream` for the browser WebSocket at `/api/stream/events` |
-| `audit` | Audit event recording — every mutating action goes through here |
+| `agent/collector` | Agent-side inventory collection from local Docker engine |
+| `agent/executor` | Runs controller-dispatched actions against local Docker engine |
+| `agent/logstream` | Agent-side log streaming |
+| `agentstate` | Persists agent enrolled identity (agent_id + token) |
+| `api/*` | HTTP handler per resource (`containers`, `services`, `nodes`, `tasks`, `volumes`, `networks`, `secrets`, `configs`, `agents`, `audit`, `logs`); `apierr` error envelopes; `stream` browser WS `/api/stream/events` |
+| `audit` | Audit events — every mutating action records one |
 | `auth/*` | `identity`, `localadmin`, `agenttoken`, `apitoken`, `rbac`, `reverseproxy` |
-| `config` | koanf-based config loading (YAML + `DRIFTLOCK_*` env vars) |
-| `db` | goose migrations (`migrations/`), sqlc queries (`queries/`), generated code (`sqlcgen/` — never hand-edit) |
-| `dispatcher` | Routes controller→agent action requests over the hub |
-| `dockerclient` | **Sole production Docker SDK boundary** — `github.com/docker/docker` is importable only here, in `agent/collector` (read-only), and in test infra (`testenv`, `test/integration`); enforced by depguard |
-| `eventbus` | In-process pub-sub broker for inventory, audit, and log events |
-| `logger` | slog-based logging — the only place logging backends are configured |
-| `server` | chi router, middleware, route registration, SPA serving |
-| `transport/wire` | JSON message types exchanged between controller and agent |
-| `transport/hub` | Controller-side management of active agent WebSocket sessions |
-| `transport/agent` | Agent-side WebSocket transport to the controller |
-| `testenv` | Integration-test infrastructure (DinD / Multipass cluster provisioning) |
+| `config` | koanf config (YAML + `DRIFTLOCK_*` env) |
+| `db` | goose migrations, sqlc queries, `sqlcgen/` (generated — never hand-edit) |
+| `dispatcher` | Routes controller→agent actions over hub; **writes audit events** |
+| `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
+| `eventbus` | In-process pub-sub (inventory, audit, log events) |
+| `logger` | slog wrapper — only place logging is configured |
+| `server` | chi router, middleware, routes, SPA serving |
+| `transport/wire` | Controller↔agent JSON message types |
+| `transport/hub` | Controller-side agent WS sessions |
+| `transport/agent` | Agent-side WS transport |
+| `testenv` | Integration-test cluster provisioning (DinD / Multipass) |
 
 ### Frontend layout (`web/src/`)
 
-`api/` (typed API modules + `types.gen.ts`), `components/` (custom components),
-`components/ui/` (generated shadcn-vue primitives), `composables/`, `pages/` (one per route),
-`router/`, `i18n/`, `demo/` (demo-mode fixtures, `VITE_DEMO=1`), `styles/` (token bridge).
+`api/` (typed modules + `types.gen.ts`), `components/`, `components/ui/` (shadcn-vue, generated),
+`composables/`, `pages/`, `router/`, `i18n/`, `demo/` (`VITE_DEMO=1`), `styles/` (token bridge).
 
-### Generated files — never hand-edit
+### Generated — never hand-edit
 
-- `internal/db/sqlcgen/` — regenerate via the `sqlc-generate` pre-commit hook (fires on
-  changes to `internal/db/queries/`, `internal/db/migrations/`, or `sqlc.yaml`).
-- `web/src/api/types.gen.ts` — regenerate with `make api-types` after editing `api/openapi.yaml`.
-- `web/src/components/ui/` — vendored shadcn-vue primitives; extend by composition or by
-  adding variants, never by hand-editing generated internals (see the `design-system-guard` skill).
+- `internal/db/sqlcgen/` — regen via `sqlc-generate` pre-commit hook.
+- `web/src/api/types.gen.ts` — regen via `make api-types` after editing `api/openapi.yaml`.
+- `web/src/components/ui/` — vendored shadcn-vue; extend by composition/variants only
+  (see `design-system-guard` skill).
 
 ## Common commands
 
-Build / test / vet — uses Make wrappers around `go`:
-
 ```bash
-make go-build              # builds controller and agent binaries into ./dist/
+make go-build              # controller + agent → ./dist/
 make go-test               # go test -race ./...
-make go-vet
-make go-tidy               # go mod tidy + go mod verify
+make verify-go             # go-build + go-test + go-vet
+make verify-web            # frontend typecheck + lint + test
+make verify                # both of the above
 make check                 # pre-commit on all files
 make check-stage           # pre-commit on staging area only
-make run                   # build frontend + binaries, start controller+agent dev stack on :8080
-make build                 # production build: frontend + controller (SPA embedded)
-make docker-build          # builds both container images
-make docker-run-controller # runs controller container locally
-make docker-run-agent      # runs agent container locally (mounts Docker socket)
-```
-
-Frontend / API contract:
-
-```bash
+make run                   # dev stack (controller+agent) on :8080
+make build                 # production: frontend + controller (SPA embedded)
 make frontend-install      # npm install in web/
-make frontend-dev          # Vite dev server (http://localhost:5173)
-make frontend-demo         # Vite dev server with demo fixtures (VITE_DEMO=1)
-make frontend-build        # production SPA build into web/dist/
-make api-types             # regenerate web/src/api/types.gen.ts from api/openapi.yaml
+make frontend-dev          # Vite dev server :5173
+make frontend-demo         # Vite dev server with demo fixtures
+make api-types             # regen TS types from api/openapi.yaml
+make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
+make sweep-test-leaks      # GC leaked DinD containers/networks
+make docs-screenshots      # re-render design-system screenshots
+make docker-build          # both container images
 ```
 
-Integration tests (require a running Docker daemon; tests carry `//go:build integration`):
-
-```bash
-make go-test-integration                  # DinD provider (fast)
-make go-test-integration RUN=TestName     # filter to specific tests
-make go-test-integration-vm               # Multipass provider (real VMs)
-make sweep-test-leaks                     # remove leaked DinD containers/networks
-```
-
-Docs / design system:
-
-```bash
-make docs-screenshots      # re-render design-system UI kit HTML to committed PNGs
-```
-
-The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on first run.
-To refresh: `make mk-common-update`.
+Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh: `make mk-common-update`.
 
 ## Validation matrix
 
-Run these before considering an edit done:
+Run before considering an edit done:
 
 | You edited | Run |
 | --- | --- |
-| `**/*.go` | `make go-build && make go-test`, then `make check-stage` |
-| `web/src/**` | `npm --prefix web run typecheck && npm --prefix web run lint && npm --prefix web run test` |
-| `api/openapi.yaml` | `make api-types`, then the frontend typecheck (drift surfaces immediately) |
-| `internal/db/queries/**` or `migrations/**` | commit and let the `sqlc-generate` hook run (or run sqlc manually); never edit `internal/db/sqlcgen/` |
+| `**/*.go` | `make verify-go`, then `make check-stage` |
+| `web/src/**` | `make verify-web` |
+| `api/openapi.yaml` | `make api-types`, then `make verify-web` |
+| `internal/db/queries/**` or `migrations/**` | commit → `sqlc-generate` hook regens; never edit `internal/db/sqlcgen/` |
 | `internal/dockerclient/**`, `internal/agent/**`, `internal/transport/**` | `make go-test-integration` (Docker required) |
-| `docs/design_system/**` visual sources | `make docs-screenshots` to refresh committed screenshots |
+| `docs/design_system/**` visual sources | `make docs-screenshots` |
+
+## Project skills
+
+Read the matching skill before editing: `go-style-guide` (any `.go`), `design-system-guard`
+(`web/**`, design docs), `mutating-action` (new/changed mutating endpoint or dockerclient
+action), `db-and-migrations` (schema/queries), `api-contract` (`api/openapi.yaml`,
+`internal/api/*`, `web/src/api/*`).
 
 ## Architecture
 
-Architecture decisions are **locked** in
+Decisions **locked** in
 [`docs/features/technical-stack/decisions.md`](docs/features/technical-stack/decisions.md) —
-that file wins over this summary. Key points:
+wins over any summary. Key points:
 
-- Public API: REST + OpenAPI 3 (`api/openapi.yaml`) via `go-chi/chi`, plus a WebSocket event
-  stream. ConnectRPC and protobuf were evaluated and rejected.
-- Controller ↔ Agent: reverse connectivity (agent dials controller over WebSocket),
-  authenticated with agent tokens (bootstrap token exchanged at enrollment for a persistent
-  token, stored hash-at-rest). mTLS is deferred to v0.8.
-- Database: SQLite (`modernc.org/sqlite`), goose migrations, sqlc query layer. Optional
-  Postgres later.
-- Frontend: Vue 3 + TypeScript (Vite, Vue Router, TanStack Query/Table, shadcn-vue/Reka UI,
-  Tailwind v4, vue-i18n). Terminal UI (xterm.js) is planned but not yet a dependency.
+- API: REST + OpenAPI 3 (`api/openapi.yaml`) via chi + WS event stream. ConnectRPC rejected.
+- Controller↔Agent: reverse connectivity (agent dials out), agent tokens (bootstrap →
+  persistent, hash-at-rest). mTLS deferred to v0.8.
+- DB: SQLite (`modernc.org/sqlite`), goose, sqlc. Postgres optional later.
+- Frontend: Vue 3 + TS (Vite, Vue Router, TanStack Query/Table, shadcn-vue/Reka UI,
+  Tailwind v4, vue-i18n). xterm.js planned, not yet a dependency.
 
-See `docs/features/architecture.md` for the full architecture section.
+Full section: `docs/features/architecture.md`.
 
 ## Docs layout note
 
-`docs/features/principles.md`, `product.md`, `ui/`, and `observability/` are **symlinks** into
-`docs/design_system/features/` (the design-system tree mirrors the Claude Design web UI
-uploads). Editing via either path edits the same file. Windows checkouts need
-`git config core.symlinks true`.
+`docs/features/{principles.md,product.md,ui/,observability/}` are **symlinks** into
+`docs/design_system/features/` (design-system tree mirrors Claude Design uploads). Either path
+edits the same file. Windows: `git config core.symlinks true`.
 
 ## IaC safety constraint
 
 DriftLock may change runtime state but must not change declared deployment intent.
-This is the core invariant. It must not edit service specs, Compose files, image tags,
-environment variables, mounts, labels, networks, secrets, or configs.
+Core invariant. Never edit service specs, Compose files, image tags, environment variables,
+mounts, labels, networks, secrets, or configs.
 
-Mechanical guard: `github.com/docker/docker` may only be imported by `internal/dockerclient`,
-`internal/agent/collector`, and test infrastructure (`internal/testenv`, `test/integration`) —
-depguard rule in `.golangci.yaml`. New runtime mutations go through `internal/dockerclient`
-and must be reviewed against this invariant.
+Mechanical guard: depguard (`.golangci.yaml`) restricts `github.com/docker/docker` imports to
+`internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`.
+New runtime mutations go through `internal/dockerclient`; review against the invariant.
 
 ## Frontend constraints
 
-Do not introduce:
+Never introduce: Nuxt, SSR (pure SPA), GraphQL (REST + OpenAPI only), class-based Vue
+components (Composition API + `<script setup>` only).
 
-- Nuxt (SSR framework) — Vite + Vue 3 only.
-- Server-side rendering (SSR) — the frontend is a pure SPA.
-- GraphQL — use the REST + OpenAPI API.
-- Class-based Vue components — use Composition API + `<script setup>`.
-
-Match the visual contracts in [`docs/design_system/`](docs/design_system/); consume tokens
-from `colors_and_type.css` and `tokens.md`; visually mirror
-[`ui_kits/console/`](docs/design_system/ui_kits/console/) as the canonical UI prototype.
-Use shadcn-vue primitives for shared Vue UI chrome.
+Match [`docs/design_system/`](docs/design_system/) visual contracts; tokens from
+`colors_and_type.css` + `tokens.md`; mirror
+[`ui_kits/console/`](docs/design_system/ui_kits/console/) (canonical prototype). shadcn-vue
+primitives for shared chrome.
 
 ## Go / backend constraints
 
-- `golangci-lint` v2 with all linters enabled must pass. Pre-commit hooks enforce this.
-- Persistence must go through an explicit interface (e.g. sqlc-generated code) — no inline raw SQL strings in business logic.
-- Do not log, store, or export secret values, registry credentials, or terminal session contents.
+- `golangci-lint` v2, all linters, must pass (pre-commit enforced).
+- Persistence via explicit interface (sqlc) — no inline raw SQL in business logic.
+- Never log/store/export secret values, registry credentials, terminal session contents.
 - Every mutating action must produce an audit event.

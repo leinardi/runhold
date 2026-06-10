@@ -1,12 +1,9 @@
 ---
 name: go-style-guide
 description: >
-  Project-specific Go coding rules for driftlock. Apply whenever writing,
-  editing, or reviewing any .go file in this repository — new functions, new files,
-  bug fixes, refactors, test additions. The rules here are enforced by golangci-lint
-  (version 2, default: all linters) and the pre-commit hooks. Violations require
-  manual fixup after the fact, so internalise them up-front instead. Use this skill
-  proactively: consult it before generating Go code, not after lint fails.
+  Project Go style rules enforced by golangci-lint v2 (all linters) + pre-commit.
+  Apply when writing, editing, or reviewing any .go file in this repo. Consult
+  before generating Go code, not after lint fails.
 ---
 
 # Go Style Guide — driftlock

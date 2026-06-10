@@ -1,17 +1,10 @@
 ---
 name: design-system-guard
 description: >
-  Project-specific Design System rules for driftlock's Vue frontend and design docs.
-  Apply whenever creating, editing, or reviewing any file under `web/**` or
-  `docs/design_system/**` — new UI screens, shadcn-vue extensions, custom Vue
-  components, design-system docs, tokens, UI kit pages, or feature UI specs in
-  `docs/features/ui/**`. The rules enforce token-only styling, shadcn-vue idioms,
-  composition over duplication, and reconciliation between `docs/features/ui/` text
-  specs and the `docs/design_system/ui_kits/console/` visual contract.
-  Pre-commit runs eslint + vue-tsc but does NOT enforce token usage, arbitrary Tailwind
-  values, or design-drift — those gaps are what this skill closes. Use this skill
-  proactively before generating frontend or design-doc edits, not after a review
-  surfaces drift.
+  Design System rules for driftlock: token-only styling, shadcn-vue idioms,
+  spec/UI-kit reconciliation. Apply proactively before creating, editing, or
+  reviewing anything under web/**, docs/design_system/**, or docs/features/ui/** —
+  lint does not catch token or design-drift violations; this skill does.
 ---
 
 # Design System Guard — driftlock
