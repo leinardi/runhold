@@ -265,7 +265,11 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
    the desktop table here ran to eight columns and h-scrolled on anything below a
    laptop. As cards each instance keeps its id, owning workload, node, status and
    image without truncation, and the grid reflows to one column on phones. */
-function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRestart }) {
+function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRestart }) {
+  const target = {
+    id: c.name || c.id, image: c.image, type: "Standalone", replicas: [1, 1], nodes: [c.node],
+    logsAvailable: wl ? wl.logsAvailable !== false : true, logDriver: wl ? wl.logDriver : "json-file"
+  };
   const Act = ({ icon, label, on }) => (
       stale
           ? <span className="has-tip"><button className="cardact" disabled aria-label={label}><Icon name={icon} size={16} /></button><span
@@ -276,17 +280,17 @@ function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRes
           }}><Icon name={icon} size={16} /></button>
   );
   return (
-      <div className="ccard" tabIndex={0} role="button" aria-label={"Open workload " + c.workload}
-           onClick={() => onOpenWorkload(c.workload)}
+      <div className="ccard" tabIndex={0} role="button" aria-label={"Open container detail for " + (c.name || c.id)}
+           onClick={() => onOpenContainer(c.id)}
            onKeyDown={(e) => {
              if (e.key === "Enter" || e.key === " ") {
                e.preventDefault();
-               onOpenWorkload(c.workload);
+               onOpenContainer(c.id);
              }
            }}>
         <div className="ccard-h">
           <div className="ccard-id">
-            <div className="nm mono">{c.id}</div>
+            <div className="nm mono">{c.name || c.id}</div>
             <div className="sub">{c.workload} · Uptime <span className="mono">{c.since}</span></div>
           </div>
           <span className="typechip">{wl ? typeLabel(wl.type) : c.owner}</span>
@@ -305,13 +309,13 @@ function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRes
           <span className="fv"><span className="nodechips"><span className="nodechip">{c.node}</span></span></span>
         </div>
         <div className="ccard-foot" onClick={(e) => e.stopPropagation()}>
-          <div className="qa" role="toolbar" aria-label={"Actions for " + c.id}>
-            <Act icon="scroll-text" label="Logs" on={() => wl && onLogs && onLogs(wl)} />
-            <Act icon="terminal-square" label="Terminal" on={() => wl && onTerminal && onTerminal(wl)} />
-            <Act icon="rotate-cw" label="Restart" on={() => wl && onRestart && onRestart(wl)} />
+          <div className="qa" role="toolbar" aria-label={"Actions for " + (c.name || c.id)}>
+            <Act icon="scroll-text" label="Logs" on={() => onLogs && onLogs(target)} />
+            <Act icon="terminal-square" label="Terminal" on={() => onTerminal && onTerminal(target)} />
+            <Act icon="rotate-cw" label="Restart" on={() => onRestart && onRestart(c)} />
             <button className="cardact" title="Inspect" aria-label="Inspect" onClick={(e) => {
               e.stopPropagation();
-              onOpenWorkload(c.workload);
+              onOpenContainer(c.id);
             }}><Icon name="file-json" size={16} /></button>
           </div>
         </div>
@@ -319,7 +323,7 @@ function ContainerCard({ c, wl, stale, onOpenWorkload, onLogs, onTerminal, onRes
   );
 }
 
-function Containers({ data, onOpenWorkload, onLogs, onTerminal, onRestart }) {
+function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal, onRestart }) {
   const [status, setStatus] = React.useState("all");
   const [q, setQ] = React.useState("");
   const offlineNodes = new Set(data.nodes.filter((n) => n.agent === "offline").map((n) => n.id));
@@ -361,7 +365,7 @@ function Containers({ data, onOpenWorkload, onLogs, onTerminal, onRestart }) {
             <div className="cardgrid" role="list" aria-label="Containers">
               {shown.map((c) => (
                   <ContainerCard key={c.id} c={c} wl={wlOf(c.workload)} stale={offlineNodes.has(c.node)}
-                                 onOpenWorkload={onOpenWorkload} onLogs={onLogs} onTerminal={onTerminal} onRestart={onRestart} />
+                                 onOpenContainer={onOpenContainer} onLogs={onLogs} onTerminal={onTerminal} onRestart={onRestart} />
               ))}
             </div>
         )}

@@ -122,12 +122,67 @@ This avoids forcing the user into a detail page for common actions while keeping
 
 ## Workload Detail
 
-Clicking a workload opens the service/application-level detail. This section defines the information and actions that must be available on that
-detail screen; it deliberately does not prescribe the layout, component hierarchy, or visual treatment. Designers can decide how to group and
-prioritise these fields while preserving the product rules below.
+Clicking a workload opens the service/application-level detail. The V0.1 implementation uses a **single-scroll page** divided into three layers:
 
-Workload Detail is for the user-recognisable runtime unit: Swarm service, Compose service, or standalone container. There is no separate Compose
-project detail page in the current product scope; Compose project information is context on Compose service workloads.
+1. **Sticky identity + action band** (`.detail-band`) — always visible as the operator scrolls.
+2. **Signal banner stack** (`.signal-stack`) — zero or more inline alert/status banners, ordered most-urgent first.
+3. **Section grid** (`.wd-grid`) — a 12-column responsive grid of `.card` section tiles, collapsing to single-column on narrow viewports.
+
+Workload Detail covers Swarm services at V0.1; Compose service grouping is deferred to v0.6.
+
+### Layout
+
+#### Sticky Band
+
+Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip, `StatusBadge`, replica count, `UpdateBadge`, stale marker, node chips populated from `listTasks`.
+
+Right side action bar (`role="toolbar"`):
+
+| Action | v0.1 state | Notes |
+| --- | --- | --- |
+| Logs | Enabled | Opens log drawer. |
+| Restart | Enabled (agent-gated) | Dangerous-action confirmation. |
+| Refresh digest | Disabled | `[v0.2]` tooltip — active when image digest intelligence ships. |
+| Terminal | Disabled | `[v0.3]` tooltip. |
+| Inspect | Enabled | Opens `RuntimeDrawer`. |
+| ⋯ Remove | Enabled (protect-label-gated) | Dangerous-action confirmation. |
+| ⋯ Copy ID | Enabled | Copies service ID. |
+
+#### Signal Stack
+
+Banners emitted in priority order, highest urgency first:
+
+| Signal | Variant | Trigger |
+| --- | --- | --- |
+| Agent offline | `danger` | Any running task's node has agent `offline`. |
+| Service failed | `danger` | `service.status === 'failed'`. |
+| Update in progress | `info` | `service.updateState === 'updating'`. |
+| Unsupported log driver | `warn` | LogDriver not in `json-file`, `journald`, `local`. |
+
+#### Section Grid
+
+Ten section cards arranged in `.wd-grid` (12-column, responsive):
+
+| Section | Width | V0.1 data source | Deferred |
+| --- | --- | --- | --- |
+| Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | Declared/running/remote digest comparison → v0.2 |
+| Identity | col-4 | Service ID, name, stack label, created timestamp | — |
+| Update forensics | col-12 | — | Whole section → **v0.2** (declared/resolved/previous digest, rollback phase, failed task list) |
+| Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
+| Runtime resources | col-8 | `inspectService` → ports, networks, mounts | CPU% / Mem metrics → **v0.5** |
+| Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |
+| Logs support | col-6 | `inspectService` → `LogDriver.Name`, availability | — |
+| Instances | col-12 | `listTasks({serviceId})` — slot, node, state, health/error, age, digest; row click → Container Detail | — |
+| Recent activity | col-6 | `listAuditEvents({targetId: serviceId, limit: 5})` | — |
+| Event timeline | col-6 | `listAuditEvents({targetId: serviceId, limit: 20})` | — |
+
+#### Available in v0.2
+
+The **Update forensics** section renders with a `[v0.2]` future-badge in its header and `—` placeholders for all rows today. It will surface: declared image ref, resolved running digest, previous digest, rollback phase, and failed-task list from the last update/rollback. The **Refresh digest** action activates when `service.updateState` carries a same-reference digest refresh verdict.
+
+#### Available in v0.5
+
+The **Runtime resources** section already shows ports, networks, and mounts from `inspectService`. CPU% and memory usage rows render with `—` and a `[v0.5]` future-badge until the metrics endpoint ships.
 
 ### Required Information
 

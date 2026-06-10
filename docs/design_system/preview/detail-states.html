@@ -1,0 +1,450 @@
+<!--
+  ~ This file is part of DriftLock.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" name="Detail screens — state coverage" subtitle="How Workload & Container Detail represent each runtime state & edge case" viewport="1180x1400" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1" name="viewport">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      body {
+          padding: var(--space-6);
+      }
+
+      .head {
+          margin-bottom: var(--space-5);
+      }
+
+      .head h1 {
+          font-size: var(--text-2xl);
+          font-weight: var(--weight-semibold);
+          letter-spacing: var(--tracking-tight);
+          margin: 0;
+      }
+
+      .head p {
+          font-size: var(--text-sm);
+          color: var(--fg-subtle);
+          margin: var(--space-2) 0 0;
+          max-width: 760px;
+          line-height: 1.55;
+      }
+
+      .grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: var(--space-3-5);
+      }
+
+      @media (max-width: 820px) {
+          .grid {
+              grid-template-columns: 1fr;
+          }
+      }
+
+      .gcard {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          padding: var(--space-3-5) var(--space-4);
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-2-5);
+      }
+
+      .gh {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+          flex-wrap: wrap;
+      }
+
+      .gh .nm {
+          font-size: var(--text-md);
+          font-weight: var(--weight-semibold);
+      }
+
+      .scope {
+          font-family: var(--font-cond);
+          font-size: var(--text-nano);
+          font-weight: var(--weight-semibold);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-subtle);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-xs);
+          padding: 1px var(--space-1-5);
+          background: var(--surface-3);
+          margin-left: auto;
+      }
+
+      /* signal block (mirrors console.css .signal) */
+      .signal {
+          display: flex;
+          align-items: flex-start;
+          gap: var(--space-2-5);
+          padding: var(--space-2-5) var(--space-3);
+          border-radius: var(--radius-md);
+          border: 1px solid;
+      }
+
+      .signal svg {
+          width: 16px;
+          height: 16px;
+          flex: none;
+          margin-top: 1px;
+      }
+
+      .signal .st {
+          font-size: var(--text-sm);
+          font-weight: var(--weight-semibold);
+          color: var(--fg);
+      }
+
+      .signal .sb {
+          font-size: var(--text-caption);
+          line-height: 1.5;
+          margin-top: 2px;
+          color: var(--fg-muted);
+      }
+
+      .signal .sb b {
+          font-family: var(--font-mono);
+          font-weight: var(--weight-medium);
+          color: var(--fg);
+      }
+
+      .signal.danger {
+          background: var(--danger-bg);
+          border-color: var(--danger-border);
+      }
+
+      .signal.danger svg {
+          color: var(--danger);
+      }
+
+      .signal.warn {
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+      }
+
+      .signal.warn svg {
+          color: var(--warn);
+      }
+
+      .signal.info {
+          background: var(--info-bg);
+          border-color: var(--info-border);
+      }
+
+      .signal.info svg {
+          color: var(--info);
+      }
+
+      .signal.ok {
+          background: var(--ok-bg);
+          border-color: var(--ok-border);
+      }
+
+      .signal.ok svg {
+          color: var(--ok);
+      }
+
+      .treat {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          line-height: 1.5;
+      }
+
+      .treat b {
+          color: var(--fg-muted);
+          font-weight: var(--weight-semibold);
+      }
+
+      .pillrow {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-1-5);
+      }
+
+      /* badges (mirror) */
+      .sbadge, .ubadge, .badge {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          height: 21px;
+          padding: 0 var(--space-2-5) 0 var(--space-2);
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          letter-spacing: var(--tracking-caps-tight);
+          text-transform: uppercase;
+          border: 1px solid;
+          white-space: nowrap;
+      }
+
+      .sbadge svg, .ubadge svg, .badge svg {
+          width: 12px;
+          height: 12px;
+      }
+
+      .sbadge.ok {
+          background: var(--ok-bg);
+          border-color: var(--ok-border);
+          color: var(--ok-fg);
+      }
+
+      .sbadge.danger {
+          background: var(--danger-bg);
+          border-color: var(--danger-border);
+          color: var(--danger-fg);
+      }
+
+      .sbadge.warn {
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+          color: var(--warn-fg);
+      }
+
+      .sbadge.info {
+          background: var(--info-bg);
+          border-color: var(--info-border);
+          color: var(--info-fg);
+      }
+
+      .sbadge.neutral {
+          background: var(--surface-3);
+          border-color: var(--border-default);
+          color: var(--fg-muted);
+      }
+
+      .ubadge.info {
+          background: var(--info-bg);
+          border-color: var(--info-border);
+          color: var(--info-fg);
+      }
+
+      .ubadge.neutral {
+          background: var(--surface-3);
+          border-color: var(--border-default);
+          color: var(--fg-muted);
+      }
+
+      .ubadge.danger {
+          background: var(--danger-bg);
+          border-color: var(--danger-border);
+          color: var(--danger-fg);
+      }
+
+      .badge.warn {
+          background: var(--warn-bg);
+          border-color: var(--warn-border);
+          color: var(--warn-fg);
+      }
+
+      .badge.danger {
+          background: var(--danger-bg);
+          border-color: var(--danger-border);
+          color: var(--danger-fg);
+      }
+  </style>
+</head>
+<body>
+<div class="head">
+  <h1>Detail screens — state coverage</h1>
+  <p>How the redesigned Workload Detail and Container Detail represent every required runtime state and edge case. Each uses a non-color-only
+    <b>signal</b> (icon + title), the right badges, and an explicit action consequence — DriftLock observes and acts at runtime, it never authors IaC.
+  </p>
+</div>
+<div class="grid">
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Running</span><span class="scope">Both</span></div>
+    <div class="pillrow"><span class="sbadge ok"><i data-lucide="circle-check"></i>Running</span><span class="ubadge neutral"><i
+        data-lucide="check"></i>Current</span></div>
+    <div class="treat">No signal needed. Status, image, placement, instances and all safe actions are available.</div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Failed / exited</span><span class="scope">Both</span></div>
+    <div class="signal danger"><i data-lucide="circle-x"></i>
+      <div>
+        <div class="st">Container failed.</div>
+        <div class="sb">task: non-zero exit (137) · OOMKilled. Exit code <b>137</b>.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> exit code, error, finished time, restart count and parent context surfaced inline — no raw JSON needed.</div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Updating</span><span class="scope">Workload</span></div>
+    <div class="signal info"><i data-lucide="loader"></i>
+      <div>
+        <div class="st">Update in progress.</div>
+        <div class="sb">Rolling task recreation underway — runtime mutating actions are paused.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> Restart &amp; Refresh digest are disabled with a tooltip so a second restart can't be triggered mid-update.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Rollback started / paused / completed</span><span class="scope">Workload</span></div>
+    <div class="signal warn"><i data-lucide="undo-2"></i>
+      <div>
+        <div class="st">Rollback paused.</div>
+        <div class="sb">Max failure ratio exceeded before all tasks reverted. 1 task still on the failed spec.</div>
+      </div>
+    </div>
+    <div class="pillrow"><span class="badge danger"><i data-lucide="undo-2"></i>Rollback detected</span></div>
+    <div class="treat"><b>Treatment:</b> Update &amp; rollback forensics panel (requested ref, resolved digest, previous spec, phase, failure
+      timeline).
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Swarm job mode</span><span class="scope">Workload</span></div>
+    <div class="signal info"><i data-lucide="square-check"></i>
+      <div>
+        <div class="st">Job completed.</div>
+        <div class="sb">Run-to-completion job — DriftLock won't auto-restart or update it.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> Placement shows <span class="mono">Job (run-to-completion)</span>; replicas read as run history, not a
+      desired count.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Agent degraded</span><span class="scope">Both</span></div>
+    <div class="signal warn"><i data-lucide="activity"></i>
+      <div>
+        <div class="st">Agent telemetry is degraded.</div>
+        <div class="sb">Heartbeat is late — timing &amp; health may lag. Live actions still allowed.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> amber agent pill; actions stay enabled because the agent can still reach Docker (per Agent-status matrix).
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Agent offline</span><span class="scope">Both</span></div>
+    <div class="signal warn"><i data-lucide="wifi-off"></i>
+      <div>
+        <div class="st">This node's agent is unreachable.</div>
+        <div class="sb">Last contact <b>6m ago</b>. Logs, terminal, restart, refresh, stop &amp; remove unavailable.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> read-only inventory stays visible + stale marker; every runtime action disabled with a reason tooltip; "View
+      node" CTA.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Registry auth / rate-limit / platform</span><span class="scope">Workload</span></div>
+    <div class="signal danger"><i data-lucide="lock"></i>
+      <div>
+        <div class="st">Image check failed — registry authentication.</div>
+        <div class="sb">401 Unauthorized — token expired. Platform <b>linux/arm64</b>.</div>
+      </div>
+    </div>
+    <div class="pillrow"><span class="ubadge danger"><i data-lucide="lock"></i>Registry auth failed</span></div>
+    <div class="treat"><b>Treatment:</b> classified failure shown instead of a misleading "Current"; update state is honest about being unknown.</div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Digest-pinned (immutable)</span><span class="scope">Workload</span></div>
+    <div class="pillrow"><span class="ubadge neutral"><i data-lucide="pin"></i>Pinned</span></div>
+    <div class="treat"><b>Treatment:</b> Image panel explains there is <i>no same-reference digest to refresh to</i>; Refresh stays visible but
+      disabled with that reason. Change the pinned digest in IaC to move it.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Unsupported logging driver</span><span class="scope">Both</span></div>
+    <div class="signal warn"><i data-lucide="file-x"></i>
+      <div>
+        <div class="st">Unsupported logging driver.</div>
+        <div class="sb">The <b>syslog</b> driver doesn't expose logs to the Docker API.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> a Logs-support block states it explicitly; opening Logs explains the state rather than showing an empty
+      stream.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Distroless / no shell</span><span class="scope">Both</span></div>
+    <div class="signal info"><i data-lucide="terminal"></i>
+      <div>
+        <div class="st">Distroless image — no interactive shell.</div>
+        <div class="sb">Terminal can't attach because the image ships no shell.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> Terminal disabled with "no shell to attach" — communicated as expected, not a DriftLock failure.</div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Swarm task: desired ≠ current</span><span class="scope">Both</span></div>
+    <div class="signal info"><i data-lucide="git-compare-arrows"></i>
+      <div>
+        <div class="st">Desired state differs from current.</div>
+        <div class="sb">Swarm wants this task <b>running</b> but it is currently <b>starting</b>.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> Instances row shows current state badge + <span class="mono">→ desired</span>; Container Detail lists both
+      desired and current.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Swarm task failed before container existed</span><span class="scope">Workload · Instances</span></div>
+    <div class="pillrow"><span class="sbadge danger"><i data-lucide="circle-x"></i>Rejected</span></div>
+    <div class="treat"><b>Treatment:</b> the instance row carries a <span class="mono">task</span> tag and opens <b>task inspect</b> (not Container
+      Detail) because no container ID exists.
+    </div>
+  </div>
+
+  <div class="gcard">
+    <div class="gh"><span class="nm">Ownership-aware actions</span><span class="scope">Container</span></div>
+    <div class="signal warn"><i data-lucide="git-branch"></i>
+      <div>
+        <div class="st">Swarm-managed container.</div>
+        <div class="sb">Restart / stop / remove on a single task is discouraged — Swarm will recreate it. Prefer the service action.</div>
+      </div>
+    </div>
+    <div class="treat"><b>Treatment:</b> confirmation copy + post-action toast differ per owner (Swarm recreates · Compose may recreate · Standalone
+      applies directly). IaC is never touched.
+    </div>
+  </div>
+
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

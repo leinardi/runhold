@@ -54,8 +54,14 @@ function StatusPill({ status, pulse }) {
 const STATUS_BADGE = {
   running: { cls: "ok", icon: "circle-check", label: "Running" },
   synced: { cls: "ok", icon: "circle-check", label: "Running" },
+  healthy: { cls: "ok", icon: "circle-check", label: "Healthy" },
+  complete: { cls: "neutral", icon: "check", label: "Complete" },
   failed: { cls: "danger", icon: "circle-x", label: "Failed" },
-  paused: { cls: "neutral", icon: "pause", label: "Paused" },
+  exited: { cls: "danger", icon: "circle-x", label: "Exited" },
+  rejected: { cls: "danger", icon: "circle-x", label: "Rejected" },
+  paused: { cls: "warn", icon: "pause", label: "Paused" },
+  updating: { cls: "info", icon: "loader", label: "Updating" },
+  starting: { cls: "info", icon: "loader", label: "Starting" },
   pending: { cls: "info", icon: "loader", label: "Pending" },
   restarting: { cls: "warn", icon: "rotate-cw", label: "Restarting" }
 };
