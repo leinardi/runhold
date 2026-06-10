@@ -101,3 +101,63 @@ jobs:
           from-ref: ${{ github.event.pull_request.base.sha }}
           to-ref: ${{ github.event.pull_request.head.sha }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  go-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build binaries
+        run: make go-build
+
+      - name: Run unit tests
+        run: go test -race ./...
+
+      - name: Check sqlc generated code is up to date
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
+          git diff --exit-code internal/db/sqlcgen
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix web
+
+      - name: Check OpenAPI TypeScript types are up to date
+        run: |
+          (cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts)
+          git diff --exit-code web/src/api/types.gen.ts
+
+      - name: Lint
+        run: npm --prefix web run lint
+
+      - name: Typecheck
+        run: npm --prefix web run typecheck
+
+      - name: Test
+        run: npm --prefix web run test
+
+      - name: Build
+        run: npm --prefix web run build

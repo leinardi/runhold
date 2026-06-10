@@ -12,6 +12,25 @@ make go-test-integration-vm  # integration tests with DRIFTLOCK_TEST_PROVIDER=mu
 make sweep-test-leaks      # GC leaked DinD containers/VMs from prior panics
 ```
 
+## Dev stack / frontend
+
+```bash
+make run                   # build all + start controller+agent dev stack on :8080
+make frontend-install      # npm install in web/
+make frontend-dev          # Vite dev server (http://localhost:5173)
+make frontend-demo         # Vite dev server with demo fixtures (VITE_DEMO=1)
+make frontend-build        # production SPA build → web/dist/
+make api-types             # regen web/src/api/types.gen.ts from api/openapi.yaml
+make build                 # production: frontend + controller (SPA embedded)
+npm --prefix web run typecheck && npm --prefix web run lint && npm --prefix web run test
+```
+
+## Docs
+
+```bash
+make docs-screenshots      # re-render design-system UI kit HTML → committed PNGs
+```
+
 ## Lint / format
 
 ```bash

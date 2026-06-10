@@ -20,6 +20,10 @@ Scope: modifying the Vue frontend or Design System docs while keeping them align
 For prototyping new mocks or visual artifacts from scratch, use the `driftlock-design`
 skill instead.
 
+This file is the **repo authority** for these rules. `docs/design_system/SKILL.md`
+(`driftlock-design`) is a Claude Design export and overlaps on precedence/token rules;
+when a re-export changes those, update this skill in the same PR so the two never drift.
+
 ---
 
 ## 1. Sources of truth — read these before changing UI

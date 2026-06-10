@@ -27,6 +27,13 @@ Keep guidance durable and generalizable, not task-local.
 Add or update memories only with stable, non-obvious project conventions that avoid complex rediscovery in the future.
 Do not add: quick-read facts; generic language/framework knowledge; one-off task notes; volatile line-level details; behavior likely to change soon.
 
+## Staleness rule
+
+After any structural milestone (new top-level package, new make target/workflow, newly locked
+technical decision, feature area moving status in `docs/STATUS.md`), update `mem:core` (and
+`mem:tech_stack` / `mem:suggested_commands` if affected) in the same PR. Stale memories are
+worse than missing ones — they get trusted.
+
 ## Maintenance Actions
 
 - Renaming memories: References are updated automatically if handled via Serena's memory rename tool.

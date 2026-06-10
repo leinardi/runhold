@@ -20,16 +20,26 @@ linters:
       rules:
         logger:
           deny:
-            # TODO: update pkg path once internal/logger package is established
             - pkg: "github.com/sirupsen/logrus"
-              desc: logging is allowed only by logger.L.
+              desc: logging is allowed only via internal/logger.
+          files:
+            # logrus is allowed to use only in the logger package.
+            - "!**/internal/logger/**.go"
+        forbidden-forks:
+          deny:
             - pkg: "github.com/pkg/errors"
               desc: Should be replaced by standard lib errors package.
             - pkg: "github.com/instana/testify"
               desc: It's a fork of github.com/stretchr/testify.
+        docker-sdk-boundary:
+          deny:
+            - pkg: "github.com/docker/docker"
+              desc: Docker SDK access only via internal/dockerclient — IaC safety boundary.
           files:
-            # logrus is allowed to use only in the logger package.
-            - "!**/internal/logger/**.go"
+            - "!**/internal/dockerclient/**.go"
+            - "!**/internal/agent/collector/**.go"
+            - "!**/internal/testenv/**.go"
+            - "!**/test/integration/**.go"
     dupl:
       threshold: 100
     funlen:

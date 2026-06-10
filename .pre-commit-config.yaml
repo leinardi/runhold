@@ -69,6 +69,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(internal/db/(queries|migrations)/.*\.sql|sqlc\.yaml)$
+      - id: api-types-generate
+        name: openapi typescript types
+        entry: bash -c 'cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts'
+        language: system
+        pass_filenames: false
+        files: ^(api/openapi\.yaml|web/src/api/types\.gen\.ts|web/package(-lock)?\.json)$
       - id: frontend-eslint
         name: frontend eslint
         entry: npm --prefix web run lint
