@@ -3,7 +3,7 @@
 [Feature index](../README.md) / [UI](README.md) / Containers
 
 > **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Containers.
-> List implemented in [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) — `<Containers>`.
+> List implemented in [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) — `<Containers>` / `<ContainerCard>`.
 > Detail implemented in [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
 >
 > **Visual contracts:**
@@ -67,7 +67,7 @@ Quick actions on each card follow the canonical icon action-bar pattern — see
 Action behavior:
 
 - **Logs** opens the container log drawer and starts a log stream.
-- **Terminal** is rendered but disabled until v0.3; the tooltip reads `Available in v0.3`.
+- **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is unreachable.
 - **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit log.
 - **Inspect** opens the inspect drawer with Pretty and Raw JSON views.
 - **Agent offline** disables runtime actions for containers on that node; the tooltip reads `Agent offline — action unavailable`, and the card shows
@@ -100,7 +100,8 @@ Current behavior:
 
 ## Container Detail
 
-Container Detail is the instance-level runtime/debug screen. It opens from the Containers page, a node container view, or the Instances section of Workload Detail. The V0.1 implementation uses the same three-layer layout as Workload Detail:
+Container Detail is the instance-level runtime/debug screen. It opens from the Containers page, a node container view, or the Instances section of
+Workload Detail. The V0.1 implementation uses the same three-layer layout as Workload Detail:
 
 1. **Sticky identity + action band** (`.detail-band`) — always visible.
 2. **Signal banner stack** (`.signal-stack`) — ownership banner always first, followed by state-driven signals.
@@ -110,43 +111,44 @@ Container Detail is the instance-level runtime/debug screen. It opens from the C
 
 #### Sticky Band
 
-Left side: back breadcrumb → `/containers`, parent workload button (visible when `serviceId` is present), container name (heading), short ID, `StatusBadge`, node chip, agent pill.
+Left side: back breadcrumb → `/containers`, parent workload button (visible when `serviceId` is present), container name (heading), short ID,
+`StatusBadge`, node chip, agent pill.
 
-Right side action bar (`role="toolbar"`):
+Right side action bar (`role="toolbar"`), in render order:
 
-| Action | v0.1 state | Notes |
+| Action | State | Notes |
 | --- | --- | --- |
-| Logs | Enabled (driver-gated) | Disabled + tooltip when driver unsupported. |
-| Restart | Enabled (agent-gated) | Dangerous-action confirmation. |
-| Terminal | Disabled | `[v0.3]` tooltip. |
-| Stop | Enabled (agent-gated) | Dangerous-action confirmation. |
-| Remove | Enabled (protect-label-gated) | Dangerous-action confirmation. |
-| Inspect | Enabled | Opens `RuntimeDrawer`. |
-| ⋯ Copy ID | Enabled | Copies full container ID. |
-| ⋯ Open parent workload | Visible when `serviceId` present | Routes to `/workloads/:workloadId`. |
-| ⋯ Open node | Enabled | Routes to `/nodes/:nodeId`. |
+| Logs | Agent-gated | Disabled-with-reason when the agent is offline. (Unsupported-driver handling lives in the Logs-support section + signal, not on this button.) |
+| Terminal | Runtime-gated | Enabled when the container is running; disabled-with-reason when offline (`Agent offline`), not running (`Container is not running`), or distroless (`no shell to attach`). Not a milestone stub. |
+| Restart | Agent-gated | Dangerous-action confirmation. |
+| Stop | Agent-gated + running-gated | Disabled when offline or already stopped. |
+| Inspect | Enabled | Opens `RuntimeDrawer` scoped to this container. |
+| ⋯ Copy container ID | Enabled | Copies full container ID. |
+| ⋯ Open parent workload | Visible when a parent workload can be derived | Routes to the owning Workload Detail. |
+| ⋯ Open node | Enabled | Routes to the node detail. |
+| ⋯ Remove container | Agent + protect-label-gated | Dangerous-action confirmation; lives in the overflow menu. |
 
 #### Signal Stack
 
-The **ownership signal** always renders first:
+The **ownership signal** always renders first. Variant is conveyed with an icon + title, never color alone:
 
-| Owner type | Variant | Copy |
-| --- | --- | --- |
-| Swarm | `info` | "Managed by Swarm — instance-level actions affect only this task; use the parent workload for service-level changes." |
-| Compose | `info` | "Managed by Compose — removing here will not re-create this container." |
-| Standalone | `ok` | "Standalone container — all actions available." |
+| Owner type | Variant | Icon | Copy |
+| --- | --- | --- | --- |
+| Swarm | `warn` | `git-branch` | "Swarm-managed container — restart/stop/remove on a single task is usually not the right action; Swarm will recreate it. Prefer the service-level action on the parent workload." Carries an "Open <workload>" action. |
+| Compose | `info` | `layers` | "Compose-managed container — direct restart/stop/remove is acceptable, but Compose/IaC may recreate it on the next apply." |
+| Standalone | `info` | `box` | "Standalone container — no Swarm/Compose metadata; actions apply directly and nothing reconciles it back." |
 
 State-driven signals follow in priority order:
 
 | Signal | Variant | Trigger |
 | --- | --- | --- |
-| Agent offline | `danger` | Node's agent status is `offline`. |
-| Agent degraded | `warn` | Node's agent status is `degraded`. |
-| Container failed | `danger` | `container.status === 'failed'` with exit code. |
-| Container exited | `warn` | `container.status === 'exited'` with exit code. |
-| Container starting | `info` | `container.status === 'starting'` or `'created'`. |
-| Desired state mismatch | `warn` | Task desired state ≠ container current state (Swarm only). |
-| Unsupported log driver | `warn` | Log driver not in `json-file`, `journald`, `local`. |
+| Agent offline | `warn` | Node's agent status is `offline`; runtime actions disabled, "Open node" action offered. |
+| Agent degraded | `warn` | Node's agent status is `degraded`; live actions stay enabled. |
+| Container failed / exited | `danger` | `container.state === 'failed'` or `'exited'`, with exit code and finished time. |
+| Container starting | `info` | `container.state === 'starting'` or `'created'`. |
+| Desired state mismatch | `info` | Task desired state ≠ container current state (Swarm only). |
+| Distroless / no shell | `info` | `container.noShell` — terminal cannot attach; expected, not a failure. |
+| Unsupported log driver | `warn` | `logsAvailable === false` (driver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
 
@@ -183,7 +185,8 @@ The **Runtime status** section renders live CPU% and memory rows with `—` and 
 
 #### Available in v0.6
 
-The **Sibling instances** section shows only Swarm siblings today (from `listContainers({serviceId})`). Full Compose sibling grouping and the Compose project detail page are deferred to v0.6.
+The **Sibling instances** section shows only Swarm siblings today (from `listContainers({serviceId})`). Full Compose sibling grouping and the Compose
+project detail page are deferred to v0.6.
 
 ### Required Information
 

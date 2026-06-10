@@ -4446,11 +4446,17 @@ button {
 }
 
 /* ---- 12-column section grid -------------------------------------------- */
+/* align-items: stretch (the grid default) makes every item in a row take the
+   height of the tallest one; the card then fills its stretched cell. */
 .wd-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--space-4);
-    align-items: start;
+    align-items: stretch;
+}
+
+.wd-grid > [class^="col-"] > .card {
+    height: 100%;
 }
 
 .wd-grid > .col-12 {

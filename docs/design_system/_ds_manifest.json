@@ -44,6 +44,13 @@
       "group": "Components"
     },
     {
+      "path": "preview/detail-states.html",
+      "group": "Components",
+      "viewport": "1180x1400",
+      "subtitle": "How Workload & Container Detail represent each runtime state & edge case",
+      "name": "Detail screens — state coverage"
+    },
+    {
       "path": "preview/digest-card.html",
       "group": "Components"
     },

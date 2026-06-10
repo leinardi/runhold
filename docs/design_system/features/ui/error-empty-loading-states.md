@@ -115,6 +115,39 @@ Blocked: 3 services still use this volume.
 Detach or remove those services before removing the volume.
 ```
 
+## Logs-Support and Shell Availability
+
+Some runtime conditions are neither errors nor empty states — Docker simply does not expose the capability the action implies. These must be shown
+honestly so they don't read as a DriftLock failure or as missing data. Both surface as a disabled action with a reason (see
+[Actions and edge cases — Disabled-with-reason tooltip](actions-and-edge-cases.md#disabled-with-reason-tooltip)) and an inline explanatory block.
+
+### Unsupported logging driver
+
+When a container's logging driver is not one Docker can read back over the API (anything outside `json-file`, `journald`, `local`), the Logs surface
+must explain the limitation instead of rendering an empty stream as if there were simply no log lines:
+
+```text
+Logs unavailable for this driver
+This container uses the "<driver>" logging driver, which does not expose logs to the Docker API.
+This is a configuration of the container, not a DriftLock failure.
+```
+
+The Logs action stays visible-but-disabled with the tooltip `This driver doesn't expose logs to the Docker API`. Workload and Container Detail both
+carry a `warn` signal banner for this condition, and Container Detail renders a Logs-support section stating driver name and availability.
+
+### Distroless / no shell
+
+When a container image has no shell to attach (e.g. distroless images), the Terminal action explains the expected condition rather than reporting a
+failed exec:
+
+```text
+No shell to attach
+This image does not include a shell, so a terminal session cannot be opened.
+This is expected for distroless images and is not a DriftLock failure.
+```
+
+The Terminal action stays visible-but-disabled with the tooltip `No shell to attach`, accompanied by an `info` signal — never a `danger` state.
+
 ## Related
 
 - [Notifications and toasts](notifications-and-toasts.md)

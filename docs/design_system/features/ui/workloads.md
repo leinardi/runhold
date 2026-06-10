@@ -134,30 +134,37 @@ Workload Detail covers Swarm services at V0.1; Compose service grouping is defer
 
 #### Sticky Band
 
-Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip, `StatusBadge`, replica count, `UpdateBadge`, stale marker, node chips populated from `listTasks`.
+Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip, `StatusBadge`, replica count, `UpdateBadge`, stale
+marker, node chips populated from `listTasks`.
 
-Right side action bar (`role="toolbar"`):
+Right side action bar (`role="toolbar"`), in render order:
 
-| Action | v0.1 state | Notes |
+| Action | State | Notes |
 | --- | --- | --- |
-| Logs | Enabled | Opens log drawer. |
-| Restart | Enabled (agent-gated) | Dangerous-action confirmation. |
-| Refresh digest | Disabled | `[v0.2]` tooltip — active when image digest intelligence ships. |
-| Terminal | Disabled | `[v0.3]` tooltip. |
+| Logs | Agent-gated | Opens log drawer; disabled-with-reason when the agent is offline. |
+| Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task. Not a milestone stub. |
+| Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. |
+| Refresh digest | Update-state-gated | Primary button. Enabled only when `update === 'available'`; otherwise stays **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). |
 | Inspect | Enabled | Opens `RuntimeDrawer`. |
-| ⋯ Remove | Enabled (protect-label-gated) | Dangerous-action confirmation. |
-| ⋯ Copy ID | Enabled | Copies service ID. |
+| ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
+| ⋯ Force refresh against policy | Conditional | Shown when `update` is neither `available` nor `current`; agent-gated. |
+| ⋯ Stop | Conditional | Standalone / Compose workloads only; agent-gated. |
+| ⋯ Remove | Agent + protect-label-gated | Dangerous-action confirmation. |
 
 #### Signal Stack
 
-Banners emitted in priority order, highest urgency first:
+Banners emitted in priority order, highest urgency first. Every signal pairs an icon + title + body so the state is never conveyed by color alone:
 
 | Signal | Variant | Trigger |
 | --- | --- | --- |
-| Agent offline | `danger` | Any running task's node has agent `offline`. |
-| Service failed | `danger` | `service.status === 'failed'`. |
-| Update in progress | `info` | `service.updateState === 'updating'`. |
-| Unsupported log driver | `warn` | LogDriver not in `json-file`, `journald`, `local`. |
+| Agent offline | `warn` | A running task's node has agent `offline` (`w.stale`). Carries a "View node" action; all runtime mutating actions disabled. |
+| Workload failed | `danger` | `service.status === 'failed'`. |
+| Update in progress | `info` | `service.status === 'updating'`. |
+| Rollback detected / paused / completed | `danger` (`warn` when completed) | `service.forensics.rollback`; title reflects the phase. |
+| Registry auth failed | `danger` | `service.update === 'registry-auth'` — image check failed; state shown honestly rather than as a misleading "current". |
+| Job completed | `info` | `mode === 'job' && status === 'complete'`. No auto restart/update. |
+| Distroless / no shell | `info` | `service.noShell` — terminal cannot attach; expected, not a failure. |
+| Unsupported log driver | `warn` | `logsAvailable === false` (LogDriver not in `json-file`, `journald`, `local`). |
 
 #### Section Grid
 
@@ -166,8 +173,8 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
 | Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | Declared/running/remote digest comparison → v0.2 |
-| Identity | col-4 | Service ID, name, stack label, created timestamp | — |
-| Update forensics | col-12 | — | Whole section → **v0.2** (declared/resolved/previous digest, rollback phase, failed task list) |
+| Identity & ownership | col-4 | Service ID, name, stack/compose label, created timestamp | — |
+| Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | Live wiring to image-digest intelligence → v0.2 |
 | Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
 | Runtime resources | col-8 | `inspectService` → ports, networks, mounts | CPU% / Mem metrics → **v0.5** |
 | Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |
@@ -178,11 +185,15 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 
 #### Available in v0.2
 
-The **Update forensics** section renders with a `[v0.2]` future-badge in its header and `—` placeholders for all rows today. It will surface: declared image ref, resolved running digest, previous digest, rollback phase, and failed-task list from the last update/rollback. The **Refresh digest** action activates when `service.updateState` carries a same-reference digest refresh verdict.
+The **Update & rollback forensics** section renders today whenever `service.forensics` is present, showing the declared/requested image ref, resolved
+running digest, previous spec, update state, update/rollback window, rollback-phase badge, and a per-task failure timeline. What remains for v0.2 is
+wiring these values to live image-digest intelligence rather than the supplied runtime record; the **Refresh digest** action is already active whenever
+`service.update === 'available'`.
 
 #### Available in v0.5
 
-The **Runtime resources** section already shows ports, networks, and mounts from `inspectService`. CPU% and memory usage rows render with `—` and a `[v0.5]` future-badge until the metrics endpoint ships.
+The **Runtime resources** section already shows ports, networks, and mounts from `inspectService`. CPU% and memory usage rows render with `—` and a
+`[v0.5]` future-badge until the metrics endpoint ships.
 
 ### Required Information
 

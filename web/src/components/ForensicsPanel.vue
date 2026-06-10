@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import { XCircle } from '@lucide/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { DLWorkloadForensics } from '@/demo/dataset'
+import DriftBadge from './DriftBadge.vue'
+import StatusBadge from './StatusBadge.vue'
+
+const props = defineProps<{
+  forensics: DLWorkloadForensics
+}>()
+
+const { t } = useI18n()
+
+const rollbackStatus = computed(() => {
+  if (!props.forensics.rollback) return 'updating'
+  return props.forensics.rollbackPhase === 'completed' ? 'running' : 'paused'
+})
+</script>
+
+<template>
+  <div class="forensics-panel">
+    <div v-if="forensics.rollback" class="badge-row">
+      <DriftBadge type="rollback-detected" />
+      <span v-if="forensics.rollbackPhase" class="typechip lg">
+        {{ t('workloads.detail.forensics.rollbackPrefix') }} {{ forensics.rollbackPhase }}
+      </span>
+    </div>
+
+    <div class="forensic">
+      <span class="k">{{ t('workloads.detail.forensics.requestedRef') }}</span>
+      <span class="v mono">{{ forensics.declaredRef }}</span>
+
+      <span class="k">{{ t('workloads.detail.forensics.resolvedDigest') }}</span>
+      <span class="v mono">{{ forensics.resolvedDigest }}</span>
+
+      <span class="k">{{ t('workloads.detail.forensics.previousSpec') }}</span>
+      <span class="v mono faint">{{ forensics.previousImage }}</span>
+
+      <span class="k">{{ t('workloads.detail.forensics.updateState') }}</span>
+      <span class="v update-state-cell">
+        <StatusBadge :status="rollbackStatus" />
+        <span>{{ forensics.updateState }}</span>
+      </span>
+
+      <span class="k">{{ t('workloads.detail.forensics.detail') }}</span>
+      <span class="v faint">{{ forensics.updateMsg }}</span>
+
+      <span class="k">{{ t('workloads.detail.forensics.window') }}</span>
+      <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics.lastStart, end: forensics.lastEnd }) }}</span>
+    </div>
+
+    <div v-if="forensics.failures && forensics.failures.length" class="failures">
+      <div class="section-label">{{ t('workloads.detail.forensics.failuresTitle') }}</div>
+      <div
+        v-for="(failure, i) in forensics.failures"
+        :key="i"
+        class="failure-row"
+      >
+        <XCircle :size="15" class="failure-icon" aria-hidden="true" />
+        <span class="mono failure-task">{{ failure.task }}</span>
+        <span class="nodechip">{{ failure.node }}</span>
+        <span class="faint failure-reason">{{ failure.reason }}</span>
+      </div>
+    </div>
+
+    <div class="scope-note">
+      <span class="faint">{{ t('workloads.detail.forensics.scopeNote') }}</span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.forensics-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+}
+
+.forensic {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1-5) var(--space-4);
+  align-items: baseline;
+}
+
+.forensic .k {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.forensic .v {
+  font-size: var(--text-sm);
+  word-break: break-all;
+}
+
+.update-state-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.failures {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.section-label {
+  font-size: var(--text-xs);
+  font-family: var(--font-cond);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps-tight);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin-bottom: var(--space-2);
+}
+
+.failure-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+.failure-row:first-of-type {
+  border-top: none;
+}
+
+.failure-icon {
+  color: var(--danger);
+  flex: none;
+}
+
+.failure-task {
+  flex: none;
+}
+
+.failure-reason {
+  flex: 1;
+  min-width: 0;
+}
+
+.scope-note {
+  font-size: var(--text-xs);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.nodechip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+</style>

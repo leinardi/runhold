@@ -62,7 +62,7 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
   return (
       <div className="digest">
         <div className="digline"><span className="tag">Declared</span><span
-            className="hash declared">{w.declared === "—" ? "— (unmanaged)" : w.image}</span></div>
+            className="hash declared">{w.declared === "—" ? "— (no declared reference)" : w.image}</span></div>
         <div className="digline"><span className="tag">Running</span><span className="hash same">{w.running}</span></div>
         {w.remote && (w.update === "available") && (
             <div className="digline"><span className="tag">Remote</span><span className="arrow"><Icon name="arrow-right" size={14} /></span><span
@@ -290,7 +290,7 @@ function WorkloadDetail({
                   hint: blocked ? "Agent offline" : undefined,
                   onClick: () => onForceRefresh && onForceRefresh(w)
                 },
-                (w.type === "Standalone") && {
+                (w.type === "Standalone" || w.type === "Compose") && {
                   icon: "square",
                   label: "Stop",
                   disabled: blocked,
