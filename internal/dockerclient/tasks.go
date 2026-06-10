@@ -39,9 +39,12 @@ type TaskInfo struct {
 	CurrentState string
 	DesiredState string
 	Error        string
-	ExitCode     int64
+	ExitCode     *int64 // nil when task has not exited
 	ContainerID  string
 	CollectedAt  string // RFC 3339 UTC
+	CreatedAt    string // RFC 3339 UTC; "" = unknown
+	StartedAt    string // RFC 3339 UTC; "" = unknown
+	FinishedAt   string // RFC 3339 UTC; "" = unknown
 }
 
 // ListTasks returns all Swarm tasks. Manager-only.
@@ -64,12 +67,39 @@ func (cli *Client) ListTasks(ctx context.Context) ([]TaskInfo, error) {
 func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 	imageRef, imageDigest := resolveTaskImage(task)
 
-	exitCode := int64(0)
+	var exitCode *int64
+
 	containerID := ""
 
 	if task.Status.ContainerStatus != nil {
-		exitCode = int64(task.Status.ContainerStatus.ExitCode)
+		code := int64(task.Status.ContainerStatus.ExitCode)
+		exitCode = &code
 		containerID = task.Status.ContainerStatus.ContainerID
+	}
+
+	createdAt := ""
+	if !task.CreatedAt.IsZero() {
+		createdAt = task.CreatedAt.UTC().Format(time.RFC3339)
+	}
+
+	startedAt := ""
+
+	switch task.Status.State { //nolint:exhaustive // pre-running states carry no start timestamp
+	case swarm.TaskStateRunning, swarm.TaskStateComplete, swarm.TaskStateFailed,
+		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
+		if !task.Status.Timestamp.IsZero() {
+			startedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
+		}
+	}
+
+	finishedAt := ""
+
+	switch task.Status.State { //nolint:exhaustive // only terminal states carry a finish timestamp
+	case swarm.TaskStateComplete, swarm.TaskStateFailed,
+		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
+		if !task.Status.Timestamp.IsZero() {
+			finishedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
+		}
 	}
 
 	return TaskInfo{
@@ -85,6 +115,9 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 		ExitCode:     exitCode,
 		ContainerID:  containerID,
 		CollectedAt:  collectedAt,
+		CreatedAt:    createdAt,
+		StartedAt:    startedAt,
+		FinishedAt:   finishedAt,
 	}
 }
 

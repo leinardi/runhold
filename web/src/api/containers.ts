@@ -25,9 +25,9 @@ export const containerKeys = {
 
 export function listContainers(params: ListContainersParams = {}, signal?: AbortSignal): Promise<ListContainersResponse> {
   const q = new URLSearchParams()
-  if (params.agentId) q.set('agentId', params.agentId)
-  if (params.nodeId) q.set('nodeId', params.nodeId)
-  if (params.serviceId) q.set('serviceId', params.serviceId)
+  if (params.agentId) q.set('agent_id', params.agentId)
+  if (params.nodeId) q.set('node_id', params.nodeId)
+  if (params.serviceId) q.set('service_id', params.serviceId)
   if (params.status) q.set('status', params.status)
   appendListParams(q, params)
   return apiFetch<ListContainersResponse>(listUrl('/api/containers', q), { signal })

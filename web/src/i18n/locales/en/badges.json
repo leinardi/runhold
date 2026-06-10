@@ -2,13 +2,17 @@
   "badges": {
     "status": {
       "running": "Running",
+      "healthy": "Healthy",
       "complete": "Complete",
       "restarting": "Restarting",
       "starting": "Starting",
+      "updating": "Updating",
       "pending": "Pending",
       "paused": "Paused",
       "failed": "Failed",
-      "shutdown": "Shutdown"
+      "rejected": "Rejected",
+      "shutdown": "Shutdown",
+      "exited": "Exited"
     },
     "drift": {
       "imageDrift": {

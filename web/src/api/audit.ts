@@ -29,8 +29,8 @@ export const auditKeys = {
 export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSignal): Promise<ListAuditResponse> {
   const q = new URLSearchParams()
   if (params.actor) q.set('actor', params.actor)
-  if (params.targetType) q.set('targetType', params.targetType)
-  if (params.targetId) q.set('targetId', params.targetId)
+  if (params.targetType) q.set('target_type', params.targetType)
+  if (params.targetId) q.set('target_id', params.targetId)
   if (params.action) q.set('action', params.action)
   if (params.result) q.set('result', params.result)
   if (params.since) q.set('since', params.since)

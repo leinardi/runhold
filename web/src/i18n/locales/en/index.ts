@@ -3,6 +3,7 @@ import badges from './badges.json'
 import common from './common.json'
 import containers from './containers.json'
 import dashboard from './dashboard.json'
+import detail from './detail.json'
 import dialogs from './dialogs.json'
 import drawer from './drawer.json'
 import maintenance from './maintenance.json'
@@ -20,6 +21,7 @@ export const messages = {
   ...common,
   ...containers,
   ...dashboard,
+  ...detail,
   ...dialogs,
   ...drawer,
   ...maintenance,

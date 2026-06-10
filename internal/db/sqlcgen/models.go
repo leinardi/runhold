@@ -152,6 +152,9 @@ type Task struct {
 	ExitCode     sql.NullInt64
 	ContainerID  sql.NullString
 	CollectedAt  string
+	CreatedAt    sql.NullString
+	StartedAt    sql.NullString
+	FinishedAt   sql.NullString
 }
 
 type Volume struct {

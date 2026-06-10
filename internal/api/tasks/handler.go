@@ -35,18 +35,19 @@ const contentTypeJSON = "application/json"
 
 type taskJSON struct {
 	TaskID       string  `json:"taskId"`
-	ServiceID    *string `json:"serviceId"`
-	NodeID       *string `json:"nodeId"`
-	AgentID      *string `json:"agentId"`
+	ServiceID    string  `json:"serviceId"`
 	Slot         *int64  `json:"slot"`
-	ImageRef     string  `json:"imageRef"`
-	ImageDigest  *string `json:"imageDigest"`
-	CurrentState string  `json:"currentState"`
+	NodeID       *string `json:"nodeId"`
 	DesiredState string  `json:"desiredState"`
+	CurrentState string  `json:"currentState"`
 	Error        *string `json:"error"`
 	ExitCode     *int64  `json:"exitCode"`
+	Image        string  `json:"image"`
+	ImageDigest  *string `json:"imageDigest"`
 	ContainerID  *string `json:"containerId"`
-	CollectedAt  string  `json:"collectedAt"`
+	CreatedAt    *string `json:"createdAt"`
+	StartedAt    *string `json:"startedAt"`
+	FinishedAt   *string `json:"finishedAt"`
 }
 
 type taskListResponse struct {
@@ -133,7 +134,7 @@ func (hdl *Handler) fetchTasks(
 
 	switch {
 	case serviceID != "":
-		rows, err = hdl.queries.ListTasksByService(ctx, serviceID)
+		rows, err = hdl.queries.ListCurrentTasksByService(ctx, serviceID)
 	case nodeID != "":
 		rows, err = hdl.queries.ListTasksByNode(ctx, nodeID)
 	case currentState != "":
@@ -152,22 +153,14 @@ func (hdl *Handler) fetchTasks(
 func taskToJSON(row *db.Task) taskJSON {
 	rec := taskJSON{
 		TaskID:       row.TaskID,
-		ImageRef:     row.ImageRef,
+		ServiceID:    row.ServiceID.String,
+		Image:        row.ImageRef,
 		CurrentState: row.CurrentState,
 		DesiredState: row.DesiredState,
-		CollectedAt:  row.CollectedAt,
-	}
-
-	if row.ServiceID.Valid {
-		rec.ServiceID = &row.ServiceID.String
 	}
 
 	if row.NodeID.Valid {
 		rec.NodeID = &row.NodeID.String
-	}
-
-	if row.AgentID.Valid {
-		rec.AgentID = &row.AgentID.String
 	}
 
 	if row.Slot.Valid {
@@ -188,6 +181,18 @@ func taskToJSON(row *db.Task) taskJSON {
 
 	if row.ContainerID.Valid {
 		rec.ContainerID = &row.ContainerID.String
+	}
+
+	if row.CreatedAt.Valid {
+		rec.CreatedAt = &row.CreatedAt.String
+	}
+
+	if row.StartedAt.Valid {
+		rec.StartedAt = &row.StartedAt.String
+	}
+
+	if row.FinishedAt.Valid {
+		rec.FinishedAt = &row.FinishedAt.String
 	}
 
 	return rec

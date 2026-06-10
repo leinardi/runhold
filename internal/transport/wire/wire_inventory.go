@@ -90,9 +90,12 @@ type TaskRecord struct {
 	CurrentState string `json:"currentState"`
 	DesiredState string `json:"desiredState"`
 	Error        string `json:"error"`
-	ExitCode     int64  `json:"exitCode"`
+	ExitCode     *int64 `json:"exitCode"`
 	ContainerID  string `json:"containerId"`
 	CollectedAt  string `json:"collectedAt"` // RFC 3339 UTC
+	CreatedAt    string `json:"createdAt"`   // RFC 3339 UTC; "" = unknown
+	StartedAt    string `json:"startedAt"`   // RFC 3339 UTC; "" = unknown
+	FinishedAt   string `json:"finishedAt"`  // RFC 3339 UTC; "" = unknown
 }
 
 // ContainerRecord carries container state for inventory messages.
@@ -107,6 +110,7 @@ type ContainerRecord struct {
 	RestartCount   int64             `json:"restartCount"`
 	Ports          []string          `json:"ports"`
 	Labels         map[string]string `json:"labels"`
+	NodeID         string            `json:"nodeId"` // Swarm node ID; empty on non-Swarm hosts
 	ComposeProject string            `json:"composeProject"`
 	ComposeService string            `json:"composeService"`
 	SwarmTaskID    string            `json:"swarmTaskId"`

@@ -76,6 +76,7 @@ type agentJSON struct {
 	Status        string  `json:"status"`
 	EnrolledAt    string  `json:"enrolledAt"`
 	LastSeenAt    *string `json:"lastSeenAt"`
+	NodeID        *string `json:"nodeId"`
 }
 
 // Enroll handles POST /api/agents/enroll.
@@ -201,6 +202,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		if row.LastSeenAt.Valid {
 			lastSeen := row.LastSeenAt.Time.Format(time.RFC3339)
 			rec.LastSeenAt = &lastSeen
+		}
+
+		if row.NodeID.Valid {
+			rec.NodeID = &row.NodeID.String
 		}
 
 		result = append(result, rec)

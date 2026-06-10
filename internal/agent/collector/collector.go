@@ -45,6 +45,7 @@ type Collector struct {
 	isManager      bool
 	resyncInterval time.Duration
 	refreshCh      chan struct{}
+	selfNodeID     string // own Swarm node ID; populated at Run time; empty on non-Swarm hosts
 }
 
 // New creates a Collector. Pass isManager=true on Swarm manager nodes to collect
@@ -79,6 +80,13 @@ func (coll *Collector) TriggerRefresh() {
 // full snapshot to correct any drift.
 func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 	log := logger.L()
+
+	engineInfo, infoErr := coll.docker.Info(ctx)
+	if infoErr != nil {
+		log.Warn("docker info failed, node id will be empty", slog.String("err", infoErr.Error()))
+	} else {
+		coll.selfNodeID = engineInfo.SwarmNodeID
+	}
 
 	err := coll.sendSnapshot(ctx, sendFn)
 	if err != nil {
@@ -209,7 +217,6 @@ func sendDeltaRemove(sendFn SendFn, kind wire.InventoryKind, resourceID string) 
 	}
 }
 
-//nolint:dupl // each send*Update fn is per-resource by design; consolidating with generics adds more noise than it saves
 func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) error {
 	containers, err := coll.docker.ListContainers(ctx)
 	if err != nil {
@@ -219,7 +226,7 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 	records := make([]wire.ContainerRecord, 0, len(containers))
 
 	for idx := range containers {
-		records = append(records, containerInfoToRecord(&containers[idx]))
+		records = append(records, containerInfoToRecord(&containers[idx], coll.selfNodeID))
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
@@ -343,7 +350,10 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 		snap.Containers = make([]wire.ContainerRecord, 0, len(containers))
 
 		for idx := range containers {
-			snap.Containers = append(snap.Containers, containerInfoToRecord(&containers[idx]))
+			snap.Containers = append(
+				snap.Containers,
+				containerInfoToRecord(&containers[idx], coll.selfNodeID),
+			)
 		}
 	}
 
@@ -461,7 +471,15 @@ func (coll *Collector) collectManagerResources(
 	}
 }
 
-func containerInfoToRecord(info *dockerclient.ContainerInfo) wire.ContainerRecord {
+func containerInfoToRecord(
+	info *dockerclient.ContainerInfo,
+	selfNodeID string,
+) wire.ContainerRecord {
+	nodeID := info.NodeID
+	if nodeID == "" {
+		nodeID = selfNodeID
+	}
+
 	return wire.ContainerRecord{
 		ContainerID:    info.ContainerID,
 		Name:           info.Name,
@@ -472,6 +490,7 @@ func containerInfoToRecord(info *dockerclient.ContainerInfo) wire.ContainerRecor
 		RestartCount:   info.RestartCount,
 		Ports:          info.Ports,
 		Labels:         info.Labels,
+		NodeID:         nodeID,
 		ComposeProject: info.ComposeProject,
 		ComposeService: info.ComposeService,
 		SwarmTaskID:    info.SwarmTaskID,
@@ -513,6 +532,9 @@ func taskInfoToRecord(task *dockerclient.TaskInfo) wire.TaskRecord {
 		ExitCode:     task.ExitCode,
 		ContainerID:  task.ContainerID,
 		CollectedAt:  task.CollectedAt,
+		CreatedAt:    task.CreatedAt,
+		StartedAt:    task.StartedAt,
+		FinishedAt:   task.FinishedAt,
 	}
 }
 

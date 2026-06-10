@@ -181,22 +181,35 @@ func (qrs *Queries) UpdateAgentLastSeen(
 
 // ListAgents returns all agents ordered by enrolled_at DESC.
 func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
-	rows, err := qrs.generated.ListAgents(ctx)
+	const query = `
+		SELECT a.agent_id, a.token_hash, a.hostname, a.os, a.arch, a.engine_version,
+		       a.swarm_role, a.status, a.enrolled_at, a.last_seen_at, a.last_error,
+		       n.node_id
+		FROM agents a
+		LEFT JOIN nodes n ON n.agent_id = a.agent_id
+		ORDER BY a.enrolled_at DESC`
+
+	rows, err := qrs.sqlDB.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}
 
-	agents := make([]Agent, 0, len(rows))
+	defer rows.Close()
 
-	for idx := range rows {
-		var agent Agent
+	var agents []Agent
 
-		agent, err = agentFromRow(&rows[idx])
-		if err != nil {
-			return nil, fmt.Errorf("convert agent row: %w", err)
+	for rows.Next() {
+		agent, scanErr := agentFromJoinRow(rows)
+		if scanErr != nil {
+			return nil, fmt.Errorf("convert agent row: %w", scanErr)
 		}
 
 		agents = append(agents, agent)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("iterate agent rows: %w", err)
 	}
 
 	return agents, nil
@@ -227,6 +240,63 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 		lastSeen, err = time.Parse(time.RFC3339, row.LastSeenAt.String)
 		if err != nil {
 			return Agent{}, fmt.Errorf("parse last_seen_at %q: %w", row.LastSeenAt.String, err)
+		}
+
+		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
+	}
+
+	return agent, nil
+}
+
+func agentFromJoinRow(row *sql.Rows) (Agent, error) {
+	var (
+		agentID       string
+		tokenHash     string
+		hostname      string
+		agentOS       string
+		arch          string
+		engineVersion string
+		swarmRole     string
+		status        string
+		enrolledAtStr string
+		lastSeenAt    sql.NullString
+		lastError     sql.NullString
+		nodeID        sql.NullString
+	)
+
+	err := row.Scan(
+		&agentID, &tokenHash, &hostname, &agentOS, &arch, &engineVersion,
+		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &nodeID,
+	)
+	if err != nil {
+		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
+	}
+
+	enrolledAt, err := time.Parse(time.RFC3339, enrolledAtStr)
+	if err != nil {
+		return Agent{}, fmt.Errorf("parse enrolled_at %q: %w", enrolledAtStr, err)
+	}
+
+	agent := Agent{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      hostname,
+		OS:            agentOS,
+		Arch:          arch,
+		EngineVersion: engineVersion,
+		SwarmRole:     swarmRole,
+		Status:        status,
+		EnrolledAt:    enrolledAt,
+		LastError:     lastError,
+		NodeID:        nodeID,
+	}
+
+	if lastSeenAt.Valid {
+		var lastSeen time.Time
+
+		lastSeen, err = time.Parse(time.RFC3339, lastSeenAt.String)
+		if err != nil {
+			return Agent{}, fmt.Errorf("parse last_seen_at %q: %w", lastSeenAt.String, err)
 		}
 
 		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}

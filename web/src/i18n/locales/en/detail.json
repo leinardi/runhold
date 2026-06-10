@@ -1,0 +1,51 @@
+{
+  "detail": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "nodeOpen": "Open node",
+    "workloadOpen": "Open parent workload",
+    "valueRedacted": "(redacted)",
+    "futureVersionTip": "Available in {version}",
+    "ports": {
+      "published": "Published",
+      "target": "Target",
+      "proto": "Proto"
+    },
+    "networks": {
+      "name": "Network",
+      "ip": "IP"
+    },
+    "mounts": {
+      "type": "Type",
+      "source": "Source",
+      "dest": "Destination",
+      "mode": "Mode",
+      "ro": "ro",
+      "rw": "rw"
+    },
+    "logs": {
+      "driver": "Log driver",
+      "available": "Logs available",
+      "yes": "Supported",
+      "no": "Unsupported",
+      "open": "Open logs",
+      "unsupportedNote": "Driver \"{driver}\" is not supported for log streaming. Switch to json-file, journald, or local to enable logs."
+    },
+    "siblings": {
+      "current": "Current",
+      "taskOnly": "Task only",
+      "empty": "No sibling instances."
+    },
+    "empty": {
+      "noPorts": "No published ports.",
+      "noNetworks": "No networks.",
+      "noMounts": "No mounts.",
+      "noItems": "None.",
+      "noLabels": "No labels.",
+      "noEnv": "No environment variables.",
+      "noConfigs": "None."
+    },
+    "count": "({n})",
+    "overflow": "+{n} more"
+  }
+}

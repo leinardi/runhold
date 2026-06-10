@@ -19,7 +19,7 @@ export const volumeKeys = {
 
 export function listVolumes(params: ListVolumesParams = {}, signal?: AbortSignal): Promise<ListVolumesResponse> {
   const q = new URLSearchParams()
-  if (params.agentId) q.set('agentId', params.agentId)
+  if (params.agentId) q.set('agent_id', params.agentId)
   const qs = q.toString()
   return apiFetch<ListVolumesResponse>(`/api/volumes${qs ? `?${qs}` : ''}`, { signal })
 }

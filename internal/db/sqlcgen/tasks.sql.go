@@ -20,7 +20,7 @@ func (q *Queries) DeleteStaleTasks(ctx context.Context, collectedAt string) erro
 }
 
 const getTaskByID = `-- name: GetTaskByID :one
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at FROM tasks WHERE task_id = ? LIMIT 1
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE task_id = ? LIMIT 1
 `
 
 func (q *Queries) GetTaskByID(ctx context.Context, taskID string) (Task, error) {
@@ -41,12 +41,15 @@ func (q *Queries) GetTaskByID(ctx context.Context, taskID string) (Task, error) 
 		&i.ExitCode,
 		&i.ContainerID,
 		&i.CollectedAt,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at FROM tasks ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
@@ -73,6 +76,9 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 			&i.ExitCode,
 			&i.ContainerID,
 			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -88,7 +94,7 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 }
 
 const listTasksByNode = `-- name: ListTasksByNode :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at FROM tasks WHERE node_id = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE node_id = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([]Task, error) {
@@ -115,6 +121,9 @@ func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([
 			&i.ExitCode,
 			&i.ContainerID,
 			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -130,7 +139,7 @@ func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([
 }
 
 const listTasksByService = `-- name: ListTasksByService :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at FROM tasks WHERE service_id = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE service_id = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullString) ([]Task, error) {
@@ -157,6 +166,9 @@ func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullStri
 			&i.ExitCode,
 			&i.ContainerID,
 			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +184,7 @@ func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullStri
 }
 
 const listTasksByState = `-- name: ListTasksByState :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at FROM tasks WHERE current_state = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE current_state = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]Task, error) {
@@ -199,6 +211,9 @@ func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]
 			&i.ExitCode,
 			&i.ContainerID,
 			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -216,10 +231,12 @@ func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]
 const upsertTask = `-- name: UpsertTask :exec
 INSERT INTO tasks (
     task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
-    current_state, desired_state, error, exit_code, container_id, collected_at
+    current_state, desired_state, error, exit_code, container_id, collected_at,
+    created_at, started_at, finished_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?
 )
 ON CONFLICT(task_id) DO UPDATE SET
     service_id    = excluded.service_id,
@@ -233,7 +250,10 @@ ON CONFLICT(task_id) DO UPDATE SET
     error         = excluded.error,
     exit_code     = excluded.exit_code,
     container_id  = excluded.container_id,
-    collected_at  = excluded.collected_at
+    collected_at  = excluded.collected_at,
+    created_at    = excluded.created_at,
+    started_at    = excluded.started_at,
+    finished_at   = excluded.finished_at
 `
 
 type UpsertTaskParams struct {
@@ -250,6 +270,9 @@ type UpsertTaskParams struct {
 	ExitCode     sql.NullInt64
 	ContainerID  sql.NullString
 	CollectedAt  string
+	CreatedAt    sql.NullString
+	StartedAt    sql.NullString
+	FinishedAt   sql.NullString
 }
 
 func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
@@ -267,6 +290,9 @@ func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
 		arg.ExitCode,
 		arg.ContainerID,
 		arg.CollectedAt,
+		arg.CreatedAt,
+		arg.StartedAt,
+		arg.FinishedAt,
 	)
 	return err
 }

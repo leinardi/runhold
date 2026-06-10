@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, CheckCircle, Loader, Pause, RotateCw, XCircle } from '@lucide/vue'
+import { AlertCircle, CheckCircle, Loader, Pause, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
+import type { Status } from '@/lib/statusMap'
 
-type Status = 'running' | 'restarting' | 'pending' | 'paused' | 'failed' | 'complete' | 'shutdown' | 'starting'
 
 const props = defineProps<{
   status: Status
@@ -16,20 +16,28 @@ const config = computed(() => {
   switch (props.status) {
     case 'running':
       return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.running'), pulse: true }
+    case 'healthy':
+      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.healthy'), pulse: false }
     case 'complete':
       return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.complete'), pulse: false }
     case 'restarting':
       return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.restarting'), pulse: false }
     case 'starting':
       return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.starting'), pulse: false }
+    case 'paused':
+      return { icon: Pause, cls: 'status--warn', label: t('badges.status.paused'), pulse: false }
+    case 'updating':
+      return { icon: RefreshCw, cls: 'status--info', label: t('badges.status.updating'), pulse: false }
     case 'pending':
       return { icon: Loader, cls: 'status--info', label: t('badges.status.pending'), pulse: false }
-    case 'paused':
-      return { icon: Pause, cls: 'status--muted', label: t('badges.status.paused'), pulse: false }
     case 'failed':
       return { icon: XCircle, cls: 'status--danger', label: t('badges.status.failed'), pulse: false }
+    case 'rejected':
+      return { icon: XCircle, cls: 'status--danger', label: t('badges.status.rejected'), pulse: false }
     case 'shutdown':
       return { icon: XCircle, cls: 'status--danger', label: t('badges.status.shutdown'), pulse: false }
+    case 'exited':
+      return { icon: Square, cls: 'status--muted', label: t('badges.status.exited'), pulse: false }
     default:
       return { icon: AlertCircle, cls: 'status--muted', label: null, pulse: false }
   }

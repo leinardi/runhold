@@ -5,27 +5,61 @@ import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronLeft,
-  RotateCcw,
-  SquareTerminal,
-  Square,
-  Trash2,
-  FileJson,
+  Boxes,
   ScrollText,
+  SquareTerminal,
+  RotateCcw,
+  Square,
+  FileJson,
+  Trash2,
+  Copy,
   Activity,
-  Box,
+  IdCard,
+  GitBranch,
+  Server,
+  Clock,
+  Layers,
+  Network,
+  HardDrive,
+  Terminal,
+  Gauge,
+  Tags,
+  History,
 } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
-import { containerKeys, getContainer } from '@/api/containers'
+import { containerKeys, getContainer, inspectContainer, listContainers } from '@/api/containers'
+import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
+import { agentKeys, listAgents } from '@/api/agents'
+import { nodeKeys, listNodes } from '@/api/nodes'
+import { serviceKeys, getService } from '@/api/services'
 import { restartContainer, stopContainer, deleteContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
-import { useToast } from '@/composables/useToast'
+import { toStatus } from '@/lib/statusMap'
+import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import { ownerType } from '@/components/detail/ownerType'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import DetailActionBar from '@/components/detail/DetailActionBar.vue'
+import Section from '@/components/detail/Section.vue'
+import KV from '@/components/detail/KV.vue'
+import Signal from '@/components/detail/Signal.vue'
+import PortsTable from '@/components/detail/PortsTable.vue'
+import NetworksTable from '@/components/detail/NetworksTable.vue'
+import MountsTable from '@/components/detail/MountsTable.vue'
+import ChipList from '@/components/detail/ChipList.vue'
+import LogsSupport from '@/components/detail/LogsSupport.vue'
+import SiblingList from '@/components/detail/SiblingList.vue'
+import CopyableId from '@/components/detail/CopyableId.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
-import ActivityRow from '@/components/ActivityRow.vue'
+import AgentPill from '@/components/AgentPill.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
-import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
+import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
+import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
+import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
+import { useToast } from '@/composables/useToast'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -33,13 +67,14 @@ const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
 
-type RuntimeTab = 'logs' | 'terminal' | 'inspect'
-
 const containerId = computed(() => route.params['containerId'] as string)
 const showStopConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showRuntime = ref(false)
-const runtimeTab = ref<RuntimeTab>('inspect')
+const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
+const showTaskDrawer = ref(false)
+const taskDrawerId = ref('')
+const taskDrawerTitle = ref('')
 const actionPending = ref(false)
 
 const { data: container, isPending } = useQuery({
@@ -47,25 +82,255 @@ const { data: container, isPending } = useQuery({
   queryFn: ({ signal }) => getContainer(containerId.value, signal),
 })
 
+const { data: containerInspect } = useQuery({
+  queryKey: computed(() => [...containerKeys.detail(containerId.value), 'inspect']),
+  queryFn: ({ signal }) => inspectContainer(containerId.value, signal),
+})
+
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: containerId.value, limit: 10 })),
   queryFn: ({ signal }) => listAuditEvents({ targetId: containerId.value, limit: 10 }, signal),
 })
 
-const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')
+const { data: agentsData, isPending: agentsPending } = useQuery({
+  queryKey: agentKeys.list(),
+  queryFn: ({ signal }) => listAgents(signal),
+})
+
+const { data: nodesData } = useQuery({
+  queryKey: nodeKeys.list(),
+  queryFn: ({ signal }) => listNodes({}, signal),
+})
+
+const parentServiceId = computed(() => container.value?.serviceId ?? null)
+
+const { data: parentService } = useQuery({
+  queryKey: computed(() => parentServiceId.value ? serviceKeys.detail(parentServiceId.value) : ['noop']),
+  queryFn: ({ signal }) => parentServiceId.value ? getService(parentServiceId.value, signal) : Promise.resolve(null),
+  enabled: computed(() => !!parentServiceId.value),
+})
+
+const { data: siblingsData } = useQuery({
+  queryKey: computed(() => containerKeys.list({ serviceId: parentServiceId.value ?? undefined })),
+  queryFn: ({ signal }) => listContainers({ serviceId: parentServiceId.value ?? undefined }, signal),
+  enabled: computed(() => !!parentServiceId.value),
+})
+
+const { data: tasksData } = useQuery({
+  queryKey: computed(() => taskKeys.list({ serviceId: parentServiceId.value ?? undefined })),
+  queryFn: ({ signal }) => listTasks({ serviceId: parentServiceId.value ?? undefined }, signal),
+  enabled: computed(() => !!parentServiceId.value),
+})
+
+const agents = computed(() => agentsData.value ?? [])
+const nodes = computed(() => nodesData.value ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
 
-type ContainerStatus = 'running' | 'failed' | 'pending' | 'paused' | 'shutdown' | 'starting' | 'restarting' | 'complete'
+const containerAgent = computed(() =>
+  container.value ? agents.value.find(a => a.agentId === container.value!.agentId) : undefined,
+)
 
-function toStatus(s: string | undefined): ContainerStatus {
-  const valid: ContainerStatus[] = ['running', 'failed', 'pending', 'paused', 'shutdown', 'starting', 'restarting', 'complete']
-  return valid.includes(s as ContainerStatus) ? (s as ContainerStatus) : 'pending'
+// fallow-ignore-next-line complexity
+const agentStatus = computed(() => {
+  if (agentsPending.value) return 'unknown' as const
+  const s = containerAgent.value?.status
+  if (s === 'online' || s === 'degraded' || s === 'offline') return s
+  return 'unknown' as const
+})
+const isOffline = computed(() => agentStatus.value === 'offline')
+const isDegraded = computed(() => agentStatus.value === 'degraded')
+
+const containerNode = computed(() =>
+  container.value?.nodeId ? nodes.value.find(n => n.nodeId === container.value!.nodeId) : undefined,
+)
+
+const owner = computed(() => container.value ? ownerType(container.value) : 'Standalone')
+const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')
+const isRunning = computed(() => container.value?.status === 'running')
+
+// fallow-ignore-next-line complexity
+const swarmTask = computed(() =>
+  container.value?.taskId
+    ? (tasksData.value?.items ?? []).find(t => t.taskId === container.value!.taskId)
+    : undefined,
+)
+
+// fallow-ignore-next-line complexity
+const siblings = computed(() => {
+  const c = container.value
+  if (!c) return []
+  const result: Array<{ id: string; label: string; isCurrent: boolean; hasContainer: boolean }> = []
+  for (const sibling of siblingsData.value?.items ?? []) {
+    result.push({
+      id: sibling.containerId,
+      label: sibling.name.length > 20 ? sibling.name.slice(0, 20) + '…' : sibling.name,
+      isCurrent: sibling.containerId === c.containerId,
+      hasContainer: true,
+    })
+  }
+  for (const task of tasksData.value?.items ?? []) {
+    if (!task.containerId) {
+      const svcName = parentService.value?.name ?? '?'
+      result.push({
+        id: task.taskId,
+        label: `${svcName}.${task.slot ?? '?'}`,
+        isCurrent: false,
+        hasContainer: false,
+      })
+    }
+  }
+  return result
+})
+
+// fallow-ignore-next-line complexity
+function inspectGet<T>(path: string[]): T | undefined {
+  if (!containerInspect.value) return undefined
+  let cur: unknown = containerInspect.value
+  for (const key of path) {
+    if (cur == null || typeof cur !== 'object') return undefined
+    cur = (cur as Record<string, unknown>)[key]
+  }
+  return cur as T
 }
 
-function fmtDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleString()
+const envNames = computed((): string[] => {
+  const envArr = inspectGet<string[]>(['Config', 'Env'])
+  if (!Array.isArray(envArr)) return []
+  return envArr.map(e => e.split('=')[0]).filter(Boolean)
+})
+
+const entrypoint = computed(() => {
+  const ep = inspectGet<string | string[]>(['Config', 'Entrypoint'])
+  if (!ep) return null
+  return Array.isArray(ep) ? ep.join(' ') : ep
+})
+
+const command = computed(() => {
+  const cmd = inspectGet<string | string[]>(['Config', 'Cmd'])
+  if (!cmd) return null
+  return Array.isArray(cmd) ? cmd.join(' ') : cmd
+})
+
+const workdir = computed(() => inspectGet<string>(['Config', 'WorkingDir']) ?? null)
+
+const logDriver = computed(() => inspectGet<string>(['HostConfig', 'LogConfig', 'Type']) ?? null)
+
+const cpuLimit = computed(() => {
+  const quota = inspectGet<number>(['HostConfig', 'CpuQuota'])
+  if (!quota || quota <= 0) return null
+  const period = inspectGet<number>(['HostConfig', 'CpuPeriod']) ?? 100000
+  return `${(quota / period).toFixed(2)} cores`
+})
+
+// fallow-ignore-next-line complexity
+const memLimit = computed(() => {
+  const b = inspectGet<number>(['HostConfig', 'Memory'])
+  if (!b || b <= 0) return null
+  if (b < 1024 * 1024) return `${b}B`
+  if (b < 1024 * 1024 * 1024) return `${(b / 1024 / 1024).toFixed(0)}MB`
+  return `${(b / 1024 / 1024 / 1024).toFixed(1)}GB`
+})
+
+const mounts = computed(() => {
+  const ms = inspectGet<unknown[]>(['Mounts']) ?? []
+  // fallow-ignore-next-line complexity
+  return ms.map((m: unknown) => {
+    const obj = m as Record<string, unknown>
+    return {
+      type: obj['Type'] as string | undefined,
+      src: obj['Source'] as string | undefined,
+      dest: obj['Destination'] as string | undefined,
+      ro: !(obj['RW'] as boolean ?? true),
+    }
+  })
+})
+
+const networks = computed(() => {
+  const nets = inspectGet<Record<string, unknown>>(['NetworkSettings', 'Networks']) ?? {}
+  return Object.entries(nets).map(([name, info]) => {
+    const obj = info as Record<string, unknown>
+    return { name, ip: obj['IPAddress'] as string | null | undefined }
+  })
+})
+
+const publishedPorts = computed(() => {
+  const bindings = inspectGet<Record<string, unknown>>(['HostConfig', 'PortBindings']) ?? {}
+  // fallow-ignore-next-line complexity
+  return Object.entries(bindings).flatMap(([portProto, binds]) => {
+    const [targetStr, proto] = portProto.split('/')
+    const target = parseInt(targetStr, 10)
+    const bindArr = binds as Array<Record<string, string>> | null
+    if (!bindArr) return []
+    return bindArr.map(b => ({ published: parseInt(b['HostPort'], 10), target, proto }))
+  })
+})
+
+const repoDigests = computed(() => inspectGet<string[]>(['RepoDigests']) ?? [])
+
+const platform = computed(() => {
+  const os = inspectGet<string>(['Os'])
+  const arch = inspectGet<string>(['Architecture'])
+  if (!os && !arch) return null
+  return [os, arch].filter(Boolean).join('/')
+})
+
+function fmtDate(d: string | null | undefined): string {
+  if (!d) return '—'
+  return new Date(d).toLocaleString()
 }
+
+// fallow-ignore-next-line complexity
+function fmtUptime(startedAt: string | null | undefined): string {
+  if (!startedAt) return '—'
+  const ms = Date.now() - new Date(startedAt).getTime()
+  if (ms < 0) return '—'
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h`
+  return `${Math.floor(h / 24)}d`
+}
+
+const ownerSignal = computed(() => {
+  const o = owner.value
+  if (o === 'Swarm') {
+    return { variant: 'warn' as const, title: t('containers.detail.ownership.swarm.title'), body: t('containers.detail.ownership.swarm.body') }
+  }
+  if (o === 'Compose') {
+    return { variant: 'info' as const, title: t('containers.detail.ownership.compose.title'), body: t('containers.detail.ownership.compose.body') }
+  }
+  return { variant: 'info' as const, title: t('containers.detail.ownership.standalone.title'), body: t('containers.detail.ownership.standalone.body') }
+})
+
+// fallow-ignore-next-line complexity
+const signals = computed(() => {
+  const c = container.value
+  if (!c) return []
+  const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string; actionType?: 'node' }> = []
+  if (isOffline.value) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.agentOffline.title'), body: t('containers.detail.signals.agentOffline.body', { node: containerNode.value?.hostname ?? c.nodeId ?? '?' }), actionType: 'node' })
+  } else if (isDegraded.value) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.agentDegraded.title'), body: t('containers.detail.signals.agentDegraded.body', { node: containerNode.value?.hostname ?? c.nodeId ?? '?' }) })
+  }
+  const status = c.status
+  if (status === 'failed') {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.failed.title'), body: t('containers.detail.signals.failed.body', { code: swarmTask.value?.exitCode ?? '?' }) })
+  } else if (status === 'exited') {
+    result.push({ variant: 'danger', title: t('containers.detail.signals.exited.title'), body: t('containers.detail.signals.exited.body', { code: swarmTask.value?.exitCode ?? '?' }) })
+  } else if (status === 'starting' || status === 'created') {
+    result.push({ variant: 'info', title: t('containers.detail.signals.starting.title'), body: t('containers.detail.signals.starting.body') })
+  }
+  const desired = swarmTask.value?.desiredState
+  if (desired && desired !== c.status && !(c.status === 'running' && desired === 'running')) {
+    result.push({ variant: 'info', title: t('containers.detail.signals.desiredMismatch.title'), body: t('containers.detail.signals.desiredMismatch.body', { current: c.status, desired }) })
+  }
+  if (logDriver.value && !['json-file', 'journald', 'local', ''].includes(logDriver.value)) {
+    result.push({ variant: 'warn', title: t('containers.detail.signals.unsupportedLogDriver.title'), body: t('containers.detail.signals.unsupportedLogDriver.body', { driver: logDriver.value }) })
+  }
+  return result
+})
 
 // fallow-ignore-next-line complexity
 async function handleRestart() {
@@ -115,217 +380,398 @@ async function handleRemove() {
   }
 }
 
-function openRuntime(tab: RuntimeTab) {
+function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
   runtimeTab.value = tab
   showRuntime.value = true
 }
+
+async function handleCopyId() {
+  if (!container.value) return
+  await navigator.clipboard.writeText(container.value.containerId)
+  toast.success(t('detail.copied'))
+}
+
+function handleIdCopied() {
+  toast.success(t('detail.copied'))
+}
+
+interface KVRow {
+  k: string
+  v?: string | null
+  mono?: boolean
+}
+
+// fallow-ignore-next-line complexity
+const ownershipRows = computed((): KVRow[] => {
+  const rows: KVRow[] = [{ k: t('containers.detail.fields.owner'), v: owner.value }]
+  const o = owner.value
+  const ps = parentService.value
+  const st = swarmTask.value
+  const c = container.value
+  if (o === 'Swarm' && ps) rows.push({ k: t('containers.detail.fields.parentWorkload'), v: ps.name })
+  if (o === 'Swarm' && st?.taskId) rows.push({ k: t('containers.detail.fields.taskId'), v: st.taskId, mono: true })
+  if (o === 'Swarm' && st?.slot != null) rows.push({ k: t('containers.detail.fields.slot'), v: String(st.slot), mono: true })
+  if (o === 'Compose' && c?.composeProject) rows.push({ k: t('containers.detail.fields.composeProject'), v: c.composeProject, mono: true })
+  if (o === 'Compose' && c?.composeService) rows.push({ k: t('containers.detail.fields.composeService'), v: c.composeService, mono: true })
+  return rows
+})
+
+// fallow-ignore-next-line complexity
+const runtimeRows = computed((): KVRow[] => {
+  const c = container.value
+  if (!c) return []
+  const rows: KVRow[] = [
+    { k: t('containers.detail.fields.status'), v: c.status },
+    { k: t('containers.detail.fields.health'), v: c.healthStatus ?? null },
+    { k: t('containers.detail.fields.restarts'), v: String(c.restartCount), mono: true },
+  ]
+  const st = swarmTask.value
+  if (owner.value === 'Swarm' && st) rows.push({ k: t('containers.detail.fields.desiredState'), v: st.desiredState, mono: true })
+  if (st?.exitCode != null) rows.push({ k: t('containers.detail.fields.exitCode'), v: String(st.exitCode), mono: true })
+  if (st?.error) rows.push({ k: t('containers.detail.fields.taskError'), v: st.error })
+  return rows
+})
 </script>
 
 <template>
-  <div class="detail">
-    <button
-      class="back-btn"
-      @click="router.push('/containers')"
-    >
-      <ChevronLeft
-        :size="15"
-        :stroke-width="1.75"
-      />
-      {{ t('containers.detail.back') }}
-    </button>
-
-    <template v-if="isPending">
-      <div class="title-skel" />
-    </template>
-    <template v-else-if="container">
-      <!-- page-head -->
-      <div class="page-head">
-        <div>
-          <h1 class="detail-title">
-            <Box
-              :size="20"
-              :stroke-width="1.75"
-              style="color: var(--fg-subtle)"
-            />
-            {{ container.name }}
-          </h1>
-          <div class="substatus">
-            <StatusBadge :status="toStatus(container.status)" />
-            <span class="faint">·</span>
-            <span class="mono img-ref">{{ container.imageRef }}</span>
-            <NodeChip
-              v-if="container.nodeId"
-              :node-id="container.nodeId"
-            />
-          </div>
-        </div>
-
-        <!-- Action bar -->
-        <div
-          class="actions"
-          role="toolbar"
-          :aria-label="t('containers.detail.actionsAriaLabel', { name: container.name })"
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :aria-label="t('containers.detail.action.logs')"
-            :title="t('containers.detail.action.logsTitle')"
-            @click="openRuntime('logs')"
+  <div class="detail-page">
+    <!-- Sticky identity + action band -->
+    <div class="detail-band">
+      <div class="crumbs">
+        <button class="btn ghost sm" @click="router.push('/containers')">
+          <ChevronLeft :size="15" />
+          {{ t('containers.detail.back') }}
+        </button>
+        <template v-if="parentService">
+          <span class="crumb-sep">/</span>
+          <button
+            class="btn ghost sm crumb-parent"
+            @click="router.push({ name: 'workload-detail', params: { workloadId: parentService.serviceId } })"
           >
-            <ScrollText :size="15" />{{ t('containers.detail.action.logs') }}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :aria-label="t('containers.detail.action.terminal')"
-            :title="t('containers.detail.action.terminalTitle')"
-            @click="openRuntime('terminal')"
-          >
-            <SquareTerminal :size="15" />{{ t('containers.detail.action.terminal') }}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :disabled="actionPending"
-            :title="t('containers.detail.action.restart')"
-            @click="handleRestart"
-          >
-            <RotateCcw :size="15" />{{ t('containers.detail.action.restart') }}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :disabled="actionPending"
-            :title="t('containers.detail.action.stop')"
-            @click="showStopConfirm = true"
-          >
-            <Square :size="15" />{{ t('containers.detail.action.stop') }}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :title="t('containers.detail.action.inspect')"
-            @click="openRuntime('inspect')"
-          >
-            <FileJson :size="15" />{{ t('containers.detail.action.inspect') }}
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn act-btn--danger"
-            :disabled="actionPending || isProtected"
-            :title="t('containers.detail.action.remove')"
-            @click="showRemoveConfirm = true"
-          >
-            <Trash2 :size="15" />{{ t('containers.detail.action.remove') }}
-          </Button>
-        </div>
+            <Boxes :size="14" />
+            {{ parentService.name }}
+          </button>
+        </template>
       </div>
 
-      <!-- detail-grid -->
-      <div class="detail-grid">
-        <!-- Left: timeline -->
-        <div class="card">
-          <div class="card-h">
-            <span class="ico">
-              <Activity
-                :size="16"
-                :stroke-width="1.75"
-              />
-            </span>
-            <span class="t">{{ t('containers.detail.recentActivity') }}</span>
-          </div>
-          <div
-            class="card-b"
-            style="padding-top: 6px; padding-bottom: 6px"
-          >
-            <div
-              v-if="auditEvents.length"
-              class="timeline"
+      <div v-if="container" class="detail-head">
+        <div class="dh-main">
+          <h1 class="mono ctr-title">
+            {{ container.name }}
+            <span class="typechip lg">{{ owner }} {{ owner === 'Swarm' ? t('containers.detail.ownerLabel.task') : t('containers.detail.ownerLabel.container') }}</span>
+          </h1>
+          <div class="wl-substatus">
+            <StatusBadge :status="toStatus(container.status)" />
+            <span
+              v-if="container.healthStatus"
+              class="health-pill"
+              :class="container.healthStatus === 'healthy' ? 'ok' : container.healthStatus === 'starting' ? 'info' : 'warn'"
             >
+              {{ container.healthStatus }}
+            </span>
+            <span class="sep">·</span>
+            <CopyableId :value="container.containerId" :short="true" @copied="handleIdCopied" />
+            <span class="sep">·</span>
+            <NodeChip v-if="container.nodeId" :node-id="container.nodeId" />
+            <AgentPill :status="agentStatus" />
+          </div>
+        </div>
+
+        <DetailActionBar :label="t('containers.detail.actionsAriaLabel', { name: container.name })">
+          <ActionBtn
+            :icon="ScrollText"
+            :label="t('containers.detail.action.logs')"
+            :disabled="isOffline"
+            :reason="t('containers.detail.actionReason.agentOffline')"
+            @click="openRuntime('logs')"
+          />
+          <ActionBtn
+            :icon="SquareTerminal"
+            :label="t('containers.detail.action.terminal')"
+            disabled
+            :reason="t('containers.detail.actionReason.terminalV03')"
+          />
+          <ActionBtn
+            :icon="RotateCcw"
+            :label="t('containers.detail.action.restart')"
+            :disabled="isOffline || actionPending"
+            :reason="t('containers.detail.actionReason.agentOffline')"
+            @click="handleRestart"
+          />
+          <ActionBtn
+            :icon="Square"
+            :label="t('containers.detail.action.stop')"
+            :disabled="isOffline || !isRunning || actionPending"
+            :reason="isOffline ? t('containers.detail.actionReason.agentOffline') : ''"
+            @click="showStopConfirm = true"
+          />
+          <ActionBtn
+            :icon="FileJson"
+            :label="t('containers.detail.action.inspect')"
+            @click="openRuntime('inspect')"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <button class="btn secondary icon" :aria-label="t('containers.detail.action.moreActions')">
+                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+                <span class="more-glyph">···</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem @click="handleCopyId">
+                <Copy :size="15" />
+                {{ t('containers.detail.action.copyId') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="parentService"
+                @click="router.push({ name: 'workload-detail', params: { workloadId: parentService.serviceId } })"
+              >
+                <Boxes :size="15" />
+                {{ t('containers.detail.action.openWorkload') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="container.nodeId"
+                @click="router.push({ name: 'node-detail', params: { nodeId: container.nodeId } })"
+              >
+                <Server :size="15" />
+                {{ t('containers.detail.action.openNode') }}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                class="item-danger"
+                :disabled="isProtected"
+                @click="showRemoveConfirm = true"
+              >
+                <Trash2 :size="15" />
+                {{ t('containers.detail.action.remove') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </DetailActionBar>
+      </div>
+
+      <div v-else-if="isPending" class="title-skel" />
+    </div>
+
+    <div v-if="isPending" class="skel-page" />
+
+    <template v-else-if="container">
+      <!-- Ownership signal (always-on) + state signals -->
+      <div class="signal-stack">
+        <Signal :variant="ownerSignal.variant" :title="ownerSignal.title">
+          {{ ownerSignal.body }}
+          <template v-if="owner === 'Swarm' && parentService" #action>
+            <ActionBtn
+              :icon="Boxes"
+              :label="parentService.name"
+              @click="router.push({ name: 'workload-detail', params: { workloadId: parentService.serviceId } })"
+            />
+          </template>
+        </Signal>
+        <Signal
+          v-for="(sig, i) in signals"
+          :key="i"
+          :variant="sig.variant"
+          :title="sig.title"
+        >
+          {{ sig.body }}
+          <template v-if="sig.actionType === 'node' && container.nodeId" #action>
+            <ActionBtn
+              :icon="Server"
+              :label="t('containers.detail.action.openNode')"
+              @click="router.push({ name: 'node-detail', params: { nodeId: container.nodeId } })"
+            />
+          </template>
+        </Signal>
+      </div>
+
+      <!-- 12-column section grid -->
+      <div class="wd-grid">
+        <!-- Identity (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.identity')">
+            <template #icon><IdCard :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.shortId'), v: container.containerId.slice(0, 12), mono: true },
+                { k: t('containers.detail.fields.fullId'), v: container.containerId, mono: true },
+              ]"
+            />
+          </Section>
+        </div>
+
+        <!-- Ownership / source (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.ownership')">
+            <template #icon><GitBranch :size="16" /></template>
+            <KV :rows="ownershipRows" />
+          </Section>
+        </div>
+
+        <!-- Node context (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.node')">
+            <template #icon><Server :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.node'), v: containerNode?.hostname ?? container.nodeId ?? '—' },
+                { k: t('containers.detail.fields.agent'), v: agentStatus },
+                { k: t('containers.detail.fields.lastContact'), v: containerAgent?.lastSeenAt ? new Date(containerAgent.lastSeenAt).toLocaleString() : '—', mono: true },
+                { k: t('containers.detail.fields.engine'), v: containerNode?.engineVersion ?? containerAgent?.engineVersion ?? null, mono: true },
+              ]"
+            />
+          </Section>
+        </div>
+
+        <!-- Runtime status (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.runtime')">
+            <template #icon><Activity :size="16" /></template>
+            <KV :rows="runtimeRows" />
+          </Section>
+        </div>
+
+        <!-- Timing (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.timing')">
+            <template #icon><Clock :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.created'), v: fmtDate(container.createdAt), mono: true },
+                { k: t('containers.detail.fields.started'), v: fmtDate(container.startedAt), mono: true },
+                container.startedAt && !swarmTask?.finishedAt
+                  ? { k: t('containers.detail.fields.uptime'), v: fmtUptime(container.startedAt), mono: true }
+                  : { k: t('containers.detail.fields.finished'), v: fmtDate(swarmTask?.finishedAt), mono: true },
+              ]"
+            />
+          </Section>
+        </div>
+
+        <!-- Image (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.image')">
+            <template #icon><Layers :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.image'), v: container.imageRef, mono: true },
+                { k: t('containers.detail.fields.imageId'), v: container.imageId?.slice(0, 20) ?? null, mono: true },
+                { k: t('containers.detail.fields.platform'), v: platform, mono: true },
+              ]"
+            />
+            <div v-if="repoDigests.length" class="digest-list">
+              <div class="section-label">{{ t('containers.detail.fields.repoDigests') }}</div>
+              <div class="chiplist">
+                <span v-for="d in repoDigests" :key="d" class="speckip">
+                  <span class="ck mono">{{ d.slice(0, 40) }}…</span>
+                </span>
+              </div>
+            </div>
+          </Section>
+        </div>
+
+        <!-- Network (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.network')">
+            <template #icon><Network :size="16" /></template>
+            <div class="section-label">{{ t('detail.networks.name') }}</div>
+            <NetworksTable :networks="networks" />
+            <div class="section-label section-label--gap">{{ t('detail.ports.published') }}</div>
+            <PortsTable :ports="publishedPorts" />
+          </Section>
+        </div>
+
+        <!-- Storage (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.storage')">
+            <template #icon><HardDrive :size="16" /></template>
+            <MountsTable :mounts="mounts" />
+          </Section>
+        </div>
+
+        <!-- Process (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.process')">
+            <template #icon><Terminal :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.entrypoint'), v: entrypoint, mono: true },
+                { k: t('containers.detail.fields.command'), v: command, mono: true },
+                { k: t('containers.detail.fields.workdir'), v: workdir, mono: true },
+              ]"
+            />
+          </Section>
+        </div>
+
+        <!-- Resource limits (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.limits')">
+            <template #icon><Gauge :size="16" /></template>
+            <KV
+              :rows="[
+                { k: t('containers.detail.fields.cpuLimit'), v: cpuLimit, mono: true },
+                { k: t('containers.detail.fields.memLimit'), v: memLimit, mono: true },
+              ]"
+            />
+          </Section>
+        </div>
+
+        <!-- Logs support (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.logs')">
+            <template #icon><ScrollText :size="16" /></template>
+            <LogsSupport
+              :driver="logDriver"
+              :blocked="isOffline"
+              @open-logs="openRuntime('logs')"
+            />
+          </Section>
+        </div>
+
+        <!-- Sibling instances (col-4) -->
+        <div class="col-4">
+          <Section :title="t('containers.detail.sections.siblings')" :count="siblings.length">
+            <template #icon><Copy :size="16" /></template>
+            <SiblingList
+              :siblings="siblings"
+              @open-container="id => router.push({ name: 'container-detail', params: { containerId: id } })"
+              @open-task="id => { taskDrawerId = id; taskDrawerTitle = id; showTaskDrawer = true }"
+            />
+          </Section>
+        </div>
+
+        <!-- Metadata (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.metadata')">
+            <template #icon><Tags :size="16" /></template>
+            <div class="section-label">{{ t('containers.detail.fields.labels') }}</div>
+            <ChipList :items="container.labels ?? {}" kind="label" :empty="t('detail.empty.noLabels')" />
+            <div class="section-label section-label--gap">
+              {{ t('containers.detail.fields.envVars') }}
+              <span class="faint">{{ t('containers.detail.fields.envRedacted') }}</span>
+            </div>
+            <ChipList :items="envNames" kind="env" :redacted="true" :empty="t('detail.empty.noEnv')" />
+          </Section>
+        </div>
+
+        <!-- Recent activity (col-6) -->
+        <div class="col-6">
+          <Section :title="t('containers.detail.sections.activity')">
+            <template #icon><History :size="16" /></template>
+            <div v-if="auditEvents.length" class="act-mini">
               <div
                 v-for="event in auditEvents"
                 :key="event.operationId"
-                class="tl-row"
-                :class="eventKind(event.result)"
+                class="am-row"
               >
-                <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
-                <span class="dot" />
-                <span class="tx">{{ event.action }}</span>
+                <span class="am-dot" :class="eventKind(event.result)" />
+                <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
+                <span class="am-action">{{ event.action }}</span>
               </div>
             </div>
-            <ActivityRow
-              v-for="event in auditEvents"
-              v-else
-              :key="event.operationId"
-              :event="event"
-            />
-            <p
-              v-if="!auditEvents.length"
-              class="subtle card-note"
-            >
+            <p v-else class="spec-empty">
               {{ t('containers.detail.noActivity') }}
             </p>
-          </div>
-        </div>
-
-        <!-- Right: details -->
-        <div class="right-col">
-          <div class="card">
-            <div class="card-h">
-              <span class="ico">
-                <Box
-                  :size="16"
-                  :stroke-width="1.75"
-                />
-              </span>
-              <span class="t">{{ t('containers.detail.heading') }}</span>
-            </div>
-            <div class="card-b">
-              <div class="kv">
-                <span class="k">{{ t('containers.detail.fields.status') }}</span>
-                <span class="v">
-                  <StatusBadge :status="toStatus(container.status)" />
-                </span>
-                <span class="k">{{ t('containers.detail.fields.image') }}</span>
-                <span class="v mono">{{ container.imageRef }}</span>
-                <span class="k">{{ t('containers.detail.fields.node') }}</span>
-                <span class="v">
-                  <NodeChip
-                    v-if="container.nodeId"
-                    :node-id="container.nodeId"
-                  />
-                  <span
-                    v-else
-                    class="faint"
-                  >—</span>
-                </span>
-                <span class="k">{{ t('containers.detail.fields.restarts') }}</span>
-                <span class="v mono">{{ container.restartCount }}</span>
-                <span class="k">{{ t('containers.detail.fields.health') }}</span>
-                <span class="v">{{ container.healthStatus ?? '—' }}</span>
-                <span class="k">{{ t('containers.detail.fields.service') }}</span>
-                <span class="v mono">{{ container.serviceId?.slice(0, 12) ?? '—' }}</span>
-                <span class="k">{{ t('containers.detail.fields.stack') }}</span>
-                <span class="v mono">{{ container.composeProject ?? '—' }}</span>
-                <span class="k">{{ t('containers.detail.fields.created') }}</span>
-                <span class="v">{{ fmtDate(container.createdAt) }}</span>
-                <span class="k">{{ t('containers.detail.fields.started') }}</span>
-                <span class="v">{{ fmtDate(container.startedAt) }}</span>
-              </div>
-            </div>
-          </div>
+          </Section>
         </div>
       </div>
     </template>
@@ -361,29 +807,18 @@ function openRuntime(tab: RuntimeTab) {
     :initial-tab="runtimeTab"
     @close="showRuntime = false"
   />
+
+  <RuntimeDrawer
+    :open="showTaskDrawer"
+    target-type="task"
+    :target-id="taskDrawerId"
+    :title="taskDrawerTitle"
+    initial-tab="inspect"
+    @close="showTaskDrawer = false"
+  />
 </template>
 
 <style scoped>
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--fg-muted);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-
-.back-btn:hover { color: var(--fg); }
-
 .title-skel {
   height: 32px;
   width: 240px;
@@ -391,174 +826,85 @@ function openRuntime(tab: RuntimeTab) {
   border-radius: var(--radius-md);
 }
 
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  line-height: normal;
-}
-
-.detail-title {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-semibold);
-  color: var(--fg);
-  margin: 0;
-  letter-spacing: -0.01em;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-}
-
-.substatus {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex-wrap: wrap;
-  margin-top: 0;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
-}
-
-.img-ref {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.faint { color: var(--fg-faint); }
-.mono { font-family: var(--font-mono); }
-.subtle { color: var(--fg-subtle); }
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
-
-.act-btn {
-  height: 30px !important;
-  padding: 0 var(--space-3) !important;
-  font-size: var(--text-sm) !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: var(--space-1-5) !important;
-}
-
-.act-btn--danger:hover:not(:disabled) {
-  background: var(--danger-bg) !important;
-  border-color: var(--danger-border) !important;
-  color: var(--danger-fg) !important;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 1024px) {
-  .detail-grid { grid-template-columns: 1fr; }
-}
-
-.right-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.card {
+.skel-page {
+  height: 200px;
   background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  overflow: hidden;
 }
 
-.card-h {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.card-h .t { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-.card-h .ico { color: var(--fg-subtle); }
-
-.card-b { padding: var(--space-4); }
-
-.card-note {
-  font-size: var(--text-sm);
-  padding: var(--space-2) 0;
-}
-
-.timeline { display: flex; flex-direction: column; }
-
-.tl-row {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-2-5) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tl-row:last-child { border-bottom: none; }
-
-.tl-row .tm {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
+.sep {
   color: var(--fg-faint);
-  width: 64px;
-  flex: none;
 }
 
-.tl-row .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-top: var(--space-1);
-  flex: none;
-  background: var(--fg-faint);
+.mono {
+  font-family: var(--font-mono);
 }
 
-.tl-row.ok .dot { background: var(--ok); }
-.tl-row.info .dot { background: var(--info); }
-.tl-row.warn .dot { background: var(--warn); }
-.tl-row.danger .dot { background: var(--danger); }
-
-.tl-row .tx { font-size: var(--text-sm); color: var(--fg); }
-
-.kv {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2-5) var(--space-4);
-  align-items: center;
+.faint {
+  color: var(--fg-faint);
 }
 
-.kv .k {
+.more-glyph {
+  font-size: var(--text-xl);
+  line-height: 1;
+  letter-spacing: var(--space-0-5);
+}
+
+.item-danger {
+  color: var(--danger-fg);
+}
+
+.item-danger:hover {
+  background: var(--danger-bg);
+}
+
+.section-label {
   font-family: var(--font-cond);
   font-size: var(--text-nano);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps-tight);
   color: var(--fg-faint);
+  margin-bottom: var(--space-1);
 }
 
-.kv .v {
-  font-size: var(--text-sm);
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.section-label--gap {
+  margin-top: var(--space-3);
 }
 
-.kv .v.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
+.digest-list {
+  margin-top: var(--space-3);
+}
+
+.chiplist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: var(--space-1-5);
+}
+
+.typechip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  background: var(--surface-3);
+  border: 1px solid var(--border-default);
+  color: var(--fg-muted);
+}
+
+.typechip.lg {
+  font-size: var(--text-micro);
+  height: 22px;
+}
+
+.act-mini {
+  display: flex;
+  flex-direction: column;
 }
 </style>

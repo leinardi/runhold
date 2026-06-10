@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-type AgentStatus = 'online' | 'degraded' | 'offline'
+type AgentStatus = 'online' | 'degraded' | 'offline' | 'unknown'
 
 const props = defineProps<{
   status: AgentStatus
@@ -58,6 +58,12 @@ const label = computed(() => {
   background: var(--warn-bg);
   border-color: var(--warn-border);
   color: var(--agent-offline);
+}
+
+.agent-pill--unknown {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+  color: var(--text-2);
 }
 
 .agent-pill__dot {

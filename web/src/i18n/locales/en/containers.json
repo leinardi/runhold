@@ -33,19 +33,80 @@
     "detail": {
       "back": "Containers",
       "actionsAriaLabel": "Actions for {name}",
-      "heading": "Container details",
-      "recentActivity": "Recent activity",
       "noActivity": "No activity recorded for this container.",
+      "sections": {
+        "identity": "Identity",
+        "ownership": "Ownership & source",
+        "node": "Node context",
+        "runtime": "Runtime status",
+        "timing": "Timing",
+        "image": "Image",
+        "network": "Network",
+        "storage": "Storage",
+        "process": "Process",
+        "limits": "Resource limits",
+        "logs": "Logs support",
+        "siblings": "Sibling instances",
+        "metadata": "Metadata",
+        "activity": "Recent activity"
+      },
+      "ownership": {
+        "swarm": {
+          "title": "Managed by Swarm",
+          "body": "This container is a task instance of a Swarm service. Restart/stop here affects only this instance — use the parent workload for service-level changes."
+        },
+        "compose": {
+          "title": "Managed by Compose",
+          "body": "This container is part of a Compose project. Removing it here will not re-create it — recreate via your Compose deployment."
+        },
+        "standalone": {
+          "title": "Standalone container",
+          "body": "This container is not part of a Swarm service or Compose project. All actions are available."
+        }
+      },
       "fields": {
         "status": "Status",
-        "image": "Image",
-        "node": "Node",
-        "restarts": "Restarts",
         "health": "Health",
+        "shortId": "Short ID",
+        "fullId": "Full ID",
+        "image": "Image",
+        "imageId": "Image ID",
+        "platform": "Platform",
+        "repoDigests": "Repo digests",
+        "node": "Node",
+        "agent": "Agent",
+        "lastContact": "Last contact",
+        "engine": "Docker engine",
+        "owner": "Owner",
+        "parentWorkload": "Parent workload",
+        "taskId": "Task ID",
+        "slot": "Slot",
+        "composeProject": "Compose project",
+        "composeService": "Compose service",
+        "restarts": "Restarts",
+        "desiredState": "Desired state",
+        "exitCode": "Exit code",
+        "taskError": "Task error",
+        "created": "Created",
+        "started": "Started",
+        "finished": "Finished",
+        "uptime": "Uptime",
+        "entrypoint": "Entrypoint",
+        "command": "Command",
+        "workdir": "Working dir",
+        "cpuLimit": "CPU limit",
+        "memLimit": "Mem limit",
+        "cpuReservation": "CPU reservation",
+        "memReservation": "Mem reservation",
         "service": "Service",
         "stack": "Stack",
-        "created": "Created",
-        "started": "Started"
+        "labels": "Labels",
+        "envVars": "Environment variables",
+        "envRedacted": "· values redacted"
+      },
+      "ownerLabel": {
+        "task": "task",
+        "container": "container"
       },
       "action": {
         "logs": "Logs",
@@ -55,7 +116,45 @@
         "restart": "Restart",
         "stop": "Stop",
         "inspect": "Inspect",
-        "remove": "Remove"
+        "remove": "Remove",
+        "moreActions": "More actions",
+        "copyId": "Copy container ID",
+        "openWorkload": "Open parent workload",
+        "openNode": "Open node"
+      },
+      "actionReason": {
+        "terminalV03": "Terminal arrives in v0.3",
+        "agentOffline": "Agent offline — action unavailable"
+      },
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Node {node} is unreachable. State shown may be stale."
+        },
+        "agentDegraded": {
+          "title": "Agent degraded",
+          "body": "Node {node} agent is reporting errors."
+        },
+        "failed": {
+          "title": "Container failed",
+          "body": "Exit code {code}."
+        },
+        "exited": {
+          "title": "Container exited",
+          "body": "Container stopped with exit code {code}."
+        },
+        "starting": {
+          "title": "Container starting",
+          "body": "Container is starting up."
+        },
+        "desiredMismatch": {
+          "title": "Desired state mismatch",
+          "body": "Current state is {current}, desired is {desired}."
+        },
+        "unsupportedLogDriver": {
+          "title": "Unsupported log driver",
+          "body": "Driver \"{driver}\" does not support streaming."
+        }
       }
     },
     "dialog": {

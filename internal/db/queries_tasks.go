@@ -41,12 +41,15 @@ type UpsertTaskParams struct {
 	Error        sql.NullString
 	ExitCode     sql.NullInt64
 	ContainerID  sql.NullString
-	CollectedAt  string // RFC 3339 UTC
+	CollectedAt  string         // RFC 3339 UTC
+	CreatedAt    sql.NullString // RFC 3339 UTC
+	StartedAt    sql.NullString // RFC 3339 UTC
+	FinishedAt   sql.NullString // RFC 3339 UTC
 }
 
 // UpsertTask inserts or updates a task row identified by task_id.
 //
-//nolint:dupl // structurally similar to UpsertService — both delegate to generated code with different field sets
+
 func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) error {
 	err := qrs.generated.UpsertTask(ctx, sqlcgen.UpsertTaskParams{
 		TaskID:       params.TaskID,
@@ -62,6 +65,9 @@ func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) er
 		ExitCode:     params.ExitCode,
 		ContainerID:  params.ContainerID,
 		CollectedAt:  params.CollectedAt,
+		CreatedAt:    params.CreatedAt,
+		StartedAt:    params.StartedAt,
+		FinishedAt:   params.FinishedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert task %q: %w", params.TaskID, err)
@@ -159,6 +165,64 @@ func (qrs *Queries) DeleteStaleTasks(ctx context.Context, before string) error {
 	return nil
 }
 
+// ListCurrentTasksByService returns the most recent task per slot for a service.
+// Historical (replaced) tasks for the same slot are excluded.
+func (qrs *Queries) ListCurrentTasksByService(
+	ctx context.Context,
+	serviceID string,
+) ([]Task, error) {
+	const query = `
+		WITH ranked AS (
+			SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+			       current_state, desired_state, error, exit_code, container_id, collected_at,
+			       created_at, started_at, finished_at,
+			       ROW_NUMBER() OVER (PARTITION BY COALESCE(CAST(slot AS TEXT), 't_' || task_id) ORDER BY
+			           CASE WHEN desired_state != 'shutdown' THEN 0 ELSE 1 END ASC,
+			           collected_at DESC
+			       ) AS rn
+			FROM tasks
+			WHERE service_id = ?
+		)
+		SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+		       current_state, desired_state, error, exit_code, container_id, collected_at,
+		       created_at, started_at, finished_at
+		FROM ranked
+		WHERE rn = 1
+		ORDER BY slot ASC NULLS LAST, task_id ASC`
+
+	rows, err := qrs.sqlDB.QueryContext(ctx, query, serviceID)
+	if err != nil {
+		return nil, fmt.Errorf("list current tasks by service %q: %w", serviceID, err)
+	}
+
+	defer rows.Close()
+
+	var tasks []Task
+
+	for rows.Next() {
+		var task Task
+
+		scanErr := rows.Scan(
+			&task.ID, &task.TaskID, &task.ServiceID, &task.NodeID, &task.AgentID, &task.Slot,
+			&task.ImageRef, &task.ImageDigest, &task.CurrentState, &task.DesiredState,
+			&task.Error, &task.ExitCode, &task.ContainerID, &task.CollectedAt,
+			&task.CreatedAt, &task.StartedAt, &task.FinishedAt,
+		)
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan task row: %w", scanErr)
+		}
+
+		tasks = append(tasks, task)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("iterate task rows: %w", err)
+	}
+
+	return tasks, nil
+}
+
 func taskFromRow(row *sqlcgen.Task) Task {
 	return Task{
 		ID:           row.ID,
@@ -175,5 +239,8 @@ func taskFromRow(row *sqlcgen.Task) Task {
 		ExitCode:     row.ExitCode,
 		ContainerID:  row.ContainerID,
 		CollectedAt:  row.CollectedAt,
+		CreatedAt:    row.CreatedAt,
+		StartedAt:    row.StartedAt,
+		FinishedAt:   row.FinishedAt,
 	}
 }
