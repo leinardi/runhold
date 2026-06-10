@@ -44,6 +44,8 @@ import MountsTable from '@/components/detail/MountsTable.vue'
 import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import FutureBadge from '@/components/detail/FutureBadge.vue'
+import ForensicsPanel from '@/components/ForensicsPanel.vue'
+import type { DLWorkloadForensics } from '@/demo/dataset'
 import StatusBadge from '@/components/StatusBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
@@ -156,6 +158,7 @@ const serviceStatus = computed(() => {
 
 // Is an update in flight?
 const inFlight = computed(() => service.value?.updateState === 'updating' || service.value?.updateState === 'paused')
+const serviceForensics = computed(() => (service.value as (typeof service.value & { forensics?: DLWorkloadForensics }) | undefined)?.forensics ?? null)
 
 // Dig into inspect response safely
 // fallow-ignore-next-line complexity
@@ -462,7 +465,10 @@ async function handleCopyId() {
             <div class="digest">
               <div class="digline">
                 <span class="tag">{{ t('workloads.detail.fields.declaredRef') }}</span>
-                <span class="hash mono">{{ service.imageRef }}</span>
+                <span
+                  class="hash mono"
+                  :class="{ faint: !service.imageRef || service.imageRef === '—' }"
+                >{{ service.imageRef && service.imageRef !== '—' ? service.imageRef : t('workloads.detail.fields.noDeclaredRef') }}</span>
               </div>
               <div class="digline">
                 <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
@@ -484,12 +490,12 @@ async function handleCopyId() {
           </Section>
         </div>
 
-        <!-- Update & rollback forensics (col-12) — future v0.2 -->
+        <!-- Update & rollback forensics (col-12) -->
         <div class="col-12">
           <Section :title="t('workloads.detail.sections.forensics')">
             <template #icon><Activity :size="16" /></template>
-            <template #right><FutureBadge version="v0.2" /></template>
-            <p class="spec-empty">{{ t('workloads.detail.forensicsV02') }}</p>
+            <ForensicsPanel v-if="serviceForensics" :forensics="serviceForensics" />
+            <p v-else class="spec-empty">{{ t('workloads.detail.forensicsV02') }}</p>
           </Section>
         </div>
 

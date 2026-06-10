@@ -43,9 +43,9 @@ function formatJson(obj: unknown): string {
   >
     <SheetContent
       side="right"
-      class="w-[480px] max-w-[100vw] flex flex-col p-0 gap-0"
+      class="drawer-content flex flex-col p-0 gap-0"
     >
-      <SheetHeader class="px-5 py-4 border-b border-[var(--border-subtle)]">
+      <SheetHeader class="px-5 py-4 border-b border-border">
         <SheetTitle class="text-base font-semibold truncate">
           {{ t('drawer.inspect.titlePrefix', { name: title }) }}
         </SheetTitle>

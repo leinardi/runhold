@@ -455,6 +455,52 @@ function buildServiceInspect(w) {
   return obj;
 }
 
+/* Container-shaped inspect (docker container inspect) — used when Inspect is
+   opened from Container Detail so the JSON matches the instance fields shown on
+   the page, not a service/task object. */
+function buildContainerInspect(c) {
+  const running = c.state === "running";
+  const netObj = {};
+  (c.networks || []).forEach((n) => {
+    netObj[n.name || n] = { IPAddress: n.ip || "", NetworkID: _hex((n.name || n) + c.id, 64) };
+  });
+  const portObj = {};
+  (c.exposedPorts || []).forEach((p) => {
+    const binding = (c.publishedPorts || []).find((b) => (b.target + "/" + b.proto) === p);
+    portObj[p] = binding ? [{ HostIp: "0.0.0.0", HostPort: String(binding.published) }] : null;
+  });
+  return {
+    Id: c.fullId,
+    Created: (c.created || "").replace(" ", "T") + (c.created ? "Z" : ""),
+    Name: "/" + (c.name || c.id),
+    Image: c.imageId,
+    State: {
+      Status: c.state, Running: running, Paused: false, Restarting: c.state === "restarting",
+      OOMKilled: /OOMKilled/i.test(c.taskErr || ""), Dead: false, Pid: running ? 14 : 0,
+      ExitCode: c.exitCode == null ? 0 : c.exitCode, Error: c.taskErr || "",
+      StartedAt: (c.started || "").replace(" ", "T") + (c.started ? "Z" : ""),
+      FinishedAt: c.finished ? (c.finished.replace(" ", "T") + "Z") : "0001-01-01T00:00:00Z",
+      Health: c.health ? { Status: c.health } : undefined
+    },
+    RestartCount: c.restartCount || 0,
+    Platform: c.platform,
+    Config: {
+      Image: c.image, Entrypoint: c.entrypoint === "—" ? null : [c.entrypoint],
+      Cmd: c.command === "—" ? null : c.command.split(" "), WorkingDir: c.workdir,
+      Env: (c.envNames || []).map((n) => n + "=********"),
+      Labels: c.labels || {}, ExposedPorts: (c.exposedPorts || []).reduce((o, p) => (o[p] = {}, o), {})
+    },
+    Image_RepoDigests: c.repoDigests || [],
+    HostConfig: {
+      LogConfig: { Type: c.logDriver || "json-file" },
+      NanoCpus: c.cpuLimit && c.cpuLimit !== "—" ? Math.round(parseFloat(c.cpuLimit) * 1e9) : 0,
+      Memory: c.memLimit || "—", RestartPolicy: { Name: "on-failure", MaximumRetryCount: 0 }
+    },
+    Mounts: (c.mounts || []).map((m) => ({ Type: m.type, Source: m.src, Destination: m.dest, RW: !m.ro, Mode: m.ro ? "ro" : "rw" })),
+    NetworkSettings: { Ports: portObj, Networks: netObj }
+  };
+}
+
 function buildTaskInspect(w, t, idx) {
   const failed = t.state === "failed";
   return {
@@ -498,10 +544,12 @@ function InspectView({ service, data }) {
   const w = service;
   const standalone = w.type === "Standalone";
   const tasks = resolveTasks(w, data);
-  const targets = standalone
-      ? [{ key: "service", label: "Container", obj: buildServiceInspect(w) }]
-      : [{ key: "service", label: "Service", obj: buildServiceInspect(w) },
-        ...tasks.map((t, i) => ({ key: t.slot, label: t.slot, obj: buildTaskInspect(w, t, i) }))];
+  const targets = w._container
+      ? [{ key: "container", label: "Container", obj: buildContainerInspect(w._container) }]
+      : standalone
+          ? [{ key: "service", label: "Container", obj: buildServiceInspect(w) }]
+          : [{ key: "service", label: "Service", obj: buildServiceInspect(w) },
+            ...tasks.map((t, i) => ({ key: t.slot, label: t.slot, obj: buildTaskInspect(w, t, i) }))];
   const [target, setTarget] = _useStateOv(targets[0].key);
   const [pretty, setPretty] = _useStateOv(true);
   const [copied, setCopied] = _useStateOv(false);

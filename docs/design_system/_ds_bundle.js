@@ -17,7 +17,7 @@
  * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"ui_kits/console/App.jsx":"ba4fe665c75e","ui_kits/console/Dashboard.jsx":"075e86d33435","ui_kits/console/DatePicker.jsx":"30ab318b101d","ui_kits/console/MiscViews.jsx":"c8d98daea4e0","ui_kits/console/NodeDetail.jsx":"6736e4c42ccf","ui_kits/console/Overlays.jsx":"72164b96009d","ui_kits/console/RangePicker.jsx":"4e98691296d5","ui_kits/console/Resources.jsx":"1570ef8da8a8","ui_kits/console/Settings.jsx":"66b6a04f5d5d","ui_kits/console/Shell.jsx":"85a543c73560","ui_kits/console/TimePicker.jsx":"f0157daf0140","ui_kits/console/WorkloadDetail.jsx":"49ace354da55","ui_kits/console/Workloads.jsx":"583d40987f31","ui_kits/console/common.jsx":"966d4a40df68","ui_kits/console/data.js":"f8e1360999bd","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"eade578905d9","ui_kits/web/Landing.jsx":"bc70a9004f4e"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"ui_kits/console/App.jsx":"8a71cc7e3fcb","ui_kits/console/ContainerDetail.jsx":"89eb53dc126c","ui_kits/console/Dashboard.jsx":"075e86d33435","ui_kits/console/DatePicker.jsx":"30ab318b101d","ui_kits/console/DetailParts.jsx":"13797455a964","ui_kits/console/MiscViews.jsx":"c8d98daea4e0","ui_kits/console/NodeDetail.jsx":"63c334b7046d","ui_kits/console/Overlays.jsx":"ece1152860d9","ui_kits/console/RangePicker.jsx":"4e98691296d5","ui_kits/console/Resources.jsx":"1570ef8da8a8","ui_kits/console/Settings.jsx":"66b6a04f5d5d","ui_kits/console/Shell.jsx":"85a543c73560","ui_kits/console/TimePicker.jsx":"f0157daf0140","ui_kits/console/WorkloadDetail.jsx":"e67a4751e430","ui_kits/console/Workloads.jsx":"583d40987f31","ui_kits/console/common.jsx":"c002997bf813","ui_kits/console/data.js":"4ad8b744ef0c","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"eade578905d9","ui_kits/web/Landing.jsx":"bc70a9004f4e"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -45,6 +45,7 @@
         const [view, setView] = useState("dashboard");
         const [selectedId, setSelectedId] = useState(null);
         const [selectedNodeId, setSelectedNodeId] = useState(null);
+        const [selectedContainerId, setSelectedContainerId] = useState(null);
         const [workloads, setWorkloads] = useState(() => DL.workloads.map(w => ({
           ...w
         })));
@@ -68,6 +69,7 @@
         };
         const selectedWorkload = workloads.find(w => w.id === selectedId);
         const selectedNode = DL.nodes.find(n => n.id === selectedNodeId);
+        const selectedContainer = DL.containers.find(c => c.id === selectedContainerId);
         const offlineNode = DL.nodes.find(n => n.agent === "offline");
         const problemCount = computeProblems(data).length;
 
@@ -164,6 +166,7 @@
           setView(v);
           setSelectedId(null);
           setSelectedNodeId(null);
+          setSelectedContainerId(null);
         }, []);
         const openWorkload = id => {
           setSelectedId(id);
@@ -172,6 +175,10 @@
         const openNode = id => {
           setSelectedNodeId(id);
           setView("node");
+        };
+        const openContainer = id => {
+          setSelectedContainerId(id);
+          setView("container");
         };
 
         /* ---- Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md) ---- */
@@ -300,28 +307,32 @@
         });
 
         // Stop (standalone only) → preflight.
-        const doStop = w => setConfirm({
-          kind: "danger",
-          icon: "square",
-          preflight: true,
-          title: `Stop ${w.id}?`,
-          usedBy: `${w.replicas[1]} container(s) on ${w.nodes.join(", ")}`,
-          protectedLabels: "—",
-          lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-          willHappen: "The standalone container is stopped. It is not removed and can be started again.",
-          body: `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
-          scope: "Runtime only — your declared IaC is not edited.",
-          confirmLabel: "Stop",
-          confirmIcon: "square",
-          onConfirm: () => {
-            setConfirm(null);
-            pushToast({
-              kind: "info",
-              icon: "loader",
-              title: `Stopping ${w.id}…`
-            });
-          }
-        });
+        const doStop = w => {
+          const compose = w.type === "Compose";
+          setConfirm({
+            kind: "danger",
+            icon: "square",
+            preflight: true,
+            title: `Stop ${w.id}?`,
+            usedBy: `${w.replicas[1]} container(s) on ${w.nodes.join(", ")}`,
+            protectedLabels: compose ? "com.docker.compose.project" : "—",
+            lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
+            willHappen: compose ? "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply." : "The standalone container is stopped. It is not removed and can be started again.",
+            body: compose ? `Stopping <b>${w.id}</b> halts its container(s). <b>Compose / IaC may recreate</b> them later, but your declared definition is unchanged.` : `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
+            scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+            confirmLabel: "Stop",
+            confirmIcon: "square",
+            onConfirm: () => {
+              setConfirm(null);
+              pushToast({
+                kind: "info",
+                icon: "loader",
+                title: `Stopping ${w.id}…`,
+                msg: compose ? "Compose / IaC may recreate the container(s) on the next apply." : undefined
+              });
+            }
+          });
+        };
 
         // Restart-is-technically-an-update: keep the label "Restart" but spell it out.
         const doRestart = w => setConfirm({
@@ -356,7 +367,7 @@
           usedBy: `${w.nodes.length} node(s) · ${w.replicas[1]} task(s)`,
           protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
           lastSeen: w.lastAction || "active now",
-          willHappen: w.type === "Swarm" ? "Swarm will immediately attempt to reconcile this service back to its declared state." : "The container is removed. Compose/IaC may recreate it on the next apply.",
+          willHappen: w.type === "Swarm" ? "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply." : "The container is removed. Compose/IaC may recreate it on the next apply.",
           body: `Removing <b>${w.id}</b> affects running state. Review what depends on it before continuing.`,
           scope: "This is a runtime action. Your declared IaC is the source of truth and is not edited.",
           confirmLabel: "Remove",
@@ -492,6 +503,110 @@
           service: w,
           mode: "inspect"
         });
+
+        /* ---- Container-level actions (ownership-aware) -------------------------
+     Available actions, confirmation copy, and post-action expectation reflect
+     what owns the container (actions-and-edge-cases.md § Ownership-aware).
+     Swarm task actions are discouraged in favour of the service-level action;
+     Compose actions carry a recreation hint; standalone applies directly. */
+        const ownerOf = c => (c.owner || "").indexOf("Swarm") === 0 ? "Swarm" : (c.owner || "").indexOf("Compose") === 0 ? "Compose" : "Standalone";
+        const recreateLine = c => {
+          const o = ownerOf(c);
+          return o === "Swarm" ? "Swarm will immediately reconcile the service and recreate this task." : o === "Compose" ? "Compose / IaC may recreate this container on the next apply." : "Nothing reconciles a standalone container — the action applies directly.";
+        };
+        const doContainerRestart = c => {
+          const o = ownerOf(c);
+          setConfirm({
+            kind: "primary",
+            icon: "rotate-cw",
+            title: `Restart ${c.name || c.id}?`,
+            body: o === "Swarm" ? `Restarting a single Swarm task is <b>usually not the right action</b> — use a service restart on <b>${c.workload}</b> instead. If you continue, Swarm recreates the task to reconcile the service.` : o === "Compose" ? `This restarts the container directly. <b>Compose / IaC may recreate it</b> later, but your declared definition is unchanged.` : `This restarts the container directly. Nothing will reconcile it back — it is standalone.`,
+            scope: "Runtime only — your declared IaC is not edited.",
+            confirmLabel: "Restart container",
+            onConfirm: () => {
+              setConfirm(null);
+              pushToast({
+                kind: "ok",
+                icon: "circle-check",
+                title: `Restarted ${c.name || c.id}`,
+                msg: recreateLine(c),
+                actions: [{
+                  label: "View in activity",
+                  icon: "arrow-up-right",
+                  onClick: () => nav("activity")
+                }]
+              });
+            }
+          });
+        };
+        const doContainerStop = c => {
+          const o = ownerOf(c);
+          setConfirm({
+            kind: "danger",
+            icon: "square",
+            preflight: true,
+            title: `Stop ${c.name || c.id}?`,
+            usedBy: `${c.workload} · node ${c.node}`,
+            protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
+            lastSeen: "running now",
+            willHappen: o === "Swarm" ? "The task is stopped, then Swarm recreates it to keep the service at its desired replica count. Prefer a service-level action." : o === "Compose" ? "The container is stopped. Compose / IaC may recreate it on the next apply." : "The standalone container is stopped. It is not removed and can be started again.",
+            body: o === "Swarm" ? `Stopping a single Swarm task on <b>${c.workload}</b> is discouraged — Swarm will fight you and recreate it.` : `Stopping <b>${c.name || c.id}</b> halts the container.`,
+            scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+            confirmLabel: "Stop",
+            confirmIcon: "square",
+            onConfirm: () => {
+              setConfirm(null);
+              pushToast({
+                kind: "info",
+                icon: "loader",
+                title: `Stopping ${c.name || c.id}…`,
+                msg: recreateLine(c)
+              });
+            }
+          });
+        };
+        const doContainerRemove = c => {
+          const o = ownerOf(c);
+          setConfirm({
+            kind: "danger",
+            icon: "alert-triangle",
+            preflight: true,
+            title: `Remove ${c.name || c.id}?`,
+            usedBy: `${c.workload} · node ${c.node}`,
+            protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
+            lastSeen: c.state === "running" ? "running now" : c.finished || "stopped",
+            willHappen: recreateLine(c),
+            body: o === "Swarm" ? `Removing a single task on <b>${c.workload}</b> is rarely useful — Swarm recreates it immediately. Remove the service from Workload Detail if you mean to stop it permanently.` : `Removing <b>${c.name || c.id}</b> deletes the container.`,
+            scope: "Runtime action — your declared IaC is the source of truth and is not edited.",
+            confirmLabel: "Remove",
+            confirmIcon: "trash-2",
+            onConfirm: () => {
+              setConfirm(null);
+              pushToast({
+                kind: "info",
+                icon: "loader",
+                title: `Removing ${c.name || c.id}…`,
+                msg: recreateLine(c)
+              });
+            }
+          });
+        };
+
+        // A Swarm task that failed before a container existed has no Container Detail —
+        // open task inspect on the parent workload instead (workloads.md § Instances).
+        const openTaskInspect = (w, t) => {
+          if (!w) return;
+          setPanel({
+            service: w,
+            mode: "inspect"
+          });
+          pushToast({
+            kind: "info",
+            icon: "file-json",
+            title: `No container for ${t.label || t.slot}`,
+            msg: "This task failed before a container existed — opened task inspect."
+          });
+        };
         const openAgentLogs = n => setPanel({
           service: {
             id: n.id + " · agent",
@@ -617,13 +732,32 @@
           onMore: doMore,
           onForceRefresh: doForceRefresh,
           onStop: doStop,
+          onCopy: doCopy,
+          onOpenContainer: openContainer,
+          onOpenTask: openTaskInspect,
+          onOpenNode: openNode
+        }), view === "container" && selectedContainer && /*#__PURE__*/React.createElement(ContainerDetail, {
+          container: selectedContainer,
+          data: data,
+          onBack: () => nav("containers"),
+          onOpenWorkload: openWorkload,
+          onOpenNode: openNode,
+          onOpenContainer: openContainer,
+          onOpenTask: openTaskInspect,
+          onLogs: openLogs,
+          onTerminal: openTerminal,
+          onInspect: openInspect,
+          onRestart: doContainerRestart,
+          onStop: doContainerStop,
+          onRemove: doContainerRemove,
           onCopy: doCopy
         }), view === "containers" && /*#__PURE__*/React.createElement(Containers, {
           data: data,
+          onOpenContainer: openContainer,
           onOpenWorkload: openWorkload,
           onLogs: openLogs,
           onTerminal: openTerminal,
-          onRestart: doRestart
+          onRestart: doContainerRestart
         }), view === "resources" && /*#__PURE__*/React.createElement(Resources, {
           data: data,
           onPreflight: doPreflight
@@ -675,6 +809,637 @@
     })();
   } catch (e) {
     __ds_ns.__errors.push({ path: "ui_kits/console/App.jsx", error: String((e && e.message) || e) });
+  }
+
+// ui_kits/console/ContainerDetail.jsx
+  try {
+    (() => {
+      /* Container Detail — the instance-level runtime/debug screen (containers.md §
+   Container Detail). Single scrollable page that mirrors Workload Detail's
+   structure one level down: a sticky identity + action band, ownership- and
+   state-aware signals, then the full instance field set (identity · ownership ·
+   node · runtime · timing · image · network · storage · process · limits ·
+   metadata · logs support · siblings · activity).
+
+   Product rules honoured: always links back to the parent workload when
+   ownership can be derived; exposes sibling instances; actions are
+   ownership-aware (Swarm task → discouraged, prefer service action; Compose →
+   recreation hint; Standalone → direct); runtime actions disabled on an offline
+   agent with read-only inventory still visible. */
+      const {
+        useState: _useStateC
+      } = React;
+
+      /* Build the drawer target for a container so Logs / Terminal / Inspect open
+   scoped to this single instance (replicas [1,1] → no task selector). */
+      function containerDrawerTarget(c) {
+        return {
+          id: c.name || c.id,
+          image: c.image,
+          type: "Standalone",
+          replicas: [1, 1],
+          nodes: [c.node],
+          logsAvailable: c.logsAvailable !== false,
+          logDriver: c.logDriver,
+          _container: c // real container → container-shaped Inspect
+        };
+      }
+
+      function ContainerDetail({
+                                 container: c,
+                                 data,
+                                 onBack,
+                                 onOpenWorkload,
+                                 onOpenNode,
+                                 onOpenContainer,
+                                 onOpenTask,
+                                 onLogs,
+                                 onTerminal,
+                                 onInspect,
+                                 onRestart,
+                                 onStop,
+                                 onRemove,
+                                 onCopy
+                               }) {
+        const parent = data.workloads.find(w => w.id === c.workload);
+        const owner = ownerType(c.owner); // Swarm | Compose | Standalone
+        const node = data.nodes.find(n => n.id === c.node) || {
+          agent: "online",
+          lastSeen: "now",
+          engine: c.engine
+        };
+        const offline = node.agent === "offline";
+        const degraded = node.agent === "degraded";
+        const blocked = offline;
+        const running = c.state === "running";
+        const drawerTarget = containerDrawerTarget(c);
+
+        // Sibling instances of the same parent workload (other containers + any Swarm
+        // task that failed before a container existed).
+        const siblings = [];
+        data.containers.filter(x => x.workload === c.workload).forEach(x => siblings.push({
+          id: x.id,
+          label: x.name || x.id,
+          state: x.state,
+          node: x.node,
+          kind: "container"
+        }));
+        if (owner === "Swarm" && data.tasks[c.workload]) {
+          data.tasks[c.workload].filter(t => !t.containerId).forEach(t => siblings.push({
+            id: t.slot,
+            label: t.slot,
+            state: t.state,
+            node: t.node,
+            kind: "task",
+            containerId: null
+          }));
+        }
+        const acts = data.activity.filter(a => a.target === c.workload || a.target === c.slot || c.name && a.target === c.name).slice(0, 5);
+
+        // Ownership-aware action note (actions-and-edge-cases.md § Ownership-aware).
+        const ownNote = owner === "Swarm" ? {
+          v: "warn",
+          icon: "git-branch",
+          title: "Swarm-managed container.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Restart / stop / remove on a single task is usually ", /*#__PURE__*/React.createElement("b", null, "not"), " the right action \u2014 Swarm will recreate it to reconcile the service. Prefer the service-level action on the parent workload."),
+          action: parent && /*#__PURE__*/React.createElement(ActionBtn, {
+            icon: "boxes",
+            label: "Open " + c.workload,
+            onClick: () => onOpenWorkload(c.workload)
+          })
+        } : owner === "Compose" ? {
+          v: "info",
+          icon: "layers",
+          title: "Compose-managed container.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Direct restart / stop / remove is acceptable, but Compose / IaC may recreate this container on the next apply. Your declared definition is untouched.")
+        } : {
+          v: "info",
+          icon: "box",
+          title: "Standalone container.",
+          body: "No Swarm or Compose ownership metadata — actions apply directly to this container and nothing reconciles it back."
+        };
+
+        // State signals (most-urgent first).
+        const signals = [];
+        if (blocked) signals.push({
+          v: "warn",
+          icon: "wifi-off",
+          title: "This node’s agent is unreachable.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Last contact ", /*#__PURE__*/React.createElement("b", null, node.lastSeen), ". The runtime state below is last-known and may be stale \u2014 logs, terminal, restart, stop, and remove are unavailable until ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, c.node), " reconnects."),
+          action: /*#__PURE__*/React.createElement(ActionBtn, {
+            icon: "server",
+            label: "Open node",
+            onClick: () => onOpenNode(c.node)
+          })
+        }); else if (degraded) signals.push({
+          v: "warn",
+          icon: "activity",
+          title: "Agent telemetry is degraded.",
+          body: "Heartbeat is late, so timing and health below may be a few cycles behind. Live actions are still available because the agent can still reach Docker."
+        });
+        if (c.state === "failed" || c.state === "exited") signals.push({
+          v: "danger",
+          icon: "circle-x",
+          title: "Container " + (c.state === "exited" ? "exited" : "failed") + ".",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, c.taskErr || "The container is no longer running.", c.exitCode != null && /*#__PURE__*/React.createElement(React.Fragment, null, " Exit code ", /*#__PURE__*/React.createElement("b", null, c.exitCode), "."), c.finished && /*#__PURE__*/React.createElement(React.Fragment, null, " Finished ", /*#__PURE__*/React.createElement("b", null, c.finished), "."), " Parent workload context and the timeline are below.")
+        });
+        if (c.state === "starting" || c.state === "created") signals.push({
+          v: "info",
+          icon: "loader",
+          title: "Container is " + c.state + ".",
+          body: "Logs, health, and terminal may not be available yet until it finishes starting."
+        });
+        if (c.desiredState && c.desiredState !== c.state && !(c.state === "running" && c.desiredState === "running")) signals.push({
+          v: "info",
+          icon: "git-compare-arrows",
+          title: "Desired state differs from current.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Swarm wants this task ", /*#__PURE__*/React.createElement("b", null, c.desiredState), " but it is currently ", /*#__PURE__*/React.createElement("b", null, c.state), ". Reconciliation is in progress or blocked \u2014 check the parent service.")
+        });
+        if (c.noShell) signals.push({
+          v: "info",
+          icon: "terminal",
+          title: "Distroless image — no interactive shell.",
+          body: "Terminal cannot attach because the image ships no shell. This is expected, not a DriftLock failure."
+        });
+        if (c.logsAvailable === false) signals.push({
+          v: "warn",
+          icon: "file-x",
+          title: "Unsupported logging driver.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "The ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, c.logDriver), " driver doesn\u2019t expose logs to the Docker API. Opening Logs explains this rather than showing an empty stream.")
+        });
+        const backLabel = parent ? c.workload : "Containers";
+        return /*#__PURE__*/React.createElement("div", {
+          className: "detail-page"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "detail-band"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "crumbs"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: () => onBack(),
+          style: {
+            paddingLeft: "var(--space-1-5)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-left",
+          size: 15
+        }), "Containers"), parent && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+          className: "crumb-sep"
+        }, "/"), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm crumb-parent",
+          onClick: () => onOpenWorkload(c.workload)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "boxes",
+          size: 14
+        }), c.workload))), /*#__PURE__*/React.createElement("div", {
+          className: "detail-head"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dh-main"
+        }, /*#__PURE__*/React.createElement("h1", {
+          className: "mono ctr-title"
+        }, c.name || c.id, /*#__PURE__*/React.createElement("span", {
+          className: "typechip lg"
+        }, owner, owner === "Swarm" ? " task" : " container")), /*#__PURE__*/React.createElement("div", {
+          className: "wl-substatus"
+        }, /*#__PURE__*/React.createElement(StatusBadge, {
+          status: c.state,
+          pulse: running
+        }), c.health && c.health !== "stale" && /*#__PURE__*/React.createElement("span", {
+          className: "health-pill " + (c.health === "healthy" ? "ok" : c.health === "starting" ? "info" : "warn")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: c.health === "healthy" ? "heart-pulse" : "loader",
+          size: 12
+        }), c.health), /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7"), /*#__PURE__*/React.createElement(CopyableId, {
+          value: c.fullId,
+          short: c.shortId,
+          onCopy: onCopy,
+          what: "container ID"
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7"), /*#__PURE__*/React.createElement("button", {
+          className: "nodechip clickable",
+          onClick: () => onOpenNode(c.node)
+        }, c.node), /*#__PURE__*/React.createElement(AgentPill, {
+          status: node.agent,
+          pulse: node.agent === "online"
+        }), (offline || c.health === "stale") && /*#__PURE__*/React.createElement(Stale, {
+          since: node.lastSeen
+        }))), /*#__PURE__*/React.createElement(DetailActionBar, {
+          label: "Actions for " + (c.name || c.id)
+        }, /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "scroll-text",
+          label: "Logs",
+          onClick: () => onLogs(drawerTarget),
+          disabled: blocked,
+          reason: "Agent offline \u2014 log stream unavailable"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "terminal-square",
+          label: "Terminal",
+          onClick: () => onTerminal(drawerTarget),
+          disabled: blocked || !running || c.noShell,
+          reason: blocked ? "Agent offline — terminal unavailable" : c.noShell ? "Distroless image — no shell to attach" : "Container is not running"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "rotate-cw",
+          label: "Restart",
+          onClick: () => onRestart(c),
+          disabled: blocked,
+          reason: "Agent offline \u2014 runtime actions disabled"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "square",
+          label: "Stop",
+          onClick: () => onStop(c),
+          disabled: blocked || !running,
+          reason: blocked ? "Agent offline — runtime actions disabled" : "Container is not running"
+        }), /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary",
+          onClick: () => onInspect(drawerTarget)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "file-json",
+          size: 15
+        }), "Inspect"), /*#__PURE__*/React.createElement(OverflowMenu, {
+          label: "More actions for " + (c.name || c.id),
+          btnClass: "btn secondary icon",
+          items: [{
+            icon: "copy",
+            label: "Copy container ID",
+            onClick: () => onCopy && onCopy(c.fullId, "container ID")
+          }, parent && {
+            icon: "boxes",
+            label: "Open parent workload",
+            onClick: () => onOpenWorkload(c.workload)
+          }, {
+            icon: "server",
+            label: "Open node",
+            onClick: () => onOpenNode(c.node)
+          }, {
+            divider: true
+          }, {
+            icon: "trash-2",
+            label: "Remove container",
+            danger: true,
+            disabled: blocked,
+            hint: blocked ? "Agent offline — disabled" : undefined,
+            onClick: () => onRemove(c)
+          }]
+        })))), /*#__PURE__*/React.createElement("div", {
+          className: "signal-stack"
+        }, /*#__PURE__*/React.createElement(Signal, {
+          variant: ownNote.v,
+          icon: ownNote.icon,
+          title: ownNote.title,
+          action: ownNote.action
+        }, ownNote.body), signals.map((s, i) => /*#__PURE__*/React.createElement(Signal, {
+          key: i,
+          variant: s.v,
+          icon: s.icon,
+          title: s.title,
+          action: s.action
+        }, s.body))), /*#__PURE__*/React.createElement("div", {
+          className: "wd-grid"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "id-card",
+          title: "Identity"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Name",
+            v: c.name || c.id,
+            mono: true
+          }, {
+            k: "Short ID",
+            v: /*#__PURE__*/React.createElement(CopyableId, {
+              value: c.fullId,
+              short: c.shortId,
+              onCopy: onCopy,
+              what: "container ID"
+            }),
+            mono: true
+          }, {
+            k: "Full ID",
+            v: /*#__PURE__*/React.createElement(CopyableId, {
+              value: c.fullId,
+              short: c.fullId.slice(0, 24) + "…",
+              onCopy: onCopy,
+              what: "full container ID"
+            }),
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "git-branch",
+          title: "Ownership / source"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Owner",
+            v: /*#__PURE__*/React.createElement("span", {
+              className: "typechip"
+            }, owner)
+          }, parent && {
+            k: "Parent workload",
+            v: /*#__PURE__*/React.createElement("button", {
+              className: "link-btn",
+              onClick: () => onOpenWorkload(c.workload)
+            }, c.workload, /*#__PURE__*/React.createElement(Icon, {
+              name: "arrow-up-right",
+              size: 13
+            }))
+          }, owner === "Swarm" && {
+            k: "Task ID",
+            v: /*#__PURE__*/React.createElement(CopyableId, {
+              value: c.taskId,
+              onCopy: onCopy,
+              what: "task ID"
+            }),
+            mono: true
+          }, owner === "Swarm" && {
+            k: "Slot",
+            v: c.slot,
+            mono: true
+          }, owner === "Compose" && {
+            k: "Compose project",
+            v: c.composeProject,
+            mono: true
+          }, owner === "Compose" && {
+            k: "Compose service",
+            v: c.composeService,
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "server",
+          title: "Node context"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Node",
+            v: /*#__PURE__*/React.createElement("button", {
+              className: "link-btn",
+              onClick: () => onOpenNode(c.node)
+            }, c.node, /*#__PURE__*/React.createElement(Icon, {
+              name: "arrow-up-right",
+              size: 13
+            }))
+          }, {
+            k: "Agent",
+            v: /*#__PURE__*/React.createElement(AgentPill, {
+              status: node.agent,
+              pulse: node.agent === "online"
+            })
+          }, {
+            k: "Last contact",
+            v: node.lastSeen,
+            mono: true
+          }, {
+            k: "Docker engine",
+            v: c.engine || node.engine,
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "activity",
+          title: "Runtime status"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "State",
+            v: /*#__PURE__*/React.createElement(StatusBadge, {
+              status: c.state,
+              pulse: running
+            })
+          }, {
+            k: "Health",
+            v: c.health || "—"
+          }, {
+            k: "Restart count",
+            v: String(c.restartCount),
+            mono: true
+          }, owner === "Swarm" && {
+            k: "Desired state",
+            v: c.desiredState,
+            mono: true
+          }, owner === "Swarm" && {
+            k: "Current state",
+            v: c.state,
+            mono: true
+          }, c.exitCode != null && {
+            k: "Exit code",
+            v: String(c.exitCode),
+            mono: true,
+            muted: c.exitCode === 0
+          }, c.taskErr && {
+            k: "Task error",
+            v: /*#__PURE__*/React.createElement("span", {
+              className: "err-text mono"
+            }, c.taskErr)
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "clock",
+          title: "Timing"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Created",
+            v: c.created,
+            mono: true
+          }, {
+            k: "Started",
+            v: c.started,
+            mono: true
+          }, {
+            k: c.finished ? "Finished" : "Uptime",
+            v: c.finished || c.since,
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "layers",
+          title: "Image"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Reference",
+            v: c.image,
+            mono: true
+          }, {
+            k: "Image ID",
+            v: c.imageId,
+            mono: true
+          }, {
+            k: "Platform",
+            v: c.platform,
+            mono: true
+          }]
+        }), c.repoDigests && c.repoDigests.length > 0 && /*#__PURE__*/React.createElement("div", {
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Repo digests"), /*#__PURE__*/React.createElement("div", {
+          className: "chiplist"
+        }, c.repoDigests.map(d => /*#__PURE__*/React.createElement("span", {
+          key: d,
+          className: "speckip"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ck mono"
+        }, d))))))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "network",
+          title: "Network"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Networks"), /*#__PURE__*/React.createElement(NetworksTable, {
+          networks: c.networks
+        }), c.exposedPorts && c.exposedPorts.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "section-title",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, "Exposed ports"), /*#__PURE__*/React.createElement("div", {
+          className: "chiplist"
+        }, c.exposedPorts.map(p => /*#__PURE__*/React.createElement("span", {
+          key: p,
+          className: "speckip"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ck mono"
+        }, p))))), /*#__PURE__*/React.createElement("div", {
+          className: "section-title",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, "Published bindings"), /*#__PURE__*/React.createElement(PortsTable, {
+          ports: c.publishedPorts
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "hard-drive",
+          title: "Storage"
+        }, /*#__PURE__*/React.createElement(MountsTable, {
+          mounts: c.mounts
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "square-terminal",
+          title: "Process"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Entrypoint",
+            v: c.entrypoint,
+            mono: true
+          }, {
+            k: "Command",
+            v: c.command,
+            mono: true
+          }, {
+            k: "Working dir",
+            v: c.workdir,
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "gauge",
+          title: "Resource limits"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "CPU limit",
+            v: c.cpuLimit,
+            mono: true
+          }, {
+            k: "Memory limit",
+            v: c.memLimit,
+            mono: true
+          }, {
+            k: "CPU reservation",
+            v: c.cpuReservation,
+            mono: true
+          }, {
+            k: "Mem reservation",
+            v: c.memReservation,
+            mono: true
+          }]
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "scroll-text",
+          title: "Logs support"
+        }, /*#__PURE__*/React.createElement(LogsSupport, {
+          driver: c.logDriver,
+          available: c.logsAvailable !== false,
+          onOpenLogs: () => onLogs(drawerTarget),
+          blocked: blocked
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "copy",
+          title: "Sibling instances",
+          count: siblings.length
+        }, /*#__PURE__*/React.createElement(SiblingList, {
+          siblings: siblings,
+          currentId: c.id,
+          onOpen: onOpenContainer,
+          onOpenTask: s => onOpenTask && onOpenTask(parent, s)
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "tags",
+          title: "Metadata"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Labels"), /*#__PURE__*/React.createElement(ChipList, {
+          items: c.labels,
+          kind: "label",
+          empty: "No labels."
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "section-title",
+          style: {
+            marginTop: "var(--space-3-5)"
+          }
+        }, "Environment variables ", /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7 values redacted")), /*#__PURE__*/React.createElement(ChipList, {
+          items: c.envNames,
+          redacted: true,
+          empty: "No environment variables."
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "history",
+          title: "Recent activity"
+        }, acts.length > 0 ? /*#__PURE__*/React.createElement("div", {
+          className: "act-mini"
+        }, acts.map((a, i) => /*#__PURE__*/React.createElement("div", {
+          key: i,
+          className: "am-row"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "am-t mono"
+        }, a.t.slice(11)), /*#__PURE__*/React.createElement("span", {
+          className: "am-action mono"
+        }, a.action), /*#__PURE__*/React.createElement("span", {
+          className: "am-detail subtle"
+        }, a.detail)))) : /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No container/task events or DriftLock actions recorded for this instance yet.")))));
+      }
+
+      Object.assign(window, {
+        ContainerDetail
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "ui_kits/console/ContainerDetail.jsx", error: String((e && e.message) || e) });
   }
 
 // ui_kits/console/Dashboard.jsx
@@ -1397,6 +2162,377 @@
     })();
   } catch (e) {
     __ds_ns.__errors.push({ path: "ui_kits/console/DatePicker.jsx", error: String((e && e.message) || e) });
+  }
+
+// ui_kits/console/DetailParts.jsx
+  try {
+    (() => {
+      /* DetailParts — shared building blocks for the Workload Detail and Container
+   Detail screens (single-scroll, sectioned layout). These are the reusable
+   components introduced by the detail redesign; both screens compose them so
+   spec sections, state signals, and the canonical action bar read identically.
+
+   Exports (window):
+     <DetailActionBar>   sticky canonical action bar (safe actions + ⋯)
+     <ActionBtn>         one action; disabled-with-reason tooltip variant
+     <Section>           titled card section (icon · title · right slot · body)
+     <KV>                label/value spec grid (values may be nodes)
+     <CopyableId>        monospace id + copy affordance
+     <Signal>            state-specific troubleshooting banner (4 variants)
+     <PortsTable> <MountsTable> <NetworksTable>   compact spec tables
+     <ChipList>          env-name / label chips (with redaction note)
+     <LogsSupport>       logging-driver / API-read support block
+     <SiblingList>       sibling-instance link row
+     ownerType()         "Swarm" | "Compose" | "Standalone" from owner string */
+
+      /* Canonical action bar. Common safe actions stay visible; destructive/rare
+   actions live in the ⋯ menu and open the preflight (actions-and-edge-cases.md).
+   Sticky so it stays reachable while the operator scrolls a long detail page. */
+      function DetailActionBar({
+                                 label,
+                                 children
+                               }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "detail-actionbar",
+          role: "toolbar",
+          "aria-label": label
+        }, children);
+      }
+
+      /* One action button. `disabled` + `reason` renders the greyed button with a
+   hover tooltip that explains why (agent offline, already current, policy…). */
+      function ActionBtn({
+                           icon,
+                           label,
+                           onClick,
+                           primary,
+                           danger,
+                           disabled,
+                           reason,
+                           tipSide
+                         }) {
+        const cls = "btn " + (primary ? "primary" : danger ? "danger" : "secondary");
+        if (disabled) {
+          return /*#__PURE__*/React.createElement("span", {
+            className: "has-tip" + (tipSide === "end" ? " tip-end" : "")
+          }, /*#__PURE__*/React.createElement("button", {
+            className: cls,
+            disabled: true
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: icon,
+            size: 15
+          }), label), reason && /*#__PURE__*/React.createElement("span", {
+            className: "tip"
+          }, reason));
+        }
+        return /*#__PURE__*/React.createElement("button", {
+          className: cls,
+          onClick: onClick
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: 15
+        }), label);
+      }
+
+      /* Titled section — same card vocabulary as the rest of the console. */
+      function Section({
+                         icon,
+                         title,
+                         right,
+                         children,
+                         count,
+                         pad = true,
+                         className
+                       }) {
+        return /*#__PURE__*/React.createElement("section", {
+          className: "card" + (className ? " " + className : ""),
+          style: {
+            overflow: "hidden"
+          }
+        }, title && /*#__PURE__*/React.createElement("div", {
+          className: "card-h"
+        }, icon && /*#__PURE__*/React.createElement("span", {
+          className: "ico"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: 16
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "t"
+        }, title), count != null && /*#__PURE__*/React.createElement("span", {
+          className: "faint mono",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, count), right && /*#__PURE__*/React.createElement("span", {
+          className: "right"
+        }, right)), pad ? /*#__PURE__*/React.createElement("div", {
+          className: "card-b"
+        }, children) : children);
+      }
+
+      /* Spec grid — label : value. rows = [{ k, v, mono, full, copy }]. `v` may be a
+   React node. `full` spans the value across both columns (long refs). Fields
+   that are unknown ("—") render muted, never guessed. */
+      function KV({
+                    rows
+                  }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "kv"
+        }, rows.filter(Boolean).map((r, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+          key: i
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "k"
+        }, r.k), /*#__PURE__*/React.createElement("span", {
+          className: "v" + (r.mono ? " mono" : "") + (r.v === "—" || r.muted ? " muted" : "")
+        }, r.v == null || r.v === "" ? "—" : r.v))));
+      }
+
+      /* Copyable monospace identifier (container/service/task ID). */
+      function CopyableId({
+                            value,
+                            short,
+                            onCopy,
+                            what
+                          }) {
+        if (!value || value === "—") return /*#__PURE__*/React.createElement("span", {
+          className: "faint mono"
+        }, "\u2014");
+        return /*#__PURE__*/React.createElement("button", {
+          className: "idline",
+          onClick: () => onCopy && onCopy(value, what || "ID"),
+          title: "Copy " + (what || "ID")
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, short || value), /*#__PURE__*/React.createElement(Icon, {
+          name: "copy",
+          size: 13
+        }));
+      }
+
+      /* State-specific troubleshooting signal. Variants: danger / warn / info / ok.
+   icon + title + body + optional action — color is never the only signal. */
+      function Signal({
+                        variant = "info",
+                        icon,
+                        title,
+                        children,
+                        action
+                      }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "signal " + variant,
+          role: variant === "danger" ? "alert" : "status"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "si"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: icon || (variant === "danger" ? "circle-x" : variant === "warn" ? "triangle-alert" : variant === "ok" ? "circle-check" : "info"),
+          size: 17
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "body"
+        }, title && /*#__PURE__*/React.createElement("div", {
+          className: "st"
+        }, title), children && /*#__PURE__*/React.createElement("div", {
+          className: "sb"
+        }, children)), action && /*#__PURE__*/React.createElement("div", {
+          className: "sa"
+        }, action));
+      }
+
+      function PortsTable({
+                            ports
+                          }) {
+        if (!ports || ports.length === 0) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No published ports.");
+        return /*#__PURE__*/React.createElement("table", {
+          className: "spectbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Published"), /*#__PURE__*/React.createElement("th", null, "Target"), /*#__PURE__*/React.createElement("th", null, "Proto"))), /*#__PURE__*/React.createElement("tbody", null, ports.map((p, i) => /*#__PURE__*/React.createElement("tr", {
+          key: i
+        }, /*#__PURE__*/React.createElement("td", {
+          className: "mono"
+        }, p.published), /*#__PURE__*/React.createElement("td", {
+          className: "mono"
+        }, p.target), /*#__PURE__*/React.createElement("td", {
+          className: "mono"
+        }, p.proto)))));
+      }
+
+      function NetworksTable({
+                               networks
+                             }) {
+        if (!networks || networks.length === 0) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No attached networks.");
+        const hasIp = networks.some(n => n.ip);
+        return /*#__PURE__*/React.createElement("table", {
+          className: "spectbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Network"), hasIp && /*#__PURE__*/React.createElement("th", null, "IP"))), /*#__PURE__*/React.createElement("tbody", null, networks.map((n, i) => /*#__PURE__*/React.createElement("tr", {
+          key: i
+        }, /*#__PURE__*/React.createElement("td", {
+          className: "mono"
+        }, n.name || n), hasIp && /*#__PURE__*/React.createElement("td", {
+          className: "mono"
+        }, n.ip || "—")))));
+      }
+
+      function MountsTable({
+                             mounts
+                           }) {
+        if (!mounts || mounts.length === 0) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No mounts.");
+        return /*#__PURE__*/React.createElement("table", {
+          className: "spectbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Type"), /*#__PURE__*/React.createElement("th", null, "Source"), /*#__PURE__*/React.createElement("th", null, "Destination"), /*#__PURE__*/React.createElement("th", null, "Mode"))), /*#__PURE__*/React.createElement("tbody", null, mounts.map((m, i) => /*#__PURE__*/React.createElement("tr", {
+          key: i
+        }, /*#__PURE__*/React.createElement("td", null, m.type), /*#__PURE__*/React.createElement("td", {
+          className: "mono wrap"
+        }, m.src), /*#__PURE__*/React.createElement("td", {
+          className: "mono wrap"
+        }, m.dest), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
+          className: "rwflag " + (m.ro ? "ro" : "rw")
+        }, m.ro ? "ro" : "rw"))))));
+      }
+
+      /* Chip list — environment-variable NAMES (values redacted) or label entries.
+   Spec rule: env values and secret values are never shown. */
+      function ChipList({
+                          items,
+                          redacted,
+                          empty,
+                          kind
+                        }) {
+        if (!items || (Array.isArray(items) ? items.length === 0 : Object.keys(items).length === 0)) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, empty || "None.");
+        const entries = Array.isArray(items) ? items.map(x => [x, null]) : Object.entries(items);
+        return /*#__PURE__*/React.createElement("div", {
+          className: "chiplist"
+        }, entries.map(([k, v], i) => /*#__PURE__*/React.createElement("span", {
+          className: "speckip" + (kind === "label" ? " label" : ""),
+          key: i
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ck"
+        }, k), redacted ? /*#__PURE__*/React.createElement("span", {
+          className: "cv redacted",
+          title: "Value redacted by DriftLock"
+        }, "\u2022\u2022\u2022\u2022") : v != null && /*#__PURE__*/React.createElement("span", {
+          className: "cv mono"
+        }, v))));
+      }
+
+      /* Logging driver / API-read support. Renders a clear unsupported-driver state
+   rather than implying logs simply don't exist (containers.md state handling). */
+      function LogsSupport({
+                             driver,
+                             available,
+                             onOpenLogs,
+                             blocked
+                           }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "logsupport" + (available ? " ok" : " warn")
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "ls-row"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ls-k"
+        }, "Logging driver"), /*#__PURE__*/React.createElement("span", {
+          className: "ls-v mono"
+        }, driver || "json-file")), /*#__PURE__*/React.createElement("div", {
+          className: "ls-row"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ls-k"
+        }, "Docker API log reads"), /*#__PURE__*/React.createElement("span", {
+          className: "ls-v"
+        }, available ? /*#__PURE__*/React.createElement("span", {
+          className: "ls-yes"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 13
+        }), "Supported") : /*#__PURE__*/React.createElement("span", {
+          className: "ls-no"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "file-x",
+          size: 13
+        }), "Not supported by this driver"))), !available && /*#__PURE__*/React.createElement("div", {
+          className: "ls-note"
+        }, "The ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, driver), " driver doesn\u2019t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere \u2014 switch the driver in your IaC to read logs here. This is not a DriftLock failure."), available && onOpenLogs && /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "scroll-text",
+          label: "Open logs",
+          onClick: onOpenLogs,
+          disabled: blocked,
+          reason: "Agent offline \u2014 log stream unavailable"
+        }));
+      }
+
+      /* Sibling instances — other containers/tasks of the same parent workload. */
+      function SiblingList({
+                             siblings,
+                             currentId,
+                             onOpen,
+                             onOpenTask
+                           }) {
+        if (!siblings || siblings.length === 0) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "This is the only instance of its workload.");
+        return /*#__PURE__*/React.createElement("div", {
+          className: "sib-list"
+        }, siblings.map(s => {
+          const isCur = s.id === currentId;
+          const failedPre = s.kind === "task" && !s.containerId;
+          return /*#__PURE__*/React.createElement("button", {
+            key: s.id,
+            className: "sib" + (isCur ? " current" : ""),
+            disabled: isCur,
+            onClick: () => isCur ? null : failedPre ? onOpenTask && onOpenTask(s) : onOpen && onOpen(s.id),
+            "aria-current": isCur ? "true" : undefined
+          }, /*#__PURE__*/React.createElement(StatusBadge, {
+            status: s.state
+          }), /*#__PURE__*/React.createElement("span", {
+            className: "sib-id mono"
+          }, s.label || s.id), /*#__PURE__*/React.createElement("span", {
+            className: "nodechip"
+          }, s.node), isCur ? /*#__PURE__*/React.createElement("span", {
+            className: "sib-tag"
+          }, "this instance") : failedPre ? /*#__PURE__*/React.createElement("span", {
+            className: "sib-go"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "file-json",
+            size: 13
+          }), "task") : /*#__PURE__*/React.createElement("span", {
+            className: "sib-go"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "arrow-right",
+            size: 13
+          })));
+        }));
+      }
+
+      function ownerType(owner) {
+        if (!owner) return "Standalone";
+        if (owner.indexOf("Swarm") === 0) return "Swarm";
+        if (owner.indexOf("Compose") === 0) return "Compose";
+        return "Standalone";
+      }
+
+      Object.assign(window, {
+        DetailActionBar,
+        ActionBtn,
+        Section,
+        KV,
+        CopyableId,
+        Signal,
+        PortsTable,
+        NetworksTable,
+        MountsTable,
+        ChipList,
+        LogsSupport,
+        SiblingList,
+        ownerType
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "ui_kits/console/DetailParts.jsx", error: String((e && e.message) || e) });
   }
 
 // ui_kits/console/MiscViews.jsx
@@ -2358,11 +3494,20 @@
                                c,
                                wl,
                                stale,
-                               onOpenWorkload,
+                               onOpenContainer,
                                onLogs,
                                onTerminal,
                                onRestart
                              }) {
+        const target = {
+          id: c.name || c.id,
+          image: c.image,
+          type: "Standalone",
+          replicas: [1, 1],
+          nodes: [c.node],
+          logsAvailable: wl ? wl.logsAvailable !== false : true,
+          logDriver: wl ? wl.logDriver : "json-file"
+        };
         const Act = ({
                        icon,
                        label,
@@ -2394,12 +3539,12 @@
           className: "ccard",
           tabIndex: 0,
           role: "button",
-          "aria-label": "Open workload " + c.workload,
-          onClick: () => onOpenWorkload(c.workload),
+          "aria-label": "Open container detail for " + (c.name || c.id),
+          onClick: () => onOpenContainer(c.id),
           onKeyDown: e => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              onOpenWorkload(c.workload);
+              onOpenContainer(c.id);
             }
           }
         }, /*#__PURE__*/React.createElement("div", {
@@ -2408,7 +3553,7 @@
           className: "ccard-id"
         }, /*#__PURE__*/React.createElement("div", {
           className: "nm mono"
-        }, c.id), /*#__PURE__*/React.createElement("div", {
+        }, c.name || c.id), /*#__PURE__*/React.createElement("div", {
           className: "sub"
         }, c.workload, " \xB7 Uptime ", /*#__PURE__*/React.createElement("span", {
           className: "mono"
@@ -2451,26 +3596,26 @@
         }, /*#__PURE__*/React.createElement("div", {
           className: "qa",
           role: "toolbar",
-          "aria-label": "Actions for " + c.id
+          "aria-label": "Actions for " + (c.name || c.id)
         }, /*#__PURE__*/React.createElement(Act, {
           icon: "scroll-text",
           label: "Logs",
-          on: () => wl && onLogs && onLogs(wl)
+          on: () => onLogs && onLogs(target)
         }), /*#__PURE__*/React.createElement(Act, {
           icon: "terminal-square",
           label: "Terminal",
-          on: () => wl && onTerminal && onTerminal(wl)
+          on: () => onTerminal && onTerminal(target)
         }), /*#__PURE__*/React.createElement(Act, {
           icon: "rotate-cw",
           label: "Restart",
-          on: () => wl && onRestart && onRestart(wl)
+          on: () => onRestart && onRestart(c)
         }), /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: "Inspect",
           "aria-label": "Inspect",
           onClick: e => {
             e.stopPropagation();
-            onOpenWorkload(c.workload);
+            onOpenContainer(c.id);
           }
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
@@ -2480,6 +3625,7 @@
 
       function Containers({
                             data,
+                            onOpenContainer,
                             onOpenWorkload,
                             onLogs,
                             onTerminal,
@@ -2539,7 +3685,7 @@
           c: c,
           wl: wlOf(c.workload),
           stale: offlineNodes.has(c.node),
-          onOpenWorkload: onOpenWorkload,
+          onOpenContainer: onOpenContainer,
           onLogs: onLogs,
           onTerminal: onTerminal,
           onRestart: onRestart
@@ -3303,6 +4449,84 @@
         return obj;
       }
 
+      /* Container-shaped inspect (docker container inspect) — used when Inspect is
+   opened from Container Detail so the JSON matches the instance fields shown on
+   the page, not a service/task object. */
+      function buildContainerInspect(c) {
+        const running = c.state === "running";
+        const netObj = {};
+        (c.networks || []).forEach(n => {
+          netObj[n.name || n] = {
+            IPAddress: n.ip || "",
+            NetworkID: _hex((n.name || n) + c.id, 64)
+          };
+        });
+        const portObj = {};
+        (c.exposedPorts || []).forEach(p => {
+          const binding = (c.publishedPorts || []).find(b => b.target + "/" + b.proto === p);
+          portObj[p] = binding ? [{
+            HostIp: "0.0.0.0",
+            HostPort: String(binding.published)
+          }] : null;
+        });
+        return {
+          Id: c.fullId,
+          Created: (c.created || "").replace(" ", "T") + (c.created ? "Z" : ""),
+          Name: "/" + (c.name || c.id),
+          Image: c.imageId,
+          State: {
+            Status: c.state,
+            Running: running,
+            Paused: false,
+            Restarting: c.state === "restarting",
+            OOMKilled: /OOMKilled/i.test(c.taskErr || ""),
+            Dead: false,
+            Pid: running ? 14 : 0,
+            ExitCode: c.exitCode == null ? 0 : c.exitCode,
+            Error: c.taskErr || "",
+            StartedAt: (c.started || "").replace(" ", "T") + (c.started ? "Z" : ""),
+            FinishedAt: c.finished ? c.finished.replace(" ", "T") + "Z" : "0001-01-01T00:00:00Z",
+            Health: c.health ? {
+              Status: c.health
+            } : undefined
+          },
+          RestartCount: c.restartCount || 0,
+          Platform: c.platform,
+          Config: {
+            Image: c.image,
+            Entrypoint: c.entrypoint === "—" ? null : [c.entrypoint],
+            Cmd: c.command === "—" ? null : c.command.split(" "),
+            WorkingDir: c.workdir,
+            Env: (c.envNames || []).map(n => n + "=********"),
+            Labels: c.labels || {},
+            ExposedPorts: (c.exposedPorts || []).reduce((o, p) => (o[p] = {}, o), {})
+          },
+          Image_RepoDigests: c.repoDigests || [],
+          HostConfig: {
+            LogConfig: {
+              Type: c.logDriver || "json-file"
+            },
+            NanoCpus: c.cpuLimit && c.cpuLimit !== "—" ? Math.round(parseFloat(c.cpuLimit) * 1e9) : 0,
+            Memory: c.memLimit || "—",
+            RestartPolicy: {
+              Name: "on-failure",
+              MaximumRetryCount: 0
+            }
+          },
+          Mounts: (c.mounts || []).map(m => ({
+            Type: m.type,
+            Source: m.src,
+            Destination: m.dest,
+            RW: !m.ro,
+            Mode: m.ro ? "ro" : "rw"
+          })),
+          NetworkSettings: {
+            Ports: portObj,
+            Networks: netObj
+          }
+        };
+      }
+
       function buildTaskInspect(w, t, idx) {
         const failed = t.state === "failed";
         return {
@@ -3358,7 +4582,11 @@
         const w = service;
         const standalone = w.type === "Standalone";
         const tasks = resolveTasks(w, data);
-        const targets = standalone ? [{
+        const targets = w._container ? [{
+          key: "container",
+          label: "Container",
+          obj: buildContainerInspect(w._container)
+        }] : standalone ? [{
           key: "service",
           label: "Container",
           obj: buildServiceInspect(w)
@@ -5370,55 +6598,87 @@
 // ui_kits/console/WorkloadDetail.jsx
   try {
     (() => {
-      /* Workload detail — the signature screen (workloads.md § Workload Detail).
-   Top area always carries status, image, update state, and the canonical
-   action bar. Common safe actions are never hidden; destructive actions live
-   behind the ⋯ overflow and open the dangerous-action preflight. */
+      /* Workload Detail — the service/application-level view (workloads.md § Workload
+   Detail). Redesigned as a single scrollable page: a sticky identity + action
+   band, then state-specific troubleshooting signals, then grouped spec sections
+   (Image & update · Identity · Placement · Runtime · Configuration · Instances ·
+   Activity · Timeline). Layout/grouping is the design pass's; the product rules
+   (observe-not-author, agent-offline safety, instances→Container Detail) are the
+   spec's. */
       const {
         useState: _useStateDet
       } = React;
 
-      function typeLabel(t) {
-        return t === "Swarm" ? "Swarm" : t === "Compose" ? "Compose" : "Standalone";
+      function modeLabel(w) {
+        if (w.mode === "job") return "Job (run-to-completion)";
+        if (w.mode === "global") return "Global";
+        return "Replicated";
       }
 
-      /* Image and Update panel — explanation of why an image can or cannot update is
-   first-class (workloads.md § Image and Update Panel + actions-and-edge-cases
-   § Update-Availability Framing). */
+      /* Unified instance rows for the workload — Swarm tasks when present, otherwise
+   the backing containers. ≤6 columns (workloads.md § Instances). */
+      function instancesOf(w, data) {
+        if (w.type === "Swarm" && data.tasks[w.id]) {
+          return data.tasks[w.id].map(t => ({
+            kind: "task",
+            label: t.slot,
+            node: t.node,
+            state: t.state,
+            desired: t.desired,
+            err: t.err,
+            exitCode: t.exitCode,
+            age: t.since,
+            digest: t.digest,
+            containerId: t.containerId,
+            taskId: t.taskId
+          }));
+        }
+        const cs = data.containers.filter(c => c.workload === w.id);
+        if (cs.length) return cs.map(c => ({
+          kind: "container",
+          label: c.name || c.id,
+          node: c.node,
+          state: c.state,
+          desired: c.desiredState,
+          err: c.taskErr,
+          exitCode: c.exitCode,
+          age: c.since,
+          health: c.health,
+          digest: (c.repoDigests[0] || "").split("@")[1] || c.imageId,
+          containerId: c.id
+        }));
+        return Array.from({
+          length: w.replicas[1]
+        }, (_, i) => ({
+          kind: "task",
+          label: w.id + "." + (i + 1),
+          node: w.nodes[i % w.nodes.length],
+          state: i < w.replicas[0] ? "running" : "failed",
+          age: "—",
+          digest: w.running || "—",
+          containerId: null
+        }));
+      }
+
+      /* Image & update — why an image can or cannot update is first-class
+   (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
       function ImagePanel({
                             w,
                             onRefresh,
-                            blocked
+                            blocked,
+                            inFlight
                           }) {
         const U = UPDATE_BADGE[w.update];
+        const digestPinned = w.update === "pinned" && w.pinKind === "digest";
         return /*#__PURE__*/React.createElement("div", {
-          className: "card"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "card-h"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "ico"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "layers",
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "t"
-        }, "Image & update"), /*#__PURE__*/React.createElement("span", {
-          className: "right"
-        }, /*#__PURE__*/React.createElement(UpdateBadge, {
-          update: w.update,
-          from: w.major && w.major[0],
-          to: w.major && w.major[1]
-        }))), /*#__PURE__*/React.createElement("div", {
-          className: "card-b"
-        }, /*#__PURE__*/React.createElement("div", {
           className: "digest"
         }, /*#__PURE__*/React.createElement("div", {
           className: "digline"
         }, /*#__PURE__*/React.createElement("span", {
           className: "tag"
-        }, "Declared ref"), /*#__PURE__*/React.createElement("span", {
+        }, "Declared"), /*#__PURE__*/React.createElement("span", {
           className: "hash declared"
-        }, w.declared === "—" ? "— (unmanaged)" : w.image)), /*#__PURE__*/React.createElement("div", {
+        }, w.declared === "—" ? "— (no declared reference)" : w.image)), /*#__PURE__*/React.createElement("div", {
           className: "digline"
         }, /*#__PURE__*/React.createElement("span", {
           className: "tag"
@@ -5435,13 +6695,18 @@
           size: 14
         })), /*#__PURE__*/React.createElement("span", {
           className: "hash diff"
-        }, w.remote))), /*#__PURE__*/React.createElement("div", {
+        }, w.remote)), /*#__PURE__*/React.createElement("div", {
           className: "updnote"
         }, /*#__PURE__*/React.createElement("div", {
           className: "us"
-        }, "Status: ", U ? U.label : "—"), /*#__PURE__*/React.createElement("div", {
+        }, /*#__PURE__*/React.createElement(UpdateBadge, {
+          update: w.update,
+          from: w.major && w.major[0],
+          to: w.major && w.major[1],
+          stale: w.stale
+        })), /*#__PURE__*/React.createElement("div", {
           className: "um"
-        }, U ? U.tip : ""), w.update === "pinned" && w.releases && /*#__PURE__*/React.createElement("div", {
+        }, digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it." : w.update === "registry-auth" ? w.registryError || "Couldn’t authenticate to the registry to check for updates." : U ? U.tip : ""), w.update === "pinned" && w.releases && /*#__PURE__*/React.createElement("div", {
           className: "rel-list"
         }, /*#__PURE__*/React.createElement("div", {
           className: "faint",
@@ -5449,35 +6714,40 @@
             fontSize: "var(--text-micro)",
             marginBottom: "var(--space-1)"
           }
-        }, "Newer releases visible:"), w.releases.map(r => /*#__PURE__*/React.createElement("span", {
+        }, "Newer releases visible (informational \u2014 adopt via IaC):"), /*#__PURE__*/React.createElement("div", {
+          className: "badge-row"
+        }, w.releases.map(r => /*#__PURE__*/React.createElement("span", {
           key: r,
           className: "rel-chip"
-        }, r)))), w.update === "available" && /*#__PURE__*/React.createElement("button", {
-          className: "btn primary",
-          style: {
-            marginTop: "var(--space-3-5)"
-          },
-          disabled: blocked,
-          onClick: () => onRefresh(w)
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "refresh-cw",
-          size: 15
-        }), "Refresh digest")));
+        }, r)))), w.update === "major" && /*#__PURE__*/React.createElement("div", {
+          className: "rel-list"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "rel-chip"
+        }, w.major[1], " available \u2014 major upgrade needs an IaC change"))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "refresh-cw",
+          label: "Refresh digest",
+          primary: true,
+          onClick: () => onRefresh(w),
+          disabled: blocked || inFlight,
+          reason: blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"
+        }));
       }
 
       function ForensicsPanel({
-                                f
+                                f,
+                                onCopy
                               }) {
-        return /*#__PURE__*/React.createElement("div", {
-          className: "card-b"
-        }, f.rollback && /*#__PURE__*/React.createElement("div", {
+        const phase = f.rollbackPhase;
+        return /*#__PURE__*/React.createElement(React.Fragment, null, f.rollback && /*#__PURE__*/React.createElement("div", {
           className: "badge-row",
           style: {
             marginBottom: "var(--space-3-5)"
           }
         }, /*#__PURE__*/React.createElement(DriftBadge, {
           kind: "rollback-detected"
-        })), /*#__PURE__*/React.createElement("div", {
+        }), phase && /*#__PURE__*/React.createElement("span", {
+          className: "typechip lg"
+        }, "rollback ", phase)), /*#__PURE__*/React.createElement("div", {
           className: "forensic"
         }, /*#__PURE__*/React.createElement("span", {
           className: "k"
@@ -5501,7 +6771,7 @@
             gap: "var(--space-2)"
           }
         }, /*#__PURE__*/React.createElement(StatusBadge, {
-          status: f.rollback ? "failed" : "running"
+          status: f.rollback ? phase === "completed" ? "running" : "paused" : "updating"
         }), /*#__PURE__*/React.createElement("span", null, f.updateState)), /*#__PURE__*/React.createElement("span", {
           className: "k"
         }, "Detail"), /*#__PURE__*/React.createElement("span", {
@@ -5571,56 +6841,113 @@
                                 onMore,
                                 onForceRefresh,
                                 onStop,
-                                onCopy
+                                onCopy,
+                                onOpenContainer,
+                                onOpenTask,
+                                onOpenNode
                               }) {
-        const [tab, setTab] = _useStateDet(w.forensics ? "forensics" : "instances");
-        const blocked = !!w.stale;
-        const tasks = data.tasks[w.id] || Array.from({
-          length: w.replicas[1]
-        }, (_, i) => ({
-          slot: w.id + "." + (i + 1),
-          node: w.nodes[i % w.nodes.length],
-          state: i < w.replicas[0] ? "running" : "failed",
-          since: "—",
-          digest: w.running || "—"
-        }));
+        const blocked = !!w.stale; // agent offline
+        const inFlight = w.status === "updating" || w.status === "paused";
+        const instances = instancesOf(w, data);
         const tl = data.timeline[w.id];
+        const acts = data.activity.filter(a => a.target === w.id).slice(0, 5);
 
-        // Refresh digest is a canonical action on every workload type, incl. Compose
-        // (review 5.1). It's enabled only for a same-reference digest refresh; for any
-        // other policy outcome it stays visible but greyed, with the reason.
-        const refreshTip = w.update === "available" ? "Agent offline — runtime actions disabled" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
-        const Act = ({
-                       icon,
-                       label,
-                       on,
-                       primary,
-                       disabled,
-                       reason
-                     }) => {
-          const off = blocked || disabled;
-          const tip = blocked ? reason || "Agent offline — action unavailable" : reason;
-          return off ? /*#__PURE__*/React.createElement("span", {
-            className: "has-tip"
-          }, /*#__PURE__*/React.createElement("button", {
-            className: "btn " + (primary ? "primary" : "secondary"),
-            disabled: true
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: icon,
-            size: 15
-          }), label), tip && /*#__PURE__*/React.createElement("span", {
-            className: "tip"
-          }, tip)) : /*#__PURE__*/React.createElement("button", {
-            className: "btn " + (primary ? "primary" : "secondary"),
-            onClick: () => on(w)
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: icon,
-            size: 15
-          }), label);
-        };
-        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "page-head"
-        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
+        // Refresh digest reason matrix (stays visible but greyed for any non-available outcome).
+        const refreshTip = blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
+
+        // State-specific troubleshooting signals, most-urgent first.
+        const signals = [];
+        if (blocked) signals.push({
+          v: "warn",
+          icon: "wifi-off",
+          title: "This workload runs on a node whose agent is unreachable.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Last contact ", /*#__PURE__*/React.createElement("b", null, w.lastSeen), ". The state below is last-known and may be stale \u2014 logs, terminal, restart, refresh, stop, and remove are unavailable until the agent reconnects. Read-only inventory stays visible."),
+          action: /*#__PURE__*/React.createElement(ActionBtn, {
+            icon: "server",
+            label: "View node",
+            onClick: () => onOpenNode && onOpenNode(w.nodes[0])
+          })
+        });
+        if (w.status === "failed") signals.push({
+          v: "danger",
+          icon: "circle-x",
+          title: "Workload is failed.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, w.health || "One or more tasks are not running.", " Review the failed instances and the timeline below to diagnose without opening raw JSON.")
+        });
+        if (w.status === "updating") signals.push({
+          v: "info",
+          icon: "loader",
+          title: "Update in progress.",
+          body: "A rolling task recreation is underway. Avoid triggering another restart or refresh until it settles — runtime mutating actions are paused below."
+        });
+        if (w.forensics && w.forensics.rollback) signals.push({
+          v: w.forensics.rollbackPhase === "completed" ? "warn" : "danger",
+          icon: "undo-2",
+          title: "Rollback " + (w.forensics.rollbackPhase || "detected") + ".",
+          body: w.forensics.updateMsg
+        });
+        if (w.update === "registry-auth") signals.push({
+          v: "danger",
+          icon: "lock",
+          title: "Image check failed — registry authentication.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, w.registryError || "Couldn’t authenticate to the registry.", " DriftLock can\u2019t determine whether an update exists, so the update state is shown as ", /*#__PURE__*/React.createElement("b", null, "registry auth failed"), " rather than a misleading \u201Ccurrent\u201D. Platform: ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, w.platform), ".")
+        });
+        if (w.mode === "job" && w.status === "complete") signals.push({
+          v: "info",
+          icon: "square-check",
+          title: "Job completed.",
+          body: "This is a Swarm job (run-to-completion). DriftLock will not automatically restart or update it; re-running is an explicit action."
+        });
+        if (w.noShell) signals.push({
+          v: "info",
+          icon: "terminal",
+          title: "Distroless image — no interactive shell.",
+          body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a DriftLock failure."
+        });
+        if (w.logsAvailable === false) signals.push({
+          v: "warn",
+          icon: "file-x",
+          title: "Unsupported logging driver.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "The ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, w.logDriver), " driver doesn\u2019t expose logs to the Docker API. Opening Logs explains this rather than showing an empty stream.")
+        });
+        const idRows = [{
+          k: w.type === "Standalone" ? "Container name" : "Service name",
+          v: w.id
+        }, w.type !== "Standalone" && {
+          k: w.type === "Compose" ? "Compose service" : "Service ID",
+          v: /*#__PURE__*/React.createElement(CopyableId, {
+            value: w.type === "Compose" ? w.composeService : w.serviceId,
+            onCopy: onCopy,
+            what: w.type === "Compose" ? "Compose service" : "service ID"
+          }),
+          mono: true
+        }, w.compose && {
+          k: "Compose project",
+          v: w.compose,
+          mono: true
+        }, w.stack && {
+          k: "Stack",
+          v: w.stack,
+          mono: true
+        }, {
+          k: "Source",
+          v: /*#__PURE__*/React.createElement("span", {
+            className: "typechip"
+          }, typeLabel(w.type), w.type === "Swarm" ? " service" : w.type === "Compose" ? " service" : " container")
+        }, {
+          k: "Created",
+          v: w.created,
+          mono: true
+        }];
+        return /*#__PURE__*/React.createElement("div", {
+          className: "detail-page"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "detail-band"
+        }, /*#__PURE__*/React.createElement("button", {
           className: "btn ghost sm",
           onClick: onBack,
           style: {
@@ -5630,27 +6957,25 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "chevron-left",
           size: 15
-        }), "Workloads"), /*#__PURE__*/React.createElement("h1", {
-          style: {
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-3)"
-          }
-        }, w.id, /*#__PURE__*/React.createElement("span", {
+        }), "Workloads"), /*#__PURE__*/React.createElement("div", {
+          className: "detail-head"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dh-main"
+        }, /*#__PURE__*/React.createElement("h1", null, w.id, /*#__PURE__*/React.createElement("span", {
           className: "typechip lg"
         }, typeLabel(w.type))), /*#__PURE__*/React.createElement("div", {
           className: "wl-substatus"
         }, /*#__PURE__*/React.createElement(StatusBadge, {
           status: w.status,
-          pulse: true
+          pulse: w.status === "running" || w.status === "updating"
         }), /*#__PURE__*/React.createElement("span", {
           className: "faint"
         }, "\xB7"), /*#__PURE__*/React.createElement("span", {
           className: "mono"
-        }, w.replicas[0], "/", w.replicas[1]), /*#__PURE__*/React.createElement("span", {
+        }, w.mode === "job" ? "job" : w.replicas[0] + "/" + w.replicas[1]), /*#__PURE__*/React.createElement("span", {
           className: "faint"
         }, "\xB7"), /*#__PURE__*/React.createElement("span", {
-          className: "mono"
+          className: "mono img"
         }, w.image), /*#__PURE__*/React.createElement(UpdateBadge, {
           update: w.update,
           from: w.major && w.major[0],
@@ -5666,31 +6991,32 @@
         }, w.flags.map(b => /*#__PURE__*/React.createElement(DriftBadge, {
           key: b,
           kind: b
-        })))), /*#__PURE__*/React.createElement("div", {
-          className: "actions",
-          role: "toolbar",
-          "aria-label": "Actions for " + w.id
-        }, /*#__PURE__*/React.createElement(Act, {
+        })))), /*#__PURE__*/React.createElement(DetailActionBar, {
+          label: "Actions for " + w.id
+        }, /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "scroll-text",
           label: "Logs",
-          on: onOpenLogs,
+          onClick: () => onOpenLogs(w),
+          disabled: blocked,
           reason: "Agent offline \u2014 log stream unavailable"
-        }), /*#__PURE__*/React.createElement(Act, {
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "terminal-square",
           label: "Terminal",
-          on: onOpenTerminal,
-          reason: "Agent offline \u2014 terminal unavailable"
-        }), /*#__PURE__*/React.createElement(Act, {
+          onClick: () => onOpenTerminal(w),
+          disabled: blocked || w.noShell || w.status === "complete" || w.status === "failed",
+          reason: blocked ? "Agent offline — terminal unavailable" : w.noShell ? "Distroless image — no shell to attach" : "No running task to attach to"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "rotate-cw",
           label: "Restart",
-          on: onRestart,
-          reason: "Agent offline \u2014 runtime actions disabled"
-        }), /*#__PURE__*/React.createElement(Act, {
+          onClick: () => onRestart(w),
+          disabled: blocked || inFlight,
+          reason: blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "refresh-cw",
           label: "Refresh digest",
-          on: onRefresh,
           primary: true,
-          disabled: w.update !== "available",
+          onClick: () => onRefresh(w),
+          disabled: w.update !== "available" || blocked || inFlight,
           reason: refreshTip
         }), /*#__PURE__*/React.createElement("button", {
           className: "btn secondary",
@@ -5703,15 +7029,15 @@
           btnClass: "btn secondary icon",
           items: [{
             icon: "copy",
-            label: "Copy workload ID",
-            onClick: () => onCopy && onCopy(w.id, "workload ID")
+            label: "Copy " + (w.type === "Standalone" ? "container" : "service") + " name",
+            onClick: () => onCopy && onCopy(w.id, "name")
           }, w.update !== "available" && w.update !== "current" && {
             icon: "refresh-cw",
             label: "Force refresh against policy",
             disabled: blocked,
             hint: blocked ? "Agent offline" : undefined,
             onClick: () => onForceRefresh && onForceRefresh(w)
-          }, w.type === "Standalone" && {
+          }, (w.type === "Standalone" || w.type === "Compose") && {
             icon: "square",
             label: "Stop",
             disabled: blocked,
@@ -5721,103 +7047,322 @@
             divider: true
           }, {
             icon: "trash-2",
-            label: "Remove",
+            label: w.type === "Swarm" ? "Remove service" : "Remove",
             danger: true,
             disabled: blocked,
             hint: blocked ? "Agent offline — disabled" : undefined,
             onClick: () => onMore(w)
           }]
-        }))), w.stale && /*#__PURE__*/React.createElement("div", {
-          className: "banner warn",
-          role: "status",
+        })))), signals.length > 0 && /*#__PURE__*/React.createElement("div", {
+          className: "signal-stack"
+        }, signals.map((s, i) => /*#__PURE__*/React.createElement(Signal, {
+          key: i,
+          variant: s.v,
+          icon: s.icon,
+          title: s.title,
+          action: s.action
+        }, s.body))), /*#__PURE__*/React.createElement("div", {
+          className: "wd-grid"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "col-8"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "layers",
+          title: "Image & update",
+          right: /*#__PURE__*/React.createElement(UpdateBadge, {
+            update: w.update,
+            from: w.major && w.major[0],
+            to: w.major && w.major[1],
+            stale: w.stale
+          })
+        }, /*#__PURE__*/React.createElement(ImagePanel, {
+          w: w,
+          onRefresh: onRefresh,
+          blocked: blocked,
+          inFlight: inFlight
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "id-card",
+          title: "Identity & ownership"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: idRows
+        }))), w.forensics && /*#__PURE__*/React.createElement("div", {
+          className: "col-12"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "undo-2",
+          title: "Update & rollback forensics"
+        }, /*#__PURE__*/React.createElement(ForensicsPanel, {
+          f: w.forensics,
+          onCopy: onCopy
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "map-pin",
+          title: "Placement"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: [{
+            k: "Mode",
+            v: modeLabel(w)
+          }, {
+            k: "Nodes",
+            v: /*#__PURE__*/React.createElement("span", {
+              className: "nodechips"
+            }, w.nodes.map(n => /*#__PURE__*/React.createElement("button", {
+              key: n,
+              className: "nodechip clickable",
+              onClick: () => onOpenNode && onOpenNode(n)
+            }, n)))
+          }, {
+            k: "Replicas",
+            v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1],
+            mono: w.mode !== "job"
+          }, {
+            k: "Platform",
+            v: w.platform,
+            mono: true
+          }]
+        }), w.constraints && w.constraints.length > 0 && /*#__PURE__*/React.createElement("div", {
           style: {
-            marginBottom: "var(--space-4-5)"
+            marginTop: "var(--space-3)"
           }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Placement constraints"), /*#__PURE__*/React.createElement("div", {
+          className: "chiplist"
+        }, w.constraints.map(c => /*#__PURE__*/React.createElement("span", {
+          key: c,
+          className: "speckip"
         }, /*#__PURE__*/React.createElement("span", {
-          className: "x"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "wifi-off",
-          size: 17
+          className: "ck mono"
+        }, c))))))), /*#__PURE__*/React.createElement("div", {
+          className: "col-8"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "cpu",
+          title: "Runtime resources"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rt-summary"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rt-stat"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rk"
+        }, "CPU"), /*#__PURE__*/React.createElement("div", {
+          className: "rv mono"
+        }, w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—")), /*#__PURE__*/React.createElement("div", {
+          className: "rt-stat"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rk"
+        }, "Memory"), /*#__PURE__*/React.createElement("div", {
+          className: "rv mono"
+        }, w.mem)), /*#__PURE__*/React.createElement("div", {
+          className: "rt-stat"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rk"
+        }, "Ports"), /*#__PURE__*/React.createElement("div", {
+          className: "rv mono"
+        }, w.ports.length || "—")), /*#__PURE__*/React.createElement("div", {
+          className: "rt-stat"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rk"
+        }, "Mounts"), /*#__PURE__*/React.createElement("div", {
+          className: "rv mono"
+        }, w.mounts.length || "—"))), /*#__PURE__*/React.createElement("div", {
+          className: "rt-grid"
+        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Published ports"), /*#__PURE__*/React.createElement(PortsTable, {
+          ports: w.ports
+        })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "section-title"
+        }, "Networks"), /*#__PURE__*/React.createElement(NetworksTable, {
+          networks: w.networks
         })), /*#__PURE__*/React.createElement("div", {
-          className: "body"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "mono"
-        }, w.id), " runs on a node whose agent is unreachable (last contact ", /*#__PURE__*/React.createElement("b", null, w.lastSeen), "). The state below is last-known and may be stale \u2014 runtime actions, logs, and terminal are unavailable.")), /*#__PURE__*/React.createElement("div", {
-          className: "detail-grid"
+          className: "rt-wide"
         }, /*#__PURE__*/React.createElement("div", {
-          className: "card",
-          style: {
-            overflow: "hidden"
-          }
+          className: "section-title"
+        }, "Mounts"), /*#__PURE__*/React.createElement(MountsTable, {
+          mounts: w.mounts
+        }))), !w.cpu && /*#__PURE__*/React.createElement("div", {
+          className: "spec-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 13
+        }), "CPU / memory figures populate once the metrics endpoint reports for this workload."))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "tags",
+          title: "Configuration metadata"
         }, /*#__PURE__*/React.createElement("div", {
-          className: "tabs",
+          className: "section-title"
+        }, "Labels"), /*#__PURE__*/React.createElement(ChipList, {
+          items: w.labels,
+          kind: "label",
+          empty: "No labels."
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "section-title",
           style: {
-            padding: "0 var(--space-3)"
+            marginTop: "var(--space-3-5)"
           }
-        }, w.forensics && /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "forensics" ? " active" : ""),
-          onClick: () => setTab("forensics")
+        }, "Environment variables ", /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7 values redacted")), /*#__PURE__*/React.createElement(ChipList, {
+          items: w.envNames,
+          redacted: true,
+          empty: "No environment variables."
+        }), (w.configs.length > 0 || w.secrets.length > 0) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "section-title",
+          style: {
+            marginTop: "var(--space-3-5)"
+          }
+        }, "Configs & secrets ", /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7 name / ID only")), /*#__PURE__*/React.createElement("div", {
+          className: "chiplist"
+        }, w.configs.map(c => /*#__PURE__*/React.createElement("span", {
+          key: c,
+          className: "speckip"
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "undo-2",
-          size: 15
-        }), "Update & rollback"), /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "instances" ? " active" : ""),
-          onClick: () => setTab("instances")
+          name: "file-cog",
+          size: 12
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "ck mono"
+        }, c))), w.secrets.map(s => /*#__PURE__*/React.createElement("span", {
+          key: s,
+          className: "speckip"
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "layers",
-          size: 15
-        }), "Instances ", /*#__PURE__*/React.createElement("span", {
-          className: "faint mono"
-        }, tasks.length)), /*#__PURE__*/React.createElement("button", {
-          className: "tab" + (tab === "history" ? " active" : ""),
-          onClick: () => setTab("history")
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "history",
-          size: 15
-        }), "Timeline")), tab === "forensics" && w.forensics && /*#__PURE__*/React.createElement(ForensicsPanel, {
-          f: w.forensics
-        }), tab === "instances" && /*#__PURE__*/React.createElement("table", {
-          className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Instance"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", {
+          name: "key-round",
+          size: 12
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "ck mono"
+        }, s))))))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "scroll-text",
+          title: "Logs support"
+        }, /*#__PURE__*/React.createElement(LogsSupport, {
+          driver: w.logDriver,
+          available: w.logsAvailable !== false,
+          onOpenLogs: () => onOpenLogs(w),
+          blocked: blocked
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-12"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "boxes",
+          title: "Instances",
+          count: instances.length,
+          pad: false,
+          right: /*#__PURE__*/React.createElement("span", {
+            className: "faint",
+            style: {
+              fontSize: "var(--text-caption)"
+            }
+          }, "open an instance for full runtime detail \u2192")
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap"
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl flip instances-tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Instance"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", null, "Health / error"), /*#__PURE__*/React.createElement("th", {
           className: "num"
-        }, "Uptime"), /*#__PURE__*/React.createElement("th", null, "Digest"))), /*#__PURE__*/React.createElement("tbody", null, tasks.map(t => /*#__PURE__*/React.createElement("tr", {
-          key: t.slot,
-          style: {
-            cursor: "default"
-          }
-        }, /*#__PURE__*/React.createElement("th", {
-          scope: "row",
-          className: "rowhead mono",
-          style: {
-            fontSize: "var(--text-sm)"
-          }
-        }, t.slot), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Node"
+        }, "Age"), /*#__PURE__*/React.createElement("th", null, "Digest"))), /*#__PURE__*/React.createElement("tbody", null, instances.map(t => {
+          const openable = !!t.containerId || t.kind === "task";
+          const go = () => t.containerId ? onOpenContainer(t.containerId) : onOpenTask && onOpenTask(w, t);
+          const desiredDiff = t.desired && t.desired !== t.state && !(t.state === "running" && t.desired === "running");
+          return /*#__PURE__*/React.createElement("tr", {
+            key: t.label,
+            className: openable ? "rowlink" : "",
+            tabIndex: openable ? 0 : undefined,
+            role: openable ? "button" : undefined,
+            "aria-label": openable ? t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label : undefined,
+            onClick: openable ? go : undefined,
+            onKeyDown: openable ? e => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                go();
+              }
+            } : undefined
+          }, /*#__PURE__*/React.createElement("th", {
+            scope: "row",
+            className: "rowhead mono",
+            style: {
+              fontSize: "var(--text-sm)"
+            }
+          }, t.label, !t.containerId && t.kind === "task" && /*#__PURE__*/React.createElement("span", {
+            className: "inst-tag",
+            title: "No container exists yet \u2014 opens task inspect"
+          }, "task")), /*#__PURE__*/React.createElement("td", {
+            "data-label": "Node"
+          }, /*#__PURE__*/React.createElement("span", {
+            className: "nodechip"
+          }, t.node)), /*#__PURE__*/React.createElement("td", {
+            "data-label": "State"
+          }, /*#__PURE__*/React.createElement(StatusBadge, {
+            status: t.state,
+            pulse: t.state === "running"
+          }), desiredDiff && /*#__PURE__*/React.createElement("span", {
+            className: "desired-diff",
+            title: "Desired state: " + t.desired
+          }, "\u2192 ", t.desired)), /*#__PURE__*/React.createElement("td", {
+            "data-label": "Health / error"
+          }, t.err ? /*#__PURE__*/React.createElement("span", {
+            className: "mono err-text"
+          }, t.err) : t.exitCode != null ? /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, "exit ", t.exitCode) : t.health ? /*#__PURE__*/React.createElement("span", {
+            className: "subtle",
+            style: {
+              fontSize: "var(--text-caption)"
+            }
+          }, t.health) : /*#__PURE__*/React.createElement("span", {
+            className: "faint"
+          }, "\u2014")), /*#__PURE__*/React.createElement("td", {
+            "data-label": "Age",
+            className: "num"
+          }, t.age), /*#__PURE__*/React.createElement("td", {
+            "data-label": "Digest",
+            className: "mono",
+            style: {
+              fontSize: "var(--text-caption)",
+              color: "var(--fg-muted)"
+            }
+          }, fmtDigest(t.digest)));
+        })))))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "history",
+          title: "Recent activity",
+          right: /*#__PURE__*/React.createElement("button", {
+            className: "dash-link",
+            onClick: onBack && (() => {
+            }),
+            style: {
+              display: "none"
+            }
+          })
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "last-action"
         }, /*#__PURE__*/React.createElement("span", {
-          className: "nodechip"
-        }, t.node)), /*#__PURE__*/React.createElement("td", {
-          "data-label": "State"
-        }, /*#__PURE__*/React.createElement(StatusBadge, {
-          status: t.state
-        }), t.err && /*#__PURE__*/React.createElement("span", {
-          className: "danger mono",
-          style: {
-            fontSize: "var(--text-micro)",
-            marginLeft: "var(--space-2)",
-            color: "var(--danger-fg)"
-          }
-        }, t.err)), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Uptime",
-          className: "num"
-        }, t.since), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Digest",
-          className: "mono",
-          style: {
-            fontSize: "var(--text-caption)",
-            color: "var(--fg-muted)"
-          }
-        }, fmtDigest(t.digest)))))), tab === "history" && /*#__PURE__*/React.createElement("div", {
-          className: "card-b"
+          className: "la-k"
+        }, "Last action"), /*#__PURE__*/React.createElement("span", {
+          className: "la-v"
+        }, w.lastAction && w.lastAction !== "—" ? w.lastAction : "No DriftLock actions recorded.")), acts.length > 0 ? /*#__PURE__*/React.createElement("div", {
+          className: "act-mini"
+        }, acts.map((a, i) => /*#__PURE__*/React.createElement("div", {
+          key: i,
+          className: "am-row"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "am-t mono"
+        }, a.t.slice(11)), /*#__PURE__*/React.createElement("span", {
+          className: "am-action mono"
+        }, a.action), /*#__PURE__*/React.createElement("span", {
+          className: "am-detail subtle"
+        }, a.detail)))) : /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No DriftLock actions or audit entries for this workload yet."))), /*#__PURE__*/React.createElement("div", {
+          className: "col-6"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "git-commit-horizontal",
+          title: "Event timeline"
         }, tl ? /*#__PURE__*/React.createElement("div", {
           className: "timeline"
         }, tl.map((e, i) => /*#__PURE__*/React.createElement("div", {
@@ -5832,61 +7377,8 @@
         }, e.text, e.src && /*#__PURE__*/React.createElement("span", {
           className: "src"
         }, e.src))))) : /*#__PURE__*/React.createElement("div", {
-          className: "subtle",
-          style: {
-            fontSize: "var(--text-sm)",
-            padding: "var(--space-2) 0"
-          }
-        }, "No changes recorded in this window."))), /*#__PURE__*/React.createElement("div", {
-          style: {
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-4)"
-          }
-        }, /*#__PURE__*/React.createElement(ImagePanel, {
-          w: w,
-          onRefresh: onRefresh,
-          blocked: blocked
-        }), /*#__PURE__*/React.createElement("div", {
-          className: "card"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "card-h"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "ico"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "activity",
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "t"
-        }, "Runtime & placement")), /*#__PURE__*/React.createElement("div", {
-          className: "card-b"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "kv"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "Replicas"), /*#__PURE__*/React.createElement("span", {
-          className: "v mono"
-        }, w.replicas[0], " / ", w.replicas[1]), /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "Nodes"), /*#__PURE__*/React.createElement("span", {
-          className: "v"
-        }, w.nodes.join(", ")), /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "CPU"), /*#__PURE__*/React.createElement("span", {
-          className: "v mono"
-        }, w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"), /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "Memory"), /*#__PURE__*/React.createElement("span", {
-          className: "v mono"
-        }, w.mem), w.compose && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "Compose project"), /*#__PURE__*/React.createElement("span", {
-          className: "v mono"
-        }, w.compose)), /*#__PURE__*/React.createElement("span", {
-          className: "k"
-        }, "Last action"), /*#__PURE__*/React.createElement("span", {
-          className: "v"
-        }, w.lastAction || "—")))))));
+          className: "spec-empty"
+        }, "No Docker events, task changes, or notifications in this window.")))));
       }
 
       Object.assign(window, {
@@ -6301,15 +7793,45 @@
           icon: "circle-check",
           label: "Running"
         },
+        healthy: {
+          cls: "ok",
+          icon: "circle-check",
+          label: "Healthy"
+        },
+        complete: {
+          cls: "neutral",
+          icon: "check",
+          label: "Complete"
+        },
         failed: {
           cls: "danger",
           icon: "circle-x",
           label: "Failed"
         },
+        exited: {
+          cls: "danger",
+          icon: "circle-x",
+          label: "Exited"
+        },
+        rejected: {
+          cls: "danger",
+          icon: "circle-x",
+          label: "Rejected"
+        },
         paused: {
-          cls: "neutral",
+          cls: "warn",
           icon: "pause",
           label: "Paused"
+        },
+        updating: {
+          cls: "info",
+          icon: "loader",
+          label: "Updating"
+        },
+        starting: {
+          cls: "info",
+          icon: "loader",
+          label: "Starting"
         },
         pending: {
           cls: "info",
@@ -6824,8 +8346,11 @@
     (() => {
       /* DriftLock console — mock data (attached to window.DL)
    Aligned to the canonical UI specs (navigation / workloads / dashboard /
-   activity / nodes / resources). "Workload" is the user-facing unit; it groups
-   the underlying Swarm service / task / container observability objects. */
+   activity / nodes / resources / containers). "Workload" is the user-facing
+   unit; it groups the underlying Swarm service / task / container observability
+   objects. The Workload Detail + Container Detail redesign added the full
+   instance-level field set (network / storage / process / limits / timing /
+   image identity / logs support) and edge-case fixtures for state coverage. */
       window.DL = function() {
         const nodes = [{
           id: "castor",
@@ -6879,35 +8404,92 @@
             volumes: [1, "0.1 GB"],
             total: "2.1 GB"
           }
-        }, {
-          id: "helios",
-          role: "worker",
-          swarm: "ready",
-          agent: "offline",
-          lastSeen: "6m ago",
-          cpu: 0.18,
-          mem: 0.40,
-          services: 2,
-          containers: 5,
-          leader: false,
-          addr: "10.0.1.13",
-          engine: "27.3",
-          note: "Agent unreachable — inventory below is last-known and may be stale",
-          disk: {
-            total: "120 GB",
-            used: "—",
-            reclaimable: "—"
-          },
-          prune: null
-        }];
+        },
+          /* Degraded — heartbeat late / partial telemetry. Live actions still allowed
+     (nodes.md § Agent status); data may be stale. */
+          {
+            id: "rhea",
+            role: "worker",
+            swarm: "ready",
+            agent: "degraded",
+            lastSeen: "40s ago",
+            cpu: 0.29,
+            mem: 0.46,
+            services: 1,
+            containers: 3,
+            leader: false,
+            addr: "10.0.1.14",
+            engine: "27.2",
+            note: "Heartbeat is late — telemetry below may be a few cycles behind.",
+            disk: {
+              total: "120 GB",
+              used: "51 GB",
+              reclaimable: "3.4 GB"
+            },
+            prune: {
+              containers: [2, "0.2 GB"],
+              images: [5, "0.9 GB"],
+              buildcache: [0, "0.1 GB"],
+              networks: [1, "—"],
+              volumes: [1, "0.05 GB"],
+              total: "1.2 GB"
+            }
+          }, {
+            id: "helios",
+            role: "worker",
+            swarm: "ready",
+            agent: "offline",
+            lastSeen: "6m ago",
+            cpu: 0.18,
+            mem: 0.40,
+            services: 2,
+            containers: 5,
+            leader: false,
+            addr: "10.0.1.13",
+            engine: "27.3",
+            note: "Agent unreachable — inventory below is last-known and may be stale",
+            disk: {
+              total: "120 GB",
+              used: "—",
+              reclaimable: "—"
+            },
+            prune: null
+          }];
 
-        /* Workloads. Fields:
-       type   : Swarm | Compose | Standalone
-       status : running | failed | paused | pending        (runtime state)
-       update : current | available | major | pinned | monitor | registry-auth (image/update policy outcome)
-       flags  : runtime-drift badge keys (rollback-detected, agent-offline, unmanaged…)
-       major  : [from, to] when update === "major"            */
-        const workloads = [{
+        /* ---- Workloads -----------------------------------------------------------
+     Top-level (list) fields are unchanged; detail fields were added for the
+     redesign. wl() fills sane defaults so every workload carries the full set
+     the detail screen reads (no undefined access, no guessed values).
+       type    : Swarm | Compose | Standalone
+       status  : running | failed | paused | pending | updating | complete
+       update  : current | available | major | pinned | monitor | registry-auth
+       mode    : replicated | global | job        (Swarm task mode)
+       flags   : runtime-drift badge keys
+       pinKind : "semver" | "digest"              (how an image is pinned)
+       noShell : true → distroless image, terminal has no shell             */
+        const wl = o => Object.assign({
+          serviceId: "—",
+          stack: null,
+          mode: "replicated",
+          constraints: [],
+          ports: [],
+          networks: [],
+          mounts: [],
+          envNames: [],
+          labels: {},
+          configs: [],
+          secrets: [],
+          imageId: "—",
+          platform: "linux/amd64",
+          created: "—",
+          logDriver: "json-file",
+          logsAvailable: true,
+          flags: [],
+          cpu: 0,
+          mem: "—",
+          lastAction: "—"
+        }, o);
+        const workloads = [wl({
           id: "traefik",
           type: "Swarm",
           status: "running",
@@ -6922,8 +8504,41 @@
           mem: "98 MiB",
           lastAction: "restarted 14m ago",
           flags: ["rollback-detected"],
-          logDriver: "json-file",
-          logsAvailable: true,
+          serviceId: "x7k2p9d4m1qa",
+          stack: "edge",
+          mode: "replicated",
+          created: "2026-04-02",
+          imageId: "sha256:a91e7c…",
+          platform: "linux/amd64",
+          constraints: ["node.role == worker", "node.labels.tier == edge"],
+          ports: [{
+            published: 80,
+            target: 80,
+            proto: "tcp"
+          }, {
+            published: 443,
+            target: 443,
+            proto: "tcp"
+          }],
+          networks: ["ingress", "edge_proxy"],
+          mounts: [{
+            type: "bind",
+            src: "/var/run/docker.sock",
+            dest: "/var/run/docker.sock",
+            ro: true
+          }, {
+            type: "volume",
+            src: "traefik_acme",
+            dest: "/acme",
+            ro: false
+          }],
+          envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+          configs: ["traefik_static"],
+          secrets: ["cf_dns_token"],
+          labels: {
+            "com.docker.stack.namespace": "edge",
+            "traefik.enable": "true"
+          },
           forensics: {
             declaredRef: "dhi.io/traefik:3",
             resolvedDigest: "sha256:e21097bb4…44a8",
@@ -6933,13 +8548,14 @@
             lastStart: "2026-05-31 13:46:02 UTC",
             lastEnd: "2026-05-31 13:47:51 UTC",
             rollback: true,
+            rollbackPhase: "completed",
             failures: [{
               task: "traefik.2",
               node: "pollux",
               reason: "task rejected · health check failed"
             }]
           }
-        }, {
+        }), wl({
           id: "prometheus",
           type: "Compose",
           status: "running",
@@ -6952,11 +8568,33 @@
           cpu: 0.052,
           mem: "612 MiB",
           lastAction: "—",
-          flags: [],
-          logDriver: "json-file",
-          logsAvailable: true,
-          compose: "monitoring"
-        }, {
+          compose: "monitoring",
+          composeService: "prometheus",
+          created: "2026-03-18",
+          imageId: "sha256:3d9b41…",
+          ports: [{
+            published: 9090,
+            target: 9090,
+            proto: "tcp"
+          }],
+          networks: ["monitoring_default"],
+          mounts: [{
+            type: "volume",
+            src: "prom_data",
+            dest: "/prometheus",
+            ro: false
+          }, {
+            type: "bind",
+            src: "./prometheus.yml",
+            dest: "/etc/prometheus/prometheus.yml",
+            ro: true
+          }],
+          envNames: ["TZ"],
+          labels: {
+            "com.docker.compose.project": "monitoring",
+            "com.docker.compose.service": "prometheus"
+          }
+        }), wl({
           id: "qbittorrent",
           type: "Swarm",
           status: "running",
@@ -6969,11 +8607,33 @@
           cpu: 0.124,
           mem: "218 MiB",
           lastAction: "—",
-          flags: [],
-          logDriver: "json-file",
-          logsAvailable: true,
+          serviceId: "q8b3t7r1n5xy",
+          pinKind: "semver",
+          created: "2026-02-09",
+          imageId: "sha256:7c4a02…",
+          ports: [{
+            published: 8080,
+            target: 8080,
+            proto: "tcp"
+          }, {
+            published: 6881,
+            target: 6881,
+            proto: "tcp"
+          }],
+          networks: ["media_default"],
+          mounts: [{
+            type: "volume",
+            src: "qbt_config",
+            dest: "/config",
+            ro: false
+          }, {
+            type: "volume",
+            src: "downloads",
+            dest: "/downloads",
+            ro: false
+          }],
           releases: ["5.1.5 available", "5.2.0 available"]
-        }, {
+        }), wl({
           id: "jellyfin",
           type: "Compose",
           status: "running",
@@ -6986,11 +8646,33 @@
           cpu: 0.087,
           mem: "164 MiB",
           lastAction: "shell opened 31m ago",
-          flags: [],
-          logDriver: "json-file",
-          logsAvailable: true,
-          compose: "media"
-        }, {
+          compose: "media",
+          composeService: "jellyfin",
+          created: "2026-01-22",
+          imageId: "sha256:b1d7e9…",
+          ports: [{
+            published: 8096,
+            target: 8096,
+            proto: "tcp"
+          }],
+          networks: ["media_default"],
+          mounts: [{
+            type: "volume",
+            src: "jellyfin_config",
+            dest: "/config",
+            ro: false
+          }, {
+            type: "bind",
+            src: "/srv/media",
+            dest: "/media",
+            ro: true
+          }],
+          envNames: ["JELLYFIN_PublishedServerUrl"],
+          labels: {
+            "com.docker.compose.project": "media",
+            "com.docker.compose.service": "jellyfin"
+          }
+        }), wl({
           id: "postgres",
           type: "Swarm",
           status: "running",
@@ -7003,10 +8685,23 @@
           cpu: 0.052,
           mem: "612 MiB",
           lastAction: "—",
-          flags: [],
-          logDriver: "json-file",
-          logsAvailable: true
-        }, {
+          serviceId: "p5g1s9q2l8db",
+          stack: "core",
+          created: "2026-01-04",
+          imageId: "sha256:2e88af…",
+          networks: ["core_default"],
+          mounts: [{
+            type: "volume",
+            src: "pg_data",
+            dest: "/var/lib/postgresql/data",
+            ro: false
+          }],
+          envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
+          secrets: ["pg_password"],
+          labels: {
+            "com.docker.stack.namespace": "core"
+          }
+        }), wl({
           id: "redis-cache",
           type: "Swarm",
           status: "failed",
@@ -7023,10 +8718,23 @@
           flags: ["agent-offline"],
           stale: true,
           lastSeen: "6m ago",
-          logDriver: "json-file",
-          logsAvailable: true,
-          health: "task exited · OOMKilled"
-        }, {
+          health: "task exited · OOMKilled",
+          serviceId: "r3d1s5c9a2ch",
+          stack: "core",
+          created: "2026-01-04",
+          imageId: "sha256:c4e881…",
+          networks: ["core_default"],
+          mounts: [{
+            type: "volume",
+            src: "redis_data",
+            dest: "/data",
+            ro: false
+          }],
+          envNames: ["REDIS_MAXMEMORY"],
+          labels: {
+            "com.docker.stack.namespace": "core"
+          }
+        }), wl({
           id: "rabbitmq",
           type: "Compose",
           status: "running",
@@ -7041,11 +8749,34 @@
           lastAction: "—",
           stale: true,
           lastSeen: "6m ago",
-          flags: [],
           logDriver: "syslog",
           logsAvailable: false,
-          compose: "messaging"
-        }, {
+          compose: "messaging",
+          composeService: "rabbitmq",
+          created: "2026-02-28",
+          imageId: "sha256:5af0c2…",
+          ports: [{
+            published: 5672,
+            target: 5672,
+            proto: "tcp"
+          }, {
+            published: 15672,
+            target: 15672,
+            proto: "tcp"
+          }],
+          networks: ["messaging_default"],
+          mounts: [{
+            type: "volume",
+            src: "rabbit_data",
+            dest: "/var/lib/rabbitmq",
+            ro: false
+          }],
+          envNames: ["RABBITMQ_DEFAULT_USER", "RABBITMQ_DEFAULT_PASS"],
+          labels: {
+            "com.docker.compose.project": "messaging",
+            "com.docker.compose.service": "rabbitmq"
+          }
+        }), wl({
           id: "speedtest",
           type: "Standalone",
           status: "running",
@@ -7058,87 +8789,1170 @@
           cpu: 0.004,
           mem: "32 MiB",
           lastAction: "—",
-          flags: ["unmanaged"],
-          logDriver: "json-file",
-          logsAvailable: true
-        }];
+          created: "2026-05-20",
+          imageId: "sha256:1c0ab7…",
+          ports: [{
+            published: 3000,
+            target: 3000,
+            proto: "tcp"
+          }],
+          networks: ["bridge"],
+          mounts: [],
+          envNames: [],
+          labels: {}
+        }), /* ---- Edge-case fixtures (state coverage) ---- */
+          /* Updating — a rolling update in flight. One task is on the new spec, one is
+     still starting → desired state (running) differs from current (starting). */
+          wl({
+            id: "api-gateway",
+            type: "Swarm",
+            status: "updating",
+            update: "current",
+            image: "ghcr.io/acme/gateway:1.8",
+            replicas: [2, 3],
+            nodes: ["castor", "pollux"],
+            declared: "sha256:0a44ee19c…7b2c",
+            running: "sha256:0a44ee19c…7b2c",
+            cpu: 0.211,
+            mem: "340 MiB",
+            lastAction: "rolling update started 40s ago",
+            serviceId: "g4w9y2a7e3tk",
+            stack: "edge",
+            created: "2026-04-30",
+            imageId: "sha256:0a44ee…",
+            constraints: ["node.role == worker"],
+            ports: [{
+              published: 8088,
+              target: 8088,
+              proto: "tcp"
+            }],
+            networks: ["ingress", "edge_proxy"],
+            mounts: [{
+              type: "volume",
+              src: "gw_cache",
+              dest: "/var/cache/gw",
+              ro: false
+            }],
+            envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+            configs: ["gateway_routes"],
+            labels: {
+              "com.docker.stack.namespace": "edge"
+            },
+            forensics: {
+              declaredRef: "ghcr.io/acme/gateway:1.8",
+              resolvedDigest: "sha256:0a44ee19c…7b2c",
+              previousImage: "sha256:f1c0d8a44…9e7a",
+              updateState: "updating",
+              updateMsg: "Rolling task recreation in progress · 2 of 3 tasks on the new spec",
+              lastStart: "2026-06-03 14:00:31 UTC",
+              lastEnd: "—",
+              rollback: false,
+              rollbackPhase: null,
+              failures: []
+            }
+          }), /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit. */
+          wl({
+            id: "payments",
+            type: "Swarm",
+            status: "paused",
+            update: "available",
+            image: "ghcr.io/acme/payments:4",
+            replicas: [1, 2],
+            nodes: ["castor", "pollux"],
+            declared: "sha256:b7790aa12…3f4d",
+            running: "sha256:c2218bd55…8a01",
+            remote: "sha256:e90fa1c77…22bd",
+            cpu: 0.064,
+            mem: "190 MiB",
+            lastAction: "rollback paused 5m ago",
+            flags: ["rollback-detected"],
+            serviceId: "p2y8m4e1n7ts",
+            stack: "core",
+            created: "2026-03-11",
+            imageId: "sha256:c2218b…",
+            constraints: [],
+            ports: [{
+              published: 9100,
+              target: 9100,
+              proto: "tcp"
+            }],
+            networks: ["core_default"],
+            mounts: [],
+            envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+            secrets: ["pay_webhook_secret"],
+            labels: {
+              "com.docker.stack.namespace": "core"
+            },
+            forensics: {
+              declaredRef: "ghcr.io/acme/payments:4",
+              resolvedDigest: "sha256:c2218bd55…8a01",
+              previousImage: "sha256:b7790aa12…3f4d",
+              updateState: "rollback paused",
+              updateMsg: "Rollback paused — max failure ratio exceeded before all tasks reverted. 1 task still on the failed spec.",
+              lastStart: "2026-06-03 13:55:10 UTC",
+              lastEnd: "—",
+              rollback: true,
+              rollbackPhase: "paused",
+              failures: [{
+                task: "payments.2",
+                node: "pollux",
+                reason: "task failed · exit 1 · migrations error"
+              }]
+            }
+          }),
+          /* Registry auth/platform failure — image check could not authenticate; the
+     declared image is arm64 while the cluster runs amd64. */
+          wl({
+            id: "internal-api",
+            type: "Swarm",
+            status: "running",
+            update: "registry-auth",
+            image: "ghcr.io/acme/internal-api:2.4",
+            replicas: [1, 1],
+            nodes: ["castor"],
+            declared: "sha256:6612da09f…0c5e",
+            running: "sha256:6612da09f…0c5e",
+            cpu: 0.038,
+            mem: "126 MiB",
+            lastAction: "image check failed 6h ago",
+            serviceId: "i9n2t5e8r1ap",
+            stack: "core",
+            created: "2026-05-02",
+            platform: "linux/arm64",
+            imageId: "sha256:6612da…",
+            registryError: "401 Unauthorized — token expired for ghcr.io/acme",
+            networks: ["core_default"],
+            envNames: ["API_BASE_URL"],
+            secrets: ["registry_token"],
+            labels: {
+              "com.docker.stack.namespace": "core"
+            }
+          }),
+          /* Digest-pinned (immutable) — the declared reference is a digest, so no
+     same-reference refresh is even possible. */
+          wl({
+            id: "vault",
+            type: "Swarm",
+            status: "running",
+            update: "pinned",
+            image: "hashicorp/vault@sha256:44e1c9…f0",
+            replicas: [1, 1],
+            nodes: ["castor"],
+            declared: "sha256:44e1c90bb…a3f0",
+            running: "sha256:44e1c90bb…a3f0",
+            cpu: 0.021,
+            mem: "88 MiB",
+            lastAction: "—",
+            serviceId: "v4u1l7t9s2ec",
+            stack: "core",
+            pinKind: "digest",
+            created: "2026-01-04",
+            imageId: "sha256:44e1c9…",
+            ports: [{
+              published: 8200,
+              target: 8200,
+              proto: "tcp"
+            }],
+            networks: ["core_default"],
+            mounts: [{
+              type: "volume",
+              src: "vault_data",
+              dest: "/vault/data",
+              ro: false
+            }],
+            envNames: ["VAULT_ADDR"],
+            secrets: ["vault_unseal_key"],
+            labels: {
+              "com.docker.stack.namespace": "core"
+            }
+          }), /* Swarm job mode — run-to-completion, not a long-lived service. */
+          wl({
+            id: "backup-runner",
+            type: "Swarm",
+            status: "complete",
+            update: "current",
+            image: "ghcr.io/acme/backup:2.1",
+            replicas: [0, 1],
+            nodes: ["castor"],
+            declared: "sha256:3ab77c01e…9d22",
+            running: "sha256:3ab77c01e…9d22",
+            cpu: 0,
+            mem: "—",
+            lastAction: "job completed 1h ago",
+            serviceId: "b8a2c5k7r1un",
+            stack: "core",
+            mode: "job",
+            created: "2026-05-28",
+            imageId: "sha256:3ab77c…",
+            networks: ["core_default"],
+            mounts: [{
+              type: "volume",
+              src: "pg_data",
+              dest: "/backup/pg",
+              ro: true
+            }],
+            envNames: ["BACKUP_TARGET", "BACKUP_RETENTION"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.stack.job": "true"
+            }
+          }),
+          /* Distroless / no-shell — terminal cannot attach a shell; not a failure. On
+     the degraded node so degraded telemetry shows too. */
+          wl({
+            id: "coredns",
+            type: "Compose",
+            status: "running",
+            update: "current",
+            image: "gcr.io/coredns/coredns:1.11",
+            replicas: [1, 1],
+            nodes: ["rhea"],
+            declared: "sha256:91be40dd2…7c08",
+            running: "sha256:91be40dd2…7c08",
+            cpu: 0.009,
+            mem: "24 MiB",
+            lastAction: "—",
+            compose: "infra",
+            composeService: "coredns",
+            noShell: true,
+            created: "2026-04-14",
+            imageId: "sha256:91be40…",
+            ports: [{
+              published: 53,
+              target: 53,
+              proto: "udp"
+            }],
+            networks: ["infra_default"],
+            mounts: [{
+              type: "bind",
+              src: "./Corefile",
+              dest: "/Corefile",
+              ro: true
+            }],
+            envNames: [],
+            labels: {
+              "com.docker.compose.project": "infra",
+              "com.docker.compose.service": "coredns"
+            }
+          })];
+
+        /* ---- Swarm tasks (per service) -------------------------------------------
+     Each task carries the observability fields tasks.md requires: id, slot,
+     node, desired vs current state, error, exit code, image digest, container
+     id when one exists, and timestamps. A task that failed *before* a container
+     existed has containerId:null → Workload Detail opens task inspect, not
+     Container Detail. */
         const tasks = {
           traefik: [{
             slot: "traefik.1",
+            taskId: "z9d4f2a1",
             node: "castor",
+            desired: "running",
             state: "running",
             since: "14m",
-            digest: "sha256:e21097bb4…44a8"
+            digest: "sha256:e21097bb4…44a8",
+            containerId: "traefik.1.x8d4f2"
           }, {
             slot: "traefik.2",
+            taskId: "k1m9c7b3",
             node: "pollux",
+            desired: "running",
             state: "running",
             since: "14m",
-            digest: "sha256:e21097bb4…44a8"
+            digest: "sha256:e21097bb4…44a8",
+            containerId: "traefik.2.k1m9c7"
           }],
           "redis-cache": [{
             slot: "redis-cache.1",
+            taskId: "b3f0aa12",
             node: "helios",
+            desired: "running",
             state: "failed",
             since: "2m",
             digest: "—",
-            err: "exit 1 · OOMKilled"
+            containerId: "redis-cache.1.b3f0aa",
+            err: "exit 1 · OOMKilled",
+            exitCode: 137
+          }],
+          "api-gateway": [{
+            slot: "api-gateway.1",
+            taskId: "g1a7e3",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "9d",
+            digest: "sha256:0a44ee19c…7b2c",
+            containerId: "api-gateway.1.g1a7e3"
+          }, {
+            slot: "api-gateway.2",
+            taskId: "g2b8f4",
+            node: "pollux",
+            desired: "running",
+            state: "starting",
+            since: "38s",
+            digest: "sha256:0a44ee19c…7b2c",
+            containerId: "api-gateway.2.g2b8f4"
+          }, /* Failed before a container existed — scheduler rejected the task; opens task inspect. */
+            {
+              slot: "api-gateway.3",
+              taskId: "g3c9a5",
+              node: "pollux",
+              desired: "running",
+              state: "rejected",
+              since: "—",
+              digest: "sha256:0a44ee19c…7b2c",
+              containerId: null,
+              err: "no suitable node (scheduling constraints not satisfiable)"
+            }],
+          payments: [{
+            slot: "payments.1",
+            taskId: "p1d2e3",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "5m",
+            digest: "sha256:c2218bd55…8a01",
+            containerId: "payments.1.p1d2e3"
+          }, {
+            slot: "payments.2",
+            taskId: "p2f4a6",
+            node: "pollux",
+            desired: "shutdown",
+            state: "failed",
+            since: "5m",
+            digest: "sha256:b7790aa12…3f4d",
+            containerId: "payments.2.p2f4a6",
+            err: "exit 1 · migrations error",
+            exitCode: 1
+          }],
+          "internal-api": [{
+            slot: "internal-api.1",
+            taskId: "i1n2a3",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "6h",
+            digest: "sha256:6612da09f…0c5e",
+            containerId: "internal-api.1.i1n2a3"
+          }],
+          vault: [{
+            slot: "vault.1",
+            taskId: "v1a2u3",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "21d",
+            digest: "sha256:44e1c90bb…a3f0",
+            containerId: "vault.1.v1a2u3"
+          }],
+          "backup-runner": [{
+            slot: "backup-runner.1",
+            taskId: "b1k2u3",
+            node: "castor",
+            desired: "shutdown",
+            state: "complete",
+            since: "1h",
+            digest: "sha256:3ab77c01e…9d22",
+            containerId: "backup-runner.1.b1k2u3",
+            exitCode: 0
+          }],
+          postgres: [{
+            slot: "postgres.1",
+            taskId: "p9g1s2",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "20d",
+            digest: "sha256:5f0d7c93b…aa10",
+            containerId: "postgres.1.p9g1s2"
+          }],
+          qbittorrent: [{
+            slot: "qbittorrent.1",
+            taskId: "q8b3t7",
+            node: "castor",
+            desired: "running",
+            state: "running",
+            since: "12d",
+            digest: "sha256:9f2a1c7b4e…e4a0",
+            containerId: "qbittorrent.1.q8b3t7"
           }]
         };
 
-        /* Containers — instance-scoped, the escape hatch behind Workloads. */
-        const containers = [{
+        /* ---- Containers — instance-scoped, the escape hatch behind Workloads -------
+     mk() applies the full Container-Detail field set (containers.md § Required
+     Information) so every container resolves to a complete detail page; values
+     unknown from the Docker API are left as "—" rather than invented. */
+        const mk = o => Object.assign({
+          health: null,
+          restartCount: 0,
+          exitCode: null,
+          desiredState: "running",
+          taskErr: null,
+          taskId: null,
+          slot: null,
+          created: "—",
+          started: "—",
+          finished: null,
+          imageId: "—",
+          repoDigests: [],
+          platform: "linux/amd64",
+          networks: [],
+          exposedPorts: [],
+          publishedPorts: [],
+          mounts: [],
+          entrypoint: "—",
+          command: "—",
+          workdir: "/",
+          cpuLimit: "—",
+          memLimit: "—",
+          cpuReservation: "—",
+          memReservation: "—",
+          labels: {},
+          envNames: [],
+          logDriver: "json-file",
+          logsAvailable: true,
+          noShell: false,
+          composeProject: null,
+          composeService: null,
+          engine: "27.3"
+        }, o);
+        const containers = [mk({
           id: "traefik.1.x8d4f2",
+          name: "traefik.1.x8d4f2",
+          shortId: "9f2a1c7b4e8d",
+          fullId: "9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b",
           workload: "traefik",
           owner: "Swarm service",
           node: "castor",
           state: "running",
+          health: "healthy",
           image: "dhi.io/traefik:3",
-          since: "14m"
-        }, {
+          since: "14m",
+          taskId: "z9d4f2a1",
+          slot: "traefik.1",
+          restartCount: 0,
+          created: "2026-05-31 13:46:02",
+          started: "2026-05-31 13:46:05",
+          imageId: "sha256:a91e7c…",
+          repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
+          platform: "linux/amd64",
+          networks: [{
+            name: "ingress",
+            ip: "10.0.9.4"
+          }, {
+            name: "edge_proxy",
+            ip: "172.18.0.4"
+          }],
+          exposedPorts: ["80/tcp", "443/tcp", "8080/tcp"],
+          publishedPorts: [{
+            published: 80,
+            target: 80,
+            proto: "tcp"
+          }, {
+            published: 443,
+            target: 443,
+            proto: "tcp"
+          }],
+          mounts: [{
+            type: "bind",
+            src: "/var/run/docker.sock",
+            dest: "/var/run/docker.sock",
+            ro: true
+          }, {
+            type: "volume",
+            src: "traefik_acme",
+            dest: "/acme",
+            ro: false
+          }],
+          entrypoint: "/entrypoint.sh",
+          command: "traefik --configFile=/etc/traefik/traefik.yml",
+          workdir: "/",
+          cpuLimit: "1.0",
+          memLimit: "256 MiB",
+          cpuReservation: "0.25",
+          memReservation: "64 MiB",
+          envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+          labels: {
+            "com.docker.stack.namespace": "edge",
+            "com.docker.swarm.service.name": "traefik",
+            "com.docker.swarm.task.id": "z9d4f2a1"
+          }
+        }), mk({
           id: "traefik.2.k1m9c7",
+          name: "traefik.2.k1m9c7",
+          shortId: "k1m9c7b3aa44",
+          fullId: "k1m9c7b3aa4408e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de",
           workload: "traefik",
           owner: "Swarm service",
           node: "pollux",
           state: "running",
+          health: "healthy",
           image: "dhi.io/traefik:3",
-          since: "14m"
-        }, {
+          since: "14m",
+          taskId: "k1m9c7b3",
+          slot: "traefik.2",
+          restartCount: 1,
+          created: "2026-05-31 13:46:02",
+          started: "2026-05-31 13:47:51",
+          imageId: "sha256:a91e7c…",
+          repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
+          platform: "linux/amd64",
+          networks: [{
+            name: "ingress",
+            ip: "10.0.9.5"
+          }, {
+            name: "edge_proxy",
+            ip: "172.18.0.5"
+          }],
+          exposedPorts: ["80/tcp", "443/tcp", "8080/tcp"],
+          publishedPorts: [{
+            published: 80,
+            target: 80,
+            proto: "tcp"
+          }, {
+            published: 443,
+            target: 443,
+            proto: "tcp"
+          }],
+          mounts: [{
+            type: "bind",
+            src: "/var/run/docker.sock",
+            dest: "/var/run/docker.sock",
+            ro: true
+          }, {
+            type: "volume",
+            src: "traefik_acme",
+            dest: "/acme",
+            ro: false
+          }],
+          entrypoint: "/entrypoint.sh",
+          command: "traefik --configFile=/etc/traefik/traefik.yml",
+          workdir: "/",
+          cpuLimit: "1.0",
+          memLimit: "256 MiB",
+          cpuReservation: "0.25",
+          memReservation: "64 MiB",
+          envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+          labels: {
+            "com.docker.stack.namespace": "edge",
+            "com.docker.swarm.service.name": "traefik",
+            "com.docker.swarm.task.id": "k1m9c7b3"
+          }
+        }), mk({
           id: "prometheus-server.1",
+          name: "monitoring-prometheus-1",
+          shortId: "3d9b41c8e7a2",
+          fullId: "3d9b41c8e7a25f0d7c93baa10aa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44",
           workload: "prometheus",
           owner: "Compose service",
           node: "pollux",
           state: "running",
+          health: "healthy",
           image: "prom/prometheus:v3",
-          since: "3h"
-        }, {
+          since: "3h",
+          composeProject: "monitoring",
+          composeService: "prometheus",
+          restartCount: 0,
+          created: "2026-06-03 11:02:14",
+          started: "2026-06-03 11:02:16",
+          imageId: "sha256:3d9b41…",
+          repoDigests: ["prom/prometheus@sha256:5f0d7c93b…aa10"],
+          networks: [{
+            name: "monitoring_default",
+            ip: "172.20.0.2"
+          }],
+          exposedPorts: ["9090/tcp"],
+          publishedPorts: [{
+            published: 9090,
+            target: 9090,
+            proto: "tcp"
+          }],
+          mounts: [{
+            type: "volume",
+            src: "prom_data",
+            dest: "/prometheus",
+            ro: false
+          }, {
+            type: "bind",
+            src: "./prometheus.yml",
+            dest: "/etc/prometheus/prometheus.yml",
+            ro: true
+          }],
+          entrypoint: "/bin/prometheus",
+          command: "--config.file=/etc/prometheus/prometheus.yml",
+          workdir: "/prometheus",
+          cpuLimit: "—",
+          memLimit: "1 GiB",
+          envNames: ["TZ"],
+          labels: {
+            "com.docker.compose.project": "monitoring",
+            "com.docker.compose.service": "prometheus"
+          }
+        }), mk({
           id: "jellyfin.1",
+          name: "media-jellyfin-1",
+          shortId: "b1d7e9f4c0a8",
+          fullId: "b1d7e9f4c0a891fe7d10ba22c91fe7d10ba22c9f2a1c7b4e8d3c1a77de9c2a1b8e44a8",
           workload: "jellyfin",
           owner: "Compose service",
           node: "pollux",
           state: "running",
+          health: "healthy",
           image: "jellyfin/jellyfin:10.9",
-          since: "2d"
-        }, {
+          since: "2d",
+          composeProject: "media",
+          composeService: "jellyfin",
+          restartCount: 0,
+          created: "2026-06-01 09:14:00",
+          started: "2026-06-01 09:14:03",
+          imageId: "sha256:b1d7e9…",
+          repoDigests: ["jellyfin/jellyfin@sha256:7d10ba22c…91fe"],
+          networks: [{
+            name: "media_default",
+            ip: "172.19.0.3"
+          }],
+          exposedPorts: ["8096/tcp"],
+          publishedPorts: [{
+            published: 8096,
+            target: 8096,
+            proto: "tcp"
+          }],
+          mounts: [{
+            type: "volume",
+            src: "jellyfin_config",
+            dest: "/config",
+            ro: false
+          }, {
+            type: "bind",
+            src: "/srv/media",
+            dest: "/media",
+            ro: true
+          }],
+          entrypoint: "/jellyfin/jellyfin",
+          command: "—",
+          workdir: "/",
+          memLimit: "2 GiB",
+          envNames: ["JELLYFIN_PublishedServerUrl"],
+          labels: {
+            "com.docker.compose.project": "media",
+            "com.docker.compose.service": "jellyfin"
+          }
+        }), mk({
+          id: "postgres.1.p9g1s2",
+          name: "postgres.1.p9g1s2",
+          shortId: "2e88af0d7c93",
+          fullId: "2e88af0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f",
+          workload: "postgres",
+          owner: "Swarm service",
+          node: "castor",
+          state: "running",
+          health: "healthy",
+          image: "postgres:16.2",
+          since: "20d",
+          taskId: "p9g1s2",
+          slot: "postgres.1",
+          restartCount: 0,
+          created: "2026-05-14 02:10:00",
+          started: "2026-05-14 02:10:04",
+          imageId: "sha256:2e88af…",
+          repoDigests: ["postgres@sha256:5f0d7c93b…aa10"],
+          networks: [{
+            name: "core_default",
+            ip: "10.0.7.2"
+          }],
+          exposedPorts: ["5432/tcp"],
+          publishedPorts: [],
+          mounts: [{
+            type: "volume",
+            src: "pg_data",
+            dest: "/var/lib/postgresql/data",
+            ro: false
+          }],
+          entrypoint: "docker-entrypoint.sh",
+          command: "postgres",
+          workdir: "/",
+          memLimit: "1 GiB",
+          envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
+          labels: {
+            "com.docker.stack.namespace": "core",
+            "com.docker.swarm.service.name": "postgres"
+          }
+        }), mk({
           id: "redis-cache.1.b3f0aa",
+          name: "redis-cache.1.b3f0aa",
+          shortId: "c4e8810ff2a3",
+          fullId: "c4e8810ff2a31aa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f",
           workload: "redis-cache",
           owner: "Swarm service",
           node: "helios",
           state: "failed",
+          health: null,
           image: "redis:7.2",
           since: "—",
-          err: "OOMKilled"
-        }, {
+          taskId: "b3f0aa12",
+          slot: "redis-cache.1",
+          desiredState: "running",
+          restartCount: 4,
+          exitCode: 137,
+          taskErr: "task: non-zero exit (137) · OOMKilled",
+          created: "2026-06-03 13:50:11",
+          started: "2026-06-03 13:51:00",
+          finished: "2026-06-03 14:00:11",
+          imageId: "sha256:c4e881…",
+          repoDigests: ["redis@sha256:c4e8810ff…2a31"],
+          networks: [{
+            name: "core_default",
+            ip: "10.0.7.9"
+          }],
+          exposedPorts: ["6379/tcp"],
+          publishedPorts: [],
+          mounts: [{
+            type: "volume",
+            src: "redis_data",
+            dest: "/data",
+            ro: false
+          }],
+          entrypoint: "docker-entrypoint.sh",
+          command: "redis-server --maxmemory 256mb",
+          workdir: "/data",
+          cpuLimit: "0.5",
+          memLimit: "256 MiB",
+          envNames: ["REDIS_MAXMEMORY"],
+          labels: {
+            "com.docker.stack.namespace": "core",
+            "com.docker.swarm.service.name": "redis-cache"
+          }
+        }), mk({
+          id: "rabbitmq.1",
+          name: "messaging-rabbitmq-1",
+          shortId: "5af0c2e70b8d",
+          fullId: "5af0c2e70b8d42cc9f5e70b8d42cc9f5e70b8d9f2a1c7b4e8d3c1a77de9c2a1b8e44",
+          workload: "rabbitmq",
+          owner: "Compose service",
+          node: "helios",
+          state: "running",
+          health: "stale",
+          image: "rabbitmq:3.13-management",
+          since: "—",
+          composeProject: "messaging",
+          composeService: "rabbitmq",
+          restartCount: 0,
+          created: "2026-05-28 18:00:00",
+          started: "2026-05-28 18:00:09",
+          imageId: "sha256:5af0c2…",
+          repoDigests: ["rabbitmq@sha256:2cc9f5e70…b8d4"],
+          networks: [{
+            name: "messaging_default",
+            ip: "172.21.0.2"
+          }],
+          exposedPorts: ["5672/tcp", "15672/tcp"],
+          publishedPorts: [{
+            published: 5672,
+            target: 5672,
+            proto: "tcp"
+          }, {
+            published: 15672,
+            target: 15672,
+            proto: "tcp"
+          }],
+          mounts: [{
+            type: "volume",
+            src: "rabbit_data",
+            dest: "/var/lib/rabbitmq",
+            ro: false
+          }],
+          entrypoint: "docker-entrypoint.sh",
+          command: "rabbitmq-server",
+          workdir: "/",
+          logDriver: "syslog",
+          logsAvailable: false,
+          envNames: ["RABBITMQ_DEFAULT_USER", "RABBITMQ_DEFAULT_PASS"],
+          labels: {
+            "com.docker.compose.project": "messaging",
+            "com.docker.compose.service": "rabbitmq"
+          }
+        }), mk({
           id: "open-speed-test",
+          name: "open-speed-test",
+          shortId: "1c0ab771177d",
+          fullId: "1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c",
           workload: "speedtest",
           owner: "Standalone container",
           node: "castor",
           state: "running",
+          health: "healthy",
           image: "openspeedtest/latest",
-          since: "9d"
-        }];
+          since: "9d",
+          restartCount: 0,
+          created: "2026-05-31 08:00:00",
+          started: "2026-05-31 08:00:02",
+          imageId: "sha256:1c0ab7…",
+          repoDigests: ["openspeedtest@sha256:1c0ab7711…77de"],
+          networks: [{
+            name: "bridge",
+            ip: "172.17.0.6"
+          }],
+          exposedPorts: ["3000/tcp"],
+          publishedPorts: [{
+            published: 3000,
+            target: 3000,
+            proto: "tcp"
+          }],
+          mounts: [],
+          entrypoint: "/bin/sh",
+          command: "-c /start.sh",
+          workdir: "/",
+          envNames: [],
+          labels: {}
+        }), /* Edge-case container fixtures */
+          mk({
+            id: "api-gateway.1.g1a7e3",
+            name: "api-gateway.1.g1a7e3",
+            shortId: "0a44ee19c7b2",
+            fullId: "0a44ee19c7b2ce44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de9c",
+            workload: "api-gateway",
+            owner: "Swarm service",
+            node: "castor",
+            state: "running",
+            health: "healthy",
+            image: "ghcr.io/acme/gateway:1.8",
+            since: "9d",
+            taskId: "g1a7e3",
+            slot: "api-gateway.1",
+            restartCount: 0,
+            created: "2026-05-25 10:00:00",
+            started: "2026-05-25 10:00:03",
+            imageId: "sha256:0a44ee…",
+            repoDigests: ["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],
+            networks: [{
+              name: "ingress",
+              ip: "10.0.9.8"
+            }, {
+              name: "edge_proxy",
+              ip: "172.18.0.8"
+            }],
+            exposedPorts: ["8088/tcp"],
+            publishedPorts: [{
+              published: 8088,
+              target: 8088,
+              proto: "tcp"
+            }],
+            mounts: [{
+              type: "volume",
+              src: "gw_cache",
+              dest: "/var/cache/gw",
+              ro: false
+            }],
+            entrypoint: "/gateway",
+            command: "serve --config /etc/gw/config.yml",
+            workdir: "/",
+            cpuLimit: "2.0",
+            memLimit: "512 MiB",
+            envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+            labels: {
+              "com.docker.stack.namespace": "edge",
+              "com.docker.swarm.service.name": "api-gateway"
+            }
+          }), mk({
+            id: "api-gateway.2.g2b8f4",
+            name: "api-gateway.2.g2b8f4",
+            shortId: "0a44ee19c7b2",
+            fullId: "0a44ee19c7b2ce44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77df0",
+            workload: "api-gateway",
+            owner: "Swarm service",
+            node: "pollux",
+            state: "starting",
+            health: "starting",
+            image: "ghcr.io/acme/gateway:1.8",
+            since: "38s",
+            taskId: "g2b8f4",
+            slot: "api-gateway.2",
+            desiredState: "running",
+            restartCount: 0,
+            created: "2026-06-03 14:00:31",
+            started: "2026-06-03 14:00:33",
+            imageId: "sha256:0a44ee…",
+            repoDigests: ["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],
+            networks: [{
+              name: "ingress",
+              ip: "10.0.9.9"
+            }, {
+              name: "edge_proxy",
+              ip: "172.18.0.9"
+            }],
+            exposedPorts: ["8088/tcp"],
+            publishedPorts: [{
+              published: 8088,
+              target: 8088,
+              proto: "tcp"
+            }],
+            mounts: [{
+              type: "volume",
+              src: "gw_cache",
+              dest: "/var/cache/gw",
+              ro: false
+            }],
+            entrypoint: "/gateway",
+            command: "serve --config /etc/gw/config.yml",
+            workdir: "/",
+            cpuLimit: "2.0",
+            memLimit: "512 MiB",
+            envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+            labels: {
+              "com.docker.stack.namespace": "edge",
+              "com.docker.swarm.service.name": "api-gateway"
+            }
+          }), mk({
+            id: "payments.1.p1d2e3",
+            name: "payments.1.p1d2e3",
+            shortId: "c2218bd558a0",
+            fullId: "c2218bd558a01e90fa1c7722bd3f4db7790aa123f4dc2218bd558a01e90fa1c7722bd",
+            workload: "payments",
+            owner: "Swarm service",
+            node: "castor",
+            state: "running",
+            health: "healthy",
+            image: "ghcr.io/acme/payments:4",
+            since: "5m",
+            taskId: "p1d2e3",
+            slot: "payments.1",
+            restartCount: 0,
+            created: "2026-06-03 13:55:10",
+            started: "2026-06-03 13:55:13",
+            imageId: "sha256:c2218b…",
+            repoDigests: ["ghcr.io/acme/payments@sha256:c2218bd55…8a01"],
+            networks: [{
+              name: "core_default",
+              ip: "10.0.7.20"
+            }],
+            exposedPorts: ["9100/tcp"],
+            publishedPorts: [{
+              published: 9100,
+              target: 9100,
+              proto: "tcp"
+            }],
+            mounts: [],
+            entrypoint: "/payments",
+            command: "serve",
+            workdir: "/",
+            cpuLimit: "1.0",
+            memLimit: "256 MiB",
+            envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.swarm.service.name": "payments"
+            }
+          }), mk({
+            id: "payments.2.p2f4a6",
+            name: "payments.2.p2f4a6",
+            shortId: "b7790aa123f4",
+            fullId: "b7790aa123f4dc2218bd558a01e90fa1c7722bdb7790aa123f4dc2218bd558a01e90fa",
+            workload: "payments",
+            owner: "Swarm service",
+            node: "pollux",
+            state: "failed",
+            health: null,
+            image: "ghcr.io/acme/payments:4",
+            since: "—",
+            taskId: "p2f4a6",
+            slot: "payments.2",
+            desiredState: "shutdown",
+            restartCount: 2,
+            exitCode: 1,
+            taskErr: "task: non-zero exit (1) · migrations error",
+            created: "2026-06-03 13:55:10",
+            started: "2026-06-03 13:55:14",
+            finished: "2026-06-03 13:56:02",
+            imageId: "sha256:b7790a…",
+            repoDigests: ["ghcr.io/acme/payments@sha256:b7790aa12…3f4d"],
+            networks: [{
+              name: "core_default",
+              ip: "10.0.7.21"
+            }],
+            exposedPorts: ["9100/tcp"],
+            publishedPorts: [],
+            mounts: [],
+            entrypoint: "/payments",
+            command: "serve",
+            workdir: "/",
+            cpuLimit: "1.0",
+            memLimit: "256 MiB",
+            envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.swarm.service.name": "payments"
+            }
+          }), mk({
+            id: "internal-api.1.i1n2a3",
+            name: "internal-api.1.i1n2a3",
+            shortId: "6612da09f0c5",
+            fullId: "6612da09f0c5e6612da09f0c5e6612da09f0c5e9f2a1c7b4e8d3c1a77de9c2a1b8e44",
+            workload: "internal-api",
+            owner: "Swarm service",
+            node: "castor",
+            state: "running",
+            health: "healthy",
+            image: "ghcr.io/acme/internal-api:2.4",
+            since: "6h",
+            taskId: "i1n2a3",
+            slot: "internal-api.1",
+            restartCount: 0,
+            created: "2026-06-03 08:00:00",
+            started: "2026-06-03 08:00:04",
+            imageId: "sha256:6612da…",
+            repoDigests: ["ghcr.io/acme/internal-api@sha256:6612da09f…0c5e"],
+            platform: "linux/arm64",
+            networks: [{
+              name: "core_default",
+              ip: "10.0.7.30"
+            }],
+            exposedPorts: ["8080/tcp"],
+            publishedPorts: [],
+            mounts: [],
+            entrypoint: "/api",
+            command: "serve",
+            workdir: "/",
+            cpuLimit: "1.0",
+            memLimit: "256 MiB",
+            envNames: ["API_BASE_URL"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.swarm.service.name": "internal-api"
+            }
+          }), mk({
+            id: "vault.1.v1a2u3",
+            name: "vault.1.v1a2u3",
+            shortId: "44e1c90bba3f",
+            fullId: "44e1c90bba3f044e1c90bba3f044e1c90bba3f09f2a1c7b4e8d3c1a77de9c2a1b8e44a",
+            workload: "vault",
+            owner: "Swarm service",
+            node: "castor",
+            state: "running",
+            health: "healthy",
+            image: "hashicorp/vault@sha256:44e1c9…f0",
+            since: "21d",
+            taskId: "v1a2u3",
+            slot: "vault.1",
+            restartCount: 0,
+            created: "2026-05-13 00:00:00",
+            started: "2026-05-13 00:00:05",
+            imageId: "sha256:44e1c9…",
+            repoDigests: ["hashicorp/vault@sha256:44e1c90bb…a3f0"],
+            networks: [{
+              name: "core_default",
+              ip: "10.0.7.40"
+            }],
+            exposedPorts: ["8200/tcp"],
+            publishedPorts: [{
+              published: 8200,
+              target: 8200,
+              proto: "tcp"
+            }],
+            mounts: [{
+              type: "volume",
+              src: "vault_data",
+              dest: "/vault/data",
+              ro: false
+            }],
+            entrypoint: "/usr/local/bin/docker-entrypoint.sh",
+            command: "vault server -config=/vault/config",
+            workdir: "/",
+            memLimit: "128 MiB",
+            envNames: ["VAULT_ADDR"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.swarm.service.name": "vault"
+            }
+          }), mk({
+            id: "backup-runner.1.b1k2u3",
+            name: "backup-runner.1.b1k2u3",
+            shortId: "3ab77c01e9d2",
+            fullId: "3ab77c01e9d223ab77c01e9d223ab77c01e9d229f2a1c7b4e8d3c1a77de9c2a1b8e44",
+            workload: "backup-runner",
+            owner: "Swarm service",
+            node: "castor",
+            state: "complete",
+            health: null,
+            image: "ghcr.io/acme/backup:2.1",
+            since: "1h",
+            taskId: "b1k2u3",
+            slot: "backup-runner.1",
+            desiredState: "shutdown",
+            restartCount: 0,
+            exitCode: 0,
+            created: "2026-06-03 13:00:00",
+            started: "2026-06-03 13:00:05",
+            finished: "2026-06-03 13:04:41",
+            imageId: "sha256:3ab77c…",
+            repoDigests: ["ghcr.io/acme/backup@sha256:3ab77c01e…9d22"],
+            networks: [{
+              name: "core_default",
+              ip: "10.0.7.50"
+            }],
+            exposedPorts: [],
+            publishedPorts: [],
+            mounts: [{
+              type: "volume",
+              src: "pg_data",
+              dest: "/backup/pg",
+              ro: true
+            }],
+            entrypoint: "/backup.sh",
+            command: "--target s3://acme-backups",
+            workdir: "/",
+            envNames: ["BACKUP_TARGET", "BACKUP_RETENTION"],
+            labels: {
+              "com.docker.stack.namespace": "core",
+              "com.docker.stack.job": "true"
+            }
+          }), mk({
+            id: "coredns.1",
+            name: "infra-coredns-1",
+            shortId: "91be40dd27c0",
+            fullId: "91be40dd27c0891be40dd27c0891be40dd27c089f2a1c7b4e8d3c1a77de9c2a1b8e44",
+            workload: "coredns",
+            owner: "Compose service",
+            node: "rhea",
+            state: "running",
+            health: "healthy",
+            image: "gcr.io/coredns/coredns:1.11",
+            since: "26d",
+            composeProject: "infra",
+            composeService: "coredns",
+            restartCount: 0,
+            created: "2026-05-08 12:00:00",
+            started: "2026-05-08 12:00:01",
+            imageId: "sha256:91be40…",
+            repoDigests: ["gcr.io/coredns/coredns@sha256:91be40dd2…7c08"],
+            networks: [{
+              name: "infra_default",
+              ip: "172.22.0.2"
+            }],
+            exposedPorts: ["53/udp", "53/tcp"],
+            publishedPorts: [{
+              published: 53,
+              target: 53,
+              proto: "udp"
+            }],
+            mounts: [{
+              type: "bind",
+              src: "./Corefile",
+              dest: "/Corefile",
+              ro: true
+            }],
+            entrypoint: "/coredns",
+            command: "-conf /Corefile",
+            workdir: "/",
+            noShell: true,
+            memLimit: "64 MiB",
+            envNames: [],
+            labels: {
+              "com.docker.compose.project": "infra",
+              "com.docker.compose.service": "coredns"
+            }
+          })];
 
-        /* Resources — non-primary Docker objects, grouped per resources.md. */
+        /* ---- Resources — non-primary Docker objects, grouped per resources.md. */
         const resources = {
           networks: [{
             name: "ingress",
@@ -7303,6 +10117,65 @@
             kind: "warn",
             src: "notify",
             text: "Agent on helios offline · state may be stale"
+          }],
+          "api-gateway": [{
+            t: "14:00:33",
+            kind: "info",
+            src: "task",
+            text: "Task api-gateway.2 starting on pollux"
+          }, {
+            t: "14:00:31",
+            kind: "info",
+            src: "event",
+            text: "Service update started · order stop-first · parallelism 1"
+          }, {
+            t: "14:00:30",
+            kind: "warn",
+            src: "task",
+            text: "Task api-gateway.3 rejected · no suitable node"
+          }, {
+            t: "14:00:29",
+            kind: "info",
+            src: "audit",
+            text: "image_digest_refresh recorded · actor scheduler"
+          }],
+          payments: [{
+            t: "13:56:02",
+            kind: "warn",
+            src: "event",
+            text: "Rollback paused · max failure ratio exceeded"
+          }, {
+            t: "13:55:48",
+            kind: "danger",
+            src: "task",
+            text: "Task payments.2 failed on pollux · exit 1 · migrations error"
+          }, {
+            t: "13:55:10",
+            kind: "info",
+            src: "event",
+            text: "Service update started"
+          }],
+          "internal-api": [{
+            t: "08:00:12",
+            kind: "warn",
+            src: "op",
+            text: "Image check failed · 401 Unauthorized (ghcr.io/acme)"
+          }, {
+            t: "08:00:04",
+            kind: "info",
+            src: "task",
+            text: "Task internal-api.1 running on castor"
+          }],
+          "backup-runner": [{
+            t: "13:04:41",
+            kind: "ok",
+            src: "task",
+            text: "Job task completed · exit 0 · 1.2 GB written"
+          }, {
+            t: "13:00:05",
+            kind: "info",
+            src: "event",
+            text: "Job started · run-to-completion mode"
           }]
         };
 
@@ -7394,6 +10267,24 @@
           result: "ok",
           detail: "updated sha256:8be4… → sha256:e210…"
         }, {
+          t: "2026-06-03 14:00",
+          actor: "scheduler",
+          action: "service_update",
+          target: "api-gateway",
+          node: "castor",
+          trigger: "scheduled",
+          result: "ok",
+          detail: "rolling update started · 3 tasks"
+        }, {
+          t: "2026-06-03 13:56",
+          actor: "scheduler",
+          action: "service_rollback",
+          target: "payments",
+          node: "pollux",
+          trigger: "auto",
+          result: "warn",
+          detail: "rollback paused · failure ratio exceeded"
+        }, {
           t: "2026-06-03 13:46",
           actor: "roberto",
           action: "service_restart",
@@ -7402,6 +10293,15 @@
           trigger: "manual",
           result: "ok",
           detail: "rolling · 2 tasks"
+        }, {
+          t: "2026-06-03 13:04",
+          actor: "scheduler",
+          action: "job_run",
+          target: "backup-runner",
+          node: "castor",
+          trigger: "scheduled",
+          result: "ok",
+          detail: "completed · exit 0 · 1.2 GB"
         }, {
           t: "2026-06-03 11:20",
           actor: "scheduler",
@@ -7429,6 +10329,15 @@
           trigger: "scheduled",
           result: "warn",
           detail: "partial · agent offline · 1 skipped"
+        }, {
+          t: "2026-06-03 08:00",
+          actor: "scheduler",
+          action: "image_digest_refresh",
+          target: "internal-api",
+          node: "castor",
+          trigger: "scheduled",
+          result: "fail",
+          detail: "401 Unauthorized · token expired"
         }, {
           t: "2026-06-03 03:30",
           actor: "roberto",

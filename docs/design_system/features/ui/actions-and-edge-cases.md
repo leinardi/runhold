@@ -107,7 +107,40 @@ For a standalone container:
 Actions apply directly to this container.
 ```
 
-See [Containers](containers.md#ownership-behaviour) for the per-ownership behaviour table.
+### Container Action Matrix
+
+The action bar must vary availability, confirmation copy, and post-action expectation by owner. This is the canonical matrix; Container Detail
+([`ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx)) drives its ownership signal and confirmation wording from it.
+
+| Owner | Restart | Stop | Remove | Post-action expectation |
+| --- | --- | --- | --- | --- |
+| **Swarm task** | Discouraged — steer to service restart | Discouraged | Allowed, strong warning | Swarm recreates the task; the toast says so |
+| **Compose** | Allowed, recreate hint | Allowed, recreate hint | Allowed, recreate hint | Compose/IaC may recreate the container later |
+| **Standalone** | Allowed (direct) | Allowed (direct) | Allowed with preflight | No reconciliation — action applies directly |
+
+For Swarm and Compose containers the ownership signal banner and the confirmation copy steer the operator toward the service-level action; for
+standalone containers nothing is discouraged. Every dangerous path still runs the preflight and reassures that the declared IaC / source definition
+is **not** edited. See [Containers](containers.md#ownership-behaviour) for the full per-ownership behaviour table.
+
+## Disabled-With-Reason Tooltip
+
+An action a surface knows about but cannot run right now must stay **visible but disabled** with a tooltip naming the reason — never hidden, never
+silently inert. Hiding it loses the affordance; an unexplained disabled button looks like a bug. The tooltip states the cause and, where relevant,
+when
+the action becomes available.
+
+| Disabled because | Tooltip reason |
+| --- | --- |
+| Node agent offline | `Agent offline — action unavailable` |
+| No running task/container to attach to | `Container is not running` / `No running task to attach to` |
+| Refresh digest not applicable | Matrix reason — e.g. `Already current`, `Semver-pinned tag`, `Major upgrade needs an IaC change` |
+| Unsupported logging driver | `This driver doesn't expose logs to the Docker API` |
+| No shell in image (distroless) | `No shell to attach` |
+| Digest-pinned, nothing to refresh to | `No same-reference digest to refresh to` |
+| Permission denied | `Required role: <role>` (rendered inline, see error states) |
+
+The disabled state is presentational only — it must not look like a failure or a missing feature. Logs/terminal driver and shell reasons are framed as
+expected conditions, not DriftLock errors. See [Error, empty, and loading states](error-empty-loading-states.md#logs-support-and-shell-availability).
 
 ## Restart-Is-Technically-an-Update
 

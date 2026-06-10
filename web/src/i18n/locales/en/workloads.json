@@ -61,6 +61,7 @@
       },
       "fields": {
         "declaredRef": "Declared ref",
+        "noDeclaredRef": "— (no declared reference)",
         "running": "Running digest",
         "serviceId": "Service ID",
         "composeService": "Compose service",
@@ -133,7 +134,19 @@
         }
       },
       "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
-      "forensicsV02": "Rollback forensics arrive in v0.2",
+      "forensicsV02": "No rollback or update history for this workload.",
+      "forensics": {
+        "requestedRef": "Requested ref",
+        "resolvedDigest": "Resolved digest",
+        "previousSpec": "Previous spec",
+        "updateState": "Update state",
+        "detail": "Detail",
+        "window": "Window",
+        "windowValue": "{start} → {end}",
+        "failuresTitle": "Task failure timeline",
+        "rollbackPrefix": "rollback",
+        "scopeNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it exposes no arbitrary service-update controls and does not change your IaC."
+      },
       "config": {
         "labelsHeading": "Labels",
         "envHeading": "Environment variables",
@@ -149,8 +162,13 @@
     },
     "dialog": {
       "removeTitle": "Remove service",
-      "removeDescription": "Remove {name} from the cluster? This stops all tasks and deletes the service.",
-      "removeConfirm": "Remove"
+      "removeDescription": "Remove {name}? The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
+      "removeConfirm": "Remove",
+      "stopStandaloneTitle": "Stop {name}?",
+      "stopStandaloneDescription": "The standalone container is stopped. It is not removed and can be started again.",
+      "stopComposeTitle": "Stop {name}?",
+      "stopComposeDescription": "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply.",
+      "stopConfirm": "Stop"
     }
   }
 }

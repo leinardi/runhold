@@ -4,6 +4,7 @@
 import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
+import type { DLWorkloadForensics } from './dataset'
 import { DL } from './dataset'
 
 type Agent = components['schemas']['Agent']
@@ -58,7 +59,7 @@ function toNode(n: (typeof DL.nodes)[number]): Node {
     labels: {},
     cpuCount: 4,
     memBytes: 8 * 1024 * 1024 * 1024,
-    agentStatus: n.agent === 'online' ? 'online' : 'offline',
+    agentStatus: n.agent as Node['agentStatus'],
     lastSeenAt: relativeToISO(n.lastSeen),
   }
 }
@@ -73,71 +74,141 @@ function toAgent(n: (typeof DL.nodes)[number]): Agent {
     engineVersion: n.engine,
     swarmRole: n.role as Agent['swarmRole'],
     nodeId: nodeId(n.id),
-    status: n.agent === 'online' ? 'online' : 'offline',
+    status: n.agent as Agent['status'],
     enrolledAt: relativeToISO('90d'),
     lastSeenAt: relativeToISO(n.lastSeen),
-    lastError: n.agent === 'offline' ? 'agent unreachable' : null,
+    lastError: n.agent === 'offline' ? 'agent unreachable' : (n.agent === 'degraded' ? 'agent degraded' : null),
   }
 }
 
-function toService(w: (typeof DL.workloads)[number]): Service {
+function getServiceMode(mode?: string): Service['mode'] {
+  if (mode === 'job') return 'replicated-job'
+  return (mode ?? 'replicated') as Service['mode']
+}
+
+function getServiceUpdateState(status: string, update: string): string | null {
+  if (status === 'updating' || status === 'paused' || status === 'complete') return status
+  return update === 'current' ? null : update
+}
+
+function toService(w: (typeof DL.workloads)[number]): Service & { flags?: string[]; forensics?: DLWorkloadForensics } {
   return {
     serviceId: serviceId(w.id),
     name: w.id,
     imageRef: w.image,
     imageDigest: w.running !== '—' ? w.running : null,
-    mode: 'replicated',
+    mode: getServiceMode(w.mode),
     replicasDesired: w.replicas[1],
     replicasRunning: w.replicas[0],
-    updateState: w.status === 'running' ? null : w.status,
-    stackName: w.compose ?? null,
-    labels: {},
+    updateState: getServiceUpdateState(w.status, w.update),
+    stackName: w.stack ?? w.compose ?? null,
+    labels: w.labels ?? {},
     collectedAt: DEMO_NOW,
+    flags: w.flags,
+    forensics: w.forensics,
   }
 }
 
-function toTask(t: (typeof DL.tasks)[string][number], workloadSlug: string): Task {
+function getTaskDesiredState(state: string, desired?: string): 'running' | 'shutdown' {
+  return (desired ?? (state === 'failed' ? 'shutdown' : 'running')) as 'running' | 'shutdown'
+}
+
+function getTaskExitCode(state: string, exitCode?: number): number | null {
+  return exitCode !== undefined ? exitCode : (state === 'failed' ? 1 : null)
+}
+
+function getTaskContainerId(id?: string | null): string | null {
+  return id ? containerId(id) : null
+}
+
+function getTaskImageDigest(digest?: string): string | null {
+  return digest && digest !== '—' ? digest : null
+}
+
+function getTaskFinishedAt(state: string): string | null {
+  return state === 'failed' ? relativeToISO('2m') : null
+}
+
+function toTask(t: (typeof DL.tasks)[string][number], workloadSlug: string): Task & { imageDigest?: string | null } {
   const svcId = serviceId(workloadSlug)
   const slotNum = parseInt(t.slot.match(/\.(\d+)$/)?.[1] ?? '1', 10)
   const w = DL.workloads.find(x => x.id === workloadSlug)
   return {
-    taskId: taskId(t.slot),
+    taskId: t.taskId ? taskId(t.taskId) : taskId(t.slot),
     serviceId: svcId,
     slot: slotNum,
     nodeId: nodeId(t.node),
-    desiredState: t.state === 'failed' ? 'shutdown' : 'running',
+    desiredState: getTaskDesiredState(t.state, t.desired),
     currentState: t.state,
     error: t.err ?? null,
-    exitCode: t.state === 'failed' ? 1 : null,
+    exitCode: getTaskExitCode(t.state, t.exitCode),
     image: w?.image ?? '',
-    containerId: null,
+    containerId: getTaskContainerId(t.containerId),
     createdAt: relativeToISO(t.since),
     startedAt: relativeToISO(t.since),
-    finishedAt: t.state === 'failed' ? relativeToISO('2m') : null,
+    finishedAt: getTaskFinishedAt(t.state),
+    imageDigest: getTaskImageDigest(t.digest),
   }
+}
+
+function getComposeProject(c: (typeof DL.containers)[number], w?: (typeof DL.workloads)[number]): string | null {
+  return c.composeProject ?? (c.owner === 'Compose service' ? (w?.compose ?? c.workload) : null)
+}
+
+function getComposeService(c: (typeof DL.containers)[number]): string | null {
+  return c.composeService ?? (c.owner === 'Compose service' ? c.workload : null)
+}
+
+function mapContainerPorts(publishedPorts?: { published: number; target: number; proto: string }[]): Record<string, never>[] {
+  if (!publishedPorts) return []
+  return publishedPorts.map(p => ({
+    IP: '0.0.0.0',
+    PrivatePort: p.target,
+    PublicPort: p.published,
+    Type: p.proto,
+  })) as unknown as Record<string, never>[]
+}
+
+function getServiceId(c: (typeof DL.containers)[number]): string | null {
+  return (c.owner === 'Swarm service' || c.owner === 'Compose service')
+    ? serviceId(c.workload)
+    : null
+}
+
+function getContainerName(c: (typeof DL.containers)[number]): string {
+  return '/' + (c.name ?? c.id)
+}
+
+function getContainerStatus(state: string): string {
+  return state === 'failed' ? 'exited' : state
+}
+
+function getContainerHealth(health?: string | null): Container['healthStatus'] {
+  return (health === 'stale' ? null : health) as Container['healthStatus']
+}
+
+function getContainerTaskId(id?: string | null): string | null {
+  return id ? taskId(id) : null
 }
 
 function toContainer(c: (typeof DL.containers)[number]): Container {
   const w = DL.workloads.find(x => x.id === c.workload)
-  const svcId = (c.owner === 'Swarm service' || c.owner === 'Compose service')
-    ? serviceId(c.workload)
-    : null
   return {
     containerId: containerId(c.id),
-    name: '/' + c.id,
+    name: getContainerName(c),
     agentId: agentId(c.node),
     nodeId: nodeId(c.node),
     imageRef: c.image,
-    imageId: null,
-    status: c.state === 'failed' ? 'exited' : c.state,
-    healthStatus: null,
-    restartCount: 0,
-    taskId: null,
-    serviceId: svcId,
-    composeProject: c.owner === 'Compose service' ? (w?.compose ?? c.workload) : null,
-    composeService: c.owner === 'Compose service' ? c.workload : null,
-    labels: {},
-    ports: [],
+    imageId: c.imageId ?? null,
+    status: getContainerStatus(c.state),
+    healthStatus: getContainerHealth(c.health),
+    restartCount: c.restartCount ?? 0,
+    taskId: getContainerTaskId(c.taskId),
+    serviceId: getServiceId(c),
+    composeProject: getComposeProject(c, w),
+    composeService: getComposeService(c),
+    labels: c.labels ?? {},
+    ports: mapContainerPorts(c.publishedPorts),
     createdAt: relativeToISO(c.since),
     startedAt: relativeToISO(c.since),
     collectedAt: DEMO_NOW,
@@ -192,14 +263,14 @@ function toSecret(s: (typeof DL.resources.secrets)[number]): SwarmSecret {
   }
 }
 
-function resolveAuditTargetType(action: string): AuditEvent['targetType'] {
-  if (action.startsWith('node_')) return 'node'
+function resolveAuditTargetType(action: string, target: string): AuditEvent['targetType'] {
+  if (action.startsWith('node_') || NODE_SLUGS.has(target)) return 'node'
   if (action.startsWith('container_')) return 'container'
   return 'service'
 }
 
 function resolveAuditTargetId(action: string, target: string): string {
-  const type = resolveAuditTargetType(action)
+  const type = resolveAuditTargetType(action, target)
   if (type === 'node') return nodeId(target)
   if (type === 'container') return containerId(target)
   return serviceId(target)
@@ -212,7 +283,7 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
     operationId: auditId(index),
     trigger: a.trigger === 'manual' ? 'manual' : 'schedule',
     actor: a.actor,
-    targetType: resolveAuditTargetType(a.action),
+    targetType: resolveAuditTargetType(a.action, a.target),
     targetId: resolveAuditTargetId(a.action, a.target),
     targetName: a.target,
     nodeId: a.node ? nodeId(a.node) : null,
@@ -225,6 +296,8 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
 }
 
 // ─── Pre-computed collections ──────────────────────────────────────────────
+
+const NODE_SLUGS = new Set(DL.nodes.map(n => n.id))
 
 const ALL_AGENTS: Agent[] = DL.nodes.map(toAgent)
 const ALL_NODES: Node[] = DL.nodes.map(toNode)
@@ -305,6 +378,52 @@ export function getServiceData(id: string): Service | undefined {
   return SERVICE_BY_ID.get(id)
 }
 
+function mapServiceEnv(envNames?: string[]): string[] {
+  return envNames ? envNames.map(name => `${name}=`) : []
+}
+
+function mapServiceMounts(mounts?: { type: string; src: string; dest: string; ro: boolean }[]) {
+  if (!mounts) return []
+  return mounts.map(m => ({
+    Type: m.type,
+    Source: m.src,
+    Target: m.dest,
+    ReadOnly: m.ro,
+  }))
+}
+
+function mapServiceConfigs(configs?: string[]) {
+  if (!configs) return []
+  return configs.map(name => ({
+    ConfigName: name,
+    File: { Name: name },
+  }))
+}
+
+function mapServiceSecrets(secrets?: string[]) {
+  if (!secrets) return []
+  return secrets.map(name => ({
+    SecretName: name,
+    File: { Name: name },
+  }))
+}
+
+function mapServiceNetworks(networks?: string[]) {
+  if (!networks) return []
+  return networks.map(name => ({
+    Target: name,
+  }))
+}
+
+function mapServicePorts(ports?: { published: number; target: number; proto: string }[]) {
+  if (!ports) return []
+  return ports.map(p => ({
+    PublishedPort: p.published,
+    TargetPort: p.target,
+    Protocol: p.proto,
+  }))
+}
+
 export function inspectServiceData(id: string): Record<string, unknown> | undefined {
   const s = SERVICE_BY_ID.get(id)
   if (!s) return undefined
@@ -314,18 +433,35 @@ export function inspectServiceData(id: string): Record<string, unknown> | undefi
     Spec: {
       Name: s.name,
       TaskTemplate: {
-        ContainerSpec: { Image: s.imageRef },
+        ContainerSpec: {
+          Image: s.imageRef,
+          Env: mapServiceEnv(w?.envNames),
+          Mounts: mapServiceMounts(w?.mounts),
+          Configs: mapServiceConfigs(w?.configs),
+          Secrets: mapServiceSecrets(w?.secrets),
+        },
+        Placement: {
+          Constraints: w?.constraints ?? [],
+        },
+        LogDriver: w?.logDriver ? { Name: w.logDriver } : undefined,
+        Networks: mapServiceNetworks(w?.networks),
         RestartPolicy: { Condition: 'on-failure' },
       },
-      Mode: { Replicated: { Replicas: s.replicasDesired } },
+      Mode: {
+        Replicated: w?.mode === 'replicated' ? { Replicas: s.replicasDesired } : undefined,
+        Global: w?.mode === 'global' ? {} : undefined,
+      },
+      EndpointSpec: {
+        Ports: mapServicePorts(w?.ports),
+      },
     },
     UpdateStatus: { State: w?.status ?? 'running' },
   }
 }
 
 export function listTasksData(params: URLSearchParams): { items: Task[]; total: number } {
-  const svcId = params.get('serviceId')
-  const nId = params.get('nodeId')
+  const svcId = params.get('service_id') ?? params.get('serviceId')
+  const nId = params.get('node_id') ?? params.get('nodeId')
   let base = ALL_TASKS
   if (svcId) base = base.filter(t => t.serviceId === svcId)
   if (nId) base = base.filter(t => t.nodeId === nId)
@@ -337,9 +473,9 @@ export function getTaskData(id: string): Task | undefined {
 }
 
 export function listContainersData(params: URLSearchParams): { items: Container[]; total: number } {
-  const svcId = params.get('serviceId')
-  const nId = params.get('nodeId')
-  const aId = params.get('agentId')
+  const svcId = params.get('service_id') ?? params.get('serviceId')
+  const nId = params.get('node_id') ?? params.get('nodeId')
+  const aId = params.get('agent_id') ?? params.get('agentId')
   let base = ALL_CONTAINERS
   if (svcId) base = base.filter(c => c.serviceId === svcId)
   if (nId) base = base.filter(c => c.nodeId === nId)
@@ -351,23 +487,117 @@ export function getContainerData(id: string): Container | undefined {
   return CONTAINER_BY_ID.get(id)
 }
 
+function parseCpuQuota(cpuLimit?: string): number {
+  const cpuNum = cpuLimit ? parseFloat(cpuLimit) : 0
+  return isNaN(cpuNum) ? 0 : cpuNum * 100000
+}
+
+function parseMemLimit(limit?: string): number {
+  if (!limit || limit === '—') return 0
+  const m = limit.match(/^(\d+(?:\.\d+)?)\s*([GgMm])[Ii]?[Bb]/)
+  if (!m) return 0
+  const val = parseFloat(m[1])
+  const unit = m[2].toLowerCase()
+  if (unit === 'g') return val * 1024 * 1024 * 1024
+  if (unit === 'm') return val * 1024 * 1024
+  return 0
+}
+
+function buildPortBindings(publishedPorts?: { published: number; target: number; proto: string }[]): Record<string, unknown> {
+  const PortBindings: Record<string, unknown> = {}
+  if (publishedPorts) {
+    for (const p of publishedPorts) {
+      PortBindings[`${p.target}/${p.proto}`] = [{ HostPort: String(p.published) }]
+    }
+  }
+  return PortBindings
+}
+
+function mapContainerMounts(mounts?: { type: string; src: string; dest: string; ro: boolean }[]) {
+  if (!mounts) return []
+  return mounts.map(m => ({
+    Type: m.type,
+    Source: m.src,
+    Destination: m.dest,
+    RW: !m.ro,
+  }))
+}
+
+function mapContainerNetworks(networks?: { name: string; ip: string }[]) {
+  return networks ? Object.fromEntries(networks.map(n => [n.name, { IPAddress: n.ip }])) : {}
+}
+
+function buildContainerInspectState(status: string, src?: (typeof DL.containers)[number]) {
+  const running = status === 'running'
+  if (!src) {
+    return {
+      Status: status,
+      Running: running,
+      Pid: running ? 12345 : 0,
+      ExitCode: status === 'exited' ? 1 : 0,
+      Error: '',
+    }
+  }
+
+  const exitCode = src.exitCode ?? (status === 'exited' ? 1 : 0)
+  return {
+    Status: status,
+    Running: running,
+    Pid: running ? 12345 : 0,
+    ExitCode: exitCode,
+    Error: src.err || src.taskErr || '',
+  }
+}
+
+function buildContainerInspectConfig(imageRef: string, src?: (typeof DL.containers)[number]) {
+  return {
+    Image: imageRef,
+    Env: src?.envNames ? src.envNames.map(name => `${name}=`) : [],
+    Entrypoint: src?.entrypoint ?? null,
+    Cmd: src?.command ?? null,
+    WorkingDir: src?.workdir ?? '/',
+  }
+}
+
+function buildContainerInspectHostConfig(logDriver: string | undefined, cpuQuota: number, memBytes: number, PortBindings: Record<string, unknown>) {
+  return {
+    RestartPolicy: { Name: 'unless-stopped' },
+    LogConfig: { Type: logDriver ?? 'json-file' },
+    CpuQuota: cpuQuota,
+    CpuPeriod: 100000,
+    Memory: memBytes,
+    PortBindings,
+  }
+}
+
+function parsePlatform(platform?: string): [string, string] {
+  const [os, arch] = (platform ?? 'linux/amd64').split('/')
+  return [os ?? 'linux', arch ?? 'amd64']
+}
+
 export function inspectContainerData(id: string): Record<string, unknown> | undefined {
   const c = CONTAINER_BY_ID.get(id)
   if (!c) return undefined
   const src = DL.containers.find(x => containerId(x.id) === id)
+
+  const cpuQuota = parseCpuQuota(src?.cpuLimit)
+  const memBytes = parseMemLimit(src?.memLimit)
+  const PortBindings = buildPortBindings(src?.publishedPorts)
+  const [os, arch] = parsePlatform(src?.platform)
+
   return {
     Id: c.containerId,
-    Name: c.name,
-    State: {
-      Status: c.status,
-      Running: c.status === 'running',
-      Pid: c.status === 'running' ? 12345 : 0,
-      ExitCode: c.status === 'exited' ? 1 : 0,
-      Error: src?.err ?? '',
+    Name: '/' + (src?.name ?? c.containerId),
+    State: buildContainerInspectState(c.status, src),
+    Config: buildContainerInspectConfig(c.imageRef, src),
+    HostConfig: buildContainerInspectHostConfig(src?.logDriver, cpuQuota, memBytes, PortBindings),
+    Mounts: mapContainerMounts(src?.mounts),
+    NetworkSettings: {
+      Networks: mapContainerNetworks(src?.networks),
     },
-    Config: { Image: c.imageRef },
-    HostConfig: { RestartPolicy: { Name: 'unless-stopped' } },
-    NetworkSettings: { Networks: {} },
+    RepoDigests: src?.repoDigests ?? [],
+    Os: os,
+    Architecture: arch,
   }
 }
 
@@ -400,7 +630,7 @@ export function getSecretData(id: string): SwarmSecret | undefined {
 }
 
 export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; meta: PaginationMeta } {
-  const targetId = params.get('targetId')
+  const targetId = params.get('target_id') ?? params.get('targetId')
   const actor = params.get('actor')
   const limit = params.has('limit') ? Math.max(1, parseInt(params.get('limit')!, 10)) : 100
   const offset = params.has('offset') ? Math.max(0, parseInt(params.get('offset')!, 10)) : 0

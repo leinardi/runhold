@@ -30,6 +30,23 @@ export interface DLTask {
   since: string
   digest: string
   err?: string
+  taskId?: string
+  desired?: string
+  containerId?: string | null
+  exitCode?: number
+}
+
+export interface DLWorkloadForensics {
+  declaredRef: string
+  resolvedDigest: string
+  previousImage: string
+  updateState: string
+  updateMsg: string
+  lastStart: string
+  lastEnd: string
+  rollback: boolean
+  rollbackPhase?: string | null
+  failures?: { task: string; node: string; reason: string }[]
 }
 
 export interface DLWorkload {
@@ -50,12 +67,30 @@ export interface DLWorkload {
   logDriver?: string
   logsAvailable?: boolean
   compose?: string
+  composeService?: string
   releases?: string[]
   major?: [string, string]
   stale?: boolean
   lastSeen?: string
   health?: string
-  forensics?: unknown
+  forensics?: DLWorkloadForensics
+  serviceId?: string
+  stack?: string | null
+  mode?: string
+  constraints?: string[]
+  ports?: { published: number; target: number; proto: string }[]
+  networks?: string[]
+  mounts?: { type: string; src: string; dest: string; ro: boolean }[]
+  envNames?: string[]
+  labels?: Record<string, string>
+  configs?: string[]
+  secrets?: string[]
+  imageId?: string
+  platform?: string
+  created?: string
+  pinKind?: string
+  noShell?: boolean
+  registryError?: string
 }
 
 export interface DLContainer {
@@ -67,6 +102,41 @@ export interface DLContainer {
   image: string
   since: string
   err?: string
+  shortId?: string
+  fullId?: string
+  name?: string
+  health?: string | null
+  restartCount?: number
+  exitCode?: number | null
+  desiredState?: string
+  taskErr?: string | null
+  taskId?: string | null
+  slot?: string | null
+  created?: string
+  started?: string
+  finished?: string | null
+  imageId?: string
+  repoDigests?: string[]
+  platform?: string
+  networks?: { name: string; ip: string }[]
+  exposedPorts?: string[]
+  publishedPorts?: { published: number; target: number; proto: string }[]
+  mounts?: { type: string; src: string; dest: string; ro: boolean }[]
+  entrypoint?: string
+  command?: string
+  workdir?: string
+  cpuLimit?: string
+  memLimit?: string
+  cpuReservation?: string
+  memReservation?: string
+  labels?: Record<string, string>
+  envNames?: string[]
+  logDriver?: string
+  logsAvailable?: boolean
+  noShell?: boolean
+  composeProject?: string | null
+  composeService?: string | null
+  engine?: string
 }
 
 export interface DLNetworkEntry {

@@ -381,9 +381,9 @@ const staleTooltip = 'Agent offline — action unavailable'
                 </button>
               </RootDropdownMenuItem>
 
-              <!-- Stop — standalone workloads only (v0.6+) -->
+              <!-- Stop — standalone and compose workloads (v0.6+) -->
               <RootDropdownMenuItem
-                v-if="isStandalone"
+                v-if="workloadType !== 'swarm'"
                 as-child
                 :disabled="stale"
                 @select.prevent
@@ -458,9 +458,9 @@ const staleTooltip = 'Agent offline — action unavailable'
 
   <ConfirmDangerDialog
     :open="showConfirm"
-    title="Remove service"
-    :description="`Remove ${service.name} from the cluster? This stops all tasks and deletes the service.`"
-    confirm-label="Remove"
+    :title="t('workloads.dialog.removeTitle')"
+    :description="t('workloads.dialog.removeDescription', { name: service.name })"
+    :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
     @confirm="handleRemove"
     @cancel="showConfirm = false"

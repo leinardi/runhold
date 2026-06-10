@@ -251,19 +251,30 @@ function App() {
   });
 
   // Stop (standalone only) → preflight.
-  const doStop = (w) => setConfirm({
-    kind: "danger", icon: "square", preflight: true, title: `Stop ${w.id}?`,
-    usedBy: `${w.replicas[1]} container(s) on ${w.nodes.join(", ")}`,
-    protectedLabels: "—", lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-    willHappen: "The standalone container is stopped. It is not removed and can be started again.",
-    body: `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
-    scope: "Runtime only — your declared IaC is not edited.",
-    confirmLabel: "Stop", confirmIcon: "square",
-    onConfirm: () => {
-      setConfirm(null);
-      pushToast({ kind: "info", icon: "loader", title: `Stopping ${w.id}…` });
-    }
-  });
+  const doStop = (w) => {
+    const compose = w.type === "Compose";
+    setConfirm({
+      kind: "danger", icon: "square", preflight: true, title: `Stop ${w.id}?`,
+      usedBy: `${w.replicas[1]} container(s) on ${w.nodes.join(", ")}`,
+      protectedLabels: compose ? "com.docker.compose.project" : "—",
+      lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
+      willHappen: compose
+          ? "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply."
+          : "The standalone container is stopped. It is not removed and can be started again.",
+      body: compose
+          ? `Stopping <b>${w.id}</b> halts its container(s). <b>Compose / IaC may recreate</b> them later, but your declared definition is unchanged.`
+          : `Stopping <b>${w.id}</b> halts the container. Nothing will reconcile it back — it is standalone.`,
+      scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+      confirmLabel: "Stop", confirmIcon: "square",
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "info", icon: "loader", title: `Stopping ${w.id}…`,
+          msg: compose ? "Compose / IaC may recreate the container(s) on the next apply." : undefined
+        });
+      }
+    });
+  };
 
   // Restart-is-technically-an-update: keep the label "Restart" but spell it out.
   const doRestart = (w) => setConfirm({
@@ -287,7 +298,7 @@ function App() {
     protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
     lastSeen: w.lastAction || "active now",
     willHappen: w.type === "Swarm"
-        ? "Swarm will immediately attempt to reconcile this service back to its declared state."
+        ? "The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply."
         : "The container is removed. Compose/IaC may recreate it on the next apply.",
     body: `Removing <b>${w.id}</b> affects running state. Review what depends on it before continuing.`,
     scope: "This is a runtime action. Your declared IaC is the source of truth and is not edited.",

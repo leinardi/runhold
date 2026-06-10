@@ -37,7 +37,8 @@ function containerDrawerTarget(c) {
   return {
     id: c.name || c.id, image: c.image, type: "Standalone",
     replicas: [1, 1], nodes: [c.node],
-    logsAvailable: c.logsAvailable !== false, logDriver: c.logDriver
+    logsAvailable: c.logsAvailable !== false, logDriver: c.logDriver,
+    _container: c                                  // real container → container-shaped Inspect
   };
 }
 

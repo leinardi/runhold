@@ -306,7 +306,7 @@ window.DL = (function() {
     wl({
       id: "speedtest", type: "Standalone", status: "running", update: "monitor", image: "openspeedtest/latest", replicas: [1, 1], nodes: ["castor"],
       declared: "—", running: "sha256:1c0ab7711…77de", cpu: 0.004, mem: "32 MiB", lastAction: "—",
-      flags: ["unmanaged-resource"], created: "2026-05-20",
+      created: "2026-05-20",
       imageId: "sha256:1c0ab7…", ports: [{ published: 3000, target: 3000, proto: "tcp" }], networks: ["bridge"],
       mounts: [], envNames: [], labels: {}
     }),
