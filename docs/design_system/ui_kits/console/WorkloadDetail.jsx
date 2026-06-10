@@ -17,71 +17,104 @@
  * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Workload detail — the signature screen (workloads.md § Workload Detail).
-   Top area always carries status, image, update state, and the canonical
-   action bar. Common safe actions are never hidden; destructive actions live
-   behind the ⋯ overflow and open the dangerous-action preflight. */
+/* Workload Detail — the service/application-level view (workloads.md § Workload
+   Detail). Redesigned as a single scrollable page: a sticky identity + action
+   band, then state-specific troubleshooting signals, then grouped spec sections
+   (Image & update · Identity · Placement · Runtime · Configuration · Instances ·
+   Activity · Timeline). Layout/grouping is the design pass's; the product rules
+   (observe-not-author, agent-offline safety, instances→Container Detail) are the
+   spec's. */
 const { useState: _useStateDet } = React;
 
-function typeLabel(t) {
-  return t === "Swarm" ? "Swarm" : t === "Compose" ? "Compose" : "Standalone";
+function modeLabel(w) {
+  if (w.mode === "job") return "Job (run-to-completion)";
+  if (w.mode === "global") return "Global";
+  return "Replicated";
 }
 
-/* Image and Update panel — explanation of why an image can or cannot update is
-   first-class (workloads.md § Image and Update Panel + actions-and-edge-cases
-   § Update-Availability Framing). */
-function ImagePanel({ w, onRefresh, blocked }) {
+/* Unified instance rows for the workload — Swarm tasks when present, otherwise
+   the backing containers. ≤6 columns (workloads.md § Instances). */
+function instancesOf(w, data) {
+  if (w.type === "Swarm" && data.tasks[w.id]) {
+    return data.tasks[w.id].map((t) => ({
+      kind: "task", label: t.slot, node: t.node, state: t.state, desired: t.desired,
+      err: t.err, exitCode: t.exitCode, age: t.since, digest: t.digest,
+      containerId: t.containerId, taskId: t.taskId
+    }));
+  }
+  const cs = data.containers.filter((c) => c.workload === w.id);
+  if (cs.length) return cs.map((c) => ({
+    kind: "container", label: c.name || c.id, node: c.node, state: c.state, desired: c.desiredState,
+    err: c.taskErr, exitCode: c.exitCode, age: c.since, health: c.health,
+    digest: (c.repoDigests[0] || "").split("@")[1] || c.imageId, containerId: c.id
+  }));
+  return Array.from({ length: w.replicas[1] }, (_, i) => ({
+    kind: "task", label: w.id + "." + (i + 1), node: w.nodes[i % w.nodes.length],
+    state: i < w.replicas[0] ? "running" : "failed", age: "—", digest: w.running || "—", containerId: null
+  }));
+}
+
+/* Image & update — why an image can or cannot update is first-class
+   (workloads.md § Image and Update + actions-and-edge-cases § Update framing). */
+function ImagePanel({ w, onRefresh, blocked, inFlight }) {
   const U = UPDATE_BADGE[w.update];
+  const digestPinned = w.update === "pinned" && w.pinKind === "digest";
   return (
-      <div className="card">
-        <div className="card-h">
-          <span className="ico"><Icon name="layers" size={16} /></span>
-          <span className="t">Image &amp; update</span>
-          <span className="right"><UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} /></span>
-        </div>
-        <div className="card-b">
-          <div className="digest">
-            <div className="digline"><span className="tag">Declared ref</span><span
-                className="hash declared">{w.declared === "—" ? "— (unmanaged)" : w.image}</span></div>
-            <div className="digline"><span className="tag">Running</span><span className="hash same">{w.running}</span></div>
-            {w.remote && w.update === "available" && (
-                <div className="digline"><span className="tag">Remote</span><span className="arrow"><Icon name="arrow-right" size={14} /></span><span
-                    className="hash diff">{w.remote}</span></div>
-            )}
+      <div className="digest">
+        <div className="digline"><span className="tag">Declared</span><span
+            className="hash declared">{w.declared === "—" ? "— (unmanaged)" : w.image}</span></div>
+        <div className="digline"><span className="tag">Running</span><span className="hash same">{w.running}</span></div>
+        {w.remote && (w.update === "available") && (
+            <div className="digline"><span className="tag">Remote</span><span className="arrow"><Icon name="arrow-right" size={14} /></span><span
+                className="hash diff">{w.remote}</span></div>
+        )}
+        <div className="updnote">
+          <div className="us"><UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} /></div>
+          <div className="um">
+            {digestPinned ? "Immutable digest-pinned image — there is no same-reference digest to refresh to. Change the pinned digest in your IaC to move it."
+                : w.update === "registry-auth" ? (w.registryError || "Couldn’t authenticate to the registry to check for updates.")
+                    : (U ? U.tip : "")}
           </div>
-
-          <div className="updnote">
-            <div className="us">Status: {U ? U.label : "—"}</div>
-            <div className="um">{U ? U.tip : ""}</div>
-            {w.update === "pinned" && w.releases && (
-                <div className="rel-list">
-                  <div className="faint" style={{ fontSize: "var(--text-micro)", marginBottom: "var(--space-1)" }}>Newer releases visible:</div>
-                  {w.releases.map((r) => <span key={r} className="rel-chip">{r}</span>)}
+          {w.update === "pinned" && w.releases && (
+              <div className="rel-list">
+                <div className="faint" style={{ fontSize: "var(--text-micro)", marginBottom: "var(--space-1)" }}>Newer releases visible (informational
+                  — adopt via IaC):
                 </div>
-            )}
-          </div>
-
-          {w.update === "available" && (
-              <button className="btn primary" style={{ marginTop: "var(--space-3-5)" }} disabled={blocked} onClick={() => onRefresh(w)}>
-                <Icon name="refresh-cw" size={15} />Refresh digest
-              </button>
+                <div className="badge-row">{w.releases.map((r) => <span key={r} className="rel-chip">{r}</span>)}</div>
+              </div>
+          )}
+          {w.update === "major" && (
+              <div className="rel-list">
+                <span className="rel-chip">{w.major[1]} available — major upgrade needs an IaC change</span>
+              </div>
           )}
         </div>
+        {w.update === "available" && (
+            <ActionBtn icon="refresh-cw" label="Refresh digest" primary onClick={() => onRefresh(w)}
+                       disabled={blocked || inFlight}
+                       reason={blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"} />
+        )}
       </div>
   );
 }
 
-function ForensicsPanel({ f }) {
+function ForensicsPanel({ f, onCopy }) {
+  const phase = f.rollbackPhase;
   return (
-      <div className="card-b">
-        {f.rollback && <div className="badge-row" style={{ marginBottom: "var(--space-3-5)" }}><DriftBadge kind="rollback-detected" /></div>}
+      <React.Fragment>
+        {f.rollback && (
+            <div className="badge-row" style={{ marginBottom: "var(--space-3-5)" }}>
+              <DriftBadge kind="rollback-detected" />
+              {phase && <span className="typechip lg">rollback {phase}</span>}
+            </div>
+        )}
         <div className="forensic">
           <span className="k">Requested ref</span><span className="v mono">{f.declaredRef}</span>
           <span className="k">Resolved digest</span><span className="v mono">{f.resolvedDigest}</span>
           <span className="k">Previous spec</span><span className="v mono muted">{f.previousImage}</span>
           <span className="k">Update state</span>
           <span className="v" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <StatusBadge status={f.rollback ? "failed" : "running"} /><span>{f.updateState}</span>
+          <StatusBadge status={f.rollback ? (phase === "completed" ? "running" : "paused") : "updating"} /><span>{f.updateState}</span>
         </span>
           <span className="k">Detail</span><span className="v muted">{f.updateMsg}</span>
           <span className="k">Window</span><span className="v mono muted">{f.lastStart} → {f.lastEnd}</span>
@@ -110,7 +143,7 @@ function ForensicsPanel({ f }) {
           Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it exposes no arbitrary service-update controls and
           does not change your IaC.
         </div>
-      </div>
+      </React.Fragment>
   );
 }
 
@@ -126,197 +159,374 @@ function WorkloadDetail({
                           onMore,
                           onForceRefresh,
                           onStop,
-                          onCopy
+                          onCopy,
+                          onOpenContainer,
+                          onOpenTask,
+                          onOpenNode
                         }) {
-  const [tab, setTab] = _useStateDet(w.forensics ? "forensics" : "instances");
-  const blocked = !!w.stale;
-  const tasks = data.tasks[w.id] || Array.from({ length: w.replicas[1] }, (_, i) => ({
-    slot: w.id + "." + (i + 1),
-    node: w.nodes[i % w.nodes.length],
-    state: i < w.replicas[0] ? "running" : "failed",
-    since: "—", digest: w.running || "—"
-  }));
+  const blocked = !!w.stale;                         // agent offline
+  const inFlight = w.status === "updating" || w.status === "paused";
+  const instances = instancesOf(w, data);
   const tl = data.timeline[w.id];
+  const acts = data.activity.filter((a) => a.target === w.id).slice(0, 5);
 
-  // Refresh digest is a canonical action on every workload type, incl. Compose
-  // (review 5.1). It's enabled only for a same-reference digest refresh; for any
-  // other policy outcome it stays visible but greyed, with the reason.
-  const refreshTip = w.update === "available" ? "Agent offline — runtime actions disabled"
-      : w.update === "current" ? "Already current — running the declared digest."
-          : w.update === "pinned" ? "Refresh disabled by policy — semver-pinned tag."
-              : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload."
-                  : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it."
-                      : w.update === "registry-auth" ? "Can’t check — registry authentication failed."
-                          : "Digest refresh is unavailable.";
+  // Refresh digest reason matrix (stays visible but greyed for any non-available outcome).
+  const refreshTip = blocked ? "Agent offline — runtime actions disabled"
+      : inFlight ? "Update in progress — let it settle before refreshing"
+          : w.update === "current" ? "Already current — running the declared digest."
+              : w.update === "pinned" ? (w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag.")
+                  : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload."
+                      : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it."
+                          : w.update === "registry-auth" ? "Can’t check — registry authentication failed."
+                              : "Digest refresh is unavailable.";
 
-  const Act = ({ icon, label, on, primary, disabled, reason }) => {
-    const off = blocked || disabled;
-    const tip = blocked ? (reason || "Agent offline — action unavailable") : reason;
-    return off
-        ? <span className="has-tip"><button className={"btn " + (primary ? "primary" : "secondary")} disabled><Icon name={icon}
-                                                                                                                    size={15} />{label}</button>
-          {tip && <span className="tip">{tip}</span>}</span>
-        : <button className={"btn " + (primary ? "primary" : "secondary")} onClick={() => on(w)}><Icon name={icon} size={15} />{label}</button>;
-  };
+  // State-specific troubleshooting signals, most-urgent first.
+  const signals = [];
+  if (blocked) signals.push({
+    v: "warn", icon: "wifi-off", title: "This workload runs on a node whose agent is unreachable.",
+    body: <React.Fragment>Last contact <b>{w.lastSeen}</b>. The state below is last-known and may be stale — logs, terminal, restart, refresh, stop,
+      and remove are unavailable until the agent reconnects. Read-only inventory stays visible.</React.Fragment>,
+    action: <ActionBtn icon="server" label="View node" onClick={() => onOpenNode && onOpenNode(w.nodes[0])} />
+  });
+  if (w.status === "failed") signals.push({
+    v: "danger", icon: "circle-x", title: "Workload is failed.",
+    body: <React.Fragment>{w.health || "One or more tasks are not running."} Review the failed instances and the timeline below to diagnose without
+      opening raw JSON.</React.Fragment>
+  });
+  if (w.status === "updating") signals.push({
+    v: "info", icon: "loader", title: "Update in progress.",
+    body: "A rolling task recreation is underway. Avoid triggering another restart or refresh until it settles — runtime mutating actions are paused below."
+  });
+  if (w.forensics && w.forensics.rollback) signals.push({
+    v: w.forensics.rollbackPhase === "completed" ? "warn" : "danger", icon: "undo-2",
+    title: "Rollback " + (w.forensics.rollbackPhase || "detected") + ".",
+    body: w.forensics.updateMsg
+  });
+  if (w.update === "registry-auth") signals.push({
+    v: "danger", icon: "lock", title: "Image check failed — registry authentication.",
+    body: <React.Fragment>{w.registryError || "Couldn’t authenticate to the registry."} DriftLock can’t determine whether an update exists, so the
+      update state is shown as <b>registry auth failed</b> rather than a misleading “current”. Platform: <span
+          className="mono">{w.platform}</span>.</React.Fragment>
+  });
+  if (w.mode === "job" && w.status === "complete") signals.push({
+    v: "info", icon: "square-check", title: "Job completed.",
+    body: "This is a Swarm job (run-to-completion). DriftLock will not automatically restart or update it; re-running is an explicit action."
+  });
+  if (w.noShell) signals.push({
+    v: "info", icon: "terminal", title: "Distroless image — no interactive shell.",
+    body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a DriftLock failure."
+  });
+  if (w.logsAvailable === false) signals.push({
+    v: "warn", icon: "file-x", title: "Unsupported logging driver.",
+    body: <React.Fragment>The <span className="mono">{w.logDriver}</span> driver doesn’t expose logs to the Docker API. Opening Logs explains this
+      rather than showing an empty stream.</React.Fragment>
+  });
+
+  const idRows = [
+    { k: w.type === "Standalone" ? "Container name" : "Service name", v: w.id },
+    w.type !== "Standalone" && {
+      k: w.type === "Compose" ? "Compose service" : "Service ID",
+      v: <CopyableId value={w.type === "Compose" ? w.composeService : w.serviceId} onCopy={onCopy}
+                     what={w.type === "Compose" ? "Compose service" : "service ID"} />,
+      mono: true
+    },
+    w.compose && { k: "Compose project", v: w.compose, mono: true },
+    w.stack && { k: "Stack", v: w.stack, mono: true },
+    {
+      k: "Source",
+      v: <span className="typechip">{typeLabel(w.type)}{w.type === "Swarm" ? " service" : w.type === "Compose" ? " service" : " container"}</span>
+    },
+    { k: "Created", v: w.created, mono: true }
+  ];
 
   return (
-      <div>
-        <div className="page-head">
-          <div>
-            <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: "var(--space-2)", paddingLeft: "var(--space-1-5)" }}>
-              <Icon name="chevron-left" size={15} />Workloads
-            </button>
-            <h1 style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              {w.id}
-              <span className="typechip lg">{typeLabel(w.type)}</span>
-            </h1>
-            <div className="wl-substatus">
-              <StatusBadge status={w.status} pulse />
-              <span className="faint">·</span>
-              <span className="mono">{w.replicas[0]}/{w.replicas[1]}</span>
-              <span className="faint">·</span>
-              <span className="mono">{w.image}</span>
-              <UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} />
-              {w.stale && <Stale since={w.lastSeen} />}
+      <div className="detail-page">
+        {/* Sticky identity + action band */}
+        <div className="detail-band">
+          <button className="btn ghost sm" onClick={onBack} style={{ marginBottom: "var(--space-2)", paddingLeft: "var(--space-1-5)" }}>
+            <Icon name="chevron-left" size={15} />Workloads
+          </button>
+          <div className="detail-head">
+            <div className="dh-main">
+              <h1>
+                {w.id}
+                <span className="typechip lg">{typeLabel(w.type)}</span>
+              </h1>
+              <div className="wl-substatus">
+                <StatusBadge status={w.status} pulse={w.status === "running" || w.status === "updating"} />
+                <span className="faint">·</span>
+                <span className="mono">{w.mode === "job" ? "job" : w.replicas[0] + "/" + w.replicas[1]}</span>
+                <span className="faint">·</span>
+                <span className="mono img">{w.image}</span>
+                <UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} />
+                {w.stale && <Stale since={w.lastSeen} />}
+              </div>
+              {w.flags && w.flags.length > 0 && (
+                  <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <DriftBadge key={b} kind={b} />)}</div>
+              )}
             </div>
-            {w.flags && w.flags.length > 0 && (
-                <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <DriftBadge key={b} kind={b} />)}</div>
-            )}
-          </div>
-          {/* Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ */}
-          <div className="actions" role="toolbar" aria-label={"Actions for " + w.id}>
-            <Act icon="scroll-text" label="Logs" on={onOpenLogs} reason="Agent offline — log stream unavailable" />
-            <Act icon="terminal-square" label="Terminal" on={onOpenTerminal} reason="Agent offline — terminal unavailable" />
-            <Act icon="rotate-cw" label="Restart" on={onRestart} reason="Agent offline — runtime actions disabled" />
-            <Act icon="refresh-cw" label="Refresh digest" on={onRefresh} primary disabled={w.update !== "available"} reason={refreshTip} />
-            <button className="btn secondary" onClick={() => onInspect(w)}><Icon name="file-json" size={15} />Inspect</button>
-            <OverflowMenu label={"More actions for " + w.id} btnClass="btn secondary icon" items={[
-              { icon: "copy", label: "Copy workload ID", onClick: () => onCopy && onCopy(w.id, "workload ID") },
-              (w.update !== "available" && w.update !== "current") && {
-                icon: "refresh-cw",
-                label: "Force refresh against policy",
-                disabled: blocked,
-                hint: blocked ? "Agent offline" : undefined,
-                onClick: () => onForceRefresh && onForceRefresh(w)
-              },
-              (w.type === "Standalone") && {
-                icon: "square",
-                label: "Stop",
-                disabled: blocked,
-                hint: blocked ? "Agent offline" : undefined,
-                onClick: () => onStop && onStop(w)
-              },
-              { divider: true },
-              {
-                icon: "trash-2",
-                label: "Remove",
-                danger: true,
-                disabled: blocked,
-                hint: blocked ? "Agent offline — disabled" : undefined,
-                onClick: () => onMore(w)
-              }
-            ]} />
+            {/* Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ */}
+            <DetailActionBar label={"Actions for " + w.id}>
+              <ActionBtn icon="scroll-text" label="Logs" onClick={() => onOpenLogs(w)} disabled={blocked}
+                         reason="Agent offline — log stream unavailable" />
+              <ActionBtn icon="terminal-square" label="Terminal" onClick={() => onOpenTerminal(w)}
+                         disabled={blocked || w.noShell || w.status === "complete" || w.status === "failed"}
+                         reason={blocked ? "Agent offline — terminal unavailable" : w.noShell ? "Distroless image — no shell to attach" : "No running task to attach to"} />
+              <ActionBtn icon="rotate-cw" label="Restart" onClick={() => onRestart(w)} disabled={blocked || inFlight}
+                         reason={blocked ? "Agent offline — runtime actions disabled" : "Update in progress — let it settle first"} />
+              <ActionBtn icon="refresh-cw" label="Refresh digest" primary onClick={() => onRefresh(w)}
+                         disabled={w.update !== "available" || blocked || inFlight} reason={refreshTip} />
+              <button className="btn secondary" onClick={() => onInspect(w)}><Icon name="file-json" size={15} />Inspect</button>
+              <OverflowMenu label={"More actions for " + w.id} btnClass="btn secondary icon" items={[
+                {
+                  icon: "copy",
+                  label: "Copy " + (w.type === "Standalone" ? "container" : "service") + " name",
+                  onClick: () => onCopy && onCopy(w.id, "name")
+                },
+                (w.update !== "available" && w.update !== "current") && {
+                  icon: "refresh-cw",
+                  label: "Force refresh against policy",
+                  disabled: blocked,
+                  hint: blocked ? "Agent offline" : undefined,
+                  onClick: () => onForceRefresh && onForceRefresh(w)
+                },
+                (w.type === "Standalone") && {
+                  icon: "square",
+                  label: "Stop",
+                  disabled: blocked,
+                  hint: blocked ? "Agent offline" : undefined,
+                  onClick: () => onStop && onStop(w)
+                },
+                { divider: true },
+                {
+                  icon: "trash-2",
+                  label: w.type === "Swarm" ? "Remove service" : "Remove",
+                  danger: true,
+                  disabled: blocked,
+                  hint: blocked ? "Agent offline — disabled" : undefined,
+                  onClick: () => onMore(w)
+                }
+              ]} />
+            </DetailActionBar>
           </div>
         </div>
 
-        {w.stale && (
-            <div className="banner warn" role="status" style={{ marginBottom: "var(--space-4-5)" }}>
-              <span className="x"><Icon name="wifi-off" size={17} /></span>
-              <div className="body">
-                <span className="mono">{w.id}</span> runs on a node whose agent is unreachable (last contact <b>{w.lastSeen}</b>).
-                The state below is last-known and may be stale — runtime actions, logs, and terminal are unavailable.
-              </div>
+        {/* State signals */}
+        {signals.length > 0 && (
+            <div className="signal-stack">
+              {signals.map((s, i) => <Signal key={i} variant={s.v} icon={s.icon} title={s.title} action={s.action}>{s.body}</Signal>)}
             </div>
         )}
 
-        <div className="detail-grid">
-          <div className="card" style={{ overflow: "hidden" }}>
-            <div className="tabs" style={{ padding: "0 var(--space-3)" }}>
-              {w.forensics && (
-                  <button className={"tab" + (tab === "forensics" ? " active" : "")} onClick={() => setTab("forensics")}>
-                    <Icon name="undo-2" size={15} />Update &amp; rollback
-                  </button>
+        {/* Spec sections */}
+        <div className="wd-grid">
+          <div className="col-8">
+            <Section icon="layers" title="Image & update"
+                     right={<UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} />}>
+              <ImagePanel w={w} onRefresh={onRefresh} blocked={blocked} inFlight={inFlight} />
+            </Section>
+          </div>
+          <div className="col-4">
+            <Section icon="id-card" title="Identity & ownership">
+              <KV rows={idRows} />
+            </Section>
+          </div>
+
+          {w.forensics && (
+              <div className="col-12">
+                <Section icon="undo-2" title="Update & rollback forensics">
+                  <ForensicsPanel f={w.forensics} onCopy={onCopy} />
+                </Section>
+              </div>
+          )}
+
+          <div className="col-4">
+            <Section icon="map-pin" title="Placement">
+              <KV rows={[
+                { k: "Mode", v: modeLabel(w) },
+                {
+                  k: "Nodes",
+                  v: <span className="nodechips">{w.nodes.map((n) => <button key={n} className="nodechip clickable"
+                                                                             onClick={() => onOpenNode && onOpenNode(n)}>{n}</button>)}</span>
+                },
+                { k: "Replicas", v: w.mode === "job" ? "run-to-completion" : w.replicas[0] + " / " + w.replicas[1], mono: w.mode !== "job" },
+                { k: "Platform", v: w.platform, mono: true }
+              ]} />
+              {w.constraints && w.constraints.length > 0 && (
+                  <div style={{ marginTop: "var(--space-3)" }}>
+                    <div className="section-title">Placement constraints</div>
+                    <div className="chiplist">{w.constraints.map((c) => <span key={c} className="speckip"><span
+                        className="ck mono">{c}</span></span>)}</div>
+                  </div>
               )}
-              <button className={"tab" + (tab === "instances" ? " active" : "")} onClick={() => setTab("instances")}>
-                <Icon name="layers" size={15} />Instances <span className="faint mono">{tasks.length}</span>
-              </button>
-              <button className={"tab" + (tab === "history" ? " active" : "")} onClick={() => setTab("history")}>
-                <Icon name="history" size={15} />Timeline
-              </button>
-            </div>
+            </Section>
+          </div>
 
-            {tab === "forensics" && w.forensics && <ForensicsPanel f={w.forensics} />}
+          <div className="col-8">
+            <Section icon="cpu" title="Runtime resources">
+              <div className="rt-summary">
+                <div className="rt-stat">
+                  <div className="rk">CPU</div>
+                  <div className="rv mono">{w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"}</div>
+                </div>
+                <div className="rt-stat">
+                  <div className="rk">Memory</div>
+                  <div className="rv mono">{w.mem}</div>
+                </div>
+                <div className="rt-stat">
+                  <div className="rk">Ports</div>
+                  <div className="rv mono">{w.ports.length || "—"}</div>
+                </div>
+                <div className="rt-stat">
+                  <div className="rk">Mounts</div>
+                  <div className="rv mono">{w.mounts.length || "—"}</div>
+                </div>
+              </div>
+              <div className="rt-grid">
+                <div>
+                  <div className="section-title">Published ports</div>
+                  <PortsTable ports={w.ports} /></div>
+                <div>
+                  <div className="section-title">Networks</div>
+                  <NetworksTable networks={w.networks} /></div>
+                <div className="rt-wide">
+                  <div className="section-title">Mounts</div>
+                  <MountsTable mounts={w.mounts} /></div>
+              </div>
+              {!w.cpu && (
+                  <div className="spec-note"><Icon name="info" size={13} />CPU / memory figures populate once the metrics endpoint reports for this
+                    workload.</div>
+              )}
+            </Section>
+          </div>
 
-            {tab === "instances" && (
-                <table className="tbl flip">
+          <div className="col-6">
+            <Section icon="tags" title="Configuration metadata">
+              <div className="section-title">Labels</div>
+              <ChipList items={w.labels} kind="label" empty="No labels." />
+              <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Environment variables <span
+                  className="faint">· values redacted</span></div>
+              <ChipList items={w.envNames} redacted empty="No environment variables." />
+              {(w.configs.length > 0 || w.secrets.length > 0) && (
+                  <React.Fragment>
+                    <div className="section-title" style={{ marginTop: "var(--space-3-5)" }}>Configs &amp; secrets <span className="faint">· name / ID only</span>
+                    </div>
+                    <div className="chiplist">
+                      {w.configs.map((c) => <span key={c} className="speckip"><Icon name="file-cog" size={12} /><span
+                          className="ck mono">{c}</span></span>)}
+                      {w.secrets.map((s) => <span key={s} className="speckip"><Icon name="key-round" size={12} /><span className="ck mono">{s}</span></span>)}
+                    </div>
+                  </React.Fragment>
+              )}
+            </Section>
+          </div>
+
+          <div className="col-6">
+            <Section icon="scroll-text" title="Logs support">
+              <LogsSupport driver={w.logDriver} available={w.logsAvailable !== false} onOpenLogs={() => onOpenLogs(w)} blocked={blocked} />
+            </Section>
+          </div>
+
+          {/* Instances — compact, ≤6 columns; row opens Container Detail (or task inspect). */}
+          <div className="col-12">
+            <Section icon="boxes" title="Instances" count={instances.length} pad={false}
+                     right={<span className="faint" style={{ fontSize: "var(--text-caption)" }}>open an instance for full runtime detail →</span>}>
+              <div className="tbl-wrap">
+                <table className="tbl flip instances-tbl">
                   <thead>
                   <tr>
                     <th>Instance</th>
                     <th>Node</th>
                     <th>State</th>
-                    <th className="num">Uptime</th>
+                    <th>Health / error</th>
+                    <th className="num">Age</th>
                     <th>Digest</th>
                   </tr>
                   </thead>
                   <tbody>
-                  {tasks.map((t) => (
-                      <tr key={t.slot} style={{ cursor: "default" }}>
-                        <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{t.slot}</th>
-                        <td data-label="Node"><span className="nodechip">{t.node}</span></td>
-                        <td data-label="State">
-                          <StatusBadge status={t.state} />
-                          {t.err && <span className="danger mono" style={{
-                            fontSize: "var(--text-micro)",
-                            marginLeft: "var(--space-2)",
-                            color: "var(--danger-fg)"
-                          }}>{t.err}</span>}
-                        </td>
-                        <td data-label="Uptime" className="num">{t.since}</td>
-                        <td data-label="Digest" className="mono"
-                            style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
-                      </tr>
-                  ))}
+                  {instances.map((t) => {
+                    const openable = !!t.containerId || (t.kind === "task");
+                    const go = () => t.containerId ? onOpenContainer(t.containerId) : onOpenTask && onOpenTask(w, t);
+                    const desiredDiff = t.desired && t.desired !== t.state && !(t.state === "running" && t.desired === "running");
+                    return (
+                        <tr key={t.label} className={openable ? "rowlink" : ""} tabIndex={openable ? 0 : undefined}
+                            role={openable ? "button" : undefined}
+                            aria-label={openable ? (t.containerId ? "Open container detail for " + t.label : "Open task details for " + t.label) : undefined}
+                            onClick={openable ? go : undefined}
+                            onKeyDown={openable ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                go();
+                              }
+                            } : undefined}>
+                          <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>
+                            {t.label}
+                            {!t.containerId && t.kind === "task" &&
+                                <span className="inst-tag" title="No container exists yet — opens task inspect">task</span>}
+                          </th>
+                          <td data-label="Node"><span className="nodechip">{t.node}</span></td>
+                          <td data-label="State">
+                            <StatusBadge status={t.state} pulse={t.state === "running"} />
+                            {desiredDiff && <span className="desired-diff" title={"Desired state: " + t.desired}>→ {t.desired}</span>}
+                          </td>
+                          <td data-label="Health / error">
+                            {t.err ? <span className="mono err-text">{t.err}</span>
+                                : t.exitCode != null ? <span className="mono">exit {t.exitCode}</span>
+                                    : t.health ? <span className="subtle" style={{ fontSize: "var(--text-caption)" }}>{t.health}</span>
+                                        : <span className="faint">—</span>}
+                          </td>
+                          <td data-label="Age" className="num">{t.age}</td>
+                          <td data-label="Digest" className="mono"
+                              style={{ fontSize: "var(--text-caption)", color: "var(--fg-muted)" }}>{fmtDigest(t.digest)}</td>
+                        </tr>
+                    );
+                  })}
                   </tbody>
                 </table>
-            )}
-
-            {tab === "history" && (
-                <div className="card-b">
-                  {tl ? (
-                      <div className="timeline">
-                        {tl.map((e, i) => (
-                            <div key={i} className={"tl-row " + e.kind}>
-                              <span className="tm">{e.t}</span><span className="dot" />
-                              <span className="tx">{e.text}{e.src && <span className="src">{e.src}</span>}</span>
-                            </div>
-                        ))}
-                      </div>
-                  ) : (
-                      <div className="subtle" style={{ fontSize: "var(--text-sm)", padding: "var(--space-2) 0" }}>No changes recorded in this
-                        window.</div>
-                  )}
-                </div>
-            )}
+              </div>
+            </Section>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-            <ImagePanel w={w} onRefresh={onRefresh} blocked={blocked} />
-
-            <div className="card">
-              <div className="card-h"><span className="ico"><Icon name="activity" size={16} /></span><span
-                  className="t">Runtime &amp; placement</span></div>
-              <div className="card-b">
-                <div className="kv">
-                  <span className="k">Replicas</span><span className="v mono">{w.replicas[0]} / {w.replicas[1]}</span>
-                  <span className="k">Nodes</span><span className="v">{w.nodes.join(", ")}</span>
-                  <span className="k">CPU</span><span className="v mono">{w.cpu ? (w.cpu * 100).toFixed(1) + "%" : "—"}</span>
-                  <span className="k">Memory</span><span className="v mono">{w.mem}</span>
-                  {w.compose &&
-                      <React.Fragment><span className="k">Compose project</span><span className="v mono">{w.compose}</span></React.Fragment>}
-                  <span className="k">Last action</span><span className="v">{w.lastAction || "—"}</span>
-                </div>
+          <div className="col-6">
+            <Section icon="history" title="Recent activity" right={<button className="dash-link" onClick={onBack && (() => {
+            })} style={{ display: "none" }} />}>
+              <div className="last-action">
+                <span className="la-k">Last action</span>
+                <span className="la-v">{w.lastAction && w.lastAction !== "—" ? w.lastAction : "No DriftLock actions recorded."}</span>
               </div>
-            </div>
+              {acts.length > 0 ? (
+                  <div className="act-mini">
+                    {acts.map((a, i) => (
+                        <div key={i} className="am-row">
+                          <span
+                              className={"am-dot " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "fail" ? "danger" : "info")} />
+                          <span className="am-t mono">{a.t.slice(11)}</span>
+                          <span className="am-action mono">{a.action}</span>
+                          <span className="am-detail subtle">{a.detail}</span>
+                        </div>
+                    ))}
+                  </div>
+              ) : (
+                  <div className="spec-empty">No DriftLock actions or audit entries for this workload yet.</div>
+              )}
+            </Section>
+          </div>
+
+          <div className="col-6">
+            <Section icon="git-commit-horizontal" title="Event timeline">
+              {tl ? (
+                  <div className="timeline">
+                    {tl.map((e, i) => (
+                        <div key={i} className={"tl-row " + e.kind}>
+                          <span className="tm">{e.t}</span><span className="dot" />
+                          <span className="tx">{e.text}{e.src && <span className="src">{e.src}</span>}</span>
+                        </div>
+                    ))}
+                  </div>
+              ) : (
+                  <div className="spec-empty">No Docker events, task changes, or notifications in this window.</div>
+              )}
+            </Section>
           </div>
         </div>
       </div>

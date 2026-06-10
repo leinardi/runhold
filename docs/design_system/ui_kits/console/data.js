@@ -19,8 +19,11 @@
 
 /* DriftLock console — mock data (attached to window.DL)
    Aligned to the canonical UI specs (navigation / workloads / dashboard /
-   activity / nodes / resources). "Workload" is the user-facing unit; it groups
-   the underlying Swarm service / task / container observability objects. */
+   activity / nodes / resources / containers). "Workload" is the user-facing
+   unit; it groups the underlying Swarm service / task / container observability
+   objects. The Workload Detail + Container Detail redesign added the full
+   instance-level field set (network / storage / process / limits / timing /
+   image identity / logs support) and edge-case fixtures for state coverage. */
 window.DL = (function() {
   const nodes = [
     {
@@ -69,6 +72,32 @@ window.DL = (function() {
         total: "2.1 GB"
       }
     },
+    /* Degraded — heartbeat late / partial telemetry. Live actions still allowed
+       (nodes.md § Agent status); data may be stale. */
+    {
+      id: "rhea",
+      role: "worker",
+      swarm: "ready",
+      agent: "degraded",
+      lastSeen: "40s ago",
+      cpu: 0.29,
+      mem: 0.46,
+      services: 1,
+      containers: 3,
+      leader: false,
+      addr: "10.0.1.14",
+      engine: "27.2",
+      note: "Heartbeat is late — telemetry below may be a few cycles behind.",
+      disk: { total: "120 GB", used: "51 GB", reclaimable: "3.4 GB" },
+      prune: {
+        containers: [2, "0.2 GB"],
+        images: [5, "0.9 GB"],
+        buildcache: [0, "0.1 GB"],
+        networks: [1, "—"],
+        volumes: [1, "0.05 GB"],
+        total: "1.2 GB"
+      }
+    },
     {
       id: "helios",
       role: "worker",
@@ -88,14 +117,27 @@ window.DL = (function() {
     }
   ];
 
-  /* Workloads. Fields:
-       type   : Swarm | Compose | Standalone
-       status : running | failed | paused | pending        (runtime state)
-       update : current | available | major | pinned | monitor | registry-auth (image/update policy outcome)
-       flags  : runtime-drift badge keys (rollback-detected, agent-offline, unmanaged…)
-       major  : [from, to] when update === "major"            */
+  /* ---- Workloads -----------------------------------------------------------
+     Top-level (list) fields are unchanged; detail fields were added for the
+     redesign. wl() fills sane defaults so every workload carries the full set
+     the detail screen reads (no undefined access, no guessed values).
+       type    : Swarm | Compose | Standalone
+       status  : running | failed | paused | pending | updating | complete
+       update  : current | available | major | pinned | monitor | registry-auth
+       mode    : replicated | global | job        (Swarm task mode)
+       flags   : runtime-drift badge keys
+       pinKind : "semver" | "digest"              (how an image is pinned)
+       noShell : true → distroless image, terminal has no shell             */
+  const wl = (o) => Object.assign({
+    serviceId: "—", stack: null, mode: "replicated", constraints: [],
+    ports: [], networks: [], mounts: [], envNames: [], labels: {},
+    configs: [], secrets: [], imageId: "—", platform: "linux/amd64",
+    created: "—", logDriver: "json-file", logsAvailable: true,
+    flags: [], cpu: 0, mem: "—", lastAction: "—"
+  }, o);
+
   const workloads = [
-    {
+    wl({
       id: "traefik",
       type: "Swarm",
       status: "running",
@@ -110,37 +152,104 @@ window.DL = (function() {
       mem: "98 MiB",
       lastAction: "restarted 14m ago",
       flags: ["rollback-detected"],
-      logDriver: "json-file",
-      logsAvailable: true,
+      serviceId: "x7k2p9d4m1qa",
+      stack: "edge",
+      mode: "replicated",
+      created: "2026-04-02",
+      imageId: "sha256:a91e7c…",
+      platform: "linux/amd64",
+      constraints: ["node.role == worker", "node.labels.tier == edge"],
+      ports: [{ published: 80, target: 80, proto: "tcp" }, { published: 443, target: 443, proto: "tcp" }],
+      networks: ["ingress", "edge_proxy"],
+      mounts: [{ type: "bind", src: "/var/run/docker.sock", dest: "/var/run/docker.sock", ro: true }, {
+        type: "volume",
+        src: "traefik_acme",
+        dest: "/acme",
+        ro: false
+      }],
+      envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+      configs: ["traefik_static"],
+      secrets: ["cf_dns_token"],
+      labels: { "com.docker.stack.namespace": "edge", "traefik.enable": "true" },
       forensics: {
         declaredRef: "dhi.io/traefik:3", resolvedDigest: "sha256:e21097bb4…44a8", previousImage: "sha256:8be4471aa…d9c2",
         updateState: "rollback completed", updateMsg: "Update paused after task failures, then rolled back to the previous spec",
-        lastStart: "2026-05-31 13:46:02 UTC", lastEnd: "2026-05-31 13:47:51 UTC", rollback: true,
+        lastStart: "2026-05-31 13:46:02 UTC", lastEnd: "2026-05-31 13:47:51 UTC", rollback: true, rollbackPhase: "completed",
         failures: [{ task: "traefik.2", node: "pollux", reason: "task rejected · health check failed" }]
       }
-    },
-    {
+    }),
+    wl({
       id: "prometheus", type: "Compose", status: "running", update: "current", image: "prom/prometheus:v3", replicas: [1, 1], nodes: ["pollux"],
       declared: "sha256:5f0d7c93b…aa10", running: "sha256:5f0d7c93b…aa10", cpu: 0.052, mem: "612 MiB", lastAction: "—",
-      flags: [], logDriver: "json-file", logsAvailable: true, compose: "monitoring"
-    },
-    {
-      id: "qbittorrent", type: "Swarm", status: "running", update: "pinned", image: "qbittorrent:5.1.4", replicas: [1, 1], nodes: ["castor"],
-      declared: "sha256:9f2a1c7b4e…e4a0", running: "sha256:9f2a1c7b4e…e4a0", cpu: 0.124, mem: "218 MiB", lastAction: "—",
-      flags: [], logDriver: "json-file", logsAvailable: true,
+      compose: "monitoring", composeService: "prometheus", created: "2026-03-18",
+      imageId: "sha256:3d9b41…", ports: [{ published: 9090, target: 9090, proto: "tcp" }], networks: ["monitoring_default"],
+      mounts: [{ type: "volume", src: "prom_data", dest: "/prometheus", ro: false }, {
+        type: "bind",
+        src: "./prometheus.yml",
+        dest: "/etc/prometheus/prometheus.yml",
+        ro: true
+      }],
+      envNames: ["TZ"], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+    }),
+    wl({
+      id: "qbittorrent",
+      type: "Swarm",
+      status: "running",
+      update: "pinned",
+      image: "qbittorrent:5.1.4",
+      replicas: [1, 1],
+      nodes: ["castor"],
+      declared: "sha256:9f2a1c7b4e…e4a0",
+      running: "sha256:9f2a1c7b4e…e4a0",
+      cpu: 0.124,
+      mem: "218 MiB",
+      lastAction: "—",
+      serviceId: "q8b3t7r1n5xy",
+      pinKind: "semver",
+      created: "2026-02-09",
+      imageId: "sha256:7c4a02…",
+      ports: [{ published: 8080, target: 8080, proto: "tcp" }, { published: 6881, target: 6881, proto: "tcp" }],
+      networks: ["media_default"],
+      mounts: [{ type: "volume", src: "qbt_config", dest: "/config", ro: false }, {
+        type: "volume",
+        src: "downloads",
+        dest: "/downloads",
+        ro: false
+      }],
       releases: ["5.1.5 available", "5.2.0 available"]
-    },
-    {
+    }),
+    wl({
       id: "jellyfin", type: "Compose", status: "running", update: "current", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
       declared: "sha256:7d10ba22c…91fe", running: "sha256:7d10ba22c…91fe", cpu: 0.087, mem: "164 MiB", lastAction: "shell opened 31m ago",
-      flags: [], logDriver: "json-file", logsAvailable: true, compose: "media"
-    },
-    {
-      id: "postgres", type: "Swarm", status: "running", update: "current", image: "postgres:16.2", replicas: [1, 1], nodes: ["castor"],
-      declared: "sha256:5f0d7c93b…aa10", running: "sha256:5f0d7c93b…aa10", cpu: 0.052, mem: "612 MiB", lastAction: "—",
-      flags: [], logDriver: "json-file", logsAvailable: true
-    },
-    {
+      compose: "media", composeService: "jellyfin", created: "2026-01-22",
+      imageId: "sha256:b1d7e9…", ports: [{ published: 8096, target: 8096, proto: "tcp" }], networks: ["media_default"],
+      mounts: [{ type: "volume", src: "jellyfin_config", dest: "/config", ro: false }, { type: "bind", src: "/srv/media", dest: "/media", ro: true }],
+      envNames: ["JELLYFIN_PublishedServerUrl"], labels: { "com.docker.compose.project": "media", "com.docker.compose.service": "jellyfin" }
+    }),
+    wl({
+      id: "postgres",
+      type: "Swarm",
+      status: "running",
+      update: "current",
+      image: "postgres:16.2",
+      replicas: [1, 1],
+      nodes: ["castor"],
+      declared: "sha256:5f0d7c93b…aa10",
+      running: "sha256:5f0d7c93b…aa10",
+      cpu: 0.052,
+      mem: "612 MiB",
+      lastAction: "—",
+      serviceId: "p5g1s9q2l8db",
+      stack: "core",
+      created: "2026-01-04",
+      imageId: "sha256:2e88af…",
+      networks: ["core_default"],
+      mounts: [{ type: "volume", src: "pg_data", dest: "/var/lib/postgresql/data", ro: false }],
+      envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
+      secrets: ["pg_password"],
+      labels: { "com.docker.stack.namespace": "core" }
+    }),
+    wl({
       id: "redis-cache",
       type: "Swarm",
       status: "failed",
@@ -157,92 +266,935 @@ window.DL = (function() {
       flags: ["agent-offline"],
       stale: true,
       lastSeen: "6m ago",
-      logDriver: "json-file",
-      logsAvailable: true,
-      health: "task exited · OOMKilled"
-    },
-    {
-      id: "rabbitmq", type: "Compose", status: "running", update: "current", image: "rabbitmq:3.13-management", replicas: [1, 1], nodes: ["helios"],
-      declared: "sha256:2cc9f5e70…b8d4", running: "sha256:2cc9f5e70…b8d4", cpu: 0.061, mem: "276 MiB", lastAction: "—",
-      stale: true, lastSeen: "6m ago", flags: [], logDriver: "syslog", logsAvailable: false, compose: "messaging"
-    },
-    {
+      health: "task exited · OOMKilled",
+      serviceId: "r3d1s5c9a2ch",
+      stack: "core",
+      created: "2026-01-04",
+      imageId: "sha256:c4e881…",
+      networks: ["core_default"],
+      mounts: [{ type: "volume", src: "redis_data", dest: "/data", ro: false }],
+      envNames: ["REDIS_MAXMEMORY"],
+      labels: { "com.docker.stack.namespace": "core" }
+    }),
+    wl({
+      id: "rabbitmq",
+      type: "Compose",
+      status: "running",
+      update: "current",
+      image: "rabbitmq:3.13-management",
+      replicas: [1, 1],
+      nodes: ["helios"],
+      declared: "sha256:2cc9f5e70…b8d4",
+      running: "sha256:2cc9f5e70…b8d4",
+      cpu: 0.061,
+      mem: "276 MiB",
+      lastAction: "—",
+      stale: true,
+      lastSeen: "6m ago",
+      logDriver: "syslog",
+      logsAvailable: false,
+      compose: "messaging",
+      composeService: "rabbitmq",
+      created: "2026-02-28",
+      imageId: "sha256:5af0c2…",
+      ports: [{ published: 5672, target: 5672, proto: "tcp" }, { published: 15672, target: 15672, proto: "tcp" }],
+      networks: ["messaging_default"],
+      mounts: [{ type: "volume", src: "rabbit_data", dest: "/var/lib/rabbitmq", ro: false }],
+      envNames: ["RABBITMQ_DEFAULT_USER", "RABBITMQ_DEFAULT_PASS"],
+      labels: { "com.docker.compose.project": "messaging", "com.docker.compose.service": "rabbitmq" }
+    }),
+    wl({
       id: "speedtest", type: "Standalone", status: "running", update: "monitor", image: "openspeedtest/latest", replicas: [1, 1], nodes: ["castor"],
       declared: "—", running: "sha256:1c0ab7711…77de", cpu: 0.004, mem: "32 MiB", lastAction: "—",
-      flags: ["unmanaged"], logDriver: "json-file", logsAvailable: true
-    }
+      flags: ["unmanaged-resource"], created: "2026-05-20",
+      imageId: "sha256:1c0ab7…", ports: [{ published: 3000, target: 3000, proto: "tcp" }], networks: ["bridge"],
+      mounts: [], envNames: [], labels: {}
+    }),
+
+    /* ---- Edge-case fixtures (state coverage) ---- */
+    /* Updating — a rolling update in flight. One task is on the new spec, one is
+       still starting → desired state (running) differs from current (starting). */
+    wl({
+      id: "api-gateway",
+      type: "Swarm",
+      status: "updating",
+      update: "current",
+      image: "ghcr.io/acme/gateway:1.8",
+      replicas: [2, 3],
+      nodes: ["castor", "pollux"],
+      declared: "sha256:0a44ee19c…7b2c",
+      running: "sha256:0a44ee19c…7b2c",
+      cpu: 0.211,
+      mem: "340 MiB",
+      lastAction: "rolling update started 40s ago",
+      serviceId: "g4w9y2a7e3tk",
+      stack: "edge",
+      created: "2026-04-30",
+      imageId: "sha256:0a44ee…",
+      constraints: ["node.role == worker"],
+      ports: [{ published: 8088, target: 8088, proto: "tcp" }],
+      networks: ["ingress", "edge_proxy"],
+      mounts: [{ type: "volume", src: "gw_cache", dest: "/var/cache/gw", ro: false }],
+      envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+      configs: ["gateway_routes"],
+      labels: { "com.docker.stack.namespace": "edge" },
+      forensics: {
+        declaredRef: "ghcr.io/acme/gateway:1.8", resolvedDigest: "sha256:0a44ee19c…7b2c", previousImage: "sha256:f1c0d8a44…9e7a",
+        updateState: "updating", updateMsg: "Rolling task recreation in progress · 2 of 3 tasks on the new spec",
+        lastStart: "2026-06-03 14:00:31 UTC", lastEnd: "—", rollback: false, rollbackPhase: null, failures: []
+      }
+    }),
+    /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit. */
+    wl({
+      id: "payments",
+      type: "Swarm",
+      status: "paused",
+      update: "available",
+      image: "ghcr.io/acme/payments:4",
+      replicas: [1, 2],
+      nodes: ["castor", "pollux"],
+      declared: "sha256:b7790aa12…3f4d",
+      running: "sha256:c2218bd55…8a01",
+      remote: "sha256:e90fa1c77…22bd",
+      cpu: 0.064,
+      mem: "190 MiB",
+      lastAction: "rollback paused 5m ago",
+      flags: ["rollback-detected"],
+      serviceId: "p2y8m4e1n7ts",
+      stack: "core",
+      created: "2026-03-11",
+      imageId: "sha256:c2218b…",
+      constraints: [],
+      ports: [{ published: 9100, target: 9100, proto: "tcp" }],
+      networks: ["core_default"],
+      mounts: [],
+      envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+      secrets: ["pay_webhook_secret"],
+      labels: { "com.docker.stack.namespace": "core" },
+      forensics: {
+        declaredRef: "ghcr.io/acme/payments:4",
+        resolvedDigest: "sha256:c2218bd55…8a01",
+        previousImage: "sha256:b7790aa12…3f4d",
+        updateState: "rollback paused",
+        updateMsg: "Rollback paused — max failure ratio exceeded before all tasks reverted. 1 task still on the failed spec.",
+        lastStart: "2026-06-03 13:55:10 UTC",
+        lastEnd: "—",
+        rollback: true,
+        rollbackPhase: "paused",
+        failures: [{ task: "payments.2", node: "pollux", reason: "task failed · exit 1 · migrations error" }]
+      }
+    }),
+    /* Registry auth/platform failure — image check could not authenticate; the
+       declared image is arm64 while the cluster runs amd64. */
+    wl({
+      id: "internal-api",
+      type: "Swarm",
+      status: "running",
+      update: "registry-auth",
+      image: "ghcr.io/acme/internal-api:2.4",
+      replicas: [1, 1],
+      nodes: ["castor"],
+      declared: "sha256:6612da09f…0c5e",
+      running: "sha256:6612da09f…0c5e",
+      cpu: 0.038,
+      mem: "126 MiB",
+      lastAction: "image check failed 6h ago",
+      serviceId: "i9n2t5e8r1ap",
+      stack: "core",
+      created: "2026-05-02",
+      platform: "linux/arm64",
+      imageId: "sha256:6612da…",
+      registryError: "401 Unauthorized — token expired for ghcr.io/acme",
+      networks: ["core_default"],
+      envNames: ["API_BASE_URL"],
+      secrets: ["registry_token"],
+      labels: { "com.docker.stack.namespace": "core" }
+    }),
+    /* Digest-pinned (immutable) — the declared reference is a digest, so no
+       same-reference refresh is even possible. */
+    wl({
+      id: "vault",
+      type: "Swarm",
+      status: "running",
+      update: "pinned",
+      image: "hashicorp/vault@sha256:44e1c9…f0",
+      replicas: [1, 1],
+      nodes: ["castor"],
+      declared: "sha256:44e1c90bb…a3f0",
+      running: "sha256:44e1c90bb…a3f0",
+      cpu: 0.021,
+      mem: "88 MiB",
+      lastAction: "—",
+      serviceId: "v4u1l7t9s2ec",
+      stack: "core",
+      pinKind: "digest",
+      created: "2026-01-04",
+      imageId: "sha256:44e1c9…",
+      ports: [{ published: 8200, target: 8200, proto: "tcp" }],
+      networks: ["core_default"],
+      mounts: [{ type: "volume", src: "vault_data", dest: "/vault/data", ro: false }],
+      envNames: ["VAULT_ADDR"],
+      secrets: ["vault_unseal_key"],
+      labels: { "com.docker.stack.namespace": "core" }
+    }),
+    /* Swarm job mode — run-to-completion, not a long-lived service. */
+    wl({
+      id: "backup-runner",
+      type: "Swarm",
+      status: "complete",
+      update: "current",
+      image: "ghcr.io/acme/backup:2.1",
+      replicas: [0, 1],
+      nodes: ["castor"],
+      declared: "sha256:3ab77c01e…9d22",
+      running: "sha256:3ab77c01e…9d22",
+      cpu: 0,
+      mem: "—",
+      lastAction: "job completed 1h ago",
+      serviceId: "b8a2c5k7r1un",
+      stack: "core",
+      mode: "job",
+      created: "2026-05-28",
+      imageId: "sha256:3ab77c…",
+      networks: ["core_default"],
+      mounts: [{ type: "volume", src: "pg_data", dest: "/backup/pg", ro: true }],
+      envNames: ["BACKUP_TARGET", "BACKUP_RETENTION"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.stack.job": "true" }
+    }),
+    /* Distroless / no-shell — terminal cannot attach a shell; not a failure. On
+       the degraded node so degraded telemetry shows too. */
+    wl({
+      id: "coredns",
+      type: "Compose",
+      status: "running",
+      update: "current",
+      image: "gcr.io/coredns/coredns:1.11",
+      replicas: [1, 1],
+      nodes: ["rhea"],
+      declared: "sha256:91be40dd2…7c08",
+      running: "sha256:91be40dd2…7c08",
+      cpu: 0.009,
+      mem: "24 MiB",
+      lastAction: "—",
+      compose: "infra",
+      composeService: "coredns",
+      noShell: true,
+      created: "2026-04-14",
+      imageId: "sha256:91be40…",
+      ports: [{ published: 53, target: 53, proto: "udp" }],
+      networks: ["infra_default"],
+      mounts: [{ type: "bind", src: "./Corefile", dest: "/Corefile", ro: true }],
+      envNames: [],
+      labels: { "com.docker.compose.project": "infra", "com.docker.compose.service": "coredns" }
+    })
   ];
 
+  /* ---- Swarm tasks (per service) -------------------------------------------
+     Each task carries the observability fields tasks.md requires: id, slot,
+     node, desired vs current state, error, exit code, image digest, container
+     id when one exists, and timestamps. A task that failed *before* a container
+     existed has containerId:null → Workload Detail opens task inspect, not
+     Container Detail. */
   const tasks = {
     traefik: [
-      { slot: "traefik.1", node: "castor", state: "running", since: "14m", digest: "sha256:e21097bb4…44a8" },
-      { slot: "traefik.2", node: "pollux", state: "running", since: "14m", digest: "sha256:e21097bb4…44a8" }
+      {
+        slot: "traefik.1",
+        taskId: "z9d4f2a1",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "14m",
+        digest: "sha256:e21097bb4…44a8",
+        containerId: "traefik.1.x8d4f2"
+      },
+      {
+        slot: "traefik.2",
+        taskId: "k1m9c7b3",
+        node: "pollux",
+        desired: "running",
+        state: "running",
+        since: "14m",
+        digest: "sha256:e21097bb4…44a8",
+        containerId: "traefik.2.k1m9c7"
+      }
     ],
     "redis-cache": [
-      { slot: "redis-cache.1", node: "helios", state: "failed", since: "2m", digest: "—", err: "exit 1 · OOMKilled" }
+      {
+        slot: "redis-cache.1",
+        taskId: "b3f0aa12",
+        node: "helios",
+        desired: "running",
+        state: "failed",
+        since: "2m",
+        digest: "—",
+        containerId: "redis-cache.1.b3f0aa",
+        err: "exit 1 · OOMKilled",
+        exitCode: 137
+      }
+    ],
+    "api-gateway": [
+      {
+        slot: "api-gateway.1",
+        taskId: "g1a7e3",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "9d",
+        digest: "sha256:0a44ee19c…7b2c",
+        containerId: "api-gateway.1.g1a7e3"
+      },
+      {
+        slot: "api-gateway.2",
+        taskId: "g2b8f4",
+        node: "pollux",
+        desired: "running",
+        state: "starting",
+        since: "38s",
+        digest: "sha256:0a44ee19c…7b2c",
+        containerId: "api-gateway.2.g2b8f4"
+      },
+      /* Failed before a container existed — scheduler rejected the task; opens task inspect. */
+      {
+        slot: "api-gateway.3",
+        taskId: "g3c9a5",
+        node: "pollux",
+        desired: "running",
+        state: "rejected",
+        since: "—",
+        digest: "sha256:0a44ee19c…7b2c",
+        containerId: null,
+        err: "no suitable node (scheduling constraints not satisfiable)"
+      }
+    ],
+    payments: [
+      {
+        slot: "payments.1",
+        taskId: "p1d2e3",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "5m",
+        digest: "sha256:c2218bd55…8a01",
+        containerId: "payments.1.p1d2e3"
+      },
+      {
+        slot: "payments.2",
+        taskId: "p2f4a6",
+        node: "pollux",
+        desired: "shutdown",
+        state: "failed",
+        since: "5m",
+        digest: "sha256:b7790aa12…3f4d",
+        containerId: "payments.2.p2f4a6",
+        err: "exit 1 · migrations error",
+        exitCode: 1
+      }
+    ],
+    "internal-api": [
+      {
+        slot: "internal-api.1",
+        taskId: "i1n2a3",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "6h",
+        digest: "sha256:6612da09f…0c5e",
+        containerId: "internal-api.1.i1n2a3"
+      }
+    ],
+    vault: [
+      {
+        slot: "vault.1",
+        taskId: "v1a2u3",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "21d",
+        digest: "sha256:44e1c90bb…a3f0",
+        containerId: "vault.1.v1a2u3"
+      }
+    ],
+    "backup-runner": [
+      {
+        slot: "backup-runner.1",
+        taskId: "b1k2u3",
+        node: "castor",
+        desired: "shutdown",
+        state: "complete",
+        since: "1h",
+        digest: "sha256:3ab77c01e…9d22",
+        containerId: "backup-runner.1.b1k2u3",
+        exitCode: 0
+      }
+    ],
+    postgres: [
+      {
+        slot: "postgres.1",
+        taskId: "p9g1s2",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "20d",
+        digest: "sha256:5f0d7c93b…aa10",
+        containerId: "postgres.1.p9g1s2"
+      }
+    ],
+    qbittorrent: [
+      {
+        slot: "qbittorrent.1",
+        taskId: "q8b3t7",
+        node: "castor",
+        desired: "running",
+        state: "running",
+        since: "12d",
+        digest: "sha256:9f2a1c7b4e…e4a0",
+        containerId: "qbittorrent.1.q8b3t7"
+      }
     ]
   };
 
-  /* Containers — instance-scoped, the escape hatch behind Workloads. */
+  /* ---- Containers — instance-scoped, the escape hatch behind Workloads -------
+     mk() applies the full Container-Detail field set (containers.md § Required
+     Information) so every container resolves to a complete detail page; values
+     unknown from the Docker API are left as "—" rather than invented. */
+  const mk = (o) => Object.assign({
+    health: null, restartCount: 0, exitCode: null, desiredState: "running", taskErr: null,
+    taskId: null, slot: null, created: "—", started: "—", finished: null,
+    imageId: "—", repoDigests: [], platform: "linux/amd64",
+    networks: [], exposedPorts: [], publishedPorts: [], mounts: [],
+    entrypoint: "—", command: "—", workdir: "/",
+    cpuLimit: "—", memLimit: "—", cpuReservation: "—", memReservation: "—",
+    labels: {}, envNames: [], logDriver: "json-file", logsAvailable: true, noShell: false,
+    composeProject: null, composeService: null, engine: "27.3"
+  }, o);
+
   const containers = [
-    {
+    mk({
       id: "traefik.1.x8d4f2",
+      name: "traefik.1.x8d4f2",
+      shortId: "9f2a1c7b4e8d",
+      fullId: "9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b",
       workload: "traefik",
       owner: "Swarm service",
       node: "castor",
       state: "running",
+      health: "healthy",
       image: "dhi.io/traefik:3",
-      since: "14m"
-    },
-    {
+      since: "14m",
+      taskId: "z9d4f2a1",
+      slot: "traefik.1",
+      restartCount: 0,
+      created: "2026-05-31 13:46:02",
+      started: "2026-05-31 13:46:05",
+      imageId: "sha256:a91e7c…",
+      repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
+      platform: "linux/amd64",
+      networks: [{ name: "ingress", ip: "10.0.9.4" }, { name: "edge_proxy", ip: "172.18.0.4" }],
+      exposedPorts: ["80/tcp", "443/tcp", "8080/tcp"],
+      publishedPorts: [{ published: 80, target: 80, proto: "tcp" }, { published: 443, target: 443, proto: "tcp" }],
+      mounts: [{ type: "bind", src: "/var/run/docker.sock", dest: "/var/run/docker.sock", ro: true }, {
+        type: "volume",
+        src: "traefik_acme",
+        dest: "/acme",
+        ro: false
+      }],
+      entrypoint: "/entrypoint.sh",
+      command: "traefik --configFile=/etc/traefik/traefik.yml",
+      workdir: "/",
+      cpuLimit: "1.0",
+      memLimit: "256 MiB",
+      cpuReservation: "0.25",
+      memReservation: "64 MiB",
+      envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+      labels: { "com.docker.stack.namespace": "edge", "com.docker.swarm.service.name": "traefik", "com.docker.swarm.task.id": "z9d4f2a1" }
+    }),
+    mk({
       id: "traefik.2.k1m9c7",
+      name: "traefik.2.k1m9c7",
+      shortId: "k1m9c7b3aa44",
+      fullId: "k1m9c7b3aa4408e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de",
       workload: "traefik",
       owner: "Swarm service",
       node: "pollux",
       state: "running",
+      health: "healthy",
       image: "dhi.io/traefik:3",
-      since: "14m"
-    },
-    {
+      since: "14m",
+      taskId: "k1m9c7b3",
+      slot: "traefik.2",
+      restartCount: 1,
+      created: "2026-05-31 13:46:02",
+      started: "2026-05-31 13:47:51",
+      imageId: "sha256:a91e7c…",
+      repoDigests: ["dhi.io/traefik@sha256:e21097bb4…44a8"],
+      platform: "linux/amd64",
+      networks: [{ name: "ingress", ip: "10.0.9.5" }, { name: "edge_proxy", ip: "172.18.0.5" }],
+      exposedPorts: ["80/tcp", "443/tcp", "8080/tcp"],
+      publishedPorts: [{ published: 80, target: 80, proto: "tcp" }, { published: 443, target: 443, proto: "tcp" }],
+      mounts: [{ type: "bind", src: "/var/run/docker.sock", dest: "/var/run/docker.sock", ro: true }, {
+        type: "volume",
+        src: "traefik_acme",
+        dest: "/acme",
+        ro: false
+      }],
+      entrypoint: "/entrypoint.sh",
+      command: "traefik --configFile=/etc/traefik/traefik.yml",
+      workdir: "/",
+      cpuLimit: "1.0",
+      memLimit: "256 MiB",
+      cpuReservation: "0.25",
+      memReservation: "64 MiB",
+      envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
+      labels: { "com.docker.stack.namespace": "edge", "com.docker.swarm.service.name": "traefik", "com.docker.swarm.task.id": "k1m9c7b3" }
+    }),
+    mk({
       id: "prometheus-server.1",
+      name: "monitoring-prometheus-1",
+      shortId: "3d9b41c8e7a2",
+      fullId: "3d9b41c8e7a25f0d7c93baa10aa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44",
       workload: "prometheus",
       owner: "Compose service",
       node: "pollux",
       state: "running",
+      health: "healthy",
       image: "prom/prometheus:v3",
-      since: "3h"
-    },
-    {
+      since: "3h",
+      composeProject: "monitoring",
+      composeService: "prometheus",
+      restartCount: 0,
+      created: "2026-06-03 11:02:14",
+      started: "2026-06-03 11:02:16",
+      imageId: "sha256:3d9b41…",
+      repoDigests: ["prom/prometheus@sha256:5f0d7c93b…aa10"],
+      networks: [{ name: "monitoring_default", ip: "172.20.0.2" }],
+      exposedPorts: ["9090/tcp"],
+      publishedPorts: [{ published: 9090, target: 9090, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "prom_data", dest: "/prometheus", ro: false }, {
+        type: "bind",
+        src: "./prometheus.yml",
+        dest: "/etc/prometheus/prometheus.yml",
+        ro: true
+      }],
+      entrypoint: "/bin/prometheus",
+      command: "--config.file=/etc/prometheus/prometheus.yml",
+      workdir: "/prometheus",
+      cpuLimit: "—",
+      memLimit: "1 GiB",
+      envNames: ["TZ"],
+      labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+    }),
+    mk({
       id: "jellyfin.1",
+      name: "media-jellyfin-1",
+      shortId: "b1d7e9f4c0a8",
+      fullId: "b1d7e9f4c0a891fe7d10ba22c91fe7d10ba22c9f2a1c7b4e8d3c1a77de9c2a1b8e44a8",
       workload: "jellyfin",
       owner: "Compose service",
       node: "pollux",
       state: "running",
+      health: "healthy",
       image: "jellyfin/jellyfin:10.9",
-      since: "2d"
-    },
-    {
+      since: "2d",
+      composeProject: "media",
+      composeService: "jellyfin",
+      restartCount: 0,
+      created: "2026-06-01 09:14:00",
+      started: "2026-06-01 09:14:03",
+      imageId: "sha256:b1d7e9…",
+      repoDigests: ["jellyfin/jellyfin@sha256:7d10ba22c…91fe"],
+      networks: [{ name: "media_default", ip: "172.19.0.3" }],
+      exposedPorts: ["8096/tcp"],
+      publishedPorts: [{ published: 8096, target: 8096, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "jellyfin_config", dest: "/config", ro: false }, { type: "bind", src: "/srv/media", dest: "/media", ro: true }],
+      entrypoint: "/jellyfin/jellyfin",
+      command: "—",
+      workdir: "/",
+      memLimit: "2 GiB",
+      envNames: ["JELLYFIN_PublishedServerUrl"],
+      labels: { "com.docker.compose.project": "media", "com.docker.compose.service": "jellyfin" }
+    }),
+    mk({
+      id: "postgres.1.p9g1s2",
+      name: "postgres.1.p9g1s2",
+      shortId: "2e88af0d7c93",
+      fullId: "2e88af0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f",
+      workload: "postgres",
+      owner: "Swarm service",
+      node: "castor",
+      state: "running",
+      health: "healthy",
+      image: "postgres:16.2",
+      since: "20d",
+      taskId: "p9g1s2",
+      slot: "postgres.1",
+      restartCount: 0,
+      created: "2026-05-14 02:10:00",
+      started: "2026-05-14 02:10:04",
+      imageId: "sha256:2e88af…",
+      repoDigests: ["postgres@sha256:5f0d7c93b…aa10"],
+      networks: [{ name: "core_default", ip: "10.0.7.2" }],
+      exposedPorts: ["5432/tcp"],
+      publishedPorts: [],
+      mounts: [{ type: "volume", src: "pg_data", dest: "/var/lib/postgresql/data", ro: false }],
+      entrypoint: "docker-entrypoint.sh",
+      command: "postgres",
+      workdir: "/",
+      memLimit: "1 GiB",
+      envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "postgres" }
+    }),
+    mk({
       id: "redis-cache.1.b3f0aa",
+      name: "redis-cache.1.b3f0aa",
+      shortId: "c4e8810ff2a3",
+      fullId: "c4e8810ff2a31aa105f0d7c93b9f2a1c7b4e8d3c1a77de9c2a1b8e44a8e21097bb4f",
       workload: "redis-cache",
       owner: "Swarm service",
       node: "helios",
       state: "failed",
+      health: null,
       image: "redis:7.2",
       since: "—",
-      err: "OOMKilled"
-    },
-    {
+      taskId: "b3f0aa12",
+      slot: "redis-cache.1",
+      desiredState: "running",
+      restartCount: 4,
+      exitCode: 137,
+      taskErr: "task: non-zero exit (137) · OOMKilled",
+      created: "2026-06-03 13:50:11",
+      started: "2026-06-03 13:51:00",
+      finished: "2026-06-03 14:00:11",
+      imageId: "sha256:c4e881…",
+      repoDigests: ["redis@sha256:c4e8810ff…2a31"],
+      networks: [{ name: "core_default", ip: "10.0.7.9" }],
+      exposedPorts: ["6379/tcp"],
+      publishedPorts: [],
+      mounts: [{ type: "volume", src: "redis_data", dest: "/data", ro: false }],
+      entrypoint: "docker-entrypoint.sh",
+      command: "redis-server --maxmemory 256mb",
+      workdir: "/data",
+      cpuLimit: "0.5",
+      memLimit: "256 MiB",
+      envNames: ["REDIS_MAXMEMORY"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "redis-cache" }
+    }),
+    mk({
+      id: "rabbitmq.1",
+      name: "messaging-rabbitmq-1",
+      shortId: "5af0c2e70b8d",
+      fullId: "5af0c2e70b8d42cc9f5e70b8d42cc9f5e70b8d9f2a1c7b4e8d3c1a77de9c2a1b8e44",
+      workload: "rabbitmq",
+      owner: "Compose service",
+      node: "helios",
+      state: "running",
+      health: "stale",
+      image: "rabbitmq:3.13-management",
+      since: "—",
+      composeProject: "messaging",
+      composeService: "rabbitmq",
+      restartCount: 0,
+      created: "2026-05-28 18:00:00",
+      started: "2026-05-28 18:00:09",
+      imageId: "sha256:5af0c2…",
+      repoDigests: ["rabbitmq@sha256:2cc9f5e70…b8d4"],
+      networks: [{ name: "messaging_default", ip: "172.21.0.2" }],
+      exposedPorts: ["5672/tcp", "15672/tcp"],
+      publishedPorts: [{ published: 5672, target: 5672, proto: "tcp" }, { published: 15672, target: 15672, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "rabbit_data", dest: "/var/lib/rabbitmq", ro: false }],
+      entrypoint: "docker-entrypoint.sh",
+      command: "rabbitmq-server",
+      workdir: "/",
+      logDriver: "syslog",
+      logsAvailable: false,
+      envNames: ["RABBITMQ_DEFAULT_USER", "RABBITMQ_DEFAULT_PASS"],
+      labels: { "com.docker.compose.project": "messaging", "com.docker.compose.service": "rabbitmq" }
+    }),
+    mk({
       id: "open-speed-test",
+      name: "open-speed-test",
+      shortId: "1c0ab771177d",
+      fullId: "1c0ab771177de9c2a1b8e44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c",
       workload: "speedtest",
       owner: "Standalone container",
       node: "castor",
       state: "running",
+      health: "healthy",
       image: "openspeedtest/latest",
-      since: "9d"
-    }
+      since: "9d",
+      restartCount: 0,
+      created: "2026-05-31 08:00:00",
+      started: "2026-05-31 08:00:02",
+      imageId: "sha256:1c0ab7…",
+      repoDigests: ["openspeedtest@sha256:1c0ab7711…77de"],
+      networks: [{ name: "bridge", ip: "172.17.0.6" }],
+      exposedPorts: ["3000/tcp"],
+      publishedPorts: [{ published: 3000, target: 3000, proto: "tcp" }],
+      mounts: [],
+      entrypoint: "/bin/sh",
+      command: "-c /start.sh",
+      workdir: "/",
+      envNames: [],
+      labels: {}
+    }),
+
+    /* Edge-case container fixtures */
+    mk({
+      id: "api-gateway.1.g1a7e3",
+      name: "api-gateway.1.g1a7e3",
+      shortId: "0a44ee19c7b2",
+      fullId: "0a44ee19c7b2ce44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77de9c",
+      workload: "api-gateway",
+      owner: "Swarm service",
+      node: "castor",
+      state: "running",
+      health: "healthy",
+      image: "ghcr.io/acme/gateway:1.8",
+      since: "9d",
+      taskId: "g1a7e3",
+      slot: "api-gateway.1",
+      restartCount: 0,
+      created: "2026-05-25 10:00:00",
+      started: "2026-05-25 10:00:03",
+      imageId: "sha256:0a44ee…",
+      repoDigests: ["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],
+      networks: [{ name: "ingress", ip: "10.0.9.8" }, { name: "edge_proxy", ip: "172.18.0.8" }],
+      exposedPorts: ["8088/tcp"],
+      publishedPorts: [{ published: 8088, target: 8088, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "gw_cache", dest: "/var/cache/gw", ro: false }],
+      entrypoint: "/gateway",
+      command: "serve --config /etc/gw/config.yml",
+      workdir: "/",
+      cpuLimit: "2.0",
+      memLimit: "512 MiB",
+      envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+      labels: { "com.docker.stack.namespace": "edge", "com.docker.swarm.service.name": "api-gateway" }
+    }),
+    mk({
+      id: "api-gateway.2.g2b8f4",
+      name: "api-gateway.2.g2b8f4",
+      shortId: "0a44ee19c7b2",
+      fullId: "0a44ee19c7b2ce44a8e21097bb4f0d7c93baa105f0d7c93b9f2a1c7b4e8d3c1a77df0",
+      workload: "api-gateway",
+      owner: "Swarm service",
+      node: "pollux",
+      state: "starting",
+      health: "starting",
+      image: "ghcr.io/acme/gateway:1.8",
+      since: "38s",
+      taskId: "g2b8f4",
+      slot: "api-gateway.2",
+      desiredState: "running",
+      restartCount: 0,
+      created: "2026-06-03 14:00:31",
+      started: "2026-06-03 14:00:33",
+      imageId: "sha256:0a44ee…",
+      repoDigests: ["ghcr.io/acme/gateway@sha256:0a44ee19c…7b2c"],
+      networks: [{ name: "ingress", ip: "10.0.9.9" }, { name: "edge_proxy", ip: "172.18.0.9" }],
+      exposedPorts: ["8088/tcp"],
+      publishedPorts: [{ published: 8088, target: 8088, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "gw_cache", dest: "/var/cache/gw", ro: false }],
+      entrypoint: "/gateway",
+      command: "serve --config /etc/gw/config.yml",
+      workdir: "/",
+      cpuLimit: "2.0",
+      memLimit: "512 MiB",
+      envNames: ["GW_UPSTREAMS", "GW_LOG_FORMAT"],
+      labels: { "com.docker.stack.namespace": "edge", "com.docker.swarm.service.name": "api-gateway" }
+    }),
+    mk({
+      id: "payments.1.p1d2e3",
+      name: "payments.1.p1d2e3",
+      shortId: "c2218bd558a0",
+      fullId: "c2218bd558a01e90fa1c7722bd3f4db7790aa123f4dc2218bd558a01e90fa1c7722bd",
+      workload: "payments",
+      owner: "Swarm service",
+      node: "castor",
+      state: "running",
+      health: "healthy",
+      image: "ghcr.io/acme/payments:4",
+      since: "5m",
+      taskId: "p1d2e3",
+      slot: "payments.1",
+      restartCount: 0,
+      created: "2026-06-03 13:55:10",
+      started: "2026-06-03 13:55:13",
+      imageId: "sha256:c2218b…",
+      repoDigests: ["ghcr.io/acme/payments@sha256:c2218bd55…8a01"],
+      networks: [{ name: "core_default", ip: "10.0.7.20" }],
+      exposedPorts: ["9100/tcp"],
+      publishedPorts: [{ published: 9100, target: 9100, proto: "tcp" }],
+      mounts: [],
+      entrypoint: "/payments",
+      command: "serve",
+      workdir: "/",
+      cpuLimit: "1.0",
+      memLimit: "256 MiB",
+      envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "payments" }
+    }),
+    mk({
+      id: "payments.2.p2f4a6",
+      name: "payments.2.p2f4a6",
+      shortId: "b7790aa123f4",
+      fullId: "b7790aa123f4dc2218bd558a01e90fa1c7722bdb7790aa123f4dc2218bd558a01e90fa",
+      workload: "payments",
+      owner: "Swarm service",
+      node: "pollux",
+      state: "failed",
+      health: null,
+      image: "ghcr.io/acme/payments:4",
+      since: "—",
+      taskId: "p2f4a6",
+      slot: "payments.2",
+      desiredState: "shutdown",
+      restartCount: 2,
+      exitCode: 1,
+      taskErr: "task: non-zero exit (1) · migrations error",
+      created: "2026-06-03 13:55:10",
+      started: "2026-06-03 13:55:14",
+      finished: "2026-06-03 13:56:02",
+      imageId: "sha256:b7790a…",
+      repoDigests: ["ghcr.io/acme/payments@sha256:b7790aa12…3f4d"],
+      networks: [{ name: "core_default", ip: "10.0.7.21" }],
+      exposedPorts: ["9100/tcp"],
+      publishedPorts: [],
+      mounts: [],
+      entrypoint: "/payments",
+      command: "serve",
+      workdir: "/",
+      cpuLimit: "1.0",
+      memLimit: "256 MiB",
+      envNames: ["PAY_PROVIDER", "PAY_WEBHOOK_SECRET"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "payments" }
+    }),
+    mk({
+      id: "internal-api.1.i1n2a3",
+      name: "internal-api.1.i1n2a3",
+      shortId: "6612da09f0c5",
+      fullId: "6612da09f0c5e6612da09f0c5e6612da09f0c5e9f2a1c7b4e8d3c1a77de9c2a1b8e44",
+      workload: "internal-api",
+      owner: "Swarm service",
+      node: "castor",
+      state: "running",
+      health: "healthy",
+      image: "ghcr.io/acme/internal-api:2.4",
+      since: "6h",
+      taskId: "i1n2a3",
+      slot: "internal-api.1",
+      restartCount: 0,
+      created: "2026-06-03 08:00:00",
+      started: "2026-06-03 08:00:04",
+      imageId: "sha256:6612da…",
+      repoDigests: ["ghcr.io/acme/internal-api@sha256:6612da09f…0c5e"],
+      platform: "linux/arm64",
+      networks: [{ name: "core_default", ip: "10.0.7.30" }],
+      exposedPorts: ["8080/tcp"],
+      publishedPorts: [],
+      mounts: [],
+      entrypoint: "/api",
+      command: "serve",
+      workdir: "/",
+      cpuLimit: "1.0",
+      memLimit: "256 MiB",
+      envNames: ["API_BASE_URL"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "internal-api" }
+    }),
+    mk({
+      id: "vault.1.v1a2u3",
+      name: "vault.1.v1a2u3",
+      shortId: "44e1c90bba3f",
+      fullId: "44e1c90bba3f044e1c90bba3f044e1c90bba3f09f2a1c7b4e8d3c1a77de9c2a1b8e44a",
+      workload: "vault",
+      owner: "Swarm service",
+      node: "castor",
+      state: "running",
+      health: "healthy",
+      image: "hashicorp/vault@sha256:44e1c9…f0",
+      since: "21d",
+      taskId: "v1a2u3",
+      slot: "vault.1",
+      restartCount: 0,
+      created: "2026-05-13 00:00:00",
+      started: "2026-05-13 00:00:05",
+      imageId: "sha256:44e1c9…",
+      repoDigests: ["hashicorp/vault@sha256:44e1c90bb…a3f0"],
+      networks: [{ name: "core_default", ip: "10.0.7.40" }],
+      exposedPorts: ["8200/tcp"],
+      publishedPorts: [{ published: 8200, target: 8200, proto: "tcp" }],
+      mounts: [{ type: "volume", src: "vault_data", dest: "/vault/data", ro: false }],
+      entrypoint: "/usr/local/bin/docker-entrypoint.sh",
+      command: "vault server -config=/vault/config",
+      workdir: "/",
+      memLimit: "128 MiB",
+      envNames: ["VAULT_ADDR"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.swarm.service.name": "vault" }
+    }),
+    mk({
+      id: "backup-runner.1.b1k2u3",
+      name: "backup-runner.1.b1k2u3",
+      shortId: "3ab77c01e9d2",
+      fullId: "3ab77c01e9d223ab77c01e9d223ab77c01e9d229f2a1c7b4e8d3c1a77de9c2a1b8e44",
+      workload: "backup-runner",
+      owner: "Swarm service",
+      node: "castor",
+      state: "complete",
+      health: null,
+      image: "ghcr.io/acme/backup:2.1",
+      since: "1h",
+      taskId: "b1k2u3",
+      slot: "backup-runner.1",
+      desiredState: "shutdown",
+      restartCount: 0,
+      exitCode: 0,
+      created: "2026-06-03 13:00:00",
+      started: "2026-06-03 13:00:05",
+      finished: "2026-06-03 13:04:41",
+      imageId: "sha256:3ab77c…",
+      repoDigests: ["ghcr.io/acme/backup@sha256:3ab77c01e…9d22"],
+      networks: [{ name: "core_default", ip: "10.0.7.50" }],
+      exposedPorts: [],
+      publishedPorts: [],
+      mounts: [{ type: "volume", src: "pg_data", dest: "/backup/pg", ro: true }],
+      entrypoint: "/backup.sh",
+      command: "--target s3://acme-backups",
+      workdir: "/",
+      envNames: ["BACKUP_TARGET", "BACKUP_RETENTION"],
+      labels: { "com.docker.stack.namespace": "core", "com.docker.stack.job": "true" }
+    }),
+    mk({
+      id: "coredns.1",
+      name: "infra-coredns-1",
+      shortId: "91be40dd27c0",
+      fullId: "91be40dd27c0891be40dd27c0891be40dd27c089f2a1c7b4e8d3c1a77de9c2a1b8e44",
+      workload: "coredns",
+      owner: "Compose service",
+      node: "rhea",
+      state: "running",
+      health: "healthy",
+      image: "gcr.io/coredns/coredns:1.11",
+      since: "26d",
+      composeProject: "infra",
+      composeService: "coredns",
+      restartCount: 0,
+      created: "2026-05-08 12:00:00",
+      started: "2026-05-08 12:00:01",
+      imageId: "sha256:91be40…",
+      repoDigests: ["gcr.io/coredns/coredns@sha256:91be40dd2…7c08"],
+      networks: [{ name: "infra_default", ip: "172.22.0.2" }],
+      exposedPorts: ["53/udp", "53/tcp"],
+      publishedPorts: [{ published: 53, target: 53, proto: "udp" }],
+      mounts: [{ type: "bind", src: "./Corefile", dest: "/Corefile", ro: true }],
+      entrypoint: "/coredns",
+      command: "-conf /Corefile",
+      workdir: "/",
+      noShell: true,
+      memLimit: "64 MiB",
+      envNames: [],
+      labels: { "com.docker.compose.project": "infra", "com.docker.compose.service": "coredns" }
+    })
   ];
 
-  /* Resources — non-primary Docker objects, grouped per resources.md. */
+  /* ---- Resources — non-primary Docker objects, grouped per resources.md. */
   const resources = {
     networks: [
       { name: "ingress", driver: "overlay", scope: "swarm", attachable: false, internal: false, usedBy: 4, removable: false },
@@ -351,6 +1303,25 @@ window.DL = (function() {
     "redis-cache": [
       { t: "14:00:11", kind: "danger", src: "task", text: "Task redis-cache.1 exited · OOMKilled" },
       { t: "13:54:02", kind: "warn", src: "notify", text: "Agent on helios offline · state may be stale" }
+    ],
+    "api-gateway": [
+      { t: "14:00:33", kind: "info", src: "task", text: "Task api-gateway.2 starting on pollux" },
+      { t: "14:00:31", kind: "info", src: "event", text: "Service update started · order stop-first · parallelism 1" },
+      { t: "14:00:30", kind: "warn", src: "task", text: "Task api-gateway.3 rejected · no suitable node" },
+      { t: "14:00:29", kind: "info", src: "audit", text: "image_digest_refresh recorded · actor scheduler" }
+    ],
+    payments: [
+      { t: "13:56:02", kind: "warn", src: "event", text: "Rollback paused · max failure ratio exceeded" },
+      { t: "13:55:48", kind: "danger", src: "task", text: "Task payments.2 failed on pollux · exit 1 · migrations error" },
+      { t: "13:55:10", kind: "info", src: "event", text: "Service update started" }
+    ],
+    "internal-api": [
+      { t: "08:00:12", kind: "warn", src: "op", text: "Image check failed · 401 Unauthorized (ghcr.io/acme)" },
+      { t: "08:00:04", kind: "info", src: "task", text: "Task internal-api.1 running on castor" }
+    ],
+    "backup-runner": [
+      { t: "13:04:41", kind: "ok", src: "task", text: "Job task completed · exit 0 · 1.2 GB written" },
+      { t: "13:00:05", kind: "info", src: "event", text: "Job started · run-to-completion mode" }
     ]
   };
 
@@ -411,6 +1382,26 @@ window.DL = (function() {
       detail: "updated sha256:8be4… → sha256:e210…"
     },
     {
+      t: "2026-06-03 14:00",
+      actor: "scheduler",
+      action: "service_update",
+      target: "api-gateway",
+      node: "castor",
+      trigger: "scheduled",
+      result: "ok",
+      detail: "rolling update started · 3 tasks"
+    },
+    {
+      t: "2026-06-03 13:56",
+      actor: "scheduler",
+      action: "service_rollback",
+      target: "payments",
+      node: "pollux",
+      trigger: "auto",
+      result: "warn",
+      detail: "rollback paused · failure ratio exceeded"
+    },
+    {
       t: "2026-06-03 13:46",
       actor: "roberto",
       action: "service_restart",
@@ -419,6 +1410,16 @@ window.DL = (function() {
       trigger: "manual",
       result: "ok",
       detail: "rolling · 2 tasks"
+    },
+    {
+      t: "2026-06-03 13:04",
+      actor: "scheduler",
+      action: "job_run",
+      target: "backup-runner",
+      node: "castor",
+      trigger: "scheduled",
+      result: "ok",
+      detail: "completed · exit 0 · 1.2 GB"
     },
     {
       t: "2026-06-03 11:20",
@@ -449,6 +1450,16 @@ window.DL = (function() {
       trigger: "scheduled",
       result: "warn",
       detail: "partial · agent offline · 1 skipped"
+    },
+    {
+      t: "2026-06-03 08:00",
+      actor: "scheduler",
+      action: "image_digest_refresh",
+      target: "internal-api",
+      node: "castor",
+      trigger: "scheduled",
+      result: "fail",
+      detail: "401 Unauthorized · token expired"
     },
     {
       t: "2026-06-03 03:30",

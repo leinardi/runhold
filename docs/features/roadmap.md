@@ -69,6 +69,25 @@
 - i18n helper wrapping all user-visible strings from day one (English-only ships; localisation
   rollout unscheduled — see §16.9). See [UI — Theming](ui/theming-and-i18n.md).
 
+**Frontend detail screens (ported to Vue 3 with v0.1 data):**
+
+- **Workload Detail** (`WorkloadDetailPage.vue`) — single-scroll page with sticky identity + action band,
+  Signal banner stack, and 10-section 12-column grid. Wired: `getService`, `inspectService`, `listTasks`,
+  `listAuditEvents`, `listAgents`, `listNodes`. Deferred fields render with `[vX.Y]` future-badges:
+    - Update forensics section (declared/resolved/previous digest, rollback phase, failed tasks) → v0.2.
+    - Refresh digest action → v0.2.
+    - Runtime metrics (CPU% / Mem) → v0.5.
+    - Terminal action → v0.3.
+    - Compose service grouping → v0.6.
+- **Container Detail** (`ContainerDetailPage.vue`) — single-scroll page with sticky identity + action band,
+  always-on ownership Signal (Swarm / Compose / Standalone), state-driven Signal stack, and 14-section
+  12-column grid. Wired: `getContainer`, `inspectContainer`, `listAuditEvents`, `listAgents`, `listNodes`,
+  `getService` (lazy), `listContainers` (lazy), `listTasks` (lazy). Deferred fields:
+    - Registry-update / drift markers → v0.2.
+    - Terminal action → v0.3.
+    - Live CPU% / Mem metrics → v0.5.
+    - Compose sibling grouping → v0.6.
+
 See [Architecture](architecture.md) and [Deployment example](deployment-example.md) for the binary /
 container topology.
 

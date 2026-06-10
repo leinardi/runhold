@@ -3,7 +3,8 @@
 [Feature index](../README.md) / [UI](README.md) / Containers
 
 > **Canonical UI:** [`ui_kits/console/index.html`](../../design_system/ui_kits/console/index.html) → Containers.
-> Implemented in [`ui_kits/console/NodeDetail.jsx`](../../design_system/ui_kits/console/NodeDetail.jsx) — `<Containers>`.
+> List implemented in [`ui_kits/console/Workloads.jsx`](../../design_system/ui_kits/console/Workloads.jsx) — `<Containers>`.
+> Detail implemented in [`ui_kits/console/ContainerDetail.jsx`](../../design_system/ui_kits/console/ContainerDetail.jsx).
 >
 > **Visual contracts:**
 > badges → [`components/badges.md`](../../design_system/components/badges.md),
@@ -99,12 +100,90 @@ Current behavior:
 
 ## Container Detail
 
-Container Detail is the instance-level runtime/debug screen. This section defines the information and actions that must be available; it deliberately
-does not prescribe layout, component hierarchy, or visual treatment. Designers can decide how to structure the page while preserving the product
-rules below.
+Container Detail is the instance-level runtime/debug screen. It opens from the Containers page, a node container view, or the Instances section of Workload Detail. The V0.1 implementation uses the same three-layer layout as Workload Detail:
 
-Container Detail can open from the Containers page, a node-scoped container view, or the Instances section of Workload Detail. It must preserve a link
-back to the parent workload when ownership can be derived from Docker Swarm metadata or Compose labels.
+1. **Sticky identity + action band** (`.detail-band`) — always visible.
+2. **Signal banner stack** (`.signal-stack`) — ownership banner always first, followed by state-driven signals.
+3. **Section grid** (`.wd-grid`) — 14 section cards in a responsive 12-column grid.
+
+### Layout
+
+#### Sticky Band
+
+Left side: back breadcrumb → `/containers`, parent workload button (visible when `serviceId` is present), container name (heading), short ID, `StatusBadge`, node chip, agent pill.
+
+Right side action bar (`role="toolbar"`):
+
+| Action | v0.1 state | Notes |
+| --- | --- | --- |
+| Logs | Enabled (driver-gated) | Disabled + tooltip when driver unsupported. |
+| Restart | Enabled (agent-gated) | Dangerous-action confirmation. |
+| Terminal | Disabled | `[v0.3]` tooltip. |
+| Stop | Enabled (agent-gated) | Dangerous-action confirmation. |
+| Remove | Enabled (protect-label-gated) | Dangerous-action confirmation. |
+| Inspect | Enabled | Opens `RuntimeDrawer`. |
+| ⋯ Copy ID | Enabled | Copies full container ID. |
+| ⋯ Open parent workload | Visible when `serviceId` present | Routes to `/workloads/:workloadId`. |
+| ⋯ Open node | Enabled | Routes to `/nodes/:nodeId`. |
+
+#### Signal Stack
+
+The **ownership signal** always renders first:
+
+| Owner type | Variant | Copy |
+| --- | --- | --- |
+| Swarm | `info` | "Managed by Swarm — instance-level actions affect only this task; use the parent workload for service-level changes." |
+| Compose | `info` | "Managed by Compose — removing here will not re-create this container." |
+| Standalone | `ok` | "Standalone container — all actions available." |
+
+State-driven signals follow in priority order:
+
+| Signal | Variant | Trigger |
+| --- | --- | --- |
+| Agent offline | `danger` | Node's agent status is `offline`. |
+| Agent degraded | `warn` | Node's agent status is `degraded`. |
+| Container failed | `danger` | `container.status === 'failed'` with exit code. |
+| Container exited | `warn` | `container.status === 'exited'` with exit code. |
+| Container starting | `info` | `container.status === 'starting'` or `'created'`. |
+| Desired state mismatch | `warn` | Task desired state ≠ container current state (Swarm only). |
+| Unsupported log driver | `warn` | Log driver not in `json-file`, `journald`, `local`. |
+
+#### Section Grid
+
+Fourteen section cards in `.wd-grid` (12-column, responsive):
+
+| Section | Width | V0.1 data source | Deferred |
+| --- | --- | --- | --- |
+| Identity | col-4 | Container name, short ID (copyable), full ID (copyable) | — |
+| Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent service link, task ID, slot (Swarm); compose project/service (Compose) | — |
+| Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
+| Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | Live CPU% / Mem → **v0.5** |
+| Timing | col-6 | Created, started, finished times; uptime / finished age | — |
+| Image | col-6 | Image ref, image ID, platform, repo digests (from `inspectContainer`) | — |
+| Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
+| Storage | col-6 | Mounts table with type / src / dest / RO flag (from `inspectContainer`) | — |
+| Process | col-6 | Entrypoint, command, working dir (from `inspectContainer`) | — |
+| Resource limits | col-4 | CPU/Mem limits + reservations (from `inspectContainer.HostConfig`) | — |
+| Logs support | col-4 | Log driver name, availability, open-logs action | — |
+| Sibling instances | col-4 | Other containers/tasks for the same parent service (`listContainers` + `listTasks`); chip click → Container Detail | Compose sibling grouping → **v0.6** |
+| Metadata | col-6 | Labels chip list; env var **names** only (`redacted=true` — values never shown) | — |
+| Recent activity | col-6 | `listAuditEvents({targetId: containerId, limit: 5})` | — |
+
+#### Available in v0.2
+
+Registry-update markers and drift badges for containers are deferred to v0.2 alongside the image intelligence milestone.
+
+#### Available in v0.3
+
+The **Terminal** action renders as always-disabled with a `[v0.3]` tooltip. It becomes active when exec/terminal support ships.
+
+#### Available in v0.5
+
+The **Runtime status** section renders live CPU% and memory rows with `—` and a `[v0.5]` future-badge until the metrics endpoint ships.
+
+#### Available in v0.6
+
+The **Sibling instances** section shows only Swarm siblings today (from `listContainers({serviceId})`). Full Compose sibling grouping and the Compose project detail page are deferred to v0.6.
 
 ### Required Information
 

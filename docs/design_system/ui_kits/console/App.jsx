@@ -27,6 +27,7 @@ function App() {
   const [view, setView] = useState("dashboard");
   const [selectedId, setSelectedId] = useState(null);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [selectedContainerId, setSelectedContainerId] = useState(null);
   const [workloads, setWorkloads] = useState(() => DL.workloads.map((w) => ({ ...w })));
   const [confirm, setConfirm] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -46,6 +47,7 @@ function App() {
   const data = { ...DL, workloads };
   const selectedWorkload = workloads.find((w) => w.id === selectedId);
   const selectedNode = DL.nodes.find((n) => n.id === selectedNodeId);
+  const selectedContainer = DL.containers.find((c) => c.id === selectedContainerId);
   const offlineNode = DL.nodes.find((n) => n.agent === "offline");
   const problemCount = computeProblems(data).length;
 
@@ -134,6 +136,7 @@ function App() {
     setView(v);
     setSelectedId(null);
     setSelectedNodeId(null);
+    setSelectedContainerId(null);
   }, []);
   const openWorkload = (id) => {
     setSelectedId(id);
@@ -142,6 +145,10 @@ function App() {
   const openNode = (id) => {
     setSelectedNodeId(id);
     setView("node");
+  };
+  const openContainer = (id) => {
+    setSelectedContainerId(id);
+    setView("container");
   };
 
   /* ---- Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md) ---- */
@@ -368,6 +375,97 @@ function App() {
   const openLogs = (w) => setPanel({ service: w, mode: "logs" });
   const openTerminal = (w) => setPanel({ service: w, mode: "terminal" });
   const openInspect = (w) => setPanel({ service: w, mode: "inspect" });
+
+  /* ---- Container-level actions (ownership-aware) -------------------------
+     Available actions, confirmation copy, and post-action expectation reflect
+     what owns the container (actions-and-edge-cases.md § Ownership-aware).
+     Swarm task actions are discouraged in favour of the service-level action;
+     Compose actions carry a recreation hint; standalone applies directly. */
+  const ownerOf = (c) => (c.owner || "").indexOf("Swarm") === 0 ? "Swarm" : (c.owner || "").indexOf("Compose") === 0 ? "Compose" : "Standalone";
+  const recreateLine = (c) => {
+    const o = ownerOf(c);
+    return o === "Swarm" ? "Swarm will immediately reconcile the service and recreate this task."
+        : o === "Compose" ? "Compose / IaC may recreate this container on the next apply."
+            : "Nothing reconciles a standalone container — the action applies directly.";
+  };
+
+  const doContainerRestart = (c) => {
+    const o = ownerOf(c);
+    setConfirm({
+      kind: "primary", icon: "rotate-cw", title: `Restart ${c.name || c.id}?`,
+      body: o === "Swarm"
+          ? `Restarting a single Swarm task is <b>usually not the right action</b> — use a service restart on <b>${c.workload}</b> instead. If you continue, Swarm recreates the task to reconcile the service.`
+          : o === "Compose"
+              ? `This restarts the container directly. <b>Compose / IaC may recreate it</b> later, but your declared definition is unchanged.`
+              : `This restarts the container directly. Nothing will reconcile it back — it is standalone.`,
+      scope: "Runtime only — your declared IaC is not edited.",
+      confirmLabel: "Restart container",
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({
+          kind: "ok", icon: "circle-check", title: `Restarted ${c.name || c.id}`, msg: recreateLine(c),
+          actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }]
+        });
+      }
+    });
+  };
+
+  const doContainerStop = (c) => {
+    const o = ownerOf(c);
+    setConfirm({
+      kind: "danger", icon: "square", preflight: true, title: `Stop ${c.name || c.id}?`,
+      usedBy: `${c.workload} · node ${c.node}`,
+      protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
+      lastSeen: "running now",
+      willHappen: o === "Swarm"
+          ? "The task is stopped, then Swarm recreates it to keep the service at its desired replica count. Prefer a service-level action."
+          : o === "Compose" ? "The container is stopped. Compose / IaC may recreate it on the next apply."
+              : "The standalone container is stopped. It is not removed and can be started again.",
+      body: o === "Swarm"
+          ? `Stopping a single Swarm task on <b>${c.workload}</b> is discouraged — Swarm will fight you and recreate it.`
+          : `Stopping <b>${c.name || c.id}</b> halts the container.`,
+      scope: "Runtime only — your declared IaC is the source of truth and is not edited.",
+      confirmLabel: "Stop", confirmIcon: "square",
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({ kind: "info", icon: "loader", title: `Stopping ${c.name || c.id}…`, msg: recreateLine(c) });
+      }
+    });
+  };
+
+  const doContainerRemove = (c) => {
+    const o = ownerOf(c);
+    setConfirm({
+      kind: "danger", icon: "alert-triangle", preflight: true, title: `Remove ${c.name || c.id}?`,
+      usedBy: `${c.workload} · node ${c.node}`,
+      protectedLabels: o === "Swarm" ? "com.docker.swarm.service.name" : o === "Compose" ? "com.docker.compose.project" : "—",
+      lastSeen: c.state === "running" ? "running now" : (c.finished || "stopped"),
+      willHappen: recreateLine(c),
+      body: o === "Swarm"
+          ? `Removing a single task on <b>${c.workload}</b> is rarely useful — Swarm recreates it immediately. Remove the service from Workload Detail if you mean to stop it permanently.`
+          : `Removing <b>${c.name || c.id}</b> deletes the container.`,
+      scope: "Runtime action — your declared IaC is the source of truth and is not edited.",
+      confirmLabel: "Remove", confirmIcon: "trash-2",
+      onConfirm: () => {
+        setConfirm(null);
+        pushToast({ kind: "info", icon: "loader", title: `Removing ${c.name || c.id}…`, msg: recreateLine(c) });
+      }
+    });
+  };
+
+  // A Swarm task that failed before a container existed has no Container Detail —
+  // open task inspect on the parent workload instead (workloads.md § Instances).
+  const openTaskInspect = (w, t) => {
+    if (!w) return;
+    setPanel({ service: w, mode: "inspect" });
+    pushToast({
+      kind: "info",
+      icon: "file-json",
+      title: `No container for ${t.label || t.slot}`,
+      msg: "This task failed before a container existed — opened task inspect."
+    });
+  };
+
   const openAgentLogs = (n) => setPanel({
     service: {
       id: n.id + " · agent",
@@ -442,10 +540,18 @@ function App() {
                       <WorkloadDetail workload={selectedWorkload} data={data} onBack={() => nav("workloads")}
                                       onRefresh={doRefresh} onRestart={doRestart} onOpenLogs={openLogs} onOpenTerminal={openTerminal}
                                       onInspect={openInspect} onMore={doMore}
-                                      onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy} />
+                                      onForceRefresh={doForceRefresh} onStop={doStop} onCopy={doCopy}
+                                      onOpenContainer={openContainer} onOpenTask={openTaskInspect} onOpenNode={openNode} />
                   )}
-                  {view === "containers" &&
-                      <Containers data={data} onOpenWorkload={openWorkload} onLogs={openLogs} onTerminal={openTerminal} onRestart={doRestart} />}
+                  {view === "container" && selectedContainer && (
+                      <ContainerDetail container={selectedContainer} data={data} onBack={() => nav("containers")}
+                                       onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer}
+                                       onOpenTask={openTaskInspect}
+                                       onLogs={openLogs} onTerminal={openTerminal} onInspect={openInspect}
+                                       onRestart={doContainerRestart} onStop={doContainerStop} onRemove={doContainerRemove} onCopy={doCopy} />
+                  )}
+                  {view === "containers" && <Containers data={data} onOpenContainer={openContainer} onOpenWorkload={openWorkload} onLogs={openLogs}
+                                                        onTerminal={openTerminal} onRestart={doContainerRestart} />}
                   {view === "resources" && <Resources data={data} onPreflight={doPreflight} />}
                   {view === "nodes" && <Nodes data={data} onOpenNode={openNode} />}
                   {view === "node" && selectedNode && (

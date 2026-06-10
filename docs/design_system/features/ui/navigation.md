@@ -104,7 +104,8 @@ The button is disabled (and shows a tooltip) in two situations:
 - **Controller unreachable** — there is nothing to pull.
 - **Refresh in flight** — a previous click has not resolved yet; the icon spins while waiting.
 
-On success a toast notifies the operator that data is in sync. The freshness label in the tooltip resets to "just now" and then ages in 20 s increments
+On success a toast notifies the operator that data is in sync. The freshness label in the tooltip resets to "just now" and then ages in 20 s
+increments
 without triggering a full re-render of the shell.
 
 ### Agent-offline banner
