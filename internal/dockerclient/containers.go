@@ -48,6 +48,7 @@ type ContainerInfo struct {
 	RestartCount   int64
 	Ports          []string
 	Labels         map[string]string
+	NodeID         string // Swarm node ID; empty — populated by the collector from docker info
 	ComposeProject string
 	ComposeService string
 	SwarmTaskID    string

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
 import { serviceKeys, listServices } from '@/api/services'
+import { nodeKeys, listNodes } from '@/api/nodes'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import { useServiceNodes } from '@/composables/useServiceNodes'
 import { serviceStatus } from '@/lib/serviceStatus'
@@ -27,6 +28,11 @@ const { data, isPending, isError } = useQuery({
 
 const { offlineAgents } = useOfflineAgents()
 const { byService: nodeMap } = useServiceNodes()
+
+useQuery({
+  queryKey: nodeKeys.list(),
+  queryFn: ({ signal }) => listNodes({}, signal),
+})
 
 const services = computed(() => data.value?.items ?? [])
 

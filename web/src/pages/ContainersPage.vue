@@ -6,6 +6,7 @@ import { FilterX, Search } from '@lucide/vue'
 import { containerKeys, listContainers } from '@/api/containers'
 import { serviceKeys, listServices } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
+import { nodeKeys, listNodes } from '@/api/nodes'
 import ContainerCard from '@/components/ContainerCard.vue'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -31,6 +32,11 @@ const { data: servicesData } = useQuery({
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
   queryFn: ({ signal }) => listAgents(signal),
+})
+
+useQuery({
+  queryKey: nodeKeys.list(),
+  queryFn: ({ signal }) => listNodes({}, signal),
 })
 
 // fallow-ignore-next-line complexity

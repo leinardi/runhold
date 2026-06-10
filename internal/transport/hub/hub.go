@@ -461,6 +461,16 @@ func (hub *Hub) snapshotSteps(
 
 			return nil
 		},
+		func(ctx context.Context, agentID string) error {
+			for idx := range payload.Tasks {
+				err := hub.upsertTask(ctx, agentID, &payload.Tasks[idx])
+				if err != nil {
+					return err
+				}
+			}
+
+			return nil
+		},
 		upsertAndPrune(
 			payload.Containers,
 			func(rec *wire.ContainerRecord) string { return rec.ContainerID },
@@ -594,6 +604,44 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 	return nil
 }
 
+func (hub *Hub) upsertTask(ctx context.Context, agentID string, rec *wire.TaskRecord) error {
+	collectedAt := rec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+
+	var exitCode sql.NullInt64
+	if rec.ExitCode != nil {
+		exitCode = sql.NullInt64{Int64: *rec.ExitCode, Valid: true}
+	}
+
+	params := &db.UpsertTaskParams{
+		TaskID:       rec.TaskID,
+		ServiceID:    sql.NullString{String: rec.ServiceID, Valid: rec.ServiceID != ""},
+		NodeID:       sql.NullString{String: rec.NodeID, Valid: rec.NodeID != ""},
+		AgentID:      sql.NullString{String: agentID, Valid: true},
+		Slot:         sql.NullInt64{Int64: rec.Slot, Valid: rec.Slot > 0},
+		ImageRef:     rec.ImageRef,
+		ImageDigest:  sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
+		CurrentState: rec.CurrentState,
+		DesiredState: rec.DesiredState,
+		Error:        sql.NullString{String: rec.Error, Valid: rec.Error != ""},
+		ExitCode:     exitCode,
+		ContainerID:  sql.NullString{String: rec.ContainerID, Valid: rec.ContainerID != ""},
+		CollectedAt:  collectedAt,
+		CreatedAt:    sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+		StartedAt:    sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
+		FinishedAt:   sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
+	}
+
+	err := hub.queries.UpsertTask(ctx, params)
+	if err != nil {
+		return fmt.Errorf("upsert task %q: %w", rec.TaskID, err)
+	}
+
+	return nil
+}
+
 func (hub *Hub) upsertContainer(
 	ctx context.Context,
 	agentID string,
@@ -629,6 +677,7 @@ func (hub *Hub) upsertContainer(
 	params := &db.UpsertContainerParams{
 		ContainerID:    rec.ContainerID,
 		AgentID:        sql.NullString{String: agentID, Valid: true},
+		NodeID:         sql.NullString{String: rec.NodeID, Valid: rec.NodeID != ""},
 		Name:           rec.Name,
 		ImageRef:       rec.ImageRef,
 		ImageID:        sql.NullString{String: rec.ImageID, Valid: rec.ImageID != ""},

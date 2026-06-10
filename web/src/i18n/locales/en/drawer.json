@@ -57,7 +57,8 @@
     "targetLabel": {
       "service": "workload",
       "container": "container",
-      "node": "node"
+      "node": "node",
+      "task": "task"
     },
     "range": {
       "preset15m": "Last 15 minutes",

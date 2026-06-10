@@ -2,11 +2,12 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Container } from '@/api/containers'
 import { containerKeys } from '@/api/containers'
+import { agentKeys, listAgents } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
@@ -38,6 +39,17 @@ const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
+
+const { data: agentsData } = useQuery({
+  queryKey: agentKeys.list(),
+  queryFn: ({ signal }) => listAgents(signal),
+})
+
+const agentHostname = computed(() => {
+  const agentId = props.container.agentId
+  if (!agentId) return undefined
+  return agentsData.value?.find((agent) => agent.agentId === agentId)?.hostname
+})
 
 const showRestartConfirm = ref(false)
 const showRuntime = ref(false)
@@ -180,10 +192,13 @@ const terminalTooltip = 'Terminal arrives in v0.3'
       <span class="fk">{{ t('common.field.node') }}</span>
       <span class="fv">
         <span
-          v-if="container.nodeId"
+          v-if="container.nodeId || agentHostname"
           class="nodechips"
         >
-          <NodeChip :node-id="container.nodeId.slice(0, 12)" />
+          <NodeChip
+            :node-id="container.nodeId ?? undefined"
+            :fallback="agentHostname"
+          />
         </span>
         <span
           v-else

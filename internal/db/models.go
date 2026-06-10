@@ -37,6 +37,7 @@ type Agent struct {
 	EnrolledAt    time.Time
 	LastSeenAt    sql.NullTime
 	LastError     sql.NullString
+	NodeID        sql.NullString // Swarm node ID; NULL on non-Swarm hosts
 }
 
 // Node mirrors a row in the nodes table.
@@ -112,7 +113,10 @@ type Task struct {
 	Error        sql.NullString
 	ExitCode     sql.NullInt64
 	ContainerID  sql.NullString
-	CollectedAt  string // RFC 3339 UTC
+	CollectedAt  string         // RFC 3339 UTC
+	CreatedAt    sql.NullString // RFC 3339 UTC
+	StartedAt    sql.NullString // RFC 3339 UTC
+	FinishedAt   sql.NullString // RFC 3339 UTC
 }
 
 // Container mirrors a row in the containers table.

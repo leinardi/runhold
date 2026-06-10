@@ -1,10 +1,12 @@
 -- name: UpsertTask :exec
 INSERT INTO tasks (
     task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
-    current_state, desired_state, error, exit_code, container_id, collected_at
+    current_state, desired_state, error, exit_code, container_id, collected_at,
+    created_at, started_at, finished_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?
 )
 ON CONFLICT(task_id) DO UPDATE SET
     service_id    = excluded.service_id,
@@ -18,7 +20,10 @@ ON CONFLICT(task_id) DO UPDATE SET
     error         = excluded.error,
     exit_code     = excluded.exit_code,
     container_id  = excluded.container_id,
-    collected_at  = excluded.collected_at;
+    collected_at  = excluded.collected_at,
+    created_at    = excluded.created_at,
+    started_at    = excluded.started_at,
+    finished_at   = excluded.finished_at;
 
 -- name: GetTaskByID :one
 SELECT * FROM tasks WHERE task_id = ? LIMIT 1;

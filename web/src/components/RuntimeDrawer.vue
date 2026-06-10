@@ -25,6 +25,7 @@ import {
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
 import { inspectNode } from '@/api/nodes'
+import { getTask } from '@/api/tasks'
 import {
   startContainerLogs,
   startServiceLogs,
@@ -36,7 +37,7 @@ import RangePicker from '@/components/RangePicker.vue'
 import type { DateRangeValue } from '@/lib/pickers'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
-type RuntimeTargetType = 'service' | 'container' | 'node'
+type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
 
 interface JsonToken {
   text: string
@@ -110,11 +111,12 @@ const logsStreamHeader = computed(() => {
   return t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap })
 })
 
-const hasLogs = computed(() => props.targetType !== 'node')
+const hasLogs = computed(() => props.targetType !== 'node' && props.targetType !== 'task')
 
 function targetLabel(type: RuntimeTargetType): string {
   if (type === 'service') return t('drawer.targetLabel.service')
   if (type === 'node') return t('drawer.targetLabel.node')
+  if (type === 'task') return t('drawer.targetLabel.task')
   return t('drawer.targetLabel.container')
 }
 
@@ -157,7 +159,9 @@ async function loadInspect() {
       ? await inspectService(props.targetId)
       : props.targetType === 'node'
         ? await inspectNode(props.targetId)
-        : await inspectContainer(props.targetId)
+        : props.targetType === 'task'
+          ? await getTask(props.targetId)
+          : await inspectContainer(props.targetId)
     if (request !== inspectRequest) return
     inspectData.value = data
   } catch (err) {

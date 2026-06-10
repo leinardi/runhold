@@ -1,11 +1,22 @@
 <script setup lang="ts">
-defineProps<{
-  nodeId: string
+import { useNodeHostname } from '@/composables/useNodeHostname'
+
+const props = defineProps<{
+  nodeId?: string | null
+  fallback?: string
 }>()
+
+const { hostname } = useNodeHostname(
+  () => props.nodeId,
+  () => props.fallback,
+)
 </script>
 
 <template>
-  <span class="node-chip">{{ nodeId }}</span>
+  <span
+    v-if="hostname"
+    class="node-chip"
+  >{{ hostname }}</span>
 </template>
 
 <style scoped>

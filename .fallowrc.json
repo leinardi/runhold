@@ -27,7 +27,8 @@
   },
   "health": {
     "ignore": [
-      "web/src/api/types.gen.ts"
+      "web/src/api/types.gen.ts",
+      "web/src/composables/useTheme.ts"
     ]
   },
   "overrides": [

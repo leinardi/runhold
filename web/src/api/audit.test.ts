@@ -45,13 +45,13 @@ describe('listAuditEvents', () => {
   it('appends targetType param', async () => {
     await listAuditEvents({ targetType: 'service' })
     const url = apiFetch.mock.calls[0][0] as string
-    expect(url).toContain('targetType=service')
+    expect(url).toContain('target_type=service')
   })
 
   it('appends targetId param', async () => {
     await listAuditEvents({ targetId: 'svc-1' })
     const url = apiFetch.mock.calls[0][0] as string
-    expect(url).toContain('targetId=svc-1')
+    expect(url).toContain('target_id=svc-1')
   })
 
   it('appends action param', async () => {

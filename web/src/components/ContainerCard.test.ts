@@ -18,6 +18,7 @@ vi.mock('vue-router', () => ({
 
 vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+  useQuery: () => ({ data: { value: undefined } }),
 }))
 
 vi.mock('@/composables/useToast', () => ({

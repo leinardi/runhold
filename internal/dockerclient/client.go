@@ -34,6 +34,7 @@ type EngineInfo struct {
 	Arch          string
 	EngineVersion string
 	SwarmRole     string
+	SwarmNodeID   string // own Swarm node ID; empty on non-Swarm engines
 }
 
 // Client wraps the Docker SDK client with a simpler interface.
@@ -94,6 +95,7 @@ func (cli *Client) Info(ctx context.Context) (*EngineInfo, error) {
 			string(info.Swarm.LocalNodeState),
 			info.Swarm.ControlAvailable,
 		),
+		SwarmNodeID: info.Swarm.NodeID,
 	}, nil
 }
 

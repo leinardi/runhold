@@ -45,43 +45,107 @@
     "detail": {
       "back": "Workloads",
       "actionsAriaLabel": "Actions for {name}",
-      "tabs": {
+      "noTasks": "No tasks found.",
+      "noChanges": "No changes recorded in this window.",
+      "sections": {
+        "imageUpdate": "Image & update",
+        "identity": "Identity & ownership",
+        "forensics": "Update & rollback forensics",
+        "placement": "Placement",
+        "runtime": "Runtime resources",
+        "configuration": "Configuration metadata",
+        "logs": "Logs support",
         "instances": "Instances",
-        "timeline": "Timeline"
+        "activity": "Recent activity",
+        "timeline": "Event timeline"
+      },
+      "fields": {
+        "declaredRef": "Declared ref",
+        "running": "Running digest",
+        "serviceId": "Service ID",
+        "composeService": "Compose service",
+        "composeProject": "Compose project",
+        "stack": "Stack",
+        "source": "Source",
+        "created": "Created",
+        "replicas": "Replicas",
+        "mode": "Mode",
+        "nodes": "Nodes",
+        "platform": "Platform",
+        "constraints": "Constraints",
+        "updateState": "Update state",
+        "cpuPct": "CPU%",
+        "memUsage": "Mem",
+        "ports": "Ports",
+        "mounts": "Mounts"
       },
       "tableHeaders": {
         "instance": "Instance",
         "node": "Node",
         "state": "State",
+        "health": "Health",
         "uptime": "Uptime",
         "digest": "Digest"
       },
-      "noTasks": "No tasks found.",
-      "noChanges": "No changes recorded in this window.",
-      "card": {
-        "imageUpdate": "Image & update",
-        "runtimePlacement": "Runtime & placement"
-      },
-      "fields": {
-        "declaredRef": "Declared ref",
-        "running": "Running",
-        "status": "Status: {status}",
-        "replicas": "Replicas",
-        "mode": "Mode",
-        "stack": "Stack",
-        "updateState": "Update state"
-      },
-      "digestRefreshNote": "Digest refresh will pull the latest image resolving to the declared tag without changing the declared reference.",
-      "iacNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.",
       "action": {
         "logs": "Logs",
         "terminal": "Terminal",
         "restart": "Restart",
         "refreshDigest": "Refresh digest",
         "inspect": "Inspect",
-        "moreActions": "More actions"
+        "moreActions": "More actions",
+        "copyId": "Copy service ID",
+        "stop": "Stop",
+        "remove": "Remove"
       },
-      "alreadyCurrent": "Already current — running the declared digest."
+      "actionReason": {
+        "terminalV03": "Terminal arrives in v0.3",
+        "refreshV02": "Digest refresh arrives in v0.2",
+        "agentOffline": "Agent offline — action unavailable",
+        "inFlight": "Update in progress — wait for completion"
+      },
+      "iacNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.",
+      "digestRefreshNote": "Refresh digest will pull the latest image resolving to the declared tag without changing the declared reference.",
+      "signals": {
+        "agentOffline": {
+          "title": "Agent offline",
+          "body": "Node {node} is unreachable. State may be stale."
+        },
+        "agentDegraded": {
+          "title": "Agent degraded",
+          "body": "Node {node} agent is reporting errors."
+        },
+        "failed": {
+          "title": "Workload failed",
+          "body": "{running}/{desired} replicas running."
+        },
+        "jobComplete": {
+          "title": "Job complete",
+          "body": "All tasks completed successfully."
+        },
+        "updating": {
+          "title": "Update in progress",
+          "body": "Service update is rolling out."
+        },
+        "unsupportedLogDriver": {
+          "title": "Unsupported log driver",
+          "body": "Driver \"{driver}\" does not support streaming. Switch to json-file, journald, or local."
+        }
+      },
+      "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
+      "forensicsV02": "Rollback forensics arrive in v0.2",
+      "config": {
+        "labelsHeading": "Labels",
+        "envHeading": "Environment variables",
+        "envRedactedNote": "· values redacted",
+        "configsSecretsHeading": "Configs & secrets",
+        "configsSecretsNote": "· name / ID only"
+      },
+      "instances": {
+        "taskBadge": "task",
+        "desiredDiff": "→ {state}",
+        "exitCode": "exit {code}"
+      }
     },
     "dialog": {
       "removeTitle": "Remove service",

@@ -46,7 +46,7 @@ type UpsertServiceParams struct {
 
 // UpsertService inserts or updates a service row identified by service_id.
 //
-//nolint:dupl // structurally similar to UpsertTask — both delegate to generated code with different field sets
+
 func (qrs *Queries) UpsertService(ctx context.Context, params *UpsertServiceParams) error {
 	err := qrs.generated.UpsertService(ctx, sqlcgen.UpsertServiceParams{
 		ServiceID:       params.ServiceID,
