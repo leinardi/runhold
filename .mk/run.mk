@@ -8,11 +8,13 @@ DEV_BOOTSTRAP_TOKEN ?= dev-bootstrap-token
 run: frontend-build go-build ## Build frontend + controller + agent and start the dev stack (Ctrl+C stops both)
 	@TOKEN=$(DEV_BOOTSTRAP_TOKEN); \
 	DATA_DIR="$${TMPDIR:-/tmp}/driftlock-agent-dev"; \
-	rm -rf "$$DATA_DIR"; \
-	mkdir -p "$$DATA_DIR"; \
+	CTRL_DATA_DIR="$${TMPDIR:-/tmp}/driftlock-controller-dev"; \
+	rm -rf "$$DATA_DIR" "$$CTRL_DATA_DIR"; \
+	mkdir -p "$$DATA_DIR" "$$CTRL_DATA_DIR"; \
 	echo "DriftLock dev stack — http://localhost:8080  (Ctrl+C to stop)"; \
 	DRIFTLOCK_LOG__LEVEL=debug \
 	DRIFTLOCK_AUTH__BOOTSTRAP_TOKEN=$$TOKEN \
+	DRIFTLOCK_DB__PATH="$$CTRL_DATA_DIR/driftlock.db" \
 	  ./dist/controller & CTRL_PID=$$!; \
 	sleep 1; \
 	DRIFTLOCK_LOG__LEVEL=debug \

@@ -4,6 +4,12 @@ DriftLock is an IaC-safe Docker Swarm and Docker Compose runtime console for env
 
 This feature specification is split by topic so each area can evolve independently while still linking back to the same product constraints.
 
+Implementation progress per feature area is tracked in [`../STATUS.md`](../STATUS.md).
+
+> **Note:** `principles.md`, `product.md`, `ui/`, and `observability/` are symlinks into
+> `../design_system/features/` (the design-system tree mirrors the Claude Design uploads).
+> Editing via either path edits the same file. See [`../README.md`](../README.md).
+
 ## Start Here
 
 - [Product identity](product.md)
@@ -28,10 +34,11 @@ This feature specification is split by topic so each area can evolve independent
 - [Labels](labels.md)
 - [Edge cases and heads-up list](edge-cases.md)
 
-## Implementation Planning
+## Technical Contract
 
-- [MVP recommendation](roadmap.md)
-- [Suggested technical stack](technical-stack/README.md)
+- [Implementation status](../STATUS.md)
+- [Roadmap / MVP](roadmap.md)
+- [Technical stack](technical-stack/README.md)
 - [Technical decisions (locked + open)](technical-stack/decisions.md)
 - [Data model](data-model.md)
 - [Wire protocol — controller ↔ agent](wire-protocol.md)

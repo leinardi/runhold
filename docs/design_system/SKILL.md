@@ -6,6 +6,12 @@ user-invocable: true
 
 # DriftLock Design System
 
+> **Provenance:** this file is exported from the Claude Design web UI project. Do not
+> hand-edit it in this repo — make changes in Claude Design and re-export, or the next
+> export will silently overwrite them. The repo-native rulebook for frontend/design-doc
+> edits is `.agents/skills/design-system-guard`; when a re-export changes precedence or
+> token rules, update that skill in the same PR.
+
 ## 1. Purpose & scope
 
 This skill designs DriftLock artifacts (HTML prototypes, mocks) and maintains the Design System

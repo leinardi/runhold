@@ -43,6 +43,9 @@ SCRIPTS_DIR="$REPO_ROOT/scripts"
 DS_DIR="$REPO_ROOT/docs/design_system"
 OUT_DIR="$DS_DIR/screenshots"
 HTTP_PORT=17373   # arbitrary high port — unlikely to conflict
+# Pinned because scripts/package.json is gitignored — this is the only place
+# the screenshot tooling version is recorded. Bump deliberately.
+PLAYWRIGHT_VERSION=1.60.0
 
 mkdir -p "$OUT_DIR/console" "$OUT_DIR/preview"
 
@@ -77,8 +80,8 @@ BASE_URL="http://127.0.0.1:${HTTP_PORT}"
 if command -v node &>/dev/null; then
   # Ensure playwright npm module is available in scripts/node_modules/
   if ! NODE_PATH="$SCRIPTS_DIR/node_modules" node -e "require('playwright')" 2>/dev/null; then
-    echo "Installing playwright into scripts/node_modules/ (one-time setup)..."
-    npm install --prefix "$SCRIPTS_DIR" --save-dev playwright --silent
+    echo "Installing playwright@${PLAYWRIGHT_VERSION} into scripts/node_modules/ (one-time setup)..."
+    npm install --prefix "$SCRIPTS_DIR" --save-dev "playwright@${PLAYWRIGHT_VERSION}" --silent
     # Install the Chromium browser binary (stored in the OS-level playwright cache)
     NODE_PATH="$SCRIPTS_DIR/node_modules" npx --prefix "$SCRIPTS_DIR" playwright install chromium
   fi

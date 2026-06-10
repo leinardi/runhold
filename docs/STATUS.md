@@ -1,0 +1,28 @@
+# Implementation Status
+
+Per-feature-area implementation status with code pointers. Version-level milestones live in
+[`features/roadmap.md`](features/roadmap.md) (v0.1 is complete).
+
+> **Keep this honest:** update the table in the same PR that changes a feature's status.
+> Stale status claims in instruction files are worse than no claims.
+
+| Feature area | Status | Code pointers |
+| --- | --- | --- |
+| Cluster inventory (nodes, services, tasks, containers, networks, volumes, configs, secrets — secrets/configs metadata-only) | Done (v0.1) | `internal/api/*`, `internal/agent/collector/`, routes in `internal/server/server.go` |
+| Raw inspect endpoints | Done (v0.1) | `internal/api/{containers,services,nodes}` `Inspect` handlers |
+| Agent enrollment + reverse WebSocket transport | Done (v0.1) | `internal/transport/{wire,hub,agent}`, `internal/agentstate/`, `/api/agents/enroll` + `/api/agents/connect` |
+| Container/service log streaming | Done (v0.1) | `internal/api/logs/`, `internal/agent/logstream/`, `/api/streams/*` |
+| Runtime actions (service restart/remove; container restart/stop/remove) | Done (v0.1) | `internal/api/{services,containers}`, `internal/dispatcher/`, `internal/agent/executor/` |
+| Audit log (record + list API) | Done (v0.1) | `internal/audit/`, `internal/api/audit/` |
+| Auth: reverse-proxy, local admin, API tokens, viewer/admin RBAC | Done (v0.1) | `internal/auth/*`, `internal/server/server.go` middleware |
+| Browser event stream (WebSocket) | Done (v0.1) | `internal/api/stream/` (`/api/stream/events`) |
+| Web console (Dashboard, Workloads, Containers, Resources, Nodes, Maintenance, Activity, Settings + detail pages, demo mode) | Done (v0.1 shell) | `web/src/pages/`, `web/src/demo/` |
+| Integration-test harness (DinD + Multipass) | Done (v0.1) | `internal/testenv/`, `test/integration/` |
+| Image digest intelligence (registry digest checks, same-reference refresh) | Spec'd (v0.2) | `docs/features/images.md` |
+| Terminal / exec (xterm.js) | Spec'd (v0.3) | `docs/features/observability/terminal.md` |
+| Scheduled maintenance (digest refresh schedules, node prune) | Spec'd (v0.4) | `docs/features/maintenance.md` |
+| Runtime drift / forensics | Spec'd (v0.5) | `docs/features/roadmap.md` §16.5 |
+| Compose runtime grouping | Spec'd (v0.6) | `docs/features/roadmap.md` §16.6 |
+| Release detection (informational) | Spec'd (v0.7) | `docs/features/roadmap.md` §16.7 |
+| Notifications | Spec'd (v0.4+) | `docs/features/notifications.md` |
+| OIDC auth, mTLS agent transport | Spec'd (v0.8) | `docs/features/security.md`, `technical-stack/decisions.md` §4 |

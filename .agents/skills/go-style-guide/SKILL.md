@@ -208,9 +208,10 @@ tags.
 
 | Forbidden | Use instead |
 | --- | --- |
-| `github.com/sirupsen/logrus` | `github.com/leinardi/driftlock/internal/logger` → `logger.L()` (TODO: establish package) |
+| `github.com/sirupsen/logrus` | `github.com/leinardi/driftlock/internal/logger` (only the logger package itself may touch logging backends) |
 | `github.com/pkg/errors` | stdlib `errors` + `fmt.Errorf(...%w...)` |
 | `github.com/instana/testify` | `github.com/stretchr/testify` |
+| `github.com/docker/docker` (outside `internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`) | go through `internal/dockerclient` — this is the IaC-safety boundary; new runtime mutations must be reviewed against the core invariant |
 
 ---
 
