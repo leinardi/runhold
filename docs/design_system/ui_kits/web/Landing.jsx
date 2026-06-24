@@ -1,23 +1,23 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* DriftLock open-source site — single-file React landing */
+/* Runhold open-source site — single-file React landing */
 const { useRef, useEffect, useState } = React;
 
 function _toPascalW(n) {
@@ -45,7 +45,7 @@ function Nav() {
   return (
       <nav className="nav">
         <div className="wrap inner">
-          <a className="brand" href="#top"><img src="../../assets/logomark.svg" alt="" /><span className="wm">Drift<b>Lock</b></span></a>
+          <a className="brand" href="#top"><img src="../../assets/logomark.svg" alt="" /><span className="wm">Run<b>hold</b></span></a>
           <div className="links">
             <a href="#features">Features</a>
             <a href="#scope">What it is</a>
@@ -64,7 +64,7 @@ function Nav() {
 
 function Hero() {
   const [copied, setCopied] = useState(false);
-  const cmd = "docker run -d ghcr.io/driftlock/console";
+  const cmd = "docker run -d ghcr.io/runhold/console";
   const copy = () => {
     navigator.clipboard?.writeText(cmd);
     setCopied(true);
@@ -75,12 +75,12 @@ function Hero() {
         <span className="eyebrow"><Icon name="boxes" size={14} /> Open source · Docker Swarm &amp; Compose</span>
         <h1>A calm <span className="accent">control room</span> for container runtime ops</h1>
         <p className="lede">
-          DriftLock is an IaC-safe runtime console. Observe what's actually running across your swarm,
-          catch digest drift, and take safe, auditable actions — without ever touching your declared state.
+          Runhold is an IaC-safe runtime console. See what's actually running across your swarm, then
+          inspect, maintain, and recover it with safe, auditable actions — without ever touching your declared state.
         </p>
         <div className="cta">
-          <a className="btn primary" href="#"><Icon name="book-open" size={16} /> Get started</a>
-          <a className="btn ghost" href="#"><Icon name="github" size={16} /> View on GitHub</a>
+          <a className="btn primary lg" href="#"><Icon name="book-open" size={16} /> Get started</a>
+          <a className="btn secondary lg" href="#"><Icon name="github" size={16} /> View on GitHub</a>
         </div>
         <div className="install">
           <span className="pr">$</span>
@@ -103,12 +103,12 @@ function ProductPreview() {
       <div className="preview">
         <div className="chrome">
           <span className="dot" /><span className="dot" /><span className="dot" />
-          <span className="url">console.driftlock.local / workloads</span>
+          <span className="url">console.runhold.local / workloads</span>
         </div>
         <div className="shotbox">
           <div className="cprev">
             <div className="side">
-              <div className="b"><img src="../../assets/logomark.svg" alt="" style={{ width: 20, height: 20 }} />Drift<b>Lock</b></div>
+              <div className="b"><img src="../../assets/logomark.svg" alt="" style={{ width: 20, height: 20 }} />Run<b>hold</b></div>
               <div className="ni"><Icon name="layout-dashboard" size={16} />Dashboard</div>
               <div className="ni on"><Icon name="boxes" size={16} />Workloads</div>
               <div className="ni"><Icon name="box" size={16} />Containers</div>
@@ -123,8 +123,8 @@ function ProductPreview() {
                     <span className="nm">{r.nm}</span>
                     <span className="img">{r.img}</span>
                     <span className="st">
-                  <span className="sbadgep ok"><Icon name="circle-check" size={12} />Running</span>
-                      {r.drift && <span className="driftp"><Icon name="git-compare" size={12} />Digest drift</span>}
+                  <span className="sbadge ok"><Icon name="circle-check" size={12} />Running</span>
+                      {r.drift && <span className="badge drift"><Icon name="git-compare" size={12} />Digest drift</span>}
                 </span>
                   </div>
               ))}
@@ -153,7 +153,7 @@ const FEATURES = [
   },
   {
     icon: "terminal-square",
-    t: "Logs &amp; terminals in context",
+    t: "Logs & terminals in context",
     d: "Open a live log stream or a shell session for any task without leaving the service you're inspecting."
   },
   {
@@ -175,15 +175,15 @@ function Features() {
           <div className="head">
             <div className="eyebrow2">Built for operators</div>
             <h2>Observability and safe actions, together</h2>
-            <p>Most tools split "look at it" from "do something about it." DriftLock blends them — so you understand runtime state and act on it from
+            <p>Most tools split "look at it" from "do something about it." Runhold blends them — so you understand runtime state and act on it from
               the same place.</p>
           </div>
           <div className="feat-grid">
             {FEATURES.map((f) => (
                 <div className="feat" key={f.t}>
                   <div className="ic"><Icon name={f.icon} size={19} /></div>
-                  <h3 dangerouslySetInnerHTML={{ __html: f.t }} />
-                  <p dangerouslySetInnerHTML={{ __html: f.d }} />
+                  <h3>{f.t}</h3>
+                  <p>{f.d}</p>
                 </div>
             ))}
           </div>
@@ -211,8 +211,8 @@ function Scope() {
         <div className="wrap">
           <div className="head">
             <div className="eyebrow2">Honest by design</div>
-            <h2>What DriftLock is — and isn't</h2>
-            <p>Infrastructure as Code stays the source of truth. DriftLock manages runtime state; it never authors deployments.</p>
+            <h2>What Runhold is — and isn't</h2>
+            <p>Infrastructure as Code stays the source of truth. Runhold manages runtime state; it never authors deployments.</p>
           </div>
           <div className="notlist">
             <div>
@@ -240,7 +240,7 @@ function Footer() {
       <footer className="footer">
         <div className="wrap">
           <div className="row">
-            <a className="brand" href="#top"><img src="../../assets/logomark.svg" alt="" /><span className="wm">Drift<b>Lock</b></span></a>
+            <a className="brand" href="#top"><img src="../../assets/logomark.svg" alt="" /><span className="wm">Run<b>hold</b></span></a>
             <div className="meta">
               <a href="#">Docs</a><a href="#">GitHub</a><a href="#">Changelog</a><a href="#">Community</a>
             </div>

@@ -1,0 +1,14 @@
+{
+  "connection": {
+    "lost": "Connection to controller lost. Cached data shown.",
+    "retryIn": "retry in {seconds}s",
+    "attempt": "attempt {n}"
+  },
+  "pager": {
+    "prev": "Previous page",
+    "next": "Next page",
+    "range": "{from}–{to} of {total}",
+    "loadOlder": "Load older",
+    "beginningOfLog": "Beginning of log"
+  }
+}

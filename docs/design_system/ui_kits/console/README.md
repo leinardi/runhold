@@ -1,6 +1,6 @@
-# DriftLock Console — UI kit
+# Runhold Console — UI kit
 
-High-fidelity, interactive recreation of the **DriftLock runtime console**. This is a cosmetic
+High-fidelity, interactive recreation of the **Runhold runtime console**. This is a cosmetic
 prototype (mock data, no real Docker connection) that demonstrates the product's screens, components,
 and signature safe-action flows so they can be translated into the production Vue 3 + Vite stack using
 shadcn-vue components on Reka UI primitives.
@@ -26,7 +26,7 @@ targets only).
   running / remote digest + framing), and **Update & rollback** forensics (open `traefik`).
 - **Refresh a digest** → a dangerous-action **preflight** names the new digest target and the rolling-
   restart cost, reassures IaC is untouched → status resolves with a *View in activity* toast (the action
-  is recorded in the Activity log, not surfaced as a runtime-drift badge).
+  is recorded in the Activity log, not surfaced as a runtime condition badge).
 - **Containers** — instance-scoped escape hatch with a full **Actions** column (Logs / Terminal /
   Restart / Inspect; disabled on offline-agent rows). Owner uses the canonical workload-type label.
 - **Resources** — Networks / Volumes / Configs / Secrets / Images; removals open the dangerous-action
@@ -57,7 +57,7 @@ targets only).
 | `DatePicker.jsx` | `<Calendar>` (keyboard-navigable month grid) + `<DatePicker>` (parsing input · popover/inline · min/max · disabled dates · week numbers · validation states). |
 | `TimePicker.jsx` | `<TimePicker>` — column picker (hour/minute/second/AM·PM), 12h/24h, granularity, min/max, presets, timezone, validation states. |
 | `RangePicker.jsx` | `<RangePicker>` — **composes** DatePicker + TimePicker for From/To; preset rail, shared range-highlight calendar, draft/commit, Apply/Cancel/Clear, full range validation. Drives the Logs time window. |
-| `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` + maps + `MOD_KEY`. |
+| `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` (real button · copies the full value · announced), `<BlockedBtn>` (aria-disabled + focus-visible reason tooltip), `<RelTime>`, `<Pager>`, `<SortTh>`/`sortRows`, `<RetryCountdown>` + maps + `MOD_KEY`. |
 | `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user). |
 | `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
 | `Workloads.jsx` | Workload table with Type / status / update / flags / quick actions + filters + empty state. |
@@ -68,6 +68,15 @@ targets only).
 | `MiscViews.jsx` | `<Nodes>` (operational list), `<Maintenance>` (job action bar), `<Activity>` + shared `<ActivityRows>`. |
 | `Overlays.jsx` | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<LogsDrawer>` (logs toolbar + resumable terminal), `<Toasts>`. |
 | `App.jsx` | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/drawer/toast orchestration. |
+| `buttons.css` | **Canonical `.btn` component** — variants / sizes / states (+ `.lg` marketing size) and the `.has-tip` disabled-reason tooltip pattern; single source shared with the preview cards and the web kit. |
+| `badges.css` | **Canonical status & indicator vocabulary** — `.pill` / `.sbadge` / `.ubadge` / `.badge` / `.typechip` / `.stale` / `.chip` / `.qa` `.iconact`, single source shared with the preview cards. |
+| `inputs.css` | **Canonical form-input contract** — field/label/input shell, focus ring, invalid/help messages (`.fmsg`/`.fhelp`). |
+| `surfaces.css` | **Canonical shared surfaces** — card, skeleton + progress bar, empty state, banner family, agent-offline block, connection-lost strip, toast. |
+| `forensics.css` | **Canonical digest & diff vocabulary** — `.digest`/`.digline`/`.hash declared\|same\|diff` + the compact preflight `.pf-diff`. |
+| `tables.css` | **Canonical data table & list furniture** — `.tbl` contract (density-aware), sortable `.th-sort` headers, `.pager` (+ `.stream`), `.reltime`, `.tz-badge`. |
+| `console.css` | App-shell + screen styles; imports the six canonical component files first and only **extends** their contracts (pinned columns, mobile `.flip`, app chrome). |
+| `maintenance.css` | Maintenance list/detail, dry-run sheet, job editor styles. |
+| `pickers.css` | Date / time / range picker styles. |
 
 ## Notes for production
 
@@ -78,6 +87,6 @@ targets only).
 - Each `.jsx` exports its components to `window` (Babel scripts don't share scope). In production, use
   real ES modules / SFCs.
 - Icons are Lucide; in Vue use `lucide-vue-next` with `stroke-width="1.75"`.
-- Components are intentionally cosmetic — wire real state to TanStack Query and the DriftLock API.
+- Components are intentionally cosmetic — wire real state to TanStack Query and the Runhold API.
 - All destructive actions route through `ConfirmModal` with an explicit blast-radius description and an
   IaC-safety reassurance line. Keep that pattern.

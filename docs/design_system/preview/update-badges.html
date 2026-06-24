@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -29,75 +29,9 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical .ubadge component — shared with the console kit, no local copy. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <style>
-      /* Update badge — discloses the image/update POLICY OUTCOME, never a bare
-         "update available". Every badge carries a tooltip stating what DriftLock
-         will (or won't) do. Image updates are same-reference digest refreshes only;
-         a new major/minor is informational and lives in IaC. */
-      .ubadge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 21px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-size: var(--text-micro);
-          font-weight: var(--weight-semibold);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-          white-space: nowrap;
-          cursor: help;
-      }
-
-      .ubadge svg {
-          width: 12px;
-          height: 12px;
-      }
-
-      .u-current {
-          background: transparent;
-          border-color: var(--border-subtle);
-          color: var(--fg-subtle);
-          font-weight: var(--weight-medium);
-      }
-
-      .u-avail {
-          background: var(--info-bg);
-          border-color: var(--info-border);
-          color: var(--info-fg);
-      }
-
-      .u-major {
-          background: var(--surface-3);
-          border-color: var(--border-default);
-          color: var(--fg-muted);
-      }
-
-      .u-pinned {
-          background: var(--surface-3);
-          border-color: var(--border-default);
-          color: var(--fg-muted);
-      }
-
-      .u-monitor {
-          background: var(--surface-3);
-          border-color: var(--border-default);
-          color: var(--fg-muted);
-      }
-
-      .u-auth {
-          background: var(--danger-bg);
-          border-color: var(--danger-border);
-          color: var(--danger-fg);
-      }
-
-      .is-stale {
-          opacity: .5;
-          filter: grayscale(.5);
-      }
-
       .grid {
           display: grid;
           grid-template-columns:auto 1fr;
@@ -133,7 +67,7 @@
   <span class="desc">Running digest matches the declared reference. Nothing to do.</span>
 
   <span class="ubadge u-avail"><i data-lucide="arrow-down-circle"></i>Update available</span>
-  <span class="desc"><b>Same reference, new digest.</b> DriftLock can apply this as a digest refresh.</span>
+  <span class="desc"><b>Same reference, new digest.</b> Runhold can apply this as a digest refresh.</span>
 
   <span class="ubadge u-major"><i data-lucide="arrow-up-circle"></i>Major available</span>
   <span class="desc">Informational only — automatic majors are disabled. Adopt by editing your IaC.</span>
@@ -142,7 +76,7 @@
   <span class="desc">Semver-pinned tag; automatic refresh disabled by policy.</span>
 
   <span class="ubadge u-monitor"><i data-lucide="eye"></i>Monitor only</span>
-  <span class="desc">DriftLock observes this workload but will not act on it.</span>
+  <span class="desc">Runhold observes this workload but will not act on it.</span>
 
   <span class="ubadge u-auth"><i data-lucide="lock"></i>Registry auth failed</span>
   <span class="desc">Could not authenticate to the registry to check for updates.</span>

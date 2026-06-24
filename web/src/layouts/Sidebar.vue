@@ -88,7 +88,7 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
       >
       <span class="sidebar__wordmark">
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-        <span class="sidebar__logo-drift">Drift</span><span class="sidebar__logo-lock">Lock</span>
+        <span class="sidebar__logo-run">Run</span><span class="sidebar__logo-hold">hold</span>
       </span>
     </div>
 
@@ -208,12 +208,13 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
   pointer-events: none;
 }
 
-.sidebar__logo-drift {
+.sidebar__logo-run {
   color: var(--fg);
 }
 
-.sidebar__logo-lock {
+.sidebar__logo-hold {
   color: var(--primary);
+  font-weight: var(--weight-bold);
 }
 
 .sidebar__nav {

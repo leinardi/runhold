@@ -22,6 +22,7 @@ export type Status =
   | 'restarting'
   | 'pending'
   | 'paused'
+  | 'update-paused'
   | 'failed'
   | 'complete'
   | 'shutdown'
@@ -36,6 +37,7 @@ const KNOWN: Status[] = [
   'restarting',
   'pending',
   'paused',
+  'update-paused',
   'failed',
   'complete',
   'shutdown',

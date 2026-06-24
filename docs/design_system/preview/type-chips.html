@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -29,6 +29,8 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical .typechip / .chip / .qa components — shared with the console kit. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <style>
       .lbl2 {
           font-family: var(--font-cond);
@@ -47,86 +49,16 @@
           flex-wrap: wrap;
       }
 
-      /* Workload type — ONE label form per type across list, detail, owner column. */
-      .typechip {
-          display: inline-flex;
-          align-items: center;
-          height: 22px;
-          padding: 0 var(--space-2-5);
-          font-size: var(--text-caption);
-          font-weight: var(--weight-semibold);
-          border-radius: var(--radius-xs);
-          background: var(--surface-3);
-          border: 1px solid var(--border-subtle);
-          color: var(--fg-muted);
-      }
-
-      /* Filter chips — toggle a list filter; the count is monospace + dimmed. */
-      .chip {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 30px;
-          padding: 0 var(--space-3);
-          font-size: var(--text-sm);
-          font-weight: var(--weight-semibold);
-          border-radius: var(--radius-full);
-          border: 1px solid var(--border-default);
-          background: var(--surface-2);
-          color: var(--fg-muted);
-          white-space: nowrap;
-      }
-
-      .chip.on {
-          background: var(--primary-bg);
-          border-color: var(--primary-border);
-          color: var(--primary);
-      }
-
-      .chip .n {
-          font-family: var(--font-mono);
-          font-size: var(--text-micro);
-          opacity: .8;
-      }
-
-      /* Quick-action toolbar — icon buttons; the primary act is tinted, rare/destructive lives behind ⋯. */
-      .qa {
-          display: flex;
-          align-items: center;
-          gap: var(--space-1);
-      }
-
-      .iconact {
-          width: 30px;
-          height: 30px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: var(--radius-md);
-          border: 1px solid transparent;
-          background: transparent;
-          color: var(--fg-subtle);
-      }
-
-      .iconact.primary {
-          color: var(--primary);
-          background: var(--primary-bg);
-          border-color: var(--primary-border);
-      }
-
-      .iconact.dis {
-          opacity: .4;
-      }
-
-      .iconact svg {
-          width: 15px;
-          height: 15px;
-      }
-
       .cap {
           font-size: var(--text-caption);
           color: var(--fg-subtle);
           margin-left: var(--space-2-5);
+      }
+
+      /* Spec-card-only: keep the disabled LOOK without :disabled so the reason
+         tooltip (title=) stays hoverable in this static specimen. */
+      .iconact.dis {
+          opacity: .4;
       }
   </style>
 </head>
@@ -136,6 +68,8 @@
   <span class="typechip">Swarm</span>
   <span class="typechip">Compose</span>
   <span class="typechip">Standalone</span>
+  <span class="typechip lg">Swarm</span>
+  <span class="cap">default 20px · <span class="mono">.lg</span> 24px for detail headers</span>
 </div>
 
 <div class="lbl2">Filter chips · toggle a list filter (selected = teal)</div>

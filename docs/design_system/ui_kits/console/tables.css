@@ -1,0 +1,287 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   Runhold — Data table & list furniture (canonical)
+   Single source of truth for the table contract and its furniture:
+
+     .tbl        data table — hairline rows, sticky condensed-caps header,
+                 NO zebra striping (calm), density-aware cell padding,
+                 opt-in .rowlink hover/pointer (review 3.6)
+     .rowhead    a11y row header cell (th scope="row" rendered as body text)
+     .th-sort    sortable column header (review 4.2) — aria-sort on the th
+     .pager      pagination footer (review 4.1) — table + .stream variants
+     .reltime    relative timestamp — absolute form on hover (review 4.5)
+     .tz-badge   timezone affordance for nearby timestamps (review §7.4)
+
+   Built entirely on colors_and_type.css tokens (cell padding consumes the
+   --density-* tokens, so Compact applies everywhere). Imported by
+   ui_kits/console/console.css and linked directly by the preview cards
+   (table, sortable-header, pagination, reltime) so the contract has ONE
+   definition — preview/table.html previously carried a hand copy, which is
+   exactly the drift engine review 2.3 retired. The kit's app-level extensions
+   (pinned .col-actions, .tbl-wrap scroll shadows, the mobile .flip reflow)
+   layer on top in console.css; they extend this contract, never restate it.
+   ============================================================================ */
+
+/* ---- Data table ----------------------------------------------------------- */
+.tbl {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tbl th {
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    text-align: left;
+    font-weight: var(--weight-semibold);
+    padding: var(--space-2-5) var(--space-3-5);
+    border-bottom: 1px solid var(--border-default);
+    position: sticky;
+    top: 0;
+    background: var(--surface-2);
+}
+
+/* Cell padding consumes the density token (Settings → Appearance → Density). */
+.tbl td {
+    padding: var(--density-cell-padding-y) var(--space-3-5);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: var(--text-sm);
+}
+
+.tbl tbody tr {
+    transition: background var(--dur-fast);
+}
+
+/* Hover/pointer affordance is opt-in via .rowlink so the visual affordance
+   always matches behaviour — non-navigating rows stay inert (review 3.6). */
+.tbl tbody tr.rowlink {
+    cursor: pointer;
+}
+
+.tbl tbody tr.rowlink:hover {
+    background: var(--surface-1);
+}
+
+.tbl tbody tr.sel {
+    background: var(--primary-bg);
+}
+
+.tbl .num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.tbl .svc {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+}
+
+.tbl .svc .si {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-subtle);
+}
+
+.tbl .svc .nm {
+    font-weight: var(--weight-semibold);
+}
+
+.tbl .img {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+}
+
+.nodechips {
+    display: flex;
+    gap: var(--space-1-5);
+}
+
+.nodechip {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+}
+
+/* ---- Table rowheader (a11y) — th scope="row" rendered as body text -------- */
+.tbl th.rowhead, .tbl .rowhead {
+    font-family: var(--font-sans);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--fg);
+    text-align: left;
+    position: static;
+    background: none;
+    padding: var(--density-cell-padding-y) var(--space-3-5);
+}
+
+/* ---- Sortable column header (review 4.2) ----------------------------------
+   The whole th content is one button; aria-sort lives on the th. Unsorted
+   columns reveal a faint arrow-up-down glyph on hover/focus; the active sort
+   glyph is the only --primary element in the header.
+   Cycle: unsorted → ascending → descending → unsorted. */
+.tbl th.sortable {
+    padding: 0;
+}
+
+.th-sort {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+    padding: var(--space-2-5) var(--space-3-5);
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+.tbl th.sortable.num .th-sort {
+    justify-content: flex-end;
+}
+
+.th-sort > svg {
+    flex: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast);
+}
+
+.tbl th.sortable:hover .th-sort > svg, .th-sort:focus-visible > svg {
+    opacity: 0.6;
+}
+
+.tbl th[aria-sort="ascending"] .th-sort, .tbl th[aria-sort="descending"] .th-sort {
+    color: var(--fg);
+}
+
+.tbl th[aria-sort="ascending"] .th-sort > svg, .tbl th[aria-sort="descending"] .th-sort > svg {
+    opacity: 1;
+    color: var(--primary);
+}
+
+/* ---- Pagination footer (review 4.1) ----------------------------------------
+   Table variant: range label (mono tabular) + prev/next .iconact controls.
+   Stream variant (.stream): centered "Load older" ghost button for log-style
+   lists; at end-of-log a .pg-end marker replaces it. Loading keeps existing
+   rows and shows the slim .progress-top bar (surfaces.css) — never a spinner. */
+.pager {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2-5) var(--space-2) var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.pg-range {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pager .pg-ctl {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.pager.stream {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding: var(--space-2) var(--space-4);
+    min-height: 44px;
+}
+
+.pager.stream .pg-range {
+    justify-self: start;
+}
+
+.pager.stream > .btn, .pager.stream > .pg-end {
+    grid-column: 2;
+}
+
+.pg-end {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+}
+
+/* ---- Relative timestamp (review 4.5) — "4m ago", absolute in title= ------- */
+.reltime[title] {
+    cursor: help;
+}
+
+/* ---- Timezone affordance (review §7.4) — labels nearby timestamps --------- */
+.tz-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 var(--space-1-5);
+    flex: none;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-subtle);
+    cursor: help;
+}
+
+/* ---- Tooltip anchoring inside tables (extends buttons.css .has-tip) -------
+   A disabled action in the right-hand Actions column must open its reason tip
+   leftward (anchored to the button's right edge), not centered. A centered
+   absolutely-positioned tooltip overshoots the table's scroll container on the
+   right, which manufactures a phantom horizontal scrollbar and an empty gap
+   with no row borders even when the table itself fits. */
+.tbl .col-actions .has-tip .tip,
+.tbl-wrap .qa .has-tip .tip {
+    left: auto;
+    right: 0;
+    transform: none;
+}

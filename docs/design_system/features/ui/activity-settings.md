@@ -14,7 +14,7 @@
 
 ## Activity
 
-Activity is the full audit/event log for all DriftLock operations.
+Activity is the full audit/event log for all Runhold operations.
 
 The page header includes an **Export** button.
 
@@ -79,7 +79,7 @@ All times are displayed in the user's local timezone unless the user is explicit
 expression). Relative times (`14m ago`, `3h ago`) may be shown alongside absolute timestamps in read-only summary contexts (node heartbeat, last
 prune) but absolute format must be available on hover.
 
-This page matters because DriftLock has privileged access to Docker.
+This page matters because Runhold has privileged access to Docker.
 
 Every in-app result toast persists into this log — see
 [Notifications and toasts](notifications-and-toasts.md#toast-results) for the toast → activity-row linkage.

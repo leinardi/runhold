@@ -28,17 +28,27 @@ import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
+import Pager from '@/components/Pager.vue'
+import BlockedBtn from '@/components/BlockedBtn.vue'
 
 const { t } = useI18n()
 
-const searchQuery = ref('')
+const PAGE_SIZE = 100
 
-const { data, isPending } = useQuery({
-  queryKey: auditKeys.list({ limit: 100 }),
-  queryFn: ({ signal }) => listAuditEvents({ limit: 100 }, signal),
+const searchQuery = ref('')
+const limit = ref(PAGE_SIZE)
+
+const { data, isPending, isFetching } = useQuery({
+  queryKey: computed(() => auditKeys.list({ limit: limit.value })),
+  queryFn: ({ signal }) => listAuditEvents({ limit: limit.value }, signal),
 })
 
 const events = computed(() => data.value?.events ?? [])
+const hasMore = computed(() => events.value.length >= limit.value)
+
+function loadOlder() {
+  limit.value += PAGE_SIZE
+}
 
 // fallow-ignore-next-line complexity
 const filtered = computed(() => {
@@ -69,13 +79,15 @@ function clearFilters() {
         </p>
       </div>
       <div class="actions">
-        <button
-          class="act-btn secondary"
-          disabled
-        >
-          <Download :size="15" />
-          {{ t('activity.page.export') }}
-        </button>
+        <BlockedBtn :reason="t('activity.page.exportBlocked')">
+          <button
+            class="act-btn secondary"
+            aria-disabled="true"
+          >
+            <Download :size="15" />
+            {{ t('activity.page.export') }}
+          </button>
+        </BlockedBtn>
       </div>
     </div>
 
@@ -105,6 +117,12 @@ function clearFilters() {
           v-for="event in filtered"
           :key="event.operationId"
           :event="event"
+        />
+        <Pager
+          mode="stream"
+          :loading="isFetching"
+          :has-more="hasMore"
+          @load-more="loadOlder"
         />
       </template>
       <EmptyState

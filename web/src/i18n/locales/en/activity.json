@@ -16,6 +16,7 @@
       "filterAriaLabel": "Filter activity",
       "searchPlaceholder": "Filter by actor, action, target…",
       "export": "Export",
+      "exportBlocked": "Export available in v0.4",
       "empty": {
         "heading": "No activity in this range.",
         "cta": "Clear filter"

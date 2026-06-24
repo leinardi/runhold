@@ -1,23 +1,23 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Shared primitives for the DriftLock console kit */
+/* Shared primitives for the Runhold console kit */
 
 const PILL_MAP = {
   synced: { v: "ok", label: "Synced" },
@@ -50,7 +50,10 @@ function StatusPill({ status, pulse }) {
 }
 
 /* Status badge — runtime state, ALWAYS icon + text (never colour alone).
-   Glyph vocabulary per accessibility.md (● Running / ✕ Failed / ⏸ Paused / … Pending). */
+   Glyph vocabulary per accessibility.md (● Running / ✕ Failed / ⏸ Paused / … Pending).
+   `paused` = intentionally paused (docker pause) — neutral, no failure implied.
+   `update-paused` = a Swarm update/rollback stopped mid-flight (failure ratio
+   hit) — warn, because it needs operator attention. Keep the two distinct. */
 const STATUS_BADGE = {
   running: { cls: "ok", icon: "circle-check", label: "Running" },
   synced: { cls: "ok", icon: "circle-check", label: "Running" },
@@ -59,7 +62,8 @@ const STATUS_BADGE = {
   failed: { cls: "danger", icon: "circle-x", label: "Failed" },
   exited: { cls: "danger", icon: "circle-x", label: "Exited" },
   rejected: { cls: "danger", icon: "circle-x", label: "Rejected" },
-  paused: { cls: "warn", icon: "pause", label: "Paused" },
+  paused: { cls: "neutral", icon: "pause", label: "Paused" },
+  "update-paused": { cls: "warn", icon: "pause", label: "Update paused" },
   updating: { cls: "info", icon: "loader", label: "Updating" },
   starting: { cls: "info", icon: "loader", label: "Starting" },
   pending: { cls: "info", icon: "loader", label: "Pending" },
@@ -84,7 +88,7 @@ const UPDATE_BADGE = {
     cls: "u-avail",
     icon: "arrow-down-circle",
     label: "Update available",
-    tip: "Digest refresh available · same reference, new digest. DriftLock can apply this."
+    tip: "Digest refresh available · same reference, new digest. Runhold can apply this."
   },
   major: {
     cls: "u-major",
@@ -93,7 +97,7 @@ const UPDATE_BADGE = {
     tip: "Informational only: automatic major upgrades are disabled. Update your IaC to adopt."
   },
   pinned: { cls: "u-pinned", icon: "pin", label: "Pinned", tip: "Semver-pinned tag; automatic refresh disabled by policy." },
-  monitor: { cls: "u-monitor", icon: "eye", label: "Monitor only", tip: "DriftLock observes this workload but will not act on it." },
+  monitor: { cls: "u-monitor", icon: "eye", label: "Monitor only", tip: "Runhold observes this workload but will not act on it." },
   "registry-auth": {
     cls: "u-auth",
     icon: "lock",
@@ -162,9 +166,10 @@ function AgentPill({ status, pulse }) {
   );
 }
 
-/* Runtime-drift badges — the named operational vocabulary. Rectangular,
-   monospace, lower-key than a status pill: these describe a condition, they
-   are not the headline status. */
+/* Runtime condition badges — the named operational vocabulary. A rounded pill in
+   condensed caps with an icon and a readable label — same family as the status
+   pill but lower-key: these describe a condition, they are not the headline
+   status. Canonical CSS: ui_kits/console/badges.css (.badge). */
 const BADGE_MAP = {
   "image-digest-drift": { cls: "drift", icon: "git-compare", label: "Digest drift", tip: "Running digest differs from the declared reference." },
   "rollback-detected": { cls: "rollback", icon: "undo-2", label: "Rollback detected", tip: "An update was rolled back to the previous spec." },
@@ -172,7 +177,7 @@ const BADGE_MAP = {
     cls: "unmanaged",
     icon: "circle-help",
     label: "Unmanaged",
-    tip: "Not declared in IaC — DriftLock observes but does not manage it."
+    tip: "Not declared in IaC — Runhold observes but does not manage it."
   },
   "orphaned-compose-container": {
     cls: "orphaned",
@@ -182,12 +187,12 @@ const BADGE_MAP = {
   },
   "agent-offline": { cls: "agent", icon: "wifi-off", label: "Agent offline", tip: "The node's agent is unreachable; state may be stale." }
   // "manual-runtime-action" removed — a past operator action is an Activity-log
-  // event, not a current runtime-drift condition (review 3.2 / 10.2).
+  // event, not a current runtime condition (review 3.2 / 10.2).
 };
 
-/* Runtime-drift badge — one badge vocabulary with the status family: same chip
+/* Runtime condition badge — one badge vocabulary with the status family: same chip
    shape, same casing, readable labels (review 2.3, accessibility.md). */
-function DriftBadge({ kind }) {
+function ConditionBadge({ kind }) {
   const m = BADGE_MAP[kind];
   if (!m) return null;
   return (
@@ -277,14 +282,130 @@ function Stale({ since }) {
   );
 }
 
-/* tiny helper for copy affordance look */
-function Copyable({ text }) {
+/* Blocked action with an accessible reason (review 3.4). Renders aria-disabled
+   (NOT disabled) so the control stays in the tab order: the reason tooltip
+   shows on hover AND :focus-within, and is mirrored to assistive tech via
+   aria-describedby. Use for every disabled-with-reason control. */
+let _tipSeq = 0;
+
+function BlockedBtn({ className = "btn secondary", icon, iconSize = 15, label, ariaLabel, reason, tipEnd }) {
+  const idRef = React.useRef(null);
+  if (!idRef.current) idRef.current = "blocked-tip-" + (++_tipSeq);
+  return (
+      <span className={"has-tip" + (tipEnd ? " tip-end" : "")}>
+      <button type="button" className={className} aria-disabled="true"
+              aria-describedby={reason ? idRef.current : undefined} aria-label={ariaLabel}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}>
+        {icon && <Icon name={icon} size={iconSize} />}{label}
+      </button>
+        {reason && <span className="tip" role="tooltip" id={idRef.current}>{reason}</span>}
+    </span>
+  );
+}
+
+/* Copy affordance — a real button in the tab order (review 3.5): announced
+   label, copies the FULL value (never a truncated display string — §7.2), and
+   confirms with a glyph swap + polite live region. */
+function Copyable({ text, value, what }) {
+  const [copied, setCopied] = React.useState(false);
+  const doCopy = () => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(String(value != null ? value : text));
+    } catch (e) {
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
   return (
       <span className="mono">
       {text}
-        <span className="copybtn" title="Copy"><Icon name="copy" size={13} /></span>
+        <button type="button" className={"copybtn" + (copied ? " copied" : "")} aria-label={"Copy " + (what || "value")} onClick={doCopy}>
+        <Icon name={copied ? "check" : "copy"} size={13} />
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">{copied ? "Copied " + (what || "value") : ""}</span>
     </span>
   );
+}
+
+/* Relative timestamp — "4m ago" displayed, absolute on hover + a machine
+   datetime (review 4.5). One component so the rel↔abs convention can't drift. */
+function RelTime({ rel, abs, dateTime, className }) {
+  return (
+      <time className={"reltime mono" + (className ? " " + className : "")}
+            dateTime={dateTime || (abs || "").replace(" ", "T")} title={abs}>
+        {rel || abs}
+      </time>
+  );
+}
+
+/* Pagination footer — table variant (review 4.1): range label + prev/next.
+   For stream-style lists use the .pager.stream / load-older pattern instead
+   (see Activity in MiscViews.jsx). */
+function Pager({ page, pageSize, total, onPage, loading }) {
+  const start = total === 0 ? 0 : page * pageSize + 1;
+  const end = Math.min(total, (page + 1) * pageSize);
+  return (
+      <div className="pager">
+        {loading && <div className="progress-top" aria-hidden="true"><i /></div>}
+        <span className="pg-range" aria-live="polite">{start}–{end} of {total}</span>
+        <span className="pg-ctl">
+        <button className="iconact" aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)}><Icon name="chevron-left"
+                                                                                                                            size={15} /></button>
+        <button className="iconact" aria-label="Next page" disabled={end >= total} onClick={() => onPage(page + 1)}><Icon name="chevron-right"
+                                                                                                                          size={15} /></button>
+      </span>
+      </div>
+  );
+}
+
+/* Sortable column header (review 4.2) — aria-sort on the th, whole content is
+   the toggle button. Cycle: unsorted → asc → desc → unsorted. */
+function SortTh({ label, k, sort, onSort, num, width }) {
+  const active = sort && sort.key === k;
+  const dirWord = active ? (sort.dir === 1 ? "ascending" : "descending") : "none";
+  return (
+      <th className={"sortable" + (num ? " num" : "")} aria-sort={dirWord} style={width ? { width } : undefined}>
+        <button type="button" className="th-sort" onClick={() => onSort(k)}
+                title={active ? "Sorted " + dirWord + " — click to " + (sort.dir === 1 ? "reverse" : "clear") : "Sort by " + label}>
+          {label}
+          <Icon name={active ? (sort.dir === 1 ? "arrow-up" : "arrow-down") : "arrow-up-down"} size={12} />
+        </button>
+      </th>
+  );
+}
+
+function sortRows(rows, sort) {
+  if (!sort || !sort.key) return rows;
+  return [...rows].sort((a, b) => {
+    const va = a[sort.key], vb = b[sort.key];
+    const na = parseFloat(va), nb = parseFloat(vb);
+    const bothNum = !isNaN(na) && !isNaN(nb);
+    const c = bothNum ? na - nb : String(va == null ? "" : va).localeCompare(String(vb == null ? "" : vb));
+    return sort.dir * c;
+  });
+}
+
+/* Reconnect countdown — honest about backoff (review §7.6): "retry in 4s ·
+   attempt 3", mono/tabular. Backoff doubles per attempt, capped at 16s. */
+function RetryCountdown({ initial = 4, attempt: a0 = 3 }) {
+  const [left, setLeft] = React.useState(initial);
+  const [attempt, setAttempt] = React.useState(a0);
+  const delayRef = React.useRef(initial);
+  React.useEffect(() => {
+    const id = setInterval(() => {
+      setLeft((s) => {
+        if (s > 1) return s - 1;
+        delayRef.current = Math.min(16, delayRef.current * 2);
+        setAttempt((a) => a + 1);
+        return delayRef.current;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span className="mono tnum">retry in {left}s · attempt {attempt}</span>;
 }
 
 /* Initial-load skeleton — matches the final table layout (shimmer rows). */
@@ -299,17 +420,17 @@ function Skeleton({ rows = 6 }) {
         </div>
         <div className="card" style={{ overflow: "hidden" }}>
           <div className="skel-row">
-            <div className="skel" style={{ width: 28, height: 28, borderRadius: 6 }} />
+            <div className="skel" style={{ width: 28, height: 28, borderRadius: "var(--radius-sm)" }} />
             <div className="skel" style={{ width: 120, height: 13 }} />
             <div className="skel" style={{ width: 220, height: 13 }} />
-            <div className="skel" style={{ width: 70, height: 18, marginLeft: "auto", borderRadius: 999 }} />
+            <div className="skel" style={{ width: 70, height: 18, marginLeft: "auto", borderRadius: "var(--radius-full)" }} />
           </div>
           {Array.from({ length: rows }).map((_, i) => (
               <div className="skel-row" key={i}>
-                <div className="skel" style={{ width: 28, height: 28, borderRadius: 6 }} />
+                <div className="skel" style={{ width: 28, height: 28, borderRadius: "var(--radius-sm)" }} />
                 <div className="skel" style={{ width: 90 + (i % 3) * 30, height: 13 }} />
                 <div className="skel" style={{ width: 200, height: 13 }} />
-                <div className="skel" style={{ width: 64, height: 18, marginLeft: "auto", borderRadius: 999 }} />
+                <div className="skel" style={{ width: 64, height: 18, marginLeft: "auto", borderRadius: "var(--radius-full)" }} />
               </div>
           ))}
         </div>
@@ -317,7 +438,7 @@ function Skeleton({ rows = 6 }) {
   );
 }
 
-/* Empty state — invites the next action, never implies DriftLock authors IaC. */
+/* Empty state — invites the next action, never implies Runhold authors IaC. */
 function Empty({ icon = "inbox", title, body, cta, onCta }) {
   return (
       <div className="card">
@@ -349,13 +470,19 @@ Object.assign(window, {
   StatusBadge,
   UpdateBadge,
   AgentPill,
-  DriftBadge,
+  ConditionBadge,
   Stale,
   Skeleton,
   Empty,
   SearchInput,
   Copyable,
   OverflowMenu,
+  BlockedBtn,
+  RelTime,
+  Pager,
+  SortTh,
+  sortRows,
+  RetryCountdown,
   typeLabel,
   fmtDigest,
   PILL_MAP,

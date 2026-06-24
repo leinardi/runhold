@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -28,12 +28,15 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
   <style>
       /* Workload card — the primary unit on the most-used screen. A workload
-         carries too much for one scannable row (status + drift badges + image +
+         carries too much for one scannable row (status + condition badges + image +
          update-policy outcome + placement + a quick-action bar) and would scroll
-         horizontally on tablet/phone, so it is a card that reflows in a grid. */
+         horizontally on tablet/phone, so it is a card that reflows in a grid.
+         Badge/chip/quick-action vocabulary comes from the canonical badges.css
+         (review 3.3) — only the wcard layout is defined here. */
       .wcard {
           display: flex;
           flex-direction: column;
@@ -86,93 +89,11 @@
           margin-top: var(--space-0-5);
       }
 
-      .typechip {
-          flex: none;
-          display: inline-flex;
-          align-items: center;
-          height: 20px;
-          padding: 0 var(--space-2-5);
-          font-size: var(--text-caption);
-          font-weight: var(--weight-semibold);
-          border-radius: var(--radius-xs);
-          background: var(--surface-3);
-          border: 1px solid var(--border-subtle);
-          color: var(--fg-muted);
-      }
-
       .wcard-status {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
           gap: var(--space-2);
-      }
-
-      .sbadge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 22px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-weight: var(--weight-semibold);
-          font-size: var(--text-micro);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-          white-space: nowrap;
-      }
-
-      .sbadge svg {
-          width: 13px;
-          height: 13px;
-      }
-
-      .sbadge.ok {
-          background: var(--ok-bg);
-          border-color: var(--ok-border);
-          color: var(--ok-fg);
-      }
-
-      .livedot {
-          animation: p 1.9s var(--ease-out) infinite;
-          border-radius: 50%;
-      }
-
-      @keyframes p {
-          0% {
-              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
-          }
-          70%, 100% {
-              box-shadow: 0 0 0 5px transparent
-          }
-      }
-
-      .badge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 21px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          border: 1px solid;
-          font-family: var(--font-cond);
-          font-weight: var(--weight-semibold);
-          font-size: var(--text-micro);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          white-space: nowrap;
-      }
-
-      .badge svg {
-          width: 12px;
-          height: 12px;
-      }
-
-      .badge.drift {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
       }
 
       .wcard-fields {
@@ -201,44 +122,10 @@
           color: var(--fg-muted);
       }
 
-      .ubadge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 21px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-size: var(--text-micro);
-          font-weight: var(--weight-semibold);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-          background: var(--info-bg);
-          border-color: var(--info-border);
-          color: var(--info-fg);
-          cursor: help;
-          white-space: nowrap;
-      }
-
-      .ubadge svg {
-          width: 12px;
-          height: 12px;
-      }
-
       .nodechips {
           display: flex;
           gap: var(--space-1-5);
           flex-wrap: wrap;
-      }
-
-      .nodechip {
-          font-family: var(--font-mono);
-          font-size: var(--text-micro);
-          color: var(--fg-subtle);
-          border: 1px solid var(--border-subtle);
-          border-radius: var(--radius-xs);
-          padding: 1px var(--space-1-5);
       }
 
       .wcard-foot {
@@ -254,19 +141,6 @@
           display: flex;
           align-items: center;
           gap: var(--space-1-5);
-      }
-
-      .cardact {
-          width: 36px;
-          height: 36px;
-          flex: none;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          border-radius: var(--radius-md);
-          border: 1px solid var(--border-subtle);
-          background: var(--surface-1);
-          color: var(--fg-subtle);
       }
 
       .cardact svg {
@@ -314,7 +188,7 @@
   </div>
   <div class="wcard-fields">
     <span class="fk">Image</span><span class="fv img">traefik:v3.1</span>
-    <span class="fk">Update</span><span class="fv"><span class="ubadge" title="Same reference, new digest. DriftLock can apply this."><i
+    <span class="fk">Update</span><span class="fv"><span class="ubadge u-avail" title="Same reference, new digest. Runhold can apply this."><i
       data-lucide="arrow-down-circle"></i>Update available</span></span>
     <span class="fk">Node(s)</span><span class="fv"><span class="nodechips"><span class="nodechip">castor</span><span
       class="nodechip">pollux</span></span></span>

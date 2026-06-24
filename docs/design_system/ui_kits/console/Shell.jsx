@@ -1,23 +1,23 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Sidebar + Topbar for the DriftLock console.
+/* Sidebar + Topbar for the Runhold console.
    Navigation taxonomy is canonical per navigation.md (Main Navigation):
    Dashboard / Workloads / Containers / Resources / Nodes / Maintenance /
    Activity / Settings. navigation.md orders Resources BEFORE Nodes (both in the
@@ -42,8 +42,8 @@ function Sidebar({ view, onNav, problemCount, navOpen, onClose }) {
   return (
       <nav className={"sidebar" + (navOpen ? " open" : "")} role="navigation" aria-label="Main">
         <div className="brand">
-          <img src="../../assets/logomark.svg" alt="DriftLock" />
-          <span className="wm">Drift<b>Lock</b></span>
+          <img src="../../assets/logomark.svg" alt="Runhold" />
+          <span className="wm">Run<b>hold</b></span>
           <button className="nav-close" aria-label="Close navigation" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
 

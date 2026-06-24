@@ -18,9 +18,9 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy } from '@lucide/vue'
+import { Check, Copy } from '@lucide/vue'
 
 const props = withDefaults(defineProps<{
   value: string
@@ -34,19 +34,32 @@ const emit = defineEmits<{ copied: [] }>()
 
 const { t } = useI18n()
 
+const copied = ref(false)
+let resetTimer: ReturnType<typeof setTimeout> | null = null
+
 const display = computed(() =>
   props.short && props.value.length > 12 ? props.value.slice(0, 12) + '…' : props.value,
 )
 
 async function copy() {
   await navigator.clipboard.writeText(props.value)
+  copied.value = true
   emit('copied')
+  if (resetTimer) clearTimeout(resetTimer)
+  resetTimer = setTimeout(() => { copied.value = false }, 1500)
 }
 </script>
 
 <template>
   <button class="idline mono" :title="t('detail.copy')" @click="copy">
     {{ display }}
-    <Copy :size="13" />
+    <Check v-if="copied" :size="13" aria-hidden="true" />
+    <Copy v-else :size="13" aria-hidden="true" />
   </button>
+  <span
+    class="sr-only"
+    role="status"
+    aria-live="polite"
+    :aria-label="copied ? t('detail.copied', { what: props.what }) : undefined"
+  />
 </template>

@@ -1,27 +1,27 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Workloads — the most-used screen (workloads.md). A workload is a
    user-recognisable runtime unit (Swarm service / Compose service / standalone
    container).
 
-   Card grid (not a row table): a workload carries status + drift badges, an
+   Card grid (not a row table): a workload carries status + condition badges, an
    image reference, an update-policy outcome, replica/placement info, and a
    quick-action bar — too much for one scannable row, and it would otherwise
    horizontally scroll on tablet/phone. As a card it shows everything without a
@@ -37,8 +37,7 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
   const blocked = !!w.stale;
   const Btn = ({ icon, label, on }) => (
       blocked
-          ? <span className="has-tip"><button className="cardact" disabled aria-label={label}><Icon name={icon} size={16} /></button><span
-              className="tip">Agent offline — action unavailable</span></span>
+          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason="Agent offline — action unavailable" />
           : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
             e.stopPropagation();
             on();
@@ -86,9 +85,8 @@ function CardActions({ w, onOpen, onLogs, onTerminal, onInspect, onRestart, onRe
         </div>
         {w.update === "available" && (
             blocked
-                ? <span className="has-tip"><button className="btn primary sm" disabled><Icon name="refresh-cw"
-                                                                                              size={14} />Refresh digest</button><span
-                    className="tip">Agent offline — action unavailable</span></span>
+                ? <BlockedBtn className="btn primary sm" icon="refresh-cw" iconSize={14} label="Refresh digest"
+                              reason="Agent offline — action unavailable" />
                 : <button className="btn primary sm" onClick={(e) => {
                   e.stopPropagation();
                   onRefresh(w);
@@ -119,8 +117,8 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
 
         <div className="wcard-status">
           <StatusBadge status={w.status} pulse />
-          {w.stale && !(w.flags || []).includes("agent-offline") && <DriftBadge kind="agent-offline" />}
-          {(w.flags || []).map((b) => <DriftBadge key={b} kind={b} />)}
+          {w.stale && !(w.flags || []).includes("agent-offline") && <ConditionBadge kind="agent-offline" />}
+          {(w.flags || []).map((b) => <ConditionBadge key={b} kind={b} />)}
         </div>
 
         <div className="wcard-fields">

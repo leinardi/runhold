@@ -1,0 +1,515 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   Runhold — Status & indicator vocabulary (canonical)
+   Single source of truth for every status-carrying chip:
+
+     .pill      status pill (dot + condensed-caps label; .offline = hollow dot)
+     .sbadge    status badge (icon + text headline runtime state)
+     .ubadge    update badge (image/update POLICY OUTCOME, always tooltipped)
+     .badge     runtime condition badge (named operational condition tags)
+     .typechip  workload type chip (Swarm · Compose · Standalone)
+     .stale     stale-data marker
+     .chip      filter chip (list-view filter toggles)
+     .qa        quick-action toolbar + .iconact icon buttons
+
+   Built entirely on colors_and_type.css tokens. Imported by
+   ui_kits/console/console.css and linked directly by the preview cards
+   (status-pills, status-badges, update-badges, drift-badges, agent-status,
+   type-chips, table) so every surface shares ONE definition — no per-card
+   reimplementation (the duplication previously let `Paused` drift between the
+   spec card and the kit). Follows the buttons.css precedent.
+
+   Icon glyph sizes (11–15px) are component anatomy and mirror the size= props
+   in common.jsx — they are not spacing-scale values.
+   ============================================================================ */
+
+/* Shared live-pulse — derives from currentColor (the chip's own status hue),
+   not a fixed token, so one rule pulses correctly in every status context.
+   Killed by the global reduce-motion rules in console.css. */
+.pulse {
+    animation: dlpulse 1.9s var(--ease-out) infinite;
+}
+
+@keyframes dlpulse {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent);
+    }
+    70%, 100% {
+        box-shadow: 0 0 0 5px transparent;
+    }
+}
+
+/* ---- Status pill — dot + label, never colour alone ----------------------- */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 22px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
+    border-radius: var(--radius-full);
+    font-family: var(--font-cond);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
+    text-transform: uppercase;
+    border: 1px solid;
+    white-space: nowrap;
+}
+
+.pill .d {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
+}
+
+.pill.ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--ok-fg);
+}
+
+.pill.ok .d {
+    background: var(--ok);
+}
+
+.pill.warn {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.pill.warn .d {
+    background: var(--warn);
+}
+
+.pill.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger-fg);
+}
+
+.pill.danger .d {
+    background: var(--danger);
+}
+
+.pill.info {
+    background: var(--info-bg);
+    border-color: var(--info-border);
+    color: var(--info-fg);
+}
+
+.pill.info .d {
+    background: var(--info);
+}
+
+.pill.release {
+    background: var(--release-bg);
+    border-color: var(--release-border);
+    color: var(--release-fg);
+}
+
+.pill.release .d {
+    background: var(--release);
+}
+
+.pill.neutral {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.pill.neutral .d {
+    background: var(--fg-faint);
+}
+
+/* Agent offline pill — amber family; the HOLLOW dot (plus the label) tells it
+   from degraded, never hue alone (README · Agent status). */
+.pill.offline {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.pill.offline .d {
+    background: transparent;
+    border: 1.5px solid var(--warn);
+    width: 7px;
+    height: 7px;
+}
+
+/* ---- Status badge — icon + text, never colour alone (accessibility.md) --- */
+.sbadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 22px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
+    border-radius: var(--radius-full);
+    font-family: var(--font-cond);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
+    text-transform: uppercase;
+    border: 1px solid;
+    white-space: nowrap;
+}
+
+.sbadge > svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+}
+
+.sbadge.ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: var(--ok-fg);
+}
+
+.sbadge.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger-fg);
+}
+
+.sbadge.warn {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.sbadge.info {
+    background: var(--info-bg);
+    border-color: var(--info-border);
+    color: var(--info-fg);
+}
+
+.sbadge.neutral {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.sbadge .livedot {
+    animation: dlpulse 1.9s var(--ease-out) infinite;
+    border-radius: 50%;
+}
+
+/* ---- Update badge — policy outcome (always with a tooltip) --------------- */
+.ubadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 21px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
+    border-radius: var(--radius-full);
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-caps-tight);
+    text-transform: uppercase;
+    border: 1px solid;
+    white-space: nowrap;
+    cursor: help;
+}
+
+.ubadge > svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+
+.ubadge.u-current {
+    background: transparent;
+    border-color: var(--border-subtle);
+    color: var(--fg-subtle);
+    font-weight: var(--weight-medium);
+}
+
+.ubadge.u-avail {
+    background: var(--info-bg);
+    border-color: var(--info-border);
+    color: var(--info-fg);
+}
+
+.ubadge.u-major {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.ubadge.u-pinned {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.ubadge.u-monitor {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.ubadge.u-auth {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger-fg);
+}
+
+/* Registry-derived update signal on an offline/stale workload — greyed (review 3.1).
+   Exception: a desaturating EFFECT on whatever badge color is present, not a color
+   value — it can't be expressed as a palette token. */
+.ubadge.is-stale {
+    opacity: 0.5;
+    filter: grayscale(0.5);
+}
+
+/* ---- Runtime condition badges — named operational condition tags ------------- */
+/* One badge vocabulary with the status family: rounded pill, condensed caps,
+   icon + readable text (review 2.3 / accessibility.md). */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 21px;
+    padding: 0 var(--space-2-5) 0 var(--space-2);
+    border-radius: var(--radius-full);
+    border: 1px solid;
+    font-family: var(--font-cond);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-micro);
+    letter-spacing: var(--tracking-caps-tight);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.badge > svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+
+.badge.drift {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.badge.rollback {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger-fg);
+}
+
+.badge.unmanaged {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.badge.orphaned {
+    background: var(--surface-3);
+    border-color: var(--border-default);
+    color: var(--fg-muted);
+}
+
+.badge.agent {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-fg);
+}
+
+.badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+}
+
+/* ---- Workload type chip (Swarm / Compose / Standalone) ------------------- */
+.typechip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-xs);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    color: var(--fg-muted);
+}
+
+.typechip.lg {
+    height: 24px;
+    font-size: var(--text-caption);
+}
+
+/* ---- Stale-data marker ---------------------------------------------------- */
+.stale {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 18px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    font-family: var(--font-cond);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    background: var(--stale-bg);
+    border: 1px solid var(--stale-border);
+    color: var(--warn-fg);
+}
+
+.stale > svg {
+    width: 11px;
+    height: 11px;
+    flex: none;
+}
+
+/* ---- Filter chip — toggles a list filter (selected = teal) ---------------- */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 30px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    color: var(--fg-muted);
+    white-space: nowrap;
+}
+
+.chip:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.chip.on {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    color: var(--primary);
+}
+
+.chip .n {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    opacity: 0.8;
+}
+
+/* ---- Quick-action toolbar (icon buttons) ---------------------------------- */
+.qa {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    justify-content: flex-end;
+}
+
+.iconact {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg-subtle);
+}
+
+.iconact > svg {
+    width: 15px;
+    height: 15px;
+}
+
+.iconact:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+    border-color: var(--border-subtle);
+}
+
+.iconact.primary {
+    color: var(--primary);
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+}
+
+.iconact:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* aria-disabled variant stays focusable for the disabled-reason tooltip
+   (review 3.4); hover states are neutralised instead. */
+.iconact[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.iconact[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--fg-subtle);
+    border-color: transparent;
+}
+
+/* Touch-friendly card action button (≥36px, roomy hit area) — the same
+   quick-action vocabulary at card-footer size (moved from console.css with
+   the badges consolidation; workload-card.html links this file). */
+.cardact {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    color: var(--fg-subtle);
+    transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.cardact:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+    border-color: var(--border-default);
+}
+
+.cardact:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.cardact[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cardact[aria-disabled="true"]:hover {
+    background: var(--surface-1);
+    color: var(--fg-subtle);
+    border-color: var(--border-subtle);
+}

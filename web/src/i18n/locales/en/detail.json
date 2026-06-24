@@ -1,7 +1,7 @@
 {
   "detail": {
     "copy": "Copy",
-    "copied": "Copied",
+    "copied": "Copied {what}",
     "nodeOpen": "Open node",
     "workloadOpen": "Open parent workload",
     "valueRedacted": "(redacted)",

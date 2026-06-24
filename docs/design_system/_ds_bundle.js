@@ -1,23 +1,23 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"ui_kits/console/App.jsx":"8a71cc7e3fcb","ui_kits/console/ContainerDetail.jsx":"89eb53dc126c","ui_kits/console/Dashboard.jsx":"075e86d33435","ui_kits/console/DatePicker.jsx":"30ab318b101d","ui_kits/console/DetailParts.jsx":"13797455a964","ui_kits/console/MiscViews.jsx":"c8d98daea4e0","ui_kits/console/NodeDetail.jsx":"63c334b7046d","ui_kits/console/Overlays.jsx":"ece1152860d9","ui_kits/console/RangePicker.jsx":"4e98691296d5","ui_kits/console/Resources.jsx":"1570ef8da8a8","ui_kits/console/Settings.jsx":"66b6a04f5d5d","ui_kits/console/Shell.jsx":"85a543c73560","ui_kits/console/TimePicker.jsx":"f0157daf0140","ui_kits/console/WorkloadDetail.jsx":"e67a4751e430","ui_kits/console/Workloads.jsx":"583d40987f31","ui_kits/console/common.jsx":"c002997bf813","ui_kits/console/data.js":"4ad8b744ef0c","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"eade578905d9","ui_kits/web/Landing.jsx":"bc70a9004f4e"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"899921e19ba9","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -26,6 +26,1482 @@
   const __ds_scope = {};
 
   (__ds_ns.__errors = __ds_ns.__errors || []);
+
+// explorations/design-canvas.jsx
+  try {
+    (() => {
+// @ds-adherence-ignore -- omelette starter scaffold (raw elements/hex/px by design)
+
+      /* BEGIN USAGE */
+// DesignCanvas.jsx — Figma-ish design canvas wrapper
+// Warm gray grid bg + Sections + Artboards + PostIt notes.
+// Exports (to window): DesignCanvas, DCSection, DCArtboard, DCPostIt.
+// Artboards are reorderable (grip-drag), deletable, labels/titles are
+// inline-editable, and any artboard can be opened in a fullscreen focus
+// overlay (←/→/Esc). State persists to a .design-canvas.state.json sidecar
+// via the host bridge. No assets, no deps.
+//
+// Usage:
+//   <DesignCanvas>
+//     <DCSection id="onboarding" title="Onboarding" subtitle="First-run variants">
+//       <DCArtboard id="a" label="A · Dusk" width={260} height={480}>…</DCArtboard>
+//       <DCArtboard id="b" label="B · Minimal" width={260} height={480}>…</DCArtboard>
+//     </DCSection>
+//   </DesignCanvas>
+//
+// Artboards are static design frames, not scroll regions — never use
+// height: 100% + overflow: auto/scroll on inner elements; size each artboard
+// to fit its content (explicit pixel height, or let it grow).
+      /* END USAGE */
+
+      const DC = {
+        bg: "#f0eee9",
+        grid: "rgba(0,0,0,0.06)",
+        label: "rgba(60,50,40,0.7)",
+        title: "rgba(40,30,20,0.85)",
+        subtitle: "rgba(60,50,40,0.6)",
+        postitBg: "#fef4a8",
+        postitText: "#5a4a2a",
+        font: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif"
+      };
+
+// One-time CSS injection (classes are dc-prefixed so they don't collide with
+// the hosted design's own styles).
+      if (typeof document !== "undefined" && !document.getElementById("dc-styles")) {
+        const s = document.createElement("style");
+        s.id = "dc-styles";
+        s.textContent = [".dc-editable{cursor:text;outline:none;white-space:nowrap;border-radius:3px;padding:0 2px;margin:0 -2px}", ".dc-editable:focus{background:#fff;box-shadow:0 0 0 1.5px #c96442}", "[data-dc-slot]{transition:transform .18s cubic-bezier(.2,.7,.3,1)}", "[data-dc-slot].dc-dragging{transition:none;z-index:10;pointer-events:none}", "[data-dc-slot].dc-dragging .dc-card{box-shadow:0 12px 40px rgba(0,0,0,.25),0 0 0 2px #c96442;transform:scale(1.02)}",
+          // isolation:isolate contains artboard content's z-indexes so a
+          // z-indexed child (sticky navbar etc.) can't paint over .dc-header or
+          // the .dc-menu popover that drops into the top of the card.
+          ".dc-card{isolation:isolate;transition:box-shadow .15s,transform .15s}", ".dc-card *{scrollbar-width:none}", ".dc-card *::-webkit-scrollbar{display:none}",
+          // Per-artboard header: grip + label on the left, delete/expand on the
+          // right. Single flex row; when the artboard's on-screen width is too
+          // narrow for both the label yields (ellipsis, then hidden entirely below
+          // ~4ch via the container query) and the buttons stay on the row.
+          ".dc-header{position:absolute;bottom:100%;left:-4px;margin-bottom:calc(4px * var(--dc-inv-zoom,1));z-index:2;", "  display:flex;align-items:center;container-type:inline-size}", ".dc-labelrow{display:flex;align-items:center;gap:4px;height:24px;flex:1 1 auto;min-width:0}", ".dc-grip{flex:0 0 auto;cursor:grab;display:flex;align-items:center;padding:5px 4px;border-radius:4px;transition:background .12s,opacity .12s}", ".dc-grip:hover{background:rgba(0,0,0,.08)}", ".dc-grip:active{cursor:grabbing}", ".dc-labeltext{flex:1 1 auto;min-width:0;cursor:pointer;border-radius:4px;padding:3px 6px;", "  display:flex;align-items:center;transition:background .12s;overflow:hidden}",
+          // Below ~4ch of label room: hide the label entirely, and drop the grip to
+          // hover-only (same reveal rule as .dc-btns) so a narrow header is clean
+          // until the card is moused.
+          "@container (max-width: 110px){", "  .dc-labeltext{display:none}", "  .dc-grip{opacity:0}", "  [data-dc-slot]:hover .dc-grip{opacity:1}", "}", ".dc-labeltext:hover{background:rgba(0,0,0,.05)}", ".dc-labeltext .dc-editable{overflow:hidden;text-overflow:ellipsis;max-width:100%}", ".dc-labeltext .dc-editable:focus{overflow:visible;text-overflow:clip}", ".dc-btns{flex:0 0 auto;margin-left:auto;display:flex;gap:2px;opacity:0;transition:opacity .12s}", "[data-dc-slot]:hover .dc-btns,.dc-btns:has(.dc-menu){opacity:1}", ".dc-expand,.dc-kebab{width:22px;height:22px;border-radius:5px;border:none;cursor:pointer;padding:0;", "  background:transparent;color:rgba(60,50,40,.7);display:flex;align-items:center;justify-content:center;", "  font:inherit;transition:background .12s,color .12s}", ".dc-expand:hover,.dc-kebab:hover{background:rgba(0,0,0,.06);color:#2a251f}",
+          // Slot hosting an open menu floats above later siblings (which otherwise
+          // paint on top — same z-index:auto, later DOM order) so the popup isn't
+          // clipped by the next card.
+          "[data-dc-slot]:has(.dc-menu){z-index:10}", ".dc-menu{position:absolute;top:100%;right:0;margin-top:4px;background:#fff;border-radius:8px;", "  box-shadow:0 8px 28px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05);padding:4px;min-width:160px;z-index:10}", ".dc-menu button{display:block;width:100%;padding:7px 10px;border:0;background:transparent;", "  border-radius:5px;font-family:inherit;font-size:13px;font-weight:500;line-height:1.2;", "  color:#29261b;cursor:pointer;text-align:left;transition:background .12s;white-space:nowrap}", ".dc-menu button:hover{background:rgba(0,0,0,.05)}", ".dc-menu hr{border:0;border-top:1px solid rgba(0,0,0,.08);margin:4px 2px}", ".dc-menu .dc-danger{color:#c96442}", ".dc-menu .dc-danger:hover{background:rgba(201,100,66,.1)}",
+          // Chrome (titles / labels / buttons) counter-scales against the viewport
+          // zoom so it stays a constant on-screen size. --dc-inv-zoom is set by
+          // DCViewport on every transform update and inherits to all descendants —
+          // any overlay inside the world (e.g. a TweaksPanel on an artboard) can use
+          // it the same way.
+          //
+          // The header uses transform:scale (out-of-flow, so layout impact doesn't
+          // matter) with its world-space width set to card-width / inv-zoom so that
+          // after counter-scaling its on-screen width exactly matches the card's —
+          // that's what lets the container query + text-overflow behave against the
+          // card's visible edge at every zoom level.
+          //
+          // The section head uses CSS zoom instead of transform so its layout box
+          // grows with the counter-scale, pushing the card row down — otherwise the
+          // constant-screen-size title would overflow into the (shrinking) world-
+          // space gap and overlap the artboard headers at low zoom.
+          ".dc-header{width:calc((100% + 4px) / var(--dc-inv-zoom,1));", "  transform:scale(var(--dc-inv-zoom,1));transform-origin:bottom left}", ".dc-sectionhead{zoom:var(--dc-inv-zoom,1)}"].join("\n");
+        document.head.appendChild(s);
+      }
+      const DCCtx = React.createContext(null);
+
+// Recursively unwrap React.Fragment so <>…</> grouping doesn't hide
+// DCSection/DCArtboard children from the type-based walks below.
+      function dcFlatten(children) {
+        const out = [];
+        React.Children.forEach(children, c => {
+          if (c && c.type === React.Fragment) out.push(...dcFlatten(c.props.children)); else out.push(c);
+        });
+        return out;
+      }
+
+// ─────────────────────────────────────────────────────────────
+// DesignCanvas — stateful wrapper around the pan/zoom viewport.
+// Owns runtime state (per-section order, renamed titles/labels, hidden
+// artboards, focused artboard). Order/titles/labels/hidden persist to a
+// .design-canvas.state.json
+// sidecar next to the HTML. Reads go via plain fetch() so the saved
+// arrangement is visible anywhere the HTML + sidecar are served together
+// (omelette preview, direct link, downloaded zip). Writes go through the
+// host's window.omelette bridge — editing requires the omelette runtime.
+// Focus is ephemeral.
+// ─────────────────────────────────────────────────────────────
+      const DC_STATE_FILE = ".design-canvas.state.json";
+
+      function DesignCanvas({
+                              children,
+                              minScale,
+                              maxScale,
+                              style
+                            }) {
+        const [state, setState] = React.useState({
+          sections: {},
+          focus: null
+        });
+        // Hold rendering until the sidecar read settles so the saved order/titles
+        // appear on first paint (no source-order flash). didRead gates writes until
+        // the read settles so the empty initial state can't clobber a slow read;
+        // skipNextWrite suppresses the one echo-write that would otherwise follow
+        // hydration.
+        const [ready, setReady] = React.useState(false);
+        const didRead = React.useRef(false);
+        const skipNextWrite = React.useRef(false);
+        React.useEffect(() => {
+          let off = false;
+          fetch("./" + DC_STATE_FILE).then(r => r.ok ? r.json() : null).then(saved => {
+            if (off || !saved || !saved.sections) return;
+            skipNextWrite.current = true;
+            setState(s => ({
+              ...s,
+              sections: saved.sections
+            }));
+          }).catch(() => {
+          }).finally(() => {
+            didRead.current = true;
+            if (!off) setReady(true);
+          });
+          const t = setTimeout(() => {
+            if (!off) setReady(true);
+          }, 150);
+          return () => {
+            off = true;
+            clearTimeout(t);
+          };
+        }, []);
+        React.useEffect(() => {
+          if (!didRead.current) return;
+          if (skipNextWrite.current) {
+            skipNextWrite.current = false;
+            return;
+          }
+          const t = setTimeout(() => {
+            window.omelette?.writeFile(DC_STATE_FILE, JSON.stringify({
+              sections: state.sections
+            })).catch(() => {
+            });
+          }, 250);
+          return () => clearTimeout(t);
+        }, [state.sections]);
+
+        // Build registries synchronously from children so FocusOverlay can read
+        // them in the same render. Fragments are flattened; wrapping in other
+        // elements still opts out of focus/reorder.
+        const registry = {}; // slotId -> { sectionId, artboard }
+        const sectionMeta = {}; // sectionId -> { title, subtitle, slotIds[] }
+        const sectionOrder = [];
+        dcFlatten(children).forEach(sec => {
+          if (!sec || sec.type !== DCSection) return;
+          const sid = sec.props.id ?? sec.props.title;
+          if (!sid) return;
+          sectionOrder.push(sid);
+          const persisted = state.sections[sid] || {};
+          const abs = [];
+          dcFlatten(sec.props.children).forEach(ab => {
+            if (!ab || ab.type !== DCArtboard) return;
+            const aid = ab.props.id ?? ab.props.label;
+            if (aid) abs.push([aid, ab]);
+          });
+          // hidden is scoped to one source revision — when the agent regenerates
+          // (artboard-ID set changes), prior deletes don't apply to new content.
+          const srcKey = abs.map(([k]) => k).join("\x1f");
+          const hidden = persisted.srcKey === srcKey ? persisted.hidden || [] : [];
+          const srcIds = [];
+          abs.forEach(([aid, ab]) => {
+            if (hidden.includes(aid)) return;
+            registry[`${sid}/${aid}`] = {
+              sectionId: sid,
+              artboard: ab
+            };
+            srcIds.push(aid);
+          });
+          const kept = (persisted.order || []).filter(k => srcIds.includes(k));
+          sectionMeta[sid] = {
+            title: persisted.title ?? sec.props.title,
+            subtitle: sec.props.subtitle,
+            slotIds: [...kept, ...srcIds.filter(k => !kept.includes(k))]
+          };
+        });
+        const api = React.useMemo(() => ({
+          state,
+          section: id => state.sections[id] || {},
+          patchSection: (id, p) => setState(s => ({
+            ...s,
+            sections: {
+              ...s.sections,
+              [id]: {
+                ...s.sections[id],
+                ...(typeof p === "function" ? p(s.sections[id] || {}) : p)
+              }
+            }
+          })),
+          setFocus: slotId => setState(s => ({
+            ...s,
+            focus: slotId
+          }))
+        }), [state]);
+
+        // Esc exits focus; any outside pointerdown commits an in-progress rename.
+        React.useEffect(() => {
+          const onKey = e => {
+            if (e.key === "Escape") api.setFocus(null);
+          };
+          const onPd = e => {
+            const ae = document.activeElement;
+            if (ae && ae.isContentEditable && !ae.contains(e.target)) ae.blur();
+          };
+          document.addEventListener("keydown", onKey);
+          document.addEventListener("pointerdown", onPd, true);
+          return () => {
+            document.removeEventListener("keydown", onKey);
+            document.removeEventListener("pointerdown", onPd, true);
+          };
+        }, [api]);
+        return /*#__PURE__*/React.createElement(DCCtx.Provider, {
+          value: api
+        }, /*#__PURE__*/React.createElement(DCViewport, {
+          minScale: minScale,
+          maxScale: maxScale,
+          style: style
+        }, ready && children), state.focus && registry[state.focus] && /*#__PURE__*/React.createElement(DCFocusOverlay, {
+          entry: registry[state.focus],
+          sectionMeta: sectionMeta,
+          sectionOrder: sectionOrder
+        }));
+      }
+
+// ─────────────────────────────────────────────────────────────
+// DCViewport — transform-based pan/zoom (internal)
+//
+// Input mapping (Figma-style):
+//   • trackpad pinch  → zoom   (ctrlKey wheel; Safari gesture* events)
+//   • trackpad scroll → pan    (two-finger)
+//   • mouse wheel     → zoom   (notched; distinguished from trackpad scroll)
+//   • middle-drag / primary-drag-on-bg → pan
+//
+// Transform state lives in a ref and is written straight to the DOM
+// (translate3d + will-change) so wheel ticks don't go through React —
+// keeps pans at 60fps on dense canvases.
+// ─────────────────────────────────────────────────────────────
+      function DCViewport({
+                            children,
+                            minScale = 0.1,
+                            maxScale = 8,
+                            style = {}
+                          }) {
+        const vpRef = React.useRef(null);
+        const worldRef = React.useRef(null);
+        const tf = React.useRef({
+          x: 0,
+          y: 0,
+          scale: 1
+        });
+        // Persist viewport across reloads so the user lands back where they were
+        // after an agent edit or browser refresh. The sandbox origin is already
+        // per-project; pathname keeps multiple canvas files in one project apart.
+        const tfKey = "dc-viewport:" + location.pathname;
+        const saveT = React.useRef(0);
+        const lastPostedScale = React.useRef();
+        const apply = React.useCallback(() => {
+          const {
+            x,
+            y,
+            scale
+          } = tf.current;
+          const el = worldRef.current;
+          if (!el) return;
+          el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+          // Exposed for zoom-invariant chrome (labels, buttons, TweaksPanel).
+          el.style.setProperty("--dc-inv-zoom", String(1 / scale));
+          // Keep the host toolbar's % readout in sync with the canvas scale. Pan
+          // ticks leave scale unchanged — skip the cross-frame post for those.
+          if (lastPostedScale.current !== scale) {
+            lastPostedScale.current = scale;
+            window.parent.postMessage({
+              type: "__dc_zoom",
+              scale
+            }, "*");
+          }
+          clearTimeout(saveT.current);
+          saveT.current = setTimeout(() => {
+            try {
+              localStorage.setItem(tfKey, JSON.stringify(tf.current));
+            } catch {
+            }
+          }, 200);
+        }, [tfKey]);
+        React.useLayoutEffect(() => {
+          const flush = () => {
+            clearTimeout(saveT.current);
+            try {
+              localStorage.setItem(tfKey, JSON.stringify(tf.current));
+            } catch {
+            }
+          };
+          try {
+            const s = JSON.parse(localStorage.getItem(tfKey) || "null");
+            if (s && Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.scale)) {
+              tf.current = {
+                x: s.x,
+                y: s.y,
+                scale: Math.min(maxScale, Math.max(minScale, s.scale))
+              };
+              apply();
+            }
+          } catch {
+          }
+          // Flush on pagehide and unmount so a reload within the 200ms debounce
+          // window doesn't drop the last pan/zoom.
+          window.addEventListener("pagehide", flush);
+          return () => {
+            window.removeEventListener("pagehide", flush);
+            flush();
+          };
+        }, []);
+        React.useEffect(() => {
+          const vp = vpRef.current;
+          if (!vp) return;
+          const zoomAt = (cx, cy, factor) => {
+            const r = vp.getBoundingClientRect();
+            const px = cx - r.left,
+                py = cy - r.top;
+            const t = tf.current;
+            const next = Math.min(maxScale, Math.max(minScale, t.scale * factor));
+            const k = next / t.scale;
+            // --dc-inv-zoom consumers (.dc-sectionhead's CSS zoom, each section's
+            // marginBottom) reflow on every scale change, vertically shifting the
+            // world layout — so a world point mathematically pinned under the cursor
+            // drifts as you zoom (content creeps up on zoom-in, down on zoom-out).
+            // Anchor the DOM element under the cursor instead: record its screen Y,
+            // apply the transform + --dc-inv-zoom, then cancel whatever vertical
+            // drift the reflow introduced so it stays put on screen.
+            let marker = null,
+                markerY0 = 0;
+            if (k !== 1) {
+              const hit = document.elementFromPoint(cx, cy);
+              marker = hit && hit.closest ? hit.closest("[data-dc-slot],[data-dc-section]") : null;
+              if (marker) markerY0 = marker.getBoundingClientRect().top;
+            }
+            // keep the world point under the cursor fixed
+            t.x = px - (px - t.x) * k;
+            t.y = py - (py - t.y) * k;
+            t.scale = next;
+            apply();
+            if (marker) {
+              // A pure zoom around (cx, cy) maps screen Y → cy + (Y - cy) * k. Any
+              // departure after the --dc-inv-zoom reflow is the layout drift.
+              const drift = marker.getBoundingClientRect().top - (cy + (markerY0 - cy) * k);
+              if (Math.abs(drift) > 0.1) {
+                t.y -= drift;
+                apply();
+              }
+            }
+          };
+
+          // Mouse-wheel vs trackpad-scroll heuristic. A physical wheel sends
+          // line-mode deltas (Firefox) or large integer pixel deltas with no X
+          // component (Chrome/Safari, typically multiples of 100/120). Trackpad
+          // two-finger scroll sends small/fractional pixel deltas, often with
+          // non-zero deltaX. ctrlKey is set by the browser for trackpad pinch.
+          const isMouseWheel = e => e.deltaMode !== 0 || e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 40;
+          const onWheel = e => {
+            e.preventDefault();
+            if (isGesturing) return; // Safari: gesture* owns the pinch — discard concurrent wheels
+            if ((e.ctrlKey || e.metaKey) && !isMouseWheel(e)) {
+              // trackpad pinch, or ctrl/cmd + smooth-scroll mouse. Notched
+              // wheels fall through to the fixed-step branch below.
+              zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01));
+            } else if (isMouseWheel(e)) {
+              // notched mouse wheel — fixed-ratio step per click
+              zoomAt(e.clientX, e.clientY, Math.exp(-Math.sign(e.deltaY) * 0.18));
+            } else {
+              // trackpad two-finger scroll — pan
+              tf.current.x -= e.deltaX;
+              tf.current.y -= e.deltaY;
+              apply();
+            }
+          };
+
+          // Safari sends native gesture* events for trackpad pinch with a smooth
+          // e.scale; preferring these over the ctrl+wheel fallback gives a much
+          // better feel there. No-ops on other browsers. Safari also fires
+          // ctrlKey wheel events during the same pinch — isGesturing makes
+          // onWheel drop those entirely so they neither zoom nor pan.
+          let gsBase = 1;
+          let isGesturing = false;
+          const onGestureStart = e => {
+            e.preventDefault();
+            isGesturing = true;
+            gsBase = tf.current.scale;
+          };
+          const onGestureChange = e => {
+            e.preventDefault();
+            zoomAt(e.clientX, e.clientY, gsBase * e.scale / tf.current.scale);
+          };
+          const onGestureEnd = e => {
+            e.preventDefault();
+            isGesturing = false;
+          };
+
+          // Drag-pan: middle button anywhere, or primary button on canvas
+          // background (anything that isn't an artboard or an inline editor).
+          let drag = null;
+          const onPointerDown = e => {
+            const onBg = !e.target.closest("[data-dc-slot], .dc-editable");
+            if (!(e.button === 1 || e.button === 0 && onBg)) return;
+            e.preventDefault();
+            vp.setPointerCapture(e.pointerId);
+            drag = {
+              id: e.pointerId,
+              lx: e.clientX,
+              ly: e.clientY
+            };
+            vp.style.cursor = "grabbing";
+          };
+          const onPointerMove = e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            tf.current.x += e.clientX - drag.lx;
+            tf.current.y += e.clientY - drag.ly;
+            drag.lx = e.clientX;
+            drag.ly = e.clientY;
+            apply();
+          };
+          const onPointerUp = e => {
+            if (!drag || e.pointerId !== drag.id) return;
+            vp.releasePointerCapture(e.pointerId);
+            drag = null;
+            vp.style.cursor = "";
+          };
+
+          // Host-driven zoom (toolbar % menu). Zooms around viewport centre so the
+          // visible midpoint stays fixed — matching the host's iframe-zoom feel.
+          const onHostMsg = e => {
+            const d = e.data;
+            if (d && d.type === "__dc_set_zoom" && typeof d.scale === "number") {
+              const r = vp.getBoundingClientRect();
+              zoomAt(r.left + r.width / 2, r.top + r.height / 2, d.scale / tf.current.scale);
+            } else if (d && d.type === "__dc_probe") {
+              // Host's [readyGen] reset asks whether a canvas is present; it
+              // fires on the iframe's native 'load', which for canvases with
+              // images/fonts is after our mount-time announce, so re-announce.
+              // Clear the pan-tick guard so apply() re-posts the current scale
+              // even if it's unchanged — the host just reset dcScale to 1.
+              window.parent.postMessage({
+                type: "__dc_present"
+              }, "*");
+              lastPostedScale.current = undefined;
+              apply();
+            }
+          };
+          window.addEventListener("message", onHostMsg);
+          // Announce canvas mode so the host toolbar proxies its % control here
+          // instead of scaling the iframe element (which would just shrink the
+          // viewport window of an infinite canvas). The apply() that follows emits
+          // the initial __dc_zoom so the toolbar % is correct before first pinch.
+          // lastPostedScale reset mirrors the __dc_probe handler: the layout
+          // effect's restore-path apply() may already have posted the restored
+          // scale (before __dc_present), so clear the guard to re-post it in order.
+          window.parent.postMessage({
+            type: "__dc_present"
+          }, "*");
+          lastPostedScale.current = undefined;
+          apply();
+          vp.addEventListener("wheel", onWheel, {
+            passive: false
+          });
+          vp.addEventListener("gesturestart", onGestureStart, {
+            passive: false
+          });
+          vp.addEventListener("gesturechange", onGestureChange, {
+            passive: false
+          });
+          vp.addEventListener("gestureend", onGestureEnd, {
+            passive: false
+          });
+          vp.addEventListener("pointerdown", onPointerDown);
+          vp.addEventListener("pointermove", onPointerMove);
+          vp.addEventListener("pointerup", onPointerUp);
+          vp.addEventListener("pointercancel", onPointerUp);
+          return () => {
+            window.removeEventListener("message", onHostMsg);
+            vp.removeEventListener("wheel", onWheel);
+            vp.removeEventListener("gesturestart", onGestureStart);
+            vp.removeEventListener("gesturechange", onGestureChange);
+            vp.removeEventListener("gestureend", onGestureEnd);
+            vp.removeEventListener("pointerdown", onPointerDown);
+            vp.removeEventListener("pointermove", onPointerMove);
+            vp.removeEventListener("pointerup", onPointerUp);
+            vp.removeEventListener("pointercancel", onPointerUp);
+          };
+        }, [apply, minScale, maxScale]);
+        const gridSvg = `url("data:image/svg+xml,%3Csvg width='120' height='120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M120 0H0v120' fill='none' stroke='${encodeURIComponent(DC.grid)}' stroke-width='1'/%3E%3C/svg%3E")`;
+        return /*#__PURE__*/React.createElement("div", {
+          ref: vpRef,
+          className: "design-canvas",
+          style: {
+            height: "100vh",
+            width: "100vw",
+            background: DC.bg,
+            overflow: "hidden",
+            overscrollBehavior: "none",
+            touchAction: "none",
+            position: "relative",
+            fontFamily: DC.font,
+            boxSizing: "border-box",
+            ...style
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          ref: worldRef,
+          style: {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            transformOrigin: "0 0",
+            willChange: "transform",
+            width: "max-content",
+            minWidth: "100%",
+            minHeight: "100%",
+            padding: "60px 0 80px"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            position: "absolute",
+            inset: -6000,
+            backgroundImage: gridSvg,
+            backgroundSize: "120px 120px",
+            pointerEvents: "none",
+            zIndex: -1
+          }
+        }), children));
+      }
+
+// ─────────────────────────────────────────────────────────────
+// DCSection — editable title + h-row of artboards in persisted order
+// ─────────────────────────────────────────────────────────────
+      function DCSection({
+                           id,
+                           title,
+                           subtitle,
+                           children,
+                           gap = 48
+                         }) {
+        const ctx = React.useContext(DCCtx);
+        const sid = id ?? title;
+        const all = React.Children.toArray(dcFlatten(children));
+        const artboards = all.filter(c => c && c.type === DCArtboard);
+        const rest = all.filter(c => !(c && c.type === DCArtboard));
+        const sec = ctx && sid && ctx.section(sid) || {};
+        // Must match DesignCanvas's srcKey computation exactly (it filters falsy
+        // IDs), or onDelete persists a srcKey that DesignCanvas never recognizes.
+        const allIds = artboards.map(a => a.props.id ?? a.props.label).filter(Boolean);
+        const srcKey = allIds.join("\x1f");
+        const hidden = sec.srcKey === srcKey ? sec.hidden || [] : [];
+        const srcOrder = allIds.filter(k => !hidden.includes(k));
+        const order = React.useMemo(() => {
+          const kept = (sec.order || []).filter(k => srcOrder.includes(k));
+          return [...kept, ...srcOrder.filter(k => !kept.includes(k))];
+        }, [sec.order, srcOrder.join("|")]);
+        const byId = Object.fromEntries(artboards.map(a => [a.props.id ?? a.props.label, a]));
+
+        // marginBottom counter-scales so the on-screen gap between sections stays
+        // constant — otherwise at low zoom the (world-space) gap collapses while
+        // the screen-constant sectionhead below it doesn't, and the title reads as
+        // belonging to the section above. paddingBottom below is just enough for
+        // the 24px artboard-header (abs-positioned above each card) plus ~8px, so
+        // the title sits tight against its own row at every zoom.
+        return /*#__PURE__*/React.createElement("div", {
+          "data-dc-section": sid,
+          style: {
+            marginBottom: "calc(80px * var(--dc-inv-zoom, 1))",
+            position: "relative"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            padding: "0 60px"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dc-sectionhead",
+          style: {
+            paddingBottom: 36
+          }
+        }, /*#__PURE__*/React.createElement(DCEditable, {
+          tag: "div",
+          value: sec.title ?? title,
+          onChange: v => ctx && sid && ctx.patchSection(sid, {
+            title: v
+          }),
+          style: {
+            fontSize: 28,
+            fontWeight: 600,
+            color: DC.title,
+            letterSpacing: -0.4,
+            marginBottom: 6,
+            display: "inline-block"
+          }
+        }), subtitle && /*#__PURE__*/React.createElement("div", {
+          style: {
+            fontSize: 16,
+            color: DC.subtitle
+          }
+        }, subtitle))), /*#__PURE__*/React.createElement("div", {
+          style: {
+            display: "flex",
+            gap,
+            padding: "0 60px",
+            alignItems: "flex-start",
+            width: "max-content"
+          }
+        }, order.map(k => /*#__PURE__*/React.createElement(DCArtboardFrame, {
+          key: k,
+          sectionId: sid,
+          artboard: byId[k],
+          order: order,
+          label: (sec.labels || {})[k] ?? byId[k].props.label,
+          onRename: v => ctx && ctx.patchSection(sid, x => ({
+            labels: {
+              ...x.labels,
+              [k]: v
+            }
+          })),
+          onReorder: next => ctx && ctx.patchSection(sid, {
+            order: next
+          }),
+          onDelete: () => ctx && ctx.patchSection(sid, x => ({
+            hidden: [...(x.srcKey === srcKey ? x.hidden || [] : []), k],
+            srcKey
+          })),
+          onFocus: () => ctx && ctx.setFocus(`${sid}/${k}`)
+        }))), rest);
+      }
+
+// DCArtboard — marker; rendered by DCArtboardFrame via DCSection.
+      function DCArtboard() {
+        return null;
+      }
+
+// Per-artboard export (kind: 'png' | 'html'). Both paths share the same
+// self-contained clone: computed styles baked in, @font-face / <img> /
+// inline-style background-image urls inlined as data URIs. PNG wraps the
+// clone in foreignObject→canvas at 3× the artboard's natural width×height
+// (same pipeline the host uses for page captures); HTML wraps it in a
+// minimal standalone document. Both are independent of viewport zoom.
+      async function dcExport(node, w, h, name, kind) {
+        try {
+          await document.fonts.ready;
+        } catch {
+        }
+        const toDataURL = url => fetch(url).then(r => r.blob()).then(b => new Promise(res => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = () => res(url);
+          fr.readAsDataURL(b);
+        })).catch(() => url);
+
+        // Collect @font-face rules. ss.cssRules throws SecurityError on
+        // cross-origin sheets (e.g. fonts.googleapis.com) — in that case fetch
+        // the CSS text directly (those endpoints send ACAO:*) and regex-extract
+        // the blocks. @import and @media/@supports are walked so nested
+        // @font-face rules aren't missed.
+        const fontRules = [],
+            pending = [],
+            seen = new Set();
+        const scrapeCss = href => {
+          if (seen.has(href)) return;
+          seen.add(href);
+          pending.push(fetch(href).then(r => r.text()).then(css => {
+            for (const m of css.match(/@font-face\s*{[^}]*}/g) || []) fontRules.push({
+              css: m,
+              base: href
+            });
+            for (const m of css.matchAll(/@import\s+(?:url\()?['"]?([^'")\s;]+)/g)) scrapeCss(new URL(m[1], href).href);
+          }).catch(() => {
+          }));
+        };
+        const walk = (rules, base) => {
+          for (const r of rules) {
+            if (r.type === CSSRule.FONT_FACE_RULE) fontRules.push({
+              css: r.cssText,
+              base
+            }); else if (r.type === CSSRule.IMPORT_RULE && r.styleSheet) {
+              const ibase = r.styleSheet.href || base;
+              try {
+                walk(r.styleSheet.cssRules, ibase);
+              } catch {
+                scrapeCss(ibase);
+              }
+            } else if (r.cssRules) walk(r.cssRules, base);
+          }
+        };
+        for (const ss of document.styleSheets) {
+          const base = ss.href || location.href;
+          try {
+            walk(ss.cssRules, base);
+          } catch {
+            if (ss.href) scrapeCss(ss.href);
+          }
+        }
+        while (pending.length) await pending.shift();
+        const fontCss = (await Promise.all(fontRules.map(async rule => {
+          let out = rule.css,
+              m;
+          const re = /url\((['"]?)([^'")]+)\1\)/g;
+          while (m = re.exec(rule.css)) {
+            if (m[2].indexOf("data:") === 0) continue;
+            let abs;
+            try {
+              abs = new URL(m[2], rule.base).href;
+            } catch {
+              continue;
+            }
+            out = out.split(m[0]).join("url(\"" + (await toDataURL(abs)) + "\")");
+          }
+          return out;
+        }))).join("\n");
+        const cloneStyled = src => {
+          if (src.nodeType === 8 || src.nodeType === 1 && src.tagName === "SCRIPT") return document.createTextNode("");
+          const dst = src.cloneNode(false);
+          if (src.nodeType === 1) {
+            const cs = getComputedStyle(src);
+            let txt = "";
+            for (let i = 0; i < cs.length; i++) txt += cs[i] + ":" + cs.getPropertyValue(cs[i]) + ";";
+            dst.setAttribute("style", txt + "animation:none;transition:none;");
+            if (src.tagName === "CANVAS") try {
+              const im = document.createElement("img");
+              im.src = src.toDataURL();
+              im.setAttribute("style", txt);
+              return im;
+            } catch {
+            }
+          }
+          for (let c = src.firstChild; c; c = c.nextSibling) dst.appendChild(cloneStyled(c));
+          return dst;
+        };
+        const clone = cloneStyled(node);
+        clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+        // Drop the card's own shadow/radius so the export is a flush w×h rect;
+        // the artboard's own background (if any) is already in the computed style.
+        clone.style.boxShadow = "none";
+        clone.style.borderRadius = "0";
+        const jobs = [];
+        clone.querySelectorAll("img").forEach(el => {
+          const s = el.getAttribute("src");
+          if (s && s.indexOf("data:") !== 0) jobs.push(toDataURL(el.src).then(d => el.setAttribute("src", d)));
+        });
+        [clone, ...clone.querySelectorAll("*")].forEach(el => {
+          const bg = el.style.backgroundImage;
+          if (!bg) return;
+          let m;
+          const re = /url\(["']?([^"')]+)["']?\)/g;
+          while (m = re.exec(bg)) {
+            const tok = m[0],
+                url = m[1];
+            if (url.indexOf("data:") === 0) continue;
+            jobs.push(toDataURL(url).then(d => {
+              el.style.backgroundImage = el.style.backgroundImage.split(tok).join("url(\"" + d + "\")");
+            }));
+          }
+        });
+        await Promise.all(jobs);
+        const xml = new XMLSerializer().serializeToString(clone);
+        const save = (blob, ext) => {
+          if (!blob) return;
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = name + "." + ext;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        };
+        if (kind === "html") {
+          const html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>" + name + "</title>" + (fontCss ? "<style>" + fontCss + "</style>" : "") + "</head><body style=\"margin:0\">" + xml + "</body></html>";
+          return save(new Blob([html], {
+            type: "text/html"
+          }), "html");
+        }
+
+        // PNG: the SVG's own width/height must be the output resolution — an
+        // <img>-loaded SVG rasterizes at its intrinsic size, so sizing it at 1×
+        // and ctx.scale()-ing up would just upscale a 1× bitmap. viewBox maps the
+        // w×h foreignObject onto the px·w × px·h SVG canvas so the browser renders
+        // the HTML at full resolution.
+        const px = 3;
+        const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + w * px + "\" height=\"" + h * px + "\" viewBox=\"0 0 " + w + " " + h + "\"><foreignObject width=\"" + w + "\" height=\"" + h + "\">" + (fontCss ? "<style><![CDATA[" + fontCss + "]]></style>" : "") + xml + "</foreignObject></svg>";
+        const img = new Image();
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = () => rej(new Error("svg load failed"));
+          img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        });
+        const cv = document.createElement("canvas");
+        cv.width = w * px;
+        cv.height = h * px;
+        cv.getContext("2d").drawImage(img, 0, 0);
+        cv.toBlob(blob => save(blob, "png"), "image/png");
+      }
+
+      function DCArtboardFrame({
+                                 sectionId,
+                                 artboard,
+                                 label,
+                                 order,
+                                 onRename,
+                                 onReorder,
+                                 onFocus,
+                                 onDelete
+                               }) {
+        const {
+          id: rawId,
+          label: rawLabel,
+          width = 260,
+          height = 480,
+          children,
+          style = {}
+        } = artboard.props;
+        const id = rawId ?? rawLabel;
+        const ref = React.useRef(null);
+        const cardRef = React.useRef(null);
+        const menuRef = React.useRef(null);
+        const [menuOpen, setMenuOpen] = React.useState(false);
+        const [confirming, setConfirming] = React.useState(false);
+
+        // ⋯ menu: close on any outside pointerdown. Two-click delete lives inside
+        // the menu — first click arms the row, second commits; closing disarms.
+        React.useEffect(() => {
+          if (!menuOpen) {
+            setConfirming(false);
+            return;
+          }
+          const off = e => {
+            if (!menuRef.current || !menuRef.current.contains(e.target)) setMenuOpen(false);
+          };
+          document.addEventListener("pointerdown", off, true);
+          return () => document.removeEventListener("pointerdown", off, true);
+        }, [menuOpen]);
+        const doExport = kind => {
+          setMenuOpen(false);
+          if (!cardRef.current) return;
+          const name = String(label || id || "artboard").replace(/[^\w\s.-]+/g, "_");
+          dcExport(cardRef.current, width, height, name, kind).catch(e => console.error("[design-canvas] export failed:", e));
+        };
+
+        // Live drag-reorder: dragged card sticks to cursor; siblings slide into
+        // their would-be slots in real time via transforms. DOM order only
+        // changes on drop.
+        const onGripDown = e => {
+          e.preventDefault();
+          e.stopPropagation();
+          const me = ref.current;
+          // translateX is applied in local (pre-scale) space but pointer deltas and
+          // getBoundingClientRect().left are screen-space — divide by the viewport's
+          // current scale so the dragged card tracks the cursor at any zoom level.
+          const scale = me.getBoundingClientRect().width / me.offsetWidth || 1;
+          const peers = Array.from(document.querySelectorAll(`[data-dc-section="${sectionId}"] [data-dc-slot]`));
+          const homes = peers.map(el => ({
+            el,
+            id: el.dataset.dcSlot,
+            x: el.getBoundingClientRect().left
+          }));
+          const slotXs = homes.map(h => h.x);
+          const startIdx = order.indexOf(id);
+          const startX = e.clientX;
+          let liveOrder = order.slice();
+          me.classList.add("dc-dragging");
+          const layout = () => {
+            for (const h of homes) {
+              if (h.id === id) continue;
+              const slot = liveOrder.indexOf(h.id);
+              h.el.style.transform = `translateX(${(slotXs[slot] - h.x) / scale}px)`;
+            }
+          };
+          const move = ev => {
+            const dx = ev.clientX - startX;
+            me.style.transform = `translateX(${dx / scale}px)`;
+            const cur = homes[startIdx].x + dx;
+            let nearest = 0,
+                best = Infinity;
+            for (let i = 0; i < slotXs.length; i++) {
+              const d = Math.abs(slotXs[i] - cur);
+              if (d < best) {
+                best = d;
+                nearest = i;
+              }
+            }
+            if (liveOrder.indexOf(id) !== nearest) {
+              liveOrder = order.filter(k => k !== id);
+              liveOrder.splice(nearest, 0, id);
+              layout();
+            }
+          };
+          const up = () => {
+            document.removeEventListener("pointermove", move);
+            document.removeEventListener("pointerup", up);
+            const finalSlot = liveOrder.indexOf(id);
+            me.classList.remove("dc-dragging");
+            me.style.transform = `translateX(${(slotXs[finalSlot] - homes[startIdx].x) / scale}px)`;
+            // After the settle transition, kill transitions + clear transforms +
+            // commit the reorder in the same frame so there's no visual snap-back.
+            setTimeout(() => {
+              for (const h of homes) {
+                h.el.style.transition = "none";
+                h.el.style.transform = "";
+              }
+              if (liveOrder.join("|") !== order.join("|")) onReorder(liveOrder);
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                for (const h of homes) h.el.style.transition = "";
+              }));
+            }, 180);
+          };
+          document.addEventListener("pointermove", move);
+          document.addEventListener("pointerup", up);
+        };
+        return /*#__PURE__*/React.createElement("div", {
+          ref: ref,
+          "data-dc-slot": id,
+          style: {
+            position: "relative",
+            flexShrink: 0
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dc-header",
+          "data-omelette-chrome": "",
+          style: {
+            color: DC.label
+          },
+          onPointerDown: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dc-labelrow"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dc-grip",
+          onPointerDown: onGripDown,
+          title: "Drag to reorder"
+        }, /*#__PURE__*/React.createElement("svg", {
+          width: "9",
+          height: "13",
+          viewBox: "0 0 9 13",
+          fill: "currentColor"
+        }, /*#__PURE__*/React.createElement("circle", {
+          cx: "2",
+          cy: "2",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "7",
+          cy: "2",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "2",
+          cy: "6.5",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "7",
+          cy: "6.5",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "2",
+          cy: "11",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "7",
+          cy: "11",
+          r: "1.1"
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "dc-labeltext",
+          onClick: onFocus,
+          title: "Click to focus"
+        }, /*#__PURE__*/React.createElement(DCEditable, {
+          value: label,
+          onChange: onRename,
+          onClick: e => e.stopPropagation(),
+          style: {
+            fontSize: 15,
+            fontWeight: 500,
+            color: DC.label,
+            lineHeight: 1
+          }
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "dc-btns"
+        }, /*#__PURE__*/React.createElement("div", {
+          ref: menuRef,
+          style: {
+            position: "relative"
+          }
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "dc-kebab",
+          title: "More",
+          onClick: () => setMenuOpen(o => !o)
+        }, /*#__PURE__*/React.createElement("svg", {
+          width: "12",
+          height: "12",
+          viewBox: "0 0 12 12",
+          fill: "currentColor"
+        }, /*#__PURE__*/React.createElement("circle", {
+          cx: "2.5",
+          cy: "6",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "6",
+          cy: "6",
+          r: "1.1"
+        }), /*#__PURE__*/React.createElement("circle", {
+          cx: "9.5",
+          cy: "6",
+          r: "1.1"
+        }))), menuOpen && /*#__PURE__*/React.createElement("div", {
+          className: "dc-menu",
+          onPointerDown: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement("button", {
+          onClick: () => doExport("png")
+        }, "Download PNG"), /*#__PURE__*/React.createElement("button", {
+          onClick: () => doExport("html")
+        }, "Download HTML"), /*#__PURE__*/React.createElement("hr", null), /*#__PURE__*/React.createElement("button", {
+          className: "dc-danger",
+          onClick: () => {
+            if (confirming) {
+              setMenuOpen(false);
+              onDelete();
+            } else setConfirming(true);
+          }
+        }, confirming ? "Click again to delete" : "Delete"))), /*#__PURE__*/React.createElement("button", {
+          className: "dc-expand",
+          onClick: onFocus,
+          title: "Focus"
+        }, /*#__PURE__*/React.createElement("svg", {
+          width: "12",
+          height: "12",
+          viewBox: "0 0 12 12",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "1.6",
+          strokeLinecap: "round"
+        }, /*#__PURE__*/React.createElement("path", {
+          d: "M7 1h4v4M5 11H1V7M11 1L7.5 4.5M1 11l3.5-3.5"
+        }))))), /*#__PURE__*/React.createElement("div", {
+          ref: cardRef,
+          className: "dc-card",
+          style: {
+            borderRadius: 2,
+            boxShadow: "0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06)",
+            overflow: "hidden",
+            width,
+            height,
+            background: "#fff",
+            ...style
+          }
+        }, children || /*#__PURE__*/React.createElement("div", {
+          style: {
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#bbb",
+            fontSize: 13,
+            fontFamily: DC.font
+          }
+        }, id)));
+      }
+
+// Inline rename — commits on blur or Enter.
+      function DCEditable({
+                            value,
+                            onChange,
+                            style,
+                            tag = "span",
+                            onClick
+                          }) {
+        const T = tag;
+        return /*#__PURE__*/React.createElement(T, {
+          className: "dc-editable",
+          contentEditable: true,
+          suppressContentEditableWarning: true,
+          onClick: onClick,
+          onPointerDown: e => e.stopPropagation(),
+          onBlur: e => onChange && onChange(e.currentTarget.textContent),
+          onKeyDown: e => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          },
+          style: style
+        }, value);
+      }
+
+// ─────────────────────────────────────────────────────────────
+// Focus mode — overlay one artboard; ←/→ within section, ↑/↓ across
+// sections, Esc or backdrop click to exit.
+// ─────────────────────────────────────────────────────────────
+      function DCFocusOverlay({
+                                entry,
+                                sectionMeta,
+                                sectionOrder
+                              }) {
+        const ctx = React.useContext(DCCtx);
+        const {
+          sectionId,
+          artboard
+        } = entry;
+        const sec = ctx.section(sectionId);
+        const meta = sectionMeta[sectionId];
+        const peers = meta.slotIds;
+        const aid = artboard.props.id ?? artboard.props.label;
+        const idx = peers.indexOf(aid);
+        const secIdx = sectionOrder.indexOf(sectionId);
+        const go = d => {
+          const n = peers[(idx + d + peers.length) % peers.length];
+          if (n) ctx.setFocus(`${sectionId}/${n}`);
+        };
+        const goSection = d => {
+          // Sections whose artboards are all deleted have slotIds:[] — step past
+          // them to the next non-empty section so ↑/↓ doesn't dead-end.
+          const n = sectionOrder.length;
+          for (let i = 1; i < n; i++) {
+            const ns = sectionOrder[((secIdx + d * i) % n + n) % n];
+            const first = sectionMeta[ns] && sectionMeta[ns].slotIds[0];
+            if (first) {
+              ctx.setFocus(`${ns}/${first}`);
+              return;
+            }
+          }
+        };
+        React.useEffect(() => {
+          const k = e => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              go(-1);
+            }
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              go(1);
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              goSection(-1);
+            }
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              goSection(1);
+            }
+          };
+          document.addEventListener("keydown", k);
+          return () => document.removeEventListener("keydown", k);
+        });
+        const {
+          width = 260,
+          height = 480,
+          children
+        } = artboard.props;
+        const [vp, setVp] = React.useState({
+          w: window.innerWidth,
+          h: window.innerHeight
+        });
+        React.useEffect(() => {
+          const r = () => setVp({
+            w: window.innerWidth,
+            h: window.innerHeight
+          });
+          window.addEventListener("resize", r);
+          return () => window.removeEventListener("resize", r);
+        }, []);
+        const scale = Math.max(0.1, Math.min((vp.w - 200) / width, (vp.h - 260) / height, 2));
+        const [ddOpen, setDd] = React.useState(false);
+        const Arrow = ({
+                         dir,
+                         onClick
+                       }) => /*#__PURE__*/React.createElement("button", {
+          onClick: e => {
+            e.stopPropagation();
+            onClick();
+          },
+          style: {
+            position: "absolute",
+            top: "50%",
+            [dir]: 28,
+            transform: "translateY(-50%)",
+            border: "none",
+            background: "rgba(255,255,255,.08)",
+            color: "rgba(255,255,255,.9)",
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            fontSize: 18,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            transition: "background .15s"
+          },
+          onMouseEnter: e => e.currentTarget.style.background = "rgba(255,255,255,.18)",
+          onMouseLeave: e => e.currentTarget.style.background = "rgba(255,255,255,.08)"
+        }, /*#__PURE__*/React.createElement("svg", {
+          width: "18",
+          height: "18",
+          viewBox: "0 0 18 18",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "2",
+          strokeLinecap: "round"
+        }, /*#__PURE__*/React.createElement("path", {
+          d: dir === "left" ? "M11 3L5 9l6 6" : "M7 3l6 6-6 6"
+        })));
+
+        // Portal to body so position:fixed is the real viewport regardless of any
+        // transform on DesignCanvas's ancestors (including the canvas zoom itself).
+        return ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
+          onClick: () => ctx.setFocus(null),
+          onWheel: e => e.preventDefault(),
+          style: {
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            background: "rgba(24,20,16,.6)",
+            backdropFilter: "blur(14px)",
+            fontFamily: DC.font,
+            color: "#fff"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          onClick: e => e.stopPropagation(),
+          style: {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 72,
+            display: "flex",
+            alignItems: "flex-start",
+            padding: "16px 20px 0",
+            gap: 16
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            position: "relative"
+          }
+        }, /*#__PURE__*/React.createElement("button", {
+          onClick: () => setDd(o => !o),
+          style: {
+            border: "none",
+            background: "transparent",
+            color: "#fff",
+            cursor: "pointer",
+            padding: "6px 8px",
+            borderRadius: 6,
+            textAlign: "left",
+            fontFamily: "inherit"
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          style: {
+            display: "flex",
+            alignItems: "center",
+            gap: 8
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 18,
+            fontWeight: 600,
+            letterSpacing: -0.3
+          }
+        }, meta.title), /*#__PURE__*/React.createElement("svg", {
+          width: "11",
+          height: "11",
+          viewBox: "0 0 11 11",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "1.8",
+          strokeLinecap: "round",
+          style: {
+            opacity: .7
+          }
+        }, /*#__PURE__*/React.createElement("path", {
+          d: "M2 4l3.5 3.5L9 4"
+        }))), meta.subtitle && /*#__PURE__*/React.createElement("span", {
+          style: {
+            display: "block",
+            fontSize: 13,
+            opacity: .6,
+            fontWeight: 400,
+            marginTop: 2
+          }
+        }, meta.subtitle)), ddOpen && /*#__PURE__*/React.createElement("div", {
+          style: {
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            marginTop: 4,
+            background: "#2a251f",
+            borderRadius: 8,
+            boxShadow: "0 8px 32px rgba(0,0,0,.4)",
+            padding: 4,
+            minWidth: 200,
+            zIndex: 10
+          }
+        }, sectionOrder.filter(sid => sectionMeta[sid].slotIds.length).map(sid => /*#__PURE__*/React.createElement("button", {
+          key: sid,
+          onClick: () => {
+            setDd(false);
+            const f = sectionMeta[sid].slotIds[0];
+            if (f) ctx.setFocus(`${sid}/${f}`);
+          },
+          style: {
+            display: "block",
+            width: "100%",
+            textAlign: "left",
+            border: "none",
+            cursor: "pointer",
+            background: sid === sectionId ? "rgba(255,255,255,.1)" : "transparent",
+            color: "#fff",
+            padding: "8px 12px",
+            borderRadius: 5,
+            fontSize: 14,
+            fontWeight: sid === sectionId ? 600 : 400,
+            fontFamily: "inherit"
+          }
+        }, sectionMeta[sid].title)))), /*#__PURE__*/React.createElement("div", {
+          style: {
+            flex: 1
+          }
+        }), /*#__PURE__*/React.createElement("button", {
+          onClick: () => ctx.setFocus(null),
+          onMouseEnter: e => e.currentTarget.style.background = "rgba(255,255,255,.12)",
+          onMouseLeave: e => e.currentTarget.style.background = "transparent",
+          style: {
+            border: "none",
+            background: "transparent",
+            color: "rgba(255,255,255,.7)",
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            fontSize: 20,
+            cursor: "pointer",
+            lineHeight: 1,
+            transition: "background .12s"
+          }
+        }, "\xD7")), /*#__PURE__*/React.createElement("div", {
+          style: {
+            position: "absolute",
+            top: 64,
+            bottom: 56,
+            left: 100,
+            right: 100,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 16
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          onClick: e => e.stopPropagation(),
+          style: {
+            width: width * scale,
+            height: height * scale,
+            position: "relative"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            width,
+            height,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+            background: "#fff",
+            borderRadius: 2,
+            overflow: "hidden",
+            boxShadow: "0 20px 80px rgba(0,0,0,.4)"
+          }
+        }, children || /*#__PURE__*/React.createElement("div", {
+          style: {
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#bbb"
+          }
+        }, aid))), /*#__PURE__*/React.createElement("div", {
+          onClick: e => e.stopPropagation(),
+          style: {
+            fontSize: 14,
+            fontWeight: 500,
+            opacity: .85,
+            textAlign: "center"
+          }
+        }, (sec.labels || {})[aid] ?? artboard.props.label, /*#__PURE__*/React.createElement("span", {
+          style: {
+            opacity: .5,
+            marginLeft: 10,
+            fontVariantNumeric: "tabular-nums"
+          }
+        }, idx + 1, " / ", peers.length))), /*#__PURE__*/React.createElement(Arrow, {
+          dir: "left",
+          onClick: () => go(-1)
+        }), /*#__PURE__*/React.createElement(Arrow, {
+          dir: "right",
+          onClick: () => go(1)
+        }), /*#__PURE__*/React.createElement("div", {
+          onClick: e => e.stopPropagation(),
+          style: {
+            position: "absolute",
+            bottom: 20,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "flex",
+            gap: 8
+          }
+        }, peers.map((p, i) => /*#__PURE__*/React.createElement("button", {
+          key: p,
+          onClick: () => ctx.setFocus(`${sectionId}/${p}`),
+          style: {
+            border: "none",
+            padding: 0,
+            cursor: "pointer",
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            background: i === idx ? "#fff" : "rgba(255,255,255,.3)"
+          }
+        })))), document.body);
+      }
+
+// ─────────────────────────────────────────────────────────────
+// Post-it — absolute-positioned sticky note
+// ─────────────────────────────────────────────────────────────
+      function DCPostIt({
+                          children,
+                          top,
+                          left,
+                          right,
+                          bottom,
+                          rotate = -2,
+                          width = 180
+                        }) {
+        return /*#__PURE__*/React.createElement("div", {
+          style: {
+            position: "absolute",
+            top,
+            left,
+            right,
+            bottom,
+            width,
+            background: DC.postitBg,
+            padding: "14px 16px",
+            fontFamily: "\"Comic Sans MS\", \"Marker Felt\", \"Segoe Print\", cursive",
+            fontSize: 14,
+            lineHeight: 1.4,
+            color: DC.postitText,
+            boxShadow: "0 2px 8px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08)",
+            transform: `rotate(${rotate}deg)`,
+            zIndex: 5
+          }
+        }, children);
+      }
+
+      Object.assign(window, {
+        DesignCanvas,
+        DCSection,
+        DCArtboard,
+        DCPostIt
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "explorations/design-canvas.jsx", error: String((e && e.message) || e) });
+  }
 
 // ui_kits/console/App.jsx
   try {
@@ -42,6 +1518,7 @@
       function App() {
         const [theme, setTheme] = useState("system");
         const [reducedMotion, setReducedMotion] = useState(false);
+        const [density, setDensity] = useState("comfortable");
         const [view, setView] = useState("dashboard");
         const [selectedId, setSelectedId] = useState(null);
         const [selectedNodeId, setSelectedNodeId] = useState(null);
@@ -49,6 +1526,16 @@
         const [workloads, setWorkloads] = useState(() => DL.workloads.map(w => ({
           ...w
         })));
+        // Maintenance jobs are mutable app state: create / enable-disable / edit
+        // schedule / delete are UI-managed runtime actions (never IaC authoring).
+        const [maintJobs, setMaintJobs] = useState(() => DL.maintenance.map(m => ({
+          ...m
+        })));
+        const [selectedJobId, setSelectedJobId] = useState(null);
+        // Per-job inline run progress (states.md): idle → running → done → idle.
+        const [jobRuns, setJobRuns] = useState({});
+        const [dryRunJob, setDryRunJob] = useState(null); // job shown in the dry-run sheet
+        const [jobEditor, setJobEditor] = useState(null); // { mode: "new"|"edit", category?, job? }
         const [confirm, setConfirm] = useState(null);
         const [panel, setPanel] = useState(null);
         const [toasts, setToasts] = useState([]);
@@ -65,11 +1552,13 @@
         const mainRef = useRef(null);
         const data = {
           ...DL,
-          workloads
+          workloads,
+          maintenance: maintJobs
         };
         const selectedWorkload = workloads.find(w => w.id === selectedId);
         const selectedNode = DL.nodes.find(n => n.id === selectedNodeId);
         const selectedContainer = DL.containers.find(c => c.id === selectedContainerId);
+        const selectedJob = maintJobs.find(m => m.id === selectedJobId);
         const offlineNode = DL.nodes.find(n => n.agent === "offline");
         const problemCount = computeProblems(data).length;
 
@@ -90,6 +1579,11 @@
         useEffect(() => {
           document.documentElement.toggleAttribute("data-reduce-motion", reducedMotion);
         }, [reducedMotion]);
+        // Density (Comfortable / Compact) — list surfaces consume the --density-*
+        // tokens scoped under [data-density="compact"] (theming-and-i18n.md § Density).
+        useEffect(() => {
+          if (density === "compact") document.documentElement.setAttribute("data-density", "compact"); else document.documentElement.removeAttribute("data-density");
+        }, [density]);
         useEffect(() => {
           const t = setTimeout(() => setLoading(false), 950);
           return () => clearTimeout(t);
@@ -167,6 +1661,7 @@
           setSelectedId(null);
           setSelectedNodeId(null);
           setSelectedContainerId(null);
+          setSelectedJobId(null);
         }, []);
         const openWorkload = id => {
           setSelectedId(id);
@@ -179,6 +1674,10 @@
         const openContainer = id => {
           setSelectedContainerId(id);
           setView("container");
+        };
+        const openJob = id => {
+          setSelectedJobId(id);
+          setView("maintjob");
         };
 
         /* ---- Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md) ---- */
@@ -236,8 +1735,12 @@
           usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
           protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
           lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-          newDigest: fmtDigest(w.remote || w.declared),
-          willHappen: `DriftLock pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
+          diff: {
+            ref: w.image,
+            from: fmtDigest(w.running),
+            to: fmtDigest(w.remote || w.declared)
+          },
+          willHappen: `Runhold pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
           scope: "Infrastructure as Code will not be changed.",
           confirmLabel: "Refresh digest",
           onConfirm: () => {
@@ -284,8 +1787,12 @@
           usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
           protectedLabels: w.update === "pinned" ? "policy: pinned tag" : w.update === "monitor" ? "policy: monitor-only" : "policy: do-not-auto-update",
           lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-          newDigest: fmtDigest(w.remote || w.running || w.declared),
-          willHappen: `DriftLock pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
+          diff: {
+            ref: w.image,
+            from: fmtDigest(w.running || w.declared),
+            to: fmtDigest(w.remote || w.running || w.declared)
+          },
+          willHappen: `Runhold pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
           body: `<b>${w.id}</b> is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy <b>this one time</b>.`,
           scope: "Runtime action — your declared IaC and the standing policy are not changed.",
           confirmLabel: "Force refresh",
@@ -381,29 +1888,179 @@
             });
           }
         });
-        const doRun = m => setConfirm({
-          kind: m.id === "prune" ? "danger" : "primary",
-          icon: m.id === "prune" ? "trash-2" : "play",
-          preflight: m.id === "prune",
-          title: `Run “${m.name}” now?`,
-          usedBy: m.scope,
-          protectedLabels: "running resources (never touched)",
-          lastSeen: "scheduled " + m.next,
-          willHappen: m.id === "prune" ? "Stopped containers, dangling images, and build cache are removed across the cluster." : "The job runs immediately, outside its schedule.",
-          body: m.id === "prune" ? `Prune removes <b>stopped containers and dangling images</b> across the cluster. Running resources are never touched.` : `Runs the job immediately against <b>${m.scope}</b> outside its schedule.`,
-          scope: "Declared workloads and IaC are never affected.",
-          confirmLabel: m.id === "prune" ? "Run prune" : "Run now",
-          confirmIcon: m.id === "prune" ? "trash-2" : "play",
+
+        /* ---- Maintenance jobs ---------------------------------------------------
+     Run now: scans run immediately (monitor-only — nothing to confirm); digest
+     refresh confirms (it rolls tasks); prune gets the danger preflight. The run
+     itself is INLINE button progress (Run now → Running… → Done ✓), never a
+     modal. Completion reports via toast + a View-in-activity affordance. */
+        const startJobRun = m => {
+          setJobRuns(r => ({
+            ...r,
+            [m.id]: "running"
+          }));
+          setTimeout(() => {
+            setJobRuns(r => ({
+              ...r,
+              [m.id]: "done"
+            }));
+            const t = m.runToast || {
+              kind: "ok",
+              icon: "circle-check",
+              title: m.name + " finished"
+            };
+            pushToast({
+              ...t,
+              actions: [{
+                label: "View in activity",
+                icon: "arrow-up-right",
+                onClick: () => nav("activity")
+              }]
+            });
+            setTimeout(() => setJobRuns(r => ({
+              ...r,
+              [m.id]: "idle"
+            })), 3000);
+          }, 2400);
+        };
+        const doRunJob = m => {
+          if (m.category === "scan") {
+            startJobRun(m);
+            return;
+          } // monitor-only — nothing mutates
+          if (m.category === "prune") {
+            setConfirm({
+              kind: "danger",
+              icon: "trash-2",
+              preflight: true,
+              title: `Run “${m.name}” now?`,
+              usedBy: m.scope,
+              protectedLabels: "running containers, named volumes, tagged images",
+              lastSeen: "scheduled " + m.next,
+              willHappen: "Stopped containers, dangling images, and build cache matching the policy are deleted on every reachable node. Deletion is permanent — this cannot be undone.",
+              body: `Prune deletes runtime objects per the job policy (<b>until=${m.policy && m.policy.until || "168h"}</b>, <b>volumes=${String(!!(m.policy && m.policy.volumes))}</b>). Run a dry run first to see exactly what would be deleted.`,
+              scope: "Runtime only — IaC will not be affected.",
+              confirmLabel: "Run prune",
+              confirmIcon: "trash-2",
+              onConfirm: () => {
+                setConfirm(null);
+                startJobRun(m);
+              }
+            });
+            return;
+          }
+          setConfirm({
+            kind: "primary",
+            icon: "play",
+            title: `Run “${m.name}” now?`,
+            body: `Checks ${m.scope.toLowerCase()} and refreshes any whose declared reference resolves to a new digest — a <b>same-reference refresh</b>, never a version upgrade. Affected tasks are rolled.`,
+            scope: "Runtime only — pinned and monitor-only workloads are skipped; IaC is not edited.",
+            confirmLabel: "Run now",
+            confirmIcon: "play",
+            onConfirm: () => {
+              setConfirm(null);
+              startJobRun(m);
+            }
+          });
+        };
+        const doDryRun = m => {
+          if (m.dryRun) setDryRunJob(m);
+        };
+        const doToggleJob = m => {
+          const enabling = !m.enabled;
+          setMaintJobs(arr => arr.map(x => x.id === m.id ? {
+            ...x,
+            enabled: enabling
+          } : x));
+          pushToast(enabling ? {
+            kind: "ok",
+            icon: "circle-check",
+            title: `Enabled “${m.name}”`,
+            msg: `Next run ${m.next}. Recorded in audit log.`
+          } : {
+            kind: "info",
+            icon: "pause",
+            title: `Disabled “${m.name}”`,
+            msg: "Scheduled runs are paused — Run now still works. Recorded in audit log."
+          });
+        };
+        const doEditSchedule = m => setJobEditor({
+          mode: "edit",
+          job: m
+        });
+        const doNewJob = category => setJobEditor({
+          mode: "new",
+          category
+        });
+        const doDeleteJob = m => setConfirm({
+          kind: "danger",
+          icon: "trash-2",
+          title: `Delete job “${m.name}”?`,
+          body: `The schedule is removed and future runs stop — <b>1 job</b> is deleted. This cannot be undone. Past runs and their audit entries are kept.`,
+          scope: "Removing a job is a Runhold-side change only. IaC will not be affected.",
+          confirmLabel: "Delete job",
+          confirmIcon: "trash-2",
           onConfirm: () => {
             setConfirm(null);
+            setMaintJobs(arr => arr.filter(x => x.id !== m.id));
+            nav("maintenance");
             pushToast({
-              kind: "info",
-              icon: "loader",
-              title: `${m.name} started`,
-              msg: m.scope
+              kind: "ok",
+              icon: "circle-check",
+              title: `Deleted “${m.name}”`,
+              msg: "Run history remains in the audit log."
             });
           }
         });
+        const createJob = draft => {
+          const id = (draft.name || "job").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+          const job = {
+            id,
+            category: draft.category,
+            name: draft.name,
+            schedule: draft.schedule,
+            scope: draft.scope,
+            nodes: DL.nodes.map(n => n.id),
+            enabled: true,
+            next: "per schedule",
+            nextAt: draft.schedule,
+            source: "ui",
+            createdBy: "you",
+            created: "2026-06-03",
+            policy: draft.policy,
+            history: [],
+            runToast: {
+              kind: "ok",
+              icon: "circle-check",
+              title: draft.name + " finished",
+              msg: "First run complete. Recorded in audit log."
+            }
+          };
+          setMaintJobs(arr => [...arr, job]);
+          setJobEditor(null);
+          openJob(id);
+          pushToast({
+            kind: "ok",
+            icon: "circle-check",
+            title: `Created “${draft.name}”`,
+            msg: `${draft.schedule} · ${draft.scope}. Recorded in audit log.`
+          });
+        };
+        const saveJobSchedule = (m, patch) => {
+          setMaintJobs(arr => arr.map(x => x.id === m.id ? {
+            ...x,
+            ...patch,
+            nextAt: patch.schedule,
+            next: "per schedule"
+          } : x));
+          setJobEditor(null);
+          pushToast({
+            kind: "ok",
+            icon: "circle-check",
+            title: `Schedule updated for “${m.name}”`,
+            msg: `${patch.schedule}. Applies from the next run. Recorded in audit log.`
+          });
+        };
         const doRunPrune = n => setConfirm({
           kind: "danger",
           icon: "trash-2",
@@ -436,7 +2093,7 @@
           protectedLabels: "—",
           lastSeen: "not in use",
           willHappen: `The ${r.kind} is deleted. This cannot be undone.`,
-          body: `Removing the ${r.kind} <b>${r.name}</b>. DriftLock verified it has no active consumers.`,
+          body: `Removing the ${r.kind} <b>${r.name}</b>. Runhold verified it has no active consumers.`,
           scope: "Runtime resource removal — your declared IaC is not edited.",
           confirmLabel: "Remove",
           confirmIcon: "trash-2",
@@ -456,7 +2113,7 @@
           kind: "release",
           icon: "arrow-up-circle",
           title: "New release available · informational",
-          msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. DriftLock won’t upgrade — update your IaC to adopt it.`
+          msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. Runhold won’t upgrade — update your IaC to adopt it.`
         });
 
         // Action-failed demonstration handled via the offline-node toast on recheck (palette command).
@@ -610,7 +2267,7 @@
         const openAgentLogs = n => setPanel({
           service: {
             id: n.id + " · agent",
-            image: "driftlock-agent",
+            image: "runhold-agent",
             logsAvailable: true,
             replicas: [1, 1],
             nodes: [n.id]
@@ -668,7 +2325,7 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "cloud-off",
           size: 15
-        })), /*#__PURE__*/React.createElement("span", null, "Lost connection to the controller. Reconnecting\u2026"), /*#__PURE__*/React.createElement("span", {
+        })), /*#__PURE__*/React.createElement("span", null, "Lost connection to the controller. Reconnecting\u2026"), /*#__PURE__*/React.createElement(RetryCountdown, null), /*#__PURE__*/React.createElement("span", {
           className: "mono",
           style: {
             marginLeft: "auto",
@@ -773,14 +2430,34 @@
           onOpenAgentLogs: openAgentLogs
         }), view === "maintenance" && /*#__PURE__*/React.createElement(Maintenance, {
           data: data,
-          onRun: doRun
+          runStates: jobRuns,
+          onOpenJob: openJob,
+          onRunJob: doRunJob,
+          onDryRun: doDryRun,
+          onNewJob: doNewJob,
+          onNav: nav
+        }), view === "maintjob" && selectedJob && /*#__PURE__*/React.createElement(MaintenanceDetail, {
+          job: selectedJob,
+          data: data,
+          runState: jobRuns[selectedJob.id] || "idle",
+          onBack: () => nav("maintenance"),
+          onRun: doRunJob,
+          onDryRun: doDryRun,
+          onToggleEnabled: doToggleJob,
+          onEditSchedule: doEditSchedule,
+          onDelete: doDeleteJob,
+          onCopy: doCopy,
+          onNav: nav,
+          onOpenNode: openNode
         }), view === "activity" && /*#__PURE__*/React.createElement(Activity, {
           data: data
         }), view === "settings" && /*#__PURE__*/React.createElement(Settings, {
           theme: theme,
           onTheme: setTheme,
           reducedMotion: reducedMotion,
-          onReducedMotion: setReducedMotion
+          onReducedMotion: setReducedMotion,
+          density: density,
+          onDensity: setDensity
         })))), paletteOpen && /*#__PURE__*/React.createElement(CommandPalette, {
           data: data,
           onClose: () => setPaletteOpen(false),
@@ -795,6 +2472,22 @@
           config: confirm,
           onCancel: () => setConfirm(null),
           onConfirm: confirm.onConfirm
+        }), dryRunJob && !confirm && /*#__PURE__*/React.createElement(DryRunSheet, {
+          job: dryRunJob,
+          data: data,
+          onClose: () => setDryRunJob(null),
+          onRunNow: () => {
+            const j = dryRunJob;
+            setDryRunJob(null);
+            doRunJob(j);
+          }
+        }), jobEditor && !confirm && /*#__PURE__*/React.createElement(JobEditor, {
+          mode: jobEditor.mode,
+          category: jobEditor.category,
+          job: jobEditor.job,
+          onClose: () => setJobEditor(null),
+          onCreate: createJob,
+          onSave: patch => saveJobSchedule(jobEditor.job, patch)
         }), panel && /*#__PURE__*/React.createElement(LogsDrawer, {
           panel: panel,
           data: data,
@@ -961,7 +2654,7 @@
           v: "info",
           icon: "terminal",
           title: "Distroless image — no interactive shell.",
-          body: "Terminal cannot attach because the image ships no shell. This is expected, not a DriftLock failure."
+          body: "Terminal cannot attach because the image ships no shell. This is expected, not a Runhold failure."
         });
         if (c.logsAvailable === false) signals.push({
           v: "warn",
@@ -1431,7 +3124,7 @@
           className: "am-detail subtle"
         }, a.detail)))) : /*#__PURE__*/React.createElement("div", {
           className: "spec-empty"
-        }, "No container/task events or DriftLock actions recorded for this instance yet.")))));
+        }, "No container/task events or Runhold actions recorded for this instance yet.")))));
       }
 
       Object.assign(window, {
@@ -1611,7 +3304,7 @@
           className: "nm"
         }, w.id, " \xB7 Digest refresh available"), /*#__PURE__*/React.createElement("span", {
           className: "dt"
-        }, "Same reference, new digest \u2014 DriftLock can apply this.")), /*#__PURE__*/React.createElement("button", {
+        }, "Same reference, new digest \u2014 Runhold can apply this.")), /*#__PURE__*/React.createElement("button", {
           className: "btn primary sm",
           onClick: () => onRefresh(w)
         }, /*#__PURE__*/React.createElement(Icon, {
@@ -1631,7 +3324,7 @@
           className: "nm"
         }, w.id, " \xB7 New major available \u2014 ", w.major[0], " \u2192 ", w.major[1]), /*#__PURE__*/React.createElement("span", {
           className: "dt"
-        }, "Informational only: DriftLock will not upgrade. Update your IaC to adopt.")), /*#__PURE__*/React.createElement("button", {
+        }, "Informational only: Runhold will not upgrade. Update your IaC to adopt.")), /*#__PURE__*/React.createElement("button", {
           className: "btn ghost sm",
           onClick: () => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)
         }, "How to adopt", /*#__PURE__*/React.createElement(Icon, {
@@ -1697,7 +3390,7 @@
   try {
     (() => {
       /* ============================================================================
-   <Calendar> + <DatePicker> — DriftLock design-system date components
+   <Calendar> + <DatePicker> — Runhold design-system date components
    Calendar is the reusable month grid (keyboard-navigable, ARIA grid roles).
    DatePicker wraps it with a parsing text input + popover/inline presentation,
    validation states, min/max + disabledDate constraints, and clearing.
@@ -2200,7 +3893,8 @@
       }
 
       /* One action button. `disabled` + `reason` renders the greyed button with a
-   hover tooltip that explains why (agent offline, already current, policy…). */
+   tooltip that explains why (agent offline, already current, policy…) — shown
+   on hover AND keyboard focus, mirrored via aria-describedby (review 3.4). */
       function ActionBtn({
                            icon,
                            label,
@@ -2213,17 +3907,13 @@
                          }) {
         const cls = "btn " + (primary ? "primary" : danger ? "danger" : "secondary");
         if (disabled) {
-          return /*#__PURE__*/React.createElement("span", {
-            className: "has-tip" + (tipSide === "end" ? " tip-end" : "")
-          }, /*#__PURE__*/React.createElement("button", {
+          return /*#__PURE__*/React.createElement(BlockedBtn, {
             className: cls,
-            disabled: true
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: icon,
-            size: 15
-          }), label), reason && /*#__PURE__*/React.createElement("span", {
-            className: "tip"
-          }, reason));
+            icon: icon,
+            label: label,
+            reason: reason,
+            tipEnd: tipSide === "end"
+          });
         }
         return /*#__PURE__*/React.createElement("button", {
           className: cls,
@@ -2231,6 +3921,64 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: icon,
           size: 15
+        }), label);
+      }
+
+      /* Inline action progress (states.md): [Run now] → [Running…] → [Done ✓].
+   Routine job/action progress is NEVER a modal; the button itself carries the
+   state. The caller owns the state machine ("idle" | "running" | "done") and
+   resets to idle after ~3s. Supports the disabled-with-reason tooltip like
+   <ActionBtn>. Added by the Maintenance pass — the only DetailParts extension. */
+      function ProgressBtn({
+                             icon,
+                             label,
+                             runningLabel = "Running…",
+                             doneLabel = "Done",
+                             state = "idle",
+                             onClick,
+                             primary = true,
+                             sm,
+                             disabled,
+                             reason
+                           }) {
+        const base = "btn " + (primary ? "primary" : "secondary") + (sm ? " sm" : "");
+        const isz = sm ? 13 : 15;
+        if (state === "running") {
+          return /*#__PURE__*/React.createElement("button", {
+            className: base + " is-running",
+            disabled: true,
+            "aria-live": "polite"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "loader",
+            size: isz,
+            className: "m-spin"
+          }), runningLabel);
+        }
+        if (state === "done") {
+          return /*#__PURE__*/React.createElement("button", {
+            className: base + " is-done",
+            disabled: true,
+            "aria-live": "polite"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "check",
+            size: isz
+          }), doneLabel, " \u2713");
+        }
+        if (disabled) {
+          return /*#__PURE__*/React.createElement(BlockedBtn, {
+            className: base,
+            icon: icon,
+            iconSize: isz,
+            label: label,
+            reason: reason
+          });
+        }
+        return /*#__PURE__*/React.createElement("button", {
+          className: base,
+          onClick: onClick
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: isz
         }), label);
       }
 
@@ -2414,7 +4162,7 @@
           className: "ck"
         }, k), redacted ? /*#__PURE__*/React.createElement("span", {
           className: "cv redacted",
-          title: "Value redacted by DriftLock"
+          title: "Value redacted by Runhold"
         }, "\u2022\u2022\u2022\u2022") : v != null && /*#__PURE__*/React.createElement("span", {
           className: "cv mono"
         }, v))));
@@ -2456,7 +4204,7 @@
           className: "ls-note"
         }, "The ", /*#__PURE__*/React.createElement("span", {
           className: "mono"
-        }, driver), " driver doesn\u2019t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere \u2014 switch the driver in your IaC to read logs here. This is not a DriftLock failure."), available && onOpenLogs && /*#__PURE__*/React.createElement(ActionBtn, {
+        }, driver), " driver doesn\u2019t expose container logs to the Docker API. Historical lines may be rotated or shipped elsewhere \u2014 switch the driver in your IaC to read logs here. This is not a Runhold failure."), available && onOpenLogs && /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "scroll-text",
           label: "Open logs",
           onClick: onOpenLogs,
@@ -2518,6 +4266,7 @@
       Object.assign(window, {
         DetailActionBar,
         ActionBtn,
+        ProgressBtn,
         Section,
         KV,
         CopyableId,
@@ -2535,10 +4284,1293 @@
     __ds_ns.__errors.push({ path: "ui_kits/console/DetailParts.jsx", error: String((e && e.message) || e) });
   }
 
+// ui_kits/console/Maintenance.jsx
+  try {
+    (() => {
+      /* Maintenance — list view (maintenance.md). Jobs are runtime-only scheduled
+   actions: digest refresh (same-reference only), monitor-only scans, and prune.
+   The page keeps the three-group structure; each .maint-row opens the job's
+   detail page (MaintenanceDetail.jsx). Run now shows INLINE progress
+   (Run now → Running… → Done ✓, states.md) — never a modal. Empty groups
+   invite creating a job; they never imply Runhold edits IaC. */
+
+      /* Run outcome vocabulary — shared by the list, the detail run history, and the
+   dry-run result. Icon + label always; never colour alone. "would" is the
+   dry-run prediction kind (label set per job type: Would refresh / Would delete). */
+      const RUN_OUTCOME = {
+        ok: {
+          icon: "circle-check",
+          cls: "ok",
+          label: "OK"
+        },
+        warn: {
+          icon: "triangle-alert",
+          cls: "warn",
+          label: "Warning"
+        },
+        skip: {
+          icon: "minus-circle",
+          cls: "muted",
+          label: "Skipped"
+        },
+        fail: {
+          icon: "circle-x",
+          cls: "danger",
+          label: "Failed"
+        },
+        would: {
+          icon: "circle-dashed",
+          cls: "info",
+          label: "Would change"
+        }
+      };
+
+      function RunOutcome({
+                            outcome,
+                            label
+                          }) {
+        const o = RUN_OUTCOME[outcome] || RUN_OUTCOME.ok;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "run-outcome " + o.cls
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: o.icon,
+          size: 13
+        }), label || o.label);
+      }
+
+      const MAINT_GROUPS = [{
+        cat: "digest-refresh",
+        title: "Image digest refresh jobs",
+        icon: "git-compare",
+        empty: "No digest refresh jobs configured. Create one to refresh workloads whose declared reference resolves to a new digest — same reference only, never a version upgrade."
+      }, {
+        cat: "scan",
+        title: "Image scan / monitor-only jobs",
+        icon: "scan-search",
+        empty: "No scan jobs configured. Create one to check registries on a schedule and report what it finds — a scan never changes anything."
+      }, {
+        cat: "prune",
+        title: "Prune jobs",
+        icon: "trash-2",
+        empty: "No prune jobs configured. Create one to reclaim disk from stopped containers, dangling images, and build cache. Running resources are never touched."
+      }];
+      const JOB_TYPE_LABEL = {
+        "digest-refresh": "Digest refresh",
+        scan: "Image scan",
+        prune: "Prune"
+      };
+      const JOB_TYPE_ICON = {
+        "digest-refresh": "git-compare",
+        scan: "scan-search",
+        prune: "trash-2"
+      };
+
+      /* Nodes this job targets whose agent is offline — drives the per-row marker and
+   the detail signal. The job stays runnable while ANY targeted node is online;
+   offline targets are skipped and reported, never silently hidden. */
+      function offlineTargets(m, data) {
+        const nodes = m.nodes || [];
+        return data.nodes.filter(n => nodes.includes(n.id) && n.agent === "offline");
+      }
+
+      /* Per-target run results — Target · Node · Result · Detail, monospace.
+   Used by the last-run section, expanded history rows, and the dry-run sheet. */
+      function TargetResults({
+                               rows,
+                               more,
+                               wouldLabel
+                             }) {
+        if ((!rows || rows.length === 0) && !more) return /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No per-target results recorded.");
+        return /*#__PURE__*/React.createElement("div", {
+          className: "tgt-wrap"
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tgt-tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Target"), /*#__PURE__*/React.createElement("th", null, "Node"), /*#__PURE__*/React.createElement("th", null, "Result"), /*#__PURE__*/React.createElement("th", null, "Detail"))), /*#__PURE__*/React.createElement("tbody", null, (rows || []).map((r, i) => /*#__PURE__*/React.createElement("tr", {
+          key: i
+        }, /*#__PURE__*/React.createElement("td", {
+          className: "mono tg"
+        }, r.target), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("span", {
+          className: "nodechip"
+        }, r.node)), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement(RunOutcome, {
+          outcome: r.result,
+          label: r.result === "would" ? wouldLabel || "Would change" : undefined
+        })), /*#__PURE__*/React.createElement("td", {
+          className: "mono dt"
+        }, r.detail))))), more && /*#__PURE__*/React.createElement("div", {
+          className: "tgt-more mono"
+        }, more));
+      }
+
+      function MaintRow({
+                          m,
+                          data,
+                          runState,
+                          onOpen,
+                          onRun,
+                          onDryRun
+                        }) {
+        const last = m.history && m.history[0];
+        const o = last && (RUN_OUTCOME[last.outcome] || RUN_OUTCOME.ok);
+        const offline = offlineTargets(m, data);
+        const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
+        const open = () => onOpen(m.id);
+        // Schedule state and last-run outcome stay distinct (review 9.1): the pill is
+        // the schedule state; the result line is the run's terminal outcome.
+        return /*#__PURE__*/React.createElement("div", {
+          className: "maint-row rowlink",
+          role: "button",
+          tabIndex: 0,
+          "aria-label": "Open job " + m.name,
+          onClick: open,
+          onKeyDown: e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              open();
+            }
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "mic"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: JOB_TYPE_ICON[m.category] || "calendar-clock",
+          size: 17
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "m-id"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "nm"
+        }, m.name), /*#__PURE__*/React.createElement("div", {
+          className: "sc"
+        }, m.cron && /*#__PURE__*/React.createElement("span", {
+          className: "mono",
+          title: "Cron expression — " + m.schedule
+        }, m.cron, " \xB7 "), m.schedule, " \xB7 ", m.scope)), m.enabled ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "ok"
+        }, "Enabled") : /*#__PURE__*/React.createElement(Pill, {
+          variant: "neutral"
+        }, "Disabled"), offline.length > 0 && /*#__PURE__*/React.createElement("span", {
+          className: "m-off",
+          title: offline.map(n => n.id).join(", ") + " unreachable — " + (allOffline ? "the job cannot run" : "offline targets are skipped and reported")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "wifi-off",
+          size: 12
+        }), offline.length, " ", offline.length === 1 ? "target" : "targets", " offline"), /*#__PURE__*/React.createElement("div", {
+          className: "res",
+          style: {
+            flex: 1
+          },
+          title: last ? (RUN_OUTCOME[last.outcome] ? RUN_OUTCOME[last.outcome].label : last.outcome) + " · last run " + last.at + " · " + last.detail : undefined
+        }, last ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(RunOutcome, {
+          outcome: last.outcome
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "res-dt"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "last run ", last.at, " \xB7 "), last.detail)) : /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "No runs yet \u2014 first run ", m.next, ".")), /*#__PURE__*/React.createElement("div", {
+          className: "next"
+        }, m.enabled ? "next " + m.next : "paused"), /*#__PURE__*/React.createElement("div", {
+          className: "qa",
+          role: "toolbar",
+          "aria-label": "Actions for " + m.name,
+          onClick: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement(ProgressBtn, {
+          icon: "play",
+          label: "Run now",
+          runningLabel: "Running\u2026",
+          doneLabel: "Done",
+          sm: true,
+          state: runState,
+          onClick: () => onRun(m),
+          disabled: allOffline,
+          reason: "All targeted agents are offline \u2014 nothing to run against"
+        }), m.dryRun ? /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary sm",
+          onClick: () => onDryRun(m)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "flask-conical",
+          size: 13
+        }), "Dry run") : /*#__PURE__*/React.createElement(BlockedBtn, {
+          className: "btn secondary sm",
+          icon: "flask-conical",
+          iconSize: 13,
+          label: "Dry run",
+          reason: "Monitor-only \u2014 every scan run is already non-mutating"
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "m-chev",
+          "aria-hidden": "true"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-right",
+          size: 15
+        })));
+      }
+
+      function Maintenance({
+                             data,
+                             runStates,
+                             onOpenJob,
+                             onRunJob,
+                             onDryRun,
+                             onNewJob,
+                             onNav
+                           }) {
+        const runs = data.maintenanceRuns || [];
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "page-head"
+        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Maintenance"), /*#__PURE__*/React.createElement("div", {
+          className: "sub"
+        }, "Scheduled image digest refresh, image scans, and prune \xB7 runtime-only, auditable jobs")), /*#__PURE__*/React.createElement("div", {
+          className: "actions"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary",
+          onClick: () => onNewJob()
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "plus",
+          size: 15
+        }), "New job"))), MAINT_GROUPS.map(g => {
+          const jobs = data.maintenance.filter(m => m.category === g.cat);
+          return /*#__PURE__*/React.createElement("div", {
+            key: g.cat,
+            className: "card",
+            style: {
+              overflow: "hidden",
+              marginBottom: "var(--space-4)"
+            }
+          }, /*#__PURE__*/React.createElement("div", {
+            className: "card-h"
+          }, /*#__PURE__*/React.createElement("span", {
+            className: "ico"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: g.icon,
+            size: 16
+          })), /*#__PURE__*/React.createElement("span", {
+            className: "t"
+          }, g.title), jobs.length > 0 && /*#__PURE__*/React.createElement("span", {
+            className: "faint mono",
+            style: {
+              fontSize: "var(--text-caption)"
+            }
+          }, jobs.length)), jobs.length === 0 ?
+              /*#__PURE__*/
+              /* Empty group — invites creating a job; Runhold never edits IaC. */
+              React.createElement("div", {
+                className: "maint-empty"
+              }, /*#__PURE__*/React.createElement("span", {
+                className: "me-ic"
+              }, /*#__PURE__*/React.createElement(Icon, {
+                name: g.icon,
+                size: 16
+              })), /*#__PURE__*/React.createElement("span", {
+                className: "me-msg"
+              }, g.empty), /*#__PURE__*/React.createElement("button", {
+                className: "btn secondary sm",
+                onClick: () => onNewJob(g.cat)
+              }, /*#__PURE__*/React.createElement(Icon, {
+                name: "plus",
+                size: 13
+              }), "New ", JOB_TYPE_LABEL[g.cat].toLowerCase(), " job")) : jobs.map(m => /*#__PURE__*/React.createElement(MaintRow, {
+                key: m.id,
+                m: m,
+                data: data,
+                runState: runStates[m.id] || "idle",
+                onOpen: onOpenJob,
+                onRun: onRunJob,
+                onDryRun: onDryRun
+              })));
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "card",
+          style: {
+            overflow: "hidden"
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "card-h"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ico"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "history",
+          size: 16
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "t"
+        }, "Recent runs")), /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap"
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl flip"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "When"), /*#__PURE__*/React.createElement("th", null, "Job"), /*#__PURE__*/React.createElement("th", null, "Result"), /*#__PURE__*/React.createElement("th", null, "Detail"), /*#__PURE__*/React.createElement("th", {
+          className: "num"
+        }, "Duration"), /*#__PURE__*/React.createElement("th", {
+          "aria-label": "Links"
+        }))), /*#__PURE__*/React.createElement("tbody", null, runs.map((rn, i) => /*#__PURE__*/React.createElement("tr", {
+          key: i,
+          className: rn.jobId ? "rowlink" : "",
+          tabIndex: rn.jobId ? 0 : undefined,
+          role: rn.jobId ? "button" : undefined,
+          "aria-label": rn.jobId ? "Open job " + rn.job : undefined,
+          onClick: rn.jobId ? () => onOpenJob(rn.jobId) : undefined,
+          onKeyDown: rn.jobId ? e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onOpenJob(rn.jobId);
+            }
+          } : undefined
+        }, /*#__PURE__*/React.createElement("td", {
+          "data-label": "When",
+          className: "mono subtle",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, rn.t), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Job",
+          style: {
+            fontWeight: "var(--weight-semibold)"
+          }
+        }, rn.job), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Result"
+        }, /*#__PURE__*/React.createElement(RunOutcome, {
+          outcome: rn.outcome
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Detail",
+          className: "subtle"
+        }, rn.detail), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Duration",
+          className: "num mono"
+        }, rn.duration), /*#__PURE__*/React.createElement("td", {
+          "data-label": "",
+          className: "num",
+          onClick: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "act-jump",
+          title: "View audit entries in Activity",
+          "aria-label": "View audit entries for this run of " + rn.job,
+          onClick: () => onNav("activity")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 13
+        }))))))))));
+      }
+
+      Object.assign(window, {
+        Maintenance,
+        MaintRow,
+        TargetResults,
+        RunOutcome,
+        RUN_OUTCOME,
+        MAINT_GROUPS,
+        JOB_TYPE_LABEL,
+        JOB_TYPE_ICON,
+        offlineTargets
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "ui_kits/console/Maintenance.jsx", error: String((e && e.message) || e) });
+  }
+
+// ui_kits/console/MaintenanceDetail.jsx
+  try {
+    (() => {
+      /* MaintenanceDetail — the job-level detail page (maintenance.md § Job detail).
+   Adopts the detail-redesign pattern (REDESIGN-NOTES.md): a single scrollable
+   page — sticky identity + canonical action band, state signals most-urgent
+   first, then grouped sections (Scope & targets · Schedule · Last run · Run
+   history). Composes the shared DetailParts; per-target run results are
+   monospace via <TargetResults>. */
+      const {
+        useState: _useStateMd
+      } = React;
+
+      /* Plain-language gloss for the prune policy keys — the raw key stays mono. */
+      function PrunePolicyRows({
+                                 policy
+                               }) {
+        return [{
+          k: "Age filter",
+          v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, "until=", policy.until), /*#__PURE__*/React.createElement("span", {
+            className: "subtle"
+          }, " \u2014 only objects unused for 7+ days"))
+        }, {
+          k: "Volumes",
+          v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, "volumes=", String(policy.volumes)), /*#__PURE__*/React.createElement("span", {
+            className: "subtle"
+          }, " \u2014 named volumes are never pruned by this job"))
+        }, {
+          k: "Images",
+          v: /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, "all_images=", String(policy.allImages)), /*#__PURE__*/React.createElement("span", {
+            className: "subtle"
+          }, " \u2014 dangling only; tagged images are kept"))
+        }];
+      }
+
+      /* One run-history row — collapsed line, expandable to per-target results. */
+      function RunHistoryRow({
+                               run,
+                               wouldLabel,
+                               onNav
+                             }) {
+        const [open, setOpen] = _useStateMd(false);
+        const hasTargets = run.targets && run.targets.length > 0 || run.more;
+        return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("tr", {
+          className: hasTargets ? "rowlink rh-row" : "rh-row",
+          tabIndex: hasTargets ? 0 : undefined,
+          role: hasTargets ? "button" : undefined,
+          "aria-expanded": hasTargets ? open : undefined,
+          "aria-label": hasTargets ? (open ? "Collapse" : "Expand") + " per-target results for the run at " + run.at : undefined,
+          onClick: hasTargets ? () => setOpen(v => !v) : undefined,
+          onKeyDown: hasTargets ? e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setOpen(v => !v);
+            }
+          } : undefined
+        }, /*#__PURE__*/React.createElement("td", {
+          "data-label": "When",
+          className: "mono subtle",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, run.at), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Trigger",
+          className: "subtle"
+        }, run.trigger), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Result"
+        }, /*#__PURE__*/React.createElement(RunOutcome, {
+          outcome: run.outcome
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Summary",
+          className: "mono rh-sum"
+        }, run.summary), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Duration",
+          className: "num mono"
+        }, run.duration), /*#__PURE__*/React.createElement("td", {
+          "data-label": "",
+          className: "num",
+          onClick: e => e.stopPropagation()
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "rh-links"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "act-jump",
+          title: "View audit entries in Activity",
+          "aria-label": "View audit entries for the run at " + run.at,
+          onClick: () => onNav("activity")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 13
+        })), hasTargets && /*#__PURE__*/React.createElement("span", {
+          className: "rh-chev",
+          "aria-hidden": "true"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: open ? "chevron-up" : "chevron-down",
+          size: 14
+        }))))), open && hasTargets && /*#__PURE__*/React.createElement("tr", {
+          className: "rh-expand"
+        }, /*#__PURE__*/React.createElement("td", {
+          colSpan: 6
+        }, /*#__PURE__*/React.createElement(TargetResults, {
+          rows: run.targets,
+          more: run.more,
+          wouldLabel: wouldLabel
+        }))));
+      }
+
+      function MaintenanceDetail({
+                                   job: m,
+                                   data,
+                                   runState,
+                                   onBack,
+                                   onRun,
+                                   onDryRun,
+                                   onToggleEnabled,
+                                   onEditSchedule,
+                                   onDelete,
+                                   onCopy,
+                                   onNav,
+                                   onOpenNode
+                                 }) {
+        // Run-history pagination (review 4.1): range label + prev/next in a footer.
+        const HIST_PAGE = 3;
+        const [histPage, setHistPage] = _useStateMd(0);
+        const last = m.history && m.history[0];
+        const offline = offlineTargets(m, data);
+        const allOffline = (m.nodes || []).length > 0 && offline.length === (m.nodes || []).length;
+        const fileManaged = m.source === "file";
+        const fileReason = "Configured by file " + (m.configSource || "") + " — UI editing disabled. The file is the source of truth.";
+        const isScan = m.category === "scan";
+
+        /* State signals, most-urgent first: failed run → registry auth → offline
+     target → disabled schedule. Icon + title + body, never colour alone. */
+        const signals = [];
+        if (last && last.outcome === "fail") signals.push({
+          v: "danger",
+          icon: "circle-x",
+          title: "Last run failed.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "The run at ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, last.at), " finished with failures \u2014 ", last.detail, ". Per-target results are in the last-run outcome below.")
+        });
+        if (m.registryAuth) signals.push({
+          v: "danger",
+          icon: "lock",
+          title: "Registry authentication is failing.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, "Runhold can\u2019t authenticate to ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, m.registryAuth.registry), " (", m.registryAuth.error, "), so ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, m.registryAuth.target), " can\u2019t be checked or refreshed. Runs will keep reporting it as failed until the token is rotated in Settings \u2192 Registries.")
+        });
+        if (offline.length > 0) signals.push({
+          v: "warn",
+          icon: "wifi-off",
+          title: allOffline ? "All targeted nodes are unreachable." : "A targeted node is unreachable.",
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, offline.map((n, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+            key: n.id
+          }, i > 0 && ", ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, n.id), " \u2014 last contact ", n.lastSeen)), ". ", allOffline ? "The job has nothing to run against until an agent reconnects." : "Offline targets are skipped on the next run and reported in the run result — never silently hidden."),
+          action: /*#__PURE__*/React.createElement(ActionBtn, {
+            icon: "server",
+            label: "View node",
+            onClick: () => onOpenNode && onOpenNode(offline[0].id)
+          })
+        });
+        if (!m.enabled) signals.push({
+          v: "info",
+          icon: "pause",
+          title: "This job is disabled.",
+          body: "Scheduled runs are paused. Run now and Dry run still work; enabling resumes the schedule."
+        });
+        const scopeRows = m.category === "prune" ? [{
+          k: "Targets",
+          v: m.scope
+        }, {
+          k: "Nodes",
+          v: /*#__PURE__*/React.createElement("span", {
+            className: "nodechips"
+          }, (m.nodes || []).map(n => {
+            const off = offline.some(o => o.id === n);
+            return /*#__PURE__*/React.createElement("button", {
+              key: n,
+              className: "nodechip clickable",
+              onClick: () => onOpenNode && onOpenNode(n)
+            }, n, off && /*#__PURE__*/React.createElement(Icon, {
+              name: "wifi-off",
+              size: 11,
+              style: {
+                color: "var(--warn-fg)",
+                marginLeft: 4
+              }
+            }));
+          }))
+        }, ...PrunePolicyRows({
+          policy: m.policy || {
+            until: "—",
+            volumes: false,
+            allImages: false
+          }
+        }), {
+          k: "Never touched",
+          v: "Running containers, named volumes, tagged images"
+        }] : [{
+          k: "Scope",
+          v: m.scope
+        }, {
+          k: "Workloads",
+          v: /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, "42 across ", (m.nodes || []).length, " nodes")
+        }, {
+          k: "Nodes",
+          v: /*#__PURE__*/React.createElement("span", {
+            className: "nodechips"
+          }, (m.nodes || []).map(n => {
+            const off = offline.some(o => o.id === n);
+            return /*#__PURE__*/React.createElement("button", {
+              key: n,
+              className: "nodechip clickable",
+              onClick: () => onOpenNode && onOpenNode(n)
+            }, n, off && /*#__PURE__*/React.createElement(Icon, {
+              name: "wifi-off",
+              size: 11,
+              style: {
+                color: "var(--warn-fg)",
+                marginLeft: 4
+              }
+            }));
+          }))
+        }, {
+          k: "Policy exclusions",
+          v: isScan ? "None — a scan only reads registries and reports" : "Pinned and monitor-only workloads are skipped (2 currently)"
+        }, {
+          k: isScan ? "What a run does" : "What a refresh is",
+          v: isScan ? "Checks each declared reference against its registry and records what it finds. A scan never changes runtime state." : "Pulls the new digest for the same declared reference and rolls affected tasks. Never a version upgrade — majors are informational and adopted via IaC."
+        }];
+        const schedRows = [/* Cron + human form together — cron literacy varies across operators (§7.5). */
+          {
+            k: "Cadence",
+            v: m.cron ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+              className: "mono"
+            }, m.cron), /*#__PURE__*/React.createElement("span", {
+              className: "subtle"
+            }, " \u2014 ", m.schedule)) : m.schedule,
+            mono: !m.cron
+          }, {
+            k: "Next run",
+            v: m.enabled ? m.nextAt || m.next : "paused — job disabled",
+            mono: m.enabled
+          }, {
+            k: "Overlap",
+            v: "Skip if the previous run is still active"
+          }, {
+            k: "On failure",
+            v: "Notify and record in Activity"
+          }, {
+            k: "Config source",
+            v: fileManaged ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(CopyableId, {
+              value: m.configSource,
+              onCopy: onCopy,
+              what: "config path"
+            }), /*#__PURE__*/React.createElement("span", {
+              className: "subtle",
+              style: {
+                display: "block",
+                marginTop: "var(--space-1)"
+              }
+            }, "UI editing disabled \u2014 this file is the source of truth.")) : /*#__PURE__*/React.createElement("span", null, "Created in Runhold", m.createdBy ? /*#__PURE__*/React.createElement("span", null, " by ", /*#__PURE__*/React.createElement("span", {
+              className: "mono"
+            }, m.createdBy)) : null, m.created ? /*#__PURE__*/React.createElement("span", {
+              className: "mono"
+            }, " \xB7 ", m.created) : null)
+          }];
+        return /*#__PURE__*/React.createElement("div", {
+          className: "detail-page"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "detail-band"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: onBack,
+          style: {
+            marginBottom: "var(--space-2)",
+            paddingLeft: "var(--space-1-5)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-left",
+          size: 15
+        }), "Maintenance"), /*#__PURE__*/React.createElement("div", {
+          className: "detail-head"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dh-main"
+        }, /*#__PURE__*/React.createElement("h1", null, m.name, /*#__PURE__*/React.createElement("span", {
+          className: "typechip lg"
+        }, JOB_TYPE_LABEL[m.category] || "Job")), /*#__PURE__*/React.createElement("div", {
+          className: "wl-substatus"
+        }, m.enabled ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "ok"
+        }, "Enabled") : /*#__PURE__*/React.createElement(Pill, {
+          variant: "neutral"
+        }, "Disabled"), /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7"), /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, m.schedule), /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7"), /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, m.enabled ? "next " + m.next : "schedule paused"), last && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+          className: "faint"
+        }, "\xB7"), /*#__PURE__*/React.createElement(RunOutcome, {
+          outcome: last.outcome
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "faint mono",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, "last run ", last.at)))), /*#__PURE__*/React.createElement(DetailActionBar, {
+          label: "Actions for " + m.name
+        }, /*#__PURE__*/React.createElement(ProgressBtn, {
+          icon: "play",
+          label: "Run now",
+          runningLabel: "Running\u2026",
+          doneLabel: "Done",
+          state: runState,
+          onClick: () => onRun(m),
+          disabled: allOffline,
+          reason: "All targeted agents are offline \u2014 nothing to run against"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "flask-conical",
+          label: "Dry run",
+          onClick: () => onDryRun(m),
+          disabled: isScan || allOffline,
+          reason: isScan ? "Monitor-only — every scan run is already non-mutating" : "All targeted agents are offline — nothing to preview against"
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: m.enabled ? "pause" : "play",
+          label: m.enabled ? "Disable" : "Enable",
+          onClick: () => onToggleEnabled(m),
+          disabled: fileManaged,
+          reason: fileReason
+        }), /*#__PURE__*/React.createElement(ActionBtn, {
+          icon: "calendar-cog",
+          label: "Edit schedule",
+          onClick: () => onEditSchedule(m),
+          disabled: fileManaged,
+          reason: fileReason
+        }), /*#__PURE__*/React.createElement(OverflowMenu, {
+          label: "More actions for " + m.name,
+          btnClass: "btn secondary icon",
+          items: [{
+            icon: "copy",
+            label: "Copy job ID",
+            onClick: () => onCopy && onCopy(m.id, "job ID")
+          }, {
+            divider: true
+          }, {
+            icon: "trash-2",
+            label: "Delete job",
+            danger: true,
+            disabled: fileManaged,
+            hint: fileManaged ? "Configured by file" : undefined,
+            onClick: () => onDelete(m)
+          }]
+        })))), signals.length > 0 && /*#__PURE__*/React.createElement("div", {
+          className: "signal-stack"
+        }, signals.map((s, i) => /*#__PURE__*/React.createElement(Signal, {
+          key: i,
+          variant: s.v,
+          icon: s.icon,
+          title: s.title,
+          action: s.action
+        }, s.body))), /*#__PURE__*/React.createElement("div", {
+          className: "wd-grid"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "col-8"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "crosshair",
+          title: "Scope & targets"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: scopeRows
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-4"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "calendar-clock",
+          title: "Schedule"
+        }, /*#__PURE__*/React.createElement(KV, {
+          rows: schedRows
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "col-12"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "clipboard-check",
+          title: "Last run outcome",
+          right: last && /*#__PURE__*/React.createElement("span", {
+            className: "lr-meta"
+          }, /*#__PURE__*/React.createElement(RunOutcome, {
+            outcome: last.outcome
+          }), /*#__PURE__*/React.createElement("span", {
+            className: "faint mono",
+            style: {
+              fontSize: "var(--text-caption)"
+            }
+          }, last.at, " \xB7 ", last.trigger, " \xB7 ", last.duration))
+        }, last ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "lr-summary mono"
+        }, last.summary), /*#__PURE__*/React.createElement(TargetResults, {
+          rows: last.targets,
+          more: last.more
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "lr-foot"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "subtle",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, "Every run writes audit entries with actor, target, and result."), /*#__PURE__*/React.createElement("button", {
+          className: "dash-link",
+          onClick: () => onNav("activity")
+        }, "View audit entries", /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 13
+        })))) : /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "This job hasn\u2019t run yet. Run it now, or wait for the schedule (", m.next, ")."))), /*#__PURE__*/React.createElement("div", {
+          className: "col-12"
+        }, /*#__PURE__*/React.createElement(Section, {
+          icon: "history",
+          title: "Run history",
+          count: (m.history || []).length,
+          pad: false
+        }, (m.history || []).length === 0 ? /*#__PURE__*/React.createElement("div", {
+          className: "card-b"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "spec-empty"
+        }, "No runs recorded for this job.")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap"
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl flip runhist-tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "When"), /*#__PURE__*/React.createElement("th", null, "Trigger"), /*#__PURE__*/React.createElement("th", null, "Result"), /*#__PURE__*/React.createElement("th", null, "Summary"), /*#__PURE__*/React.createElement("th", {
+          className: "num"
+        }, "Duration"), /*#__PURE__*/React.createElement("th", {
+          "aria-label": "Links"
+        }))), /*#__PURE__*/React.createElement("tbody", null, m.history.slice(histPage * HIST_PAGE, histPage * HIST_PAGE + HIST_PAGE).map((run, i) => /*#__PURE__*/React.createElement(RunHistoryRow, {
+          key: histPage * HIST_PAGE + i,
+          run: run,
+          onNav: onNav,
+          wouldLabel: m.dryRun && m.dryRun.wouldLabel
+        }))))), m.history.length > HIST_PAGE && /*#__PURE__*/React.createElement(Pager, {
+          page: histPage,
+          pageSize: HIST_PAGE,
+          total: m.history.length,
+          onPage: setHistPage
+        }))))));
+      }
+
+      Object.assign(window, {
+        MaintenanceDetail
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "ui_kits/console/MaintenanceDetail.jsx", error: String((e && e.message) || e) });
+  }
+
+// ui_kits/console/MaintenanceOverlays.jsx
+  try {
+    (() => {
+      /* Maintenance overlays — the dry-run result sheet and the job creation /
+   edit-schedule flow.
+
+   Dry run is the maintenance preflight: it names the blast radius precisely
+   BEFORE anything runs (per-target, monospace), states what policy skips and
+   what is unreachable, and always closes with the IaC reassurance. "Run now"
+   from the sheet routes through the same confirmation as the action-bar button
+   — a dry run itself never mutates anything.
+
+   The job editor is runtime-only framing throughout: a digest refresh job is a
+   same-reference refresh, never a version upgrade; nothing here reads as
+   deployment authoring. */
+      const {
+        useState: _useStateMo,
+        useEffect: _useEffectMo
+      } = React;
+
+      function DryRunSheet({
+                             job,
+                             data,
+                             onClose,
+                             onRunNow
+                           }) {
+        // Brief simulated check so the sheet reads as "computed against live state",
+        // then the result. Esc closes (panels-and-overlays.md).
+        const [phase, setPhase] = _useStateMo("running");
+        _useEffectMo(() => {
+          const t = setTimeout(() => setPhase("done"), 900);
+          const h = e => {
+            if (e.key === "Escape") onClose();
+          };
+          window.addEventListener("keydown", h);
+          return () => {
+            clearTimeout(t);
+            window.removeEventListener("keydown", h);
+          };
+        }, []);
+        const dr = job.dryRun;
+        if (!dr) return null;
+        const offline = offlineTargets(job, data);
+        return /*#__PURE__*/React.createElement("div", {
+          className: "modal-wrap"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "scrim",
+          onClick: onClose
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "modal dryrun",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": "Dry run — " + job.name
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dr-head"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dr-ic"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "flask-conical",
+          size: 18
+        })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "mt"
+        }, "Dry run \u2014 ", job.name), /*#__PURE__*/React.createElement("div", {
+          className: "dr-sub"
+        }, "Preview only \xB7 nothing has run \xB7 nothing will change until you confirm")), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: onClose,
+          "aria-label": "Close",
+          style: {
+            marginLeft: "auto"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "x",
+          size: 16
+        }))), phase === "running" ? /*#__PURE__*/React.createElement("div", {
+          className: "dr-running",
+          role: "status"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dr-bar",
+          "aria-hidden": "true"
+        }, /*#__PURE__*/React.createElement("i", null)), /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, "Computing against live runtime state \xB7 ", (job.nodes || []).length, " nodes", offline.length > 0 ? /*#__PURE__*/React.createElement("span", null, " \xB7 ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, offline.map(n => n.id).join(", ")), " unreachable") : null, "\u2026")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "dr-blast",
+          role: "status"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dr-blast-ic"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "crosshair",
+          size: 16
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "dr-blast-t"
+        }, dr.summary)), job.policy && /*#__PURE__*/React.createElement("div", {
+          className: "dr-policy"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "funnel",
+          size: 13
+        }), "Policy: only objects unused \u2265 ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, job.policy.until), " \xB7 named volumes ", job.policy.volumes ? "included" : "excluded", " \xB7 ", job.policy.allImages ? "all unused images" : "dangling images only"), /*#__PURE__*/React.createElement("div", {
+          className: "dr-body"
+        }, /*#__PURE__*/React.createElement(TargetResults, {
+          rows: dr.rows,
+          more: dr.more,
+          wouldLabel: dr.wouldLabel
+        }), dr.notes && /*#__PURE__*/React.createElement("ul", {
+          className: "dr-notes"
+        }, dr.notes.map((n, i) => /*#__PURE__*/React.createElement("li", {
+          key: i
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: /IaC/.test(n) ? "shield-check" : "info",
+          size: 13
+        }), n)))), /*#__PURE__*/React.createElement("div", {
+          className: "mf"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "scope",
+          style: {
+            margin: 0,
+            flex: 1
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ico"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "shield-check",
+          size: 14
+        })), "Runtime only \u2014 your declared IaC is the source of truth and is not edited."), /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary",
+          onClick: onClose
+        }, "Close"), /*#__PURE__*/React.createElement("button", {
+          className: "btn " + (job.category === "prune" ? "danger-solid" : "primary"),
+          onClick: onRunNow
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: job.category === "prune" ? "trash-2" : "play",
+          size: 14
+        }), "Run now\u2026")))));
+      }
+
+      /* ---- Job creation / edit-schedule ---------------------------------------- */
+
+      const JOB_TYPE_CARDS = [{
+        cat: "digest-refresh",
+        icon: "git-compare",
+        title: "Image digest refresh",
+        body: "Re-resolves each declared reference and refreshes workloads whose tag points at a new digest. Same reference only — never a version upgrade."
+      }, {
+        cat: "scan",
+        icon: "scan-search",
+        title: "Image scan",
+        body: "Checks registries on a schedule and reports new digests and releases. Monitor-only — a scan never changes anything."
+      }, {
+        cat: "prune",
+        icon: "trash-2",
+        title: "Prune",
+        body: "Removes stopped containers, dangling images, and build cache on a schedule. Running resources are never touched."
+      }];
+      const JE_DEFAULT_NAME = {
+        "digest-refresh": "Nightly digest refresh",
+        scan: "Daily image scan",
+        prune: "Weekly prune"
+      };
+
+      /* Cron form of the editor's cadence — always shown next to the human form
+   (§7.5: cron literacy varies across operators). */
+      const JE_DOW = {
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+        Sun: 0
+      };
+
+      function cronOf(cadence, day, time) {
+        const parts = (time || "02:00").split(":");
+        return String(+parts[1]) + " " + String(+parts[0]) + " * * " + (cadence === "weekly" ? JE_DOW[day] : "*");
+      }
+
+      /* mode: "new" (two steps — pick type, then configure) or "edit" (schedule only). */
+      function JobEditor({
+                           mode,
+                           category: presetCat,
+                           job,
+                           onClose,
+                           onCreate,
+                           onSave
+                         }) {
+        const editing = mode === "edit";
+        const [cat, setCat] = _useStateMo(presetCat || (editing ? job.category : null));
+        const [name, setName] = _useStateMo(editing ? job.name : "");
+        const [cadence, setCadence] = _useStateMo(editing && /Weekly/.test(job.schedule) ? "weekly" : "daily");
+        const [day, setDay] = _useStateMo("Sun");
+        const [time, setTime] = _useStateMo(editing ? (job.schedule.match(/(\d{2}:\d{2})/) || [])[1] || "02:00" : "02:00");
+        const [scopeAll, setScopeAll] = _useStateMo(true);
+        const [pruneVolumes, setPruneVolumes] = _useStateMo(false);
+        const [until, setUntil] = _useStateMo("168");
+        _useEffectMo(() => {
+          const h = e => {
+            if (e.key === "Escape") onClose();
+          };
+          window.addEventListener("keydown", h);
+          return () => window.removeEventListener("keydown", h);
+        }, []);
+        const scheduleStr = (cadence === "weekly" ? "Weekly · " + day + " " : "Daily · ") + time + " UTC";
+        const cronStr = cronOf(cadence, day, time);
+        /* Input validation contract (review 4.3): invalid border + danger ring on
+     the field, a .fmsg caption linked via aria-describedby — never colour alone. */
+        const untilNum = parseInt(until, 10);
+        const untilBad = cat === "prune" && (until === "" || isNaN(untilNum) || untilNum < 24);
+        const create = () => onCreate({
+          category: cat,
+          name: name.trim() || JE_DEFAULT_NAME[cat],
+          schedule: scheduleStr,
+          cron: cronStr,
+          scope: cat === "prune" ? scopeAll ? "All nodes" : "Selected nodes" : scopeAll ? "All workloads" : "Selected workloads",
+          policy: cat === "prune" ? {
+            until: until + "h",
+            volumes: pruneVolumes,
+            allImages: false
+          } : undefined
+        });
+        return /*#__PURE__*/React.createElement("div", {
+          className: "modal-wrap"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "scrim",
+          onClick: onClose
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "modal jobedit",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": editing ? "Edit schedule" : "New maintenance job"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "dr-head"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dr-ic"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: editing ? "calendar-cog" : "plus",
+          size: 18
+        })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "mt"
+        }, editing ? "Edit schedule — " + job.name : "New maintenance job"), /*#__PURE__*/React.createElement("div", {
+          className: "dr-sub"
+        }, editing ? "Changes apply from the next scheduled run" : "Schedules a runtime action — Runhold never edits your IaC")), /*#__PURE__*/React.createElement("button", {
+          className: "icon-btn",
+          onClick: onClose,
+          "aria-label": "Close",
+          style: {
+            marginLeft: "auto"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "x",
+          size: 16
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "je-body"
+        }, !editing && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "je-label"
+        }, "Job type"), /*#__PURE__*/React.createElement("div", {
+          className: "je-types",
+          role: "radiogroup",
+          "aria-label": "Job type"
+        }, JOB_TYPE_CARDS.map(t => /*#__PURE__*/React.createElement("button", {
+          key: t.cat,
+          className: "je-type" + (cat === t.cat ? " on" : ""),
+          role: "radio",
+          "aria-checked": cat === t.cat,
+          onClick: () => setCat(t.cat)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "jt-ic"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: t.icon,
+          size: 16
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "jt-t"
+        }, t.title), /*#__PURE__*/React.createElement("span", {
+          className: "jt-b"
+        }, t.body))))), (cat || editing) && /*#__PURE__*/React.createElement(React.Fragment, null, !editing && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "je-label"
+        }, "Name"), /*#__PURE__*/React.createElement("input", {
+          className: "je-input",
+          value: name,
+          placeholder: JE_DEFAULT_NAME[cat],
+          onChange: e => setName(e.target.value),
+          "aria-label": "Job name"
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "je-label"
+        }, "Scope"), /*#__PURE__*/React.createElement("div", {
+          className: "seg",
+          role: "group",
+          "aria-label": "Scope"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "seg-btn" + (scopeAll ? " on" : ""),
+          "aria-pressed": scopeAll,
+          onClick: () => setScopeAll(true)
+        }, cat === "prune" ? "All nodes" : "All workloads"), /*#__PURE__*/React.createElement("button", {
+          className: "seg-btn" + (!scopeAll ? " on" : ""),
+          "aria-pressed": !scopeAll,
+          onClick: () => setScopeAll(false)
+        }, cat === "prune" ? "Select nodes" : "Select workloads"))), /*#__PURE__*/React.createElement("div", {
+          className: "je-label"
+        }, "Schedule"), /*#__PURE__*/React.createElement("div", {
+          className: "je-row"
+        }, /*#__PURE__*/React.createElement("select", {
+          className: "je-input",
+          value: cadence,
+          onChange: e => setCadence(e.target.value),
+          "aria-label": "Cadence"
+        }, /*#__PURE__*/React.createElement("option", {
+          value: "daily"
+        }, "Daily"), /*#__PURE__*/React.createElement("option", {
+          value: "weekly"
+        }, "Weekly")), cadence === "weekly" && /*#__PURE__*/React.createElement("select", {
+          className: "je-input",
+          value: day,
+          onChange: e => setDay(e.target.value),
+          "aria-label": "Day of week"
+        }, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => /*#__PURE__*/React.createElement("option", {
+          key: d,
+          value: d
+        }, d))), /*#__PURE__*/React.createElement("input", {
+          className: "je-input",
+          type: "time",
+          value: time,
+          onChange: e => setTime(e.target.value),
+          "aria-label": "Time (UTC)"
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "subtle",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, "UTC")), /*#__PURE__*/React.createElement("div", {
+          className: "je-hint"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, cronStr), /*#__PURE__*/React.createElement("span", {
+          className: "subtle"
+        }, " \u2014 ", scheduleStr)), !editing && cat === "prune" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "je-label"
+        }, "Prune policy"), /*#__PURE__*/React.createElement("div", {
+          className: "je-row"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "subtle",
+          style: {
+            fontSize: "var(--text-sm)"
+          }
+        }, "Only objects unused for"), /*#__PURE__*/React.createElement("input", {
+          className: "je-input je-num" + (untilBad ? " invalid" : ""),
+          type: "number",
+          min: "24",
+          step: "24",
+          value: until,
+          onChange: e => setUntil(e.target.value),
+          "aria-label": "Age filter in hours",
+          "aria-invalid": untilBad || undefined,
+          "aria-describedby": untilBad ? "je-until-msg" : undefined
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "subtle",
+          style: {
+            fontSize: "var(--text-sm)"
+          }
+        }, "hours")), untilBad && /*#__PURE__*/React.createElement("div", {
+          className: "fmsg",
+          id: "je-until-msg",
+          role: "alert"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-alert",
+          size: 12
+        }), "Minimum age filter is 24 hours \u2014 shorter windows risk pruning objects that are only briefly unused."), /*#__PURE__*/React.createElement("label", {
+          className: "je-check"
+        }, /*#__PURE__*/React.createElement("input", {
+          type: "checkbox",
+          checked: pruneVolumes,
+          onChange: e => setPruneVolumes(e.target.checked)
+        }), /*#__PURE__*/React.createElement("span", null, "Also prune unused named volumes ", /*#__PURE__*/React.createElement("span", {
+          className: "je-warn"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "triangle-alert",
+          size: 12
+        }), "deletes data permanently \u2014 off by default")))), !editing && cat === "digest-refresh" && /*#__PURE__*/React.createElement("div", {
+          className: "je-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 13
+        }), "Update policies always apply: pinned and monitor-only workloads are skipped, and majors are never adopted \u2014 they stay informational."), !editing && cat === "scan" && /*#__PURE__*/React.createElement("div", {
+          className: "je-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 13
+        }), "Scans read registries and report. They take no action of any kind."))), /*#__PURE__*/React.createElement("div", {
+          className: "mf"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "scope",
+          style: {
+            margin: 0,
+            flex: 1
+          }
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "ico"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "shield-check",
+          size: 14
+        })), "Runtime only \u2014 this never edits Compose files, service definitions, or image tags."), /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary",
+          onClick: onClose
+        }, "Cancel"), editing ? /*#__PURE__*/React.createElement("button", {
+          className: "btn primary",
+          onClick: () => onSave({
+            schedule: scheduleStr,
+            cron: cronStr
+          })
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 14
+        }), "Save schedule") : /*#__PURE__*/React.createElement("button", {
+          className: "btn primary",
+          disabled: !cat || untilBad,
+          onClick: create
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "plus",
+          size: 14
+        }), "Create job"))));
+      }
+
+      Object.assign(window, {
+        DryRunSheet,
+        JobEditor
+      });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "ui_kits/console/MaintenanceOverlays.jsx", error: String((e && e.message) || e) });
+  }
+
 // ui_kits/console/MiscViews.jsx
   try {
     (() => {
-      /* Nodes, Maintenance, Activity views */
+      /* Nodes and Activity views (Maintenance moved to Maintenance.jsx /
+   MaintenanceDetail.jsx in the maintenance design pass) */
 
       /* Node as a card: agent health, role, a disk-usage gauge with the reclaimable
    amount, and service/container counts. The grid reflows from a 3-up wall on
@@ -2659,18 +5691,13 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
           size: 16
-        })), offline ? /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+        })), offline ? /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "cardact",
-          disabled: true,
-          "aria-label": "Prune"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "trash-2",
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, "Agent offline \u2014 prune disabled")) : /*#__PURE__*/React.createElement("button", {
+          icon: "trash-2",
+          iconSize: 16,
+          ariaLabel: "Prune",
+          reason: "Agent offline \u2014 prune disabled"
+        }) : /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: "Prune",
           "aria-label": "Prune",
@@ -2742,209 +5769,6 @@
         }))));
       }
 
-      const RUN_OUTCOME = {
-        ok: {
-          icon: "circle-check",
-          cls: "ok",
-          label: "OK"
-        },
-        warn: {
-          icon: "triangle-alert",
-          cls: "warn",
-          label: "Warning"
-        },
-        skip: {
-          icon: "minus-circle",
-          cls: "muted",
-          label: "Skipped"
-        },
-        fail: {
-          icon: "circle-x",
-          cls: "danger",
-          label: "Failed"
-        }
-      };
-      const MAINT_GROUPS = [{
-        cat: "digest-refresh",
-        title: "Image digest refresh jobs",
-        icon: "git-compare"
-      }, {
-        cat: "scan",
-        title: "Image scan / monitor-only jobs",
-        icon: "scan-search"
-      }, {
-        cat: "prune",
-        title: "Prune jobs",
-        icon: "trash-2"
-      }];
-
-      function MaintRow({
-                          m,
-                          onRun
-                        }) {
-        const o = RUN_OUTCOME[m.lastRun.outcome] || RUN_OUTCOME.ok;
-        // Schedule state and last-run outcome are distinct (review 9.1): the pill shows
-        // the schedule state; the last-run line carries the run's terminal result.
-        return /*#__PURE__*/React.createElement("div", {
-          className: "maint-row"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "mic"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: m.category === "prune" ? "trash-2" : m.category === "scan" ? "scan-search" : "git-compare",
-          size: 17
-        })), /*#__PURE__*/React.createElement("div", {
-          style: {
-            width: 230
-          }
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "nm"
-        }, m.name), /*#__PURE__*/React.createElement("div", {
-          className: "sc"
-        }, m.schedule, " \xB7 ", m.scope)), /*#__PURE__*/React.createElement(Pill, {
-          variant: "ok"
-        }, "Enabled"), /*#__PURE__*/React.createElement("div", {
-          className: "res",
-          style: {
-            flex: 1
-          }
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "run-outcome " + o.cls
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: o.icon,
-          size: 13
-        }), o.label), /*#__PURE__*/React.createElement("span", {
-          className: "faint"
-        }, " \xB7 last run ", m.lastRun.at, " \xB7 "), m.lastRun.detail), /*#__PURE__*/React.createElement("div", {
-          className: "next"
-        }, m.next), /*#__PURE__*/React.createElement("div", {
-          className: "qa",
-          role: "toolbar",
-          "aria-label": "Actions for " + m.name
-        }, /*#__PURE__*/React.createElement("button", {
-          className: "btn primary sm",
-          onClick: () => onRun(m)
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "play",
-          size: 14
-        }), "Run now"), /*#__PURE__*/React.createElement("button", {
-          className: "iconact",
-          title: "Dry run",
-          "aria-label": "Dry run"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "search",
-          size: 15
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "iconact",
-          title: "View history",
-          "aria-label": "View history"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "history",
-          size: 15
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "iconact",
-          title: "View config",
-          "aria-label": "View config"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "file-cog",
-          size: 15
-        }))));
-      }
-
-      function Maintenance({
-                             data,
-                             onRun
-                           }) {
-        const runs = data.maintenanceRuns || [];
-        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "page-head"
-        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Maintenance"), /*#__PURE__*/React.createElement("div", {
-          className: "sub"
-        }, "Scheduled image digest refresh, image scans, and prune \xB7 safe, auditable jobs")), /*#__PURE__*/React.createElement("div", {
-          className: "actions"
-        }, /*#__PURE__*/React.createElement("button", {
-          className: "btn secondary"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "plus",
-          size: 15
-        }), "New job"))), MAINT_GROUPS.map(g => {
-          const jobs = data.maintenance.filter(m => m.category === g.cat);
-          if (jobs.length === 0) return null;
-          return /*#__PURE__*/React.createElement("div", {
-            key: g.cat,
-            className: "card",
-            style: {
-              overflow: "hidden",
-              marginBottom: "var(--space-4)"
-            }
-          }, /*#__PURE__*/React.createElement("div", {
-            className: "card-h"
-          }, /*#__PURE__*/React.createElement("span", {
-            className: "ico"
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: g.icon,
-            size: 16
-          })), /*#__PURE__*/React.createElement("span", {
-            className: "t"
-          }, g.title)), jobs.map(m => /*#__PURE__*/React.createElement(MaintRow, {
-            key: m.id,
-            m: m,
-            onRun: onRun
-          })));
-        }), /*#__PURE__*/React.createElement("div", {
-          className: "card",
-          style: {
-            overflow: "hidden"
-          }
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "card-h"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "ico"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "history",
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "t"
-        }, "Recent runs")), /*#__PURE__*/React.createElement("div", {
-          className: "tbl-wrap"
-        }, /*#__PURE__*/React.createElement("table", {
-          className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "When"), /*#__PURE__*/React.createElement("th", null, "Job"), /*#__PURE__*/React.createElement("th", null, "Result"), /*#__PURE__*/React.createElement("th", null, "Detail"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Duration"))), /*#__PURE__*/React.createElement("tbody", null, runs.map((rn, i) => {
-          const o = RUN_OUTCOME[rn.outcome] || RUN_OUTCOME.ok;
-          return /*#__PURE__*/React.createElement("tr", {
-            key: i,
-            style: {
-              cursor: "default"
-            }
-          }, /*#__PURE__*/React.createElement("td", {
-            "data-label": "When",
-            className: "mono subtle",
-            style: {
-              fontSize: "var(--text-caption)"
-            }
-          }, rn.t), /*#__PURE__*/React.createElement("td", {
-            "data-label": "Job",
-            style: {
-              fontWeight: "var(--weight-semibold)"
-            }
-          }, rn.job), /*#__PURE__*/React.createElement("td", {
-            "data-label": "Result"
-          }, /*#__PURE__*/React.createElement("span", {
-            className: "run-outcome " + o.cls
-          }, /*#__PURE__*/React.createElement(Icon, {
-            name: o.icon,
-            size: 13
-          }), o.label)), /*#__PURE__*/React.createElement("td", {
-            "data-label": "Detail",
-            className: "subtle"
-          }, rn.detail), /*#__PURE__*/React.createElement("td", {
-            "data-label": "Duration",
-            className: "num mono"
-          }, rn.duration));
-        }))))));
-      }
-
       /* Activity action_type → glyph. */
       const ACT_ICON = {
         image_digest_refresh: "refresh-cw",
@@ -2970,9 +5794,12 @@
         }, /*#__PURE__*/React.createElement("span", null, "When"), /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("span", null, "Actor"), /*#__PURE__*/React.createElement("span", null, "Action"), /*#__PURE__*/React.createElement("span", null, "Target"), /*#__PURE__*/React.createElement("span", null, "Detail"), !compact && /*#__PURE__*/React.createElement("span", null)), rows.map((a, i) => /*#__PURE__*/React.createElement("div", {
           key: i,
           className: "act-row"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "act-t mono"
-        }, a.t), /*#__PURE__*/React.createElement("span", {
+        }, /*#__PURE__*/React.createElement(RelTime, {
+          className: "act-t",
+          rel: a.rel,
+          abs: a.t + " UTC",
+          dateTime: a.t.replace(" ", "T") + "Z"
+        }), /*#__PURE__*/React.createElement("span", {
           className: "act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")
         }, /*#__PURE__*/React.createElement(Icon, {
           name: ACT_ICON[a.action] || "dot",
@@ -2998,13 +5825,32 @@
       function Activity({
                           data
                         }) {
+        const PAGE = 8;
         const [q, setQ] = React.useState("");
-        const rows = data.activity.filter(a => !q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()));
+        // Load-older pagination (review 4.1): the audit log is unbounded; the list
+        // grows in pages from a footer button. Loading keeps existing rows and shows
+        // the slim top progress bar; the end state names the first entry.
+        const [shown, setShown] = React.useState(PAGE);
+        const [loadingOlder, setLoadingOlder] = React.useState(false);
+        const all = data.activity.filter(a => !q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()));
+        const rows = all.slice(0, shown);
+        const atEnd = shown >= all.length;
+        const loadOlder = () => {
+          setLoadingOlder(true);
+          setTimeout(() => {
+            setShown(s => s + PAGE);
+            setLoadingOlder(false);
+          }, 650);
+        };
+        const setQuery = v => {
+          setQ(v);
+          setShown(PAGE);
+        };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Activity"), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, "The audit/event log \u2014 who did what, when, and the result. DriftLock has privileged access to Docker, so every action lands here.")), /*#__PURE__*/React.createElement("div", {
+        }, "The audit/event log \u2014 who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here.")), /*#__PURE__*/React.createElement("div", {
           className: "actions"
         }, /*#__PURE__*/React.createElement("button", {
           className: "btn secondary"
@@ -3026,7 +5872,7 @@
         }), /*#__PURE__*/React.createElement("input", {
           placeholder: "Filter by actor, action, target\u2026",
           value: q,
-          onChange: e => setQ(e.target.value),
+          onChange: e => setQuery(e.target.value),
           "aria-label": "Filter activity"
         })), /*#__PURE__*/React.createElement("button", {
           className: "chip filter"
@@ -3058,26 +5904,48 @@
         }, "Last 24h", /*#__PURE__*/React.createElement(Icon, {
           name: "chevron-down",
           size: 13
-        }))), /*#__PURE__*/React.createElement("div", {
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "tz-badge",
+          title: "Activity timestamps are shown in UTC"
+        }, "UTC")), /*#__PURE__*/React.createElement("div", {
           className: "card",
           style: {
             overflow: "hidden"
           }
-        }, rows.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+        }, all.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "history",
           title: "No activity in this range.",
           cta: "Clear filter",
-          onCta: () => setQ("")
-        }) : /*#__PURE__*/React.createElement(ActivityRows, {
+          onCta: () => setQuery("")
+        }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ActivityRows, {
           rows: rows,
           onNav: () => {
           }
-        })));
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "pager stream",
+          "aria-live": "polite"
+        }, loadingOlder && /*#__PURE__*/React.createElement("div", {
+          className: "progress-top",
+          "aria-hidden": "true"
+        }, /*#__PURE__*/React.createElement("i", null)), /*#__PURE__*/React.createElement("span", {
+          className: "pg-range"
+        }, "1\u2013", rows.length, " of ", all.length), atEnd ? /*#__PURE__*/React.createElement("span", {
+          className: "pg-end"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "flag",
+          size: 12
+        }), "Beginning of log \xB7 first entry ", all[all.length - 1].t, " UTC") : /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          disabled: loadingOlder,
+          onClick: loadOlder
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "history",
+          size: 14
+        }), loadingOlder ? "Loading…" : "Load older")))));
       }
 
       Object.assign(window, {
         Nodes,
-        Maintenance,
         Activity,
         ActivityRows
       });
@@ -3099,17 +5967,12 @@
                                 icon,
                                 reason
                               }) {
-        return /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+        return /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "btn secondary",
-          disabled: true
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: icon,
-          size: 15
-        }), label), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, reason));
+          icon: icon,
+          label: label,
+          reason: reason
+        });
       }
 
       function PrunePreview({
@@ -3383,10 +6246,7 @@
         }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Workload"), /*#__PURE__*/React.createElement("th", null, "Image"), /*#__PURE__*/React.createElement("th", null, "State"), /*#__PURE__*/React.createElement("th", {
           className: "num"
         }, "Replicas"))), /*#__PURE__*/React.createElement("tbody", null, locals.map(s => /*#__PURE__*/React.createElement("tr", {
-          key: s.id,
-          style: {
-            cursor: "default"
-          }
+          key: s.id
         }, /*#__PURE__*/React.createElement("td", {
           "data-label": "Workload",
           style: {
@@ -3512,18 +6372,13 @@
                        icon,
                        label,
                        on
-                     }) => stale ? /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+                     }) => stale ? /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "cardact",
-          disabled: true,
-          "aria-label": label
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: icon,
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, "Agent offline \u2014 action unavailable")) : /*#__PURE__*/React.createElement("button", {
+          icon: icon,
+          iconSize: 16,
+          ariaLabel: label,
+          reason: "Agent offline \u2014 action unavailable"
+        }) : /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: label,
           "aria-label": label,
@@ -3563,7 +6418,7 @@
           className: "ccard-status"
         }, /*#__PURE__*/React.createElement(StatusBadge, {
           status: c.state
-        }), stale && /*#__PURE__*/React.createElement(DriftBadge, {
+        }), stale && /*#__PURE__*/React.createElement(ConditionBadge, {
           kind: "agent-offline"
         })), /*#__PURE__*/React.createElement("div", {
           className: "wcard-fields"
@@ -3769,7 +6624,30 @@
           className: "pf-k"
         }, "Last seen used"), /*#__PURE__*/React.createElement("span", {
           className: "pf-v"
-        }, c.lastSeen)), c.newDigest && /*#__PURE__*/React.createElement("div", {
+        }, c.lastSeen)), c.diff ? /*#__PURE__*/React.createElement("div", {
+          className: "pf-diff"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "digline"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "tag"
+        }, "Running"), /*#__PURE__*/React.createElement("span", {
+          className: "hash declared"
+        }, c.diff.from)), /*#__PURE__*/React.createElement("div", {
+          className: "digline"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "tag"
+        }, "Resolved"), /*#__PURE__*/React.createElement("span", {
+          className: "arrow"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-right",
+          size: 14
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "hash diff"
+        }, c.diff.to)), c.diff.ref && /*#__PURE__*/React.createElement("div", {
+          className: "pf-diff-ref"
+        }, "reference ", /*#__PURE__*/React.createElement("span", {
+          className: "mono"
+        }, c.diff.ref), " \u2014 unchanged")) : c.newDigest && /*#__PURE__*/React.createElement("div", {
           className: "pf-row"
         }, /*#__PURE__*/React.createElement("span", {
           className: "pf-k"
@@ -4128,7 +7006,10 @@
           minuteStep: 1,
           triggerClassName: "logs-rangepick",
           onChange: onRangeChange
-        })), /*#__PURE__*/React.createElement("label", {
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "tz-badge",
+          title: "Log timestamps are shown in UTC"
+        }, "UTC"), /*#__PURE__*/React.createElement("label", {
           className: "logs-task",
           title: "Line limit \u2014 how many entries to retrieve"
         }, /*#__PURE__*/React.createElement(Icon, {
@@ -4259,7 +7140,18 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "clock",
           size: 13
-        }), "idle timeout 30m \xB7 resumable"), !killed ? /*#__PURE__*/React.createElement("span", {
+        }), "idle timeout 30m \xB7 resumable"), /*#__PURE__*/React.createElement("span", {
+          className: "faint",
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "var(--space-1-5)"
+          },
+          title: "Start, attach, and close are written to the Activity audit log"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-dot",
+          size: 13
+        }), "session recorded to the audit log"), !killed ? /*#__PURE__*/React.createElement("span", {
           className: "live"
         }, /*#__PURE__*/React.createElement("span", {
           className: "led"
@@ -4755,53 +7647,60 @@
                         toasts,
                         onDismiss
                       }) {
-        return /*#__PURE__*/React.createElement("div", {
-          className: "toasts"
-        }, toasts.map(t => /*#__PURE__*/React.createElement("div", {
-          key: t.id,
-          className: "toast " + (t.kind || "ok")
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "i"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: t.icon || "circle-check",
-          size: 16
-        })), /*#__PURE__*/React.createElement("div", {
-          style: {
-            flex: 1
-          }
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "t"
-        }, t.title), t.msg && /*#__PURE__*/React.createElement("div", {
-          className: "m",
-          dangerouslySetInnerHTML: {
-            __html: t.msg
-          }
-        }), t.actions && /*#__PURE__*/React.createElement("div", {
-          style: {
-            display: "flex",
-            gap: "var(--space-2)",
-            marginTop: "var(--space-2-5)"
-          }
-        }, t.actions.map((a, i) => /*#__PURE__*/React.createElement("button", {
-          key: i,
-          className: "btn sm " + (i === 0 ? "secondary" : "ghost"),
-          onClick: () => {
-            a.onClick && a.onClick();
-            onDismiss(t.id);
-          }
-        }, a.icon && /*#__PURE__*/React.createElement(Icon, {
-          name: a.icon,
-          size: 13
-        }), a.label)))), /*#__PURE__*/React.createElement("button", {
-          className: "copybtn",
-          onClick: () => onDismiss(t.id),
-          style: {
-            color: "var(--fg-faint)"
-          }
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "x",
-          size: 14
-        })))));
+        return (
+            /*#__PURE__*/
+            /* Polite live region — toast confirmations (incl. "Copied …") are announced
+       to assistive tech, not just flashed visually (review 3.5). */
+            React.createElement("div", {
+              className: "toasts",
+              role: "status",
+              "aria-live": "polite"
+            }, toasts.map(t => /*#__PURE__*/React.createElement("div", {
+              key: t.id,
+              className: "toast " + (t.kind || "ok")
+            }, /*#__PURE__*/React.createElement("span", {
+              className: "i"
+            }, /*#__PURE__*/React.createElement(Icon, {
+              name: t.icon || "circle-check",
+              size: 16
+            })), /*#__PURE__*/React.createElement("div", {
+              style: {
+                flex: 1
+              }
+            }, /*#__PURE__*/React.createElement("div", {
+              className: "t"
+            }, t.title), t.msg && /*#__PURE__*/React.createElement("div", {
+              className: "m",
+              dangerouslySetInnerHTML: {
+                __html: t.msg
+              }
+            }), t.actions && /*#__PURE__*/React.createElement("div", {
+              style: {
+                display: "flex",
+                gap: "var(--space-2)",
+                marginTop: "var(--space-2-5)"
+              }
+            }, t.actions.map((a, i) => /*#__PURE__*/React.createElement("button", {
+              key: i,
+              className: "btn sm " + (i === 0 ? "secondary" : "ghost"),
+              onClick: () => {
+                a.onClick && a.onClick();
+                onDismiss(t.id);
+              }
+            }, a.icon && /*#__PURE__*/React.createElement(Icon, {
+              name: a.icon,
+              size: 13
+            }), a.label)))), /*#__PURE__*/React.createElement("button", {
+              className: "copybtn",
+              onClick: () => onDismiss(t.id),
+              style: {
+                color: "var(--fg-faint)"
+              }
+            }, /*#__PURE__*/React.createElement(Icon, {
+              name: "x",
+              size: 14
+            })))))
+        );
       }
 
       Object.assign(window, {
@@ -4819,7 +7718,7 @@
   try {
     (() => {
       /* ============================================================================
-   <RangePicker> — DriftLock design-system range component
+   <RangePicker> — Runhold design-system range component
    COMPOSES <Calendar>, <DatePicker>, and <TimePicker> — it owns range rules,
    presets, draft/commit state, and validation, but delegates all date/time
    entry to those components rather than reimplementing them.
@@ -5451,18 +8350,13 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "trash-2",
           size: 15
-        })) : /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+        })) : /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "iconact",
-          disabled: true,
-          "aria-label": "Remove"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "trash-2",
-          size: 15
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, "In use \u2014 removal blocked")));
+          icon: "trash-2",
+          iconSize: 15,
+          ariaLabel: "Remove",
+          reason: "In use \u2014 removal blocked"
+        }));
       }
 
       function Resources({
@@ -5472,17 +8366,36 @@
         const [tab, setTab] = _useStateRes("networks");
         const [q, setQ] = _useStateRes("");
         const [safeOnly, setSafeOnly] = _useStateRes(false);
+        // Sortable headers (review 4.2): unsorted → asc → desc → unsorted.
+        const [sort, setSort] = _useStateRes({
+          key: null,
+          dir: 1
+        });
+        const onSort = k => setSort(s => s.key !== k ? {
+          key: k,
+          dir: 1
+        } : s.dir === 1 ? {
+          key: k,
+          dir: -1
+        } : {
+          key: null,
+          dir: 1
+        });
         const r = data.resources;
         const ql = q.trim().toLowerCase();
         const nameOf = x => x.name || x.ref || "";
         const isRemovable = (t, x) => t === "volumes" ? x.reclaim && !x.protected : t === "images" ? false : !!x.removable;
         const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)));
-        const rows = filterRows(tab, r[tab]);
+        const rows = sortRows(filterRows(tab, r[tab]), sort);
         const isEmpty = rows.length === 0;
         const supportsSafe = tab !== "images";
         const changeTab = id => {
           setTab(id);
           setSafeOnly(false);
+          setSort({
+            key: null,
+            dir: 1
+          });
         };
         const clearAll = () => {
           setQ("");
@@ -5542,18 +8455,29 @@
           className: "tbl-wrap"
         }, tab === "networks" && /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Name"), /*#__PURE__*/React.createElement("th", null, "Driver"), /*#__PURE__*/React.createElement("th", null, "Scope"), /*#__PURE__*/React.createElement("th", null, "Attachable"), /*#__PURE__*/React.createElement("th", null, "Internal"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Used by"), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
+          label: "Name",
+          k: "name",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Driver",
+          k: "driver",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Scope"), /*#__PURE__*/React.createElement("th", null, "Attachable"), /*#__PURE__*/React.createElement("th", null, "Internal"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
           className: "col-actions",
           style: {
             width: 132
           }
         }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(n => /*#__PURE__*/React.createElement("tr", {
-          key: n.name,
-          style: {
-            cursor: "default"
-          }
+          key: n.name
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
           className: "rowhead"
@@ -5588,18 +8512,24 @@
           })
         })))))), tab === "volumes" && /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Name"), /*#__PURE__*/React.createElement("th", null, "Driver"), /*#__PURE__*/React.createElement("th", null, "Mountpoint"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Used by"), /*#__PURE__*/React.createElement("th", null, "Last seen used"), /*#__PURE__*/React.createElement("th", null, "Protected?"), /*#__PURE__*/React.createElement("th", null, "Reclaim candidate?"), /*#__PURE__*/React.createElement("th", {
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
+          label: "Name",
+          k: "name",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Driver"), /*#__PURE__*/React.createElement("th", null, "Mountpoint"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Last seen used"), /*#__PURE__*/React.createElement("th", null, "Protected?"), /*#__PURE__*/React.createElement("th", null, "Reclaim candidate?"), /*#__PURE__*/React.createElement("th", {
           className: "col-actions",
           style: {
             width: 132
           }
         }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(v => /*#__PURE__*/React.createElement("tr", {
-          key: v.name,
-          style: {
-            cursor: "default"
-          }
+          key: v.name
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
           className: "rowhead"
@@ -5649,18 +8579,24 @@
           })
         })))))), tab === "configs" && /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Name"), /*#__PURE__*/React.createElement("th", null, "Created"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Used by services"), /*#__PURE__*/React.createElement("th", null, "Labels"), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
+          label: "Name",
+          k: "name",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Created"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by services",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Labels"), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
           className: "col-actions",
           style: {
             width: 132
           }
         }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(c => /*#__PURE__*/React.createElement("tr", {
-          key: c.name,
-          style: {
-            cursor: "default"
-          }
+          key: c.name
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
           className: "rowhead"
@@ -5696,18 +8632,24 @@
           size: 14
         }), "Metadata only \u2014 secret values are never shown."), /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Name"), /*#__PURE__*/React.createElement("th", null, "Created"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Used by services"), /*#__PURE__*/React.createElement("th", null, "Labels"), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
+          label: "Name",
+          k: "name",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Created"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by services",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Labels"), /*#__PURE__*/React.createElement("th", null, "Safe to remove?"), /*#__PURE__*/React.createElement("th", {
           className: "col-actions",
           style: {
             width: 132
           }
         }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(s => /*#__PURE__*/React.createElement("tr", {
-          key: s.name,
-          style: {
-            cursor: "default"
-          }
+          key: s.name
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
           className: "rowhead"
@@ -5735,15 +8677,25 @@
           })
         }))))))), tab === "images" && /*#__PURE__*/React.createElement("table", {
           className: "tbl flip"
-        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Reference"), /*#__PURE__*/React.createElement("th", null, "Digest"), /*#__PURE__*/React.createElement("th", null, "Platform"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Size"), /*#__PURE__*/React.createElement("th", {
-          className: "num"
-        }, "Used by"), /*#__PURE__*/React.createElement("th", null, "Policy"), /*#__PURE__*/React.createElement("th", null, "Update"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(im => /*#__PURE__*/React.createElement("tr", {
-          key: im.ref,
-          style: {
-            cursor: "default"
-          }
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
+          label: "Reference",
+          k: "ref",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Digest"), /*#__PURE__*/React.createElement("th", null, "Platform"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Size",
+          k: "size",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Used by",
+          k: "usedBy",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Policy"), /*#__PURE__*/React.createElement("th", null, "Update"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(im => /*#__PURE__*/React.createElement("tr", {
+          key: im.ref
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
           className: "rowhead mono",
@@ -5837,7 +8789,9 @@
                           theme,
                           onTheme,
                           reducedMotion,
-                          onReducedMotion
+                          onReducedMotion,
+                          density,
+                          onDensity
                         }) {
         const [section, setSection] = React.useState("appearance");
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
@@ -5903,15 +8857,13 @@
           className: "seg",
           role: "radiogroup",
           "aria-label": "Density"
-        }, /*#__PURE__*/React.createElement("button", {
+        }, [["comfortable", "Comfortable"], ["compact", "Compact"]].map(([v, lbl]) => /*#__PURE__*/React.createElement("button", {
+          key: v,
           role: "radio",
-          "aria-checked": "true",
-          className: "seg-btn on"
-        }, "Comfortable"), /*#__PURE__*/React.createElement("button", {
-          role: "radio",
-          "aria-checked": "false",
-          className: "seg-btn"
-        }, "Compact")))) : /*#__PURE__*/React.createElement("div", {
+          "aria-checked": density === v,
+          className: "seg-btn" + (density === v ? " on" : ""),
+          onClick: () => onDensity(v)
+        }, lbl))))) : /*#__PURE__*/React.createElement("div", {
           className: "card-b"
         }, /*#__PURE__*/React.createElement(Empty, {
           icon: SETTINGS_SECTIONS.find(s => s.id === section).icon,
@@ -5931,7 +8883,7 @@
 // ui_kits/console/Shell.jsx
   try {
     (() => {
-      /* Sidebar + Topbar for the DriftLock console.
+      /* Sidebar + Topbar for the Runhold console.
    Navigation taxonomy is canonical per navigation.md (Main Navigation):
    Dashboard / Workloads / Containers / Resources / Nodes / Maintenance /
    Activity / Settings. navigation.md orders Resources BEFORE Nodes (both in the
@@ -6002,10 +8954,10 @@
           className: "brand"
         }, /*#__PURE__*/React.createElement("img", {
           src: "../../assets/logomark.svg",
-          alt: "DriftLock"
+          alt: "Runhold"
         }), /*#__PURE__*/React.createElement("span", {
           className: "wm"
-        }, "Drift", /*#__PURE__*/React.createElement("b", null, "Lock")), /*#__PURE__*/React.createElement("button", {
+        }, "Run", /*#__PURE__*/React.createElement("b", null, "hold")), /*#__PURE__*/React.createElement("button", {
           className: "nav-close",
           "aria-label": "Close navigation",
           onClick: onClose
@@ -6157,7 +9109,7 @@
   try {
     (() => {
       /* ============================================================================
-   <TimePicker> — DriftLock design-system time component
+   <TimePicker> — Runhold design-system time component
    Parsing text input + column picker (hour / minute / optional second / AM·PM).
    24h or 12h, configurable granularity (minuteStep, showSeconds), min/max +
    disabledTime constraints, quick presets, clearing, validation states.
@@ -6743,7 +9695,7 @@
           style: {
             marginBottom: "var(--space-3-5)"
           }
-        }, /*#__PURE__*/React.createElement(DriftBadge, {
+        }, /*#__PURE__*/React.createElement(ConditionBadge, {
           kind: "rollback-detected"
         }), phase && /*#__PURE__*/React.createElement("span", {
           className: "typechip lg"
@@ -6771,7 +9723,7 @@
             gap: "var(--space-2)"
           }
         }, /*#__PURE__*/React.createElement(StatusBadge, {
-          status: f.rollback ? phase === "completed" ? "running" : "paused" : "updating"
+          status: f.rollback ? phase === "completed" ? "running" : "update-paused" : "updating"
         }), /*#__PURE__*/React.createElement("span", null, f.updateState)), /*#__PURE__*/React.createElement("span", {
           className: "k"
         }, "Detail"), /*#__PURE__*/React.createElement("span", {
@@ -6826,7 +9778,7 @@
             flex: "none",
             marginTop: 1
           }
-        }), "Observability, not deployment authoring. DriftLock surfaces the update/rollback record \u2014 it exposes no arbitrary service-update controls and does not change your IaC."));
+        }), "Observability, not deployment authoring. Runhold surfaces the update/rollback record \u2014 it exposes no arbitrary service-update controls and does not change your IaC."));
       }
 
       function WorkloadDetail({
@@ -6847,13 +9799,13 @@
                                 onOpenNode
                               }) {
         const blocked = !!w.stale; // agent offline
-        const inFlight = w.status === "updating" || w.status === "paused";
+        const inFlight = w.status === "updating" || w.status === "update-paused";
         const instances = instancesOf(w, data);
         const tl = data.timeline[w.id];
         const acts = data.activity.filter(a => a.target === w.id).slice(0, 5);
 
         // Refresh digest reason matrix (stays visible but greyed for any non-available outcome).
-        const refreshTip = blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
+        const refreshTip = blocked ? "Agent offline — runtime actions disabled" : inFlight ? "Update in progress — let it settle before refreshing" : w.update === "current" ? "Already current — running the declared digest." : w.update === "pinned" ? w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag." : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload." : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it." : w.update === "registry-auth" ? "Can’t check — registry authentication failed." : "Digest refresh is unavailable.";
 
         // State-specific troubleshooting signals, most-urgent first.
         const signals = [];
@@ -6890,7 +9842,7 @@
           v: "danger",
           icon: "lock",
           title: "Image check failed — registry authentication.",
-          body: /*#__PURE__*/React.createElement(React.Fragment, null, w.registryError || "Couldn’t authenticate to the registry.", " DriftLock can\u2019t determine whether an update exists, so the update state is shown as ", /*#__PURE__*/React.createElement("b", null, "registry auth failed"), " rather than a misleading \u201Ccurrent\u201D. Platform: ", /*#__PURE__*/React.createElement("span", {
+          body: /*#__PURE__*/React.createElement(React.Fragment, null, w.registryError || "Couldn’t authenticate to the registry.", " Runhold can\u2019t determine whether an update exists, so the update state is shown as ", /*#__PURE__*/React.createElement("b", null, "registry auth failed"), " rather than a misleading \u201Ccurrent\u201D. Platform: ", /*#__PURE__*/React.createElement("span", {
             className: "mono"
           }, w.platform), ".")
         });
@@ -6898,13 +9850,13 @@
           v: "info",
           icon: "square-check",
           title: "Job completed.",
-          body: "This is a Swarm job (run-to-completion). DriftLock will not automatically restart or update it; re-running is an explicit action."
+          body: "This is a Swarm job (run-to-completion). Runhold will not automatically restart or update it; re-running is an explicit action."
         });
         if (w.noShell) signals.push({
           v: "info",
           icon: "terminal",
           title: "Distroless image — no interactive shell.",
-          body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a DriftLock failure."
+          body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a Runhold failure."
         });
         if (w.logsAvailable === false) signals.push({
           v: "warn",
@@ -6988,7 +9940,7 @@
           style: {
             marginTop: "var(--space-2-5)"
           }
-        }, w.flags.map(b => /*#__PURE__*/React.createElement(DriftBadge, {
+        }, w.flags.map(b => /*#__PURE__*/React.createElement(ConditionBadge, {
           key: b,
           kind: b
         })))), /*#__PURE__*/React.createElement(DetailActionBar, {
@@ -7343,7 +10295,7 @@
           className: "la-k"
         }, "Last action"), /*#__PURE__*/React.createElement("span", {
           className: "la-v"
-        }, w.lastAction && w.lastAction !== "—" ? w.lastAction : "No DriftLock actions recorded.")), acts.length > 0 ? /*#__PURE__*/React.createElement("div", {
+        }, w.lastAction && w.lastAction !== "—" ? w.lastAction : "No Runhold actions recorded.")), acts.length > 0 ? /*#__PURE__*/React.createElement("div", {
           className: "act-mini"
         }, acts.map((a, i) => /*#__PURE__*/React.createElement("div", {
           key: i,
@@ -7358,7 +10310,7 @@
           className: "am-detail subtle"
         }, a.detail)))) : /*#__PURE__*/React.createElement("div", {
           className: "spec-empty"
-        }, "No DriftLock actions or audit entries for this workload yet."))), /*#__PURE__*/React.createElement("div", {
+        }, "No Runhold actions or audit entries for this workload yet."))), /*#__PURE__*/React.createElement("div", {
           className: "col-6"
         }, /*#__PURE__*/React.createElement(Section, {
           icon: "git-commit-horizontal",
@@ -7406,7 +10358,7 @@
    user-recognisable runtime unit (Swarm service / Compose service / standalone
    container).
 
-   Card grid (not a row table): a workload carries status + drift badges, an
+   Card grid (not a row table): a workload carries status + condition badges, an
    image reference, an update-policy outcome, replica/placement info, and a
    quick-action bar — too much for one scannable row, and it would otherwise
    horizontally scroll on tablet/phone. As a card it shows everything without a
@@ -7438,18 +10390,13 @@
                        icon,
                        label,
                        on
-                     }) => blocked ? /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+                     }) => blocked ? /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "cardact",
-          disabled: true,
-          "aria-label": label
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: icon,
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, "Agent offline \u2014 action unavailable")) : /*#__PURE__*/React.createElement("button", {
+          icon: icon,
+          iconSize: 16,
+          ariaLabel: label,
+          reason: "Agent offline \u2014 action unavailable"
+        }) : /*#__PURE__*/React.createElement("button", {
           className: "cardact",
           title: label,
           "aria-label": label,
@@ -7516,17 +10463,13 @@
             hint: blocked ? "Agent offline — disabled" : undefined,
             onClick: () => onMore(w)
           }]
-        })), w.update === "available" && (blocked ? /*#__PURE__*/React.createElement("span", {
-          className: "has-tip"
-        }, /*#__PURE__*/React.createElement("button", {
+        })), w.update === "available" && (blocked ? /*#__PURE__*/React.createElement(BlockedBtn, {
           className: "btn primary sm",
-          disabled: true
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "refresh-cw",
-          size: 14
-        }), "Refresh digest"), /*#__PURE__*/React.createElement("span", {
-          className: "tip"
-        }, "Agent offline \u2014 action unavailable")) : /*#__PURE__*/React.createElement("button", {
+          icon: "refresh-cw",
+          iconSize: 14,
+          label: "Refresh digest",
+          reason: "Agent offline \u2014 action unavailable"
+        }) : /*#__PURE__*/React.createElement("button", {
           className: "btn primary sm",
           onClick: e => {
             e.stopPropagation();
@@ -7575,9 +10518,9 @@
         }, /*#__PURE__*/React.createElement(StatusBadge, {
           status: w.status,
           pulse: true
-        }), w.stale && !(w.flags || []).includes("agent-offline") && /*#__PURE__*/React.createElement(DriftBadge, {
+        }), w.stale && !(w.flags || []).includes("agent-offline") && /*#__PURE__*/React.createElement(ConditionBadge, {
           kind: "agent-offline"
-        }), (w.flags || []).map(b => /*#__PURE__*/React.createElement(DriftBadge, {
+        }), (w.flags || []).map(b => /*#__PURE__*/React.createElement(ConditionBadge, {
           key: b,
           kind: b
         }))), /*#__PURE__*/React.createElement("div", {
@@ -7697,7 +10640,7 @@
 // ui_kits/console/common.jsx
   try {
     (() => {
-      /* Shared primitives for the DriftLock console kit */
+      /* Shared primitives for the Runhold console kit */
 
       const PILL_MAP = {
         synced: {
@@ -7781,7 +10724,10 @@
       }
 
       /* Status badge — runtime state, ALWAYS icon + text (never colour alone).
-   Glyph vocabulary per accessibility.md (● Running / ✕ Failed / ⏸ Paused / … Pending). */
+   Glyph vocabulary per accessibility.md (● Running / ✕ Failed / ⏸ Paused / … Pending).
+   `paused` = intentionally paused (docker pause) — neutral, no failure implied.
+   `update-paused` = a Swarm update/rollback stopped mid-flight (failure ratio
+   hit) — warn, because it needs operator attention. Keep the two distinct. */
       const STATUS_BADGE = {
         running: {
           cls: "ok",
@@ -7819,9 +10765,14 @@
           label: "Rejected"
         },
         paused: {
-          cls: "warn",
+          cls: "neutral",
           icon: "pause",
           label: "Paused"
+        },
+        "update-paused": {
+          cls: "warn",
+          icon: "pause",
+          label: "Update paused"
         },
         updating: {
           cls: "info",
@@ -7877,7 +10828,7 @@
           cls: "u-avail",
           icon: "arrow-down-circle",
           label: "Update available",
-          tip: "Digest refresh available · same reference, new digest. DriftLock can apply this."
+          tip: "Digest refresh available · same reference, new digest. Runhold can apply this."
         },
         major: {
           cls: "u-major",
@@ -7895,7 +10846,7 @@
           cls: "u-monitor",
           icon: "eye",
           label: "Monitor only",
-          tip: "DriftLock observes this workload but will not act on it."
+          tip: "Runhold observes this workload but will not act on it."
         },
         "registry-auth": {
           cls: "u-auth",
@@ -7980,9 +10931,10 @@
         }), m.label);
       }
 
-      /* Runtime-drift badges — the named operational vocabulary. Rectangular,
-   monospace, lower-key than a status pill: these describe a condition, they
-   are not the headline status. */
+      /* Runtime condition badges — the named operational vocabulary. A rounded pill in
+   condensed caps with an icon and a readable label — same family as the status
+   pill but lower-key: these describe a condition, they are not the headline
+   status. Canonical CSS: ui_kits/console/badges.css (.badge). */
       const BADGE_MAP = {
         "image-digest-drift": {
           cls: "drift",
@@ -8000,7 +10952,7 @@
           cls: "unmanaged",
           icon: "circle-help",
           label: "Unmanaged",
-          tip: "Not declared in IaC — DriftLock observes but does not manage it."
+          tip: "Not declared in IaC — Runhold observes but does not manage it."
         },
         "orphaned-compose-container": {
           cls: "orphaned",
@@ -8015,14 +10967,14 @@
           tip: "The node's agent is unreachable; state may be stale."
         }
         // "manual-runtime-action" removed — a past operator action is an Activity-log
-        // event, not a current runtime-drift condition (review 3.2 / 10.2).
+        // event, not a current runtime condition (review 3.2 / 10.2).
       };
 
-      /* Runtime-drift badge — one badge vocabulary with the status family: same chip
+      /* Runtime condition badge — one badge vocabulary with the status family: same chip
    shape, same casing, readable labels (review 2.3, accessibility.md). */
-      function DriftBadge({
-                            kind
-                          }) {
+      function ConditionBadge({
+                                kind
+                              }) {
         const m = BADGE_MAP[kind];
         if (!m) return null;
         return /*#__PURE__*/React.createElement("span", {
@@ -8147,19 +11099,200 @@
         }), "stale");
       }
 
-      /* tiny helper for copy affordance look */
+      /* Blocked action with an accessible reason (review 3.4). Renders aria-disabled
+   (NOT disabled) so the control stays in the tab order: the reason tooltip
+   shows on hover AND :focus-within, and is mirrored to assistive tech via
+   aria-describedby. Use for every disabled-with-reason control. */
+      let _tipSeq = 0;
+
+      function BlockedBtn({
+                            className = "btn secondary",
+                            icon,
+                            iconSize = 15,
+                            label,
+                            ariaLabel,
+                            reason,
+                            tipEnd
+                          }) {
+        const idRef = React.useRef(null);
+        if (!idRef.current) idRef.current = "blocked-tip-" + ++_tipSeq;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "has-tip" + (tipEnd ? " tip-end" : "")
+        }, /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: className,
+          "aria-disabled": "true",
+          "aria-describedby": reason ? idRef.current : undefined,
+          "aria-label": ariaLabel,
+          onClick: e => {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, icon && /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: iconSize
+        }), label), reason && /*#__PURE__*/React.createElement("span", {
+          className: "tip",
+          role: "tooltip",
+          id: idRef.current
+        }, reason));
+      }
+
+      /* Copy affordance — a real button in the tab order (review 3.5): announced
+   label, copies the FULL value (never a truncated display string — §7.2), and
+   confirms with a glyph swap + polite live region. */
       function Copyable({
-                          text
+                          text,
+                          value,
+                          what
                         }) {
+        const [copied, setCopied] = React.useState(false);
+        const doCopy = () => {
+          try {
+            navigator.clipboard && navigator.clipboard.writeText(String(value != null ? value : text));
+          } catch (e) {
+          }
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1400);
+        };
         return /*#__PURE__*/React.createElement("span", {
           className: "mono"
-        }, text, /*#__PURE__*/React.createElement("span", {
-          className: "copybtn",
-          title: "Copy"
+        }, text, /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: "copybtn" + (copied ? " copied" : ""),
+          "aria-label": "Copy " + (what || "value"),
+          onClick: doCopy
         }, /*#__PURE__*/React.createElement(Icon, {
-          name: "copy",
+          name: copied ? "check" : "copy",
           size: 13
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "sr-only",
+          role: "status",
+          "aria-live": "polite"
+        }, copied ? "Copied " + (what || "value") : ""));
+      }
+
+      /* Relative timestamp — "4m ago" displayed, absolute on hover + a machine
+   datetime (review 4.5). One component so the rel↔abs convention can't drift. */
+      function RelTime({
+                         rel,
+                         abs,
+                         dateTime,
+                         className
+                       }) {
+        return /*#__PURE__*/React.createElement("time", {
+          className: "reltime mono" + (className ? " " + className : ""),
+          dateTime: dateTime || (abs || "").replace(" ", "T"),
+          title: abs
+        }, rel || abs);
+      }
+
+      /* Pagination footer — table variant (review 4.1): range label + prev/next.
+   For stream-style lists use the .pager.stream / load-older pattern instead
+   (see Activity in MiscViews.jsx). */
+      function Pager({
+                       page,
+                       pageSize,
+                       total,
+                       onPage,
+                       loading
+                     }) {
+        const start = total === 0 ? 0 : page * pageSize + 1;
+        const end = Math.min(total, (page + 1) * pageSize);
+        return /*#__PURE__*/React.createElement("div", {
+          className: "pager"
+        }, loading && /*#__PURE__*/React.createElement("div", {
+          className: "progress-top",
+          "aria-hidden": "true"
+        }, /*#__PURE__*/React.createElement("i", null)), /*#__PURE__*/React.createElement("span", {
+          className: "pg-range",
+          "aria-live": "polite"
+        }, start, "\u2013", end, " of ", total), /*#__PURE__*/React.createElement("span", {
+          className: "pg-ctl"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "iconact",
+          "aria-label": "Previous page",
+          disabled: page === 0,
+          onClick: () => onPage(page - 1)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-left",
+          size: 15
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "iconact",
+          "aria-label": "Next page",
+          disabled: end >= total,
+          onClick: () => onPage(page + 1)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-right",
+          size: 15
+        }))));
+      }
+
+      /* Sortable column header (review 4.2) — aria-sort on the th, whole content is
+   the toggle button. Cycle: unsorted → asc → desc → unsorted. */
+      function SortTh({
+                        label,
+                        k,
+                        sort,
+                        onSort,
+                        num,
+                        width
+                      }) {
+        const active = sort && sort.key === k;
+        const dirWord = active ? sort.dir === 1 ? "ascending" : "descending" : "none";
+        return /*#__PURE__*/React.createElement("th", {
+          className: "sortable" + (num ? " num" : ""),
+          "aria-sort": dirWord,
+          style: width ? {
+            width
+          } : undefined
+        }, /*#__PURE__*/React.createElement("button", {
+          type: "button",
+          className: "th-sort",
+          onClick: () => onSort(k),
+          title: active ? "Sorted " + dirWord + " — click to " + (sort.dir === 1 ? "reverse" : "clear") : "Sort by " + label
+        }, label, /*#__PURE__*/React.createElement(Icon, {
+          name: active ? sort.dir === 1 ? "arrow-up" : "arrow-down" : "arrow-up-down",
+          size: 12
         })));
+      }
+
+      function sortRows(rows, sort) {
+        if (!sort || !sort.key) return rows;
+        return [...rows].sort((a, b) => {
+          const va = a[sort.key],
+              vb = b[sort.key];
+          const na = parseFloat(va),
+              nb = parseFloat(vb);
+          const bothNum = !isNaN(na) && !isNaN(nb);
+          const c = bothNum ? na - nb : String(va == null ? "" : va).localeCompare(String(vb == null ? "" : vb));
+          return sort.dir * c;
+        });
+      }
+
+      /* Reconnect countdown — honest about backoff (review §7.6): "retry in 4s ·
+   attempt 3", mono/tabular. Backoff doubles per attempt, capped at 16s. */
+      function RetryCountdown({
+                                initial = 4,
+                                attempt: a0 = 3
+                              }) {
+        const [left, setLeft] = React.useState(initial);
+        const [attempt, setAttempt] = React.useState(a0);
+        const delayRef = React.useRef(initial);
+        React.useEffect(() => {
+          const id = setInterval(() => {
+            setLeft(s => {
+              if (s > 1) return s - 1;
+              delayRef.current = Math.min(16, delayRef.current * 2);
+              setAttempt(a => a + 1);
+              return delayRef.current;
+            });
+          }, 1000);
+          return () => clearInterval(id);
+        }, []);
+        return /*#__PURE__*/React.createElement("span", {
+          className: "mono tnum"
+        }, "retry in ", left, "s \xB7 attempt ", attempt);
       }
 
       /* Initial-load skeleton — matches the final table layout (shimmer rows). */
@@ -8193,7 +11326,7 @@
           style: {
             width: 28,
             height: 28,
-            borderRadius: 6
+            borderRadius: "var(--radius-sm)"
           }
         }), /*#__PURE__*/React.createElement("div", {
           className: "skel",
@@ -8213,7 +11346,7 @@
             width: 70,
             height: 18,
             marginLeft: "auto",
-            borderRadius: 999
+            borderRadius: "var(--radius-full)"
           }
         })), Array.from({
           length: rows
@@ -8225,7 +11358,7 @@
           style: {
             width: 28,
             height: 28,
-            borderRadius: 6
+            borderRadius: "var(--radius-sm)"
           }
         }), /*#__PURE__*/React.createElement("div", {
           className: "skel",
@@ -8245,12 +11378,12 @@
             width: 64,
             height: 18,
             marginLeft: "auto",
-            borderRadius: 999
+            borderRadius: "var(--radius-full)"
           }
         })))));
       }
 
-      /* Empty state — invites the next action, never implies DriftLock authors IaC. */
+      /* Empty state — invites the next action, never implies Runhold authors IaC. */
       function Empty({
                        icon = "inbox",
                        title,
@@ -8318,13 +11451,19 @@
         StatusBadge,
         UpdateBadge,
         AgentPill,
-        DriftBadge,
+        ConditionBadge,
         Stale,
         Skeleton,
         Empty,
         SearchInput,
         Copyable,
         OverflowMenu,
+        BlockedBtn,
+        RelTime,
+        Pager,
+        SortTh,
+        sortRows,
+        RetryCountdown,
         typeLabel,
         fmtDigest,
         PILL_MAP,
@@ -8344,7 +11483,7 @@
 // ui_kits/console/data.js
   try {
     (() => {
-      /* DriftLock console — mock data (attached to window.DL)
+      /* Runhold console — mock data (attached to window.DL)
    Aligned to the canonical UI specs (navigation / workloads / dashboard /
    activity / nodes / resources / containers). "Workload" is the user-facing
    unit; it groups the underlying Swarm service / task / container observability
@@ -8461,10 +11600,10 @@
      redesign. wl() fills sane defaults so every workload carries the full set
      the detail screen reads (no undefined access, no guessed values).
        type    : Swarm | Compose | Standalone
-       status  : running | failed | paused | pending | updating | complete
+       status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
        mode    : replicated | global | job        (Swarm task mode)
-       flags   : runtime-drift badge keys
+       flags   : runtime condition badge keys
        pinKind : "semver" | "digest"              (how an image is pinned)
        noShell : true → distroless image, terminal has no shell             */
         const wl = o => Object.assign({
@@ -8850,11 +11989,13 @@
               rollbackPhase: null,
               failures: []
             }
-          }), /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit. */
+          }),
+          /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit.
+     `update-paused` (warn) is distinct from `paused` (neutral · docker pause). */
           wl({
             id: "payments",
             type: "Swarm",
-            status: "paused",
+            status: "update-paused",
             update: "available",
             image: "ghcr.io/acme/payments:4",
             replicas: [1, 2],
@@ -10073,7 +13214,7 @@
           }]
         };
 
-        /* Event timeline — merges Docker events, task state changes, DriftLock
+        /* Event timeline — merges Docker events, task state changes, Runhold
      operations, notifications, and audit entries. `src` is the lane. */
         const timeline = {
           traefik: [{
@@ -10179,77 +13320,381 @@
           }]
         };
 
-        /* Maintenance jobs — grouped by category per maintenance.md (digest-refresh /
-     scan / prune). Each job carries a schedule state and a last-run record;
-     the run's outcome lives on lastRun, never conflated with the schedule state. */
+        /* Maintenance jobs — runtime-only scheduled actions, grouped per maintenance.md
+     (digest-refresh / scan / prune).
+       source   : "ui" — created and managed in Runhold (schedule editable, deletable)
+                  "file" — declared in a config file; the file is the source of truth
+                  and UI editing is disabled with a reason (maintenance.md § Schedule).
+       history  : newest first; history[0] is the last run. Per-target results are
+                  machine-truthful → monospace. Fixture coverage: a FAILED run
+                  (registry auth), a PARTIALLY-SKIPPED run (pinned / monitor-only),
+                  and an OFFLINE-AGENT target (helios).
+       dryRun   : the precomputed preflight — names the blast radius before anything
+                  runs and never implies IaC will change.
+       runToast : what a manual "Run now" reports on completion in this kit. */
         const maintenance = [{
           id: "image-check",
           category: "digest-refresh",
           name: "Nightly image digest refresh",
           schedule: "Daily · 02:00 UTC",
+          cron: "0 2 * * *",
           scope: "All workloads",
-          state: "enabled",
-          next: "in 11h",
-          configSource: "/config/driftlock.yaml",
-          lastRun: {
-            at: "2026-05-31 02:00",
+          nodes: ["castor", "pollux", "rhea", "helios"],
+          enabled: true,
+          next: "in 12h",
+          nextAt: "2026-06-04 02:00 UTC",
+          source: "ui",
+          createdBy: "roberto",
+          created: "2026-03-02",
+          registryAuth: {
+            target: "internal-api",
+            registry: "ghcr.io/acme",
+            error: "401 Unauthorized · registry token expired"
+          },
+          history: [{
+            at: "2026-06-03 02:00",
+            trigger: "scheduled",
+            outcome: "fail",
+            duration: "0:47",
+            summary: "42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable",
+            detail: "registry auth failed for internal-api",
+            targets: [{
+              target: "traefik",
+              node: "castor",
+              result: "ok",
+              detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8"
+            }, {
+              target: "payments",
+              node: "pollux",
+              result: "ok",
+              detail: "refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01"
+            }, {
+              target: "qbittorrent",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: pinned tag (5.1.4)"
+            }, {
+              target: "speedtest",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: monitor-only"
+            }, {
+              target: "internal-api",
+              node: "castor",
+              result: "fail",
+              detail: "401 Unauthorized · registry token expired"
+            }, {
+              target: "redis-cache",
+              node: "helios",
+              result: "warn",
+              detail: "skipped: agent offline at run time"
+            }],
+            more: "36 more targets · digest current · no change"
+          }, {
+            at: "2026-06-02 02:00",
+            trigger: "scheduled",
             outcome: "ok",
-            detail: "42 scanned · 1 digest refreshed · 1 new major · 1 pinned skipped"
+            duration: "0:42",
+            summary: "42 checked · 1 refreshed · 2 skipped · 39 current",
+            detail: "partially skipped — pinned and monitor-only policies",
+            targets: [{
+              target: "traefik",
+              node: "castor",
+              result: "ok",
+              detail: "refreshed sha256:31f09ca12…77b0 → sha256:8be4471aa…d9c2"
+            }, {
+              target: "qbittorrent",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: pinned tag (5.1.4)"
+            }, {
+              target: "speedtest",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: monitor-only"
+            }],
+            more: "39 more targets · digest current · no change"
+          }, {
+            at: "2026-06-01 02:00",
+            trigger: "scheduled",
+            outcome: "ok",
+            duration: "0:40",
+            summary: "42 checked · 0 refreshed · 2 skipped · 40 current",
+            detail: "no change",
+            targets: [{
+              target: "qbittorrent",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: pinned tag (5.1.4)"
+            }, {
+              target: "speedtest",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: monitor-only"
+            }],
+            more: "40 more targets · digest current · no change"
+          }, {
+            at: "2026-05-31 14:05",
+            trigger: "manual · roberto",
+            outcome: "ok",
+            duration: "0:09",
+            summary: "1 checked · 1 refreshed",
+            detail: "scoped to traefik",
+            targets: [{
+              target: "traefik",
+              node: "castor",
+              result: "ok",
+              detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8"
+            }]
+          }],
+          dryRun: {
+            summary: "Would refresh 2 workloads on castor and pollux · 2 skipped: pinned tag, monitor-only · 1 check failed: registry auth · 1 unreachable: helios.",
+            wouldLabel: "Would refresh",
+            rows: [{
+              target: "traefik",
+              node: "castor",
+              result: "would",
+              detail: "sha256:e21097bb4…44a8 → sha256:7af3320dd…11ac"
+            }, {
+              target: "payments",
+              node: "pollux",
+              result: "would",
+              detail: "sha256:c2218bd55…8a01 → sha256:e90fa1c77…22bd"
+            }, {
+              target: "qbittorrent",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: pinned tag (5.1.4) — policy"
+            }, {
+              target: "speedtest",
+              node: "castor",
+              result: "skip",
+              detail: "skipped: monitor-only — policy"
+            }, {
+              target: "internal-api",
+              node: "castor",
+              result: "fail",
+              detail: "can’t check: 401 Unauthorized · registry token expired"
+            }, {
+              target: "redis-cache",
+              node: "helios",
+              result: "warn",
+              detail: "unreachable: agent offline · would be skipped"
+            }],
+            more: "36 more targets · digest current · no change",
+            notes: ["Same-reference digest refresh only — a refresh is never a version upgrade.", "Pinned and monitor-only workloads are skipped by policy.", "IaC will not be affected."]
+          },
+          runToast: {
+            kind: "warn",
+            icon: "triangle-alert",
+            sticky: true,
+            title: "Digest refresh finished with problems",
+            msg: "2 refreshed · <span class=\"mono\">internal-api</span> still fails registry auth · <span class=\"mono\">helios</span> skipped (agent offline)."
           }
         }, {
           id: "image-scan",
           category: "scan",
           name: "Scan images (monitor-only)",
           schedule: "Daily · 08:30 UTC",
+          cron: "30 8 * * *",
           scope: "All workloads",
-          state: "enabled",
-          next: "in 6h",
-          configSource: "/config/driftlock.yaml",
-          lastRun: {
-            at: "2026-05-31 08:31",
+          nodes: ["castor", "pollux", "rhea", "helios"],
+          enabled: true,
+          next: "in 18h",
+          nextAt: "2026-06-04 08:30 UTC",
+          source: "file",
+          configSource: "/config/runhold.yaml",
+          history: [{
+            at: "2026-06-03 08:31",
+            trigger: "scheduled",
             outcome: "warn",
-            detail: "Partial — couldn’t reach helios · agent offline; 1 workload skipped"
+            duration: "0:12",
+            summary: "37 of 42 checked · 1 newer digest seen · 2 newer releases seen · 5 unreachable",
+            detail: "partial — helios unreachable; its workloads were skipped",
+            targets: [{
+              target: "traefik",
+              node: "castor",
+              result: "ok",
+              detail: "newer digest published · reported only — a scan never acts"
+            }, {
+              target: "qbittorrent",
+              node: "castor",
+              result: "ok",
+              detail: "5.1.5 and 5.2.0 published · informational — adopt via IaC"
+            }, {
+              target: "redis-cache",
+              node: "helios",
+              result: "warn",
+              detail: "unreachable: agent offline"
+            }, {
+              target: "rabbitmq",
+              node: "helios",
+              result: "warn",
+              detail: "unreachable: agent offline"
+            }],
+            more: "33 more targets · no change"
+          }, {
+            at: "2026-06-02 08:30",
+            trigger: "scheduled",
+            outcome: "ok",
+            duration: "0:11",
+            summary: "42 checked · 0 changes",
+            detail: "no change (monitor-only)",
+            targets: [],
+            more: "42 targets · no change"
+          }],
+          runToast: {
+            kind: "ok",
+            icon: "circle-check",
+            title: "Scan complete",
+            msg: "37 of 42 checked · nothing new since 08:31 · <span class=\"mono\">helios</span> still unreachable."
           }
         }, {
           id: "prune",
           category: "prune",
           name: "Weekly prune",
           schedule: "Weekly · Sun 04:30 UTC",
-          scope: "All nodes · volumes=false",
-          state: "enabled",
+          cron: "30 4 * * 0",
+          scope: "All nodes",
+          nodes: ["castor", "pollux", "rhea", "helios"],
+          enabled: true,
           next: "in 4d",
-          configSource: "/config/driftlock.yaml",
-          lastRun: {
-            at: "2026-05-25 04:30",
+          nextAt: "2026-06-07 04:30 UTC",
+          source: "ui",
+          createdBy: "ada",
+          created: "2026-01-12",
+          policy: {
+            until: "168h",
+            volumes: false,
+            allImages: false
+          },
+          history: [{
+            at: "2026-05-31 04:30",
+            trigger: "scheduled",
             outcome: "ok",
-            detail: "Reclaimed 1.84 GB · 12 containers · 31 images"
+            duration: "1:07",
+            summary: "Reclaimed 1.84 GB · 12 containers · 31 images · helios skipped",
+            detail: "helios skipped: agent offline",
+            targets: [{
+              target: "castor",
+              node: "castor",
+              result: "ok",
+              detail: "reclaimed 1.12 GB · 7 stopped containers · 19 dangling images · 0.3 GB build cache"
+            }, {
+              target: "pollux",
+              node: "pollux",
+              result: "ok",
+              detail: "reclaimed 0.51 GB · 3 stopped containers · 8 dangling images"
+            }, {
+              target: "rhea",
+              node: "rhea",
+              result: "ok",
+              detail: "reclaimed 0.21 GB · 2 stopped containers · 4 dangling images"
+            }, {
+              target: "helios",
+              node: "helios",
+              result: "warn",
+              detail: "skipped: agent offline · last contact 2026-05-31 04:12"
+            }]
+          }, {
+            at: "2026-05-24 04:30",
+            trigger: "scheduled",
+            outcome: "ok",
+            duration: "0:58",
+            summary: "Reclaimed 0.92 GB · 9 containers · 17 images",
+            detail: "all nodes pruned",
+            targets: [{
+              target: "castor",
+              node: "castor",
+              result: "ok",
+              detail: "reclaimed 0.46 GB · 4 stopped containers · 9 dangling images"
+            }, {
+              target: "pollux",
+              node: "pollux",
+              result: "ok",
+              detail: "reclaimed 0.31 GB · 3 stopped containers · 5 dangling images"
+            }, {
+              target: "rhea",
+              node: "rhea",
+              result: "ok",
+              detail: "reclaimed 0.15 GB · 2 stopped containers · 3 dangling images"
+            }, {
+              target: "helios",
+              node: "helios",
+              result: "ok",
+              detail: "reclaimed 0.0 GB · nothing to prune"
+            }]
+          }],
+          dryRun: {
+            summary: "Would delete 11 stopped containers, 34 dangling images, and 1.8 GB of build cache across castor, pollux, and rhea · ~11.1 GB reclaimable · helios skipped: agent offline.",
+            wouldLabel: "Would delete",
+            rows: [{
+              target: "castor",
+              node: "castor",
+              result: "would",
+              detail: "6 stopped containers (0.4 GB) · 21 dangling images (6.1 GB) · build cache 1.4 GB"
+            }, {
+              target: "pollux",
+              node: "pollux",
+              result: "would",
+              detail: "3 stopped containers (0.2 GB) · 8 dangling images (1.5 GB) · build cache 0.3 GB"
+            }, {
+              target: "rhea",
+              node: "rhea",
+              result: "would",
+              detail: "2 stopped containers (0.2 GB) · 5 dangling images (0.9 GB) · build cache 0.1 GB"
+            }, {
+              target: "helios",
+              node: "helios",
+              result: "warn",
+              detail: "unreachable: agent offline · would be skipped"
+            }],
+            notes: ["Named volumes are excluded (volumes=false) and tagged images are kept (all_images=false).", "Running resources are never touched.", "Deletion is permanent for the runtime objects listed. IaC will not be affected."]
+          },
+          runToast: {
+            kind: "ok",
+            icon: "circle-check",
+            title: "Prune complete",
+            msg: "Reclaimed <span class=\"mono\">9.3 GB</span> across 3 nodes · <span class=\"mono\">helios</span> skipped (agent offline)."
           }
         }];
 
-        /* Recent runs — the cross-job execution history (maintenance.md § Recent runs). */
+        /* Recent runs — cross-job execution history (maintenance.md § Recent runs).
+     jobId links each row to its job detail; every run also has audit entries. */
         const maintenanceRuns = [{
-          t: "2026-05-31 08:31",
+          t: "2026-06-03 08:31",
+          jobId: "image-scan",
           job: "Scan images (monitor-only)",
           outcome: "warn",
-          detail: "Partial — helios unreachable; 1 workload skipped",
+          detail: "Partial — helios unreachable; 5 workloads skipped",
           duration: "0:12"
         }, {
-          t: "2026-05-31 02:00",
+          t: "2026-06-03 02:00",
+          jobId: "image-check",
           job: "Nightly image digest refresh",
-          outcome: "ok",
-          detail: "42 scanned · 1 refreshed · 1 pinned skipped",
-          duration: "0:42"
+          outcome: "fail",
+          detail: "2 refreshed · 1 failed: registry auth (internal-api)",
+          duration: "0:47"
         }, {
-          t: "2026-05-30 08:30",
+          t: "2026-06-02 08:30",
+          jobId: "image-scan",
           job: "Scan images (monitor-only)",
           outcome: "ok",
-          detail: "42 scanned · 0 changes (monitor-only)",
+          detail: "42 checked · 0 changes (monitor-only)",
           duration: "0:11"
         }, {
-          t: "2026-05-25 04:30",
+          t: "2026-06-02 02:00",
+          jobId: "image-check",
+          job: "Nightly image digest refresh",
+          outcome: "ok",
+          detail: "1 refreshed · 2 skipped: pinned tag, monitor-only",
+          duration: "0:42"
+        }, {
+          t: "2026-05-31 04:30",
+          jobId: "prune",
           job: "Weekly prune",
           outcome: "ok",
-          detail: "Reclaimed 1.84 GB across 3 nodes",
+          detail: "Reclaimed 1.84 GB · helios skipped: agent offline",
           duration: "1:07"
         }];
 
@@ -10259,6 +13704,7 @@
      to its entry. */
         const activity = [{
           t: "2026-06-03 14:01",
+          rel: "4m ago",
           actor: "roberto",
           action: "image_digest_refresh",
           target: "traefik",
@@ -10268,6 +13714,7 @@
           detail: "updated sha256:8be4… → sha256:e210…"
         }, {
           t: "2026-06-03 14:00",
+          rel: "5m ago",
           actor: "scheduler",
           action: "service_update",
           target: "api-gateway",
@@ -10277,6 +13724,7 @@
           detail: "rolling update started · 3 tasks"
         }, {
           t: "2026-06-03 13:56",
+          rel: "9m ago",
           actor: "scheduler",
           action: "service_rollback",
           target: "payments",
@@ -10286,6 +13734,7 @@
           detail: "rollback paused · failure ratio exceeded"
         }, {
           t: "2026-06-03 13:46",
+          rel: "19m ago",
           actor: "roberto",
           action: "service_restart",
           target: "traefik",
@@ -10295,6 +13744,7 @@
           detail: "rolling · 2 tasks"
         }, {
           t: "2026-06-03 13:04",
+          rel: "1h ago",
           actor: "scheduler",
           action: "job_run",
           target: "backup-runner",
@@ -10304,6 +13754,7 @@
           detail: "completed · exit 0 · 1.2 GB"
         }, {
           t: "2026-06-03 11:20",
+          rel: "3h ago",
           actor: "scheduler",
           action: "node_prune",
           target: "pollux",
@@ -10313,6 +13764,7 @@
           detail: "reclaimed 1.84 GB"
         }, {
           t: "2026-06-03 10:58",
+          rel: "3h ago",
           actor: "ada",
           action: "container_remove",
           target: "redis-cache.1",
@@ -10322,6 +13774,7 @@
           detail: "removed stopped container"
         }, {
           t: "2026-06-03 08:31",
+          rel: "6h ago",
           actor: "scheduler",
           action: "image_scan",
           target: "helios",
@@ -10331,6 +13784,7 @@
           detail: "partial · agent offline · 1 skipped"
         }, {
           t: "2026-06-03 08:00",
+          rel: "6h ago",
           actor: "scheduler",
           action: "image_digest_refresh",
           target: "internal-api",
@@ -10340,6 +13794,7 @@
           detail: "401 Unauthorized · token expired"
         }, {
           t: "2026-06-03 03:30",
+          rel: "11h ago",
           actor: "roberto",
           action: "terminal_session",
           target: "jellyfin",
@@ -10349,6 +13804,7 @@
           detail: "opened shell on pollux"
         }, {
           t: "2026-06-03 03:01",
+          rel: "11h ago",
           actor: "scheduler",
           action: "image_digest_refresh",
           target: "qbittorrent",
@@ -10358,6 +13814,7 @@
           detail: "skipped: pinned tag"
         }, {
           t: "2026-06-03 03:00",
+          rel: "11h ago",
           actor: "scheduler",
           action: "image_digest_refresh",
           target: "postgres",
@@ -10478,7 +13935,7 @@
   try {
     (() => {
       /* ============================================================================
-   DriftLock pickers — shared date/time utilities
+   Runhold pickers — shared date/time utilities
    Pure, framework-free helpers used by <DatePicker>, <TimePicker>, and the
    composing <RangePicker>. Locale-aware labels, configurable display vs. value
    formats, forgiving parsing, clamping, and range math live here so the three
@@ -10767,7 +14224,7 @@
 // ui_kits/web/Landing.jsx
   try {
     (() => {
-      /* DriftLock open-source site — single-file React landing */
+      /* Runhold open-source site — single-file React landing */
       const {
         useRef,
         useEffect,
@@ -10821,7 +14278,7 @@
           alt: ""
         }), /*#__PURE__*/React.createElement("span", {
           className: "wm"
-        }, "Drift", /*#__PURE__*/React.createElement("b", null, "Lock"))), /*#__PURE__*/React.createElement("div", {
+        }, "Run", /*#__PURE__*/React.createElement("b", null, "hold"))), /*#__PURE__*/React.createElement("div", {
           className: "links"
         }, /*#__PURE__*/React.createElement("a", {
           href: "#features"
@@ -10851,7 +14308,7 @@
 
       function Hero() {
         const [copied, setCopied] = useState(false);
-        const cmd = "docker run -d ghcr.io/driftlock/console";
+        const cmd = "docker run -d ghcr.io/runhold/console";
         const copy = () => {
           navigator.clipboard?.writeText(cmd);
           setCopied(true);
@@ -10869,16 +14326,16 @@
           className: "accent"
         }, "control room"), " for container runtime ops"), /*#__PURE__*/React.createElement("p", {
           className: "lede"
-        }, "DriftLock is an IaC-safe runtime console. Observe what's actually running across your swarm, catch digest drift, and take safe, auditable actions \u2014 without ever touching your declared state."), /*#__PURE__*/React.createElement("div", {
+        }, "Runhold is an IaC-safe runtime console. See what's actually running across your swarm, then inspect, maintain, and recover it with safe, auditable actions \u2014 without ever touching your declared state."), /*#__PURE__*/React.createElement("div", {
           className: "cta"
         }, /*#__PURE__*/React.createElement("a", {
-          className: "btn primary",
+          className: "btn primary lg",
           href: "#"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "book-open",
           size: 16
         }), " Get started"), /*#__PURE__*/React.createElement("a", {
-          className: "btn ghost",
+          className: "btn secondary lg",
           href: "#"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "github",
@@ -10929,7 +14386,7 @@
           className: "dot"
         }), /*#__PURE__*/React.createElement("span", {
           className: "url"
-        }, "console.driftlock.local / workloads")), /*#__PURE__*/React.createElement("div", {
+        }, "console.runhold.local / workloads")), /*#__PURE__*/React.createElement("div", {
           className: "shotbox"
         }, /*#__PURE__*/React.createElement("div", {
           className: "cprev"
@@ -10944,7 +14401,7 @@
             width: 20,
             height: 20
           }
-        }), "Drift", /*#__PURE__*/React.createElement("b", null, "Lock")), /*#__PURE__*/React.createElement("div", {
+        }), "Run", /*#__PURE__*/React.createElement("b", null, "hold")), /*#__PURE__*/React.createElement("div", {
           className: "ni"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "layout-dashboard",
@@ -10986,12 +14443,12 @@
         }, r.img), /*#__PURE__*/React.createElement("span", {
           className: "st"
         }, /*#__PURE__*/React.createElement("span", {
-          className: "sbadgep ok"
+          className: "sbadge ok"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "circle-check",
           size: 12
         }), "Running"), r.drift && /*#__PURE__*/React.createElement("span", {
-          className: "driftp"
+          className: "badge drift"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "git-compare",
           size: 12
@@ -11012,7 +14469,7 @@
         d: "Restarts, removals, and prunes are explicit, scoped, and recorded. Every action names its blast radius first."
       }, {
         icon: "terminal-square",
-        t: "Logs &amp; terminals in context",
+        t: "Logs & terminals in context",
         d: "Open a live log stream or a shell session for any task without leaving the service you're inspecting."
       }, {
         icon: "calendar-clock",
@@ -11034,7 +14491,7 @@
           className: "head"
         }, /*#__PURE__*/React.createElement("div", {
           className: "eyebrow2"
-        }, "Built for operators"), /*#__PURE__*/React.createElement("h2", null, "Observability and safe actions, together"), /*#__PURE__*/React.createElement("p", null, "Most tools split \"look at it\" from \"do something about it.\" DriftLock blends them \u2014 so you understand runtime state and act on it from the same place.")), /*#__PURE__*/React.createElement("div", {
+        }, "Built for operators"), /*#__PURE__*/React.createElement("h2", null, "Observability and safe actions, together"), /*#__PURE__*/React.createElement("p", null, "Most tools split \"look at it\" from \"do something about it.\" Runhold blends them \u2014 so you understand runtime state and act on it from the same place.")), /*#__PURE__*/React.createElement("div", {
           className: "feat-grid"
         }, FEATURES.map(f => /*#__PURE__*/React.createElement("div", {
           className: "feat",
@@ -11044,15 +14501,7 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: f.icon,
           size: 19
-        })), /*#__PURE__*/React.createElement("h3", {
-          dangerouslySetInnerHTML: {
-            __html: f.t
-          }
-        }), /*#__PURE__*/React.createElement("p", {
-          dangerouslySetInnerHTML: {
-            __html: f.d
-          }
-        }))))));
+        })), /*#__PURE__*/React.createElement("h3", null, f.t), /*#__PURE__*/React.createElement("p", null, f.d))))));
       }
 
       const IS = ["Observes the real runtime state of your cluster", "Restarts and removes runtime resources, safely", "Refreshes images to a newer digest of the same reference", "Surfaces drift, failures, and new-release awareness"];
@@ -11068,7 +14517,7 @@
           className: "head"
         }, /*#__PURE__*/React.createElement("div", {
           className: "eyebrow2"
-        }, "Honest by design"), /*#__PURE__*/React.createElement("h2", null, "What DriftLock is \u2014 and isn't"), /*#__PURE__*/React.createElement("p", null, "Infrastructure as Code stays the source of truth. DriftLock manages runtime state; it never authors deployments.")), /*#__PURE__*/React.createElement("div", {
+        }, "Honest by design"), /*#__PURE__*/React.createElement("h2", null, "What Runhold is \u2014 and isn't"), /*#__PURE__*/React.createElement("p", null, "Infrastructure as Code stays the source of truth. Runhold manages runtime state; it never authors deployments.")), /*#__PURE__*/React.createElement("div", {
           className: "notlist"
         }, /*#__PURE__*/React.createElement("div", null, IS.map(t => /*#__PURE__*/React.createElement("div", {
           className: "notrow is",
@@ -11108,7 +14557,7 @@
           alt: ""
         }), /*#__PURE__*/React.createElement("span", {
           className: "wm"
-        }, "Drift", /*#__PURE__*/React.createElement("b", null, "Lock"))), /*#__PURE__*/React.createElement("div", {
+        }, "Run", /*#__PURE__*/React.createElement("b", null, "hold"))), /*#__PURE__*/React.createElement("div", {
           className: "meta"
         }, /*#__PURE__*/React.createElement("a", {
           href: "#"

@@ -56,7 +56,7 @@ import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
-import DriftBadge from './DriftBadge.vue'
+import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
@@ -218,7 +218,7 @@ const staleTooltip = 'Agent offline — action unavailable'
     <!-- Status row -->
     <div class="wcard-status">
       <StatusBadge :status="computedStatus" />
-      <DriftBadge
+      <ConditionBadge
         v-for="flag in driftFlags"
         :key="flag"
         :type="flag"

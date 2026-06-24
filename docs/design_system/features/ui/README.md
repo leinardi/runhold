@@ -15,7 +15,7 @@ the committed screenshots with `make docs-screenshots`.
 reference that points to the corresponding `observability/<entity>.md` for the data model. Layout, interaction patterns, and action triggers live
 here, not in `observability/`. Visual rules (colours, tokens, badge anatomy, skeleton patterns) live in `docs/design_system/`.
 
-DriftLock should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
+Runhold should use an object-centric, context-preserving UI. It should not separate monitoring from operations into unrelated feature pages.
 
 Core principle:
 

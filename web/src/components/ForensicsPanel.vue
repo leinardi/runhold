@@ -22,7 +22,7 @@ import { XCircle } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DLWorkloadForensics } from '@/demo/dataset'
-import DriftBadge from './DriftBadge.vue'
+import ConditionBadge from './ConditionBadge.vue'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps<{
@@ -40,7 +40,7 @@ const rollbackStatus = computed(() => {
 <template>
   <div class="forensics-panel">
     <div v-if="forensics.rollback" class="badge-row">
-      <DriftBadge type="rollback-detected" />
+      <ConditionBadge type="rollback-detected" />
       <span v-if="forensics.rollbackPhase" class="typechip lg">
         {{ t('workloads.detail.forensics.rollbackPrefix') }} {{ forensics.rollbackPhase }}
       </span>

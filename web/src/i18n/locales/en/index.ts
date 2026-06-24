@@ -20,6 +20,7 @@
 import activity from './activity.json'
 import badges from './badges.json'
 import common from './common.json'
+import connection from './connection.json'
 import containers from './containers.json'
 import dashboard from './dashboard.json'
 import detail from './detail.json'
@@ -38,6 +39,7 @@ export const messages = {
   ...activity,
   ...badges,
   ...common,
+  ...connection,
   ...containers,
   ...dashboard,
   ...detail,

@@ -16,6 +16,7 @@
         "patterns": [
           {
             "group": [
+              "explorations/**",
               "ui_kits/console/**",
               "ui_kits/web/**"
             ],
@@ -75,12 +76,17 @@
       "--border-default",
       "--border-strong",
       "--border-subtle",
+      "--card-highlight",
+      "--card-highlight-hover",
       "--danger",
       "--danger-bg",
       "--danger-border",
       "--danger-fg",
       "--danger-solid",
       "--danger-solid-hover",
+      "--density-cell-padding-y",
+      "--density-row-height",
+      "--density-section-gap",
       "--dur-base",
       "--dur-fast",
       "--dur-slow",
@@ -222,7 +228,14 @@
       "--weight-bold",
       "--weight-medium",
       "--weight-regular",
-      "--weight-semibold"
+      "--weight-semibold",
+      "--z-nav",
+      "--z-overlay",
+      "--z-popover",
+      "--z-skip-link",
+      "--z-sticky",
+      "--z-toast",
+      "--z-tooltip"
     ],
     "tokenKinds": {
       "--slate-12": "color",
@@ -306,6 +319,8 @@
       "--shadow-md": "shadow",
       "--shadow-lg": "shadow",
       "--shadow-pop": "shadow",
+      "--card-highlight": "color",
+      "--card-highlight-hover": "color",
       "--agent-online": "color",
       "--agent-degraded": "color",
       "--agent-offline": "color",
@@ -337,6 +352,9 @@
       "--edge-shadow": "shadow",
       "--fg-on-solid": "color",
       "--danger-solid-hover": "color",
+      "--density-row-height": "spacing",
+      "--density-cell-padding-y": "spacing",
+      "--density-section-gap": "spacing",
       "--font-sans": "font",
       "--font-cond": "font",
       "--font-mono": "font",
@@ -394,7 +412,14 @@
       "--ease-standard": "other",
       "--dur-fast": "other",
       "--dur-base": "other",
-      "--dur-slow": "other"
+      "--dur-slow": "other",
+      "--z-sticky": "other",
+      "--z-tooltip": "other",
+      "--z-popover": "other",
+      "--z-overlay": "other",
+      "--z-toast": "other",
+      "--z-nav": "other",
+      "--z-skip-link": "other"
     },
     "fontFamilies": [
       "IBM Plex Mono",

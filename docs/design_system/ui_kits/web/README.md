@@ -1,6 +1,6 @@
-# DriftLock open-source site — UI kit
+# Runhold open-source site — UI kit
 
-A single-page marketing / project site for the open-source DriftLock console. It reuses the same
+A single-page marketing / project site for the open-source Runhold console. It reuses the same
 design tokens and control-room aesthetic as the product, so the brand reads consistently from landing
 page to console.
 
@@ -19,7 +19,7 @@ Open `index.html`. Loads React 18 + Babel, Lucide, the design tokens (`../../col
   visitors see the current product. Nav taxonomy and status vocabulary track the console UI kit.
 - **Features** — six cards: observe across nodes, digest-aware refresh, safe/auditable actions,
   logs &amp; terminals, scheduled maintenance, release awareness.
-- **Scope** — "What DriftLock is — and isn't": the honest is/isn't list that encodes the core principle
+- **Scope** — "What Runhold is — and isn't": the honest is/isn't list that encodes the core principle
   that IaC stays the source of truth.
 - **Footer** — brand, links, GPLv3 license.
 

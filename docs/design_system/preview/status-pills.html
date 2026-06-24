@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -29,78 +29,9 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical .pill component — shared with the console kit, no local copy. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <style>
-      .pill {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 22px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-weight: var(--weight-semibold);
-          font-size: var(--text-micro);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-      }
-
-      .dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-      }
-
-      .pulse {
-          box-shadow: 0 0 0 0 currentColor;
-          animation: p 1.9s var(--ease-out) infinite;
-      }
-
-      @keyframes p {
-          0% {
-              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
-          }
-          70%, 100% {
-              box-shadow: 0 0 0 5px transparent
-          }
-      }
-
-      .ok {
-          background: var(--ok-bg);
-          border-color: var(--ok-border);
-          color: var(--ok-fg);
-      }
-
-      .warn {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
-      }
-
-      .danger {
-          background: var(--danger-bg);
-          border-color: var(--danger-border);
-          color: var(--danger-fg);
-      }
-
-      .info {
-          background: var(--info-bg);
-          border-color: var(--info-border);
-          color: var(--info-fg);
-      }
-
-      .rel {
-          background: var(--release-bg);
-          border-color: var(--release-border);
-          color: var(--release-fg);
-      }
-
-      .neutral {
-          background: var(--surface-3);
-          border-color: var(--border-default);
-          color: var(--fg-muted);
-      }
-
       .row2 {
           display: flex;
           flex-wrap: wrap;
@@ -112,19 +43,19 @@
 <body>
 <div class="lbl">Status pills · color + label, never color alone</div>
 <div class="row2">
-  <span class="pill ok"><span class="dot pulse" style="background:var(--ok)"></span>Synced</span>
-  <span class="pill ok"><span class="dot" style="background:var(--ok)"></span>Running</span>
-  <span class="pill warn"><span class="dot" style="background:var(--warn)"></span>Drift</span>
-  <span class="pill warn"><span class="dot" style="background:var(--warn)"></span>Degraded</span>
-  <span class="pill danger"><span class="dot" style="background:var(--danger)"></span>Failed</span>
-  <span class="pill danger"><span class="dot" style="background:var(--danger)"></span>Unreachable</span>
+  <span class="pill ok"><span class="d pulse"></span>Synced</span>
+  <span class="pill ok"><span class="d"></span>Running</span>
+  <span class="pill warn"><span class="d"></span>Drift</span>
+  <span class="pill warn"><span class="d"></span>Degraded</span>
+  <span class="pill danger"><span class="d"></span>Failed</span>
+  <span class="pill danger"><span class="d"></span>Unreachable</span>
 </div>
 <div class="row2">
-  <span class="pill info"><span class="dot pulse" style="background:var(--info)"></span>Updating</span>
-  <span class="pill info"><span class="dot" style="background:var(--info)"></span>Pending</span>
-  <span class="pill rel"><span class="dot" style="background:var(--release)"></span>New release</span>
-  <span class="pill neutral"><span class="dot" style="background:var(--fg-faint)"></span>Stopped</span>
-  <span class="pill neutral"><span class="dot" style="background:var(--fg-faint)"></span>Paused</span>
+  <span class="pill info"><span class="d pulse"></span>Updating</span>
+  <span class="pill info"><span class="d"></span>Pending</span>
+  <span class="pill release"><span class="d"></span>New release</span>
+  <span class="pill neutral"><span class="d"></span>Stopped</span>
+  <span class="pill neutral"><span class="d"></span>Paused</span>
 </div>
 </body>
 </html>

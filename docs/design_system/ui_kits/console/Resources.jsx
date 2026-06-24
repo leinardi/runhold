@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Resources — non-primary Docker objects (resources.md): networks, volumes,
@@ -57,8 +57,7 @@ function ResActions({ removable, onRemove }) {
         <button className="iconact" title="Show consumers" aria-label="Show consumers"><Icon name="share-2" size={15} /></button>
         {removable
             ? <button className="iconact" title="Remove" aria-label="Remove" onClick={onRemove}><Icon name="trash-2" size={15} /></button>
-            : <span className="has-tip"><button className="iconact" disabled aria-label="Remove"><Icon name="trash-2" size={15} /></button><span
-                className="tip">In use — removal blocked</span></span>}
+            : <BlockedBtn className="iconact" icon="trash-2" iconSize={15} ariaLabel="Remove" reason="In use — removal blocked" />}
       </div>
   );
 }
@@ -67,6 +66,9 @@ function Resources({ data, onPreflight }) {
   const [tab, setTab] = _useStateRes("networks");
   const [q, setQ] = _useStateRes("");
   const [safeOnly, setSafeOnly] = _useStateRes(false);
+  // Sortable headers (review 4.2): unsorted → asc → desc → unsorted.
+  const [sort, setSort] = _useStateRes({ key: null, dir: 1 });
+  const onSort = (k) => setSort((s) => s.key !== k ? { key: k, dir: 1 } : s.dir === 1 ? { key: k, dir: -1 } : { key: null, dir: 1 });
   const r = data.resources;
 
   const ql = q.trim().toLowerCase();
@@ -77,12 +79,13 @@ function Resources({ data, onPreflight }) {
       (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql))
       && (!safeOnly || isRemovable(t, x)));
 
-  const rows = filterRows(tab, r[tab]);
+  const rows = sortRows(filterRows(tab, r[tab]), sort);
   const isEmpty = rows.length === 0;
   const supportsSafe = tab !== "images";
   const changeTab = (id) => {
     setTab(id);
     setSafeOnly(false);
+    setSort({ key: null, dir: 1 });
   };
   const clearAll = () => {
     setQ("");
@@ -125,19 +128,17 @@ function Resources({ data, onPreflight }) {
                 {tab === "networks" && (
                     <table className="tbl flip">
                       <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Driver</th>
+                      <tr><SortTh label="Name" k="name" sort={sort} onSort={onSort} /><SortTh label="Driver" k="driver" sort={sort} onSort={onSort} />
                         <th>Scope</th>
                         <th>Attachable</th>
                         <th>Internal</th>
-                        <th className="num">Used by</th>
+                        <SortTh label="Used by" k="usedBy" num sort={sort} onSort={onSort} />
                         <th>Safe to remove?</th>
                         <th className="col-actions" style={{ width: 132 }}>Actions</th>
                       </tr>
                       </thead>
                       <tbody>{rows.map((n) => (
-                          <tr key={n.name} style={{ cursor: "default" }}>
+                          <tr key={n.name}>
                             <th scope="row" className="rowhead">{n.name}</th>
                             <td data-label="Driver" className="subtle">{n.driver}</td>
                             <td data-label="Scope" className="subtle">{n.scope}</td>
@@ -154,11 +155,10 @@ function Resources({ data, onPreflight }) {
                 {tab === "volumes" && (
                     <table className="tbl flip">
                       <thead>
-                      <tr>
-                        <th>Name</th>
+                      <tr><SortTh label="Name" k="name" sort={sort} onSort={onSort} />
                         <th>Driver</th>
                         <th>Mountpoint</th>
-                        <th className="num">Used by</th>
+                        <SortTh label="Used by" k="usedBy" num sort={sort} onSort={onSort} />
                         <th>Last seen used</th>
                         <th>Protected?</th>
                         <th>Reclaim candidate?</th>
@@ -166,7 +166,7 @@ function Resources({ data, onPreflight }) {
                       </tr>
                       </thead>
                       <tbody>{rows.map((v) => (
-                          <tr key={v.name} style={{ cursor: "default" }}>
+                          <tr key={v.name}>
                             <th scope="row" className="rowhead">{v.name}</th>
                             <td data-label="Driver" className="subtle">{v.driver}</td>
                             <td data-label="Mountpoint" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{v.mountpoint || "—"}</td>
@@ -186,17 +186,16 @@ function Resources({ data, onPreflight }) {
                 {tab === "configs" && (
                     <table className="tbl flip">
                       <thead>
-                      <tr>
-                        <th>Name</th>
+                      <tr><SortTh label="Name" k="name" sort={sort} onSort={onSort} />
                         <th>Created</th>
-                        <th className="num">Used by services</th>
+                        <SortTh label="Used by services" k="usedBy" num sort={sort} onSort={onSort} />
                         <th>Labels</th>
                         <th>Safe to remove?</th>
                         <th className="col-actions" style={{ width: 132 }}>Actions</th>
                       </tr>
                       </thead>
                       <tbody>{rows.map((c) => (
-                          <tr key={c.name} style={{ cursor: "default" }}>
+                          <tr key={c.name}>
                             <th scope="row" className="rowhead">{c.name}</th>
                             <td data-label="Created" className="subtle">{c.created}</td>
                             <td data-label="Used by services" className="num">{c.usedBy}</td>
@@ -215,17 +214,16 @@ function Resources({ data, onPreflight }) {
                       <div className="res-note"><Icon name="eye-off" size={14} />Metadata only — secret values are never shown.</div>
                       <table className="tbl flip">
                         <thead>
-                        <tr>
-                          <th>Name</th>
+                        <tr><SortTh label="Name" k="name" sort={sort} onSort={onSort} />
                           <th>Created</th>
-                          <th className="num">Used by services</th>
+                          <SortTh label="Used by services" k="usedBy" num sort={sort} onSort={onSort} />
                           <th>Labels</th>
                           <th>Safe to remove?</th>
                           <th className="col-actions" style={{ width: 132 }}>Actions</th>
                         </tr>
                         </thead>
                         <tbody>{rows.map((s) => (
-                            <tr key={s.name} style={{ cursor: "default" }}>
+                            <tr key={s.name}>
                               <th scope="row" className="rowhead">{s.name}</th>
                               <td data-label="Created" className="subtle">{s.created}</td>
                               <td data-label="Used by services" className="num">{s.usedBy}</td>
@@ -241,18 +239,17 @@ function Resources({ data, onPreflight }) {
                 {tab === "images" && (
                     <table className="tbl flip">
                       <thead>
-                      <tr>
-                        <th>Reference</th>
+                      <tr><SortTh label="Reference" k="ref" sort={sort} onSort={onSort} />
                         <th>Digest</th>
                         <th>Platform</th>
-                        <th className="num">Size</th>
-                        <th className="num">Used by</th>
+                        <SortTh label="Size" k="size" num sort={sort} onSort={onSort} /><SortTh label="Used by" k="usedBy" num sort={sort}
+                                                                                                onSort={onSort} />
                         <th>Policy</th>
                         <th>Update</th>
                       </tr>
                       </thead>
                       <tbody>{rows.map((im) => (
-                          <tr key={im.ref} style={{ cursor: "default" }}>
+                          <tr key={im.ref}>
                             <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{im.ref}</th>
                             <td data-label="Digest" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{fmtDigest(im.digest)}</td>
                             <td data-label="Platform" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{im.platform || "—"}</td>

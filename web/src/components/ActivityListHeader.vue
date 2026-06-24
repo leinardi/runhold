@@ -33,7 +33,7 @@ defineProps<{
     :class="{ 'act-head--compact': compact }"
     aria-hidden="true"
   >
-    <span>{{ t('activity.list.headers.when') }}</span>
+    <span>{{ t('activity.list.headers.when') }}<span class="tz-badge">{{ t('common.utc') }}</span></span>
     <span />
     <span>{{ t('activity.list.headers.actor') }}</span>
     <span>{{ t('activity.list.headers.action') }}</span>

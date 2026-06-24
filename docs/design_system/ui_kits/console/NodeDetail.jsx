@@ -1,34 +1,27 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Node detail (agent status + prune preview) and the Swarm Task view */
 const { useState: _useStateNode } = React;
 
 function DisabledAction({ label, icon, reason }) {
-  return (
-      <span className="has-tip">
-      <button className="btn secondary" disabled>
-        <Icon name={icon} size={15} />{label}
-      </button>
-      <span className="tip">{reason}</span>
-    </span>
-  );
+  return <BlockedBtn className="btn secondary" icon={icon} label={label} reason={reason} />;
 }
 
 function PrunePreview({ node }) {
@@ -202,7 +195,7 @@ function NodeDetail({ node, data, onBack, onRunPrune, onViewContainers, onOpenAg
                 </thead>
                 <tbody>
                 {locals.map((s) => (
-                    <tr key={s.id} style={{ cursor: "default" }}>
+                    <tr key={s.id}>
                       <td data-label="Workload" style={{ fontWeight: "var(--weight-semibold)" }}>{s.id}</td>
                       <td data-label="Image" className="img">{s.image}</td>
                       <td data-label="State">
@@ -272,8 +265,7 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
   };
   const Act = ({ icon, label, on }) => (
       stale
-          ? <span className="has-tip"><button className="cardact" disabled aria-label={label}><Icon name={icon} size={16} /></button><span
-              className="tip">Agent offline — action unavailable</span></span>
+          ? <BlockedBtn className="cardact" icon={icon} iconSize={16} ariaLabel={label} reason="Agent offline — action unavailable" />
           : <button className="cardact" title={label} aria-label={label} onClick={(e) => {
             e.stopPropagation();
             on && on();
@@ -297,7 +289,7 @@ function ContainerCard({ c, wl, stale, onOpenContainer, onLogs, onTerminal, onRe
         </div>
         <div className="ccard-status">
           <StatusBadge status={c.state} />
-          {stale && <DriftBadge kind="agent-offline" />}
+          {stale && <ConditionBadge kind="agent-offline" />}
         </div>
         <div className="wcard-fields">
           <span className="fk">Image</span>

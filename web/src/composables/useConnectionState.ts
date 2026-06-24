@@ -21,7 +21,24 @@ import { ref } from 'vue'
 
 export const isConnected = ref(false)
 export const isReconnecting = ref(false)
+export const retryAt = ref<number | null>(null)
+export const retryAttempt = ref(0)
+
+const BASE_DELAY_MS = 2000
+const MAX_DELAY_MS = 16000
+
+export function scheduleRetry(): number {
+  retryAttempt.value += 1
+  const delay = Math.min(BASE_DELAY_MS * 2 ** (retryAttempt.value - 1), MAX_DELAY_MS)
+  retryAt.value = Date.now() + delay
+  return delay
+}
+
+export function resetRetry() {
+  retryAttempt.value = 0
+  retryAt.value = null
+}
 
 export function useConnectionState() {
-  return { isConnected, isReconnecting }
+  return { isConnected, isReconnecting, retryAt, retryAttempt, scheduleRetry, resetRetry }
 }

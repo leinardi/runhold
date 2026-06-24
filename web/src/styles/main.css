@@ -20,6 +20,11 @@
 @import "./tokens.css";
 @import "./overflow.css";
 @import "tailwindcss";
+@import "./badges.css";
+@import "./surfaces.css";
+@import "./tables.css";
+@import "./inputs.css";
+@import "./forensics.css";
 
 /* Base reset — apply token-based defaults to root */
 html {
@@ -41,56 +46,7 @@ html {
   outline-offset: 2px;
 }
 
-/* ---- Base table styles (.tbl) ---- */
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.tbl th {
-  font-family: var(--font-cond);
-  font-size: var(--text-micro);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  text-align: left;
-  font-weight: var(--weight-semibold);
-  padding: var(--space-2-5) var(--space-3-5);
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
-}
-
-.tbl td {
-  padding: var(--space-3) var(--space-3-5);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--text-sm);
-  vertical-align: middle;
-}
-
-.tbl tbody tr {
-  transition: background var(--dur-fast);
-}
-
-.tbl tbody tr:hover {
-  background: var(--surface-1);
-}
-
-.tbl .num {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.tbl th.rowhead,
-.tbl .rowhead {
-  font-weight: var(--weight-semibold);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  text-transform: none;
-  letter-spacing: normal;
-  color: var(--fg);
-}
-
+/* ---- App-specific table extension: mobile card-flip reflow --------------- */
 @media (max-width: 768px) {
   .tbl.flip thead {
     position: absolute;
@@ -888,4 +844,17 @@ html {
   .rt-summary {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* ---- Accessibility utility ------------------------------------------------ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

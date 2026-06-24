@@ -36,6 +36,10 @@
       "group": "Components"
     },
     {
+      "path": "preview/blocked-action.html",
+      "group": "Components"
+    },
+    {
       "path": "preview/buttons.html",
       "group": "Components"
     },
@@ -79,7 +83,30 @@
       "group": "Components"
     },
     {
+      "path": "preview/maintenance-job.html",
+      "group": "Components",
+      "viewport": "760x900",
+      "subtitle": "Job row states (incl. offline target + inline run progress) and the dry-run blast-radius block",
+      "name": "Maintenance job row + dry run"
+    },
+    {
+      "path": "preview/pagination.html",
+      "group": "Components"
+    },
+    {
       "path": "preview/pickers.html",
+      "group": "Components"
+    },
+    {
+      "path": "preview/reconnect-countdown.html",
+      "group": "Components"
+    },
+    {
+      "path": "preview/reltime.html",
+      "group": "Components"
+    },
+    {
+      "path": "preview/sortable-header.html",
       "group": "Components"
     },
     {
@@ -153,12 +180,18 @@
       "name": "Open-source site UI kit"
     }
   ],
+  "templates": [],
   "globalCssPaths": [
     "colors_and_type.css",
-    "preview/card.css",
     "ui_kits/console/buttons.css",
-    "ui_kits/console/pickers.css",
+    "ui_kits/console/badges.css",
+    "ui_kits/console/inputs.css",
+    "ui_kits/console/surfaces.css",
+    "ui_kits/console/forensics.css",
+    "ui_kits/console/tables.css",
     "ui_kits/console/console.css",
+    "ui_kits/console/maintenance.css",
+    "ui_kits/console/pickers.css",
     "ui_kits/web/site.css",
     "styles.css"
   ],
@@ -650,6 +683,18 @@
       "definedIn": "colors_and_type.css"
     },
     {
+      "name": "--card-highlight",
+      "value": "oklch(1 0 0 / 0.05)",
+      "kind": "color",
+      "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--card-highlight-hover",
+      "value": "oklch(1 0 0 / 0.07)",
+      "kind": "color",
+      "definedIn": "colors_and_type.css"
+    },
+    {
       "name": "--bg-void",
       "value": "var(--slate-2)",
       "kind": "color",
@@ -986,6 +1031,20 @@
       "scope": "[data-theme=\"light\"]"
     },
     {
+      "name": "--card-highlight",
+      "value": "transparent",
+      "kind": "color",
+      "definedIn": "colors_and_type.css",
+      "scope": "[data-theme=\"light\"]"
+    },
+    {
+      "name": "--card-highlight-hover",
+      "value": "transparent",
+      "kind": "color",
+      "definedIn": "colors_and_type.css",
+      "scope": "[data-theme=\"light\"]"
+    },
+    {
       "name": "--agent-online",
       "value": "var(--ok)",
       "kind": "color",
@@ -1170,6 +1229,45 @@
       "value": "var(--red-5)",
       "kind": "color",
       "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--density-row-height",
+      "value": "48px",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--density-cell-padding-y",
+      "value": "var(--space-3)",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--density-section-gap",
+      "value": "var(--space-6)",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--density-row-height",
+      "value": "36px",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css",
+      "scope": "[data-density=\"compact\"]"
+    },
+    {
+      "name": "--density-cell-padding-y",
+      "value": "var(--space-2)",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css",
+      "scope": "[data-density=\"compact\"]"
+    },
+    {
+      "name": "--density-section-gap",
+      "value": "var(--space-4)",
+      "kind": "spacing",
+      "definedIn": "colors_and_type.css",
+      "scope": "[data-density=\"compact\"]"
     },
     {
       "name": "--font-sans",
@@ -1527,12 +1625,65 @@
       "kind": "other",
       "definedIn": "colors_and_type.css",
       "annotation": "other"
+    },
+    {
+      "name": "--z-sticky",
+      "value": "20",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-tooltip",
+      "value": "30",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-popover",
+      "value": "40",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-overlay",
+      "value": "50",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-toast",
+      "value": "60",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-nav",
+      "value": "80",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--z-skip-link",
+      "value": "100",
+      "kind": "other",
+      "definedIn": "colors_and_type.css",
+      "annotation": "other"
     }
   ],
   "themes": [
     {
       "selector": "[data-theme=\"light\"]",
       "label": "Light"
+    },
+    {
+      "selector": "[data-density=\"compact\"]",
+      "label": "Density Compact"
     }
   ],
   "fonts": [

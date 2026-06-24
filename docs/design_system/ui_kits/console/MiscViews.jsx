@@ -1,23 +1,24 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Nodes, Maintenance, Activity views */
+/* Nodes and Activity views (Maintenance moved to Maintenance.jsx /
+   MaintenanceDetail.jsx in the maintenance design pass) */
 
 /* Node as a card: agent health, role, a disk-usage gauge with the reclaimable
    amount, and service/container counts. The grid reflows from a 3-up wall on
@@ -80,8 +81,7 @@ function NodeCard({ n, onOpenNode }) {
               onOpenNode(n.id);
             }}><Icon name="file-json" size={16} /></button>
             {offline
-                ? <span className="has-tip"><button className="cardact" disabled aria-label="Prune"><Icon name="trash-2" size={16} /></button><span
-                    className="tip">Agent offline — prune disabled</span></span>
+                ? <BlockedBtn className="cardact" icon="trash-2" iconSize={16} ariaLabel="Prune" reason="Agent offline — prune disabled" />
                 : <button className="cardact" title="Prune" aria-label="Prune" onClick={(e) => {
                   e.stopPropagation();
                   onOpenNode(n.id);
@@ -137,113 +137,6 @@ function Nodes({ data, onOpenNode }) {
   );
 }
 
-const RUN_OUTCOME = {
-  ok: { icon: "circle-check", cls: "ok", label: "OK" },
-  warn: { icon: "triangle-alert", cls: "warn", label: "Warning" },
-  skip: { icon: "minus-circle", cls: "muted", label: "Skipped" },
-  fail: { icon: "circle-x", cls: "danger", label: "Failed" }
-};
-const MAINT_GROUPS = [
-  { cat: "digest-refresh", title: "Image digest refresh jobs", icon: "git-compare" },
-  { cat: "scan", title: "Image scan / monitor-only jobs", icon: "scan-search" },
-  { cat: "prune", title: "Prune jobs", icon: "trash-2" }
-];
-
-function MaintRow({ m, onRun }) {
-  const o = RUN_OUTCOME[m.lastRun.outcome] || RUN_OUTCOME.ok;
-  // Schedule state and last-run outcome are distinct (review 9.1): the pill shows
-  // the schedule state; the last-run line carries the run's terminal result.
-  return (
-      <div className="maint-row">
-        <div className="mic">
-          <Icon name={m.category === "prune" ? "trash-2" : m.category === "scan" ? "scan-search" : "git-compare"} size={17} />
-        </div>
-        <div style={{ width: 230 }}>
-          <div className="nm">{m.name}</div>
-          <div className="sc">{m.schedule} · {m.scope}</div>
-        </div>
-        <Pill variant="ok">Enabled</Pill>
-        <div className="res" style={{ flex: 1 }}>
-          <span className={"run-outcome " + o.cls}><Icon name={o.icon} size={13} />{o.label}</span>
-          <span className="faint"> · last run {m.lastRun.at} · </span>{m.lastRun.detail}
-        </div>
-        <div className="next">{m.next}</div>
-        {/* Canonical maintenance-job action bar (actions-and-edge-cases.md): Run now / Dry run / History / View config */}
-        <div className="qa" role="toolbar" aria-label={"Actions for " + m.name}>
-          <button className="btn primary sm" onClick={() => onRun(m)}><Icon name="play" size={14} />Run now</button>
-          <button className="iconact" title="Dry run" aria-label="Dry run"><Icon name="search" size={15} /></button>
-          <button className="iconact" title="View history" aria-label="View history"><Icon name="history" size={15} /></button>
-          <button className="iconact" title="View config" aria-label="View config"><Icon name="file-cog" size={15} /></button>
-        </div>
-      </div>
-  );
-}
-
-function Maintenance({ data, onRun }) {
-  const runs = data.maintenanceRuns || [];
-  return (
-      <div>
-        <div className="page-head">
-          <div><h1>Maintenance</h1>
-            <div className="sub">Scheduled image digest refresh, image scans, and prune · safe, auditable jobs</div>
-          </div>
-          <div className="actions">
-            <button className="btn secondary"><Icon name="plus" size={15} />New job</button>
-          </div>
-        </div>
-
-        {MAINT_GROUPS.map((g) => {
-          const jobs = data.maintenance.filter((m) => m.category === g.cat);
-          if (jobs.length === 0) return null;
-          return (
-              <div key={g.cat} className="card" style={{ overflow: "hidden", marginBottom: "var(--space-4)" }}>
-                <div className="card-h">
-                  <span className="ico"><Icon name={g.icon} size={16} /></span>
-                  <span className="t">{g.title}</span>
-                </div>
-                {jobs.map((m) => <MaintRow key={m.id} m={m} onRun={onRun} />)}
-              </div>
-          );
-        })}
-
-        {/* Recent runs — cross-job execution history (maintenance.md § Page Structure). */}
-        <div className="card" style={{ overflow: "hidden" }}>
-          <div className="card-h">
-            <span className="ico"><Icon name="history" size={16} /></span>
-            <span className="t">Recent runs</span>
-          </div>
-          <div className="tbl-wrap">
-            <table className="tbl flip">
-              <thead>
-              <tr>
-                <th>When</th>
-                <th>Job</th>
-                <th>Result</th>
-                <th>Detail</th>
-                <th className="num">Duration</th>
-              </tr>
-              </thead>
-              <tbody>
-              {runs.map((rn, i) => {
-                const o = RUN_OUTCOME[rn.outcome] || RUN_OUTCOME.ok;
-                return (
-                    <tr key={i} style={{ cursor: "default" }}>
-                      <td data-label="When" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{rn.t}</td>
-                      <td data-label="Job" style={{ fontWeight: "var(--weight-semibold)" }}>{rn.job}</td>
-                      <td data-label="Result"><span className={"run-outcome " + o.cls}><Icon name={o.icon} size={13} />{o.label}</span></td>
-                      <td data-label="Detail" className="subtle">{rn.detail}</td>
-                      <td data-label="Duration" className="num mono">{rn.duration}</td>
-                    </tr>
-                );
-              })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-  );
-}
-
 /* Activity action_type → glyph. */
 const ACT_ICON = {
   image_digest_refresh: "refresh-cw", service_restart: "rotate-cw", node_prune: "trash-2",
@@ -266,7 +159,7 @@ function ActivityRows({ rows, compact, onNav }) {
         </div>
         {rows.map((a, i) => (
             <div key={i} className="act-row">
-              <span className="act-t mono">{a.t}</span>
+              <RelTime className="act-t" rel={a.rel} abs={a.t + " UTC"} dateTime={a.t.replace(" ", "T") + "Z"} />
               <span className={"act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")}>
             <Icon name={ACT_ICON[a.action] || "dot"} size={14} />
           </span>
@@ -284,14 +177,33 @@ function ActivityRows({ rows, compact, onNav }) {
 }
 
 function Activity({ data }) {
+  const PAGE = 8;
   const [q, setQ] = React.useState("");
-  const rows = data.activity.filter((a) =>
+  // Load-older pagination (review 4.1): the audit log is unbounded; the list
+  // grows in pages from a footer button. Loading keeps existing rows and shows
+  // the slim top progress bar; the end state names the first entry.
+  const [shown, setShown] = React.useState(PAGE);
+  const [loadingOlder, setLoadingOlder] = React.useState(false);
+  const all = data.activity.filter((a) =>
       !q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()));
+  const rows = all.slice(0, shown);
+  const atEnd = shown >= all.length;
+  const loadOlder = () => {
+    setLoadingOlder(true);
+    setTimeout(() => {
+      setShown((s) => s + PAGE);
+      setLoadingOlder(false);
+    }, 650);
+  };
+  const setQuery = (v) => {
+    setQ(v);
+    setShown(PAGE);
+  };
   return (
       <div>
         <div className="page-head">
           <div><h1>Activity</h1>
-            <div className="sub">The audit/event log — who did what, when, and the result. DriftLock has privileged access to Docker, so every action
+            <div className="sub">The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action
               lands here.
             </div>
           </div>
@@ -302,7 +214,7 @@ function Activity({ data }) {
         <div className="filterbar" role="group" aria-label="Filter activity">
           <div className="logs-search" style={{ maxWidth: 260 }}>
             <Icon name="search" size={14} />
-            <input placeholder="Filter by actor, action, target…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter activity" />
+            <input placeholder="Filter by actor, action, target…" value={q} onChange={(e) => setQuery(e.target.value)} aria-label="Filter activity" />
           </div>
           <button className="chip filter">All resources<Icon name="chevron-down" size={13} /></button>
           <button className="chip filter">All nodes<Icon name="chevron-down" size={13} /></button>
@@ -310,15 +222,29 @@ function Activity({ data }) {
           <button className="chip filter">All results<Icon name="chevron-down" size={13} /></button>
           <button className="chip filter">All triggers<Icon name="chevron-down" size={13} /></button>
           <button className="chip filter">Last 24h<Icon name="chevron-down" size={13} /></button>
+          <span className="tz-badge" title="Activity timestamps are shown in UTC">UTC</span>
         </div>
         <div className="card" style={{ overflow: "hidden" }}>
-          {rows.length === 0
-              ? <Empty icon="history" title="No activity in this range." cta="Clear filter" onCta={() => setQ("")} />
-              : <ActivityRows rows={rows} onNav={() => {
-              }} />}
+          {all.length === 0
+              ? <Empty icon="history" title="No activity in this range." cta="Clear filter" onCta={() => setQuery("")} />
+              : (
+                  <React.Fragment>
+                    <ActivityRows rows={rows} onNav={() => {
+                    }} />
+                    <div className="pager stream" aria-live="polite">
+                      {loadingOlder && <div className="progress-top" aria-hidden="true"><i /></div>}
+                      <span className="pg-range">1–{rows.length} of {all.length}</span>
+                      {atEnd
+                          ? <span className="pg-end"><Icon name="flag" size={12} />Beginning of log · first entry {all[all.length - 1].t} UTC</span>
+                          : <button className="btn ghost sm" disabled={loadingOlder} onClick={loadOlder}>
+                            <Icon name="history" size={14} />{loadingOlder ? "Loading…" : "Load older"}
+                          </button>}
+                    </div>
+                  </React.Fragment>
+              )}
         </div>
       </div>
   );
 }
 
-Object.assign(window, { Nodes, Maintenance, Activity, ActivityRows });
+Object.assign(window, { Nodes, Activity, ActivityRows });

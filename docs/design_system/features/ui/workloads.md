@@ -39,7 +39,7 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
 `.wcard` anatomy (top to bottom):
 
 - **Header:** icon tile + workload name + replica/CPU sub-line + type chip (Swarm / Compose / Standalone).
-- **Status row:** status badge (with pulse animation on transitional states) + stale marker + drift badges (e.g. `rollback-detected`).
+- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`).
 - **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node(s) (node chips).
 - **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
   Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available.
@@ -63,7 +63,7 @@ underlying signals, the following placeholders are used:
 | Update available, Major, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
 | Force refresh against policy overflow action | Hidden until a Pinned / Monitor / Major / Auth-failed state is present | v0.2 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
-| Drift badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
+| Condition badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
 | Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
 | Stop overflow action | Shown only for standalone workloads; reachable when Compose / standalone grouping joins this view | v0.6 |
 
@@ -187,7 +187,8 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 
 The **Update & rollback forensics** section renders today whenever `service.forensics` is present, showing the declared/requested image ref, resolved
 running digest, previous spec, update state, update/rollback window, rollback-phase badge, and a per-task failure timeline. What remains for v0.2 is
-wiring these values to live image-digest intelligence rather than the supplied runtime record; the **Refresh digest** action is already active whenever
+wiring these values to live image-digest intelligence rather than the supplied runtime record; the **Refresh digest** action is already active
+whenever
 `service.update === 'available'`.
 
 #### Available in v0.5
@@ -206,8 +207,8 @@ The **Runtime resources** section already shows ports, networks, and mounts from
 | Placement | Nodes running current tasks, service mode, placement constraints when available | Node(s) where containers run | Node where the container runs |
 | Runtime resources | CPU and memory usage when metrics exist; published ports, networks, mounts | CPU and memory when metrics exist; ports, networks, mounts from backing containers | CPU and memory when metrics exist; ports, networks, mounts |
 | Configuration metadata | Service labels, environment variable names with values redacted, configs, secret metadata by name/ID only | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
-| Recent activity | Docker service/task events, DriftLock actions, notifications, audit entries | Container events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries |
-| Last action | Most recent DriftLock action and result | Most recent DriftLock action and result | Most recent DriftLock action and result |
+| Recent activity | Docker service/task events, Runhold actions, notifications, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
+| Last action | Most recent Runhold action and result | Most recent Runhold action and result | Most recent Runhold action and result |
 
 Do not show secret values, registry credentials, terminal session contents, or environment variable values. Secret/config references are metadata
 only. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather than guessed.
@@ -241,7 +242,7 @@ resources on offline agents; read-only inventory remains visible and marked stal
 | Registry auth/rate-limit/platform failure | Show the classified image-check failure and the policy outcome rather than a generic `unknown`. |
 | Digest-pinned image | Explain that the image is immutable or monitor-only and that refresh is unavailable unless policy explicitly allows otherwise. |
 | Unsupported logging driver | Logs action opens or explains the unsupported-driver state; it must not look like an empty log stream. |
-| Distroless/no shell | Terminal failure explains that no shell exists and is not treated as a DriftLock failure. |
+| Distroless/no shell | Terminal failure explains that no shell exists and is not treated as a Runhold failure. |
 
 ### Instances
 
@@ -281,8 +282,8 @@ Workload Detail is the parent application/service view; Container Detail is the 
 
 ### Docker Metadata Limits
 
-DriftLock should classify a workload as Swarm, Compose, or standalone using Docker API data and standard Docker/Compose labels. Do not invent a fourth
-ownership category unless Docker metadata or an explicit DriftLock policy can support that classification reliably. When ownership cannot be derived,
+Runhold should classify a workload as Swarm, Compose, or standalone using Docker API data and standard Docker/Compose labels. Do not invent a fourth
+ownership category unless Docker metadata or an explicit Runhold policy can support that classification reliably. When ownership cannot be derived,
 treat the object conservatively as standalone/unknown runtime state and avoid making claims about IaC ownership.
 
 ## Image and Update Information

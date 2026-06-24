@@ -105,7 +105,7 @@ rollback:true
 label:com.docker.compose.project=arr
 ```
 
-This should make DriftLock feel more powerful than a basic Docker UI.
+This should make Runhold feel more powerful than a basic Docker UI.
 
 ## Related
 

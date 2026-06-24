@@ -10,7 +10,7 @@
 
 ---
 
-DriftLock targets **full feature parity** across desktop, tablet, and smartphone. Every workflow — including dashboards, workload restart, logs,
+Runhold targets **full feature parity** across desktop, tablet, and smartphone. Every workflow — including dashboards, workload restart, logs,
 terminal, maintenance jobs, and notification acknowledgement — must be reachable on a phone. Surfaces that cannot be rendered identically on a small
 screen degrade to a sequential or single-pane equivalent; they are never disabled.
 

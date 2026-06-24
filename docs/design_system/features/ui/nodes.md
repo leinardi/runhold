@@ -14,7 +14,7 @@
 
 ---
 
-Nodes should be operational, not just informational. DriftLock is not Grafana — the node page surfaces Docker-relevant state and the actions an
+Nodes should be operational, not just informational. Runhold is not Grafana — the node page surfaces Docker-relevant state and the actions an
 operator can take on it, not generic host metrics.
 
 ## Node List

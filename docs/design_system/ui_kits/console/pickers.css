@@ -1,24 +1,24 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* ============================================================================
-   DriftLock pickers — component styles
+   Runhold pickers — component styles
    <DatePicker> · <TimePicker> · <RangePicker> (+ shared <Calendar>).
    Built entirely on the design-system tokens in colors_and_type.css so the
    pickers inherit the control-room language and both themes for free.
@@ -185,8 +185,8 @@
 /* ---- Popover surface ---------------------------------------------------- */
 .dl-pop {
     position: absolute;
-    top: calc(100% + 6px);
-    z-index: 60;
+    top: calc(100% + var(--space-1-5));
+    z-index: var(--z-popover);
     background: var(--surface-1);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-lg);

@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -28,12 +28,15 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
+  <!-- Canonical .card shell + .digline/.hash forensics vocabulary + kit .btn —
+       shared with the console kit (review 3.3 / 2026-09: no local copies). -->
+  <link href="../ui_kits/console/surfaces.css" rel="stylesheet">
+  <link href="../ui_kits/console/forensics.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
   <style>
+      /* Spec-card layout only — the digest anatomy itself comes from forensics.css. */
       .card {
-          background: var(--surface-2);
-          border: 1px solid var(--border-subtle);
-          border-radius: var(--radius-lg);
           overflow: hidden;
           max-width: 560px;
       }
@@ -66,47 +69,6 @@
 
       .body {
           padding: var(--space-3-5) var(--space-3-5);
-          display: flex;
-          flex-direction: column;
-          gap: var(--space-2-5);
-      }
-
-      .digline {
-          display: flex;
-          align-items: center;
-          gap: var(--space-3);
-      }
-
-      .tag {
-          font-family: var(--font-cond);
-          font-size: var(--text-nano);
-          text-transform: uppercase;
-          letter-spacing: var(--tracking-caps-tight);
-          width: 64px;
-          color: var(--fg-faint);
-      }
-
-      .hash {
-          font-family: var(--font-mono);
-          font-size: var(--text-sm);
-          padding: var(--space-1) var(--space-2-5);
-          border-radius: var(--radius-sm);
-          border: 1px solid var(--border-default);
-      }
-
-      .declared {
-          color: var(--fg-muted);
-          background: var(--surface-1);
-      }
-
-      .running {
-          color: var(--warn-fg);
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-      }
-
-      .arrow {
-          color: var(--fg-faint);
       }
 
       .foot {
@@ -123,26 +85,25 @@
           color: var(--fg-subtle);
       }
 
-      .btn {
+      .foot .btn {
           margin-left: auto;
           flex: none;
-          white-space: nowrap;
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 30px;
-          padding: 0 var(--space-3);
-          border-radius: var(--radius-md);
-          background: var(--primary);
-          color: var(--primary-fg);
-          font-size: var(--text-caption);
-          font-weight: var(--weight-semibold);
-          border: none;
       }
 
       .btn svg {
           width: 14px;
           height: 14px;
+      }
+
+      .pf-demo {
+          max-width: 560px;
+          padding: var(--space-1) var(--space-3-5);
+          border: 1px dashed var(--border-default);
+          border-radius: var(--radius-md);
+      }
+
+      .pf-demo .mono {
+          font-family: var(--font-mono);
       }
   </style>
 </head>
@@ -151,11 +112,23 @@
 <div class="card mt-3">
   <div class="hd"><i data-lucide="git-compare"></i><span class="t">Image digest changed</span><span class="ref">nginx:1.27-alpine</span></div>
   <div class="body">
-    <div class="digline"><span class="tag">Declared</span><span class="hash declared">sha256:9f2a1c7b…e4a0</span></div>
-    <div class="digline"><span class="tag">Running</span><span class="arrow">→</span><span class="hash running">sha256:1b9c44d2…7f12</span></div>
+    <div class="digest">
+      <div class="digline"><span class="tag">Declared</span><span class="hash declared">nginx:1.27-alpine</span></div>
+      <div class="digline"><span class="tag">Running</span><span class="hash same">sha256:9f2a1c7b…e4a0</span></div>
+      <div class="digline"><span class="tag">Remote</span><span class="arrow">→</span><span class="hash diff">sha256:1b9c44d2…7f12</span></div>
+    </div>
   </div>
   <div class="foot"><span class="note">Same reference resolves to a newer digest. This is a refresh, not an upgrade.</span>
-    <button class="btn"><i data-lucide="refresh-cw"></i>Refresh image</button>
+    <button class="btn primary sm"><i data-lucide="refresh-cw"></i>Refresh image</button>
+  </div>
+</div>
+
+<div class="lbl mt-4">Preflight diff · compact running → resolved (same vocabulary)</div>
+<div class="pf-demo mt-3">
+  <div class="pf-diff">
+    <div class="digline"><span class="tag">Running</span><span class="hash declared">sha256:9f2a1c7b…e4a0</span></div>
+    <div class="digline"><span class="tag">Resolved</span><span class="arrow">→</span><span class="hash diff">sha256:1b9c44d2…7f12</span></div>
+    <div class="pf-diff-ref">reference <span class="mono">nginx:1.27-alpine</span> — unchanged</div>
   </div>
 </div>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>

@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -28,8 +28,13 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
+  <link href="../ui_kits/console/surfaces.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
   <style>
+      /* Canonical .banner/.block/.toast live in ui_kits/console/surfaces.css; the
+         toast actions are kit .btn (buttons.css). This card only lays specimens
+         out (review 3.3: no local component CSS). */
       .col {
           display: flex;
           flex-direction: column;
@@ -37,61 +42,14 @@
           margin-top: var(--space-1-5);
       }
 
-      .banner {
-          display: flex;
-          align-items: center;
-          gap: var(--space-2-5);
-          padding: var(--space-2-5) var(--space-3-5);
-          border-radius: var(--radius-md);
-          border: 1px solid;
-          font-size: var(--text-sm);
-      }
-
-      .banner svg {
+      .banner .x svg {
           width: 17px;
           height: 17px;
-          flex: none;
       }
 
-      .banner .mono {
+      .banner .end {
           margin-left: auto;
           font-size: var(--text-caption);
-      }
-
-      .danger {
-          background: var(--danger-bg);
-          border-color: var(--danger-border);
-          color: var(--danger-fg);
-      }
-
-      .danger svg {
-          color: var(--danger);
-      }
-
-      .warn {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
-      }
-
-      .warn svg {
-          color: var(--warn);
-      }
-
-      .block {
-          background: var(--surface-2);
-          border: 1px solid var(--warn-border);
-          border-radius: var(--radius-md);
-          padding: var(--space-3-5) var(--space-4);
-      }
-
-      .block .h {
-          display: flex;
-          align-items: center;
-          gap: var(--space-2);
-          font-size: var(--text-sm);
-          font-weight: var(--weight-semibold);
-          color: var(--warn-fg);
       }
 
       .block .h svg {
@@ -99,46 +57,18 @@
           height: 16px;
       }
 
-      .block .b {
-          font-size: var(--text-sm);
-          color: var(--fg-muted);
-          line-height: 1.55;
-          margin-top: var(--space-2);
-      }
-
-      .block .b b {
-          color: var(--fg);
-      }
-
       .toast {
-          display: flex;
-          align-items: flex-start;
-          gap: var(--space-2-5);
-          padding: var(--space-3) var(--space-3-5);
-          border-radius: var(--radius-md);
-          border: 1px solid var(--danger-border);
-          background: var(--surface-2);
-          box-shadow: var(--shadow-md);
+          position: static;
+          animation: none;
+          transform: none;
+          opacity: 1;
+          width: auto;
+          max-width: 440px;
       }
 
-      .toast > svg {
+      .toast .i svg {
           width: 16px;
           height: 16px;
-          flex: none;
-          color: var(--danger);
-          margin-top: 1px;
-      }
-
-      .toast .t {
-          font-size: var(--text-sm);
-          font-weight: var(--weight-semibold);
-      }
-
-      .toast .m {
-          font-size: var(--text-caption);
-          color: var(--fg-muted);
-          margin-top: var(--space-0-5);
-          line-height: 1.45;
       }
 
       .toast .acts {
@@ -146,33 +76,13 @@
           gap: var(--space-2);
           margin-top: var(--space-2-5);
       }
-
-      .btn {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 28px;
-          padding: 0 var(--space-2-5);
-          font-size: var(--text-caption);
-          font-weight: var(--weight-semibold);
-          border-radius: var(--radius-md);
-          border: 1px solid var(--border-default);
-          background: var(--surface-3);
-          color: var(--fg);
-      }
-
-      .btn.ghost {
-          background: transparent;
-          color: var(--fg-muted);
-          border-color: transparent;
-      }
   </style>
 </head>
 <body>
 <div class="lbl">Error states · connection lost · agent offline · action failed</div>
 <div class="col">
-  <div class="banner danger"><i data-lucide="cloud-off"></i>Lost connection to the controller. Reconnecting…<span class="mono">cached data shown · mutating actions disabled</span>
-  </div>
+  <div class="banner danger"><span class="x"><i data-lucide="cloud-off"></i></span><span class="body">Lost connection to the controller. Reconnecting… <span
+      class="mono">retry in 4s · attempt 3</span></span><span class="end mono">cached data shown · mutating actions disabled</span></div>
 
   <div class="block">
     <div class="h"><i data-lucide="wifi-off"></i>This node’s agent is unreachable.</div>
@@ -181,14 +91,14 @@
     </div>
   </div>
 
-  <div class="toast">
-    <i data-lucide="circle-x"></i>
+  <div class="toast danger">
+    <span class="i"><i data-lucide="circle-x"></i></span>
     <div style="flex:1">
       <div class="t">Image check incomplete</div>
       <div class="m">Couldn’t reach <span class="mono">swarm-03</span> — agent offline. Services on that node were skipped.</div>
       <div class="acts">
-        <button class="btn"><i data-lucide="refresh-cw" style="width:13px;height:13px"></i>Retry</button>
-        <button class="btn ghost"><i data-lucide="flag" style="width:13px;height:13px"></i>Report</button>
+        <button class="btn secondary sm"><i data-lucide="refresh-cw" style="width:13px;height:13px"></i>Retry</button>
+        <button class="btn ghost sm"><i data-lucide="flag" style="width:13px;height:13px"></i>Report</button>
       </div>
     </div>
   </div>

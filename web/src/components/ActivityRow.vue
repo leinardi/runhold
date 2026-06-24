@@ -31,7 +31,7 @@ import {
   Trash2,
 } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
-import { formatDateTime } from '@/composables/useTimeFormat'
+import RelTime from './RelTime.vue'
 
 const { t } = useI18n()
 
@@ -78,7 +78,7 @@ const detail = computed(() => {
 
 <template>
   <div class="act-row">
-    <span class="act-t">{{ formatDateTime(event.startedAt) }}</span>
+    <RelTime class="act-t" :value="event.startedAt" />
     <span
       class="act-ic"
       :class="iconClass"

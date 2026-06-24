@@ -1,4 +1,4 @@
-# DriftLock States — Visual Contracts
+# Runhold States — Visual Contracts
 
 Visual specification for loading, empty, error, toast, and banner states.
 Behavioral content (which surfaces must declare which states, copy, retry
@@ -79,18 +79,24 @@ Empty states are not errors. Visual contract:
 
 Copy and CTA rules live in
 [error-empty-loading-states.md](../../features/ui/error-empty-loading-states.md#empty).
-CTAs must never imply DriftLock can author IaC.
+CTAs must never imply Runhold can author IaC.
 
 ## Error families
 
 ### Connection lost (controller unreachable)
 
-Full-width banner at the top of every surface, below the top bar:
+Full-width strip (`.conn-lost`, surfaces.css) at the top of every surface,
+below the top bar:
 
-- Token: `--warn` amber family (assertive — `role="alert"`).
+- Token: `--danger` family (assertive — `role="alert"`) — the controller link
+  is Runhold's own lifeline, a harder failure than a single stale agent
+  (which stays amber).
 - Cached data stays visible with stale badges per row.
 - Mutating actions and the command palette disable.
 - Controller health indicator in the top bar switches to disconnected state.
+- `<RetryCountdown>` (common.jsx) states the backoff honestly —
+  `retry in 4s · attempt 3`, mono/tabular; delay doubles per attempt, capped
+  at 16s. Spec card: `preview/reconnect-countdown.html`.
 
 ### Agent offline
 
@@ -129,6 +135,22 @@ Action-bar button stays visible but disabled:
 You don't have permission to <action> on <resource>.
 Required role: <role>
 ```
+
+### Disabled with a reason (`<BlockedBtn>`)
+
+Every disabled-with-reason control (permission denied, agent offline, in-use
+resource, policy block) routes through one primitive — `<BlockedBtn>`
+(common.jsx) + the `.has-tip` pattern (buttons.css):
+
+- The control uses `aria-disabled="true"`, **never** `disabled`, so it stays
+  in the tab order.
+- The reason tooltip shows on hover **and** `:focus-within`, and is mirrored
+  to assistive tech via `aria-describedby` + `role="tooltip"`.
+- Hover states are neutralised instead of removing pointer events.
+- `.tip-end` anchors the tip to the control's right edge (pinned Actions
+  columns — tables add this override in tables.css).
+
+Spec card: `preview/blocked-action.html`.
 
 ### Blocked by preflight
 

@@ -1,23 +1,23 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* DriftLock console — mock data (attached to window.DL)
+/* Runhold console — mock data (attached to window.DL)
    Aligned to the canonical UI specs (navigation / workloads / dashboard /
    activity / nodes / resources / containers). "Workload" is the user-facing
    unit; it groups the underlying Swarm service / task / container observability
@@ -122,10 +122,10 @@ window.DL = (function() {
      redesign. wl() fills sane defaults so every workload carries the full set
      the detail screen reads (no undefined access, no guessed values).
        type    : Swarm | Compose | Standalone
-       status  : running | failed | paused | pending | updating | complete
+       status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
        mode    : replicated | global | job        (Swarm task mode)
-       flags   : runtime-drift badge keys
+       flags   : runtime condition badge keys
        pinKind : "semver" | "digest"              (how an image is pinned)
        noShell : true → distroless image, terminal has no shell             */
   const wl = (o) => Object.assign({
@@ -344,11 +344,12 @@ window.DL = (function() {
         lastStart: "2026-06-03 14:00:31 UTC", lastEnd: "—", rollback: false, rollbackPhase: null, failures: []
       }
     }),
-    /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit. */
+    /* Rollback paused — Swarm stopped mid-rollback after the failure ratio was hit.
+       `update-paused` (warn) is distinct from `paused` (neutral · docker pause). */
     wl({
       id: "payments",
       type: "Swarm",
-      status: "paused",
+      status: "update-paused",
       update: "available",
       image: "ghcr.io/acme/payments:4",
       replicas: [1, 2],
@@ -1289,7 +1290,7 @@ window.DL = (function() {
     ]
   };
 
-  /* Event timeline — merges Docker events, task state changes, DriftLock
+  /* Event timeline — merges Docker events, task state changes, Runhold
      operations, notifications, and audit entries. `src` is the lane. */
   const timeline = {
     traefik: [
@@ -1325,45 +1326,236 @@ window.DL = (function() {
     ]
   };
 
-  /* Maintenance jobs — grouped by category per maintenance.md (digest-refresh /
-     scan / prune). Each job carries a schedule state and a last-run record;
-     the run's outcome lives on lastRun, never conflated with the schedule state. */
+  /* Maintenance jobs — runtime-only scheduled actions, grouped per maintenance.md
+     (digest-refresh / scan / prune).
+       source   : "ui" — created and managed in Runhold (schedule editable, deletable)
+                  "file" — declared in a config file; the file is the source of truth
+                  and UI editing is disabled with a reason (maintenance.md § Schedule).
+       history  : newest first; history[0] is the last run. Per-target results are
+                  machine-truthful → monospace. Fixture coverage: a FAILED run
+                  (registry auth), a PARTIALLY-SKIPPED run (pinned / monitor-only),
+                  and an OFFLINE-AGENT target (helios).
+       dryRun   : the precomputed preflight — names the blast radius before anything
+                  runs and never implies IaC will change.
+       runToast : what a manual "Run now" reports on completion in this kit. */
   const maintenance = [
     {
-      id: "image-check", category: "digest-refresh", name: "Nightly image digest refresh", schedule: "Daily · 02:00 UTC", scope: "All workloads",
-      state: "enabled", next: "in 11h", configSource: "/config/driftlock.yaml",
-      lastRun: { at: "2026-05-31 02:00", outcome: "ok", detail: "42 scanned · 1 digest refreshed · 1 new major · 1 pinned skipped" }
+      id: "image-check", category: "digest-refresh", name: "Nightly image digest refresh",
+      schedule: "Daily · 02:00 UTC", cron: "0 2 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
+      enabled: true, next: "in 12h", nextAt: "2026-06-04 02:00 UTC",
+      source: "ui", createdBy: "roberto", created: "2026-03-02",
+      registryAuth: { target: "internal-api", registry: "ghcr.io/acme", error: "401 Unauthorized · registry token expired" },
+      history: [
+        {
+          at: "2026-06-03 02:00", trigger: "scheduled", outcome: "fail", duration: "0:47",
+          summary: "42 checked · 2 refreshed · 2 skipped · 1 failed · 1 unreachable",
+          detail: "registry auth failed for internal-api",
+          targets: [
+            { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" },
+            { target: "payments", node: "pollux", result: "ok", detail: "refreshed sha256:b7790aa12…3f4d → sha256:c2218bd55…8a01" },
+            { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
+            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" },
+            { target: "internal-api", node: "castor", result: "fail", detail: "401 Unauthorized · registry token expired" },
+            { target: "redis-cache", node: "helios", result: "warn", detail: "skipped: agent offline at run time" }
+          ],
+          more: "36 more targets · digest current · no change"
+        },
+        {
+          at: "2026-06-02 02:00", trigger: "scheduled", outcome: "ok", duration: "0:42",
+          summary: "42 checked · 1 refreshed · 2 skipped · 39 current",
+          detail: "partially skipped — pinned and monitor-only policies",
+          targets: [
+            { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:31f09ca12…77b0 → sha256:8be4471aa…d9c2" },
+            { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
+            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+          ],
+          more: "39 more targets · digest current · no change"
+        },
+        {
+          at: "2026-06-01 02:00", trigger: "scheduled", outcome: "ok", duration: "0:40",
+          summary: "42 checked · 0 refreshed · 2 skipped · 40 current", detail: "no change",
+          targets: [
+            { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4)" },
+            { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only" }
+          ],
+          more: "40 more targets · digest current · no change"
+        },
+        {
+          at: "2026-05-31 14:05", trigger: "manual · roberto", outcome: "ok", duration: "0:09",
+          summary: "1 checked · 1 refreshed", detail: "scoped to traefik",
+          targets: [
+            { target: "traefik", node: "castor", result: "ok", detail: "refreshed sha256:8be4471aa…d9c2 → sha256:e21097bb4…44a8" }
+          ]
+        }
+      ],
+      dryRun: {
+        summary: "Would refresh 2 workloads on castor and pollux · 2 skipped: pinned tag, monitor-only · 1 check failed: registry auth · 1 unreachable: helios.",
+        wouldLabel: "Would refresh",
+        rows: [
+          { target: "traefik", node: "castor", result: "would", detail: "sha256:e21097bb4…44a8 → sha256:7af3320dd…11ac" },
+          { target: "payments", node: "pollux", result: "would", detail: "sha256:c2218bd55…8a01 → sha256:e90fa1c77…22bd" },
+          { target: "qbittorrent", node: "castor", result: "skip", detail: "skipped: pinned tag (5.1.4) — policy" },
+          { target: "speedtest", node: "castor", result: "skip", detail: "skipped: monitor-only — policy" },
+          { target: "internal-api", node: "castor", result: "fail", detail: "can’t check: 401 Unauthorized · registry token expired" },
+          { target: "redis-cache", node: "helios", result: "warn", detail: "unreachable: agent offline · would be skipped" }
+        ],
+        more: "36 more targets · digest current · no change",
+        notes: [
+          "Same-reference digest refresh only — a refresh is never a version upgrade.",
+          "Pinned and monitor-only workloads are skipped by policy.",
+          "IaC will not be affected."
+        ]
+      },
+      runToast: {
+        kind: "warn", icon: "triangle-alert", sticky: true, title: "Digest refresh finished with problems",
+        msg: "2 refreshed · <span class=\"mono\">internal-api</span> still fails registry auth · <span class=\"mono\">helios</span> skipped (agent offline)."
+      }
     },
+
     {
-      id: "image-scan", category: "scan", name: "Scan images (monitor-only)", schedule: "Daily · 08:30 UTC", scope: "All workloads",
-      state: "enabled", next: "in 6h", configSource: "/config/driftlock.yaml",
-      lastRun: { at: "2026-05-31 08:31", outcome: "warn", detail: "Partial — couldn’t reach helios · agent offline; 1 workload skipped" }
+      id: "image-scan", category: "scan", name: "Scan images (monitor-only)",
+      schedule: "Daily · 08:30 UTC", cron: "30 8 * * *", scope: "All workloads", nodes: ["castor", "pollux", "rhea", "helios"],
+      enabled: true, next: "in 18h", nextAt: "2026-06-04 08:30 UTC",
+      source: "file", configSource: "/config/runhold.yaml",
+      history: [
+        {
+          at: "2026-06-03 08:31", trigger: "scheduled", outcome: "warn", duration: "0:12",
+          summary: "37 of 42 checked · 1 newer digest seen · 2 newer releases seen · 5 unreachable",
+          detail: "partial — helios unreachable; its workloads were skipped",
+          targets: [
+            { target: "traefik", node: "castor", result: "ok", detail: "newer digest published · reported only — a scan never acts" },
+            { target: "qbittorrent", node: "castor", result: "ok", detail: "5.1.5 and 5.2.0 published · informational — adopt via IaC" },
+            { target: "redis-cache", node: "helios", result: "warn", detail: "unreachable: agent offline" },
+            { target: "rabbitmq", node: "helios", result: "warn", detail: "unreachable: agent offline" }
+          ],
+          more: "33 more targets · no change"
+        },
+        {
+          at: "2026-06-02 08:30", trigger: "scheduled", outcome: "ok", duration: "0:11",
+          summary: "42 checked · 0 changes", detail: "no change (monitor-only)", targets: [],
+          more: "42 targets · no change"
+        }
+      ],
+      runToast: {
+        kind: "ok", icon: "circle-check", title: "Scan complete",
+        msg: "37 of 42 checked · nothing new since 08:31 · <span class=\"mono\">helios</span> still unreachable."
+      }
     },
+
     {
-      id: "prune", category: "prune", name: "Weekly prune", schedule: "Weekly · Sun 04:30 UTC", scope: "All nodes · volumes=false",
-      state: "enabled", next: "in 4d", configSource: "/config/driftlock.yaml",
-      lastRun: { at: "2026-05-25 04:30", outcome: "ok", detail: "Reclaimed 1.84 GB · 12 containers · 31 images" }
+      id: "prune", category: "prune", name: "Weekly prune",
+      schedule: "Weekly · Sun 04:30 UTC", cron: "30 4 * * 0", scope: "All nodes", nodes: ["castor", "pollux", "rhea", "helios"],
+      enabled: true, next: "in 4d", nextAt: "2026-06-07 04:30 UTC",
+      source: "ui", createdBy: "ada", created: "2026-01-12",
+      policy: { until: "168h", volumes: false, allImages: false },
+      history: [
+        {
+          at: "2026-05-31 04:30", trigger: "scheduled", outcome: "ok", duration: "1:07",
+          summary: "Reclaimed 1.84 GB · 12 containers · 31 images · helios skipped",
+          detail: "helios skipped: agent offline",
+          targets: [
+            {
+              target: "castor",
+              node: "castor",
+              result: "ok",
+              detail: "reclaimed 1.12 GB · 7 stopped containers · 19 dangling images · 0.3 GB build cache"
+            },
+            { target: "pollux", node: "pollux", result: "ok", detail: "reclaimed 0.51 GB · 3 stopped containers · 8 dangling images" },
+            { target: "rhea", node: "rhea", result: "ok", detail: "reclaimed 0.21 GB · 2 stopped containers · 4 dangling images" },
+            { target: "helios", node: "helios", result: "warn", detail: "skipped: agent offline · last contact 2026-05-31 04:12" }
+          ]
+        },
+        {
+          at: "2026-05-24 04:30", trigger: "scheduled", outcome: "ok", duration: "0:58",
+          summary: "Reclaimed 0.92 GB · 9 containers · 17 images", detail: "all nodes pruned",
+          targets: [
+            { target: "castor", node: "castor", result: "ok", detail: "reclaimed 0.46 GB · 4 stopped containers · 9 dangling images" },
+            { target: "pollux", node: "pollux", result: "ok", detail: "reclaimed 0.31 GB · 3 stopped containers · 5 dangling images" },
+            { target: "rhea", node: "rhea", result: "ok", detail: "reclaimed 0.15 GB · 2 stopped containers · 3 dangling images" },
+            { target: "helios", node: "helios", result: "ok", detail: "reclaimed 0.0 GB · nothing to prune" }
+          ]
+        }
+      ],
+      dryRun: {
+        summary: "Would delete 11 stopped containers, 34 dangling images, and 1.8 GB of build cache across castor, pollux, and rhea · ~11.1 GB reclaimable · helios skipped: agent offline.",
+        wouldLabel: "Would delete",
+        rows: [
+          {
+            target: "castor",
+            node: "castor",
+            result: "would",
+            detail: "6 stopped containers (0.4 GB) · 21 dangling images (6.1 GB) · build cache 1.4 GB"
+          },
+          {
+            target: "pollux",
+            node: "pollux",
+            result: "would",
+            detail: "3 stopped containers (0.2 GB) · 8 dangling images (1.5 GB) · build cache 0.3 GB"
+          },
+          {
+            target: "rhea",
+            node: "rhea",
+            result: "would",
+            detail: "2 stopped containers (0.2 GB) · 5 dangling images (0.9 GB) · build cache 0.1 GB"
+          },
+          { target: "helios", node: "helios", result: "warn", detail: "unreachable: agent offline · would be skipped" }
+        ],
+        notes: [
+          "Named volumes are excluded (volumes=false) and tagged images are kept (all_images=false).",
+          "Running resources are never touched.",
+          "Deletion is permanent for the runtime objects listed. IaC will not be affected."
+        ]
+      },
+      runToast: {
+        kind: "ok", icon: "circle-check", title: "Prune complete",
+        msg: "Reclaimed <span class=\"mono\">9.3 GB</span> across 3 nodes · <span class=\"mono\">helios</span> skipped (agent offline)."
+      }
     }
   ];
 
-  /* Recent runs — the cross-job execution history (maintenance.md § Recent runs). */
+  /* Recent runs — cross-job execution history (maintenance.md § Recent runs).
+     jobId links each row to its job detail; every run also has audit entries. */
   const maintenanceRuns = [
     {
-      t: "2026-05-31 08:31",
+      t: "2026-06-03 08:31",
+      jobId: "image-scan",
       job: "Scan images (monitor-only)",
       outcome: "warn",
-      detail: "Partial — helios unreachable; 1 workload skipped",
+      detail: "Partial — helios unreachable; 5 workloads skipped",
       duration: "0:12"
     },
     {
-      t: "2026-05-31 02:00",
+      t: "2026-06-03 02:00",
+      jobId: "image-check",
+      job: "Nightly image digest refresh",
+      outcome: "fail",
+      detail: "2 refreshed · 1 failed: registry auth (internal-api)",
+      duration: "0:47"
+    },
+    {
+      t: "2026-06-02 08:30",
+      jobId: "image-scan",
+      job: "Scan images (monitor-only)",
+      outcome: "ok",
+      detail: "42 checked · 0 changes (monitor-only)",
+      duration: "0:11"
+    },
+    {
+      t: "2026-06-02 02:00",
+      jobId: "image-check",
       job: "Nightly image digest refresh",
       outcome: "ok",
-      detail: "42 scanned · 1 refreshed · 1 pinned skipped",
+      detail: "1 refreshed · 2 skipped: pinned tag, monitor-only",
       duration: "0:42"
     },
-    { t: "2026-05-30 08:30", job: "Scan images (monitor-only)", outcome: "ok", detail: "42 scanned · 0 changes (monitor-only)", duration: "0:11" },
-    { t: "2026-05-25 04:30", job: "Weekly prune", outcome: "ok", detail: "Reclaimed 1.84 GB across 3 nodes", duration: "1:07" }
+    {
+      t: "2026-05-31 04:30",
+      jobId: "prune",
+      job: "Weekly prune",
+      outcome: "ok",
+      detail: "Reclaimed 1.84 GB · helios skipped: agent offline",
+      duration: "1:07"
+    }
   ];
 
   /* Activity (audit/event log). Canonical format: YYYY-MM-DD HH:MM · actor ·
@@ -1373,6 +1565,7 @@ window.DL = (function() {
   const activity = [
     {
       t: "2026-06-03 14:01",
+      rel: "4m ago",
       actor: "roberto",
       action: "image_digest_refresh",
       target: "traefik",
@@ -1383,6 +1576,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 14:00",
+      rel: "5m ago",
       actor: "scheduler",
       action: "service_update",
       target: "api-gateway",
@@ -1393,6 +1587,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:56",
+      rel: "9m ago",
       actor: "scheduler",
       action: "service_rollback",
       target: "payments",
@@ -1403,6 +1598,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:46",
+      rel: "19m ago",
       actor: "roberto",
       action: "service_restart",
       target: "traefik",
@@ -1413,6 +1609,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:04",
+      rel: "1h ago",
       actor: "scheduler",
       action: "job_run",
       target: "backup-runner",
@@ -1423,6 +1620,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 11:20",
+      rel: "3h ago",
       actor: "scheduler",
       action: "node_prune",
       target: "pollux",
@@ -1433,6 +1631,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 10:58",
+      rel: "3h ago",
       actor: "ada",
       action: "container_remove",
       target: "redis-cache.1",
@@ -1443,6 +1642,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:31",
+      rel: "6h ago",
       actor: "scheduler",
       action: "image_scan",
       target: "helios",
@@ -1453,6 +1653,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:00",
+      rel: "6h ago",
       actor: "scheduler",
       action: "image_digest_refresh",
       target: "internal-api",
@@ -1463,6 +1664,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 03:30",
+      rel: "11h ago",
       actor: "roberto",
       action: "terminal_session",
       target: "jellyfin",
@@ -1473,6 +1675,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 03:01",
+      rel: "11h ago",
       actor: "scheduler",
       action: "image_digest_refresh",
       target: "qbittorrent",
@@ -1483,6 +1686,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 03:00",
+      rel: "11h ago",
       actor: "scheduler",
       action: "image_digest_refresh",
       target: "postgres",

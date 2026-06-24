@@ -33,7 +33,7 @@ import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
-import DriftBadge from './DriftBadge.vue'
+import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
@@ -186,7 +186,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
     <!-- Status row: StatusBadge + drift badge when stale -->
     <div class="ccard-status">
       <StatusBadge :status="containerStatus" />
-      <DriftBadge
+      <ConditionBadge
         v-if="stale"
         type="agent-offline"
       />
