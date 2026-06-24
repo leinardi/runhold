@@ -1,24 +1,24 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* ============================================================================
-   DriftLock Design System — Foundations
+   Runhold Design System — Foundations
    colors_and_type.css
 
    "Control Room" language: dark-first, cool slate-ink neutrals, one calm
@@ -239,6 +239,11 @@
     --shadow-md: 0 4px 12px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.40);
     --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.55), 0 2px 6px oklch(0 0 0 / 0.40);
     --shadow-pop: 0 16px 48px oklch(0 0 0 / 0.60);
+
+    /* Card top-edge highlight — 1px inset light so dark panels read as lit
+       surfaces instead of flat outlines. Transparent in the light theme. */
+    --card-highlight: oklch(1 0 0 / 0.05);
+    --card-highlight-hover: oklch(1 0 0 / 0.07);
 }
 
 /* ----------------------------------------------------------------------------
@@ -305,15 +310,19 @@
     --shadow-md: 0 4px 12px oklch(0.4 0.02 255 / 0.10), 0 1px 2px oklch(0.4 0.02 255 / 0.06);
     --shadow-lg: 0 12px 32px oklch(0.4 0.02 255 / 0.14), 0 2px 6px oklch(0.4 0.02 255 / 0.08);
     --shadow-pop: 0 16px 48px oklch(0.4 0.02 255 / 0.18);
+
+    /* Elevation in light mode is carried by shadow + border — no inset light. */
+    --card-highlight: transparent;
+    --card-highlight-hover: transparent;
 }
 
 /* ----------------------------------------------------------------------------
-   2c. OPERATIONAL SEMANTICS — agent status, runtime-drift badges, stale data
+   2c. OPERATIONAL SEMANTICS — agent status, runtime-condition badges, stale data
    Carries the runtime vocabulary defined in the product docs (node agent
-   connectivity, the six named runtime-drift badges, and the stale-data
+   connectivity, the six named runtime-condition badges, and the stale-data
    indicator). These alias onto the status triads above so a given meaning
    reads identically in dark and light. Color is NEVER the only signal — always
-   pair with a label or glyph (see README · "Agent status" / "Drift badges").
+   pair with a label or glyph (see README · "Agent status" / "Condition badges").
    ---------------------------------------------------------------------------- */
 :root,
 [data-theme="dark"],
@@ -326,7 +335,7 @@
     --agent-degraded: var(--warn);
     --agent-offline: var(--warn);
 
-    /* Runtime-drift badges — one semantic hue per badge. These describe a
+    /* Runtime condition badges — one semantic hue per badge. These describe a
        current runtime CONDITION. A past operator action (restart/remove/refresh)
        is NOT a drift badge — it is an Activity-log event — so the former
        `manual-runtime-action` / `--badge-manual` token has been retired. */
@@ -347,7 +356,7 @@
    The product frontend (Vue 3 + shadcn-vue + Tailwind) references tokens by the
    convention declared in ui/theming-and-i18n.md (surface.*, text.*, status.*,
    action.*, border.*, focus.ring). These hyphenated aliases let either naming
-   resolve to the same value. Map (doc path → DriftLock token):
+   resolve to the same value. Map (doc path → Runhold token):
 
      surface.background → --bg-base        surface.elevated → --surface-2
      surface.muted      → --surface-1
@@ -411,6 +420,28 @@
 
     /* Hover for the solid destructive button — one step lighter, not a filter. */
     --danger-solid-hover: var(--red-5);
+}
+
+/* ----------------------------------------------------------------------------
+   2f. DENSITY TOKENS — Comfortable (default) / Compact
+   The user-selectable density level from Settings → Appearance (see
+   ui/theming-and-i18n.md § Density and tokens.md § Density tokens). Apply
+   data-density="compact" on the root element. List tables, card grids, and
+   timeline feeds consume these; drawers, modals, and the top bar are NOT
+   density-sensitive (fixed sizing).
+   ---------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+[data-theme="light"] {
+    --density-row-height: 48px; /* table rows, card list items   */
+    --density-cell-padding-y: var(--space-3); /* table cell vertical padding   */
+    --density-section-gap: var(--space-6); /* space between page sections   */
+}
+
+[data-density="compact"] {
+    --density-row-height: 36px;
+    --density-cell-padding-y: var(--space-2);
+    --density-section-gap: var(--space-4);
 }
 
 /* ----------------------------------------------------------------------------
@@ -494,6 +525,21 @@
     --dur-fast: 120ms; /* @kind other */
     --dur-base: 180ms; /* @kind other */
     --dur-slow: 280ms; /* @kind other */
+
+    /* Z-scale — layer order for floating chrome. Paired elements offset with
+       calc() (e.g. a drawer sits at --z-overlay - 1 so a confirm modal at
+       --z-overlay can open above it; its scrim sits one step lower again).
+       Single-digit intra-component stacking (sticky table headers, pinned
+       columns) stays raw — those are local orderings, not app layers.
+       20 sticky bands · 30 tooltips · 40 popovers/menus · 50 overlays (scrim/
+       drawer/modal/palette) · 60 toasts · 80 mobile nav · 100 skip-link. */
+    --z-sticky: 20; /* @kind other */
+    --z-tooltip: 30; /* @kind other */
+    --z-popover: 40; /* @kind other */
+    --z-overlay: 50; /* @kind other */
+    --z-toast: 60; /* @kind other */
+    --z-nav: 80; /* @kind other */
+    --z-skip-link: 100; /* @kind other */
 }
 
 /* ----------------------------------------------------------------------------

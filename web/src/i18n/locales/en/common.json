@@ -1,8 +1,11 @@
 {
   "common": {
     "of": "of",
+    "utc": "UTC",
     "yes": "Yes",
     "no": "No",
+    "running": "Running…",
+    "done": "Done",
     "action": {
       "inspect": "Inspect",
       "restart": "Restart",

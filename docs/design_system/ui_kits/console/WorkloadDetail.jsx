@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Workload Detail — the service/application-level view (workloads.md § Workload
@@ -104,7 +104,7 @@ function ForensicsPanel({ f, onCopy }) {
       <React.Fragment>
         {f.rollback && (
             <div className="badge-row" style={{ marginBottom: "var(--space-3-5)" }}>
-              <DriftBadge kind="rollback-detected" />
+              <ConditionBadge kind="rollback-detected" />
               {phase && <span className="typechip lg">rollback {phase}</span>}
             </div>
         )}
@@ -114,7 +114,7 @@ function ForensicsPanel({ f, onCopy }) {
           <span className="k">Previous spec</span><span className="v mono muted">{f.previousImage}</span>
           <span className="k">Update state</span>
           <span className="v" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-          <StatusBadge status={f.rollback ? (phase === "completed" ? "running" : "paused") : "updating"} /><span>{f.updateState}</span>
+          <StatusBadge status={f.rollback ? (phase === "completed" ? "running" : "update-paused") : "updating"} /><span>{f.updateState}</span>
         </span>
           <span className="k">Detail</span><span className="v muted">{f.updateMsg}</span>
           <span className="k">Window</span><span className="v mono muted">{f.lastStart} → {f.lastEnd}</span>
@@ -140,7 +140,7 @@ function ForensicsPanel({ f, onCopy }) {
         )}
         <div className="scope" style={{ marginTop: "var(--space-4)" }}>
           <Icon name="shield-check" size={14} style={{ color: "var(--ok)", flex: "none", marginTop: 1 }} />
-          Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it exposes no arbitrary service-update controls and
+          Observability, not deployment authoring. Runhold surfaces the update/rollback record — it exposes no arbitrary service-update controls and
           does not change your IaC.
         </div>
       </React.Fragment>
@@ -165,7 +165,7 @@ function WorkloadDetail({
                           onOpenNode
                         }) {
   const blocked = !!w.stale;                         // agent offline
-  const inFlight = w.status === "updating" || w.status === "paused";
+  const inFlight = w.status === "updating" || w.status === "update-paused";
   const instances = instancesOf(w, data);
   const tl = data.timeline[w.id];
   const acts = data.activity.filter((a) => a.target === w.id).slice(0, 5);
@@ -175,7 +175,7 @@ function WorkloadDetail({
       : inFlight ? "Update in progress — let it settle before refreshing"
           : w.update === "current" ? "Already current — running the declared digest."
               : w.update === "pinned" ? (w.pinKind === "digest" ? "Immutable digest-pinned image — no same-reference refresh exists." : "Refresh disabled by policy — semver-pinned tag.")
-                  : w.update === "monitor" ? "Monitor-only — DriftLock will not act on this workload."
+                  : w.update === "monitor" ? "Monitor-only — Runhold will not act on this workload."
                       : w.update === "major" ? "A major upgrade needs an IaC change — digest refresh won’t adopt it."
                           : w.update === "registry-auth" ? "Can’t check — registry authentication failed."
                               : "Digest refresh is unavailable.";
@@ -204,17 +204,17 @@ function WorkloadDetail({
   });
   if (w.update === "registry-auth") signals.push({
     v: "danger", icon: "lock", title: "Image check failed — registry authentication.",
-    body: <React.Fragment>{w.registryError || "Couldn’t authenticate to the registry."} DriftLock can’t determine whether an update exists, so the
+    body: <React.Fragment>{w.registryError || "Couldn’t authenticate to the registry."} Runhold can’t determine whether an update exists, so the
       update state is shown as <b>registry auth failed</b> rather than a misleading “current”. Platform: <span
           className="mono">{w.platform}</span>.</React.Fragment>
   });
   if (w.mode === "job" && w.status === "complete") signals.push({
     v: "info", icon: "square-check", title: "Job completed.",
-    body: "This is a Swarm job (run-to-completion). DriftLock will not automatically restart or update it; re-running is an explicit action."
+    body: "This is a Swarm job (run-to-completion). Runhold will not automatically restart or update it; re-running is an explicit action."
   });
   if (w.noShell) signals.push({
     v: "info", icon: "terminal", title: "Distroless image — no interactive shell.",
-    body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a DriftLock failure."
+    body: "Terminal cannot attach because the image ships no shell (distroless). This is expected, not a Runhold failure."
   });
   if (w.logsAvailable === false) signals.push({
     v: "warn", icon: "file-x", title: "Unsupported logging driver.",
@@ -262,7 +262,7 @@ function WorkloadDetail({
                 {w.stale && <Stale since={w.lastSeen} />}
               </div>
               {w.flags && w.flags.length > 0 && (
-                  <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <DriftBadge key={b} kind={b} />)}</div>
+                  <div className="badge-row" style={{ marginTop: "var(--space-2-5)" }}>{w.flags.map((b) => <ConditionBadge key={b} kind={b} />)}</div>
               )}
             </div>
             {/* Canonical action bar: Logs / Terminal / Restart / Refresh digest / Inspect / ⋯ */}
@@ -492,7 +492,7 @@ function WorkloadDetail({
             })} style={{ display: "none" }} />}>
               <div className="last-action">
                 <span className="la-k">Last action</span>
-                <span className="la-v">{w.lastAction && w.lastAction !== "—" ? w.lastAction : "No DriftLock actions recorded."}</span>
+                <span className="la-v">{w.lastAction && w.lastAction !== "—" ? w.lastAction : "No Runhold actions recorded."}</span>
               </div>
               {acts.length > 0 ? (
                   <div className="act-mini">
@@ -507,7 +507,7 @@ function WorkloadDetail({
                     ))}
                   </div>
               ) : (
-                  <div className="spec-empty">No DriftLock actions or audit entries for this workload yet.</div>
+                  <div className="spec-empty">No Runhold actions or audit entries for this workload yet.</div>
               )}
             </Section>
           </div>

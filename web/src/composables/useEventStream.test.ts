@@ -44,6 +44,8 @@ vi.mock('@/api/logEvents', () => ({
 vi.mock('@/composables/useConnectionState', () => ({
   isConnected: mockIsConnected,
   isReconnecting: mockIsReconnecting,
+  scheduleRetry: vi.fn().mockReturnValue(1000),
+  resetRetry: vi.fn(),
 }))
 vi.mock('@/api/services', () => ({
   serviceKeys: { all: ['services'], detail: (id: string) => ['services', 'detail', id] },

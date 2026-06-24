@@ -1,4 +1,4 @@
-# DriftLock Layout — Visual Contracts
+# Runhold Layout — Visual Contracts
 
 Visual specification for the app shell, named layout grids, breakpoints, and
 reflow rules. Behavioral rules (navigation items, attention counts, topbar
@@ -11,6 +11,8 @@ Prototype implementation:
 - [`ui_kits/console/App.jsx`](../ui_kits/console/App.jsx) — global shell, banners, routing
 - [`ui_kits/console/console.css`](../ui_kits/console/console.css) — `.shell`, `.sidebar`,
   `.content`, `.detail-grid`, `.tbl.flip`, `.cardgrid`, and all grid helpers
+- [`ui_kits/console/tables.css`](../ui_kits/console/tables.css) — the canonical `.tbl`
+  data-table contract (density-aware cells, sortable headers, pager footer)
 
 ---
 
@@ -77,7 +79,7 @@ Card grid items replace table rows on the primary lists. `.wcard` layout:
 │  [icon tile]  Name                  [Type chip]  │
 │               replicas · CPU sub-line            │
 ├──────────────────────────────────────────────────┤
-│  [StatusBadge]  [stale?]  [DriftBadge…]          │
+│  [StatusBadge]  [stale?]  [ConditionBadge…]          │
 ├──────────────────────────────────────────────────┤
 │  Image  ████████████████████  (monospace)        │
 │  Update  [badge]                                 │
@@ -98,10 +100,35 @@ prototype implementation.
 ## Tables (`.tbl`)
 
 Hairline row separators (`1px --border-subtle`), tabular-num columns, sticky
-`<thead>`, no zebra striping (calm), right-aligned numeric columns.
+`<thead>`, no zebra striping (calm), right-aligned numeric columns. The
+canonical contract lives in `ui_kits/console/tables.css`; cell padding
+consumes `--density-cell-padding-y`, and row hover/pointer is **opt-in** via
+`.rowlink` so the affordance always matches behaviour.
 
 Every `<td>` must carry a `data-label` attribute for the `.tbl.flip` mobile
 pattern.
+
+### Sortable header (`.th-sort`)
+
+The whole `th` content is one button; `aria-sort` lives on the `th`. Unsorted
+columns reveal a faint `arrow-up-down` glyph on hover/focus; the active sort
+glyph is the only `--primary` element in the header. Cycle: unsorted →
+ascending → descending → unsorted. Spec card: `preview/sortable-header.html`.
+
+### Pagination (`.pager`)
+
+Bounded result sets page with a mono tabular range label (`1–50 of 1,204`) +
+prev/next `.iconact` controls. Log-style streams use `.pager.stream`: a
+centered *Load older* ghost button grows the list (rows are never replaced),
+loading shows the slim `.progress-top` bar — never a spinner — and the end of
+the stream is an explicit `.pg-end` “Beginning of log” marker. Spec card:
+`preview/pagination.html`.
+
+### Timestamps (`.reltime` / `.tz-badge`)
+
+`<RelTime>` (common.jsx) renders the relative form in mono with the absolute
+form in `title=` and a machine-readable `<time datetime>`. A `.tz-badge`
+(“UTC”) sits beside timestamp-dense toolbars. Spec card: `preview/reltime.html`.
 
 ## Tables → Cards (`.tbl.flip`)
 
@@ -148,7 +175,7 @@ Visual contract:
   happen` / `Whether action is blocked`.
 - Destructive confirm button uses `--danger` token family.
 - Every preflight includes an IaC-safety reassurance line:
-  *"DriftLock won't change your Compose files."*
+  *"Runhold won't change your Compose files."*
 
 See [actions-and-edge-cases.md](../../features/ui/actions-and-edge-cases.md#dangerous-action-preflight)
 for the behavioral requirements.

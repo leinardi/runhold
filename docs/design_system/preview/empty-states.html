@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -28,34 +28,18 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
+  <link href="../ui_kits/console/surfaces.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
   <style>
+      /* Canonical .card/.empty live in ui_kits/console/surfaces.css; the CTA is the
+         kit .btn (buttons.css). This card only lays specimens out (review 3.3). */
       .card {
-          background: var(--surface-2);
-          border: 1px solid var(--border-subtle);
-          border-radius: var(--radius-lg);
           margin-top: var(--space-1-5);
       }
 
       .empty {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          text-align: center;
-          gap: var(--space-2-5);
           padding: var(--space-10) var(--space-6);
-      }
-
-      .eg {
-          width: 46px;
-          height: 46px;
-          border-radius: var(--radius-lg);
-          background: var(--surface-3);
-          border: 1px solid var(--border-subtle);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--fg-subtle);
       }
 
       .eg svg {
@@ -63,31 +47,7 @@
           height: 20px;
       }
 
-      .et {
-          font-size: var(--text-base);
-          font-weight: var(--weight-semibold);
-          color: var(--fg);
-      }
-
-      .em {
-          font-size: var(--text-sm);
-          color: var(--fg-subtle);
-          max-width: 420px;
-          line-height: 1.55;
-      }
-
-      .btn {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 28px;
-          padding: 0 var(--space-3);
-          font-size: var(--text-sm);
-          font-weight: var(--weight-semibold);
-          border-radius: var(--radius-md);
-          border: 1px solid var(--border-default);
-          background: var(--surface-3);
-          color: var(--fg);
+      .empty .btn {
           margin-top: var(--space-0-5);
       }
 
@@ -100,13 +60,13 @@
   </style>
 </head>
 <body>
-<div class="lbl">Empty state · reassuring, invites the next action — never implies DriftLock authors IaC</div>
+<div class="lbl">Empty state · reassuring, invites the next action — never implies Runhold authors IaC</div>
 <div class="card">
   <div class="empty">
     <div class="eg"><i data-lucide="shield-check"></i></div>
     <div class="et">Nothing needs your attention.</div>
     <div class="em">No drift detected. Runtime matches the declared digests across the swarm.</div>
-    <button class="btn"><i data-lucide="calendar-clock" style="width:14px;height:14px"></i>View available maintenance</button>
+    <button class="btn secondary sm"><i data-lucide="calendar-clock" style="width:14px;height:14px"></i>View available maintenance</button>
   </div>
 </div>
 <div class="note">Other surfaces: “No workloads match these filters.” · “You’re caught up.” · “No activity in this time range.” — CTAs link to docs,

@@ -9,12 +9,13 @@
       "updating": "Updating",
       "pending": "Pending",
       "paused": "Paused",
+      "updatePaused": "Update paused",
       "failed": "Failed",
       "rejected": "Rejected",
       "shutdown": "Shutdown",
       "exited": "Exited"
     },
-    "drift": {
+    "condition": {
       "imageDrift": {
         "label": "Digest drift",
         "title": "Running digest differs from the declared reference."

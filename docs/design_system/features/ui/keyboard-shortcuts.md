@@ -7,7 +7,7 @@
 
 ---
 
-DriftLock is an operations console for power users. Common navigation and contextual actions must be reachable from the keyboard so operators do not
+Runhold is an operations console for power users. Common navigation and contextual actions must be reachable from the keyboard so operators do not
 need to leave the home row. Shortcuts are desktop and tablet (with attached keyboard) only; mobile uses the gestures defined in
 [Viewports](viewports.md#touch-targets-and-gestures).
 

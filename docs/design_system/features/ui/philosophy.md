@@ -2,7 +2,7 @@
 
 [Feature index](../README.md) / [UI](README.md) / UX Philosophy
 
-DriftLock is an object-centric runtime workbench.
+Runhold is an object-centric runtime workbench.
 
 The UI should not be structured around disconnected feature categories such as Observability, Actions, Maintenance, Logs, Terminal, and Resources.
 That model forces operators to notice a problem in one place and navigate elsewhere to act on it.
@@ -85,5 +85,5 @@ Pretty | Raw JSON | Diff
 
 ## Principle
 
-DriftLock is object-centric and context-preserving. It does not separate monitoring from operations; it shows the current runtime truth of each Docker
+Runhold is object-centric and context-preserving. It does not separate monitoring from operations; it shows the current runtime truth of each Docker
 object and places the allowed actions directly beside that truth.

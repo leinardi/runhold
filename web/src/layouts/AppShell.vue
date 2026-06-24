@@ -32,6 +32,7 @@ import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ShortcutOverlay from '@/components/ShortcutOverlay.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
+import ConnectionLostBanner from '@/components/ConnectionLostBanner.vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 
 const { t } = useI18n()
@@ -84,6 +85,7 @@ useEventStream()
     <Sidebar :class="{ 'sidebar--mobile-open': mobileOpen }" />
 
     <div class="shell__body">
+      <ConnectionLostBanner />
       <Topbar />
 
       <Transition name="banner">

@@ -140,7 +140,7 @@ the action becomes available.
 | Permission denied | `Required role: <role>` (rendered inline, see error states) |
 
 The disabled state is presentational only — it must not look like a failure or a missing feature. Logs/terminal driver and shell reasons are framed as
-expected conditions, not DriftLock errors. See [Error, empty, and loading states](error-empty-loading-states.md#logs-support-and-shell-availability).
+expected conditions, not Runhold errors. See [Error, empty, and loading states](error-empty-loading-states.md#logs-support-and-shell-availability).
 
 ## Restart-Is-Technically-an-Update
 
@@ -174,14 +174,14 @@ Digest refresh available
 Action allowed: same reference, new digest
 ```
 
-For a newer major release that DriftLock will not auto-apply:
+For a newer major release that Runhold will not auto-apply:
 
 ```text
 New major available
 Informational only: automatic major upgrades are disabled
 ```
 
-This separation makes the difference between an action DriftLock can take and information it can only surface unambiguous.
+This separation makes the difference between an action Runhold can take and information it can only surface unambiguous.
 
 ## Related
 

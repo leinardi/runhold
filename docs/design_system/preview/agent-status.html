@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -29,72 +29,9 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical .pill component — shared with the console kit, no local copy. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <style>
-      .pill {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 22px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-weight: var(--weight-semibold);
-          font-size: var(--text-micro);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-      }
-
-      .dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-      }
-
-      .pulse {
-          animation: p 1.9s var(--ease-out) infinite;
-      }
-
-      @keyframes p {
-          0% {
-              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
-          }
-          70%, 100% {
-              box-shadow: 0 0 0 5px transparent
-          }
-      }
-
-      .ok {
-          background: var(--ok-bg);
-          border-color: var(--ok-border);
-          color: var(--ok-fg);
-      }
-
-      .ok .dot {
-          background: var(--ok);
-      }
-
-      .warn {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
-      }
-
-      .warn .dot {
-          background: var(--warn);
-      }
-
-      .offline {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
-      }
-
-      .offline .dot {
-          background: transparent;
-          border: 1.5px solid var(--warn);
-      }
-
       table {
           border-collapse: collapse;
           width: 100%;
@@ -145,15 +82,15 @@
 <body>
 <div class="lbl">Agent status · node connectivity (offline stays amber — attention, not failure)</div>
 <div class="grid">
-  <span class="pill ok"><span class="dot pulse"></span>Online</span>
+  <span class="pill ok"><span class="d pulse"></span>Online</span>
   <span class="desc">Heartbeat received within the expected window.</span>
   <span class="blocks faint">blocks nothing</span>
 
-  <span class="pill warn"><span class="dot"></span>Degraded</span>
+  <span class="pill warn"><span class="d"></span>Degraded</span>
   <span class="desc">Heartbeat is late or partial telemetry is failing — solid dot.</span>
   <span class="blocks">live actions allowed · data may be stale</span>
 
-  <span class="pill offline"><span class="dot"></span>Offline</span>
+  <span class="pill offline"><span class="d"></span>Offline</span>
   <span class="desc">No heartbeat past the threshold — <b style="color:var(--fg)">hollow</b> dot tells it from degraded.</span>
   <span class="blocks">logs · terminal · restart · prune · remove disabled</span>
 </div>
@@ -172,13 +109,13 @@
   <tr>
     <td class="mono">swarm-01</td>
     <td class="k">manager · leader</td>
-    <td><span class="pill ok"><span class="dot pulse"></span>Online</span></td>
+    <td><span class="pill ok"><span class="d pulse"></span>Online</span></td>
     <td class="mono">8.2 GB</td>
   </tr>
   <tr>
     <td class="mono">swarm-03</td>
     <td class="k">worker</td>
-    <td><span class="pill offline"><span class="dot"></span>Offline</span></td>
+    <td><span class="pill offline"><span class="d"></span>Offline</span></td>
     <td class="mono faint">— · stale</td>
   </tr>
   </tbody>

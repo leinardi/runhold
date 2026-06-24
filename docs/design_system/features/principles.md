@@ -6,7 +6,7 @@
 
 ### 2.1 IaC Is the Source of Truth
 
-DriftLock assumes services and containers are deployed by external IaC. The UI must not become a second source of truth.
+Runhold assumes services and containers are deployed by external IaC. The UI must not become a second source of truth.
 
 The tool should therefore avoid any feature that would cause long-term divergence between the running Docker state and the declarative deployment
 source.
@@ -40,7 +40,7 @@ Examples:
 
 ### 2.4 New Release Detection Is Informational Only
 
-DriftLock may show that newer minor, patch, or major releases exist. This is a visual or notification feature only.
+Runhold may show that newer minor, patch, or major releases exist. This is a visual or notification feature only.
 
 It must not automatically upgrade to a different tag.
 
@@ -50,7 +50,7 @@ For example, if the running service uses:
 myapp:v1.2.3
 ```
 
-DriftLock may show:
+Runhold may show:
 
 ```text
 v1.2.4 available
@@ -74,7 +74,7 @@ Examples:
 
 ### 2.6 No Deployment Authoring
 
-DriftLock must not become a Portainer-like or Komodo-like deployment platform.
+Runhold must not become a Portainer-like or Komodo-like deployment platform.
 
 Forbidden by design:
 

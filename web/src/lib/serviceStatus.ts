@@ -19,7 +19,8 @@
 
 import type { Service } from '@/api/services'
 
-export type ServiceStatus = 'running' | 'pending' | 'failed' | 'paused'
+// TODO: extend openapi.yaml enum when backend ships update-paused (v0.4)
+export type ServiceStatus = 'running' | 'pending' | 'failed' | 'paused' | 'update-paused'
 
 // fallow-ignore-next-line complexity
 export function serviceStatus(service: Pick<Service, 'replicasRunning' | 'replicasDesired'>): ServiceStatus {

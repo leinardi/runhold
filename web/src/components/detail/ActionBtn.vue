@@ -43,18 +43,16 @@ const emit = defineEmits<{ click: [] }>()
   <TooltipProvider>
     <Tooltip :delay-duration="300">
       <TooltipTrigger as-child>
-        <span :class="{ 'cursor-not-allowed': disabled }">
-          <Button
-            :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
-            size="sm"
-            class="act-btn"
-            :disabled="disabled"
-            @click="!disabled && emit('click')"
-          >
-            <component v-if="icon" :is="icon" :size="15" />
-            {{ label }}
-          </Button>
-        </span>
+        <Button
+          :variant="primary ? 'default' : danger ? 'destructive' : 'secondary'"
+          size="sm"
+          class="act-btn"
+          :aria-disabled="disabled || undefined"
+          @click="!disabled && emit('click')"
+        >
+          <component v-if="icon" :is="icon" :size="15" />
+          {{ label }}
+        </Button>
       </TooltipTrigger>
       <TooltipContent v-if="disabled && reason">
         <p>{{ reason }}</p>

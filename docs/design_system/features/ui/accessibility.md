@@ -2,7 +2,7 @@
 
 [Feature index](../README.md) / [UI](README.md) / Accessibility
 
-DriftLock's accessibility target is **WCAG 2.2 level AA**. The console is a power-user tool that must be operable by anyone whose role includes
+Runhold's accessibility target is **WCAG 2.2 level AA**. The console is a power-user tool that must be operable by anyone whose role includes
 acknowledging notifications and acting on Docker runtime state — including users relying on keyboard-only input, screen readers, or non-default
 colour/motion settings.
 

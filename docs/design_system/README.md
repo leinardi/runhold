@@ -1,17 +1,17 @@
-# DriftLock Design System
+# Runhold Design System
 
 > A control-room design language for runtime operations on Docker Swarm & Compose.
 
-DriftLock is an **open-source, IaC-safe runtime console**. It is built for operators who deploy
+Runhold is an **open-source, IaC-safe runtime console**. It is built for operators who deploy
 infrastructure and services through Infrastructure as Code, but still need a focused interface for
 runtime observability and *safe* intervention: inspecting services and containers across nodes,
 restarting or removing runtime resources, refreshing images when a declared reference resolves to a
 new digest, spotting possible new releases, viewing logs and terminals, and running scheduled
 maintenance (image checks, prune jobs).
 
-DriftLock is **deliberately not a deployment platform**. It does not create services, edit Compose
+Runhold is **deliberately not a deployment platform**. It does not create services, edit Compose
 files, manage stacks, or replace IaC workflows. **Infrastructure as Code stays the source of truth** —
-DriftLock observes and manages *runtime state*, it never authors deployments.
+Runhold observes and manages *runtime state*, it never authors deployments.
 
 This repository is the brand + product design system: foundations (color, type, spacing, motion),
 brand assets, and high-fidelity UI-kit recreations of the product surfaces.
@@ -42,13 +42,13 @@ is original and authored against the product brief. The intended frontend stack 
 The UI kits in this repo are built in React/JSX + plain HTML for portability as design artifacts. They
 are **cosmetic, high-fidelity recreations** of the intended product — translate the tokens and patterns
 into the Vue/shadcn stack when building for production. Generated shadcn-vue components live under
-`web/src/components/ui/`; product-specific components compose those primitives. The DriftLock semantic
+`web/src/components/ui/`; product-specific components compose those primitives. The Runhold semantic
 tokens in `colors_and_type.css` map to the CSS variables expected by shadcn-vue via
 `web/src/styles/tokens.css`. Use `lucide-vue-next` for icons and `vue-sonner` for toast notifications.
 
 ---
 
-## CONTENT FUNDAMENTALS — how DriftLock writes
+## CONTENT FUNDAMENTALS — how Runhold writes
 
 The voice is that of a **calm, precise senior operator** briefing a colleague. Trustworthy, exact, never
 breathless. It respects that the reader is technical and that the systems are sensitive.
@@ -57,13 +57,13 @@ breathless. It respects that the reader is technical and that the systems are se
 
 - Calm, declarative, operational. Short sentences. No hype, no exclamation marks.
 - Precise about scope and consequence. We say *exactly* what an action will do before it runs.
-- We never overclaim. DriftLock "observes", "refreshes", "restarts", "reports" — it does not "deploy",
+- We never overclaim. Runhold "observes", "refreshes", "restarts", "reports" — it does not "deploy",
   "upgrade", or "fix".
 
 ### Person & address
 
 - Address the operator as **you** ("You're about to remove 3 containers").
-- The product refers to itself as **DriftLock** or implicitly ("Detected a newer digest"), rarely "we".
+- The product refers to itself as **Runhold** or implicitly ("Detected a newer digest"), rarely "we".
 - System state is described in the **third person, present tense**: "2 services have drifted", "Node
   `swarm-03` is unreachable".
 
@@ -88,7 +88,7 @@ breathless. It respects that the reader is technical and that the systems are se
 - Destructive confirmations state the count and the irreversibility:
   *"Remove 3 stopped containers on `swarm-02`? This cannot be undone. IaC will not be affected."*
 - Empty states are reassuring, not blank: *"No drift detected. Runtime matches the declared digests."*
-- Reminders of scope appear inline near risky actions: *"DriftLock won't change your Compose files."*
+- Reminders of scope appear inline near risky actions: *"Runhold won't change your Compose files."*
 
 ### Emoji
 
@@ -120,7 +120,7 @@ operational *meaning*.
 
 - **Neutrals** are a cool slate-ink ramp (a hint of blue, never warm gray). Elevation in dark mode is
   built from **surface lightness + a hairline border**, not heavy drop shadows.
-- **One brand accent:** a calm **cyan-teal** (`--primary`) meaning *sync / lock / live / interactive*.
+- **One brand accent:** a calm **cyan-teal** (`--primary`) meaning *sync / hold / live / interactive*.
   Used for primary actions, focus rings, selected state, and live indicators. It is never used
   decoratively.
 - **Operational status palette**, each with a fg / soft-bg / border triad:
@@ -141,8 +141,10 @@ operational *meaning*.
   timestamps, terminals, logs. Mono is a core part of the brand texture, not just code.
 - Scale runs 11→48px; dense screens lean on 13–14px. Tabular numerals everywhere numbers align.
 - Headings are 600 weight with slightly negative tracking; body is 400; labels are 600 condensed.
-- **Fonts are loaded from Google Fonts** (see `colors_and_type.css` header). No licensed binaries were
-  bundled. *(See caveat at bottom.)*
+- **Fonts are self-hosted**: the IBM Plex `.woff2` binaries live in `assets/fonts/` and are loaded
+  by the `@font-face` block in `colors_and_type.css` — no host `<link>` needed. Plex ships under the
+  SIL OFL 1.1, so redistribution is permitted. The kit HTML files also include a Google Fonts
+  `<link>` as a network fallback; both resolve to the same family names.
 
 ### Spacing & layout
 
@@ -153,7 +155,7 @@ operational *meaning*.
   hairline row separators, tabular-num columns, sticky headers, no zebra striping (calm),
   right-aligned numeric columns, and runtime state shown via the icon+text status badge.
 - **Tables → Cards.** On narrow viewports table rows reflow into stacked cards. **Workloads** are the
-  exception — they carry too much per item (status + drift badges + image + update-policy outcome +
+  exception — they carry too much per item (status + condition badges + image + update-policy outcome +
   placement + a quick-action bar), so they are a **workload card** grid *everywhere*, not a row table.
 
 ### Backgrounds
@@ -226,7 +228,7 @@ be stale"*, not that the workload failed — red is reserved for genuine failure
 told apart from degraded by a **hollow status dot** and its label, never by hue alone. Tokens:
 `--agent-online` / `--agent-degraded` / `--agent-offline`.
 
-### Runtime drift badges
+### Runtime condition badges
 
 A fixed vocabulary of operational tags that describe a current *condition* on a service, container, or
 node. They are **lower-key than a status pill** but share its family — a **rounded pill in condensed
@@ -254,8 +256,8 @@ Two badge families carry workload state in tables and detail headers:
   (`Running` ● / `Restarting` ↻ / `Pending` … / `Paused` ⏸ / `Failed` ✕). The `Running` dot pulses
   softly when live. The compact dot-and-label **status pill** remains for glanceable contexts.
 - **Update badge** — discloses the image/update **policy outcome**, never a bare "update available".
-  Each badge carries a tooltip stating exactly what DriftLock will (or won't) do: `Current`,
-  `Update available` (same reference, new digest — DriftLock can apply it), `Major available`
+  Each badge carries a tooltip stating exactly what Runhold will (or won't) do: `Current`,
+  `Update available` (same reference, new digest — Runhold can apply it), `Major available`
   (informational; adopt via IaC), `Pinned`, `Monitor only`, `Registry auth failed`. Greyed when the
   owning agent is offline (the signal is registry-derived and may be stale). Image updates are
   **same-reference digest refreshes only** — never semantic upgrades.
@@ -280,7 +282,7 @@ Every list and detail surface declares four states besides the happy path:
   full-page spinner. Routine actions show inline progress (`Restart → Restarting… → Restarted ✓`), not a
   modal.
 - **Empty** — reassuring and action-inviting, never blank. CTAs link to docs, filters, or runtime-only
-  actions, and **never imply DriftLock can author IaC** ("Nothing needs your attention.", "You're caught
+  actions, and **never imply Runhold can author IaC** ("Nothing needs your attention.", "You're caught
   up.").
 - **Error** — defined per family: a **connection-lost** top banner (cached data stays visible with stale
   badges; mutating actions disable), an **agent-offline** detail block, an **action-failed** toast with
@@ -289,7 +291,7 @@ Every list and detail surface declares four states besides the happy path:
 - **Update / rollback forensics** — service detail turns Docker inspection data into an operator-readable
   panel (requested ref, resolved digest, previous spec, update state, task-failure timeline, rollback
   badge). It is *observability, not deployment authoring* — it exposes no arbitrary update controls.
-- **Event timeline** — merges Docker events, task state changes, DriftLock operations, notifications, and
+- **Event timeline** — merges Docker events, task state changes, Runhold operations, notifications, and
   audit entries into one lane-tagged stream that answers *what happened, when, where, and why*.
 
 ### Token-naming convention
@@ -308,7 +310,7 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
   and technical, a natural match for the control-room language. Loaded from CDN
   (`https://unpkg.com/lucide@latest`); in the Vue stack use `lucide-vue-next`.
 - **Stroke, not fill.** Icons are outline glyphs at 16/18/20px, inheriting `currentColor`. Filled
-  shapes are reserved for tiny status dots and the logo keyhole.
+  shapes are reserved for tiny status dots and the logo's runtime object.
 - **Common glyphs:** `server` / `boxes` (nodes & services), `box` (containers), `terminal-square`
   (terminal), `scroll-text` / `logs` (logs), `git-compare` / `diff` (digest comparison & drift),
   `refresh-cw` (image refresh), `shield-check` / `lock` (safe/locked state), `calendar-clock`
@@ -319,10 +321,14 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
   the *only* signal (a label always accompanies it) for accessibility.
 - **No emoji. No unicode pictographs as UI icons.** Occasional unicode is allowed only in monospace data
   contexts (`→`, `·`, `…`) as typographic punctuation, not as iconography.
-- **Logo / brand mark:** original geometric mark in `assets/` — a dashed "drifted" node snapping into a
-  solid, locked declared node with a keyhole. Available as `logomark.svg` (color) and
-  `logomark-mono.svg` (currentColor); `favicon.svg` for tabs. The wordmark sets *Drift* in `--fg` and
-  *Lock* in `--primary`, IBM Plex Sans 600.
+- **Logo / brand mark — "Rails".** A solid runtime object (a rounded square) held between two
+  **open** brackets, with a live runtime line passing through. The brackets are safe operational
+  boundaries; the block is a runtime object (service, container, node…); the line is live runtime
+  flow continuing past the rails. Open shape = restraint, not locking — no padlock, shield, hexagon,
+  or nautical imagery. Files in `assets/`: `logomark.svg` (teal object, slate rails),
+  `logomark-mono.svg` (`currentColor`), `favicon.svg` (bolder rails + larger object, line dropped for
+  16px). The wordmark sets *Run* in `--fg` and *hold* in `--primary`, IBM Plex Sans 600 — a single
+  word with a subtle two-tone split, not two products.
 
 ---
 
@@ -331,11 +337,14 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 | Path | What it is |
 | --- | --- |
 | `README.md` | This file — context, content + visual foundations, iconography, index. |
-| `SKILL.md` | Agent-Skills entry point for using this system to design DriftLock artifacts. |
-| `colors_and_type.css` | The token foundation: color primitives + semantic tokens (dark + light), type scale, spacing, radii, motion, and semantic type classes. **Import this first.** |
+| `SKILL.md` | Agent-Skills entry point for using this system to design Runhold artifacts. |
+| `colors_and_type.css` | The token foundation: color primitives + semantic tokens (dark + light), operational semantics, density, type scale, spacing, radii, z-scale, motion, and semantic type classes. **Import this first.** |
+| `styles.css` | Single-entry stylesheet — imports the token foundation plus every component / kit layer in cascade order. |
+| `tokens.md` | Canonical semantic-token reference (names, tables, conventions — incl. density, z-scale, overlay utilities). |
+| `components/` | Durable per-component visual contracts: `badges.md`, `states.md`, `layout.md`, `iconography.md`. |
 | `assets/` | Brand assets: `logomark.svg`, `logomark-mono.svg`, `favicon.svg`. |
-| `preview/` | Small spec cards rendered in the Design System tab (colors, type, spacing, components — incl. **the workload card, data table, status & update badges, agent status, runtime drift badges, type & filter chips, loading skeleton, empty + error states**). |
-| `ui_kits/console/` | **Primary UI kit** — high-fidelity recreation of the DriftLock console: app shell, services + service detail (digest comparison, **update/rollback forensics**, lane-tagged **event timeline**, drift badges), **node detail with agent status + prune preview**, **task view**, **logs viewer** (follow/tail/search + driver-unavailable), **resumable terminal/exec session**, maintenance, audit log, confirmation flows, and **loading / empty / connection-lost / action-failed / agent-offline** states. |
+| `preview/` | Small spec cards rendered in the Design System tab (colors, type, spacing, components — incl. **the workload card, data table, status & update badges, agent status, runtime condition badges, type & filter chips, loading skeleton, empty + error states**). |
+| `ui_kits/console/` | **Primary UI kit** — high-fidelity recreation of the Runhold console: app shell, services + service detail (digest comparison, **update/rollback forensics**, lane-tagged **event timeline**, condition badges), **node detail with agent status + prune preview**, **task view**, **logs viewer** (follow/tail/search + driver-unavailable), **resumable terminal/exec session**, maintenance, audit log, confirmation flows, and **loading / empty / connection-lost / action-failed / agent-offline** states. |
 | `ui_kits/web/` | Open-source project / landing site UI kit. |
 
 **Start here:** read this README → open `preview/` cards in the Design System tab → open
@@ -345,9 +354,9 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 
 ## Caveats / open questions
 
-- **Fonts** (IBM Plex Sans / Sans Condensed / Mono) are loaded from Google Fonts, not bundled as
-  binaries. If you need offline/self-hosted builds, drop the `.woff2` files into `fonts/` and swap the
-  `<link>` for `@font-face`. Plex is OFL-licensed, so this is permitted.
+- **Fonts** (IBM Plex Sans / Sans Condensed / Mono) are **self-hosted** as `.woff2` in `assets/fonts/`
+  via `@font-face` in `colors_and_type.css`; the Google Fonts `<link>` in the kit HTML files is a
+  redundant network fallback only. Plex is OFL-licensed, so bundling is permitted.
 - **No prior brand existed**, so the mark, wordmark, palette, and type pairing are all proposed
   directions, not derived from anything. Treat them as v1 to react to.
 - **Icons** use Lucide from CDN (a substitution chosen for fit, since no icon set was provided). If you

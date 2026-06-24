@@ -1,20 +1,20 @@
 <!--
-  ~ This file is part of DriftLock.
+  ~ This file is part of Runhold.
   ~
   ~ Copyright (c) 2026 Roberto Leinardi
   ~
-  ~ DriftLock is free software: you can redistribute it and/or modify
+  ~ Runhold is free software: you can redistribute it and/or modify
   ~ it under the terms of the GNU General Public License as published by
   ~ the Free Software Foundation, either version 3 of the License, or
   ~ (at your option) any later version.
   ~
-  ~ DriftLock is distributed in the hope that it will be useful,
+  ~ Runhold is distributed in the hope that it will be useful,
   ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
   ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
   -->
 
 <!-- @dsCard group="Components" -->
@@ -29,74 +29,9 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical .sbadge component — shared with the console kit, no local copy. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
   <style>
-      /* Status badge — runtime state, ALWAYS icon + text (never colour alone).
-         The icon carries the meaning for colour-blind operators; colour reinforces. */
-      .sbadge {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          height: 22px;
-          padding: 0 var(--space-2-5) 0 var(--space-2);
-          border-radius: var(--radius-full);
-          font-family: var(--font-cond);
-          font-weight: var(--weight-semibold);
-          font-size: var(--text-micro);
-          letter-spacing: var(--tracking-caps-tight);
-          text-transform: uppercase;
-          border: 1px solid;
-          white-space: nowrap;
-      }
-
-      .sbadge svg {
-          width: 13px;
-          height: 13px;
-      }
-
-      .sbadge.ok {
-          background: var(--ok-bg);
-          border-color: var(--ok-border);
-          color: var(--ok-fg);
-      }
-
-      .sbadge.danger {
-          background: var(--danger-bg);
-          border-color: var(--danger-border);
-          color: var(--danger-fg);
-      }
-
-      .sbadge.warn {
-          background: var(--warn-bg);
-          border-color: var(--warn-border);
-          color: var(--warn-fg);
-      }
-
-      .sbadge.info {
-          background: var(--info-bg);
-          border-color: var(--info-border);
-          color: var(--info-fg);
-      }
-
-      .sbadge.neutral {
-          background: var(--surface-3);
-          border-color: var(--border-default);
-          color: var(--fg-muted);
-      }
-
-      .livedot {
-          animation: p 1.9s var(--ease-out) infinite;
-          border-radius: 50%;
-      }
-
-      @keyframes p {
-          0% {
-              box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 55%, transparent)
-          }
-          70%, 100% {
-              box-shadow: 0 0 0 5px transparent
-          }
-      }
-
       .grid {
           display: grid;
           grid-template-columns:auto 1fr;
@@ -133,7 +68,10 @@
   <span class="desc">Scheduled, not yet running.</span>
 
   <span class="sbadge neutral"><i data-lucide="pause"></i>Paused</span>
-  <span class="desc">Intentionally stopped — no failure implied.</span>
+  <span class="desc">Intentionally paused (docker pause) — no failure implied.</span>
+
+  <span class="sbadge warn"><i data-lucide="pause"></i>Update paused</span>
+  <span class="desc">A Swarm update or rollback stopped mid-flight (failure ratio hit) — needs attention.</span>
 
   <span class="sbadge danger"><i data-lucide="circle-x"></i>Failed</span>
   <span class="desc">Task exited or its health check failed.</span>

@@ -32,7 +32,7 @@ Heads-up:
 
 - Docker log availability depends on the configured logging driver.
 - Full historical logs may not be available if the Docker logging driver rotated or discarded them.
-- DriftLock should clearly indicate when logs are unavailable due to driver limitations.
+- Runhold should clearly indicate when logs are unavailable due to driver limitations.
 
 ## Related
 

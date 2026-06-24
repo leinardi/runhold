@@ -19,14 +19,13 @@
 
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Trash2,
   ScanSearch,
   GitCompare,
   History,
-  Play,
   Search,
   FileCog,
   Plus,
@@ -35,7 +34,8 @@ import {
   AlertTriangle,
 } from '@lucide/vue'
 import { auditKeys, listAuditEvents } from '@/api/audit'
-import { formatDateTime } from '@/composables/useTimeFormat'
+import ProgressBtn from '@/components/ProgressBtn.vue'
+import RelTime from '@/components/RelTime.vue'
 
 const { t } = useI18n()
 
@@ -46,9 +46,11 @@ const { data: auditData } = useQuery({
 
 const recentRuns = computed(() => auditData.value?.events ?? [])
 
-function fmtDate(dateStr: string): string {
-  return formatDateTime(dateStr)
-}
+const pruneBtn = ref<InstanceType<typeof ProgressBtn> | null>(null)
+const digestBtn = ref<InstanceType<typeof ProgressBtn> | null>(null)
+
+function runPrune() { pruneBtn.value?.complete() }
+function runDigest() { digestBtn.value?.complete() }
 
 function outcomeIcon(result: string) {
   if (result === 'success') return CheckCircle
@@ -75,7 +77,7 @@ function outcomeCls(result: string): string {
       <div class="actions">
         <button
           class="act-btn secondary"
-          disabled
+          aria-disabled="true"
         >
           <Plus :size="15" />
           {{ t('maintenance.action.newJob') }}
@@ -84,9 +86,7 @@ function outcomeCls(result: string): string {
     </div>
 
     <!-- Prune jobs group -->
-    <div
-      class="card card--overflow card--maint"
-    >
+    <div class="card card--overflow card--maint">
       <div class="card-h">
         <span class="ico">
           <Trash2
@@ -129,18 +129,16 @@ function outcomeCls(result: string): string {
           role="toolbar"
           :aria-label="t('maintenance.jobs.nodePrune.actionsAriaLabel')"
         >
-          <button
-            class="act-btn primary sm"
-            disabled
-          >
-            <Play :size="14" />
-            {{ t('maintenance.action.runNow') }}
-          </button>
+          <ProgressBtn
+            ref="pruneBtn"
+            size="sm"
+            @run="runPrune"
+          />
           <button
             class="iconact"
             :title="t('maintenance.action.dryRun')"
             :aria-label="t('maintenance.action.dryRunAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <Search :size="15" />
           </button>
@@ -148,7 +146,7 @@ function outcomeCls(result: string): string {
             class="iconact"
             :title="t('maintenance.action.viewHistory')"
             :aria-label="t('maintenance.action.viewHistoryAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <History :size="15" />
           </button>
@@ -156,7 +154,7 @@ function outcomeCls(result: string): string {
             class="iconact"
             :title="t('maintenance.action.viewConfig')"
             :aria-label="t('maintenance.action.viewConfigAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <FileCog :size="15" />
           </button>
@@ -165,9 +163,7 @@ function outcomeCls(result: string): string {
     </div>
 
     <!-- Digest refresh jobs group -->
-    <div
-      class="card card--overflow card--maint"
-    >
+    <div class="card card--overflow card--maint">
       <div class="card-h">
         <span class="ico">
           <GitCompare
@@ -210,18 +206,16 @@ function outcomeCls(result: string): string {
           role="toolbar"
           :aria-label="t('maintenance.jobs.digestRefresh.actionsAriaLabel')"
         >
-          <button
-            class="act-btn primary sm"
-            disabled
-          >
-            <Play :size="14" />
-            {{ t('maintenance.action.runNow') }}
-          </button>
+          <ProgressBtn
+            ref="digestBtn"
+            size="sm"
+            @run="runDigest"
+          />
           <button
             class="iconact"
             :title="t('maintenance.action.dryRun')"
             :aria-label="t('maintenance.action.dryRunAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <Search :size="15" />
           </button>
@@ -229,7 +223,7 @@ function outcomeCls(result: string): string {
             class="iconact"
             :title="t('maintenance.action.viewHistory')"
             :aria-label="t('maintenance.action.viewHistoryAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <History :size="15" />
           </button>
@@ -237,7 +231,7 @@ function outcomeCls(result: string): string {
             class="iconact"
             :title="t('maintenance.action.viewConfig')"
             :aria-label="t('maintenance.action.viewConfigAriaLabel')"
-            disabled
+            aria-disabled="true"
           >
             <FileCog :size="15" />
           </button>
@@ -246,9 +240,7 @@ function outcomeCls(result: string): string {
     </div>
 
     <!-- Scan jobs group -->
-    <div
-      class="card card--overflow card--maint"
-    >
+    <div class="card card--overflow card--maint">
       <div class="card-h">
         <span class="ico">
           <ScanSearch
@@ -284,9 +276,7 @@ function outcomeCls(result: string): string {
     </div>
 
     <!-- Recent runs -->
-    <div
-      class="card card--overflow"
-    >
+    <div class="card card--overflow">
       <div class="card-h">
         <span class="ico">
           <History
@@ -295,6 +285,7 @@ function outcomeCls(result: string): string {
           />
         </span>
         <span class="t">{{ t('maintenance.page.recentRuns') }}</span>
+        <span class="tz-badge right">{{ t('common.utc') }}</span>
       </div>
       <div class="tbl-wrap">
         <table class="tbl flip">
@@ -314,11 +305,8 @@ function outcomeCls(result: string): string {
               v-for="event in recentRuns"
               :key="event.operationId"
             >
-              <td
-                :data-label="t('maintenance.page.tableHeaders.when')"
-                class="mono subtle table-date"
-              >
-                {{ fmtDate(event.startedAt) }}
+              <td :data-label="t('maintenance.page.tableHeaders.when')">
+                <RelTime :value="event.startedAt" />
               </td>
               <td
                 :data-label="t('maintenance.page.tableHeaders.job')"
@@ -401,12 +389,6 @@ function outcomeCls(result: string): string {
   gap: var(--space-1-5);
 }
 
-.card {
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
 .card--overflow {
   overflow: hidden;
 }
@@ -417,23 +399,6 @@ function outcomeCls(result: string): string {
 
 .job-info {
   width: 230px;
-}
-
-.card-h {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.card-h .t {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.card-h .ico {
-  color: var(--fg-subtle);
 }
 
 .maint-row {
@@ -477,31 +442,6 @@ function outcomeCls(result: string): string {
   margin-top: var(--space-0-5);
 }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 22px;
-  padding: 0 var(--space-2-5);
-  border-radius: var(--radius-full);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  flex: none;
-}
-
-.pill.ok {
-  background: var(--ok-bg);
-  color: var(--ok-fg);
-  border: 1px solid var(--ok-border);
-}
-
-.pill.neutral {
-  background: var(--surface-3);
-  color: var(--fg-subtle);
-  border: 1px solid var(--border-default);
-}
-
 .res {
   font-size: var(--text-sm);
   color: var(--fg-muted);
@@ -530,13 +470,6 @@ function outcomeCls(result: string): string {
   color: var(--fg-faint);
 }
 
-.qa {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-}
-
 .act-btn {
   display: inline-flex;
   align-items: center;
@@ -556,96 +489,18 @@ function outcomeCls(result: string): string {
   color: var(--fg-muted);
 }
 
-.act-btn.secondary:hover:not(:disabled) {
+.act-btn.secondary:hover:not([aria-disabled="true"]) {
   background: var(--surface-3);
   color: var(--fg);
 }
 
-.act-btn.primary {
-  background: var(--primary);
-  color: var(--primary-fg);
-  border-color: var(--primary);
-}
-
-.act-btn.primary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.act-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.act-btn.sm {
-  height: 26px;
-  padding: 0 var(--space-2-5);
-  font-size: var(--text-caption);
-}
-
-.iconact {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--fg-subtle);
-  cursor: pointer;
-}
-
-.iconact:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--fg);
-  border-color: var(--border-subtle);
-}
-
-.iconact:disabled {
+.act-btn[aria-disabled="true"] {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
 .tbl-wrap {
   overflow-x: auto;
-}
-
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.tbl th,
-.tbl td {
-  padding: var(--density-cell-padding-y) var(--space-4);
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tbl th {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  font-weight: var(--weight-semibold);
-}
-
-.tbl tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.tbl tbody tr:hover {
-  background: var(--surface-2);
-}
-
-.tbl .num {
-  text-align: right;
-}
-
-.table-date {
-  font-size: var(--text-caption);
 }
 
 .table-strong {

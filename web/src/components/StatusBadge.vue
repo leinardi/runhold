@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, CheckCircle, Loader, Pause, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
+import { AlertCircle, CheckCircle, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
 import type { Status } from '@/lib/statusMap'
 
 
@@ -44,7 +44,9 @@ const config = computed(() => {
     case 'starting':
       return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.starting'), pulse: false }
     case 'paused':
-      return { icon: Pause, cls: 'status--warn', label: t('badges.status.paused'), pulse: false }
+      return { icon: Pause, cls: 'status--muted', label: t('badges.status.paused'), pulse: false }
+    case 'update-paused':
+      return { icon: PauseCircle, cls: 'status--warn', label: t('badges.status.updatePaused'), pulse: false }
     case 'updating':
       return { icon: RefreshCw, cls: 'status--info', label: t('badges.status.updating'), pulse: false }
     case 'pending':

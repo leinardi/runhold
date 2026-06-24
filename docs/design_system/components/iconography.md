@@ -1,4 +1,4 @@
-# DriftLock Iconography — Visual Contracts
+# Runhold Iconography — Visual Contracts
 
 Visual specification for icon usage, the glyph set, status dots, and brand
 mark. No behavioural content lives here.
@@ -17,7 +17,7 @@ Preview: [`preview/iconography.html`](../preview/iconography.html)
 Calm and technical; a natural match for the control-room aesthetic.
 
 - **Stroke, not fill.** Icons are outline glyphs. Filled shapes are reserved for
-  tiny status dots and the logo keyhole.
+  tiny status dots and the logo's runtime object.
 - **Colour:** `currentColor` — icons inherit their context's text colour.
 - **Sizes:** 16 / 18 / 20 px. Use 16px for table cells and badge interiors, 18px
   for action bars, 20px for empty-state illustrations.
@@ -79,17 +79,19 @@ Online/Degraded/Offline rendering contract.
 
 ## Logo and brand mark
 
-Original geometric mark in [`assets/`](../assets/):
+Geometric mark in [`assets/`](../assets/) — **Rails**: a solid runtime object (rounded square)
+held between two open brackets, with a live runtime line passing through.
 
-- `logomark.svg` — colour version (teal keyhole on dark slate).
+- `logomark.svg` — colour version (teal object, slate rails + line).
 - `logomark-mono.svg` — `currentColor`; works in any surface.
-- `favicon.svg` — tab icon.
+- `favicon.svg` — tab icon; bolder rails hugging a larger object, line dropped for 16px legibility.
 
-Wordmark: *Drift* in `--fg`, *Lock* in `--primary`, IBM Plex Sans 600.
+Wordmark: *Run* in `--fg`, *hold* in `--primary`, IBM Plex Sans 600 — one word, subtle two-tone split.
 
-The mark depicts a dashed "drifted" node snapping into a solid, locked declared
-node with a keyhole — embodying the product's runtime-lock concept. The keyhole
-uses a filled shape (the only filled icon in the system).
+The mark embodies the product promise: the brackets are safe operational **boundaries**, the centre
+block is a **runtime object** (service, container, node…), and the line is **live runtime flow**
+continuing past the rails. The brackets are *open*, not closed — restraint, not locking. The object
+uses a filled shape (with the tiny status dots, the only filled marks in the system).
 
 ## Typography as data iconography
 

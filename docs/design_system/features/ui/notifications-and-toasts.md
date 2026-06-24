@@ -2,7 +2,7 @@
 
 [Feature index](../README.md) / [UI](README.md) / Notifications and Toasts
 
-DriftLock has three surfaces for transient feedback: toasts (action results), banners (cluster-wide conditions), and inline indicators
+Runhold has three surfaces for transient feedback: toasts (action results), banners (cluster-wide conditions), and inline indicators
 (in-context action progress). They are distinct so urgent conditions stay visible while routine confirmations stay out of the way.
 
 Visual contracts (colours, tokens, anatomy):

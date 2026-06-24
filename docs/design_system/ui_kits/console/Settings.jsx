@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Settings — "boring and not used daily" (activity-settings.md). Sections:
@@ -33,7 +33,7 @@ const SETTINGS_SECTIONS = [
   { id: "appearance", label: "Appearance", icon: "palette" }
 ];
 
-function Settings({ theme, onTheme, reducedMotion, onReducedMotion }) {
+function Settings({ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
   const [section, setSection] = React.useState("appearance");
 
   return (
@@ -89,8 +89,10 @@ function Settings({ theme, onTheme, reducedMotion, onReducedMotion }) {
                       <div className="set-help">Comfortable spacing suits most operators; compact fits more rows on screen.</div>
                     </div>
                     <div className="seg" role="radiogroup" aria-label="Density">
-                      <button role="radio" aria-checked="true" className="seg-btn on">Comfortable</button>
-                      <button role="radio" aria-checked="false" className="seg-btn">Compact</button>
+                      {[["comfortable", "Comfortable"], ["compact", "Compact"]].map(([v, lbl]) => (
+                          <button key={v} role="radio" aria-checked={density === v} className={"seg-btn" + (density === v ? " on" : "")}
+                                  onClick={() => onDensity(v)}>{lbl}</button>
+                      ))}
                     </div>
                   </div>
                 </div>

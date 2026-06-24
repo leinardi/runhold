@@ -27,6 +27,9 @@ import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSec
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import SortTh from '@/components/SortTh.vue'
+import { sortRows } from '@/lib/sortRows'
+import type { SortDir } from '@/lib/sortRows'
 
 const { t } = useI18n()
 
@@ -50,14 +53,23 @@ function tabFromRouteParam(value: unknown): ResTab {
 
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 const searchQuery = ref('')
+const sortKey = ref<string | null>(null)
+const sortDir = ref<SortDir>(null)
 
 watch(
   () => route.params['type'],
   (value) => {
     activeTab.value = tabFromRouteParam(value)
     searchQuery.value = ''
+    sortKey.value = null
+    sortDir.value = null
   },
 )
+
+function handleSort(key: string, dir: SortDir) {
+  sortKey.value = dir ? key : null
+  sortDir.value = dir
+}
 
 const { data: networksData } = useQuery({
   queryKey: networkKeys.list(),
@@ -116,6 +128,19 @@ const filteredConfigs = computed(() =>
 
 const filteredSecrets = computed(() =>
   secrets.value.filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
+)
+
+const sortedNetworks = computed(() =>
+  sortKey.value ? sortRows(filteredNetworks.value, sortKey.value as keyof typeof filteredNetworks.value[0], sortDir.value) : filteredNetworks.value,
+)
+const sortedVolumes = computed(() =>
+  sortKey.value ? sortRows(filteredVolumes.value, sortKey.value as keyof typeof filteredVolumes.value[0], sortDir.value) : filteredVolumes.value,
+)
+const sortedConfigs = computed(() =>
+  sortKey.value ? sortRows(filteredConfigs.value, sortKey.value as keyof typeof filteredConfigs.value[0], sortDir.value) : filteredConfigs.value,
+)
+const sortedSecrets = computed(() =>
+  sortKey.value ? sortRows(filteredSecrets.value, sortKey.value as keyof typeof filteredSecrets.value[0], sortDir.value) : filteredSecrets.value,
 )
 
 // fallow-ignore-next-line complexity
@@ -225,9 +250,9 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>{{ t('resources.table.networks.name') }}</th>
-                <th>{{ t('resources.table.networks.driver') }}</th>
-                <th>{{ t('resources.table.networks.scope') }}</th>
+                <SortTh sort-key="name" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.networks.name') }}</SortTh>
+                <SortTh sort-key="driver" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.networks.driver') }}</SortTh>
+                <SortTh sort-key="scope" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.networks.scope') }}</SortTh>
                 <th>{{ t('resources.table.networks.internal') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.networks.actions') }}
@@ -236,7 +261,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
             </thead>
             <tbody>
               <tr
-                v-for="n in filteredNetworks"
+                v-for="n in sortedNetworks"
                 :key="n.networkId"
               >
                 <th
@@ -313,8 +338,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>{{ t('resources.table.volumes.name') }}</th>
-                <th>{{ t('resources.table.volumes.driver') }}</th>
+                <SortTh sort-key="volumeName" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.volumes.name') }}</SortTh>
+                <SortTh sort-key="driver" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.volumes.driver') }}</SortTh>
                 <th>{{ t('resources.table.volumes.scope') }}</th>
                 <th>{{ t('resources.table.volumes.mountpoint') }}</th>
                 <th class="col-actions">
@@ -324,7 +349,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
             </thead>
             <tbody>
               <tr
-                v-for="v in filteredVolumes"
+                v-for="v in sortedVolumes"
                 :key="v.volumeName"
               >
                 <th
@@ -404,8 +429,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>{{ t('resources.table.configs.name') }}</th>
-                <th>{{ t('resources.table.configs.created') }}</th>
+                <SortTh sort-key="name" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.configs.name') }}</SortTh>
+                <SortTh sort-key="createdAt" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.configs.created') }}</SortTh>
                 <th>{{ t('resources.table.configs.labels') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.configs.actions') }}
@@ -414,7 +439,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
             </thead>
             <tbody>
               <tr
-                v-for="c in filteredConfigs"
+                v-for="c in sortedConfigs"
                 :key="c.configId"
               >
                 <th
@@ -502,8 +527,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <table class="tbl flip">
             <thead>
               <tr>
-                <th>{{ t('resources.table.secrets.name') }}</th>
-                <th>{{ t('resources.table.secrets.created') }}</th>
+                <SortTh sort-key="name" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.secrets.name') }}</SortTh>
+                <SortTh sort-key="createdAt" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.table.secrets.created') }}</SortTh>
                 <th>{{ t('resources.table.secrets.labels') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.secrets.actions') }}
@@ -512,7 +537,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
             </thead>
             <tbody>
               <tr
-                v-for="s in filteredSecrets"
+                v-for="s in sortedSecrets"
                 :key="s.secretId"
               >
                 <th

@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Dashboard — exception-first (dashboard.md). Answers "what needs my attention?"
@@ -144,7 +144,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   <span className="mo-ic info"><Icon name="arrow-down-circle" size={16} /></span>
                   <span className="mo-main">
                 <span className="nm">{w.id} · Digest refresh available</span>
-                <span className="dt">Same reference, new digest — DriftLock can apply this.</span>
+                <span className="dt">Same reference, new digest — Runhold can apply this.</span>
               </span>
                   <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>
                 </div>
@@ -154,7 +154,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
                   <span className="mo-main">
                 <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
-                <span className="dt">Informational only: DriftLock will not upgrade. Update your IaC to adopt.</span>
+                <span className="dt">Informational only: Runhold will not upgrade. Update your IaC to adopt.</span>
               </span>
                   <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
                       name="arrow-up-circle" size={14} /></button>

@@ -6,7 +6,7 @@
 
 ### 1.1 Name
 
-DriftLock
+Runhold
 
 ### 1.2 Tagline
 
@@ -14,13 +14,13 @@ DriftLock
 
 ### 1.3 Longer Description
 
-DriftLock is a node-aware Docker runtime console for IaC-managed environments. It provides runtime truth, container terminals, full logs, safe runtime
+Runhold is a node-aware Docker runtime console for IaC-managed environments. It provides runtime truth, container terminals, full logs, safe runtime
 actions, same-reference image digest refreshes, scheduled maintenance, pruning, notifications, update forensics, maintenance reporting, and
 auditability while deliberately avoiding deployment-authoring features.
 
 ### 1.4 Core Promise
 
-DriftLock may change runtime state, but it must not change the declared deployment intent.
+Runhold may change runtime state, but it must not change the declared deployment intent.
 
 In practical terms:
 

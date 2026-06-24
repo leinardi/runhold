@@ -26,11 +26,7 @@ import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
-import { isConnected, isReconnecting } from './useConnectionState'
-
-const BACKOFF_BASE = 1000
-const BACKOFF_MAX = 30_000
-const BACKOFF_MAX_ATTEMPT = 8
+import { isConnected, isReconnecting, scheduleRetry, resetRetry } from './useConnectionState'
 
 interface GenericPayload {
   id?: string
@@ -52,7 +48,6 @@ interface LogsEndPayload {
 type EventHandler = (payload: unknown) => void
 
 let ws: WebSocket | null = null
-let attempt = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let refCount = 0
 
@@ -60,11 +55,6 @@ function buildWsUrl(token: string | null): string {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   const base = `${protocol}://${window.location.host}/api/stream/events`
   return token ? `${base}?token=${encodeURIComponent(token)}` : base
-}
-
-function backoffDelay(n: number): number {
-  const delay = Math.min(BACKOFF_BASE * 2 ** n, BACKOFF_MAX)
-  return delay * (0.5 + Math.random() * 0.5)
 }
 
 function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
@@ -106,7 +96,7 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
   ws.onopen = () => {
     isConnected.value = true
     isReconnecting.value = false
-    attempt = 0
+    resetRetry()
   }
 
   ws.onmessage = (event: MessageEvent<string>) => {
@@ -134,11 +124,11 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
 function schedule(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
   if (reconnectTimer) return
   isReconnecting.value = true
+  const delay = scheduleRetry()
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
-    attempt = Math.min(attempt + 1, BACKOFF_MAX_ATTEMPT)
     if (refCount > 0) connect(queryClient, getToken)
-  }, backoffDelay(attempt))
+  }, delay)
 }
 
 function disconnect() {
@@ -150,6 +140,7 @@ function disconnect() {
   ws = null
   isConnected.value = false
   isReconnecting.value = false
+  resetRetry()
 }
 
 export function useEventStream() {

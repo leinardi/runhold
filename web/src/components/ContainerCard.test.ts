@@ -72,7 +72,7 @@ const container = {
 const stubs = {
   Button: { template: '<button><slot /></button>' },
   ConfirmDangerDialog: true,
-  DriftBadge: true,
+  ConditionBadge: true,
   NodeChip: true,
   RuntimeDrawer: true,
   StatusBadge: true,

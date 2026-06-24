@@ -216,6 +216,9 @@
   --shadow-md: 0 4px 12px oklch(0 0 0 / 0.45), 0 1px 2px oklch(0 0 0 / 0.4);
   --shadow-lg: 0 12px 32px oklch(0 0 0 / 0.55), 0 2px 6px oklch(0 0 0 / 0.4);
   --shadow-pop: 0 16px 48px oklch(0 0 0 / 0.6);
+
+  --card-highlight: oklch(1 0 0 / 0.05);
+  --card-highlight-hover: oklch(1 0 0 / 0.07);
 }
 
 /* ============================================================================
@@ -282,6 +285,9 @@
   --shadow-md: 0 4px 12px oklch(0.4 0.02 255 / 0.1), 0 1px 2px oklch(0.4 0.02 255 / 0.06);
   --shadow-lg: 0 12px 32px oklch(0.4 0.02 255 / 0.14), 0 2px 6px oklch(0.4 0.02 255 / 0.08);
   --shadow-pop: 0 16px 48px oklch(0.4 0.02 255 / 0.18);
+
+  --card-highlight: transparent;
+  --card-highlight-hover: transparent;
 }
 
 /* ============================================================================
@@ -431,6 +437,21 @@
   --density-row-height: 36px;
   --density-cell-padding-y: 8px;
   --density-section-gap: 16px;
+}
+
+/* ============================================================================
+   4b. Z-INDEX SCALE
+   Paired layers offset via calc() (e.g. a drawer at --z-overlay - 1 so a
+   confirm modal at --z-overlay can open above it).
+   ============================================================================ */
+:root {
+  --z-sticky: 20;
+  --z-tooltip: 30;
+  --z-popover: 40;
+  --z-overlay: 50;
+  --z-toast: 60;
+  --z-nav: 80;
+  --z-skip-link: 100;
 }
 
 /* ============================================================================

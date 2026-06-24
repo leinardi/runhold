@@ -1,10 +1,10 @@
 ---
-name: driftlock-design
-description: Use this skill to generate well-branded interfaces and assets for DriftLock, either for production or throwaway prototypes/mocks/etc. Contains essential design guidelines, colors, type, fonts, assets, and UI kit components for prototyping a calm, control-room runtime console for Docker Swarm & Compose.
+name: runhold-design
+description: Use this skill to generate well-branded interfaces and assets for Runhold, either for production or throwaway prototypes/mocks/etc. Contains essential design guidelines, colors, type, fonts, assets, and UI kit components for prototyping a calm, control-room runtime console for Docker Swarm & Compose.
 user-invocable: true
 ---
 
-# DriftLock Design System
+# Runhold Design System
 
 > **Provenance:** this file is exported from the Claude Design web UI project. Do not
 > hand-edit it in this repo — make changes in Claude Design and re-export, or the next
@@ -14,7 +14,7 @@ user-invocable: true
 
 ## 1. Purpose & scope
 
-This skill designs DriftLock artifacts (HTML prototypes, mocks) and maintains the Design System
+This skill designs Runhold artifacts (HTML prototypes, mocks) and maintains the Design System
 without internal drift.
 
 If the user invokes this skill without other guidance, ask what they want to build or design,
@@ -164,7 +164,7 @@ Full rules live in `README.md` (voice, visual foundations, operational vocabular
 
 - **Dark-first control room.** Light theme is first-class but dark is the default.
 - **Status color + text label always.** Never communicate state with color alone.
-- **IaC is the source of truth.** DriftLock never implies it can author or own desired state.
+- **IaC is the source of truth.** Runhold never implies it can author or own desired state.
 - **Image updates are same-reference digest refreshes only** — never call them upgrades.
 - When in doubt, open the matching `preview/` card or `ui_kits/console/` component and match it.
 

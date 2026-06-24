@@ -1,11 +1,13 @@
-# DriftLock Badges — Visual Contracts
+# Runhold Badges — Visual Contracts
 
 This file owns the **visual specification** for all badge and pill components.
 Behavior (when they appear, what actions they block) lives in the linked
 `docs/features/ui/` pages.
 
 Prototype implementation: [`ui_kits/console/common.jsx`](../ui_kits/console/common.jsx) —
-`<Pill>`, `<StatusBadge>`, `<UpdateBadge>`, `<AgentPill>`, `<DriftBadge>`, `<Stale>`.
+`<Pill>`, `<StatusBadge>`, `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`.
+Canonical CSS: [`ui_kits/console/badges.css`](../ui_kits/console/badges.css) — one
+definition shared by the console kit and every preview spec card.
 
 > **Colour is never the only signal.** Every badge pairs a colour token with
 > a text label and, where space allows, an icon glyph. This is mandatory for
@@ -24,35 +26,49 @@ never colour alone.
 | `Running` | ● | `--ok` | Soft pulse on live dot |
 | `Restarting` | ↻ | `--warn` | No |
 | `Pending` | … | `--info` | No |
-| `Paused` | ⏸ | `--fg-muted` | No |
+| `Paused` | ⏸ | neutral (`--fg-muted` on `--surface-3`) | No |
+| `Update paused` | ⏸ | `--warn` | No |
 | `Failed` | ✕ | `--danger` | No |
+
+> **Two kinds of "paused".** `Paused` is an intentional state (docker pause) —
+> neutral, no failure implied. `Update paused` is a Swarm update/rollback that
+> stopped mid-flight after the failure ratio was hit — warn, it needs operator
+> attention. Never collapse the two into one badge.
 
 The compact form — a coloured dot + short text label — is the **status pill**
 for glanceable contexts (node cards, sidebar badge). The running dot pulses
 softly at `--dur-slow` using a fade-in/out keyframe at 50% opacity minimum;
 honour `prefers-reduced-motion` by removing the animation.
 
-Anatomy: `border-radius: --radius-full`, inline-flex, icon 16px at
-`currentColor`, label in `--font-sans --text-sm 500`.
+Anatomy (`.sbadge` in badges.css): `border-radius: --radius-full`, height 22px,
+inline-flex, icon 13px at `currentColor`, label in `--font-cond --text-micro 600`
+uppercase with `--tracking-caps-tight`, 1px border from the status triad.
 
 ## Update badge
 
 Discloses the **image/update policy outcome** — never a bare "update available".
-Each label carries a tooltip stating exactly what DriftLock will or won't do.
+Each label carries a tooltip stating exactly what Runhold will or won't do.
 
 | Label | Token group | Tooltip hint |
 | --- | --- | --- |
-| `Current` | `--ok` | Running digest matches remote. |
-| `Update available` | `--warn` | Same reference, new digest — DriftLock can apply it. |
-| `Major available` | `--release` | Newer major version exists — informational; adopt via IaC. |
-| `Pinned` | `--fg-subtle` | Semver-pinned tag; automatic refresh disabled by policy. |
-| `Monitor only` | `--fg-subtle` | Policy: observe but never refresh. |
-| `Registry auth failed` | `--danger` | Cannot reach registry; digest check skipped. |
+| `Current` | quiet neutral (`--fg-subtle`, hairline border, no fill) | Running digest matches the declared reference. |
+| `Update available` | `--info` | Same reference, new digest — Runhold can apply it. |
+| `Major available` | neutral (`--surface-3` + `--fg-muted`) | Newer major exists — informational; adopt via IaC. |
+| `Pinned` | neutral (`--surface-3` + `--fg-muted`) | Semver-pinned tag; automatic refresh disabled by policy. |
+| `Monitor only` | neutral (`--surface-3` + `--fg-muted`) | Policy: observe but never refresh. |
+| `Registry auth failed` | `--danger` | Cannot authenticate to registry; digest check skipped. |
 
-When the owning agent is offline, the badge is greyed (`--fg-faint`, no tinted
-bg) with a tooltip: *"Agent offline — digest check may be stale."*
+> `Update available` is **info blue, not warn amber** — an applicable digest
+> refresh is an opportunity, not a problem. Amber is reserved for drift and
+> attention states. `Major available` is deliberately **neutral**, not violet:
+> the violet `--release` family is for release-awareness pills/banners; in the
+> update column the outcome is "Runhold will not act", which reads neutral.
 
-## Drift badges
+When the owning agent is offline, the badge is greyed **as an effect**
+(`opacity 0.5 + grayscale(0.5)` — `.is-stale`, not a palette token) with a
+tooltip: *"Agent offline — this is registry data and may be stale."*
+
+## Condition badges
 
 A fixed vocabulary of **operational tags** describing a current runtime
 condition. They are lower-key than the headline status pill — a rounded pill in
@@ -64,17 +80,18 @@ instead of) the status badge.
 > remove / refresh) is an Activity-log event, not a current runtime condition.
 > The `--badge-manual` token has been removed.
 
-| Key | Readable label | Token | Icon hint |
+| Key | Readable label | Token | Icon |
 | --- | --- | --- | --- |
 | `image-digest-drift` | Digest drift | `--badge-drift` | `git-compare` |
-| `rollback-detected` | Rollback detected | `--badge-rollback` | `triangle-alert` |
-| `unmanaged-resource` | Unmanaged | `--badge-unmanaged` | (none) |
-| `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | (none) |
-| `agent-offline` | Agent offline | `--badge-agent` | `triangle-alert` |
+| `rollback-detected` | Rollback detected | `--badge-rollback` | `undo-2` |
+| `unmanaged-resource` | Unmanaged | `--badge-unmanaged` | `circle-help` |
+| `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | `unplug` |
+| `agent-offline` | Agent offline | `--badge-agent` | `wifi-off` |
 
-Anatomy: `border-radius: --radius-full`, IBM Plex Sans Condensed 600,
-`--text-caption` (12px), `--tracking-caps` (0.08em), icon 14px, `text-transform: uppercase`.
-Background: soft tinted bg from the token family; border: token border.
+Anatomy (`.badge` in badges.css): `border-radius: --radius-full`, height 21px,
+IBM Plex Sans Condensed 600, `--text-micro` (11px), `--tracking-caps-tight`,
+icon 12px, `text-transform: uppercase`. Background: soft tinted bg from the
+token family; border: token border.
 
 ## Agent status pill
 
@@ -98,8 +115,9 @@ The Online dot pulses identically to the Running status dot. Honour
 ## Type chip
 
 One canonical type label per workload: `Swarm` · `Compose` · `Standalone`.
-Rendered as a neutral `typechip` — `--surface-3` background, `--border-default`
-border, `--fg-muted` text, `--radius-sm` (5px), `--font-sans --text-caption 500`.
+Rendered as a neutral `typechip` (badges.css) — `--surface-3` background,
+`--border-subtle` border, `--fg-muted` text, `--radius-xs` (3px),
+`--font-sans --text-micro 600`, height 20px (`.lg` 24px for detail headers).
 The label is identical everywhere the workload appears: list, detail header,
 Containers owner column.
 
@@ -109,7 +127,7 @@ When the controller hasn't heard from an agent within its heartbeat window,
 affected rows get a small `stale` marker.
 
 Token: `--stale` fg / `--stale-bg` / `--stale-border`. Same amber family as warn.
-Anatomy: small pill (same condensed caps style as drift badges), with a tooltip
+Anatomy: small pill (same condensed caps style as condition badges), with a tooltip
 naming the last-contact time.
 
 **Never silently hide stale rows.** Operators must know when data is lagging.

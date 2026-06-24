@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* App — orchestrates views, navigation, confirmations, drawer & toasts.
@@ -24,11 +24,20 @@ const { useState, useEffect, useCallback, useRef } = React;
 function App() {
   const [theme, setTheme] = useState("system");
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [density, setDensity] = useState("comfortable");
   const [view, setView] = useState("dashboard");
   const [selectedId, setSelectedId] = useState(null);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [selectedContainerId, setSelectedContainerId] = useState(null);
   const [workloads, setWorkloads] = useState(() => DL.workloads.map((w) => ({ ...w })));
+  // Maintenance jobs are mutable app state: create / enable-disable / edit
+  // schedule / delete are UI-managed runtime actions (never IaC authoring).
+  const [maintJobs, setMaintJobs] = useState(() => DL.maintenance.map((m) => ({ ...m })));
+  const [selectedJobId, setSelectedJobId] = useState(null);
+  // Per-job inline run progress (states.md): idle → running → done → idle.
+  const [jobRuns, setJobRuns] = useState({});
+  const [dryRunJob, setDryRunJob] = useState(null);     // job shown in the dry-run sheet
+  const [jobEditor, setJobEditor] = useState(null);     // { mode: "new"|"edit", category?, job? }
   const [confirm, setConfirm] = useState(null);
   const [panel, setPanel] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -44,10 +53,11 @@ function App() {
   const [clock, setClock] = useState(() => Date.now());
   const mainRef = useRef(null);
 
-  const data = { ...DL, workloads };
+  const data = { ...DL, workloads, maintenance: maintJobs };
   const selectedWorkload = workloads.find((w) => w.id === selectedId);
   const selectedNode = DL.nodes.find((n) => n.id === selectedNodeId);
   const selectedContainer = DL.containers.find((c) => c.id === selectedContainerId);
+  const selectedJob = maintJobs.find((m) => m.id === selectedJobId);
   const offlineNode = DL.nodes.find((n) => n.agent === "offline");
   const problemCount = computeProblems(data).length;
 
@@ -68,6 +78,12 @@ function App() {
   useEffect(() => {
     document.documentElement.toggleAttribute("data-reduce-motion", reducedMotion);
   }, [reducedMotion]);
+  // Density (Comfortable / Compact) — list surfaces consume the --density-*
+  // tokens scoped under [data-density="compact"] (theming-and-i18n.md § Density).
+  useEffect(() => {
+    if (density === "compact") document.documentElement.setAttribute("data-density", "compact");
+    else document.documentElement.removeAttribute("data-density");
+  }, [density]);
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 950);
     return () => clearTimeout(t);
@@ -137,6 +153,7 @@ function App() {
     setSelectedId(null);
     setSelectedNodeId(null);
     setSelectedContainerId(null);
+    setSelectedJobId(null);
   }, []);
   const openWorkload = (id) => {
     setSelectedId(id);
@@ -149,6 +166,10 @@ function App() {
   const openContainer = (id) => {
     setSelectedContainerId(id);
     setView("container");
+  };
+  const openJob = (id) => {
+    setSelectedJobId(id);
+    setView("maintjob");
   };
 
   /* ---- Global keyboard: g-chord nav, /, Ctrl/Cmd+K, Esc (keyboard-shortcuts.md) ---- */
@@ -202,8 +223,8 @@ function App() {
     usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
     protectedLabels: w.type === "Swarm" ? "com.docker.stack.namespace" : "—",
     lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-    newDigest: fmtDigest(w.remote || w.declared),
-    willHappen: `DriftLock pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
+    diff: { ref: w.image, from: fmtDigest(w.running), to: fmtDigest(w.remote || w.declared) },
+    willHappen: `Runhold pulls the new digest and performs a rolling restart of ${w.replicas[1]}/${w.replicas[1]} task(s).`,
     scope: "Infrastructure as Code will not be changed.",
     confirmLabel: "Refresh digest",
     onConfirm: () => {
@@ -236,8 +257,8 @@ function App() {
     usedBy: `${w.replicas[1]} task(s) on ${w.nodes.join(", ")}`,
     protectedLabels: w.update === "pinned" ? "policy: pinned tag" : w.update === "monitor" ? "policy: monitor-only" : "policy: do-not-auto-update",
     lastSeen: w.lastAction && w.lastAction !== "—" ? w.lastAction : "running now",
-    newDigest: fmtDigest(w.remote || w.running || w.declared),
-    willHappen: `DriftLock pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
+    diff: { ref: w.image, from: fmtDigest(w.running || w.declared), to: fmtDigest(w.remote || w.running || w.declared) },
+    willHappen: `Runhold pulls the latest digest and rolls ${w.replicas[1]}/${w.replicas[1]} task(s), overriding the policy for this run only.`,
     body: `<b>${w.id}</b> is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy <b>this one time</b>.`,
     scope: "Runtime action — your declared IaC and the standing policy are not changed.",
     confirmLabel: "Force refresh", confirmIcon: "refresh-cw",
@@ -309,24 +330,116 @@ function App() {
     }
   });
 
-  const doRun = (m) => setConfirm({
-    kind: m.id === "prune" ? "danger" : "primary",
-    icon: m.id === "prune" ? "trash-2" : "play",
-    preflight: m.id === "prune",
-    title: `Run “${m.name}” now?`,
-    usedBy: m.scope, protectedLabels: "running resources (never touched)", lastSeen: "scheduled " + m.next,
-    willHappen: m.id === "prune" ? "Stopped containers, dangling images, and build cache are removed across the cluster." : "The job runs immediately, outside its schedule.",
-    body: m.id === "prune"
-        ? `Prune removes <b>stopped containers and dangling images</b> across the cluster. Running resources are never touched.`
-        : `Runs the job immediately against <b>${m.scope}</b> outside its schedule.`,
-    scope: "Declared workloads and IaC are never affected.",
-    confirmLabel: m.id === "prune" ? "Run prune" : "Run now",
-    confirmIcon: m.id === "prune" ? "trash-2" : "play",
+  /* ---- Maintenance jobs ---------------------------------------------------
+     Run now: scans run immediately (monitor-only — nothing to confirm); digest
+     refresh confirms (it rolls tasks); prune gets the danger preflight. The run
+     itself is INLINE button progress (Run now → Running… → Done ✓), never a
+     modal. Completion reports via toast + a View-in-activity affordance. */
+  const startJobRun = (m) => {
+    setJobRuns((r) => ({ ...r, [m.id]: "running" }));
+    setTimeout(() => {
+      setJobRuns((r) => ({ ...r, [m.id]: "done" }));
+      const t = m.runToast || { kind: "ok", icon: "circle-check", title: m.name + " finished" };
+      pushToast({ ...t, actions: [{ label: "View in activity", icon: "arrow-up-right", onClick: () => nav("activity") }] });
+      setTimeout(() => setJobRuns((r) => ({ ...r, [m.id]: "idle" })), 3000);
+    }, 2400);
+  };
+
+  const doRunJob = (m) => {
+    if (m.category === "scan") {
+      startJobRun(m);
+      return;
+    }   // monitor-only — nothing mutates
+    if (m.category === "prune") {
+      setConfirm({
+        kind: "danger", icon: "trash-2", preflight: true, title: `Run “${m.name}” now?`,
+        usedBy: m.scope, protectedLabels: "running containers, named volumes, tagged images", lastSeen: "scheduled " + m.next,
+        willHappen: "Stopped containers, dangling images, and build cache matching the policy are deleted on every reachable node. Deletion is permanent — this cannot be undone.",
+        body: `Prune deletes runtime objects per the job policy (<b>until=${(m.policy && m.policy.until) || "168h"}</b>, <b>volumes=${String(!!(m.policy && m.policy.volumes))}</b>). Run a dry run first to see exactly what would be deleted.`,
+        scope: "Runtime only — IaC will not be affected.",
+        confirmLabel: "Run prune", confirmIcon: "trash-2",
+        onConfirm: () => {
+          setConfirm(null);
+          startJobRun(m);
+        }
+      });
+      return;
+    }
+    setConfirm({
+      kind: "primary", icon: "play", title: `Run “${m.name}” now?`,
+      body: `Checks ${m.scope.toLowerCase()} and refreshes any whose declared reference resolves to a new digest — a <b>same-reference refresh</b>, never a version upgrade. Affected tasks are rolled.`,
+      scope: "Runtime only — pinned and monitor-only workloads are skipped; IaC is not edited.",
+      confirmLabel: "Run now", confirmIcon: "play",
+      onConfirm: () => {
+        setConfirm(null);
+        startJobRun(m);
+      }
+    });
+  };
+
+  const doDryRun = (m) => {
+    if (m.dryRun) setDryRunJob(m);
+  };
+
+  const doToggleJob = (m) => {
+    const enabling = !m.enabled;
+    setMaintJobs((arr) => arr.map((x) => x.id === m.id ? { ...x, enabled: enabling } : x));
+    pushToast(enabling
+        ? { kind: "ok", icon: "circle-check", title: `Enabled “${m.name}”`, msg: `Next run ${m.next}. Recorded in audit log.` }
+        : {
+          kind: "info",
+          icon: "pause",
+          title: `Disabled “${m.name}”`,
+          msg: "Scheduled runs are paused — Run now still works. Recorded in audit log."
+        });
+  };
+
+  const doEditSchedule = (m) => setJobEditor({ mode: "edit", job: m });
+  const doNewJob = (category) => setJobEditor({ mode: "new", category });
+
+  const doDeleteJob = (m) => setConfirm({
+    kind: "danger", icon: "trash-2", title: `Delete job “${m.name}”?`,
+    body: `The schedule is removed and future runs stop — <b>1 job</b> is deleted. This cannot be undone. Past runs and their audit entries are kept.`,
+    scope: "Removing a job is a Runhold-side change only. IaC will not be affected.",
+    confirmLabel: "Delete job", confirmIcon: "trash-2",
     onConfirm: () => {
       setConfirm(null);
-      pushToast({ kind: "info", icon: "loader", title: `${m.name} started`, msg: m.scope });
+      setMaintJobs((arr) => arr.filter((x) => x.id !== m.id));
+      nav("maintenance");
+      pushToast({ kind: "ok", icon: "circle-check", title: `Deleted “${m.name}”`, msg: "Run history remains in the audit log." });
     }
   });
+
+  const createJob = (draft) => {
+    const id = (draft.name || "job").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+    const job = {
+      id, category: draft.category, name: draft.name, schedule: draft.schedule, scope: draft.scope,
+      nodes: DL.nodes.map((n) => n.id), enabled: true, next: "per schedule", nextAt: draft.schedule,
+      source: "ui", createdBy: "you", created: "2026-06-03",
+      policy: draft.policy, history: [],
+      runToast: { kind: "ok", icon: "circle-check", title: draft.name + " finished", msg: "First run complete. Recorded in audit log." }
+    };
+    setMaintJobs((arr) => [...arr, job]);
+    setJobEditor(null);
+    openJob(id);
+    pushToast({
+      kind: "ok",
+      icon: "circle-check",
+      title: `Created “${draft.name}”`,
+      msg: `${draft.schedule} · ${draft.scope}. Recorded in audit log.`
+    });
+  };
+
+  const saveJobSchedule = (m, patch) => {
+    setMaintJobs((arr) => arr.map((x) => x.id === m.id ? { ...x, ...patch, nextAt: patch.schedule, next: "per schedule" } : x));
+    setJobEditor(null);
+    pushToast({
+      kind: "ok",
+      icon: "circle-check",
+      title: `Schedule updated for “${m.name}”`,
+      msg: `${patch.schedule}. Applies from the next run. Recorded in audit log.`
+    });
+  };
 
   const doRunPrune = (n) => setConfirm({
     kind: "danger", icon: "trash-2", preflight: true, title: `Run prune on ${n.id}?`,
@@ -350,7 +463,7 @@ function App() {
     kind: "danger", icon: "alert-triangle", preflight: true, title: `Remove ${r.kind} “${r.name}”?`,
     usedBy: "no active consumers", protectedLabels: "—", lastSeen: "not in use",
     willHappen: `The ${r.kind} is deleted. This cannot be undone.`,
-    body: `Removing the ${r.kind} <b>${r.name}</b>. DriftLock verified it has no active consumers.`,
+    body: `Removing the ${r.kind} <b>${r.name}</b>. Runhold verified it has no active consumers.`,
     scope: "Runtime resource removal — your declared IaC is not edited.",
     confirmLabel: "Remove", confirmIcon: "trash-2",
     onConfirm: () => {
@@ -364,7 +477,7 @@ function App() {
   const doReleaseInfo = (w) => pushToast({
     kind: "release", icon: "arrow-up-circle",
     title: "New release available · informational",
-    msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. DriftLock won’t upgrade — update your IaC to adopt it.`
+    msg: `<span class="mono">${w.id}</span> ${w.major[1]} was published. Runhold won’t upgrade — update your IaC to adopt it.`
   });
 
   // Action-failed demonstration handled via the offline-node toast on recheck (palette command).
@@ -480,7 +593,7 @@ function App() {
   const openAgentLogs = (n) => setPanel({
     service: {
       id: n.id + " · agent",
-      image: "driftlock-agent",
+      image: "runhold-agent",
       logsAvailable: true,
       replicas: [1, 1],
       nodes: [n.id]
@@ -518,6 +631,7 @@ function App() {
               <div className="conn-lost" role="alert">
                 <span className="x"><Icon name="cloud-off" size={15} /></span>
                 <span>Lost connection to the controller. Reconnecting…</span>
+                <RetryCountdown />
                 <span className="mono"
                       style={{ marginLeft: "auto", fontSize: "var(--text-caption)" }}>cached data shown · mutating actions disabled</span>
               </div>
@@ -569,10 +683,20 @@ function App() {
                       <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
                                   onRunPrune={doRunPrune} onViewContainers={() => nav("containers")} onOpenAgentLogs={openAgentLogs} />
                   )}
-                  {view === "maintenance" && <Maintenance data={data} onRun={doRun} />}
+                  {view === "maintenance" && (
+                      <Maintenance data={data} runStates={jobRuns} onOpenJob={openJob} onRunJob={doRunJob}
+                                   onDryRun={doDryRun} onNewJob={doNewJob} onNav={nav} />
+                  )}
+                  {view === "maintjob" && selectedJob && (
+                      <MaintenanceDetail job={selectedJob} data={data} runState={jobRuns[selectedJob.id] || "idle"}
+                                         onBack={() => nav("maintenance")} onRun={doRunJob} onDryRun={doDryRun}
+                                         onToggleEnabled={doToggleJob} onEditSchedule={doEditSchedule} onDelete={doDeleteJob}
+                                         onCopy={doCopy} onNav={nav} onOpenNode={openNode} />
+                  )}
                   {view === "activity" && <Activity data={data} />}
                   {view === "settings" &&
-                      <Settings theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} />}
+                      <Settings theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
+                                onDensity={setDensity} />}
                 </React.Fragment>
             )}
           </main>
@@ -582,6 +706,19 @@ function App() {
                                         onNav={nav} onOpenWorkload={openWorkload} onOpenNode={openNode}
                                         onRestart={doRestart} onRefresh={doRefresh} onRecheck={doRecheck} onRunPrune={doRunPrune} />}
         {confirm && <ConfirmModal config={confirm} onCancel={() => setConfirm(null)} onConfirm={confirm.onConfirm} />}
+        {dryRunJob && !confirm && (
+            <DryRunSheet job={dryRunJob} data={data} onClose={() => setDryRunJob(null)}
+                         onRunNow={() => {
+                           const j = dryRunJob;
+                           setDryRunJob(null);
+                           doRunJob(j);
+                         }} />
+        )}
+        {jobEditor && !confirm && (
+            <JobEditor mode={jobEditor.mode} category={jobEditor.category} job={jobEditor.job}
+                       onClose={() => setJobEditor(null)} onCreate={createJob}
+                       onSave={(patch) => saveJobSchedule(jobEditor.job, patch)} />
+        )}
         {panel && <LogsDrawer panel={panel} data={data} onClose={() => setPanel(null)} />}
         <Toasts toasts={toasts} onDismiss={(id) => setToasts((ts) => ts.filter((x) => x.id !== id))} />
       </div>

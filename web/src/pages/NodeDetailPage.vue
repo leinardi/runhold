@@ -43,6 +43,7 @@ import { serviceKeys, listServices } from '@/api/services'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 
 const route = useRoute()
@@ -198,59 +199,21 @@ async function handleInspect() {
         </Button>
 
         <!-- Prune preview -->
-        <span
-          v-if="isOffline"
-          :title="t('nodes.detail.action.inspectOfflineTitle')"
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            disabled
-          >
-            <Search :size="15" />
-            {{ t('nodes.detail.action.prunePreview') }}
-          </Button>
-        </span>
-        <template v-else>
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :title="t('nodes.detail.action.prunePreview')"
-            @click="showPrune = !showPrune"
-          >
-            <Search :size="15" />
-            {{ t('nodes.detail.action.prunePreview') }}
-          </Button>
-        </template>
+        <ActionBtn
+          :icon="Search"
+          :label="t('nodes.detail.action.prunePreview')"
+          :disabled="isOffline"
+          :reason="t('nodes.detail.action.inspectOfflineTitle')"
+          @click="showPrune = !showPrune"
+        />
 
         <!-- Run prune -->
-        <span
-          v-if="isOffline"
-          :title="t('nodes.detail.action.actionsOfflineTitle')"
-        >
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            disabled
-          >
-            <Trash2 :size="15" />
-            {{ t('nodes.detail.action.runPrune') }}
-          </Button>
-        </span>
-        <template v-else>
-          <Button
-            variant="secondary"
-            size="sm"
-            class="act-btn"
-            :title="t('nodes.detail.action.runPrune')"
-          >
-            <Trash2 :size="15" />
-            {{ t('nodes.detail.action.runPrune') }}
-          </Button>
-        </template>
+        <ActionBtn
+          :icon="Trash2"
+          :label="t('nodes.detail.action.runPrune')"
+          :disabled="isOffline"
+          :reason="t('nodes.detail.action.actionsOfflineTitle')"
+        />
 
         <!-- View containers -->
         <Button
@@ -265,31 +228,12 @@ async function handleInspect() {
         </Button>
 
         <!-- View agent logs -->
-        <span
-          v-if="isOffline"
-          :title="t('nodes.detail.action.agentLogsOffline')"
-        >
-          <Button
-            variant="ghost"
-            size="sm"
-            class="act-btn"
-            disabled
-          >
-            <ScrollText :size="15" />
-            {{ t('nodes.detail.action.viewAgentLogs') }}
-          </Button>
-        </span>
-        <template v-else>
-          <Button
-            variant="ghost"
-            size="sm"
-            class="act-btn"
-            :title="t('nodes.detail.action.viewAgentLogs')"
-          >
-            <ScrollText :size="15" />
-            {{ t('nodes.detail.action.viewAgentLogs') }}
-          </Button>
-        </template>
+        <ActionBtn
+          :icon="ScrollText"
+          :label="t('nodes.detail.action.viewAgentLogs')"
+          :disabled="isOffline"
+          :reason="t('nodes.detail.action.agentLogsOffline')"
+        />
       </div>
 
       <!-- Summary tiles -->

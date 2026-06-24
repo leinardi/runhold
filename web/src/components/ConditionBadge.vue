@@ -22,7 +22,7 @@ import { CircleHelp, GitCompare, TriangleAlert, Undo2, Unplug, WifiOff } from '@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-type DriftType =
+type ConditionType =
   | 'image-digest-drift'
   | 'rollback-detected'
   | 'unmanaged-resource'
@@ -34,7 +34,7 @@ type DriftType =
   | 'orphaned'
 
 const props = defineProps<{
-  type: DriftType | string
+  type: ConditionType | string
 }>()
 
 const { t } = useI18n()
@@ -45,45 +45,45 @@ const config = computed(() => {
     case 'image-digest-drift':
     case 'image-drift':
       return {
-        cls: 'drift-badge--drift',
+        cls: 'drift',
         icon: GitCompare,
-        label: t('badges.drift.imageDrift.label'),
-        title: t('badges.drift.imageDrift.title'),
+        label: t('badges.condition.imageDrift.label'),
+        title: t('badges.condition.imageDrift.title'),
       }
     case 'rollback-detected':
     case 'rollback':
       return {
-        cls: 'drift-badge--rollback',
+        cls: 'rollback',
         icon: Undo2,
-        label: t('badges.drift.rollback.label'),
-        title: t('badges.drift.rollback.title'),
+        label: t('badges.condition.rollback.label'),
+        title: t('badges.condition.rollback.title'),
       }
     case 'unmanaged-resource':
     case 'unmanaged':
       return {
-        cls: 'drift-badge--unmanaged',
+        cls: 'unmanaged',
         icon: CircleHelp,
-        label: t('badges.drift.unmanaged.label'),
-        title: t('badges.drift.unmanaged.title'),
+        label: t('badges.condition.unmanaged.label'),
+        title: t('badges.condition.unmanaged.title'),
       }
     case 'agent-offline':
       return {
-        cls: 'drift-badge--agent',
+        cls: 'agent',
         icon: WifiOff,
-        label: t('badges.drift.agentOffline.label'),
-        title: t('badges.drift.agentOffline.title'),
+        label: t('badges.condition.agentOffline.label'),
+        title: t('badges.condition.agentOffline.title'),
       }
     case 'orphaned-compose-container':
     case 'orphaned':
       return {
-        cls: 'drift-badge--orphaned',
+        cls: 'orphaned',
         icon: Unplug,
-        label: t('badges.drift.orphaned.label'),
-        title: t('badges.drift.orphaned.title'),
+        label: t('badges.condition.orphaned.label'),
+        title: t('badges.condition.orphaned.title'),
       }
     default:
       return {
-        cls: 'drift-badge--unmanaged',
+        cls: 'unmanaged',
         icon: TriangleAlert,
         label: null,
         title: null,
@@ -94,7 +94,7 @@ const config = computed(() => {
 
 <template>
   <span
-    class="drift-badge"
+    class="badge"
     :class="config.cls"
     :title="config.title ?? props.type"
   >
@@ -102,61 +102,8 @@ const config = computed(() => {
       :is="config.icon"
       :size="12"
       :stroke-width="1.75"
-      class="drift-badge__icon"
       aria-hidden="true"
     />
     {{ config.label ?? props.type }}
   </span>
 </template>
-
-<style scoped>
-.drift-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 21px;
-  padding: 0 var(--space-2-5) 0 var(--space-2);
-  border-radius: var(--radius-full);
-  border: 1px solid;
-  font-family: var(--font-cond);
-  font-weight: var(--weight-semibold);
-  font-size: var(--text-caption);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.drift-badge__icon {
-  flex-shrink: 0;
-}
-
-.drift-badge--drift {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
-  color: var(--badge-drift);
-}
-
-.drift-badge--rollback {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--badge-rollback);
-}
-
-.drift-badge--unmanaged {
-  background: var(--surface-3);
-  border-color: var(--border-default);
-  color: var(--badge-unmanaged);
-}
-
-.drift-badge--orphaned {
-  background: var(--surface-3);
-  border-color: var(--border-default);
-  color: var(--badge-orphaned);
-}
-
-.drift-badge--agent {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
-  color: var(--badge-agent);
-}
-</style>

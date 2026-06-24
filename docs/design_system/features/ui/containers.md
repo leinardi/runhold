@@ -44,7 +44,7 @@ The list uses the same `.cardgrid` auto-fill layout (`repeat(auto-fill, minmax(3
 
 - Header: container ID (monospace, small) + owning workload name with uptime in the subtitle (`workload · Uptime 12h`); workload type chip
   (`Swarm` / `Compose` / `Standalone`) rendered on the right side of the header row.
-- Status row: state badge + `DriftBadge type="agent-offline"` when the node's agent is unreachable (replaces the generic stale marker).
+- Status row: state badge + `ConditionBadge type="agent-offline"` when the node's agent is unreachable (replaces the generic stale marker).
 - Field list: Image (monospace), Update (via `UpdateBadge`; `—` for standalone containers), Node (monospace chip).
 - Footer: icon buttons for Logs / Terminal / Restart / Inspect inside a `.qa` quick-action toolbar (`role="toolbar"`).
 
@@ -67,7 +67,8 @@ Quick actions on each card follow the canonical icon action-bar pattern — see
 Action behavior:
 
 - **Logs** opens the container log drawer and starts a log stream.
-- **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is unreachable.
+- **Terminal** is functional and agent-gated: enabled normally, disabled-with-reason `Agent offline — action unavailable` when the node agent is
+  unreachable.
 - **Restart** opens the dangerous-action confirmation dialog, then records the action in the audit log.
 - **Inspect** opens the inspect drawer with Pretty and Raw JSON views.
 - **Agent offline** disables runtime actions for containers on that node; the tooltip reads `Agent offline — action unavailable`, and the card shows
@@ -173,11 +174,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 
 #### Available in v0.2
 
-Registry-update markers and drift badges for containers are deferred to v0.2 alongside the image intelligence milestone.
-
-#### Available in v0.3
-
-The **Terminal** action renders as always-disabled with a `[v0.3]` tooltip. It becomes active when exec/terminal support ships.
+Registry-update markers and condition badges for containers are deferred to v0.2 alongside the image intelligence milestone.
 
 #### Available in v0.5
 
@@ -204,7 +201,7 @@ project detail page are deferred to v0.6.
 | Resource limits | CPU/memory limits and reservations when available | CPU/memory limits and reservations when available | CPU/memory limits and reservations when available |
 | Metadata | Swarm labels, container labels, environment variable names with values redacted | Compose labels, container labels, environment variable names with values redacted | Container labels, environment variable names with values redacted |
 | Logs support | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported | Logging driver, whether Docker API log reads are supported |
-| Recent activity | Container/task events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries | Container events, DriftLock actions, audit entries |
+| Recent activity | Container/task events, Runhold actions, audit entries | Container events, Runhold actions, audit entries | Container events, Runhold actions, audit entries |
 
 Do not show secret values, registry credentials, terminal session contents, or environment variable values. Environment variable names are allowed;
 values are redacted by default. Any field that is unavailable from the Docker API or not yet collected should be omitted or rendered as unknown rather
@@ -240,7 +237,7 @@ preflight-blocked states follow [Error, empty, and loading states](error-empty-l
 | Agent degraded | Show that telemetry may be late or partial. Live actions may remain available if the agent can still reach Docker. |
 | Agent offline | Show last-known state, last contact time, and disable logs, terminal, restart, stop, and remove. |
 | Unsupported logging driver | Logs action explains that Docker API logs are unavailable; do not render an empty log stream as if no logs exist. |
-| Distroless/no shell | Terminal action explains that no shell exists and is not treated as a DriftLock failure. |
+| Distroless/no shell | Terminal action explains that no shell exists and is not treated as a Runhold failure. |
 | Missing Compose labels | Do not claim Compose ownership. Classify by the metadata Docker exposes. |
 
 ### Relationship To Workload Detail
@@ -261,7 +258,7 @@ The parent workload link must be based on Docker metadata:
 - Compose ownership comes from standard Compose labels such as `com.docker.compose.project` and `com.docker.compose.service`.
 - Standalone means no Swarm or Compose ownership metadata is available from Docker.
 
-Do not introduce a fourth ownership class unless Docker metadata or an explicit DriftLock policy can support that classification reliably. If
+Do not introduce a fourth ownership class unless Docker metadata or an explicit Runhold policy can support that classification reliably. If
 ownership cannot be derived, treat the container conservatively as standalone/unknown runtime state and avoid claims about IaC ownership.
 
 ## Ownership Behaviour

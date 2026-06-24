@@ -1,0 +1,541 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" name="Maintenance job row + dry run" subtitle="Job row states (incl. offline target + inline run progress) and the dry-run blast-radius block" viewport="760x900" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <style>
+      body {
+          max-width: 720px;
+      }
+
+      .card {
+          background: var(--surface-2);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          overflow: hidden;
+      }
+
+      .card-h {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2-5);
+          padding: var(--space-3) var(--space-3-5);
+          border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .card-h svg {
+          width: 16px;
+          height: 16px;
+          color: var(--fg-subtle);
+      }
+
+      .card-h .t {
+          font-size: var(--text-sm);
+          font-weight: var(--weight-semibold);
+      }
+
+      /* Maintenance job row — icon tile · name + schedule/scope · schedule pill ·
+         offline marker · last-run outcome (mono) · next run · Run now + Dry run.
+         Row opens job detail; outcome and schedule state stay distinct. */
+      .maint-row {
+          display: flex;
+          align-items: center;
+          gap: var(--space-3);
+          padding: var(--space-3-5) var(--space-4);
+          border-bottom: 1px solid var(--border-subtle);
+          cursor: pointer;
+      }
+
+      .maint-row:last-child {
+          border-bottom: none;
+      }
+
+      .maint-row:hover {
+          background: var(--surface-3);
+      }
+
+      .mic {
+          width: 34px;
+          height: 34px;
+          flex: none;
+          border-radius: var(--radius-md);
+          background: var(--surface-3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--fg-subtle);
+      }
+
+      .mic svg {
+          width: 17px;
+          height: 17px;
+      }
+
+      .m-id {
+          width: 196px;
+          flex: none;
+      }
+
+      .m-id .nm {
+          font-size: var(--text-base);
+          font-weight: var(--weight-semibold);
+      }
+
+      .m-id .sc {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          margin-top: var(--space-0-5);
+      }
+
+      .pill {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          height: 20px;
+          padding: 0 var(--space-2);
+          flex: none;
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+      }
+
+      .pill .d {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+      }
+
+      .pill.ok {
+          color: var(--ok-fg);
+          background: var(--ok-bg);
+          border: 1px solid var(--ok-border);
+      }
+
+      .pill.ok .d {
+          background: var(--ok);
+      }
+
+      .pill.neutral {
+          color: var(--fg-subtle);
+          background: var(--surface-3);
+          border: 1px solid var(--border-subtle);
+      }
+
+      .pill.neutral .d {
+          background: var(--fg-faint);
+      }
+
+      .m-off {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          flex: none;
+          height: 20px;
+          padding: 0 var(--space-2);
+          border-radius: var(--radius-full);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--warn-fg);
+          background: var(--warn-bg);
+          border: 1px solid var(--warn-border);
+      }
+
+      .m-off svg {
+          width: 12px;
+          height: 12px;
+      }
+
+      .res {
+          flex: 1;
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          color: var(--fg-muted);
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+      }
+
+      .res .faint {
+          color: var(--fg-faint);
+      }
+
+      .run-outcome {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+      }
+
+      .run-outcome svg {
+          width: 13px;
+          height: 13px;
+      }
+
+      .run-outcome.ok {
+          color: var(--ok-fg);
+      }
+
+      .run-outcome.warn {
+          color: var(--warn-fg);
+      }
+
+      .run-outcome.fail {
+          color: var(--danger-fg);
+      }
+
+      .run-outcome.muted {
+          color: var(--fg-subtle);
+      }
+
+      .run-outcome.info {
+          color: var(--info-fg);
+      }
+
+      .next {
+          flex: none;
+          font-family: var(--font-mono);
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+      }
+
+      .qa {
+          display: flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          flex: none;
+      }
+
+      .btn {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1-5);
+          height: 28px;
+          padding: 0 var(--space-2-5);
+          border-radius: var(--radius-md);
+          font-size: var(--text-caption);
+          font-weight: var(--weight-semibold);
+          border: 1px solid transparent;
+          white-space: nowrap;
+      }
+
+      .btn svg {
+          width: 13px;
+          height: 13px;
+      }
+
+      .btn.primary {
+          background: var(--primary);
+          color: var(--primary-fg);
+      }
+
+      .btn.secondary {
+          background: var(--surface-3);
+          border-color: var(--border-default);
+          color: var(--fg);
+      }
+
+      .btn.running {
+          background: var(--primary);
+          color: var(--primary-fg);
+          opacity: 0.85;
+      }
+
+      .btn.done {
+          background: var(--ok-bg);
+          color: var(--ok-fg);
+          border-color: var(--ok-border);
+      }
+
+      .chev {
+          color: var(--fg-faint);
+          flex: none;
+          display: inline-flex;
+      }
+
+      .chev svg {
+          width: 15px;
+          height: 15px;
+      }
+
+      /* Dry-run result block — blast radius first, per-target mono table, notes. */
+      .dr-blast {
+          display: flex;
+          align-items: flex-start;
+          gap: var(--space-3);
+          margin: var(--space-3-5) var(--space-4) 0;
+          padding: var(--space-3) var(--space-3-5);
+          border-radius: var(--radius-md);
+          background: var(--info-bg);
+          border: 1px solid var(--info-border);
+      }
+
+      .dr-blast svg {
+          width: 16px;
+          height: 16px;
+          color: var(--info-fg);
+          flex: none;
+          margin-top: 1px;
+      }
+
+      .dr-blast .t {
+          font-size: var(--text-sm);
+          font-weight: var(--weight-medium);
+          line-height: 1.45;
+      }
+
+      .dr-body {
+          padding: var(--space-3-5) var(--space-4) var(--space-4);
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-3);
+      }
+
+      .tgt-wrap {
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-md);
+          overflow: hidden;
+      }
+
+      .tgt-tbl {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: var(--text-caption);
+      }
+
+      .tgt-tbl th {
+          text-align: left;
+          font-family: var(--font-cond);
+          font-size: var(--text-micro);
+          font-weight: var(--weight-semibold);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps-tight);
+          color: var(--fg-subtle);
+          padding: var(--space-2) var(--space-3);
+          background: var(--surface-1);
+          border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .tgt-tbl td {
+          padding: var(--space-2) var(--space-3);
+          border-bottom: 1px solid var(--border-subtle);
+          vertical-align: top;
+      }
+
+      .tgt-tbl tr:last-child td {
+          border-bottom: none;
+      }
+
+      .tgt-tbl .tg {
+          font-family: var(--font-mono);
+          font-weight: var(--weight-medium);
+          white-space: nowrap;
+      }
+
+      .tgt-tbl .dt {
+          font-family: var(--font-mono);
+          color: var(--fg-muted);
+          overflow-wrap: anywhere;
+      }
+
+      .nodechip {
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+          color: var(--fg-subtle);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-xs);
+          padding: 1px var(--space-1-5);
+      }
+
+      .tgt-more {
+          padding: var(--space-2) var(--space-3);
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+          color: var(--fg-faint);
+          background: var(--surface-1);
+          border-top: 1px solid var(--border-subtle);
+      }
+
+      .dr-notes {
+          margin: 0;
+          padding: 0;
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-1-5);
+      }
+
+      .dr-notes li {
+          display: flex;
+          align-items: flex-start;
+          gap: var(--space-2);
+          font-size: var(--text-caption);
+          color: var(--fg-muted);
+      }
+
+      .dr-notes svg {
+          width: 13px;
+          height: 13px;
+          flex: none;
+          margin-top: 1px;
+          color: var(--fg-subtle);
+      }
+
+      .dr-notes li:last-child svg {
+          color: var(--ok);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Maintenance job row · enabled / offline target / inline run progress</div>
+<div class="card mt-3">
+  <div class="card-h"><i data-lucide="git-compare"></i><span class="t">Image digest refresh jobs</span></div>
+
+  <div class="maint-row">
+    <div class="mic"><i data-lucide="git-compare"></i></div>
+    <div class="m-id">
+      <div class="nm">Nightly image digest refresh</div>
+      <div class="sc">Daily · 02:00 UTC · All workloads</div>
+    </div>
+    <span class="pill ok"><span class="d"></span>Enabled</span>
+    <span class="m-off"><i data-lucide="wifi-off"></i>1 target offline</span>
+    <div class="res"><span class="run-outcome fail"><i data-lucide="circle-x"></i>Failed</span><span
+        class="faint"> · last run 2026-06-03 02:00 · </span>registry auth failed for internal-api
+    </div>
+    <div class="next">next in 12h</div>
+    <div class="qa">
+      <button class="btn primary"><i data-lucide="play"></i>Run now</button>
+      <button class="btn secondary"><i data-lucide="flask-conical"></i>Dry run</button>
+    </div>
+    <span class="chev"><i data-lucide="chevron-right"></i></span>
+  </div>
+
+  <div class="maint-row">
+    <div class="mic"><i data-lucide="trash-2"></i></div>
+    <div class="m-id">
+      <div class="nm">Weekly prune</div>
+      <div class="sc">Weekly · Sun 04:30 UTC · All nodes</div>
+    </div>
+    <span class="pill ok"><span class="d"></span>Enabled</span>
+    <div class="res"><span class="run-outcome ok"><i data-lucide="circle-check"></i>OK</span><span
+        class="faint"> · last run 2026-05-31 04:30 · </span>Reclaimed 1.84 GB · helios skipped
+    </div>
+    <div class="next">next in 4d</div>
+    <div class="qa">
+      <button class="btn running"><i data-lucide="loader"></i>Running…</button>
+      <button class="btn secondary"><i data-lucide="flask-conical"></i>Dry run</button>
+    </div>
+    <span class="chev"><i data-lucide="chevron-right"></i></span>
+  </div>
+
+  <div class="maint-row">
+    <div class="mic"><i data-lucide="scan-search"></i></div>
+    <div class="m-id">
+      <div class="nm">Scan images (monitor-only)</div>
+      <div class="sc">Daily · 08:30 UTC · All workloads</div>
+    </div>
+    <span class="pill neutral"><span class="d"></span>Disabled</span>
+    <div class="res"><span class="run-outcome warn"><i data-lucide="triangle-alert"></i>Warning</span><span class="faint"> · last run 2026-06-03 08:31 · </span>partial
+      — helios unreachable
+    </div>
+    <div class="next">paused</div>
+    <div class="qa">
+      <button class="btn done"><i data-lucide="check"></i>Done ✓</button>
+      <button class="btn secondary"><i data-lucide="flask-conical"></i>Dry run</button>
+    </div>
+    <span class="chev"><i data-lucide="chevron-right"></i></span>
+  </div>
+</div>
+
+<div class="lbl mt-4" style="margin-top:var(--space-6)">Dry-run result · blast radius named before anything runs</div>
+<div class="card mt-3">
+  <div class="card-h"><i data-lucide="flask-conical"></i><span class="t">Dry run — Weekly prune</span><span class="tok" style="margin-left:auto">preview · nothing has run</span>
+  </div>
+  <div class="dr-blast"><i data-lucide="crosshair"></i><span class="t">Would delete 11 stopped containers, 34 dangling images, and 1.8 GB of build cache across castor, pollux, and rhea · ~11.1 GB reclaimable · helios skipped: agent offline.</span>
+  </div>
+  <div class="dr-body">
+    <div class="tgt-wrap">
+      <table class="tgt-tbl">
+        <thead>
+        <tr>
+          <th>Target</th>
+          <th>Node</th>
+          <th>Result</th>
+          <th>Detail</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+          <td class="tg">castor</td>
+          <td><span class="nodechip">castor</span></td>
+          <td><span class="run-outcome info"><i data-lucide="circle-dashed"></i>Would delete</span></td>
+          <td class="dt">6 stopped containers (0.4 GB) · 21 dangling images (6.1 GB) · build cache 1.4 GB</td>
+        </tr>
+        <tr>
+          <td class="tg">pollux</td>
+          <td><span class="nodechip">pollux</span></td>
+          <td><span class="run-outcome info"><i data-lucide="circle-dashed"></i>Would delete</span></td>
+          <td class="dt">3 stopped containers (0.2 GB) · 8 dangling images (1.5 GB) · build cache 0.3 GB</td>
+        </tr>
+        <tr>
+          <td class="tg">rhea</td>
+          <td><span class="nodechip">rhea</span></td>
+          <td><span class="run-outcome info"><i data-lucide="circle-dashed"></i>Would delete</span></td>
+          <td class="dt">2 stopped containers (0.2 GB) · 5 dangling images (0.9 GB) · build cache 0.1 GB</td>
+        </tr>
+        <tr>
+          <td class="tg">helios</td>
+          <td><span class="nodechip">helios</span></td>
+          <td><span class="run-outcome warn"><i data-lucide="triangle-alert"></i>Warning</span></td>
+          <td class="dt">unreachable: agent offline · would be skipped</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="dr-notes">
+      <li><i data-lucide="info"></i>Named volumes are excluded (volumes=false) and tagged images are kept (all_images=false).</li>
+      <li><i data-lucide="info"></i>Running resources are never touched.</li>
+      <li><i data-lucide="shield-check"></i>Deletion is permanent for the runtime objects listed. IaC will not be affected.</li>
+    </ul>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

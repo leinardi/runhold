@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* Overlays: confirmation modal, logs/terminal drawer, toasts */
@@ -49,7 +49,17 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
                 <div className="pf-row"><span className="pf-k">Used by</span><span className="pf-v">{c.usedBy}</span></div>
                 <div className="pf-row"><span className="pf-k">Protected labels</span><span className="pf-v mono">{c.protectedLabels}</span></div>
                 <div className="pf-row"><span className="pf-k">Last seen used</span><span className="pf-v">{c.lastSeen}</span></div>
-                {c.newDigest &&
+                {/* Compact running → resolved diff (review 4.4) — reuses the forensics
+                .digline/.hash vocabulary so “exactly what changes” is scannable. */}
+                {c.diff ? (
+                    <div className="pf-diff">
+                      <div className="digline"><span className="tag">Running</span><span className="hash declared">{c.diff.from}</span></div>
+                      <div className="digline"><span className="tag">Resolved</span><span className="arrow"><Icon name="arrow-right"
+                                                                                                                  size={14} /></span><span
+                          className="hash diff">{c.diff.to}</span></div>
+                      {c.diff.ref && <div className="pf-diff-ref">reference <span className="mono">{c.diff.ref}</span> — unchanged</div>}
+                    </div>
+                ) : c.newDigest &&
                     <div className="pf-row"><span className="pf-k">New digest</span><span className="pf-v mono">{c.newDigest}</span></div>}
                 <div className="pf-row"><span className="pf-k">What will happen</span><span className="pf-v">{c.willHappen}</span></div>
                 <div className="pf-row"><span className="pf-k">Blocked?</span><span className="pf-v ok">No — allowed with confirmation</span></div>
@@ -278,6 +288,8 @@ function LogsView({ service, data }) {
                          triggerClassName="logs-rangepick"
                          onChange={onRangeChange} />
           </div>
+          {/* Timezone affordance (§7.4) — pasted excerpts stay unambiguous. */}
+          <span className="tz-badge" title="Log timestamps are shown in UTC">UTC</span>
           <label className="logs-task" title="Line limit — how many entries to retrieve">
             <Icon name="list" size={13} className="faint" />
             <select value={limit} onChange={(e) => setLimit(e.target.value)} aria-label="Line limit">
@@ -351,6 +363,11 @@ function TerminalView({ service, data }) {
           </label>
           <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}>
           <Icon name="clock" size={13} />idle timeout 30m · resumable
+        </span>
+          {/* Session recording disclosure at open — auditability principle (§7.3). */}
+          <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}
+                title="Start, attach, and close are written to the Activity audit log">
+          <Icon name="circle-dot" size={13} />session recorded to the audit log
         </span>
           {!killed ? (
               <span className="live"><span className="led" />session live</span>
@@ -645,7 +662,9 @@ function LogsDrawer({ panel, data, onClose }) {
 
 function Toasts({ toasts, onDismiss }) {
   return (
-      <div className="toasts">
+      /* Polite live region — toast confirmations (incl. "Copied …") are announced
+         to assistive tech, not just flashed visually (review 3.5). */
+      <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
             <div key={t.id} className={"toast " + (t.kind || "ok")}>
               <span className="i"><Icon name={t.icon || "circle-check"} size={16} /></span>

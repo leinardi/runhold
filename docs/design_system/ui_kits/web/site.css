@@ -1,23 +1,33 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* DriftLock open-source site — built on ../../colors_and_type.css tokens */
+/* ============================================================================
+   Runhold open-source site — built on ../../colors_and_type.css tokens.
+   Buttons come from the canonical buttons.css (plus its .lg marketing size);
+   status/condition badges come from badges.css — the landing carries NO local
+   copies of design-system components (2026-09 review: the previous local
+   .btn redefinition leaked into the styles.css single-import cascade and
+   clobbered the console button contract; .sbadgep had already drifted from
+   .sbadge by 1px/1pt). Raw values below are layout anatomy only (container
+   max-widths, component heights) — every font size, weight, tracking,
+   line-height, and spacing step is a token.
+   ============================================================================ */
 * {
     box-sizing: border-box;
 }
@@ -36,7 +46,7 @@ body {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    line-height: 1.5;
+    line-height: var(--lh-normal);
 }
 
 a {
@@ -52,17 +62,19 @@ button {
 .wrap {
     max-width: 1080px;
     margin: 0 auto;
-    padding: 0 28px;
+    padding: 0 var(--space-6);
 }
 
-/* subtle, permitted marketing wash — only here, never behind data */
+/* subtle, permitted marketing wash — only here, never behind data.
+   Composed from the brand tokens (primary teal + release violet) so the wash
+   tracks any future palette change — no raw color literals. */
 .bg-wash {
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    background: radial-gradient(900px 420px at 50% -120px, oklch(0.78 0.12 197 / 0.10), transparent 70%),
-    radial-gradient(700px 360px at 85% 0%, oklch(0.74 0.14 300 / 0.06), transparent 70%);
+    background: radial-gradient(900px 420px at 50% -120px, color-mix(in oklch, var(--primary) 10%, transparent), transparent 70%),
+    radial-gradient(700px 360px at 85% 0%, color-mix(in oklch, var(--release) 6%, transparent), transparent 70%);
 }
 
 .page {
@@ -74,7 +86,7 @@ button {
 .nav {
     position: sticky;
     top: 0;
-    z-index: 20;
+    z-index: var(--z-sticky);
     height: 60px;
     background: color-mix(in oklch, var(--bg-base) 78%, transparent);
     backdrop-filter: blur(10px);
@@ -84,14 +96,14 @@ button {
 .nav .inner {
     display: flex;
     align-items: center;
-    gap: 26px;
+    gap: var(--space-6);
     height: 100%;
 }
 
 .nav .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2);
 }
 
 .nav .brand img {
@@ -100,24 +112,24 @@ button {
 }
 
 .nav .brand .wm {
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
 }
 
 .nav .brand .wm b {
     color: var(--primary);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .nav .links {
     display: flex;
-    gap: 22px;
-    margin-left: 8px;
+    gap: var(--space-5);
+    margin-left: var(--space-2);
 }
 
 .nav .links a {
-    font-size: 13.5px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -129,69 +141,31 @@ button {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
 }
 
 .verbadge {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--text-micro);
     color: var(--fg-subtle);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-full);
-    padding: 3px 10px;
+    padding: var(--space-0-5) var(--space-2-5);
 }
 
-/* ---- Buttons ---- */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 38px;
-    padding: 0 16px;
-    white-space: nowrap;
-    border-radius: var(--radius-md);
-    font-size: 13.5px;
-    font-weight: 600;
-    border: 1px solid transparent;
-    transition: background var(--dur-fast), border-color var(--dur-fast);
-    color: var(--fg);
-}
-
-.btn.sm {
-    height: 32px;
-    padding: 0 12px;
-    font-size: 13px;
-}
-
-.btn.primary {
-    background: var(--primary);
-    color: var(--primary-fg);
-}
-
-.btn.primary:hover {
-    background: var(--primary-hover);
-}
-
-.btn.ghost {
-    background: var(--surface-2);
-    border-color: var(--border-default);
-}
-
-.btn.ghost:hover {
-    background: var(--surface-3);
-}
-
+/* ---- Buttons — canonical .btn lives in buttons.css (linked by index.html).
+   The landing only sizes its GitHub-star chip, which is not a .btn. ---- */
 .gh-star {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-1-5);
     height: 32px;
-    padding: 0 11px;
+    padding: 0 var(--space-2-5);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--surface-2);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
 }
 
 .gh-star .n {
@@ -201,32 +175,33 @@ button {
 
 /* ---- Hero ---- */
 .hero {
-    padding: 78px 0 56px;
+    padding: var(--space-20) 0 var(--space-12);
     text-align: center;
 }
 
 .eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     font-family: var(--font-cond);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
     color: var(--primary);
     background: var(--primary-bg);
     border: 1px solid var(--primary-border);
     border-radius: var(--radius-full);
-    padding: 5px 13px;
+    padding: var(--space-1) var(--space-3);
+    white-space: nowrap;
 }
 
 .hero h1 {
-    font-size: 52px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
-    margin: 22px auto 0;
+    font-size: var(--text-6xl);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--lh-tight);
+    margin: var(--space-5) auto 0;
     max-width: 760px;
     text-wrap: balance;
 }
@@ -236,34 +211,34 @@ button {
 }
 
 .hero .lede {
-    font-size: 18px;
+    font-size: var(--text-xl);
     color: var(--fg-muted);
-    line-height: 1.6;
+    line-height: var(--lh-relaxed);
     max-width: 600px;
-    margin: 20px auto 0;
+    margin: var(--space-5) auto 0;
     text-wrap: pretty;
 }
 
 .hero .cta {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     justify-content: center;
-    margin-top: 30px;
+    margin-top: var(--space-8);
 }
 
 /* install command */
 .install {
     display: inline-flex;
     align-items: center;
-    gap: 14px;
-    margin: 30px auto 0;
+    gap: var(--space-3-5);
+    margin: var(--space-8) auto 0;
     background: var(--surface-1);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
-    padding: 0 6px 0 16px;
+    padding: 0 var(--space-1-5) 0 var(--space-4);
     height: 46px;
     font-family: var(--font-mono);
-    font-size: 13.5px;
+    font-size: var(--text-sm);
 }
 
 .install .pr {
@@ -293,7 +268,7 @@ button {
 
 /* ---- Product preview frame ---- */
 .preview {
-    margin: 54px auto 0;
+    margin: var(--space-12) auto 0;
     max-width: 1000px;
     border-radius: var(--radius-xl);
     border: 1px solid var(--border-default);
@@ -305,9 +280,9 @@ button {
 .preview .chrome {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     height: 40px;
-    padding: 0 14px;
+    padding: 0 var(--space-3-5);
     border-bottom: 1px solid var(--border-subtle);
     background: var(--surface-2);
 }
@@ -320,9 +295,9 @@ button {
 }
 
 .preview .url {
-    margin-left: 12px;
+    margin-left: var(--space-3);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-faint);
 }
 
@@ -337,7 +312,7 @@ button {
 
 /* ---- Sections ---- */
 .section {
-    padding: 64px 0;
+    padding: var(--space-16) 0;
 }
 
 .section.alt {
@@ -349,43 +324,43 @@ button {
 .section .head {
     text-align: center;
     max-width: 640px;
-    margin: 0 auto 40px;
+    margin: 0 auto var(--space-10);
 }
 
 .section .head .eyebrow2 {
     font-family: var(--font-cond);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--text-caption);
+    font-weight: var(--weight-semibold);
     text-transform: uppercase;
     letter-spacing: var(--tracking-caps);
     color: var(--fg-subtle);
 }
 
 .section .head h2 {
-    font-size: 32px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    margin: 10px 0 0;
+    font-size: var(--text-4xl);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
+    margin: var(--space-2-5) 0 0;
 }
 
 .section .head p {
-    font-size: 16px;
+    font-size: var(--text-lg);
     color: var(--fg-muted);
-    margin: 12px 0 0;
+    margin: var(--space-3) 0 0;
     text-wrap: pretty;
 }
 
 .feat-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .feat {
     background: var(--surface-2);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    padding: 20px;
+    padding: var(--space-5);
 }
 
 .section.alt .feat {
@@ -402,27 +377,27 @@ button {
     align-items: center;
     justify-content: center;
     color: var(--primary);
-    margin-bottom: 14px;
+    margin-bottom: var(--space-3-5);
 }
 
 .feat h3 {
-    font-size: 15.5px;
-    font-weight: 600;
-    margin: 0 0 6px;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    margin: 0 0 var(--space-1-5);
 }
 
 .feat p {
-    font-size: 13.5px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
     margin: 0;
-    line-height: 1.55;
+    line-height: var(--lh-normal);
 }
 
 /* not-a-platform callout */
 .notlist {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 14px 40px;
+    gap: var(--space-3-5) var(--space-10);
     max-width: 760px;
     margin: 0 auto;
 }
@@ -430,8 +405,8 @@ button {
 .notrow {
     display: flex;
     align-items: flex-start;
-    gap: 11px;
-    padding: 12px 0;
+    gap: var(--space-2-5);
+    padding: var(--space-3) 0;
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -449,36 +424,36 @@ button {
 }
 
 .notrow .t {
-    font-size: 14px;
+    font-size: var(--text-base);
 }
 
 .notrow .t b {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
 }
 
 .notrow .t span {
     color: var(--fg-subtle);
     display: block;
-    font-size: 12.5px;
-    margin-top: 2px;
+    font-size: var(--text-caption);
+    margin-top: var(--space-0-5);
 }
 
 /* ---- Footer ---- */
 .footer {
     border-top: 1px solid var(--border-subtle);
-    padding: 40px 0 56px;
+    padding: var(--space-10) 0 var(--space-12);
 }
 
 .footer .row {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .footer .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2);
 }
 
 .footer .brand img {
@@ -487,8 +462,8 @@ button {
 }
 
 .footer .brand .wm {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
 }
 
 .footer .brand .wm b {
@@ -498,11 +473,11 @@ button {
 .footer .meta {
     margin-left: auto;
     display: flex;
-    gap: 20px;
+    gap: var(--space-5);
 }
 
 .footer .meta a {
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -511,11 +486,11 @@ button {
 }
 
 .footer .legal {
-    margin-top: 18px;
-    font-size: 12.5px;
+    margin-top: var(--space-4-5);
+    font-size: var(--text-caption);
     color: var(--fg-faint);
     display: flex;
-    gap: 14px;
+    gap: var(--space-3-5);
     align-items: center;
 }
 
@@ -523,7 +498,7 @@ button {
     font-family: var(--font-mono);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-xs);
-    padding: 1px 7px;
+    padding: 1px var(--space-1-5);
 }
 
 /* static console preview bits */
@@ -531,21 +506,22 @@ button {
     display: grid;
     grid-template-columns: 200px 1fr;
     min-height: 360px;
+    text-align: left;
 }
 
 .cprev .side {
     background: var(--surface-1);
     border-right: 1px solid var(--border-subtle);
-    padding: 14px 10px;
+    padding: var(--space-3-5) var(--space-2-5);
 }
 
 .cprev .side .b {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 6px 12px;
-    font-weight: 600;
-    font-size: 14px;
+    gap: var(--space-2);
+    padding: 0 var(--space-1-5) var(--space-3);
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-base);
 }
 
 .cprev .side .b b {
@@ -555,11 +531,11 @@ button {
 .cprev .side .ni {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--space-2);
     height: 30px;
-    padding: 0 8px;
+    padding: 0 var(--space-2);
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--fg-muted);
 }
 
@@ -569,32 +545,32 @@ button {
 }
 
 .cprev .body {
-    padding: 18px;
+    padding: var(--space-4-5);
 }
 
 .cprev .body h4 {
-    margin: 0 0 14px;
-    font-size: 17px;
-    font-weight: 600;
+    margin: 0 0 var(--space-3-5);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
 }
 
 .cprev .trow {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 11px 0;
+    gap: var(--space-3);
+    padding: var(--space-2-5) 0;
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .cprev .trow .nm {
-    font-weight: 600;
-    font-size: 13.5px;
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
     width: 70px;
 }
 
 .cprev .trow .img {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--text-caption);
     color: var(--fg-muted);
     flex: 1;
 }
@@ -602,39 +578,12 @@ button {
 .cprev .trow .st {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--space-1-5);
     flex: none;
 }
 
-/* Icon+text status badge — matches the console (never colour alone). */
-.sbadgep, .driftp {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 21px;
-    padding: 0 9px 0 7px;
-    border-radius: var(--radius-full);
-    font-family: var(--font-cond);
-    font-weight: 600;
-    font-size: 10px;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    border: 1px solid;
-    white-space: nowrap;
-}
-
-.sbadgep.ok {
-    background: var(--ok-bg);
-    border-color: var(--ok-border);
-    color: var(--ok-fg);
-}
-
-/* Runtime-drift badge — same family, warn hue. */
-.driftp {
-    background: var(--warn-bg);
-    border-color: var(--warn-border);
-    color: var(--warn-fg);
-}
+/* Status + condition badges — canonical .sbadge / .badge from badges.css (linked
+   by index.html); the landing defines NO badge vocabulary of its own. */
 
 @media (max-width: 860px) {
     .feat-grid {
@@ -646,7 +595,7 @@ button {
     }
 
     .hero h1 {
-        font-size: 38px;
+        font-size: var(--text-5xl);
     }
 
     .notlist {

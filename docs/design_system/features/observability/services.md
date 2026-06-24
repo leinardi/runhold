@@ -29,7 +29,7 @@ Show:
 - Failed tasks.
 - Last update time.
 - Update/rollback state.
-- Runtime drift badges.
+- Runtime condition badges.
 - Event timeline.
 
 Actions:
@@ -72,11 +72,11 @@ Required fields:
 | Rollback detected badge | Makes rollback state obvious instead of buried in raw JSON. |
 
 This panel is observability, not deployment authoring. It should not expose arbitrary service update controls beyond the runtime actions already
-allowed by DriftLock.
+allowed by Runhold.
 
 ### 7.3.2 Event Timeline
 
-Each service should show a timeline that combines Docker events, task state changes, DriftLock operations, notifications, and audit entries.
+Each service should show a timeline that combines Docker events, task state changes, Runhold operations, notifications, and audit entries.
 
 Example timeline entries:
 
@@ -92,9 +92,9 @@ manual restart by Roberto
 
 The timeline should answer what happened, when, where, and why.
 
-### 7.3.3 Runtime Drift Badges
+### 7.3.3 Runtime Condition Badges
 
-Services and containers should expose concise runtime drift badges.
+Services and containers should expose concise runtime condition badges.
 
 Recommended badges:
 
@@ -104,7 +104,7 @@ Recommended badges:
 | `rollback-detected` | Swarm rolled back from a newer service spec. |
 | `unmanaged-resource` | Resource exists without expected management labels. |
 | `orphaned-compose-container` | Compose metadata exists, but the project is no longer active. |
-| `manual-runtime-action` | Restart/remove/update was performed through DriftLock. |
+| `manual-runtime-action` | Restart/remove/update was performed through Runhold. |
 | `agent-offline` | Node-local state may be stale because the agent is disconnected. |
 
 ## Related

@@ -38,6 +38,7 @@ const props = defineProps<{
   description: string
   confirmLabel?: string
   protected?: boolean
+  diff?: { ref: string; from: string; to: string }
 }>()
 
 const emit = defineEmits<{
@@ -75,6 +76,19 @@ const isBlocked = computed(() => props.protected === true)
         </div>
         <AlertDialogDescription>{{ description }}</AlertDialogDescription>
       </AlertDialogHeader>
+
+      <div
+        v-if="diff"
+        class="pf-diff"
+      >
+        <div class="digline">
+          <span class="hash diff">{{ diff.from }}</span>
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+          <span class="arrow" aria-hidden="true">→</span>
+          <span class="hash declared">{{ diff.to }}</span>
+        </div>
+        <span class="pf-diff-ref">{{ diff.ref }}</span>
+      </div>
 
       <div
         v-if="isBlocked"

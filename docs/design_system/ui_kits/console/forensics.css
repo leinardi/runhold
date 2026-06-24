@@ -1,0 +1,100 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   Runhold — Digest & diff forensics vocabulary (canonical)
+   Single source of truth for the digest-comparison anatomy: .digest/.digline
+   rows (condensed-caps .tag + mono .hash chip + .arrow), the .hash state
+   triad (declared / same / diff), and the compact preflight diff (.pf-diff,
+   review 4.4) that reuses it. Built entirely on colors_and_type.css tokens.
+   Imported by ui_kits/console/console.css and linked directly by the preview
+   cards (digest-card.html) so the forensics vocabulary has ONE definition —
+   the workload-detail panel, the refresh / force-refresh preflights, and the
+   spec card can no longer drift apart. Follows the badges.css precedent.
+   ============================================================================ */
+
+/* ---- Digest comparison (workload detail · forensics panel) --------------- */
+.digest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2-5);
+}
+
+.digline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+}
+
+.digline .tag {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    width: 62px;
+    color: var(--fg-faint);
+}
+
+.hash {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    padding: var(--space-1) var(--space-2-5);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+}
+
+.hash.declared {
+    color: var(--fg-muted);
+    background: var(--surface-1);
+}
+
+.hash.same {
+    color: var(--ok-fg);
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+}
+
+.hash.diff {
+    color: var(--warn-fg);
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+}
+
+.arrow {
+    color: var(--fg-faint);
+}
+
+/* ---- Compact running→resolved diff inside the preflight (review 4.4) -----
+   Same vocabulary at caption size, closed by a .pf-diff-ref line stating the
+   reference is unchanged ("refresh, not upgrade" stays scannable). */
+.pf-diff {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2-5) 0;
+}
+
+.pf-diff .hash {
+    font-size: var(--text-caption);
+}
+
+.pf-diff-ref {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}

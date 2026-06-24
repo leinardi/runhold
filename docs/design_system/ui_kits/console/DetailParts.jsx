@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 /* DetailParts — shared building blocks for the Workload Detail and Container
@@ -47,18 +47,35 @@ function DetailActionBar({ label, children }) {
 }
 
 /* One action button. `disabled` + `reason` renders the greyed button with a
-   hover tooltip that explains why (agent offline, already current, policy…). */
+   tooltip that explains why (agent offline, already current, policy…) — shown
+   on hover AND keyboard focus, mirrored via aria-describedby (review 3.4). */
 function ActionBtn({ icon, label, onClick, primary, danger, disabled, reason, tipSide }) {
   const cls = "btn " + (primary ? "primary" : danger ? "danger" : "secondary");
   if (disabled) {
-    return (
-        <span className={"has-tip" + (tipSide === "end" ? " tip-end" : "")}>
-        <button className={cls} disabled><Icon name={icon} size={15} />{label}</button>
-          {reason && <span className="tip">{reason}</span>}
-      </span>
-    );
+    return <BlockedBtn className={cls} icon={icon} label={label} reason={reason} tipEnd={tipSide === "end"} />;
   }
   return <button className={cls} onClick={onClick}><Icon name={icon} size={15} />{label}</button>;
+}
+
+/* Inline action progress (states.md): [Run now] → [Running…] → [Done ✓].
+   Routine job/action progress is NEVER a modal; the button itself carries the
+   state. The caller owns the state machine ("idle" | "running" | "done") and
+   resets to idle after ~3s. Supports the disabled-with-reason tooltip like
+   <ActionBtn>. Added by the Maintenance pass — the only DetailParts extension. */
+function ProgressBtn({ icon, label, runningLabel = "Running…", doneLabel = "Done", state = "idle", onClick, primary = true, sm, disabled, reason }) {
+  const base = "btn " + (primary ? "primary" : "secondary") + (sm ? " sm" : "");
+  const isz = sm ? 13 : 15;
+  if (state === "running") {
+    return <button className={base + " is-running"} disabled aria-live="polite"><Icon name="loader" size={isz} className="m-spin" />{runningLabel}
+    </button>;
+  }
+  if (state === "done") {
+    return <button className={base + " is-done"} disabled aria-live="polite"><Icon name="check" size={isz} />{doneLabel} ✓</button>;
+  }
+  if (disabled) {
+    return <BlockedBtn className={base} icon={icon} iconSize={isz} label={label} reason={reason} />;
+  }
+  return <button className={base} onClick={onClick}><Icon name={icon} size={isz} />{label}</button>;
 }
 
 /* Titled section — same card vocabulary as the rest of the console. */
@@ -206,7 +223,7 @@ function ChipList({ items, redacted, empty, kind }) {
         {entries.map(([k, v], i) => (
             <span className={"speckip" + (kind === "label" ? " label" : "")} key={i}>
           <span className="ck">{k}</span>
-              {redacted ? <span className="cv redacted" title="Value redacted by DriftLock">••••</span>
+              {redacted ? <span className="cv redacted" title="Value redacted by Runhold">••••</span>
                   : (v != null && <span className="cv mono">{v}</span>)}
         </span>
         ))}
@@ -234,7 +251,7 @@ function LogsSupport({ driver, available, onOpenLogs, blocked }) {
         {!available && (
             <div className="ls-note">
               The <span className="mono">{driver}</span> driver doesn’t expose container logs to the Docker API. Historical lines may be rotated or
-              shipped elsewhere — switch the driver in your IaC to read logs here. This is not a DriftLock failure.
+              shipped elsewhere — switch the driver in your IaC to read logs here. This is not a Runhold failure.
             </div>
         )}
         {available && onOpenLogs && (
@@ -278,6 +295,6 @@ function ownerType(owner) {
 }
 
 Object.assign(window, {
-  DetailActionBar, ActionBtn, Section, KV, CopyableId, Signal,
+  DetailActionBar, ActionBtn, ProgressBtn, Section, KV, CopyableId, Signal,
   PortsTable, NetworksTable, MountsTable, ChipList, LogsSupport, SiblingList, ownerType
 });

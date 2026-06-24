@@ -1,4 +1,4 @@
-# DriftLock Design Tokens — Canonical Reference
+# Runhold Design Tokens — Canonical Reference
 
 This file is the **single source of truth** for semantic token names. Frontend
 code must reference tokens only — never hard-coded hex values. Both naming
@@ -47,7 +47,7 @@ badges, pills, and tinted backgrounds without hard-coding colours.
 | New release (info only) | `--release` | `--release-bg` | `--release-border` | Violet |
 
 > **`--release` (violet) is informational only.** It surfaces "a newer release
-> exists" — it is never used for actions DriftLock will perform. Its distinct
+> exists" — it is never used for actions Runhold will perform. Its distinct
 > hue prevents it from being read as a warning that must be acted on.
 
 Aliased by convention for frontend code:
@@ -114,16 +114,53 @@ Defined in `colors_and_type.css` §2c. Used by
 
 ## Density tokens
 
-| Token | Comfortable | Compact | Usage |
-| --- | --- | --- | --- |
-| `density.row-height` | 48px | 36px | Table rows, card list items |
-| `density.cell-padding-y` | 12px | 8px | Table cell vertical padding |
-| `density.section-gap` | 24px | 16px | Space between page sections |
+Density is user-selectable (Settings → Appearance) and applied with
+`data-density="compact"` on the root element. Defined in
+`colors_and_type.css` §2f; comfortable is the default.
+
+| Token | CSS variable | Comfortable | Compact | Usage |
+| --- | --- | --- | --- | --- |
+| `density.row-height` | `--density-row-height` | 48px | 36px | Table rows, card list items |
+| `density.cell-padding-y` | `--density-cell-padding-y` | 12px | 8px | Table cell vertical padding |
+| `density.section-gap` | `--density-section-gap` | 24px | 16px | Space between page sections |
 
 All list tables, card grids, and timeline feeds consume density tokens. Drawers,
 modals, and the top bar are not density-sensitive (fixed sizing). See
 [theming-and-i18n.md](../features/ui/theming-and-i18n.md#density) for the
 Settings → Appearance selector behavior.
+
+## Overlay & utility tokens
+
+Defined in `colors_and_type.css` §2e. One value per overlay concept — never
+re-derive these locally.
+
+| Token | Usage |
+| --- | --- |
+| `--scrim` | Single backdrop for every overlay (modal, drawer, mobile nav) |
+| `--surface-glass` | Translucent fill for sticky bars that blur content beneath |
+| `--edge-shadow` | Horizontal fade under a pinned (sticky) table column |
+| `--fg-on-solid` | Foreground on a saturated solid fill (danger-solid, switch) |
+| `--danger-solid-hover` | Hover for the solid destructive button |
+| `--card-highlight` | 1px inset top light on dark cards (transparent in light theme) |
+| `--card-highlight-hover` | Hover step of the card highlight |
+
+## Z-scale tokens
+
+Layer order for floating chrome, defined in `colors_and_type.css` §3. Paired
+elements offset with `calc()` (a drawer sits at `--z-overlay - 1` so a confirm
+modal at `--z-overlay` opens above it; its scrim one step lower again).
+Single-digit intra-component stacking (sticky table headers, pinned columns)
+stays raw — those are local orderings, not app layers.
+
+| Token | Value | Layer |
+| --- | --- | --- |
+| `--z-sticky` | 20 | Sticky bands / bars over scrolling content |
+| `--z-tooltip` | 30 | Hover tooltips |
+| `--z-popover` | 40 | Dropdown / overflow menus, picker popovers |
+| `--z-overlay` | 50 | Scrims, drawers, modals, command palette |
+| `--z-toast` | 60 | Toast stack |
+| `--z-nav` | 80 | Mobile off-canvas navigation |
+| `--z-skip-link` | 100 | Skip-to-content link |
 
 ## Typography tokens
 

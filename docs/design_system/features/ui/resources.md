@@ -68,7 +68,7 @@ network, config, and secret removal.
 
 Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
 
-> **Metadata only** — secret values are never shown or stored by DriftLock. See [Security](../security.md).
+> **Metadata only** — secret values are never shown or stored by Runhold. See [Security](../security.md).
 
 Actions:
 
