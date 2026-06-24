@@ -1,22 +1,22 @@
 //go:build integration
 
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package integration_test
@@ -40,17 +40,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/driftlock/internal/agent/collector"
-	"github.com/leinardi/driftlock/internal/agent/executor"
-	"github.com/leinardi/driftlock/internal/agent/logstream"
-	"github.com/leinardi/driftlock/internal/audit"
-	"github.com/leinardi/driftlock/internal/config"
-	"github.com/leinardi/driftlock/internal/db"
-	"github.com/leinardi/driftlock/internal/dockerclient"
-	"github.com/leinardi/driftlock/internal/server"
-	agentTransport "github.com/leinardi/driftlock/internal/transport/agent"
-	"github.com/leinardi/driftlock/internal/transport/wire"
-	"github.com/leinardi/driftlock/test/integration/fixtures"
+	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/executor"
+	"github.com/leinardi/runhold/internal/agent/logstream"
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/server"
+	agentTransport "github.com/leinardi/runhold/internal/transport/agent"
+	"github.com/leinardi/runhold/internal/transport/wire"
+	"github.com/leinardi/runhold/test/integration/fixtures"
 )
 
 const (
@@ -605,7 +605,7 @@ func TestE2E_ProtectLabel(t *testing.T) {
 			Mode:        "replicated",
 			ImageRef:    "nginx:alpine",
 			CollectedAt: time.Now().UTC().Format(time.RFC3339),
-			Labels:      sql.NullString{String: `{"driftlock.prune.protect":"true"}`, Valid: true},
+			Labels:      sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true},
 		})
 		require.NoError(subT, upsertErr, "upsert protected service")
 

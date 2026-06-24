@@ -30,8 +30,8 @@ virtualisation required, runs on standard GitHub `ubuntu-latest` runners.
 ```bash
 make go-test-integration              # 1 manager + 2 workers, DinD
 make go-test-integration RUN=TestFoo  # single test
-DRIFTLOCK_TEST_KEEP_ON_FAILURE=true make go-test-integration  # keep cluster on failure
-docker ps --filter label=driftlock.it.envid   # inspect kept cluster
+RUNHOLD_TEST_KEEP_ON_FAILURE=true make go-test-integration  # keep cluster on failure
+docker ps --filter label=runhold.it.envid   # inspect kept cluster
 make sweep-test-leaks                 # GC leaked containers from prior panics
 ```
 
@@ -49,15 +49,15 @@ make go-test-integration-vm           # 1 manager + 2 workers, real VMs
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DRIFTLOCK_TEST_PROVIDER` | `dind` | `dind` or `multipass` |
-| `DRIFTLOCK_TEST_MANAGERS` | `1` | Number of Swarm managers |
-| `DRIFTLOCK_TEST_WORKERS` | `2` | Number of Swarm workers |
-| `DRIFTLOCK_TEST_KEEP_ON_FAILURE` | `false` | Keep cluster alive on test failure |
-| `DRIFTLOCK_TEST_BINARY` | `dist/controller` | Absolute path to controller binary |
-| `DRIFTLOCK_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override DinD node image |
-| `DRIFTLOCK_TEST_VM_CPUS` | `2` | CPUs per Multipass VM |
-| `DRIFTLOCK_TEST_VM_MEMORY` | `2G` | Memory per Multipass VM |
-| `DRIFTLOCK_TEST_VM_DISK` | `10G` | Disk per Multipass VM |
+| `RUNHOLD_TEST_PROVIDER` | `dind` | `dind` or `multipass` |
+| `RUNHOLD_TEST_MANAGERS` | `1` | Number of Swarm managers |
+| `RUNHOLD_TEST_WORKERS` | `2` | Number of Swarm workers |
+| `RUNHOLD_TEST_KEEP_ON_FAILURE` | `false` | Keep cluster alive on test failure |
+| `RUNHOLD_TEST_BINARY` | `dist/controller` | Absolute path to controller binary |
+| `RUNHOLD_TEST_DIND_IMAGE` | `docker:27.5-dind` | Override DinD node image |
+| `RUNHOLD_TEST_VM_CPUS` | `2` | CPUs per Multipass VM |
+| `RUNHOLD_TEST_VM_MEMORY` | `2G` | Memory per Multipass VM |
+| `RUNHOLD_TEST_VM_DISK` | `10G` | Disk per Multipass VM |
 
 ### MVP fixture coverage
 

@@ -12,7 +12,7 @@
     },
     "page": {
       "heading": "Activity",
-      "sub": "The audit/event log — who did what, when, and the result. DriftLock has privileged access to Docker, so every action lands here.",
+      "sub": "The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here.",
       "filterAriaLabel": "Filter activity",
       "searchPlaceholder": "Filter by actor, action, target…",
       "export": "Export",

@@ -1,20 +1,20 @@
 ---
 name: design-system-guard
 description: >
-  Design System rules for driftlock: token-only styling, shadcn-vue idioms,
+  Design System rules for runhold: token-only styling, shadcn-vue idioms,
   spec/UI-kit reconciliation. Apply proactively before creating, editing, or
   reviewing anything under web/**, docs/design_system/**, or docs/features/ui/** —
   lint does not catch token or design-drift violations; this skill does.
 ---
 
-# Design System Guard — driftlock
+# Design System Guard — runhold
 
 Scope: modifying the Vue frontend or Design System docs while keeping them aligned.
-For prototyping new mocks or visual artifacts from scratch, use the `driftlock-design`
+For prototyping new mocks or visual artifacts from scratch, use the `runhold-design`
 skill instead.
 
 This file is the **repo authority** for these rules. `docs/design_system/SKILL.md`
-(`driftlock-design`) is a Claude Design export and overlaps on precedence/token rules;
+(`runhold-design`) is a Claude Design export and overlaps on precedence/token rules;
 when a re-export changes those, update this skill in the same PR so the two never drift.
 
 ---
@@ -31,7 +31,7 @@ Read the relevant files from this list before writing any code or docs change.
 | Token preview cards | `docs/design_system/preview/*.html` | Concrete per-concept spec cards (colors, type, spacing, each component) |
 | Visual + interaction contract | `docs/design_system/ui_kits/console/` | High-fidelity React JSX prototype — the canonical visual and flow authority |
 | Durable product contract | `docs/features/ui/*.md` | States, edge cases, copy, blast-radius UX, keyboard shortcuts |
-| Frontend token bridge | `web/src/styles/tokens.css` | Maps DriftLock tokens to shadcn-vue CSS var names (see §7 of the file) |
+| Frontend token bridge | `web/src/styles/tokens.css` | Maps Runhold tokens to shadcn-vue CSS var names (see §7 of the file) |
 | shadcn-vue primitives | `web/src/components/ui/` | Generated; treat as vendored — extend by composition only |
 | Custom components | `web/src/components/*.vue` | `StatusBadge`, `DriftBadge`, `AgentPill`, `Pill`, `TypeChip`, `UpdateBadge`, `WorkloadCard`, `NodeCard`, `ContainerCard`, `Copyable`, `StaleMarker`, `EmptyState`, `SkeletonCard`, `ErrorBanner`, `ConfirmDangerDialog`, `CommandPalette`, `InspectDrawer`, `RuntimeDrawer`, `FilterChip`, `SearchInput`, `ActivityRow`, `ActivityListHeader`, `InventoryStrip`, `MaintenanceOpportunity`, `ProblemRow`, `ShortcutOverlay`, `NodeChip` |
 | Theme / density toggles | `web/src/composables/useTheme.ts`, `useDensity.ts` | Drive `[data-theme]` / `[data-density]` cascades in `tokens.css` |

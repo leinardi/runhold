@@ -1,4 +1,4 @@
-# driftlock — Suggested Commands
+# runhold — Suggested Commands
 
 ## Build & test
 
@@ -8,7 +8,7 @@ make go-test               # go test -race ./...
 make go-vet
 make go-tidy               # go mod tidy + verify
 make go-test-integration   # integration tests (//go:build integration), needs Docker
-make go-test-integration-vm  # integration tests with DRIFTLOCK_TEST_PROVIDER=multipass
+make go-test-integration-vm  # integration tests with RUNHOLD_TEST_PROVIDER=multipass
 make sweep-test-leaks      # GC leaked DinD containers/VMs from prior panics
 ```
 
@@ -49,11 +49,11 @@ make docker-run-agent
 ## Integration test env vars
 
 ```
-DRIFTLOCK_TEST_PROVIDER=dind|multipass   (default: dind)
-DRIFTLOCK_TEST_MANAGERS=1                (default: 1)
-DRIFTLOCK_TEST_WORKERS=2                 (default: 2)
-DRIFTLOCK_TEST_KEEP_ON_FAILURE=true      (default: false)
-DRIFTLOCK_TEST_BINARY=<abs path>         (set by make; must be absolute)
+RUNHOLD_TEST_PROVIDER=dind|multipass   (default: dind)
+RUNHOLD_TEST_MANAGERS=1                (default: 1)
+RUNHOLD_TEST_WORKERS=2                 (default: 2)
+RUNHOLD_TEST_KEEP_ON_FAILURE=true      (default: false)
+RUNHOLD_TEST_BINARY=<abs path>         (set by make; must be absolute)
 ```
 
 ## Multipass (macOS/Linux)

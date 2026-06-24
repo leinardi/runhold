@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package containers_test
@@ -29,9 +29,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/leinardi/driftlock/internal/api/containers"
-	"github.com/leinardi/driftlock/internal/auth/identity"
-	"github.com/leinardi/driftlock/internal/db"
+	"github.com/leinardi/runhold/internal/api/containers"
+	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/db"
 )
 
 // setupContainerDB returns a Queries with an optionally enrolled agent and a container.
@@ -154,7 +154,7 @@ func TestContainerRemove_Protected_Rejected(t *testing.T) {
 	t.Parallel()
 
 	labels := sql.NullString{
-		String: `{"driftlock.prune.protect":"true"}`,
+		String: `{"runhold.prune.protect":"true"}`,
 		Valid:  true,
 	}
 	queries := setupContainerDB(t, "agent1", "c-protected", "protected-c", labels)
@@ -196,7 +196,7 @@ func TestContainerRemove_SwarmManaged_WithOverride_BypassesCheck(t *testing.T) {
 		"/containers/c-swarm-override",
 		http.NoBody,
 	)
-	req.Header.Set("X-Driftlock-Override", "true")
+	req.Header.Set("X-Runhold-Override", "true")
 
 	rec := httptest.NewRecorder()
 

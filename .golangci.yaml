@@ -145,11 +145,11 @@ formatters:
       sections:
         - standard
         - default
-        - prefix(github.com/leinardi/driftlock)
+        - prefix(github.com/leinardi/runhold)
     gofmt:
       rewrite-rules:
         - pattern: "interface{}"
           replacement: "any"
     goimports:
       local-prefixes:
-        - github.com/leinardi/driftlock
+        - github.com/leinardi/runhold

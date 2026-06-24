@@ -6,7 +6,7 @@
 
 ### 10.1 Maintenance Engine
 
-DriftLock should include a maintenance engine with three first-class scheduled job types:
+Runhold should include a maintenance engine with three first-class scheduled job types:
 
 - Image digest refresh.
 - Image scan / monitor-only dry run.
@@ -16,7 +16,7 @@ This should be configured declaratively, ideally through a mounted config file m
 
 The UI should show schedules and results, but should not initially be the source of truth for schedule definitions.
 
-Maintenance jobs should be predefined in IaC-managed DriftLock configuration. The UI and API may trigger configured jobs, but must not become an
+Maintenance jobs should be predefined in IaC-managed Runhold configuration. The UI and API may trigger configured jobs, but must not become an
 arbitrary command runner.
 
 ### 10.2 Scheduler Requirements
@@ -62,10 +62,10 @@ maintenance:
       swarm_services:
         enabled: true
         include_labels:
-          driftlock.managed: "true"
-          driftlock.update: "digest-refresh"
+          runhold.managed: "true"
+          runhold.update: "digest-refresh"
         exclude_labels:
-          driftlock.update: "disabled"
+          runhold.update: "disabled"
       compose_containers:
         enabled: false
     concurrency: 1
@@ -139,7 +139,7 @@ This is equivalent in spirit to:
 - "until=168h"
 ```
 
-But DriftLock should model it as a policy, not just arbitrary shell execution.
+But Runhold should model it as a policy, not just arbitrary shell execution.
 
 Recommended config example:
 
@@ -189,7 +189,7 @@ Heads-up:
 
 ### 10.6 Prune Plan Preview
 
-Before scheduled or manual prune runs, DriftLock should be able to calculate and display what would be removed.
+Before scheduled or manual prune runs, Runhold should be able to calculate and display what would be removed.
 
 Example:
 
@@ -253,17 +253,17 @@ maintenance:
     targets:
       swarm_services:
         include_labels:
-          driftlock.scope: "core"
+          runhold.scope: "core"
 ```
 
-See [Labels](labels.md) for the canonical label catalog including `driftlock.managed`, `driftlock.scope`, `driftlock.update`, and
-`driftlock.prune.protect`.
+See [Labels](labels.md) for the canonical label catalog including `runhold.managed`, `runhold.scope`, `runhold.update`, and
+`runhold.prune.protect`.
 
-Scopes should only filter configured maintenance behavior. They must not imply that DriftLock owns deployment intent.
+Scopes should only filter configured maintenance behavior. They must not imply that Runhold owns deployment intent.
 
 ### 10.9 HTTP and CLI Job Triggers
 
-DriftLock should expose authenticated triggers for predefined maintenance jobs.
+Runhold should expose authenticated triggers for predefined maintenance jobs.
 
 Example API endpoints:
 
@@ -275,8 +275,8 @@ POST /api/jobs/weekly-prune/run
 Example CLI commands:
 
 ```bash
-driftlock job run nightly-image-refresh
-driftlock prune plan node-1
+runhold job run nightly-image-refresh
+runhold prune plan node-1
 ```
 
 Rules:
@@ -353,7 +353,7 @@ This keeps audit, notifications, and UI history consistent.
 
 ### 10.13 Internal Normalized Form
 
-At startup DriftLock converts the dedicated-key config schema (`maintenance.digest_refresh`, `maintenance.prune`, `maintenance.image_scan`) into a
+At startup Runhold converts the dedicated-key config schema (`maintenance.digest_refresh`, `maintenance.prune`, `maintenance.image_scan`) into a
 flat `jobs[]` list internally so the scheduler can enumerate all job types uniformly. This internal form is not something operators configure
 directly. Canonical configuration always uses the dedicated keys shown in §10.3–§10.5.
 

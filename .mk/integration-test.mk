@@ -4,8 +4,8 @@
 #
 # Prerequisites: a running Docker daemon and the binaries from go-build.
 #
-# Override DRIFTLOCK_TEST_BINARY to use a custom binary:
-#   make go-test-integration DRIFTLOCK_TEST_BINARY=/path/to/controller
+# Override RUNHOLD_TEST_BINARY to use a custom binary:
+#   make go-test-integration RUNHOLD_TEST_BINARY=/path/to/controller
 #
 # Override INTEGRATION_TIMEOUT to change the per-test timeout:
 #   make go-test-integration INTEGRATION_TIMEOUT=240s
@@ -17,11 +17,11 @@ INTEGRATION_TIMEOUT ?= 10m
 INTEGRATION_PKG     ?= ./test/integration/...
 
 # go test changes CWD to the package dir, so the binary path must be absolute.
-export DRIFTLOCK_TEST_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/controller
-export DRIFTLOCK_TEST_PROVIDER    ?= dind
-export DRIFTLOCK_TEST_MANAGERS    ?= 1
-export DRIFTLOCK_TEST_WORKERS     ?= 2
-export DRIFTLOCK_TEST_KEEP_ON_FAILURE ?= false
+export RUNHOLD_TEST_BINARY      ?= $(REPO_ROOT)/$(DIST_DIR)/controller
+export RUNHOLD_TEST_PROVIDER    ?= dind
+export RUNHOLD_TEST_MANAGERS    ?= 1
+export RUNHOLD_TEST_WORKERS     ?= 2
+export RUNHOLD_TEST_KEEP_ON_FAILURE ?= false
 
 .PHONY: go-test-integration
 go-test-integration: go-build ## Run integration tests (DinD provider — fast, requires Docker)
@@ -34,7 +34,7 @@ go-test-integration: go-build ## Run integration tests (DinD provider — fast, 
 
 .PHONY: go-test-integration-vm
 go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipass provider — requires multipass)
-	DRIFTLOCK_TEST_PROVIDER=multipass \
+	RUNHOLD_TEST_PROVIDER=multipass \
 	$(GO) test \
 	  -tags=integration \
 	  -timeout=$(INTEGRATION_TIMEOUT) \
@@ -44,5 +44,5 @@ go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipa
 
 .PHONY: sweep-test-leaks
 sweep-test-leaks: ## Remove leaked DinD containers and networks from prior test panics
-	docker ps -a --filter "label=driftlock.it.envid" --format "{{.ID}}" | xargs -r docker rm -f; \
-	docker network ls --filter "label=driftlock.it.envid" --format "{{.ID}}" | xargs -r docker network rm; true
+	docker ps -a --filter "label=runhold.it.envid" --format "{{.ID}}" | xargs -r docker rm -f; \
+	docker network ls --filter "label=runhold.it.envid" --format "{{.ID}}" | xargs -r docker network rm; true

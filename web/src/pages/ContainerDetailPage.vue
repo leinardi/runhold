@@ -1,3 +1,22 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -145,7 +164,7 @@ const containerNode = computed(() =>
 )
 
 const owner = computed(() => container.value ? ownerType(container.value) : 'Standalone')
-const isProtected = computed(() => container.value?.labels?.['driftlock.protect'] === 'true')
+const isProtected = computed(() => container.value?.labels?.['runhold.protect'] === 'true')
 const isRunning = computed(() => container.value?.status === 'running')
 
 // fallow-ignore-next-line complexity

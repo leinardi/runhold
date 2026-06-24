@@ -86,14 +86,14 @@ inspection).
 
 ### 9. Frontend component system — `shadcn-vue` + Reka UI
 
-Production Vue UI uses shadcn-vue components generated under `web/src/components/ui/`, backed by Reka UI primitives and Tailwind classes. DriftLock
+Production Vue UI uses shadcn-vue components generated under `web/src/components/ui/`, backed by Reka UI primitives and Tailwind classes. Runhold
 semantic tokens remain the source of truth and are mapped to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
 
 Supporting frontend decisions:
 
 - Toasts use `vue-sonner` and are mounted once at the app root.
 - Icons use `lucide-vue-next`.
-- Generated primitives stay generic; DriftLock components own product behavior, copy, API wiring, disabled reasons, and audit-sensitive flows.
+- Generated primitives stay generic; Runhold components own product behavior, copy, API wiring, disabled reasons, and audit-sensitive flows.
 
 **Not chosen:** full Nuxt application, Nuxt routing, SSR, GraphQL, or frontend-server behavior.
 

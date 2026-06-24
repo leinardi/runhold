@@ -1,4 +1,4 @@
-name: Release driftlock
+name: Release runhold
 
 on:
   workflow_dispatch:
@@ -135,9 +135,9 @@ jobs:
             COMMIT=${{ needs.prepare.outputs.short_sha }}
             DATE=${{ needs.prepare.outputs.build_date }}
           tags: |
-            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:${{ needs.prepare.outputs.version }}
-            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:${{ needs.prepare.outputs.major }}
-            ghcr.io/leinardi/driftlock-${{ matrix.binary }}:latest
+            ghcr.io/leinardi/runhold-${{ matrix.binary }}:${{ needs.prepare.outputs.version }}
+            ghcr.io/leinardi/runhold-${{ matrix.binary }}:${{ needs.prepare.outputs.major }}
+            ghcr.io/leinardi/runhold-${{ matrix.binary }}:latest
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
@@ -145,12 +145,12 @@ jobs:
       - name: Sign image with cosign (keyless via GitHub OIDC)
         run: |
           cosign sign --yes \
-            ghcr.io/leinardi/driftlock-${{ matrix.binary }}@${{ steps.push.outputs.digest }}
+            ghcr.io/leinardi/runhold-${{ matrix.binary }}@${{ steps.push.outputs.digest }}
 
       - name: Attest image provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-name: ghcr.io/leinardi/driftlock-${{ matrix.binary }}
+          subject-name: ghcr.io/leinardi/runhold-${{ matrix.binary }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 

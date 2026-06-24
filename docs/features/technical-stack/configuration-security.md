@@ -7,7 +7,7 @@ socket risk, authentication options, authorization roles, audit), see [Security 
 
 ## Configuration Philosophy
 
-DriftLock should be IaC-friendly.
+Runhold should be IaC-friendly.
 
 Primary configuration should come from:
 
@@ -46,11 +46,11 @@ auth:
   oidc:
     enabled: true
     issuer: https://auth.example.com
-    client_id: driftlock
-    client_secret_file: /run/secrets/driftlock_oidc_client_secret
+    client_id: runhold
+    client_secret_file: /run/secrets/runhold_oidc_client_secret
     role_claim: groups      # maps OIDC group claim → viewer or admin
-    admin_groups: ["driftlock-admins"]
-    viewer_groups: ["driftlock-viewers"]
+    admin_groups: ["runhold-admins"]
+    viewer_groups: ["runhold-viewers"]
 ```
 
 Local admin bootstrap:
@@ -59,7 +59,7 @@ Local admin bootstrap:
 auth:
   local_admin:
     enabled: true
-    password_file: /run/secrets/driftlock_admin_password
+    password_file: /run/secrets/runhold_admin_password
 ```
 
 API tokens for automation (role assigned at issuance):
@@ -69,7 +69,7 @@ auth:
   api_tokens:
     - name: ci-token
       role: admin
-      token_file: /run/secrets/driftlock_ci_token
+      token_file: /run/secrets/runhold_ci_token
 ```
 
 Reverse proxy is configured via the `auth.mode: reverse_proxy` block and trusted header settings shown in [`configuration.md`](../configuration.md).

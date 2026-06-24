@@ -1,7 +1,7 @@
 #cloud-config
-# Cloud-init template for driftlock integration test nodes.
+# Cloud-init template for runhold integration test nodes.
 # Installs Docker Engine and configures it to listen on TCP 2375 (no TLS).
-# A marker file is written to /etc/driftlock-it-envid for sweep identification.
+# A marker file is written to /etc/runhold-it-envid for sweep identification.
 package_update: true
 package_upgrade: false
 
@@ -32,4 +32,4 @@ runcmd:
   - systemctl daemon-reload
   - systemctl enable docker
   - systemctl restart docker
-  - echo "{{.EnvID}}" > /etc/driftlock-it-envid
+  - echo "{{.EnvID}}" > /etc/runhold-it-envid

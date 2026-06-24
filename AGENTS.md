@@ -2,7 +2,7 @@
 
 ## What this is
 
-**DriftLock**: IaC-safe Docker Swarm/Compose runtime console. Observes runtime state, safe
+**Runhold**: IaC-safe Docker Swarm/Compose runtime console. Observes runtime state, safe
 interventions (restart, remove, terminal, logs), same-reference image digest refresh, scheduled
 maintenance. Never authors or modifies service/stack definitions.
 
@@ -26,7 +26,7 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 | `api/*` | HTTP handler per resource (`containers`, `services`, `nodes`, `tasks`, `volumes`, `networks`, `secrets`, `configs`, `agents`, `audit`, `logs`); `apierr` error envelopes; `stream` browser WS `/api/stream/events` |
 | `audit` | Audit events — every mutating action records one |
 | `auth/*` | `identity`, `localadmin`, `agenttoken`, `apitoken`, `rbac`, `reverseproxy` |
-| `config` | koanf config (YAML + `DRIFTLOCK_*` env) |
+| `config` | koanf config (YAML + `RUNHOLD_*` env) |
 | `db` | goose migrations, sqlc queries, `sqlcgen/` (generated — never hand-edit) |
 | `dispatcher` | Routes controller→agent actions over hub; **writes audit events** |
 | `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
@@ -117,7 +117,7 @@ edits the same file. Windows: `git config core.symlinks true`.
 
 ## IaC safety constraint
 
-DriftLock may change runtime state but must not change declared deployment intent.
+Runhold may change runtime state but must not change declared deployment intent.
 Core invariant. Never edit service specs, Compose files, image tags, environment variables,
 mounts, labels, networks, secrets, or configs.
 

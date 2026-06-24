@@ -6,7 +6,7 @@
 
 ### 9.1 Goals
 
-DriftLock should answer:
+Runhold should answer:
 
 - What image reference was declared/effective?
 - What image digest is currently running?
@@ -54,14 +54,14 @@ Heads-up:
 
 ### 9.4 Image Policy Labels
 
-See [Labels](labels.md) for the canonical label catalog, including all `driftlock.*` keys, possible values, and policy rules.
+See [Labels](labels.md) for the canonical label catalog, including all `runhold.*` keys, possible values, and policy rules.
 
 Key labels for image policy:
 
-- `driftlock.managed: "true"` — opt the resource into DriftLock tracking.
-- `driftlock.update: "digest-refresh"` — enable same-reference image digest refresh.
-- `driftlock.update: "monitor-only"` — show status but never update.
-- `driftlock.scope: "<name>"` — assign to a named maintenance scope.
+- `runhold.managed: "true"` — opt the resource into Runhold tracking.
+- `runhold.update: "digest-refresh"` — enable same-reference image digest refresh.
+- `runhold.update: "monitor-only"` — show status but never update.
+- `runhold.scope: "<name>"` — assign to a named maintenance scope.
 
 ### 9.5 Release Detection
 

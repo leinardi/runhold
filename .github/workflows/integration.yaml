@@ -30,6 +30,6 @@ jobs:
 
       - name: Run integration tests
         env:
-          DRIFTLOCK_TEST_BINARY: ${{ github.workspace }}/dist/controller
-          DRIFTLOCK_TEST_PROVIDER: dind
+          RUNHOLD_TEST_BINARY: ${{ github.workspace }}/dist/controller
+          RUNHOLD_TEST_PROVIDER: dind
         run: go test -tags=integration -timeout=10m -v ./test/integration/...

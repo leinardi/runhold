@@ -79,18 +79,18 @@ Terminal sessions use WebSockets.
 
 ## CLI Companion
 
-DriftLock should eventually include a small runtime/admin CLI, not a deployment CLI.
+Runhold should eventually include a small runtime/admin CLI, not a deployment CLI.
 
 Example commands:
 
 ```bash
-driftlock services list
-driftlock service inspect proxy_traefik
-driftlock service restart proxy_traefik
-driftlock service logs proxy_traefik --since 2h
-driftlock exec proxy_traefik.1 sh
-driftlock job run nightly-image-refresh
-driftlock prune plan node-1
+runhold services list
+runhold service inspect proxy_traefik
+runhold service restart proxy_traefik
+runhold service logs proxy_traefik --since 2h
+runhold exec proxy_traefik.1 sh
+runhold job run nightly-image-refresh
+runhold prune plan node-1
 ```
 
 The CLI should use the same API, authentication model, authorization checks, and audit path as the web UI.
@@ -134,7 +134,7 @@ Core features:
 Recommended rule:
 
 ```text
-DriftLock may refresh only the digest behind the same declared image reference.
+Runhold may refresh only the digest behind the same declared image reference.
 It must never switch to a different tag automatically.
 ```
 
@@ -162,18 +162,18 @@ Expose Prometheus metrics from the controller.
 See [Prometheus Metrics](../observability/metrics.md) for the canonical metric list. Key controller-side metrics:
 
 ```text
-driftlock_agent_connected
-driftlock_agent_last_seen_timestamp_seconds
-driftlock_image_scans_total
-driftlock_image_digest_refreshes_total
-driftlock_image_digest_refresh_failures_total
-driftlock_prune_runs_total
-driftlock_prune_failures_total
-driftlock_prune_reclaimed_bytes_total
-driftlock_terminal_sessions_active
-driftlock_service_restarts_total
-driftlock_service_removals_total
-driftlock_rollback_detected_total
+runhold_agent_connected
+runhold_agent_last_seen_timestamp_seconds
+runhold_image_scans_total
+runhold_image_digest_refreshes_total
+runhold_image_digest_refresh_failures_total
+runhold_prune_runs_total
+runhold_prune_failures_total
+runhold_prune_reclaimed_bytes_total
+runhold_terminal_sessions_active
+runhold_service_restarts_total
+runhold_service_removals_total
+runhold_rollback_detected_total
 ```
 
 ## Related

@@ -6,7 +6,7 @@
 
 ### 4.1 Main Components
 
-DriftLock should be split into a controller and node agents.
+Runhold should be split into a controller and node agents.
 
 ```text
 Browser
@@ -65,7 +65,7 @@ Therefore, full multi-node support requires agents.
 
 ### 4.5 Controller-to-Agent Connectivity Modes
 
-To make DriftLock useful beyond one specific homelab topology, support at least two models.
+To make Runhold useful beyond one specific homelab topology, support at least two models.
 
 #### 4.5.1 Direct Mode
 
@@ -113,7 +113,7 @@ Data to persist:
 
 ### 4.7 Deployment Model
 
-DriftLock should be easy to deploy declaratively.
+Runhold should be easy to deploy declaratively.
 
 Recommended supported deployment patterns:
 
@@ -130,7 +130,7 @@ Configuration should be possible through:
 
 ### 4.8 Swarm Operation Dispatch
 
-For Swarm clusters, operation routing depends on operation kind. At least one DriftLock component (controller **or** agent) must run on a Swarm
+For Swarm clusters, operation routing depends on operation kind. At least one Runhold component (controller **or** agent) must run on a Swarm
 manager node. The recommended layout constrains the controller to managers and deploys the agent globally.
 
 | Operation kind | Owner | Dispatch path |

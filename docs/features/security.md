@@ -37,15 +37,15 @@ auth:
   mode: oidc
   local_admin:
     enabled: true          # fallback only when explicitly configured
-    password_file: /run/secrets/driftlock_admin_password
+    password_file: /run/secrets/runhold_admin_password
   oidc:
     enabled: true
     issuer: https://auth.example.com/realms/homelab
-    client_id: driftlock
-    client_secret_file: /run/secrets/driftlock_oidc_client_secret
+    client_id: runhold
+    client_secret_file: /run/secrets/runhold_oidc_client_secret
     role_claim: groups
-    admin_groups: ["driftlock-admins"]
-    viewer_groups: ["driftlock-viewers"]
+    admin_groups: ["runhold-admins"]
+    viewer_groups: ["runhold-viewers"]
 ```
 
 OIDC requirements:
@@ -58,7 +58,7 @@ OIDC requirements:
 
 ### 5.3 Authorization
 
-DriftLock uses a **2-role model: `viewer` and `admin`.**
+Runhold uses a **2-role model: `viewer` and `admin`.**
 
 | Permission | viewer | admin |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Recommended:
 
 ### 5.5 Network Exposure
 
-DriftLock should be documented as an internal administrative tool.
+Runhold should be documented as an internal administrative tool.
 
 Default recommendation:
 
@@ -141,7 +141,7 @@ audit:
   sinks:
     - type: webhook
       url: https://example.local/audit
-      token_file: /run/secrets/driftlock_audit_webhook_token
+      token_file: /run/secrets/runhold_audit_webhook_token
     - type: syslog
       address: udp://syslog.local:514
 ```
@@ -151,7 +151,7 @@ Requirements:
 - Failed sink delivery must not block the original runtime operation.
 - Delivery failures should be visible in health/status pages.
 - Secrets and terminal contents must never be exported.
-- Exported events should include operation IDs so external logs can be correlated with DriftLock UI history.
+- Exported events should include operation IDs so external logs can be correlated with Runhold UI history.
 
 ## Related
 

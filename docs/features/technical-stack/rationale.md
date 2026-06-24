@@ -1,10 +1,10 @@
-# Why This Stack Fits DriftLock
+# Why This Stack Fits Runhold
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Rationale
 
 ## Go Backend
 
-Go is the best backend choice for DriftLock because Docker itself is Go-native and the Docker ecosystem has mature Go libraries.
+Go is the best backend choice for Runhold because Docker itself is Go-native and the Docker ecosystem has mature Go libraries.
 
 Benefits:
 
@@ -18,7 +18,7 @@ Benefits:
 
 ## Vue 3, Vite, and TypeScript
 
-Vue 3 with Vite gives DriftLock a modern frontend without the complexity of a full SSR/frontend-server framework.
+Vue 3 with Vite gives Runhold a modern frontend without the complexity of a full SSR/frontend-server framework.
 
 Benefits:
 
@@ -36,23 +36,23 @@ The chosen UI direction is shadcn-vue with a plain Vue/Vite app rather than a fu
 
 Why:
 
-- DriftLock does not need SSR.
-- DriftLock does not need SEO-oriented rendering.
-- DriftLock does not need frontend server routes because the backend is Go.
-- DriftLock benefits from polished UI primitives, Tailwind styling, and predictable markup that can match the design-system UI kit closely.
+- Runhold does not need SSR.
+- Runhold does not need SEO-oriented rendering.
+- Runhold does not need frontend server routes because the backend is Go.
+- Runhold benefits from polished UI primitives, Tailwind styling, and predictable markup that can match the design-system UI kit closely.
 - shadcn-vue mirrors the shadcn/ui component model while staying native to Vue through Reka UI primitives.
-- Generated components are easy to inspect and compose, which keeps product-specific behavior in DriftLock components rather than hidden inside a
+- Generated components are easy to inspect and compose, which keeps product-specific behavior in Runhold components rather than hidden inside a
   large component framework.
 
 Important implementation notes:
 
-- Keep DriftLock semantic tokens as the source of truth and map them to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
+- Keep Runhold semantic tokens as the source of truth and map them to shadcn-vue CSS variables in `web/src/styles/tokens.css`.
 - Keep generated shadcn-vue primitives under `web/src/components/ui/` and compose them from product components.
 - Use `vue-sonner` for toasts and `lucide-vue-next` for icons.
 
 ## TanStack Query
 
-DriftLock is a server-state-heavy application. Most UI data comes from the backend and needs caching, invalidation, polling, and controlled mutations.
+Runhold is a server-state-heavy application. Most UI data comes from the backend and needs caching, invalidation, polling, and controlled mutations.
 
 Good fits:
 
@@ -84,14 +84,14 @@ Browser
   -> log viewer
   -> POST /api/containers/{id}/logs
   -> /api/stream/events WebSocket
-  -> DriftLock controller
-  -> DriftLock agent
+  -> Runhold controller
+  -> Runhold agent
   -> local Docker Engine
 
 Browser
   -> xterm.js
   -> WebSocket terminal stream
-  -> DriftLock controller
-  -> DriftLock agent
+  -> Runhold controller
+  -> Runhold agent
   -> local Docker Engine
 ```

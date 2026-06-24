@@ -1,12 +1,12 @@
 ---
 name: api-contract
 description: >
-  Spec-first workflow for DriftLock's public REST API. Apply when touching
+  Spec-first workflow for Runhold's public REST API. Apply when touching
   api/openapi.yaml, any internal/api/* handler, or web/src/api/* modules.
   Route/response parity and TS-type drift are test-enforced — edit the spec first.
 ---
 
-# API Contract — driftlock
+# API Contract — runhold
 
 `api/openapi.yaml` is the contract. REST + OpenAPI 3, chi router, WS event stream at
 `/api/stream/events`. ConnectRPC/GraphQL rejected (locked decision).

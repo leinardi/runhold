@@ -1,4 +1,4 @@
-# DriftLock Documentation
+# Runhold Documentation
 
 Two documentation trees with distinct ownership:
 
@@ -24,9 +24,9 @@ Editing via either path edits the same file. Windows checkouts need
 
 ## Reading order
 
-1. [`features/product.md`](features/product.md) — what DriftLock is (and is not).
+1. [`features/product.md`](features/product.md) — what Runhold is (and is not).
 2. [`features/principles.md`](features/principles.md) — guiding principles, incl. the core
-   invariant: DriftLock may change runtime state but must not change declared deployment intent.
+   invariant: Runhold may change runtime state but must not change declared deployment intent.
 3. [`features/architecture.md`](features/architecture.md) — controller/agent architecture.
 4. [`features/technical-stack/decisions.md`](features/technical-stack/decisions.md) — locked
    technical decisions.

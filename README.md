@@ -1,17 +1,17 @@
-# DriftLock
+# Runhold
 
 > An IaC-safe runtime console for Docker Swarm and Compose.
 
-DriftLock is for operators who deploy through Infrastructure as Code but still need a focused
+Runhold is for operators who deploy through Infrastructure as Code but still need a focused
 interface for runtime observability and *safe* intervention: inspecting services and containers
 across nodes, restarting or removing runtime resources, refreshing images when a declared
 reference resolves to a new digest, viewing logs, and running scheduled maintenance.
 
-DriftLock is **deliberately not a deployment platform**. It does not create services, edit
-Compose files, or replace IaC workflows. The core invariant: **DriftLock may change runtime
+Runhold is **deliberately not a deployment platform**. It does not create services, edit
+Compose files, or replace IaC workflows. The core invariant: **Runhold may change runtime
 state, but it must not change declared deployment intent.**
 
-![DriftLock dashboard](docs/design_system/screenshots/console/dashboard.png)
+![Runhold dashboard](docs/design_system/screenshots/console/dashboard.png)
 
 ## Components
 

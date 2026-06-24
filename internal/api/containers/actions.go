@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package containers
@@ -29,18 +29,18 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/leinardi/driftlock/internal/api/apierr"
-	"github.com/leinardi/driftlock/internal/audit"
-	"github.com/leinardi/driftlock/internal/db"
-	"github.com/leinardi/driftlock/internal/dispatcher"
-	"github.com/leinardi/driftlock/internal/logger"
-	"github.com/leinardi/driftlock/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
-	labelProtect       = "driftlock.prune.protect"
+	labelProtect       = "runhold.prune.protect"
 	swarmServiceLabel  = "com.docker.swarm.service.id"
-	headerOverride     = "X-Driftlock-Override"
+	headerOverride     = "X-Runhold-Override"
 	queryOverride      = "override"
 	overrideTrue       = "true"
 	actionAccepted     = "accepted"
@@ -251,7 +251,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 			http.StatusConflict,
 			"protected",
 			fmt.Sprintf(
-				"container %q has label %s=true; pass X-Driftlock-Override: true to proceed",
+				"container %q has label %s=true; pass X-Runhold-Override: true to proceed",
 				cont.Name,
 				labelProtect,
 			),
@@ -294,7 +294,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	writeAccepted(resp, result.OperationID, msgRemoveAccepted)
 }
 
-// isProtected returns true if labels JSON contains "driftlock.prune.protect": "true".
+// isProtected returns true if labels JSON contains "runhold.prune.protect": "true".
 func isProtected(labelsJSON string) bool {
 	if labelsJSON == "" {
 		return false
@@ -326,7 +326,7 @@ func isSwarmManaged(labelsJSON string) bool {
 	return labels[swarmServiceLabel] != ""
 }
 
-// hasOverride returns true if X-Driftlock-Override header or ?override=true is present.
+// hasOverride returns true if X-Runhold-Override header or ?override=true is present.
 func hasOverride(req *http.Request) bool {
 	return req.Header.Get(headerOverride) == overrideTrue ||
 		req.URL.Query().Get(queryOverride) == overrideTrue

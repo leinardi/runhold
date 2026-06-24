@@ -1,6 +1,6 @@
-# DriftLock Feature Specification
+# Runhold Feature Specification
 
-DriftLock is an IaC-safe Docker Swarm and Docker Compose runtime console for environments where deployments are managed outside the UI.
+Runhold is an IaC-safe Docker Swarm and Docker Compose runtime console for environments where deployments are managed outside the UI.
 
 This feature specification is split by topic so each area can evolve independently while still linking back to the same product constraints.
 
@@ -48,7 +48,7 @@ Implementation progress per feature area is tracked in [`../STATUS.md`](../STATU
 
 ## Core Invariant
 
-DriftLock may change runtime state, but it must not change the declared deployment intent.
+Runhold may change runtime state, but it must not change the declared deployment intent.
 
-That means DriftLock can help operators observe, intervene, and maintain runtime state, but it must not become a deployment platform or a second
+That means Runhold can help operators observe, intervene, and maintain runtime state, but it must not become a deployment platform or a second
 source of truth for service definitions.

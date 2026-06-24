@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package services_test
@@ -32,13 +32,13 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/leinardi/driftlock/internal/api/services"
-	"github.com/leinardi/driftlock/internal/audit"
-	"github.com/leinardi/driftlock/internal/auth/identity"
-	"github.com/leinardi/driftlock/internal/db"
-	"github.com/leinardi/driftlock/internal/dispatcher"
-	"github.com/leinardi/driftlock/internal/transport/hub"
-	"github.com/leinardi/driftlock/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/api/services"
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/transport/hub"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // svcNoopAuditor discards all audit events.
@@ -200,7 +200,7 @@ func TestServiceRestart_NoAgent(t *testing.T) {
 func TestServiceRemove_Protected_Rejected(t *testing.T) {
 	t.Parallel()
 
-	labels := sql.NullString{String: `{"driftlock.prune.protect":"true"}`, Valid: true}
+	labels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, "agent1", "svc-protected", "protected-svc", labels)
 	hdl := services.New(queries, nil)
 
@@ -229,7 +229,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 		serviceID = "svc-prot-override"
 	)
 
-	labels := sql.NullString{String: `{"driftlock.prune.protect":"true"}`, Valid: true}
+	labels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, agentID, serviceID, "protected-svc", labels)
 	agentHub := hub.New(queries, nil)
 
@@ -245,7 +245,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 		"/services/"+serviceID,
 		http.NoBody,
 	)
-	req.Header.Set("X-Driftlock-Override", "true")
+	req.Header.Set("X-Runhold-Override", "true")
 
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

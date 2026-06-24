@@ -140,7 +140,7 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 - Config-file cron schedules.
 - Scheduled image digest refresh.
 - Scheduled image scan / monitor-only jobs.
-- Manual job triggers (API + UI + CLI: `driftlock job run <name>`).
+- Manual job triggers (API + UI + CLI: `runhold job run <name>`).
 - Job locking: no concurrent digest refresh; no concurrent same-node prune; prune blocked while
   refresh running; blocked during active service updates by default. See [Maintenance](maintenance.md).
 - Durable maintenance run reports (per-run summary + per-resource detail; separate from audit log;
@@ -153,8 +153,8 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 
 - Scheduled node prune.
 - Per-node prune results.
-- Prune plan preview (dry run). CLI: `driftlock prune plan <node>`.
-- `driftlock.prune.protect` label enforcement — protected resources blocked from scheduled prune;
+- Prune plan preview (dry run). CLI: `runhold prune plan <node>`.
+- `runhold.prune.protect` label enforcement — protected resources blocked from scheduled prune;
   manual override requires admin role + dangerous-action preflight; produces `prune.protect_override`
   audit event. See [Labels](labels.md).
 - Volume-prune opt-in: disabled by default; requires explicit acknowledgement string. See
@@ -162,7 +162,7 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 
 **v0.4c — Scoped policies + notifications:**
 
-- Scoped maintenance policies (`driftlock.scope` label).
+- Scoped maintenance policies (`runhold.scope` label).
 - Initial notification channels: Email, Webhook, Gotify, Apprise. See [Notifications](notifications.md).
 - Canonical event names: `digest_refresh.applied/skipped/failed`, `image_scan.completed`,
   `release.major_available`, `release.minor_patch_available`,
@@ -177,7 +177,7 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 Features:
 
 - Update and rollback forensic panel.
-- Service event timeline (combines Docker events, task state changes, DriftLock operations,
+- Service event timeline (combines Docker events, task state changes, Runhold operations,
   notifications, audit entries).
 - Runtime drift badges: `image-digest-drift`, `rollback-detected`, `unmanaged-resource`,
   `orphaned-compose-container`, `manual-runtime-action`, `agent-offline`. See
@@ -237,14 +237,14 @@ Features:
 
 Items that sibling docs acknowledge as future work, with no committed version:
 
-- **Admin CLI** — runtime/admin CLI companion (`driftlock services list/restart/logs`,
-  `driftlock exec`, `driftlock job run`, `driftlock prune plan`). See
+- **Admin CLI** — runtime/admin CLI companion (`runhold services list/restart/logs`,
+  `runhold exec`, `runhold job run`, `runhold prune plan`). See
   [Technical stack — Backend](technical-stack/backend.md).
 - **Postgres support** — optional Postgres backend for larger / multi-user environments. See
   [Architecture](architecture.md) and [Technical stack — Decisions](technical-stack/decisions.md).
-- **Cordon / drain node actions** — would change Swarm scheduling state; deferred to keep DriftLock
+- **Cordon / drain node actions** — would change Swarm scheduling state; deferred to keep Runhold
   IaC-safe. See [UI — Nodes](ui/nodes.md).
-- **Multi-cluster controller** — single DriftLock instance managing multiple Docker clusters. See
+- **Multi-cluster controller** — single Runhold instance managing multiple Docker clusters. See
   [Open questions](open-questions.md) and [UI — Navigation](ui/navigation.md).
 - **Podman support** — Podman containers and pods. See [Environments](environments.md).
 - **Optional force-mode for prune-vs-active-updates** — allow prune to proceed during an active

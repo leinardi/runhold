@@ -1,10 +1,10 @@
 openapi: "3.1.0"
 
 info:
-  title: DriftLock API
+  title: Runhold API
   version: "0.1.0"
   description: >
-    DriftLock controller REST API. All endpoints return JSON.
+    Runhold controller REST API. All endpoints return JSON.
     Mutating endpoints require the `admin` role; read endpoints accept `viewer` or `admin`.
     Authentication: Bearer token in the `Authorization` header.
     Real-time event streaming: `GET /api/stream/events` (WebSocket — see note below).
@@ -191,7 +191,7 @@ components:
           type: string
           nullable: true
           enum: [online, degraded, offline, null]
-          description: Status of the DriftLock agent on this node; null if no agent enrolled.
+          description: Status of the Runhold agent on this node; null if no agent enrolled.
         lastSeenAt:
           type: string
           format: date-time
@@ -1452,7 +1452,7 @@ paths:
       summary: Real-time event stream (WebSocket)
       description: >
         **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of
-        DriftLock events in the message envelope format described in wire-protocol.md
+        Runhold events in the message envelope format described in wire-protocol.md
         (section "Controller → Browser" events). This is not an agent transport endpoint.
 
         Event types pushed to browsers:

@@ -36,7 +36,7 @@ Required support:
 - Show logs and inspect data.
 - Allow container-level runtime actions.
 
-Compose digest refresh — both status/visibility and automated refresh — lands in v0.6, gated on DriftLock being able to reliably identify the Compose
+Compose digest refresh — both status/visibility and automated refresh — lands in v0.6, gated on Runhold being able to reliably identify the Compose
 project, service, working directory, and configuration files. Until those fields are resolved, digest refresh is skipped and the UI shows the
 image status as informational only.
 
@@ -48,7 +48,7 @@ Sequencing:
 
 ### 3.3 Single-Node Docker
 
-DriftLock should also work for users who run Docker without Swarm.
+Runhold should also work for users who run Docker without Swarm.
 
 Supported features:
 

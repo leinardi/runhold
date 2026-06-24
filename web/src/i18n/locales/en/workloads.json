@@ -105,7 +105,7 @@
         "agentOffline": "Agent offline — action unavailable",
         "inFlight": "Update in progress — wait for completion"
       },
-      "iacNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it does not change your IaC.",
+      "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "digestRefreshNote": "Refresh digest will pull the latest image resolving to the declared tag without changing the declared reference.",
       "signals": {
         "agentOffline": {
@@ -145,7 +145,7 @@
         "windowValue": "{start} → {end}",
         "failuresTitle": "Task failure timeline",
         "rollbackPrefix": "rollback",
-        "scopeNote": "Observability, not deployment authoring. DriftLock surfaces the update/rollback record — it exposes no arbitrary service-update controls and does not change your IaC."
+        "scopeNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it exposes no arbitrary service-update controls and does not change your IaC."
       },
       "config": {
         "labelsHeading": "Labels",

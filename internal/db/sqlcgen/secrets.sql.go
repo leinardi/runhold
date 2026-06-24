@@ -112,6 +112,7 @@ func (q *Queries) ListSecretsByAgent(ctx context.Context, agentID sql.NullString
 }
 
 const upsertSecret = `-- name: UpsertSecret :exec
+
 INSERT INTO secrets (
     secret_id, agent_id, name, labels, created_at, updated_at, collected_at
 ) VALUES (
@@ -136,6 +137,22 @@ type UpsertSecretParams struct {
 	CollectedAt string
 }
 
+// This file is part of Runhold.
+//
+// # Copyright (c) 2026 Roberto Leinardi
+//
+// Runhold is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Runhold is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 func (q *Queries) UpsertSecret(ctx context.Context, arg UpsertSecretParams) error {
 	_, err := q.db.ExecContext(ctx, upsertSecret,
 		arg.SecretID,

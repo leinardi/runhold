@@ -1465,7 +1465,7 @@ export interface paths {
         };
         /**
          * Real-time event stream (WebSocket)
-         * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of DriftLock events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
+         * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
          *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed
          *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
@@ -1572,7 +1572,7 @@ export interface components {
             /** Format: int64 */
             memBytes?: number | null;
             /**
-             * @description Status of the DriftLock agent on this node; null if no agent enrolled.
+             * @description Status of the Runhold agent on this node; null if no agent enrolled.
              * @enum {string|null}
              */
             agentStatus?: "online" | "degraded" | "offline" | null;

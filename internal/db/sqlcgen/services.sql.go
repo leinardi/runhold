@@ -139,6 +139,7 @@ func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString)
 }
 
 const upsertService = `-- name: UpsertService :exec
+
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
     image_ref, image_digest, stack, ports, labels, spec_json, collected_at
@@ -177,6 +178,22 @@ type UpsertServiceParams struct {
 	CollectedAt     string
 }
 
+// This file is part of Runhold.
+//
+// # Copyright (c) 2026 Roberto Leinardi
+//
+// Runhold is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Runhold is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) error {
 	_, err := q.db.ExecContext(ctx, upsertService,
 		arg.ServiceID,
