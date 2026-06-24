@@ -1,12 +1,12 @@
 ---
 name: db-and-migrations
 description: >
-  DriftLock persistence workflow: goose migrations + sqlc queries on SQLite.
+  Runhold persistence workflow: goose migrations + sqlc queries on SQLite.
   Apply when touching internal/db/migrations/, internal/db/queries/, sqlc.yaml,
   or anything schema-related. Generated code in internal/db/sqlcgen/ is never hand-edited.
 ---
 
-# DB & Migrations — driftlock
+# DB & Migrations — runhold
 
 SQLite (`modernc.org/sqlite`, CGO-free) + goose migrations + sqlc query layer.
 No inline SQL strings in business logic — everything goes through `db.Queries`.

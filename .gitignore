@@ -37,7 +37,7 @@ scripts/package.json
 scripts/package-lock.json
 
 # SQLite runtime artifacts
-driftlock.db
-driftlock.db-shm
-driftlock.db-wal
+runhold.db
+runhold.db-shm
+runhold.db-wal
 .fallow/

@@ -2,7 +2,7 @@
 
 ## Threat model
 
-DriftLock consists of two components with distinct privilege levels:
+Runhold consists of two components with distinct privilege levels:
 
 **Agent** — runs on each Docker node and connects to the host Docker socket (`/var/run/docker.sock`).
 Any process with access to the Docker socket should be treated as highly privileged.
@@ -21,7 +21,7 @@ Key security expectations:
 - Mutating actions must be audited.
 - Terminal sessions must be treated as privileged actions.
 
-Do not expose driftlock to the public internet. Place it behind an internal reverse proxy and
+Do not expose runhold to the public internet. Place it behind an internal reverse proxy and
 restrict access to trusted admin networks or VPN users.
 
 ## Supported versions
@@ -35,7 +35,7 @@ Older releases are not patched.
 
 Use GitHub's private vulnerability reporting:
 
-1. Go to the [Security Advisories](https://github.com/leinardi/driftlock/security/advisories) page.
+1. Go to the [Security Advisories](https://github.com/leinardi/runhold/security/advisories) page.
 2. Click **Report a vulnerability**.
 3. Fill in the description, affected versions, and reproduction steps.
 

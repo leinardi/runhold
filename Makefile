@@ -34,7 +34,7 @@ GO_CMD_controller := ./cmd/controller
 GO_CMD_agent      := ./cmd/agent
 
 # Docker image coordinates: one entry per image, each naming its Dockerfile.
-IMAGE_REPO ?= ghcr.io/leinardi/driftlock
+IMAGE_REPO ?= ghcr.io/leinardi/runhold
 IMAGE_TAG  ?= $(GIT_VERSION)
 DOCKER_CONTEXT ?= .
 

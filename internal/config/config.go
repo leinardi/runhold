@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package config
@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	envPrefix       = "DRIFTLOCK_"
+	envPrefix       = "RUNHOLD_"
 	envHierarchySep = "__"
 )
 
@@ -45,7 +45,7 @@ log:
   level: info
   include_time: true
 db:
-  path: driftlock.db
+  path: runhold.db
 auth:
   bootstrap_token: ""
 `
@@ -137,7 +137,7 @@ func Load(configPath string) (*Config, error) {
 }
 
 // loadKoanf returns a koanf instance seeded with defaults, then overridden by an optional
-// config file and finally by environment variables prefixed with DRIFTLOCK_.
+// config file and finally by environment variables prefixed with RUNHOLD_.
 func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 	kfg := koanf.New(".")
 

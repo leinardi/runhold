@@ -1,4 +1,4 @@
-module github.com/leinardi/driftlock
+module github.com/leinardi/runhold
 
 go 1.26
 

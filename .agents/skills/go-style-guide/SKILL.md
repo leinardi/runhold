@@ -6,7 +6,7 @@ description: >
   before generating Go code, not after lint fails.
 ---
 
-# Go Style Guide — driftlock
+# Go Style Guide — runhold
 
 Rules derived from `.golangci.yaml` (golangci-lint v2, `default: all`) and verified
 against the existing codebase in `cmd/` and `internal/`.
@@ -31,8 +31,8 @@ import (
 "golang.org/x/sys/unix"
 "gopkg.in/yaml.v3"
 
-// Group 3: local module (github.com/leinardi/driftlock/...)
-"github.com/leinardi/driftlock/internal/logger"
+// Group 3: local module (github.com/leinardi/runhold/...)
+"github.com/leinardi/runhold/internal/logger"
 )
 ```
 
@@ -205,7 +205,7 @@ tags.
 
 | Forbidden | Use instead |
 | --- | --- |
-| `github.com/sirupsen/logrus` | `github.com/leinardi/driftlock/internal/logger` (only the logger package itself may touch logging backends) |
+| `github.com/sirupsen/logrus` | `github.com/leinardi/runhold/internal/logger` (only the logger package itself may touch logging backends) |
 | `github.com/pkg/errors` | stdlib `errors` + `fmt.Errorf(...%w...)` |
 | `github.com/instana/testify` | `github.com/stretchr/testify` |
 | `github.com/docker/docker` (outside `internal/dockerclient`, `internal/agent/collector`, `internal/testenv`, `test/integration`) | go through `internal/dockerclient` — this is the IaC-safety boundary; new runtime mutations must be reviewed against the core invariant |

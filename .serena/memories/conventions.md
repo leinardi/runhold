@@ -1,11 +1,11 @@
-# driftlock — Go Conventions
+# runhold — Go Conventions
 
 Full rules in `.claude/skills/go-style-guide`. Critical items that bite most:
 
 ## Imports — 3 groups, alpha within each
 
 ```
-stdlib / third-party / github.com/leinardi/driftlock/...
+stdlib / third-party / github.com/leinardi/runhold/...
 ```
 
 ## Error handling

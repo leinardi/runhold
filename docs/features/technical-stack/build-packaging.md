@@ -39,8 +39,8 @@ Alternative:
 - Single image with two entrypoints:
 
 ```text
-driftlock controller
-driftlock agent
+runhold controller
+runhold agent
 ```
 
 ## Frontend Build

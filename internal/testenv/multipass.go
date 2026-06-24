@@ -1,22 +1,22 @@
 //go:build integration
 
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package testenv
@@ -49,10 +49,10 @@ const (
 	defaultVMImage  = "24.04"
 	ipWaitDuration  = 90 * time.Second
 	vmReadyWait     = 5 * time.Minute
-	envVMCPUs       = "DRIFTLOCK_TEST_VM_CPUS"
-	envVMMemory     = "DRIFTLOCK_TEST_VM_MEMORY"
-	envVMDisk       = "DRIFTLOCK_TEST_VM_DISK"
-	envVMImage      = "DRIFTLOCK_TEST_VM_IMAGE"
+	envVMCPUs       = "RUNHOLD_TEST_VM_CPUS"
+	envVMMemory     = "RUNHOLD_TEST_VM_MEMORY"
+	envVMDisk       = "RUNHOLD_TEST_VM_DISK"
+	envVMImage      = "RUNHOLD_TEST_VM_IMAGE"
 )
 
 // multipassVMNode holds per-VM metadata during Up.
@@ -154,11 +154,11 @@ func (p *MultipassProvider) Down(ctx context.Context, cluster *Cluster) error {
 	return nil
 }
 
-// Sweep deletes all Multipass VMs whose names start with "driftlock-it-".
+// Sweep deletes all Multipass VMs whose names start with "runhold-it-".
 // It is intended for manual cleanup; the DinD sweeper handles age-based GC
 // automatically, but Multipass does not expose creation timestamps.
 func (p *MultipassProvider) Sweep(ctx context.Context, log *slog.Logger) {
-	prefix := "driftlock-it-"
+	prefix := "runhold-it-"
 	names, err := p.listVMsByPrefix(ctx, prefix)
 	if err != nil {
 		log.Warn("sweep: list VMs", slog.String("err", err.Error()))
@@ -200,7 +200,7 @@ func (p *MultipassProvider) renderCloudInit(envID string) (string, error) {
 		return "", fmt.Errorf("render cloud-init template: %w", err)
 	}
 
-	tmpFile, err := os.CreateTemp("", "driftlock-cloud-init-*.yaml")
+	tmpFile, err := os.CreateTemp("", "runhold-cloud-init-*.yaml")
 	if err != nil {
 		return "", fmt.Errorf("create cloud-init temp file: %w", err)
 	}
@@ -527,7 +527,7 @@ func (p *MultipassProvider) buildVMCluster(
 }
 
 func (p *MultipassProvider) cleanup(ctx context.Context, envID string, log *slog.Logger) {
-	prefix := "driftlock-it-" + envID + "-"
+	prefix := "runhold-it-" + envID + "-"
 	names, err := p.listVMsByPrefix(ctx, prefix)
 	if err != nil {
 		log.Warn("cleanup: list VMs", slog.String("envid", envID), slog.String("err", err.Error()))

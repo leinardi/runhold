@@ -1,12 +1,12 @@
 ---
 name: mutating-action
 description: >
-  Checklist for adding or changing any DriftLock mutating action — new POST/DELETE
+  Checklist for adding or changing any Runhold mutating action — new POST/DELETE
   endpoint, new wire action, new internal/dockerclient mutation. Covers RBAC, audit,
   IaC-safety review, OpenAPI parity, and blast-radius UX. Apply before writing the code.
 ---
 
-# Mutating Action — driftlock
+# Mutating Action — runhold
 
 Every mutating action must satisfy five contracts: **RBAC**, **audit**, **IaC safety**,
 **API parity**, **blast-radius UX**. Pre-commit and tests enforce some — not all.

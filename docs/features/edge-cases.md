@@ -31,7 +31,7 @@ Recommendation:
 
 ### 15.3 Failed Updates and Rollbacks
 
-DriftLock should explicitly surface:
+Runhold should explicitly surface:
 
 - Updating.
 - Paused update.
@@ -45,7 +45,7 @@ This is one of the key gaps in many generic Docker UIs.
 
 ### 15.4 Logging Driver Limitations
 
-If Docker is configured with a logging driver that does not support reading logs through the Docker API, DriftLock may not be able to show full logs.
+If Docker is configured with a logging driver that does not support reading logs through the Docker API, Runhold may not be able to show full logs.
 
 Recommendation:
 
@@ -61,7 +61,7 @@ Recommendation:
 - Try configured shell candidates.
 - Allow custom command.
 - Show helpful error if no shell exists.
-- Do not treat this as a DriftLock failure.
+- Do not treat this as a Runhold failure.
 
 ### 15.6 Registry Rate Limits
 
@@ -87,7 +87,7 @@ Recommendation:
 
 ### 15.8 Compose Update Safety
 
-Compose automated refresh is tricky because DriftLock may not know the correct Compose working directory, env files, profiles, or project options.
+Compose automated refresh is tricky because Runhold may not know the correct Compose working directory, env files, profiles, or project options.
 
 Recommendation:
 

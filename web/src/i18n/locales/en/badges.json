@@ -25,7 +25,7 @@
       },
       "unmanaged": {
         "label": "Unmanaged",
-        "title": "Not declared in IaC. DriftLock observes but does not manage it."
+        "title": "Not declared in IaC. Runhold observes but does not manage it."
       },
       "agentOffline": {
         "label": "Agent offline",
@@ -43,7 +43,7 @@
       },
       "available": {
         "label": "Update available",
-        "title": "Same reference, new digest. DriftLock can apply it."
+        "title": "Same reference, new digest. Runhold can apply it."
       },
       "major": {
         "label": "Major available",

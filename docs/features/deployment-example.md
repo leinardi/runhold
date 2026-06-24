@@ -17,24 +17,24 @@ The controller dials each agent over the overlay network. Agents must be reachab
 
 ```yaml
 services:
-  driftlock-controller:
-    image: ghcr.io/example/driftlock-controller:latest
+  runhold-controller:
+    image: ghcr.io/example/runhold-controller:latest
     environment:
-      DRIFTLOCK_CONFIG: /config/driftlock.yaml
-      DRIFTLOCK_DB_PATH: /data/driftlock.db
-      DRIFTLOCK_LOG_LEVEL: info
+      RUNHOLD_CONFIG: /config/runhold.yaml
+      RUNHOLD_DB_PATH: /data/runhold.db
+      RUNHOLD_LOG_LEVEL: info
     volumes:
-      - driftlock-data:/data
-      - ./driftlock.yaml:/config/driftlock.yaml:ro
+      - runhold-data:/data
+      - ./runhold.yaml:/config/runhold.yaml:ro
       # mTLS: mount controller cert + CA (or omit if using agent tokens)
-      # - /run/secrets/driftlock_controller_cert:/certs/controller.crt:ro
-      # - /run/secrets/driftlock_controller_key:/certs/controller.key:ro
-      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+      # - /run/secrets/runhold_controller_cert:/certs/controller.crt:ro
+      # - /run/secrets/runhold_controller_key:/certs/controller.key:ro
+      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
     secrets:
-      - driftlock_oidc_client_secret     # optional: required if auth.oidc.enabled
-      - driftlock_audit_webhook_token    # optional: required if audit webhook is set
+      - runhold_oidc_client_secret     # optional: required if auth.oidc.enabled
+      - runhold_audit_webhook_token    # optional: required if audit webhook is set
     networks:
-      - driftlock
+      - runhold
     deploy:
       placement:
         constraints:
@@ -42,36 +42,36 @@ services:
     # Controller is NOT exposed publicly. Place it behind an internal reverse proxy.
     # The reverse proxy forwards X-Forwarded-User and handles TLS termination.
 
-  driftlock-agent:
-    image: ghcr.io/example/driftlock-agent:latest
+  runhold-agent:
+    image: ghcr.io/example/runhold-agent:latest
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # mTLS: mount agent cert + CA (or omit if using agent tokens)
-      # - /run/secrets/driftlock_agent_cert:/certs/agent.crt:ro
-      # - /run/secrets/driftlock_agent_key:/certs/agent.key:ro
-      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+      # - /run/secrets/runhold_agent_cert:/certs/agent.crt:ro
+      # - /run/secrets/runhold_agent_key:/certs/agent.key:ro
+      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
     secrets:
-      - driftlock_agent_token            # alternative to mTLS; set one or the other
+      - runhold_agent_token            # alternative to mTLS; set one or the other
     networks:
-      - driftlock
+      - runhold
     deploy:
       mode: global
 
 secrets:
-  driftlock_oidc_client_secret:
+  runhold_oidc_client_secret:
     external: true
-  driftlock_audit_webhook_token:
+  runhold_audit_webhook_token:
     external: true
-  driftlock_agent_token:
+  runhold_agent_token:
     external: true
 
 networks:
-  driftlock:
+  runhold:
     driver: overlay
     attachable: false
 
 volumes:
-  driftlock-data:
+  runhold-data:
 ```
 
 ---
@@ -83,24 +83,24 @@ impractical (firewall-restricted nodes, remote sites).
 
 ```yaml
 services:
-  driftlock-controller:
-    image: ghcr.io/example/driftlock-controller:latest
+  runhold-controller:
+    image: ghcr.io/example/runhold-controller:latest
     environment:
-      DRIFTLOCK_CONFIG: /config/driftlock.yaml
-      DRIFTLOCK_DB_PATH: /data/driftlock.db
-      DRIFTLOCK_LOG_LEVEL: info
+      RUNHOLD_CONFIG: /config/runhold.yaml
+      RUNHOLD_DB_PATH: /data/runhold.db
+      RUNHOLD_LOG_LEVEL: info
     volumes:
-      - driftlock-data:/data
-      - ./driftlock.yaml:/config/driftlock.yaml:ro
+      - runhold-data:/data
+      - ./runhold.yaml:/config/runhold.yaml:ro
       # mTLS: mount controller cert + CA (or omit if using agent tokens)
-      # - /run/secrets/driftlock_controller_cert:/certs/controller.crt:ro
-      # - /run/secrets/driftlock_controller_key:/certs/controller.key:ro
-      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+      # - /run/secrets/runhold_controller_cert:/certs/controller.crt:ro
+      # - /run/secrets/runhold_controller_key:/certs/controller.key:ro
+      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
     secrets:
-      - driftlock_oidc_client_secret     # optional: required if auth.oidc.enabled
-      - driftlock_audit_webhook_token    # optional: required if audit webhook is set
+      - runhold_oidc_client_secret     # optional: required if auth.oidc.enabled
+      - runhold_audit_webhook_token    # optional: required if audit webhook is set
     networks:
-      - driftlock
+      - runhold
     deploy:
       placement:
         constraints:
@@ -108,40 +108,40 @@ services:
     # Controller is NOT exposed publicly. Place it behind an internal reverse proxy.
     # The reverse proxy forwards X-Forwarded-User and handles TLS termination.
 
-  driftlock-agent:
-    image: ghcr.io/example/driftlock-agent:latest
+  runhold-agent:
+    image: ghcr.io/example/runhold-agent:latest
     environment:
-      DRIFTLOCK_CONTROLLER_URL: http://driftlock-controller:8080  # or https + mTLS
+      RUNHOLD_CONTROLLER_URL: http://runhold-controller:8080  # or https + mTLS
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # mTLS: mount agent cert + CA (or omit if using agent tokens)
-      # - /run/secrets/driftlock_agent_cert:/certs/agent.crt:ro
-      # - /run/secrets/driftlock_agent_key:/certs/agent.key:ro
-      # - /run/secrets/driftlock_ca:/certs/ca.crt:ro
+      # - /run/secrets/runhold_agent_cert:/certs/agent.crt:ro
+      # - /run/secrets/runhold_agent_key:/certs/agent.key:ro
+      # - /run/secrets/runhold_ca:/certs/ca.crt:ro
     secrets:
-      - driftlock_agent_token            # alternative to mTLS; set one or the other
+      - runhold_agent_token            # alternative to mTLS; set one or the other
     networks:
-      - driftlock
+      - runhold
     deploy:
       mode: global
     # In reverse mode the agent does not listen on an inbound port.
     # Remove the agent port from any firewall allowlists.
 
 secrets:
-  driftlock_oidc_client_secret:
+  runhold_oidc_client_secret:
     external: true
-  driftlock_audit_webhook_token:
+  runhold_audit_webhook_token:
     external: true
-  driftlock_agent_token:
+  runhold_agent_token:
     external: true
 
 networks:
-  driftlock:
+  runhold:
     driver: overlay
     attachable: false
 
 volumes:
-  driftlock-data:
+  runhold-data:
 ```
 
 ---
@@ -160,7 +160,7 @@ In reverse mode the agent dials out to the controller and does not listen on por
 - The agent has Docker socket access and is highly privileged.
 - The controller port must not be exposed to the WAN. Use an internal reverse proxy.
 - Use either mTLS (uncomment the cert mounts) or agent tokens — not both. See [Security model](security.md#agent-authentication).
-- `DRIFTLOCK_DB_PATH` must match the volume mount path; default is `/data/driftlock.db`.
+- `RUNHOLD_DB_PATH` must match the volume mount path; default is `/data/runhold.db`.
 - Secrets blocks are shown as `external: true` — create them with `docker secret create` from IaC.
 - The controller must run on a Swarm manager node for cluster-level operations (service updates, `node ls`). The `deploy.placement.constraints` shown
   above enforces this. See [Swarm operation dispatch](architecture.md#48-swarm-operation-dispatch).

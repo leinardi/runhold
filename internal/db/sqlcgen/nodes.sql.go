@@ -96,6 +96,7 @@ func (q *Queries) ListNodes(ctx context.Context) ([]Node, error) {
 
 const upsertNode = `-- name: UpsertNode :exec
 
+
 INSERT INTO nodes (
     node_id, agent_id, hostname, role, availability, status, manager_status,
     engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at
@@ -135,22 +136,36 @@ type UpsertNodeParams struct {
 	LastSeenAt    sql.NullString
 }
 
-// This file is part of DriftLock.
+// This file is part of Runhold.
 //
 // # Copyright (c) 2026 Roberto Leinardi
 //
-// DriftLock is free software: you can redistribute it and/or modify
+// Runhold is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// DriftLock is distributed in the hope that it will be useful,
+// Runhold is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+// This file is part of Runhold.
+//
+// Runhold is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Runhold is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 func (q *Queries) UpsertNode(ctx context.Context, arg UpsertNodeParams) error {
 	_, err := q.db.ExecContext(ctx, upsertNode,
 		arg.NodeID,

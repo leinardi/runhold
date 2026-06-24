@@ -6,13 +6,13 @@
 
 ### 13.1 Config File First
 
-DriftLock should be configurable via a mounted file so IaC remains authoritative.
+Runhold should be configurable via a mounted file so IaC remains authoritative.
 
 Example:
 
 ```yaml
 server:
-  public_url: "https://driftlock.example.internal"
+  public_url: "https://runhold.example.internal"
   timezone: Europe/Berlin
 
 auth:
@@ -22,15 +22,15 @@ auth:
   oidc:
     enabled: false
     issuer: https://auth.example.com/realms/homelab
-    client_id: driftlock
-    client_secret_file: /run/secrets/driftlock_oidc_client_secret
+    client_id: runhold
+    client_secret_file: /run/secrets/runhold_oidc_client_secret
 
 agents:
   mode: direct
   auth: mtls             # alternative: token (simpler, no certs required)
 
 # This is the canonical maintenance config schema. The maintenance.jobs[] array is the
-# internal normalized form that DriftLock builds from these keys at startup — do not
+# internal normalized form that Runhold builds from these keys at startup — do not
 # author it directly in config files.
 maintenance:
   digest_refresh:
@@ -58,13 +58,13 @@ notifications:
     enabled: false
     # smtp_host: smtp.example.com
     # smtp_port: 587
-    # from: driftlock@example.com
+    # from: runhold@example.com
     # to: [admin@example.com]
-    # password_file: /run/secrets/driftlock_smtp_password
+    # password_file: /run/secrets/runhold_smtp_password
   webhook:
     enabled: false
-    # url: https://example.local/hooks/driftlock
-    # token_file: /run/secrets/driftlock_webhook_token
+    # url: https://example.local/hooks/runhold
+    # token_file: /run/secrets/runhold_webhook_token
   # gotify:             # planned channel
   #   enabled: false
   # apprise:            # planned channel
@@ -95,9 +95,9 @@ Use env vars for bootstrap and container deployment convenience.
 Examples:
 
 ```text
-DRIFTLOCK_CONFIG=/config/driftlock.yaml
-DRIFTLOCK_LOG_LEVEL=info
-DRIFTLOCK_DB_PATH=/data/driftlock.db
+RUNHOLD_CONFIG=/config/runhold.yaml
+RUNHOLD_LOG_LEVEL=info
+RUNHOLD_DB_PATH=/data/runhold.db
 ```
 
 ### 13.4 Secrets

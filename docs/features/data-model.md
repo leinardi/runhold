@@ -15,7 +15,7 @@ to 3 digits).
 
 ## agents
 
-Registered DriftLock agents. One row per agent process / Docker node. The `node_id` column
+Registered Runhold agents. One row per agent process / Docker node. The `node_id` column
 links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a standalone
 (non-Swarm) host.
 
@@ -220,7 +220,7 @@ Docker Swarm config inventory. Controller-reported (manager node API).
 
 ## secrets
 
-Docker Swarm secret inventory. Metadata only — secret values are never stored by DriftLock.
+Docker Swarm secret inventory. Metadata only — secret values are never stored by Runhold.
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |

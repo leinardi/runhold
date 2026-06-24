@@ -1,4 +1,4 @@
-# driftlock — Core
+# runhold — Core
 
 Two Go binaries in `cmd/` plus an embedded Vue SPA. Implementation is well underway —
 inventory, agent transport, log streaming, runtime actions, audit, and auth are built.
@@ -20,7 +20,7 @@ internal/eventbus/        in-process pub-sub (inventory, audit, log events)
 internal/agent/           collector (inventory), executor (actions), logstream (logs)
 internal/agentstate/      persists agent enrolled identity (agent_id + token)
 internal/server/          chi router, middleware, SPA serving
-internal/config/          koanf config (YAML + DRIFTLOCK_* env)
+internal/config/          koanf config (YAML + RUNHOLD_* env)
 internal/logger/          slog wrapper — only place logging is configured
 internal/testenv/         integration-test cluster provisioning (DinD / Multipass)
 test/integration/         //go:build integration tests against live Docker

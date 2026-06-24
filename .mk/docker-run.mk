@@ -1,4 +1,4 @@
-# Local snippet (NOT part of make-common): run driftlock controller or agent
+# Local snippet (NOT part of make-common): run runhold controller or agent
 # containers locally for development / smoke testing.
 #
 # Controller: exposes the API/UI port and mounts a local config file.
@@ -16,7 +16,7 @@ DOCKER_RUN_ARGS ?=
 .PHONY: docker-run-controller
 docker-run-controller: ## Run the controller image locally
 	docker run --rm \
-		--name "driftlock-controller" \
+		--name "runhold-controller" \
 		-p "$(CONTROLLER_PORT):$(CONTROLLER_PORT)" \
 		"$(IMAGE_REPO)-controller:$(IMAGE_TAG)" \
 		$(DOCKER_RUN_ARGS)
@@ -26,7 +26,7 @@ docker-run-controller: ## Run the controller image locally
 .PHONY: docker-run-agent
 docker-run-agent: ## Run the agent image locally (mounts Docker socket)
 	docker run --rm \
-		--name "driftlock-agent" \
+		--name "runhold-agent" \
 		-v "$(DOCKER_SOCKET):/var/run/docker.sock" \
 		"$(IMAGE_REPO)-agent:$(IMAGE_TAG)" \
 		$(DOCKER_RUN_ARGS)

@@ -2,7 +2,7 @@
 
 [Feature index](../README.md) / [Technical Stack](README.md) / Implementation Architecture
 
-This page covers **how** DriftLock is built. For controller / agent **responsibilities** and **connectivity modes** (direct vs reverse), see the
+This page covers **how** Runhold is built. For controller / agent **responsibilities** and **connectivity modes** (direct vs reverse), see the
 canonical [Product architecture](../architecture.md).
 
 ## Transport Diagram
@@ -12,11 +12,11 @@ Browser UI
   |
   | HTTPS (reverse-proxy terminates TLS)
   v
-DriftLock Controller
+Runhold Controller
   |
   | mTLS or authenticated token over HTTP
   v
-DriftLock Agent on each Docker node
+Runhold Agent on each Docker node
   |
   v
 Local Docker Engine socket
@@ -31,7 +31,7 @@ the same authenticated channel.
 These are the supported *deployment topologies* — orthogonal to the *connectivity modes* documented in [`architecture.md`](../architecture.md):
 
 1. **Single-node Docker mode** — Controller and agent run together. Useful for standalone Docker or small Compose installations.
-2. **Docker Compose mode** — Controller plus one local agent. Compose metadata is read from Docker labels. DriftLock does not deploy Compose projects.
+2. **Docker Compose mode** — Controller plus one local agent. Compose metadata is read from Docker labels. Runhold does not deploy Compose projects.
 3. **Docker Swarm mode** — Controller runs as one replicated service, preferably constrained to manager nodes. Agent runs as a global service on all
    nodes. For the operation ownership and routing matrix (which component handles which operation, and what happens when no manager is reachable), see
    [Swarm operation dispatch](../architecture.md#48-swarm-operation-dispatch).

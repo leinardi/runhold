@@ -47,9 +47,9 @@ RUN --mount=type=cache,target=/go/pkg/mod,id=gomodcache \
 FROM dhi.io/static:20250419
 
 # hadolint ignore=DL3050
-LABEL org.opencontainers.image.title="driftlock-controller" \
+LABEL org.opencontainers.image.title="runhold-controller" \
 	org.opencontainers.image.description="IaC-safe Docker Swarm and Compose runtime console — controller component" \
-	org.opencontainers.image.source="https://github.com/leinardi/driftlock" \
+	org.opencontainers.image.source="https://github.com/leinardi/runhold" \
 	org.opencontainers.image.licenses="GPL-3.0-only"
 
 COPY --from=build /out/controller /usr/local/bin/controller

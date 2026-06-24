@@ -1,20 +1,20 @@
 /*
- * This file is part of DriftLock.
+ * This file is part of Runhold.
  *
  * Copyright (c) 2026 Roberto Leinardi
  *
- * DriftLock is free software: you can redistribute it and/or modify
+ * Runhold is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * DriftLock is distributed in the hope that it will be useful,
+ * Runhold is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with DriftLock.  If not, see <http://www.gnu.org/licenses/>.
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 package main
@@ -33,15 +33,15 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/leinardi/driftlock/internal/agent/collector"
-	"github.com/leinardi/driftlock/internal/agent/executor"
-	"github.com/leinardi/driftlock/internal/agent/logstream"
-	"github.com/leinardi/driftlock/internal/agentstate"
-	"github.com/leinardi/driftlock/internal/config"
-	"github.com/leinardi/driftlock/internal/dockerclient"
-	"github.com/leinardi/driftlock/internal/logger"
-	"github.com/leinardi/driftlock/internal/transport/agent"
-	"github.com/leinardi/driftlock/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/executor"
+	"github.com/leinardi/runhold/internal/agent/logstream"
+	"github.com/leinardi/runhold/internal/agentstate"
+	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/transport/agent"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const unexpectedHTTPStatus = "enroll: unexpected HTTP status %d"
@@ -68,7 +68,7 @@ func run() error {
 	logger.Configure(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime)
 
 	log := logger.L()
-	log.Info("driftlock agent starting")
+	log.Info("runhold agent starting")
 
 	dockerCli, err := dockerclient.New()
 	if err != nil {

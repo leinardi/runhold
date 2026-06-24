@@ -1,8 +1,8 @@
-# driftlock — Tech Stack
+# runhold — Tech Stack
 
 ## Backend (Go)
 
-- Module: `github.com/leinardi/driftlock`
+- Module: `github.com/leinardi/runhold`
 - Go: 1.26
 - Key deps: chi (router), coder/websocket, docker/docker SDK, koanf (config), goose (migrations), sqlc (queries), modernc.org/sqlite (driver, CGO-free), prometheus client, testify
 - Linter: `golangci-lint` v2 (`default: all`); see `mem:conventions`

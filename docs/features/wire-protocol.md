@@ -2,7 +2,7 @@
 
 [Feature index](README.md) / Wire Protocol
 
-This document describes the internal communication protocol between the DriftLock controller
+This document describes the internal communication protocol between the Runhold controller
 and its agents. This is distinct from the public REST API that the browser frontend uses.
 
 ---
