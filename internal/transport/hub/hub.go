@@ -446,6 +446,9 @@ func (hub *Hub) handleInventorySnapshot(
 
 type snapshotStep func(ctx context.Context, agentID string) error
 
+// snapshotSteps returns upsert steps in FK-safe order: parent rows must exist
+// before referencing rows. tasks.service_id FK requires services before tasks;
+// tasks.node_id FK requires nodes before tasks.
 func (hub *Hub) snapshotSteps(
 	payload *wire.InventorySnapshotPayload,
 	kinds map[wire.InventoryKind]bool,
@@ -461,6 +464,14 @@ func (hub *Hub) snapshotSteps(
 
 			return nil
 		},
+		upsertAndPrune(
+			payload.Services,
+			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
+			hub.upsertService,
+			hub.queries.PruneServicesNotIn,
+			"services",
+			kinds[wire.KindService],
+		),
 		func(ctx context.Context, agentID string) error {
 			for idx := range payload.Tasks {
 				err := hub.upsertTask(ctx, agentID, &payload.Tasks[idx])
@@ -478,14 +489,6 @@ func (hub *Hub) snapshotSteps(
 			hub.queries.PruneContainersNotIn,
 			"containers",
 			kinds[wire.KindContainer],
-		),
-		upsertAndPrune(
-			payload.Services,
-			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
-			hub.upsertService,
-			hub.queries.PruneServicesNotIn,
-			"services",
-			kinds[wire.KindService],
 		),
 		upsertAndPrune(
 			payload.Networks,
