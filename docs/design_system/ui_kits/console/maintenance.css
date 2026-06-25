@@ -601,6 +601,28 @@
     }
 }
 
+/* The free-text run detail is the most-truncated content in the app (the
+   outcome badge and full title= are always intact). On mid-width viewports
+   where horizontal room runs out first, let the detail relax to a second
+   line instead of ellipsizing harder — outcome stays top-aligned with it. */
+@media (max-width: 1366px) {
+    .maint-row .res {
+        align-items: flex-start;
+    }
+
+    .maint-row .res .run-outcome {
+        margin-top: 1px;
+    }
+
+    .maint-row .res .res-dt {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+}
+
 @media (max-width: 768px) {
     .maint-row .m-id {
         width: auto;
@@ -609,11 +631,20 @@
 
     .maint-row .res {
         flex-wrap: wrap;
+        align-items: center;
+    }
+
+    /* Phone: full wrap, no clamp — release the mid-width 2-line cap. */
+    .maint-row .res .run-outcome {
+        margin-top: 0;
     }
 
     .maint-row .res .res-dt {
         white-space: normal;
         overflow: visible;
+        display: block;
+        -webkit-line-clamp: none;
+        line-clamp: none;
     }
 
     .maint-row .m-chev {

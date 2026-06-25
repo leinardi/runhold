@@ -25,6 +25,7 @@
 @import "./tables.css";
 @import "./inputs.css";
 @import "./forensics.css";
+@import "./dialog.css";
 
 /* Base reset — apply token-based defaults to root */
 html {

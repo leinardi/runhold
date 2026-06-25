@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[],"sourceHashes":{"explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"899921e19ba9","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"899921e19ba9","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -26,6 +26,548 @@
   const __ds_scope = {};
 
   (__ds_ns.__errors = __ds_ns.__errors || []);
+
+// components/core/Icon.jsx
+  try {
+    (() => {
+      /* Icon — renders a Lucide glyph as an inline, self-contained SVG.
+   The path data for the glyphs Runhold's status/badge vocabulary depends on is
+   inlined here so the component renders identically with no CDN dependency
+   (the console kit uses window.lucide; exported DS components must not assume
+   it). Stroke 1.75, round joins — the Runhold iconography contract. */
+
+      const RUNHOLD_GLYPHS = {
+        // workload / object
+        "box": "<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/>",
+        // status badge glyphs
+        "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
+        "check": "<path d=\"M20 6 9 17l-5-5\"/>",
+        "rotate-cw": "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/>",
+        "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>",
+        "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>",
+        "more-horizontal": "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>",
+        "pause": "<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/>",
+        "x": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>",
+        // condition badge glyphs
+        "git-compare": "<circle cx=\"18\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M13 6h3a2 2 0 0 1 2 2v7\"/><path d=\"M11 18H8a2 2 0 0 1-2-2V9\"/>",
+        "undo-2": "<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\"/>",
+        "circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>",
+        "unplug": "<path d=\"m19 5 3-3\"/><path d=\"m2 22 3-3\"/><path d=\"M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z\"/><path d=\"M7.5 13.5 10 11\"/><path d=\"M10.5 16.5 13 14\"/><path d=\"m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z\"/>",
+        "wifi-off": "<path d=\"M12 20h.01\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/><path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\"/><path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\"/><path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\"/><path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\"/><path d=\"m2 2 20 20\"/>",
+        // update badge glyphs
+        "arrow-down-circle": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v8\"/><path d=\"m8 12 4 4 4-4\"/>",
+        "circle-arrow-up": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 12-4-4-4 4\"/><path d=\"M12 16V8\"/>",
+        "pin": "<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>",
+        "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+        "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>",
+        // quick actions
+        "scroll-text": "<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>",
+        "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>"
+      };
+
+      function Icon({
+                      name,
+                      size = 16,
+                      stroke = 1.75,
+                      className,
+                      style
+                    }) {
+        const inner = RUNHOLD_GLYPHS[name] || "";
+        return /*#__PURE__*/React.createElement("svg", {
+          className: className,
+          width: size,
+          height: size,
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: stroke,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          style: {
+            display: "block",
+            flex: "none",
+            ...style
+          },
+          dangerouslySetInnerHTML: {
+            __html: inner
+          }
+        });
+      }
+
+      Object.assign(__ds_scope, { Icon });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/Icon.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/ConditionBadge.jsx
+  try {
+    (() => {
+      const RUNHOLD_CONDITION = {
+        "image-digest-drift": {
+          cls: "drift",
+          icon: "git-compare",
+          label: "Digest drift"
+        },
+        "rollback-detected": {
+          cls: "rollback",
+          icon: "undo-2",
+          label: "Rollback detected"
+        },
+        "unmanaged-resource": {
+          cls: "unmanaged",
+          icon: "circle-help",
+          label: "Unmanaged"
+        },
+        "orphaned-compose-container": {
+          cls: "orphaned",
+          icon: "unplug",
+          label: "Orphaned container"
+        },
+        "agent-offline": {
+          cls: "agent",
+          icon: "wifi-off",
+          label: "Agent offline"
+        }
+      };
+
+      /* Runtime condition badge — a named operational tag describing a current
+   condition (drift, rollback, unmanaged, orphaned, agent-offline). Lower-key
+   than the headline status badge and appears alongside it, never instead.
+   `condition` is the stable key; the readable label is rendered. */
+      function ConditionBadge({
+                                condition,
+                                label
+                              }) {
+        const c = RUNHOLD_CONDITION[condition];
+        if (!c) return null;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "badge " + c.cls
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: c.icon,
+          size: 12
+        }), label != null ? label : c.label);
+      }
+
+      Object.assign(__ds_scope, { ConditionBadge });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/ConditionBadge.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/StatusBadge.jsx
+  try {
+    (() => {
+      const RUNHOLD_STATUS = {
+        running: {
+          cls: "ok",
+          label: "Running",
+          live: true
+        },
+        restarting: {
+          cls: "warn",
+          label: "Restarting",
+          icon: "rotate-cw"
+        },
+        pending: {
+          cls: "info",
+          label: "Pending",
+          icon: "ellipsis"
+        },
+        paused: {
+          cls: "neutral",
+          label: "Paused",
+          icon: "pause"
+        },
+        "update-paused": {
+          cls: "warn",
+          label: "Update paused",
+          icon: "pause"
+        },
+        failed: {
+          cls: "danger",
+          label: "Failed",
+          icon: "x"
+        }
+      };
+
+      /* Headline runtime state of a workload or container. Icon + text, never colour
+   alone (accessibility contract). Running shows a softly-pulsing live dot. */
+      function StatusBadge({
+                             state = "running",
+                             label
+                           }) {
+        const s = RUNHOLD_STATUS[state] || RUNHOLD_STATUS.running;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "sbadge " + s.cls
+        }, s.live ? /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "circle-check",
+          className: "livedot",
+          size: 13
+        }) : /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: s.icon,
+          size: 13
+        }), label != null ? label : s.label);
+      }
+
+      Object.assign(__ds_scope, { StatusBadge });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/StatusBadge.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/StatusPill.jsx
+  try {
+    (() => {
+      /* Status pill — the compact dot + condensed-caps label form for glanceable
+   contexts (node cards, sidebar). Colour is never the only signal; the label
+   always accompanies it. Offline uses a HOLLOW dot to read apart from degraded
+   without relying on hue (both sit in the amber family). */
+      function StatusPill({
+                            tone = "ok",
+                            children,
+                            label,
+                            pulse
+                          }) {
+        const text = label != null ? label : children;
+        const live = pulse != null ? pulse : tone === "ok";
+        const dotCls = "d" + (live && tone !== "offline" && tone !== "neutral" ? " pulse" : "");
+        return /*#__PURE__*/React.createElement("span", {
+          className: "pill " + tone
+        }, /*#__PURE__*/React.createElement("span", {
+          className: dotCls
+        }), text);
+      }
+
+      Object.assign(__ds_scope, { StatusPill });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/StatusPill.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/TypeChip.jsx
+  try {
+    (() => {
+      /* Workload type chip — one canonical type label per workload
+   (Swarm / Compose / Standalone). Neutral, identical everywhere the workload
+   appears (list, detail header, Containers owner column). `size="lg"` for the
+   detail-header variant. */
+      function TypeChip({
+                          type = "Swarm",
+                          size
+                        }) {
+        return /*#__PURE__*/React.createElement("span", {
+          className: "typechip" + (size === "lg" ? " lg" : "")
+        }, type);
+      }
+
+      Object.assign(__ds_scope, { TypeChip });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/TypeChip.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/UpdateBadge.jsx
+  try {
+    (() => {
+      const RUNHOLD_UPDATE = {
+        current: {
+          cls: "u-current",
+          icon: "check",
+          label: "Current",
+          tip: "Running digest matches the declared reference."
+        },
+        available: {
+          cls: "u-avail",
+          icon: "arrow-down-circle",
+          label: "Update available",
+          tip: "Same reference, new digest \u2014 Runhold can apply it."
+        },
+        major: {
+          cls: "u-major",
+          icon: "circle-arrow-up",
+          label: "Major available",
+          tip: "Newer major exists \u2014 informational; adopt via IaC."
+        },
+        pinned: {
+          cls: "u-pinned",
+          icon: "pin",
+          label: "Pinned",
+          tip: "Semver-pinned tag; automatic refresh disabled by policy."
+        },
+        monitor: {
+          cls: "u-monitor",
+          icon: "eye",
+          label: "Monitor only",
+          tip: "Policy: observe but never refresh."
+        },
+        auth: {
+          cls: "u-auth",
+          icon: "triangle-alert",
+          label: "Registry auth failed",
+          tip: "Cannot authenticate to registry; digest check skipped."
+        }
+      };
+
+      /* Update badge — discloses the image/update POLICY OUTCOME, never a bare
+   "update available". Carries a tooltip stating exactly what Runhold will (or
+   won't) do. Greyed as an effect when the owning agent is offline (the signal
+   is registry-derived and may be stale). Updates are same-reference digest
+   refreshes only — never semantic upgrades. */
+      function UpdateBadge({
+                             outcome = "current",
+                             stale = false,
+                             label
+                           }) {
+        const u = RUNHOLD_UPDATE[outcome] || RUNHOLD_UPDATE.current;
+        const tip = stale ? "Agent offline \u2014 this is registry data and may be stale." : u.tip;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "ubadge " + u.cls + (stale ? " is-stale" : ""),
+          title: tip
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: u.icon,
+          size: 12
+        }), label != null ? label : u.label);
+      }
+
+      Object.assign(__ds_scope, { UpdateBadge });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/UpdateBadge.jsx", error: String((e && e.message) || e) });
+  }
+
+// components/core/WorkloadCard.jsx
+  try {
+    (() => {
+      /* Workload card — the primary unit on Runhold's most-used screen. A workload
+   carries too much for one scannable table row (status + condition badges +
+   image + update-policy outcome + placement + a quick-action bar), so it is a
+   card that reflows in a grid everywhere (README "Tables -> Cards"). Composes
+   the status / condition / update / type primitives; only the card layout is
+   defined here, all token-driven. */
+
+      const sx = {
+        card: {
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-3)",
+          textAlign: "left",
+          background: "var(--surface-2)",
+          border: "1px solid var(--border-subtle)",
+          borderRadius: "var(--radius-lg)",
+          boxShadow: "var(--shadow-sm)",
+          padding: "var(--space-3-5) var(--space-4) var(--space-3)",
+          color: "var(--fg)",
+          fontFamily: "var(--font-sans)"
+        },
+        head: {
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-3)"
+        },
+        si: {
+          width: "32px",
+          height: "32px",
+          flex: "none",
+          borderRadius: "var(--radius-md)",
+          background: "var(--surface-3)",
+          color: "var(--fg-subtle)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center"
+        },
+        id: {
+          flex: 1,
+          minWidth: 0
+        },
+        nm: {
+          fontWeight: "var(--weight-semibold)",
+          fontSize: "var(--text-md)"
+        },
+        sub: {
+          fontFamily: "var(--font-mono)",
+          fontSize: "var(--text-caption)",
+          color: "var(--fg-faint)",
+          marginTop: "var(--space-0-5)"
+        },
+        status: {
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: "var(--space-2)"
+        },
+        fields: {
+          display: "grid",
+          gridTemplateColumns: "auto 1fr",
+          gap: "var(--space-2) var(--space-3-5)",
+          alignItems: "center"
+        },
+        fk: {
+          fontFamily: "var(--font-cond)",
+          fontSize: "var(--text-nano)",
+          textTransform: "uppercase",
+          letterSpacing: "var(--tracking-caps-tight)",
+          color: "var(--fg-faint)"
+        },
+        fvImg: {
+          fontFamily: "var(--font-mono)",
+          fontSize: "var(--text-caption)",
+          color: "var(--fg-muted)"
+        },
+        nodechips: {
+          display: "flex",
+          gap: "var(--space-1-5)",
+          flexWrap: "wrap"
+        },
+        nodechip: {
+          fontFamily: "var(--font-mono)",
+          fontSize: "var(--text-micro)",
+          color: "var(--fg-muted)",
+          background: "var(--surface-3)",
+          border: "1px solid var(--border-subtle)",
+          borderRadius: "var(--radius-xs)",
+          padding: "0 var(--space-2)",
+          height: "20px",
+          display: "inline-flex",
+          alignItems: "center"
+        },
+        foot: {
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-2)",
+          marginTop: "auto",
+          paddingTop: "var(--space-3)",
+          borderTop: "1px solid var(--border-subtle)"
+        },
+        qa: {
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-1-5)"
+        },
+        refresh: {
+          marginLeft: "auto",
+          flex: "none",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "var(--space-1-5)",
+          height: "28px",
+          padding: "0 var(--space-3)",
+          whiteSpace: "nowrap",
+          borderRadius: "var(--radius-md)",
+          background: "var(--primary)",
+          color: "var(--primary-fg)",
+          fontFamily: "var(--font-sans)",
+          fontSize: "var(--text-sm)",
+          fontWeight: "var(--weight-semibold)",
+          border: "none",
+          cursor: "pointer"
+        }
+      };
+
+      function WorkloadCard({
+                              name,
+                              type = "Swarm",
+                              status = "running",
+                              conditions = [],
+                              image,
+                              update = "current",
+                              updateStale = false,
+                              nodes = [],
+                              replicas,
+                              cpu,
+                              refreshable = false,
+                              onRefresh,
+                              onLogs,
+                              onRestart,
+                              onMore,
+                              style
+                            }) {
+        const sub = [replicas, cpu != null ? cpu + " cpu" : null].filter(Boolean).join("  \u00b7  ");
+        return /*#__PURE__*/React.createElement("div", {
+          style: {
+            ...sx.card,
+            ...style
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: sx.head
+        }, /*#__PURE__*/React.createElement("span", {
+          style: sx.si
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "box",
+          size: 17
+        })), /*#__PURE__*/React.createElement("div", {
+          style: sx.id
+        }, /*#__PURE__*/React.createElement("div", {
+          style: sx.nm
+        }, name), sub ? /*#__PURE__*/React.createElement("div", {
+          style: sx.sub
+        }, sub) : null), /*#__PURE__*/React.createElement(__ds_scope.TypeChip, {
+          type: type
+        })), /*#__PURE__*/React.createElement("div", {
+          style: sx.status
+        }, /*#__PURE__*/React.createElement(__ds_scope.StatusBadge, {
+          state: status
+        }), conditions.map(c => /*#__PURE__*/React.createElement(__ds_scope.ConditionBadge, {
+          key: c,
+          condition: c
+        }))), /*#__PURE__*/React.createElement("div", {
+          style: sx.fields
+        }, image ? /*#__PURE__*/React.createElement("span", {
+          style: sx.fk
+        }, "Image") : null, image ? /*#__PURE__*/React.createElement("span", {
+          style: sx.fvImg
+        }, image) : null, /*#__PURE__*/React.createElement("span", {
+          style: sx.fk
+        }, "Update"), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement(__ds_scope.UpdateBadge, {
+          outcome: update,
+          stale: updateStale
+        })), nodes.length ? /*#__PURE__*/React.createElement("span", {
+          style: sx.fk
+        }, "Node(s)") : null, nodes.length ? /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("span", {
+          style: sx.nodechips
+        }, nodes.map(n => /*#__PURE__*/React.createElement("span", {
+          key: n,
+          style: sx.nodechip
+        }, n)))) : null), /*#__PURE__*/React.createElement("div", {
+          style: sx.foot
+        }, /*#__PURE__*/React.createElement("div", {
+          style: sx.qa
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "cardact",
+          title: "Logs",
+          onClick: onLogs
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "scroll-text",
+          size: 16
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "cardact",
+          title: "Restart",
+          onClick: onRestart
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "rotate-cw",
+          size: 16
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "cardact",
+          title: "More actions",
+          onClick: onMore
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "more-horizontal",
+          size: 16
+        }))), refreshable ? /*#__PURE__*/React.createElement("button", {
+          style: sx.refresh,
+          onClick: onRefresh
+        }, /*#__PURE__*/React.createElement(__ds_scope.Icon, {
+          name: "refresh-cw",
+          size: 14
+        }), "Refresh digest") : null));
+      }
+
+      Object.assign(__ds_scope, { WorkloadCard });
+    })();
+  } catch (e) {
+    __ds_ns.__errors.push({ path: "components/core/WorkloadCard.jsx", error: String((e && e.message) || e) });
+  }
 
 // explorations/design-canvas.jsx
   try {
@@ -14587,5 +15129,19 @@
   } catch (e) {
     __ds_ns.__errors.push({ path: "ui_kits/web/Landing.jsx", error: String((e && e.message) || e) });
   }
+
+  __ds_ns.ConditionBadge = __ds_scope.ConditionBadge;
+
+  __ds_ns.Icon = __ds_scope.Icon;
+
+  __ds_ns.StatusBadge = __ds_scope.StatusBadge;
+
+  __ds_ns.StatusPill = __ds_scope.StatusPill;
+
+  __ds_ns.TypeChip = __ds_scope.TypeChip;
+
+  __ds_ns.UpdateBadge = __ds_scope.UpdateBadge;
+
+  __ds_ns.WorkloadCard = __ds_scope.WorkloadCard;
 
 })();

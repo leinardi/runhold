@@ -1,0 +1,74 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   Runhold — dangerous-action preflight block
+   ----------------------------------------------------------------------------
+   Canonical CSS for the blast-radius preflight grid (.preflight + .pf-row rows
+   that name Used by / Protected labels / Last seen / What will happen / Blocked
+   BEFORE anything runs). Mirrors docs/design_system/ui_kits/console/dialog.css.
+
+   The confirm-dialog shell itself (.modal/.modal-wrap etc.) is intentionally
+   omitted — production uses the shadcn-vue AlertDialog primitive. Only the
+   preflight block is ported here; AlertDialogContent + ConfirmDangerDialog
+   compose around it.
+   ============================================================================ */
+
+/* ---- Dangerous-action preflight block ----------------------------------- */
+.preflight {
+  margin: 0 var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.pf-row {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pf-row:last-child {
+  border-bottom: none;
+}
+
+.pf-k {
+  font-family: var(--font-cond);
+  font-size: var(--text-micro);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  align-self: center;
+}
+
+.pf-v {
+  color: var(--fg-muted);
+}
+
+.pf-v.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.pf-v.ok {
+  color: var(--ok-fg);
+}

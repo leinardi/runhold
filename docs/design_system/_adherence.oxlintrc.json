@@ -16,6 +16,7 @@
         "patterns": [
           {
             "group": [
+              "components/core/**",
               "explorations/**",
               "ui_kits/console/**",
               "ui_kits/web/**"
@@ -38,6 +39,38 @@
       {
         "selector": "Literal[value=/font-family\\s*:\\s*(?!['\\\"]?(?:IBM Plex Sans|IBM Plex Sans Condensed|IBM Plex Mono))/i]",
         "message": "Font not provided by the design system. Available: IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ConditionBadge'] > JSXAttribute > JSXIdentifier[name!=/^(?:condition|label|key|ref|className|style|children)$/]",
+        "message": "<ConditionBadge> doesn't accept that prop. Declared props: condition, label."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Icon'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|size|stroke|className|style|key|ref|className|style|children)$/]",
+        "message": "<Icon> doesn't accept that prop. Declared props: name, size, stroke, className, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='StatusBadge'] > JSXAttribute > JSXIdentifier[name!=/^(?:state|label|key|ref|className|style|children)$/]",
+        "message": "<StatusBadge> doesn't accept that prop. Declared props: state, label."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='StatusPill'] > JSXAttribute > JSXIdentifier[name!=/^(?:tone|label|children|pulse|key|ref|className|style|children)$/]",
+        "message": "<StatusPill> doesn't accept that prop. Declared props: tone, label, children, pulse."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='TypeChip'] > JSXAttribute > JSXIdentifier[name!=/^(?:type|size|key|ref|className|style|children)$/]",
+        "message": "<TypeChip> doesn't accept that prop. Declared props: type, size."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='TypeChip'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:lg)$/]",
+        "message": "<TypeChip> size must be one of 'lg'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='UpdateBadge'] > JSXAttribute > JSXIdentifier[name!=/^(?:outcome|stale|label|key|ref|className|style|children)$/]",
+        "message": "<UpdateBadge> doesn't accept that prop. Declared props: outcome, stale, label."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='WorkloadCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|type|status|conditions|image|update|updateStale|nodes|replicas|cpu|refreshable|onRefresh|onLogs|onRestart|onMore|style|key|ref|className|style|children)$/]",
+        "message": "<WorkloadCard> doesn't accept that prop. Declared props: name, type, status, conditions, image, update, updateStale, nodes, replicas, cpu, refreshable, onRefresh, onLogs, onRestart, onMore, style."
       }
     ]
   },
@@ -52,7 +85,29 @@
     }
   ],
   "x-omelette": {
-    "components": {},
+    "components": {
+      "ConditionBadge": {
+        "replaces": []
+      },
+      "Icon": {
+        "replaces": []
+      },
+      "StatusBadge": {
+        "replaces": []
+      },
+      "StatusPill": {
+        "replaces": []
+      },
+      "TypeChip": {
+        "replaces": []
+      },
+      "UpdateBadge": {
+        "replaces": []
+      },
+      "WorkloadCard": {
+        "replaces": []
+      }
+    },
     "tokens": [
       "--action-danger",
       "--action-disabled",
@@ -216,6 +271,7 @@
       "--tracking-caps",
       "--tracking-caps-tight",
       "--tracking-normal",
+      "--tracking-redacted",
       "--tracking-tight",
       "--tracking-wide",
       "--violet-4",
@@ -384,6 +440,7 @@
       "--tracking-wide": "font",
       "--tracking-caps-tight": "font",
       "--tracking-caps": "font",
+      "--tracking-redacted": "font",
       "--space-0": "spacing",
       "--space-0-5": "spacing",
       "--space-1": "spacing",

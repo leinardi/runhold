@@ -27,6 +27,10 @@
    .sbadge by 1px/1pt). Raw values below are layout anatomy only (container
    max-widths, component heights) — every font size, weight, tracking,
    line-height, and spacing step is a token.
+
+   Theme: dark-only by deliberate decision (2026-09 review §3.4) — dark is the
+   brand default. Token-clean throughout, so a light variant is just
+   data-theme="light" on <html>; no rule here hard-codes a theme value.
    ============================================================================ */
 * {
     box-sizing: border-box;

@@ -35,6 +35,9 @@
 /* Canonical data table + list furniture — sortable headers, pager, reltime,
    tz-badge (see tables.css). Shared with the preview spec cards. */
 @import url("tables.css");
+/* Canonical confirm-dialog shell + dangerous-action preflight block (see
+   dialog.css). Shared with the preview spec cards. */
+@import url("dialog.css");
 
 * {
     box-sizing: border-box;
@@ -782,109 +785,9 @@ button {
     }
 }
 
-/* ---- Confirm modal ------------------------------------------------------ */
-.modal-wrap {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-overlay);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.modal {
-    position: relative;
-    z-index: calc(var(--z-overlay) + 1);
-    width: 452px;
-    max-width: 92vw;
-    background: var(--surface-2);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-pop);
-    overflow: hidden;
-    transform: translateY(6px) scale(0.99);
-    opacity: 0;
-    animation: pop var(--dur-base) var(--ease-out) forwards;
-}
-
-@keyframes pop {
-    to {
-        transform: none;
-        opacity: 1;
-    }
-}
-
-.modal .mh {
-    display: flex;
-    gap: var(--space-3-5);
-    padding: var(--space-4-5) var(--space-5) var(--space-3-5);
-}
-
-.modal .mi {
-    width: 36px;
-    height: 36px;
-    flex: none;
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.modal .mi.danger {
-    background: var(--danger-bg);
-    border: 1px solid var(--danger-border);
-    color: var(--danger-fg);
-}
-
-.modal .mi.primary {
-    background: var(--primary-bg);
-    border: 1px solid var(--primary-border);
-    color: var(--primary);
-}
-
-.modal .mt {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-semibold);
-}
-
-.modal .md {
-    font-size: var(--text-sm);
-    color: var(--fg-muted);
-    line-height: 1.55;
-    margin-top: var(--space-1);
-}
-
-.modal .md b {
-    color: var(--fg);
-    font-family: var(--font-mono);
-    font-weight: var(--weight-medium);
-}
-
-.modal .scope {
-    margin: var(--space-3-5) var(--space-5) 0;
-    padding: var(--space-2-5) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--surface-1);
-    border: 1px solid var(--border-subtle);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-caption);
-    color: var(--fg-subtle);
-}
-
-.modal .scope .ico {
-    color: var(--ok);
-    flex: none;
-}
-
-.modal .mf {
-    display: flex;
-    gap: var(--space-2-5);
-    justify-content: flex-end;
-    padding: var(--space-4) var(--space-5);
-    margin-top: var(--space-3-5);
-}
+/* ---- Confirm modal shell — canonical definition lives in dialog.css ------ */
+/* Console-only extensions (palette reuse of .modal-wrap, the dryrun/jobedit
+   sized sheets, phone bottom-sheet anchoring) stay below / in maintenance.css. */
 
 /* ---- Toast — canonical definition lives in surfaces.css ------------------ */
 
@@ -931,8 +834,9 @@ button {
    than table cells) so Compact applies everywhere (review §6 Tables). */
 .maint-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3-5);
+    gap: var(--space-2-5) var(--space-3-5);
     padding: calc(var(--density-cell-padding-y) + var(--space-0-5)) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
@@ -964,6 +868,10 @@ button {
     margin-top: var(--space-0-5);
 }
 
+/* res holds the run OUTCOME (never shrinks) + the ellipsizing detail; it must
+   keep at least the outcome's width so the next sibling can't slide under it.
+   flex-basis sized so on a tight row the action cluster wraps to its own line
+   instead of overflowing the card (review 2026-06: narrow-pane overlap/crop). */
 .maint-row .res {
     font-family: var(--font-mono);
     font-size: var(--text-caption);
@@ -971,7 +879,8 @@ button {
     display: flex;
     align-items: center;
     gap: var(--space-1-5);
-    min-width: 0;
+    flex: 1 1 200px;
+    min-width: 96px;
 }
 
 /* The run OUTCOME is the most operator-urgent fact on the row — it never
@@ -982,9 +891,17 @@ button {
 
 .maint-row .res .res-dt {
     min-width: 0;
+    flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Action cluster wraps to its own right-aligned line when the row runs out of
+   room, rather than overflowing the card edge. */
+.maint-row .qa {
+    margin-left: auto;
+    flex: none;
 }
 
 .maint-row .next {
@@ -992,6 +909,8 @@ button {
     font-size: var(--text-caption);
     color: var(--fg-subtle);
     width: 92px;
+    flex: none;
+    white-space: nowrap;
     text-align: right;
 }
 
@@ -2328,48 +2247,7 @@ button {
     color: var(--fg-subtle);
 }
 
-/* ---- Dangerous-action preflight block ---------------------------------- */
-.preflight {
-    margin: 0 var(--space-5);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-}
-
-.pf-row {
-    display: grid;
-    grid-template-columns: 130px 1fr;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.pf-row:last-child {
-    border-bottom: none;
-}
-
-.pf-k {
-    font-family: var(--font-cond);
-    font-size: var(--text-micro);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps-tight);
-    color: var(--fg-faint);
-    align-self: center;
-}
-
-.pf-v {
-    color: var(--fg-muted);
-}
-
-.pf-v.mono {
-    font-family: var(--font-mono);
-    font-size: var(--text-caption);
-}
-
-.pf-v.ok {
-    color: var(--ok-fg);
-}
+/* ---- Dangerous-action preflight block — canonical in dialog.css --------- */
 
 /* ---- Reduced motion ----------------------------------------------------- */
 [data-reduce-motion] *, [data-reduce-motion] *::before, [data-reduce-motion] *::after {
@@ -3706,7 +3584,7 @@ button {
 
 .speckip .cv.redacted {
     color: var(--fg-faint);
-    letter-spacing: 0.12em;
+    letter-spacing: var(--tracking-redacted);
 }
 
 /* ---- Runtime resources ------------------------------------------------- */

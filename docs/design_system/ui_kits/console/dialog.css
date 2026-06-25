@@ -1,0 +1,192 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* ============================================================================
+   Runhold — canonical confirm-dialog + dangerous-action preflight
+   ----------------------------------------------------------------------------
+   Single source of truth for the modal shell (`.modal` + `.modal-wrap`, the
+   `.mh/.mi/.mt/.md` header, the `.scope` IaC-reassurance strip, the `.mf`
+   footer) AND the dangerous-action preflight block (`.preflight` + `.pf-row`
+   rows that name the blast radius — Used by / Protected labels / Last seen /
+   What will happen / Blocked — before anything runs).
+
+   Extracted on the buttons.css / badges.css / surfaces.css / forensics.css /
+   tables.css precedent (2026-09 review §4): the confirm modal was the last
+   component still hand-copied in a spec card (preview/confirm-dialog.html had
+   its own drifted `.dlg/.ic/.t` vocabulary at 440px / 34px / text-md vs the
+   kit's 452px / 36px / text-lg). Now the App's ConfirmModal, the confirm-dialog
+   card, and the dangerous-action card all share ONE definition.
+
+   Imported by ui_kits/console/console.css and linked directly by the preview
+   cards (confirm-dialog.html, dangerous-action.html). Console-only extensions —
+   command-palette reuse of `.modal-wrap`, the dryrun/jobedit sized sheets, the
+   phone bottom-sheet anchoring — stay in console.css / maintenance.css as
+   extensions, never restatements. Built entirely on colors_and_type.css tokens.
+   ============================================================================ */
+
+/* ---- Modal shell -------------------------------------------------------- */
+.modal-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal {
+    position: relative;
+    z-index: calc(var(--z-overlay) + 1);
+    width: 452px;
+    max-width: 92vw;
+    background: var(--surface-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-pop);
+    overflow: hidden;
+    transform: translateY(6px) scale(0.99);
+    opacity: 0;
+    animation: pop var(--dur-base) var(--ease-out) forwards;
+}
+
+@keyframes pop {
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+.modal .mh {
+    display: flex;
+    gap: var(--space-3-5);
+    padding: var(--space-4-5) var(--space-5) var(--space-3-5);
+}
+
+.modal .mi {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal .mi.danger {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    color: var(--danger-fg);
+}
+
+.modal .mi.primary {
+    background: var(--primary-bg);
+    border: 1px solid var(--primary-border);
+    color: var(--primary);
+}
+
+.modal .mt {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+}
+
+.modal .md {
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+    line-height: 1.55;
+    margin-top: var(--space-1);
+}
+
+.modal .md b {
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-weight: var(--weight-medium);
+}
+
+.modal .scope {
+    margin: var(--space-3-5) var(--space-5) 0;
+    padding: var(--space-2-5) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.modal .scope .ico {
+    color: var(--ok);
+    flex: none;
+}
+
+.modal .mf {
+    display: flex;
+    gap: var(--space-2-5);
+    justify-content: flex-end;
+    padding: var(--space-4) var(--space-5);
+    margin-top: var(--space-3-5);
+}
+
+/* ---- Dangerous-action preflight block ----------------------------------- */
+/* Names the blast radius precisely, BEFORE anything runs. Sits between the
+   header and the scope strip. The "Blocked?" row closes with the allowed /
+   not-blocked verdict in the ok hue — the action is permitted *with*
+   confirmation, never silently. */
+.preflight {
+    margin: 0 var(--space-5);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.pf-row {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.pf-row:last-child {
+    border-bottom: none;
+}
+
+.pf-k {
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    align-self: center;
+}
+
+.pf-v {
+    color: var(--fg-muted);
+}
+
+.pf-v.mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.pf-v.ok {
+    color: var(--ok-fg);
+}

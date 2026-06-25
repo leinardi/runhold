@@ -29,132 +29,51 @@
       rel="stylesheet">
   <link href="../colors_and_type.css" rel="stylesheet">
   <link href="card.css" rel="stylesheet">
+  <!-- Canonical modal shell (.modal/.mh/.mi/.mt/.md/.scope/.mf) from dialog.css
+       and .btn states from buttons.css — no local component copies. -->
+  <link href="../ui_kits/console/dialog.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
   <style>
       body {
           background: var(--bg-void);
       }
 
-      .dlg {
-          background: var(--surface-2);
-          border: 1px solid var(--border-default);
-          border-radius: var(--radius-xl);
-          box-shadow: var(--shadow-pop);
-          max-width: 440px;
-          overflow: hidden;
+      /* Spec-card only: size the lucide glyphs (the kit sizes them via <Icon size=>
+         props; CSS-anatomy sizing here is not a component restatement). */
+      .modal {
+          position: relative;
       }
 
-      .hd {
-          display: flex;
-          gap: var(--space-3);
-          padding: var(--space-4) var(--space-4-5) var(--space-3);
-      }
-
-      .ic {
-          width: 34px;
-          height: 34px;
-          flex: none;
-          border-radius: var(--radius-md);
-          background: var(--danger-bg);
-          border: 1px solid var(--danger-border);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--danger-fg);
-      }
-
-      .ic svg {
+      .mi svg {
           width: 18px;
           height: 18px;
-      }
-
-      .t {
-          font-size: var(--text-md);
-          font-weight: var(--weight-semibold);
-      }
-
-      .d {
-          font-size: var(--text-sm);
-          color: var(--fg-muted);
-          line-height: 1.5;
-          margin-top: var(--space-1);
-      }
-
-      .d b {
-          color: var(--fg);
-          font-family: var(--font-mono);
-          font-weight: var(--weight-medium);
-      }
-
-      .scope {
-          margin: 0 var(--space-4-5);
-          padding: var(--space-2-5) var(--space-3);
-          border-radius: var(--radius-md);
-          background: var(--surface-1);
-          border: 1px solid var(--border-subtle);
-          display: flex;
-          align-items: center;
-          gap: var(--space-2);
-          font-size: var(--text-caption);
-          color: var(--fg-subtle);
       }
 
       .scope svg {
           width: 14px;
           height: 14px;
-          color: var(--ok);
       }
 
-      .ft {
-          display: flex;
-          gap: var(--space-2-5);
-          justify-content: flex-end;
-          padding: var(--space-3-5) var(--space-4-5);
-          margin-top: var(--space-3-5);
-      }
-
-      .btn {
-          height: 34px;
-          padding: 0 var(--space-3-5);
-          border-radius: var(--radius-md);
-          font-size: var(--text-sm);
-          font-weight: var(--weight-semibold);
-          border: 1px solid transparent;
-      }
-
-      .cancel {
-          background: var(--surface-3);
-          color: var(--fg);
-          border-color: var(--border-default);
-      }
-
-      .confirm {
-          display: inline-flex;
-          align-items: center;
-          gap: var(--space-1-5);
-          background: var(--danger-solid);
-          color: var(--fg-on-solid);
-      }
-
-      .confirm svg {
+      .btn svg {
           width: 14px;
           height: 14px;
       }
   </style>
 </head>
 <body>
-<div class="lbl">Confirmation · destructive action</div>
-<div class="dlg mt-3">
-  <div class="hd">
-    <div class="ic"><i data-lucide="trash-2"></i></div>
+<div class="lbl">Confirmation · destructive runtime action · no preflight</div>
+<div class="modal mt-3">
+  <div class="mh">
+    <div class="mi danger"><i data-lucide="trash-2"></i></div>
     <div>
-      <div class="t">Remove 3 stopped containers?</div>
-      <div class="d">This permanently removes <b>3 containers</b> on <b>swarm-02</b>. This cannot be undone.</div>
+      <div class="mt">Remove 3 stopped containers?</div>
+      <div class="md">This permanently removes <b>3 containers</b> on <b>swarm-02</b>. This cannot be undone.</div>
     </div>
   </div>
-  <div class="scope"><i data-lucide="shield-check"></i>Infrastructure as Code will not be affected.</div>
-  <div class="ft">
-    <button class="btn cancel">Cancel</button>
-    <button class="btn confirm"><i data-lucide="trash-2"></i>Remove containers</button>
+  <div class="scope"><i class="ico" data-lucide="shield-check"></i>Infrastructure as Code will not be affected.</div>
+  <div class="mf">
+    <button class="btn secondary">Cancel</button>
+    <button class="btn danger-solid"><i data-lucide="trash-2"></i>Remove containers</button>
   </div>
 </div>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
