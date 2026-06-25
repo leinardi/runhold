@@ -35,6 +35,7 @@ type UpsertContainerParams struct {
 	Name           string
 	ImageRef       string
 	ImageID        sql.NullString
+	ImageDigest    sql.NullString // repo digest reported by the agent, e.g. nginx@sha256:...
 	Status         string
 	HealthStatus   sql.NullString
 	RestartCount   int64
@@ -59,6 +60,7 @@ func (qrs *Queries) UpsertContainer(ctx context.Context, params *UpsertContainer
 		Name:           params.Name,
 		ImageRef:       params.ImageRef,
 		ImageID:        params.ImageID,
+		ImageDigest:    params.ImageDigest,
 		Status:         params.Status,
 		HealthStatus:   params.HealthStatus,
 		RestartCount:   params.RestartCount,
@@ -226,6 +228,7 @@ func containerFromRow(row *sqlcgen.Container) Container {
 		Name:           row.Name,
 		ImageRef:       row.ImageRef,
 		ImageID:        row.ImageID,
+		ImageDigest:    row.ImageDigest,
 		Status:         row.Status,
 		HealthStatus:   row.HealthStatus,
 		RestartCount:   row.RestartCount,

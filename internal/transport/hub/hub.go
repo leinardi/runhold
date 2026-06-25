@@ -684,6 +684,7 @@ func (hub *Hub) upsertContainer(
 		Name:           rec.Name,
 		ImageRef:       rec.ImageRef,
 		ImageID:        sql.NullString{String: rec.ImageID, Valid: rec.ImageID != ""},
+		ImageDigest:    sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
 		Status:         rec.Status,
 		HealthStatus:   sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""},
 		RestartCount:   rec.RestartCount,

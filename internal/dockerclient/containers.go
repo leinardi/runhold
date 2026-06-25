@@ -38,11 +38,14 @@ const (
 // ContainerInfo holds per-container facts collected via docker container ls.
 // RestartCount and HealthStatus are not available in list responses and default to zero/empty.
 // Use a subsequent inspect call if those fields are required.
+// ImageDigest and RepoDigests are populated via image inspect and may be empty from list-only paths.
 type ContainerInfo struct {
 	ContainerID    string
 	Name           string
 	ImageRef       string
 	ImageID        string
+	ImageDigest    string   // first repo digest matching ImageRef, e.g. nginx@sha256:...
+	RepoDigests    []string // all repo digests from image inspect
 	Status         string
 	HealthStatus   string
 	RestartCount   int64

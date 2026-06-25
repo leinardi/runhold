@@ -485,6 +485,8 @@ func containerInfoToRecord(
 		Name:           info.Name,
 		ImageRef:       info.ImageRef,
 		ImageID:        info.ImageID,
+		ImageDigest:    info.ImageDigest,
+		RepoDigests:    info.RepoDigests,
 		Status:         info.Status,
 		HealthStatus:   info.HealthStatus,
 		RestartCount:   info.RestartCount,

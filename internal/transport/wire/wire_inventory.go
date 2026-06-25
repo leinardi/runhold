@@ -66,17 +66,19 @@ type InventoryDeltaPayload struct {
 
 // ServiceRecord carries Swarm service state for inventory messages.
 type ServiceRecord struct {
-	ServiceID       string            `json:"serviceId"`
-	Name            string            `json:"name"`
-	Mode            string            `json:"mode"`
-	ReplicasDesired int64             `json:"replicasDesired"`
-	ReplicasRunning int64             `json:"replicasRunning"`
-	ImageRef        string            `json:"imageRef"`
-	ImageDigest     string            `json:"imageDigest"`
-	Stack           string            `json:"stack"`
-	Ports           []string          `json:"ports"`
-	Labels          map[string]string `json:"labels"`
-	CollectedAt     string            `json:"collectedAt"` // RFC 3339 UTC
+	ServiceID           string            `json:"serviceId"`
+	Name                string            `json:"name"`
+	Mode                string            `json:"mode"`
+	ReplicasDesired     int64             `json:"replicasDesired"`
+	ReplicasRunning     int64             `json:"replicasRunning"`
+	ImageRef            string            `json:"imageRef"`
+	ImageDigest         string            `json:"imageDigest"`
+	Stack               string            `json:"stack"`
+	Ports               []string          `json:"ports"`
+	Labels              map[string]string `json:"labels"`
+	CollectedAt         string            `json:"collectedAt"`         // RFC 3339 UTC
+	UpdateState         string            `json:"updateState"`         // controller-populated; "" until first check
+	ImagePlatformDigest string            `json:"imagePlatformDigest"` // agent-populated platform-specific digest
 }
 
 // TaskRecord carries Swarm task state for inventory messages.
@@ -105,6 +107,8 @@ type ContainerRecord struct {
 	Name           string            `json:"name"`
 	ImageRef       string            `json:"imageRef"`
 	ImageID        string            `json:"imageId"`
+	ImageDigest    string            `json:"imageDigest"` // repo digest, e.g. nginx@sha256:...; "" if unknown
+	RepoDigests    []string          `json:"repoDigests"` // all repo digests from image inspect
 	Status         string            `json:"status"`
 	HealthStatus   string            `json:"healthStatus"`
 	RestartCount   int64             `json:"restartCount"`

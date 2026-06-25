@@ -71,6 +71,18 @@ type Container struct {
 	StartedAt      sql.NullString
 	FinishedAt     sql.NullString
 	CollectedAt    string
+	ImageDigest    sql.NullString
+}
+
+type ImageCheck struct {
+	ImageRef      string
+	Platform      string
+	RemoteDigest  sql.NullString
+	IndexDigest   sql.NullString
+	FailureClass  sql.NullString
+	FailureDetail sql.NullString
+	LastCheckAt   int64
+	LastSuccessAt sql.NullInt64
 }
 
 type Network struct {
