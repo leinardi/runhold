@@ -129,9 +129,13 @@ func (cli *Client) RefreshServiceImageDigest(
 		return fmt.Errorf("parse spec image %q: %w", currentImage, parseErr)
 	}
 
-	if ref.HasDigest && ref.Digest != newDigest {
+	// Refuse only for digest-only pins (no tag): the user expressed immutable intent
+	// and there is no mutable tag to re-resolve. Swarm-resolved tag@sha256:old refs
+	// (HasTag && HasDigest) are the normal update-available case and must be allowed
+	// through; the engine and handler layers have already confirmed eligibility.
+	if ref.HasDigest && !ref.HasTag {
 		return fmt.Errorf( //nolint:err113 // dynamic digest values; not a sentinel
-			"spec image is digest-pinned to %q; refusing to overwrite immutable user intent",
+			"spec image is a digest-only pin %q; refusing same-reference digest refresh",
 			ref.Digest,
 		)
 	}
