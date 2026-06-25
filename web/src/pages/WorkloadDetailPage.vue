@@ -166,7 +166,6 @@ const replicaText = computed(() => {
 const serviceStatus = computed(() => {
   if (!service.value) return 'pending' as const
   const s = service.value
-  if (s.updateState === 'updating') return 'updating' as const
   const r = s.replicasRunning ?? 0
   const d = s.replicasDesired ?? 0
   if (d === 0) return 'paused' as const
@@ -176,7 +175,7 @@ const serviceStatus = computed(() => {
 })
 
 // Is an update in flight?
-const inFlight = computed(() => service.value?.updateState === 'updating' || service.value?.updateState === 'paused')
+const inFlight = computed(() => false)
 const serviceForensics = computed(() => (service.value as (typeof service.value & { forensics?: DLWorkloadForensics }) | undefined)?.forensics ?? null)
 
 // Dig into inspect response safely

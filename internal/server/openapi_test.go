@@ -114,7 +114,11 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 }
 
 func normalizeRoutePath(path string) string {
-	return pathParamPattern.ReplaceAllString(path, "{}")
+	path = pathParamPattern.ReplaceAllString(path, "{}")
+	// chi wildcard segments (e.g. /images/*) map to {ref} in the OpenAPI spec.
+	path = strings.ReplaceAll(path, "/*", "/{}")
+
+	return path
 }
 
 func routeKeyDiff(left, right map[routeKey]struct{}) []string {

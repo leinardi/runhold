@@ -105,9 +105,16 @@ function getServiceMode(mode?: string): Service['mode'] {
   return (mode ?? 'replicated') as Service['mode']
 }
 
-function getServiceUpdateState(status: string, update: string): string | null {
-  if (status === 'updating' || status === 'paused' || status === 'complete') return status
-  return update === 'current' ? null : update
+type UpdateState = Service['updateState']
+const validUpdateStates: ReadonlySet<string> = new Set([
+  'current', 'update-available', 'major-available', 'pinned', 'monitor', 'auth-failed',
+])
+
+function getServiceUpdateState(_status: string, update: string): UpdateState {
+  // Transient Docker service update states (updating/paused/complete) are not image
+  // intelligence states — omit them until a dedicated service-update-status field exists.
+  if (!update || update === 'current') return null
+  return validUpdateStates.has(update) ? (update as NonNullable<UpdateState>) : null
 }
 
 function toService(w: (typeof DL.workloads)[number]): Service & { flags?: string[]; forensics?: DLWorkloadForensics } {

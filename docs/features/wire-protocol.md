@@ -122,8 +122,8 @@ Sent by controller to ask the agent to perform a runtime action.
 ```
 
 `action` values: `container.restart`, `container.stop`, `container.remove`,
-`service.restart`, `service.remove`, `logs.start`, `logs.stop`, `terminal.start`,
-`terminal.stop`, `inventory.refresh`.
+`service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
+`logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`.
 
 The agent MUST reply with `action.result` using the same `id`.
 

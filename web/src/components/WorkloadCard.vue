@@ -116,11 +116,11 @@ const driftFlags = computed(() => {
 
 const showForceRefresh = computed(() => {
   const u = props.service.updateState
-  return !!u && !['current', 'available', 'update-available'].includes(u)
+  return !!u && !['current', 'update-available'].includes(u)
 })
 
 const showRefreshDigest = computed(() =>
-  props.service.updateState === 'available' || props.service.updateState === 'update-available',
+  props.service.updateState === 'update-available',
 )
 
 function navigateToDetail() {
