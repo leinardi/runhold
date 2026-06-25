@@ -25,6 +25,8 @@ import { useQuery } from '@tanstack/vue-query'
 import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
+import { imageKeys, listImages } from '@/api/images'
+import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
@@ -87,19 +89,35 @@ const { data: secretsData } = useQuery({
   queryKey: secretKeys.list(),
   queryFn: ({ signal }) => listSecrets(signal),
 })
+const { data: imagesData } = useQuery({
+  queryKey: imageKeys.list(),
+  queryFn: ({ signal }) => listImages(signal),
+  enabled: computed(() => activeTab.value === 'images'),
+})
 
 const networks = computed(() => networksData.value?.items ?? [])
 const volumes = computed(() => volumesData.value?.items ?? [])
 const configs = computed(() => configsData.value?.items ?? [])
 const secrets = computed(() => secretsData.value?.items ?? [])
+const images = computed(() => imagesData.value?.items ?? [])
 
 const tabCounts = computed(() => ({
   networks: networks.value.length,
   volumes: volumes.value.length,
   configs: configs.value.length,
   secrets: secrets.value.length,
-  images: 0,
+  images: images.value.length,
 }))
+
+const filteredImages = computed(() =>
+  images.value.filter(
+    (img) =>
+      !ql.value ||
+      img.imageRef.toLowerCase().includes(ql.value) ||
+      (img.updateState ?? '').toLowerCase().includes(ql.value) ||
+      (img.policySource ?? '').toLowerCase().includes(ql.value),
+  ),
+)
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
 
@@ -587,16 +605,54 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </div>
     </template>
 
-    <!-- Images (placeholder) -->
+    <!-- Images -->
     <template v-else>
-      <EmptyState
-        :heading="t('resources.empty.images.heading')"
-        :body="t('resources.empty.images.body')"
-      >
-        <template #icon>
-          <Layers :size="20" />
-        </template>
-      </EmptyState>
+      <div v-if="filteredImages.length === 0 && ql">
+        <EmptyState
+          :heading="t('resources.empty.noMatch')"
+          :body="t('resources.empty.clearFilters')"
+        >
+          <template #icon><Layers :size="20" /></template>
+        </EmptyState>
+      </div>
+      <div v-else-if="images.length === 0">
+        <EmptyState
+          :heading="t('resources.empty.images.heading')"
+          :body="t('resources.empty.images.body')"
+        >
+          <template #icon><Layers :size="20" /></template>
+        </EmptyState>
+      </div>
+      <div v-else class="res-table-wrap">
+        <table class="res-table">
+          <thead>
+            <tr>
+              <SortTh sort-key="imageRef" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.imageRef') }}</SortTh>
+              <SortTh sort-key="updateState" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.updateState') }}</SortTh>
+              <SortTh sort-key="policySource" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.policySource') }}</SortTh>
+              <SortTh sort-key="runningDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.runningDigest') }}</SortTh>
+              <SortTh sort-key="remoteDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.remoteDigest') }}</SortTh>
+              <SortTh sort-key="lastCheckAt" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.lastCheckAt') }}</SortTh>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="img in sortKey ? sortRows(filteredImages, sortKey as keyof typeof filteredImages[0], sortDir) : filteredImages"
+              :key="img.imageRef"
+              class="res-row"
+            >
+              <td class="mono">{{ img.imageRef }}</td>
+              <td>
+                <UpdateBadge :update-status="img.updateState ?? undefined" />
+              </td>
+              <td>{{ img.policySource ?? '—' }}</td>
+              <td class="mono faint">{{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}</td>
+              <td class="mono faint">{{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}</td>
+              <td class="faint">{{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </div>
 </template>

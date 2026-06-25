@@ -21,12 +21,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import { CalendarClock, ChevronRight, History, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
+import { CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { containerKeys, listContainers } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
 import { serviceKeys, listServices } from '@/api/services'
 import { auditKeys, listAuditEvents } from '@/api/audit'
+import { imageKeys, listImages } from '@/api/images'
 import { useProblems } from '@/composables/useProblems'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 import InventoryStrip from '@/components/InventoryStrip.vue'
@@ -76,6 +77,16 @@ const runningContainers = computed(() => containers.value.filter((c) => c.status
 const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'online').length)
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
+
+const { data: imagesData } = useQuery({
+  queryKey: imageKeys.list(),
+  queryFn: ({ signal }) => listImages(signal),
+})
+
+const images = computed(() => imagesData.value?.items ?? [])
+const updatesAvailableCount = computed(
+  () => images.value.filter((img) => img.updateState === 'update-available' || img.updateState === 'major-available').length,
+)
 
 const lastChecked = useRelativeTime(() =>
   dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null,
@@ -192,6 +203,28 @@ const lastChecked = useRelativeTime(() =>
             class="mo-btn"
           >
             {{ t('dashboard.page.maintenance.prune.action') }}
+            <ChevronRight
+              :size="14"
+              :stroke-width="1.75"
+            />
+          </RouterLink>
+        </div>
+        <div v-if="updatesAvailableCount > 0" class="maint-opp maint-opp--sep">
+          <span class="mo-ic mo-ic--update">
+            <RefreshCw
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </span>
+          <span class="mo-main">
+            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.digestUpdates.name', { count: updatesAvailableCount }) }}</span>
+            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.digestUpdates.description') }}</span>
+          </span>
+          <RouterLink
+            to="/workloads?filter=updates"
+            class="mo-btn"
+          >
+            {{ t('dashboard.page.maintenance.digestUpdates.action') }}
             <ChevronRight
               :size="14"
               :stroke-width="1.75"

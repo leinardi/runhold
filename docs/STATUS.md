@@ -18,7 +18,7 @@ Per-feature-area implementation status with code pointers. Version-level milesto
 | Browser event stream (WebSocket) | Done (v0.1) | `internal/api/stream/` (`/api/stream/events`) |
 | Web console (Dashboard, Workloads, Containers, Resources, Nodes, Maintenance, Activity, Settings + detail pages, demo mode) | Done (v0.1 shell) | `web/src/pages/`, `web/src/demo/` |
 | Integration-test harness (DinD + Multipass) | Done (v0.1) | `internal/testenv/`, `test/integration/` |
-| Image digest intelligence (registry digest checks, same-reference refresh) | Spec'd (v0.2) | `docs/features/images.md` |
+| Image digest intelligence (registry digest checks, same-reference refresh) | Done (v0.2) | `internal/imagecheck/`, `internal/image/`, `internal/registry/`, `internal/labels/`, `web/src/pages/ResourcesPage.vue` (Images tab) |
 | Terminal / exec (xterm.js) | Spec'd (v0.3) | `docs/features/observability/terminal.md` |
 | Scheduled maintenance (digest refresh schedules, node prune) | Spec'd (v0.4) | `docs/features/maintenance.md` |
 | Runtime drift / forensics | Spec'd (v0.5) | `docs/features/roadmap.md` §16.5 |

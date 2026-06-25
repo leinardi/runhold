@@ -20,11 +20,13 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { WifiOff } from '@lucide/vue'
+import { WifiOff, ImageOff } from '@lucide/vue'
 import { serviceKeys, listServices } from '@/api/services'
 import type { Service } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
 import type { Agent } from '@/api/agents'
+import { imageKeys, listImages } from '@/api/images'
+import type { Image } from '@/api/images'
 
 type Problem = {
   icon: typeof WifiOff
@@ -65,6 +67,19 @@ function agentOfflineProblems(agents: Agent[], navigate: () => void): Problem[] 
     }))
 }
 
+function imageAuthFailedProblems(images: Image[], navigate: () => void): Problem[] {
+  return images
+    .filter((img) => img.updateState === 'auth-failed')
+    .map((img) => ({
+      icon: ImageOff,
+      severity: 'warn' as const,
+      title: img.imageRef,
+      detail: img.failureDetail ?? 'registry auth failed',
+      kind: 'registry auth failed',
+      navigate,
+    }))
+}
+
 export function useProblems() {
   const router = useRouter()
 
@@ -78,6 +93,11 @@ export function useProblems() {
     queryFn: ({ signal }) => listAgents(signal),
   })
 
+  const { data: imagesData } = useQuery({
+    queryKey: imageKeys.list(),
+    queryFn: ({ signal }) => listImages(signal),
+  })
+
   const problems = computed<Problem[]>(() => [
     ...replicaDeficitProblems(
       servicesData.value?.items ?? [],
@@ -86,6 +106,10 @@ export function useProblems() {
     ...agentOfflineProblems(
       agentsData.value ?? [],
       () => { void router.push('/nodes') },
+    ),
+    ...imageAuthFailedProblems(
+      imagesData.value?.items ?? [],
+      () => { void router.push('/resources/images') },
     ),
   ])
 

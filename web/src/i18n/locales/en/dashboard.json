@@ -13,6 +13,11 @@
           "name": "Prune reclaimable space",
           "description": "Stopped containers, dangling images, and build cache. Running resources are never touched.",
           "action": "Preview & run prune"
+        },
+        "digestUpdates": {
+          "name": "{count} same-reference digest update available | {count} same-reference digest updates available",
+          "description": "Running digests differ from the remote. Refresh to pick up fixes and security patches.",
+          "action": "View workloads"
         }
       },
       "empty": {
