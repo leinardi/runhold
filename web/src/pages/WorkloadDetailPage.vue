@@ -47,7 +47,7 @@ import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
-import { restartService, deleteService } from '@/api/mutations'
+import { restartService, deleteService, refreshDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
@@ -64,7 +64,6 @@ import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import FutureBadge from '@/components/detail/FutureBadge.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
-import type { DLWorkloadForensics } from '@/demo/dataset'
 import StatusBadge from '@/components/StatusBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
@@ -176,7 +175,7 @@ const serviceStatus = computed(() => {
 
 // Is an update in flight?
 const inFlight = computed(() => false)
-const serviceForensics = computed(() => (service.value as (typeof service.value & { forensics?: DLWorkloadForensics }) | undefined)?.forensics ?? null)
+const serviceForensics = computed(() => service.value?.forensics ?? null)
 
 // Dig into inspect response safely
 // fallow-ignore-next-line complexity
@@ -352,8 +351,21 @@ const placementRows = computed(() => {
   ]
 })
 
-// Refresh digest reason tooltip (disabled in V0.1 — v0.2)
-const refreshReason = computed(() => t('workloads.detail.actionReason.refreshV02'))
+const refreshableStates = new Set(['update-available', 'major-available', 'pinned', 'monitor'])
+
+// fallow-ignore-next-line complexity
+const refreshBlocked = computed(() => {
+  const state = service.value?.updateState
+  if (!state) return t('workloads.detail.actionReason.noCheckYet')
+  if (state === 'current') return t('workloads.detail.actionReason.alreadyCurrent')
+  if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
+  return null
+})
+
+const refreshRequiresOverride = computed(() => {
+  const state = service.value?.updateState
+  return !!state && state !== 'update-available' && refreshableStates.has(state)
+})
 
 // Instances rows from tasks
 const instances = computed(() => tasks.value.map(task => task))
@@ -392,6 +404,24 @@ async function handleRemove() {
     await router.push('/workloads')
   } catch (err) {
     toast.error(errorMessage(err, t('toast.workload.removeError', { name: service.value?.name ?? serviceId.value })))
+  } finally {
+    actionPending.value = false
+  }
+}
+
+// fallow-ignore-next-line complexity
+async function handleRefreshDigest() {
+  actionPending.value = true
+  try {
+    await refreshDigest(serviceId.value, refreshRequiresOverride.value)
+    toast.success(t('toast.workload.digestRefresh.success', { name: service.value?.name ?? serviceId.value }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+  } catch (err) {
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: service.value?.name ?? serviceId.value })))
   } finally {
     actionPending.value = false
   }
@@ -439,7 +469,7 @@ async function handleCopyId() {
           <ActionBtn :icon="ScrollText" :label="t('workloads.detail.action.logs')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('logs')" />
           <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" disabled :reason="t('workloads.detail.actionReason.terminalV03')" />
           <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="isBlocked || inFlight || actionPending" :reason="isBlocked ? t('workloads.detail.actionReason.agentOffline') : t('workloads.detail.actionReason.inFlight')" @click="handleRestart" />
-          <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary disabled :reason="refreshReason" />
+          <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="handleRefreshDigest" />
           <ActionBtn :icon="FileJson" :label="t('workloads.detail.action.inspect')" @click="openRuntime('inspect')" />
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -512,8 +542,7 @@ async function handleCopyId() {
         <div class="col-12">
           <Section :title="t('workloads.detail.sections.forensics')">
             <template #icon><Activity :size="16" /></template>
-            <ForensicsPanel v-if="serviceForensics" :forensics="serviceForensics" />
-            <p v-else class="spec-empty">{{ t('workloads.detail.forensicsV02') }}</p>
+            <ForensicsPanel :forensics="serviceForensics" />
           </Section>
         </div>
 

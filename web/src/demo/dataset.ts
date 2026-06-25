@@ -193,12 +193,24 @@ export interface DLSecretEntry {
   removable: boolean
 }
 
+export interface DLImageEntry {
+  ref: string
+  digest?: string
+  size?: string
+  platform?: string
+  usedBy?: number
+  update?: string
+  policy?: string
+  from?: string
+  to?: string
+}
+
 export interface DLResources {
   networks: DLNetworkEntry[]
   volumes: DLVolumeEntry[]
   configs: DLConfigEntry[]
   secrets: DLSecretEntry[]
-  images: unknown[]
+  images: DLImageEntry[]
 }
 
 export interface DLActivity {

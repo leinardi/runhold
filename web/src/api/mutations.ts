@@ -41,3 +41,13 @@ export function stopContainer(containerId: string): Promise<ActionAccepted> {
 export function deleteContainer(containerId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/containers/${containerId}`, { method: 'DELETE' })
 }
+
+export function refreshDigest(serviceId: string, override = false): Promise<ActionAccepted> {
+  const headers: Record<string, string> = override ? { 'X-Runhold-Override': 'true' } : {}
+  return apiFetch<ActionAccepted>(`/api/services/${serviceId}/refresh-digest`, { method: 'POST', headers })
+}
+
+// fallow-ignore-next-line unused-export
+export function checkService(serviceId: string): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/services/${serviceId}/check`, { method: 'POST' })
+}

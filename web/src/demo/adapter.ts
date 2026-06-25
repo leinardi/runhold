@@ -23,7 +23,7 @@
 import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
-import type { DLWorkloadForensics } from './dataset'
+import type { DLWorkloadForensics, DLImageEntry } from './dataset'
 import { DL } from './dataset'
 
 type Agent = components['schemas']['Agent']
@@ -38,6 +38,7 @@ type SwarmSecret = components['schemas']['SwarmSecret']
 type AuditEvent = components['schemas']['AuditEvent']
 type PaginationMeta = components['schemas']['PaginationMeta']
 type ActionAccepted = components['schemas']['ActionAccepted']
+type Image = components['schemas']['Image']
 
 // ─── Build indexed lookups at module init ──────────────────────────────────
 
@@ -625,6 +626,44 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
     Os: os,
     Architecture: arch,
   }
+}
+
+// fallow-ignore-next-line complexity
+function toImage(entry: DLImageEntry): Image {
+  const updateMap: Record<string, Image['updateState']> = {
+    available: 'update-available',
+    major: 'major-available',
+    current: 'current',
+    pinned: 'pinned',
+    monitor: 'monitor',
+  }
+  const parts = entry.ref.split('/')
+  const registry = parts.length > 1 ? parts[0] : 'docker.io'
+  const repoTag = parts.length > 1 ? parts.slice(1).join('/') : parts[0]
+  const [repository, tag] = repoTag.split(':')
+  return {
+    imageRef: entry.ref,
+    registry,
+    repository: repository ?? entry.ref,
+    tag: tag ?? null,
+    runningDigest: entry.digest ?? null,
+    remoteDigest: entry.digest ?? null,
+    indexDigest: null,
+    platforms: entry.platform ? [entry.platform] : [],
+    updateState: updateMap[entry.update ?? ''] ?? null,
+    policySource: entry.policy ? 'label' : 'default',
+    failureClass: null,
+    failureDetail: null,
+    lastCheckAt: DEMO_NOW,
+    usedByServices: [],
+    usedByContainers: [],
+  }
+}
+
+const ALL_IMAGES: Image[] = DL.resources.images.map(toImage)
+
+export function listImagesData(): { items: Image[]; total: number } {
+  return { items: ALL_IMAGES, total: ALL_IMAGES.length }
 }
 
 export function listNetworksData(): { items: Network[]; total: number } {

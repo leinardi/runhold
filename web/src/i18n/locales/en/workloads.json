@@ -101,9 +101,11 @@
       },
       "actionReason": {
         "terminalV03": "Terminal arrives in v0.3",
-        "refreshV02": "Digest refresh arrives in v0.2",
         "agentOffline": "Agent offline — action unavailable",
-        "inFlight": "Update in progress — wait for completion"
+        "inFlight": "Update in progress — wait for completion",
+        "noCheckYet": "No image check has run for this service yet",
+        "alreadyCurrent": "Running digest matches remote — no update available",
+        "authFailed": "Registry auth failed — fix credentials to enable refresh"
       },
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "digestRefreshNote": "Refresh digest will pull the latest image resolving to the declared tag without changing the declared reference.",
@@ -134,7 +136,7 @@
         }
       },
       "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
-      "forensicsV02": "No rollback or update history for this workload.",
+      "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {
         "requestedRef": "Requested ref",
         "resolvedDigest": "Resolved digest",
