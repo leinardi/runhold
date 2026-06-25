@@ -84,6 +84,13 @@ var auditCoverageCases = []struct {
 		wantAction: string(wire.ActionServiceRestart),
 	},
 	{
+		name:       "service refresh digest",
+		method:     http.MethodPost,
+		path:       "/api/services/" + auditTestServiceID + "/refresh-digest",
+		specRoute:  "POST /api/services/{serviceId}/refresh-digest",
+		wantAction: string(wire.ActionServiceDigestRefresh),
+	},
+	{
 		name:       "service remove",
 		method:     http.MethodDelete,
 		path:       "/api/services/" + auditTestServiceID,

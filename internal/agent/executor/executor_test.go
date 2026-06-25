@@ -84,6 +84,10 @@ func (m *mockOps) RemoveService(ctx context.Context, id string) error {
 	return nil
 }
 
+func (*mockOps) RefreshServiceImageDigest(_ context.Context, _, _ string) error {
+	return nil
+}
+
 func (m *mockOps) InspectContainerJSON(ctx context.Context, id string) (json.RawMessage, error) {
 	if m.inspectContainerFn != nil {
 		return m.inspectContainerFn(ctx, id)

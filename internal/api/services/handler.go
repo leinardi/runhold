@@ -21,6 +21,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/imagecheck"
 )
 
 const contentTypeJSON = "application/json"
@@ -53,15 +55,21 @@ type serviceListResponse struct {
 	Total int           `json:"total"`
 }
 
+// imageChecker is the subset of imagecheck.Engine used by RefreshDigest.
+type imageChecker interface {
+	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+}
+
 // Handler provides HTTP handlers for /api/services.
 type Handler struct {
 	queries    *db.Queries
 	dispatcher *dispatcher.Dispatcher
+	checker    imageChecker
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
-	return &Handler{queries: queries, dispatcher: disp}
+func New(queries *db.Queries, disp *dispatcher.Dispatcher, checker imageChecker) *Handler {
+	return &Handler{queries: queries, dispatcher: disp, checker: checker}
 }
 
 // List handles GET /api/services.

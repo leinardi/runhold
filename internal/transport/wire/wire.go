@@ -50,17 +50,18 @@ const (
 type ActionType string
 
 const (
-	ActionContainerRestart ActionType = "container.restart"
-	ActionContainerStop    ActionType = "container.stop"
-	ActionContainerRemove  ActionType = "container.remove"
-	ActionServiceRestart   ActionType = "service.restart"
-	ActionServiceRemove    ActionType = "service.remove"
-	ActionLogsStart        ActionType = "logs.start"
-	ActionLogsStop         ActionType = "logs.stop"
-	ActionInventoryRefresh ActionType = "inventory.refresh"
-	ActionInspectContainer ActionType = "inspect.container"
-	ActionInspectService   ActionType = "inspect.service"
-	ActionInspectNode      ActionType = "inspect.node"
+	ActionContainerRestart     ActionType = "container.restart"
+	ActionContainerStop        ActionType = "container.stop"
+	ActionContainerRemove      ActionType = "container.remove"
+	ActionServiceRestart       ActionType = "service.restart"
+	ActionServiceRemove        ActionType = "service.remove"
+	ActionLogsStart            ActionType = "logs.start"
+	ActionLogsStop             ActionType = "logs.stop"
+	ActionInventoryRefresh     ActionType = "inventory.refresh"
+	ActionInspectContainer     ActionType = "inspect.container"
+	ActionInspectService       ActionType = "inspect.service"
+	ActionInspectNode          ActionType = "inspect.node"
+	ActionServiceDigestRefresh ActionType = "service.image_digest_refresh"
 )
 
 // ActionStatus is the outcome of an action reported in action.result.

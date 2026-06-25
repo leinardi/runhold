@@ -39,6 +39,7 @@ type Operations interface {
 	RemoveContainer(ctx context.Context, containerID string) error
 	RestartService(ctx context.Context, serviceID string) error
 	RemoveService(ctx context.Context, serviceID string) error
+	RefreshServiceImageDigest(ctx context.Context, serviceID, newDigest string) error
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
 	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
@@ -132,6 +133,16 @@ func (ex *Executor) dispatch(
 		err := ex.ops.RemoveService(ctx, req.TargetID)
 		if err != nil {
 			return wire.ActionResultPayload{}, fmt.Errorf("remove service: %w", err)
+		}
+
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionServiceDigestRefresh:
+		digest := req.Params["digest"]
+
+		err := ex.ops.RefreshServiceImageDigest(ctx, req.TargetID, digest)
+		if err != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("refresh service image digest: %w", err)
 		}
 
 		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil

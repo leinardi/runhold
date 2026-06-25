@@ -154,7 +154,7 @@ func TestServiceRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
 	queries := setupActionDB(t, "agent1", "svc1", "myservice", sql.NullString{})
-	hdl := services.New(queries, nil)
+	hdl := services.New(queries, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -178,7 +178,7 @@ func TestServiceRestart_NoAgent(t *testing.T) {
 
 	// Service with no agent ID.
 	queries := setupActionDB(t, "", "svc-noagent", "orphan", sql.NullString{})
-	hdl := services.New(queries, nil)
+	hdl := services.New(queries, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -202,7 +202,7 @@ func TestServiceRemove_Protected_Rejected(t *testing.T) {
 
 	labels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, "agent1", "svc-protected", "protected-svc", labels)
-	hdl := services.New(queries, nil)
+	hdl := services.New(queries, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -234,7 +234,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	agentHub := hub.New(queries, nil)
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{})
-	hdl := services.New(queries, disp)
+	hdl := services.New(queries, disp, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -295,7 +295,7 @@ func TestServiceRestart_Success(t *testing.T) {
 	}()
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{})
-	hdl := services.New(queries, disp)
+	hdl := services.New(queries, disp, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)

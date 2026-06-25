@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -45,6 +46,9 @@ const (
 	actionAccepted     = "accepted"
 	actionAcceptedMsgR = "service restart accepted"
 	actionAcceptedMsgD = "service remove accepted"
+	actionAcceptedMsgF = "service image digest refresh accepted"
+
+	paramDigest = "digest"
 )
 
 // actionAcceptedResponse is the 202 body for async actions.
@@ -244,6 +248,141 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	writeAccepted(resp, result.OperationID, actionAcceptedMsgD)
+}
+
+// RefreshDigest handles POST /api/services/{id}/refresh-digest.
+// It resolves the current remote digest, validates the service is eligible for
+// a same-reference digest refresh, then dispatches the action to the agent.
+//
+// Eligible states: update-available (always), pinned/monitor/major-available (override only).
+// Ineligible: current (nothing to apply), auth-failed (no remote digest available).
+func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
+	serviceID := chi.URLParam(req, "id")
+
+	svc, err := hdl.queries.GetServiceByID(req.Context(), serviceID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	if !svc.AgentID.Valid {
+		apierr.WriteError(
+			resp,
+			http.StatusBadGateway,
+			"no_agent",
+			"service has no associated agent",
+		)
+
+		return
+	}
+
+	checkResult, checkErr := hdl.checker.Check(req.Context(), svc)
+	if checkErr != nil {
+		apierr.WriteInternalError(resp, checkErr)
+
+		return
+	}
+
+	override := hasOverride(req)
+
+	switch checkResult.UpdateState {
+	case imagecheck.StateUpdateAvailable:
+		// always allowed
+	case imagecheck.StatePinned, imagecheck.StateMonitor, imagecheck.StateMajorAvailable:
+		if !override {
+			apierr.WriteError(
+				resp,
+				http.StatusConflict,
+				"policy_blocked",
+				fmt.Sprintf(
+					"service update state is %q; pass X-Runhold-Override: true to force refresh",
+					checkResult.UpdateState,
+				),
+			)
+
+			return
+		}
+	default:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"not_eligible",
+			fmt.Sprintf(
+				"service update state is %q; digest refresh not applicable",
+				checkResult.UpdateState,
+			),
+		)
+
+		return
+	}
+
+	if checkResult.RemoteDigest == "" {
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"no_remote_digest",
+			"remote digest not available",
+		)
+
+		return
+	}
+
+	prevState := buildRefreshPrevState(svc)
+
+	result, err := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
+		AgentID:    svc.AgentID.String,
+		Action:     wire.ActionServiceDigestRefresh,
+		TargetID:   serviceID,
+		TargetType: audit.TargetService,
+		TargetName: svc.Name,
+		PrevState:  prevState,
+		Params:     map[string]string{paramDigest: checkResult.RemoteDigest},
+	})
+	if err != nil {
+		writeDispatchError(resp, err)
+
+		return
+	}
+
+	if result.Status == wire.ActionStatusFailure {
+		writeActionFailure(resp, result)
+
+		return
+	}
+
+	writeAccepted(resp, result.OperationID, actionAcceptedMsgF)
+}
+
+// buildRefreshPrevState captures the service's image fields for audit.
+func buildRefreshPrevState(svc *db.Service) string {
+	type prevState struct {
+		Name        string `json:"name"`
+		ImageRef    string `json:"imageRef"`
+		ImageDigest string `json:"imageDigest,omitempty"`
+	}
+
+	digest := ""
+	if svc.ImageDigest.Valid {
+		digest = svc.ImageDigest.String
+	}
+
+	data, err := json.Marshal(prevState{
+		Name:        svc.Name,
+		ImageRef:    svc.ImageRef,
+		ImageDigest: digest,
+	})
+	if err != nil {
+		return ""
+	}
+
+	return string(data)
 }
 
 // isProtected returns true if labels JSON contains "runhold.prune.protect": "true".

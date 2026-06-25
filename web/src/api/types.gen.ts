@@ -584,6 +584,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/services/{serviceId}/refresh-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh a service's image to the latest remote digest
+         * @description Resolves the current remote digest for the service's image and dispatches a same-reference digest refresh to the agent. Only the image digest is changed; no other spec fields are touched (IaC safety invariant). Requires admin role. Creates an audit event. Returns 409 if the service is not eligible (e.g. already current or auth failed). Pass X-Runhold-Override: true to force refresh when the service is pinned or monitoring-only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Digest refresh accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionAccepted"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services/{serviceId}/check": {
         parameters: {
             query?: never;
@@ -1846,6 +1891,15 @@ export interface components {
         };
         /** @description Resource not found. */
         NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Request conflicts with the current state of the resource. */
+        Conflict: {
             headers: {
                 [name: string]: unknown;
             };
