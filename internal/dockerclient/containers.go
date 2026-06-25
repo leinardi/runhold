@@ -22,10 +22,14 @@ package dockerclient
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
+
+	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/logger"
 )
 
 const (
@@ -63,20 +67,74 @@ type ContainerInfo struct {
 }
 
 // ListContainers returns all containers (running and stopped) on this engine.
+// RepoDigests and ImageDigest are populated via a per-unique-image inspect call;
+// if image inspect fails for any image ID those fields remain empty for affected containers.
 func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
 	if err != nil {
 		return nil, fmt.Errorf("container list: %w", err)
 	}
 
+	// Deduplicate image IDs for bulk inspect.
+	imageIDs := make(map[string]struct{}, len(containers))
+	for idx := range containers {
+		if id := containers[idx].ImageID; id != "" {
+			imageIDs[id] = struct{}{}
+		}
+	}
+
+	// repoDigestsFor maps image ID → RepoDigests from image inspect.
+	repoDigestsFor := make(map[string][]string, len(imageIDs))
+	for imageID := range imageIDs {
+		insp, inspErr := cli.docker.ImageInspect(ctx, imageID)
+		if inspErr != nil {
+			logger.L().Warn("image inspect failed; digest fields will be empty",
+				slog.String("imageID", imageID),
+				slog.String("err", inspErr.Error()))
+
+			continue
+		}
+
+		if len(insp.RepoDigests) > 0 {
+			repoDigestsFor[imageID] = insp.RepoDigests
+		}
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339)
 	result := make([]ContainerInfo, 0, len(containers))
 
 	for idx := range containers {
-		result = append(result, containerInfoFromSummary(&containers[idx], now))
+		info := containerInfoFromSummary(&containers[idx], now)
+		digests := repoDigestsFor[containers[idx].ImageID]
+		info.RepoDigests = digests
+		info.ImageDigest = pickMatchingDigest(info.ImageRef, digests)
+		result = append(result, info)
 	}
 
 	return result, nil
+}
+
+// pickMatchingDigest returns the first RepoDigest entry whose registry/repository
+// matches the container's image ref, falling back to the first entry if none match.
+func pickMatchingDigest(imageRef string, repoDigests []string) string {
+	if len(repoDigests) == 0 {
+		return ""
+	}
+
+	ref, parseErr := image.Parse(imageRef)
+	if parseErr != nil {
+		return repoDigests[0]
+	}
+
+	prefix := ref.Registry + "/" + ref.Repository + "@"
+
+	for _, d := range repoDigests {
+		if strings.HasPrefix(d, prefix) {
+			return d
+		}
+	}
+
+	return repoDigests[0]
 }
 
 func containerInfoFromSummary(summary *container.Summary, collectedAt string) ContainerInfo {
