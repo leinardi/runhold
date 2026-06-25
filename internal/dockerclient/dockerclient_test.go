@@ -24,7 +24,53 @@ import (
 	"testing"
 
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/image"
 )
+
+// TestRefreshServiceImageDigest_DigestOnlyPinGuard verifies the predicate that the
+// RefreshServiceImageDigest third-layer guard uses: only refuse when the spec image is a
+// digest-only pin (no tag). Swarm-resolved tag@sha256:old refs (HasTag && HasDigest) must
+// not be blocked — that is the normal update-available path.
+func TestRefreshServiceImageDigest_DigestOnlyPinGuard(t *testing.T) {
+	cases := []struct {
+		name        string
+		specImage   string
+		wantRefused bool
+	}{
+		{
+			name:        "floating tag — allow",
+			specImage:   "docker.io/library/nginx:latest",
+			wantRefused: false,
+		},
+		{
+			name:        "swarm-resolved tag@sha256:old — allow (normal update path)",
+			specImage:   "docker.io/library/nginx:latest@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			wantRefused: false,
+		},
+		{
+			name:        "digest-only pin — refuse (immutable user intent, no tag)",
+			specImage:   "docker.io/library/nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			wantRefused: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ref, err := image.Parse(tc.specImage)
+			if err != nil {
+				t.Fatalf("parse %q: %v", tc.specImage, err)
+			}
+
+			// Mirror the exact guard condition from RefreshServiceImageDigest.
+			refused := ref.HasDigest && !ref.HasTag
+
+			if refused != tc.wantRefused {
+				t.Errorf("specImage=%q: guard refused=%v, want %v (HasDigest=%v HasTag=%v)",
+					tc.specImage, refused, tc.wantRefused, ref.HasDigest, ref.HasTag)
+			}
+		})
+	}
+}
 
 // TestConfigInfo_NoDataField verifies that ConfigInfo has no Data, Value, or Spec
 // field — critical because swarm.ConfigSpec.Data carries the config bytes.
