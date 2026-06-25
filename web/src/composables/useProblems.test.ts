@@ -42,12 +42,17 @@ vi.mock('@/api/agents', () => ({
   listAgents: vi.fn(),
   agentKeys: { list: () => ['agents', 'list'] },
 }))
-vi.mock('@lucide/vue', () => ({ WifiOff: {} }))
+vi.mock('@/api/images', () => ({
+  listImages: vi.fn(),
+  imageKeys: { list: () => ['images', 'list'] },
+}))
+vi.mock('@lucide/vue', () => ({ WifiOff: {}, ImageOff: {} }))
 
-function mountProblems(services: unknown[], agents: unknown[]) {
+function mountProblems(services: unknown[], agents: unknown[], images: unknown[] = []) {
   mockUseQuery
     .mockReturnValueOnce({ data: ref({ items: services }) })
     .mockReturnValueOnce({ data: ref(agents) })
+    .mockReturnValueOnce({ data: ref({ items: images }) })
 
   let result: ReturnType<typeof useProblems>
   mount(defineComponent({
@@ -164,10 +169,37 @@ describe('useProblems / problems computed', () => {
     expect(problems.value.map((p) => p.kind)).toEqual(['replica deficit', 'agent offline'])
   })
 
+  it('adds auth-failed image as problem', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: '401 Unauthorized' },
+    ])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('registry auth failed')
+    expect(problems.value[0].severity).toBe('warn')
+    expect(problems.value[0].title).toBe('ghcr.io/org/app:latest')
+    expect(problems.value[0].detail).toBe('401 Unauthorized')
+  })
+
+  it('skips image with non-auth-failed state', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'nginx:latest', updateState: 'update-available' },
+    ])
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('navigate() for auth-failed image pushes to /resources/images', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: null },
+    ])
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/resources/images')
+  })
+
   it('handles null servicesData gracefully', () => {
     mockUseQuery
       .mockReturnValueOnce({ data: ref(null) })
       .mockReturnValueOnce({ data: ref([]) })
+      .mockReturnValueOnce({ data: ref({ items: [] }) })
 
     let result: ReturnType<typeof useProblems>
     mount(defineComponent({
