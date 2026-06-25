@@ -193,6 +193,21 @@ async function handleRefreshDigest(e: Event) {
   }
 }
 
+async function handleForceRefresh(e: Event) {
+  e.stopPropagation()
+  try {
+    await refreshDigest(props.service.serviceId, true)
+    toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+  } catch (err) {
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.service.name })))
+  }
+}
+
 const staleTooltip = 'Agent offline — action unavailable'
 </script>
 
@@ -400,6 +415,7 @@ const staleTooltip = 'Agent offline — action unavailable'
                 <button
                   class="ovf-item"
                   :disabled="stale || undefined"
+                  @click="handleForceRefresh"
                 >
                   <RefreshCw :size="15" />
                   {{ t('workloads.card.action.forceRefresh') }}

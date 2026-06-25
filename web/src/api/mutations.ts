@@ -21,6 +21,7 @@ import { apiFetch } from './client'
 import type { components } from './types.gen'
 
 export type ActionAccepted = components['schemas']['ActionAccepted']
+export type ImageCheckResult = components['schemas']['ImageCheckResult']
 
 export function restartService(serviceId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/restart`, { method: 'POST' })
@@ -48,6 +49,6 @@ export function refreshDigest(serviceId: string, override = false): Promise<Acti
 }
 
 // fallow-ignore-next-line unused-export
-export function checkService(serviceId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/services/${serviceId}/check`, { method: 'POST' })
+export function checkService(serviceId: string): Promise<ImageCheckResult> {
+  return apiFetch<ImageCheckResult>(`/api/services/${serviceId}/check`, { method: 'POST' })
 }

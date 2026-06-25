@@ -41,7 +41,7 @@ const (
 	EventAuditEvent             EventType = "audit.event"
 	EventLogsChunk              EventType = "logs.chunk"
 	EventLogsEnd                EventType = "logs.end"
-	EventImageCheckCompleted    EventType = "digest_refresh.completed"
+	EventImageCheckCompleted    EventType = "image.check_completed"
 	EventDigestRefreshApplied   EventType = "digest_refresh.applied"
 	EventDigestRefreshFailed    EventType = "digest_refresh.failed"
 )
