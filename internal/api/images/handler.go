@@ -187,6 +187,8 @@ type imageListResponse struct {
 
 // List returns one aggregate row per distinct image reference tracked across services and containers.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
+	limit, offset := apierr.ParsePagination(req)
+
 	items, err := hdl.listImages(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "list images", err)
@@ -194,9 +196,12 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	total := len(items)
+	page := apierr.Paginate(items, offset, limit)
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(imageListResponse{Items: items, Total: len(items)})
+	encErr := json.NewEncoder(resp).Encode(imageListResponse{Items: page, Total: total})
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode images", encErr)
 	}
@@ -248,6 +253,7 @@ func (hdl *Handler) listImages(ctx context.Context) ([]imageJSON, error) {
 	return buildImageAggregates(checks, services, containers), nil
 }
 
+//nolint:gocyclo,cyclop // inherent: service loop + container loop + check loop + state derivation loop
 func buildImageAggregates(
 	checks []db.ImageCheck,
 	services []db.Service,
@@ -292,11 +298,17 @@ func buildImageAggregates(
 		svc := &services[idx]
 		img := agg[svc.ImageRef]
 
-		if img == nil || img.UpdateState != nil {
+		if img == nil {
 			continue
 		}
 
-		deriveImageState(img, svc)
+		state, src := deriveImageStateForService(img, svc)
+		if state != "" &&
+			imageStatePriority(state) > imageStatePriority(ptrOrEmpty(img.UpdateState)) {
+			stateCopy := state
+			img.UpdateState = &stateCopy
+			img.PolicySource = &src
+		}
 	}
 
 	result := make([]imageJSON, 0, len(agg))
@@ -372,17 +384,49 @@ func applyCheckData(img *imageJSON, checks []db.ImageCheck) {
 	}
 }
 
-func deriveImageState(img *imageJSON, svc *db.Service) {
-	ref := img.ImageRef
+// Priority levels for imageStatePriority. Higher = more actionable.
+const (
+	prioAuthFailed      = 5
+	prioUpdateAvailable = 4
+)
 
-	parsed, parseErr := image.Parse(ref)
+// imageStatePriority returns a numeric priority for a given update state so that
+// the most actionable state wins when multiple services share the same image ref.
+// Higher number = higher priority.
+func imageStatePriority(state string) int {
+	switch state {
+	case imagecheck.StateAuthFailed:
+		return prioAuthFailed
+	case imagecheck.StateUpdateAvailable:
+		return prioUpdateAvailable
+	case imagecheck.StateMajorAvailable:
+		return 3
+	case imagecheck.StateCurrent:
+		return 2
+	case imagecheck.StateMonitor:
+		return 1
+	case imagecheck.StatePinned:
+		return 0
+	default:
+		return -1
+	}
+}
+
+func ptrOrEmpty(ptr *string) string {
+	if ptr == nil {
+		return ""
+	}
+
+	return *ptr
+}
+
+// deriveImageStateForService returns the update state and policy source for a single
+// service's contribution to an image aggregate. The caller is responsible for choosing
+// the highest-priority result across all services that share the same image ref.
+func deriveImageStateForService(img *imageJSON, svc *db.Service) (state, policySource string) {
+	parsed, parseErr := image.Parse(img.ImageRef)
 	if parseErr == nil && (image.IsDigestPinned(parsed) || image.IsSemverPinned(parsed)) {
-		pinnedState := imagecheck.StatePinned
-		src := string(labels.SourceDefault)
-		img.UpdateState = &pinnedState
-		img.PolicySource = &src
-
-		return
+		return imagecheck.StatePinned, string(labels.SourceDefault)
 	}
 
 	var lblMap map[string]string
@@ -396,35 +440,24 @@ func deriveImageState(img *imageJSON, svc *db.Service) {
 
 	pol := labels.Read(lblMap, labels.Defaults{})
 	polSrc := string(pol.UpdateSource)
-	img.PolicySource = &polSrc
 
 	if pol.Update == labels.UpdateMonitorOnly || pol.Update == labels.UpdateDisabled {
-		monitorState := imagecheck.StateMonitor
-		img.UpdateState = &monitorState
-
-		return
+		return imagecheck.StateMonitor, polSrc
 	}
 
 	if img.FailureClass != nil {
-		authState := imagecheck.StateAuthFailed
-		img.UpdateState = &authState
-
-		return
+		return imagecheck.StateAuthFailed, polSrc
 	}
 
 	if img.RemoteDigest != nil {
-		runningDigest := ""
-
-		if img.RunningDigest != nil {
-			runningDigest = *img.RunningDigest
-		}
+		runningDigest := ptrOrEmpty(img.RunningDigest)
 
 		if runningDigest != "" && runningDigest == *img.RemoteDigest {
-			currentState := imagecheck.StateCurrent
-			img.UpdateState = &currentState
-		} else {
-			updateState := imagecheck.StateUpdateAvailable
-			img.UpdateState = &updateState
+			return imagecheck.StateCurrent, polSrc
 		}
+
+		return imagecheck.StateUpdateAvailable, polSrc
 	}
+
+	return "", polSrc
 }

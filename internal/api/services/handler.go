@@ -23,6 +23,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -30,7 +31,9 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/labels"
 )
 
 const contentTypeJSON = "application/json"
@@ -118,12 +121,19 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	checksByRef, checksErr := hdl.loadChecksByRef(req.Context())
+	if checksErr != nil {
+		apierr.WriteInternal(resp, "list image checks", checksErr)
+
+		return
+	}
+
 	total := len(rows)
 	page := apierr.Paginate(rows, offset, limit)
 
 	items := make([]serviceJSON, 0, len(page))
 	for idx := range page {
-		items = append(items, serviceToJSON(&page[idx]))
+		items = append(items, serviceToJSON(&page[idx], checksByRef))
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -151,15 +161,43 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	checksByRef, checksErr := hdl.loadChecksByRef(req.Context())
+	if checksErr != nil {
+		apierr.WriteInternal(resp, "get image check", checksErr)
+
+		return
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(serviceToJSON(row))
+	encErr := json.NewEncoder(resp).Encode(serviceToJSON(row, checksByRef))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode service", encErr)
 	}
 }
 
-func serviceToJSON(row *db.Service) serviceJSON {
+// loadChecksByRef returns a map of imageRef → most-recent ImageCheck using the cached
+// image_checks table. Platform-level rows for the same ref are collapsed to one entry
+// (the first returned, which is ordered by last_check_at desc in the query).
+func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string]db.ImageCheck, error) {
+	checks, err := hdl.queries.ListImageChecks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list image checks: %w", err)
+	}
+
+	result := make(map[string]db.ImageCheck, len(checks))
+
+	for idx := range checks {
+		chk := checks[idx]
+		if _, exists := result[chk.ImageRef]; !exists {
+			result[chk.ImageRef] = chk
+		}
+	}
+
+	return result, nil
+}
+
+func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) serviceJSON {
 	rec := serviceJSON{
 		ServiceID:   row.ServiceID,
 		Name:        row.Name,
@@ -198,5 +236,92 @@ func serviceToJSON(row *db.Service) serviceJSON {
 		rec.Labels = &raw
 	}
 
+	chk, hasCheck := checksByRef[row.ImageRef]
+
+	var chkPtr *db.ImageCheck
+
+	if hasCheck {
+		chkPtr = &chk
+	}
+
+	state, polSrc := serviceImageState(row, chkPtr)
+
+	if state != "" {
+		rec.UpdateState = &state
+	}
+
+	if polSrc != "" {
+		rec.PolicySource = &polSrc
+	}
+
+	rec.Forensics = serviceForensics(row, chkPtr, state)
+
 	return rec
+}
+
+// serviceImageState derives (updateState, policySource) from a service row and its
+// latest cached image check. Returns empty strings when state cannot be determined.
+func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource string) {
+	parsed, parseErr := image.Parse(svc.ImageRef)
+	if parseErr == nil && (image.IsDigestPinned(parsed) || image.IsSemverPinned(parsed)) {
+		return imagecheck.StatePinned, string(labels.SourceDefault)
+	}
+
+	var lblMap map[string]string
+
+	if svc.Labels.Valid {
+		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
+	}
+
+	pol := labels.Read(lblMap, labels.Defaults{})
+	polSrc := string(pol.UpdateSource)
+
+	if pol.Update == labels.UpdateMonitorOnly || pol.Update == labels.UpdateDisabled {
+		return imagecheck.StateMonitor, polSrc
+	}
+
+	if chk == nil {
+		return "", polSrc
+	}
+
+	if chk.FailureClass.Valid && chk.FailureClass.String != "" {
+		return imagecheck.StateAuthFailed, polSrc
+	}
+
+	if chk.RemoteDigest.Valid && chk.RemoteDigest.String != "" {
+		runningDigest := ""
+
+		if svc.ImageDigest.Valid {
+			runningDigest = svc.ImageDigest.String
+		}
+
+		if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
+			return imagecheck.StateCurrent, polSrc
+		}
+
+		return imagecheck.StateUpdateAvailable, polSrc
+	}
+
+	return "", polSrc
+}
+
+func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *forensicsJSON {
+	foren := &forensicsJSON{
+		DeclaredRef: svc.ImageRef,
+	}
+
+	if svc.ImageDigest.Valid {
+		foren.ResolvedDigest = svc.ImageDigest.String
+	}
+
+	if updateState != "" {
+		foren.UpdateState = &updateState
+	}
+
+	if chk != nil && chk.FailureDetail.Valid && chk.FailureDetail.String != "" {
+		detail := chk.FailureDetail.String
+		foren.UpdateMsg = &detail
+	}
+
+	return foren
 }
