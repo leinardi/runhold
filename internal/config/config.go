@@ -110,12 +110,29 @@ type AuthConfig struct {
 	APITokens      []APITokenAuthConfig   `koanf:"api_tokens"`
 }
 
+// RegistryAuthConfig holds credentials for a single private registry.
+// Only file-backed credentials are supported; plaintext passwords are rejected
+// at load time to prevent accidental secret exposure via config files or env vars.
+type RegistryAuthConfig struct {
+	Type         string `koanf:"type"`          // must be "file"
+	UsernameFile string `koanf:"username_file"` // path to a file containing the username
+	PasswordFile string `koanf:"password_file"` // path to a file containing the password/token
+	Password     string `koanf:"password"`      // always rejected — use password_file instead
+}
+
+// RegistryConfig holds connection settings for a single private registry host.
+type RegistryConfig struct {
+	Host string             `koanf:"host"`
+	Auth RegistryAuthConfig `koanf:"auth"`
+}
+
 // Config is the root configuration object for the controller.
 type Config struct {
-	Server ServerConfig `koanf:"server"`
-	Log    LogConfig    `koanf:"log"`
-	DB     DBConfig     `koanf:"db"`
-	Auth   AuthConfig   `koanf:"auth"`
+	Server     ServerConfig     `koanf:"server"`
+	Log        LogConfig        `koanf:"log"`
+	DB         DBConfig         `koanf:"db"`
+	Auth       AuthConfig       `koanf:"auth"`
+	Registries []RegistryConfig `koanf:"registries"`
 }
 
 // Load builds a Config from defaults, an optional YAML file, and environment variables.
