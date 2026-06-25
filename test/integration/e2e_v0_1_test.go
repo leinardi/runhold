@@ -47,6 +47,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 	agentTransport "github.com/leinardi/runhold/internal/transport/agent"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -82,7 +83,7 @@ func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
 	auditor := audit.New(queries)
 
 	authCfg := config.AuthConfig{BootstrapToken: bootstrapTok}
-	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries)
+	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries, registry.New(nil, 0))
 
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
@@ -344,7 +345,7 @@ func TestE2E_Auth(t *testing.T) {
 		},
 	}
 
-	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries)
+	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries, registry.New(nil, 0))
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 

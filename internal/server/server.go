@@ -22,6 +22,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	apiAudit "github.com/leinardi/runhold/internal/api/audit"
 	"github.com/leinardi/runhold/internal/api/configs"
 	"github.com/leinardi/runhold/internal/api/containers"
+	apiImages "github.com/leinardi/runhold/internal/api/images"
 	apiLogs "github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/api/nodes"
@@ -51,6 +53,9 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/transport/hub"
 )
 
@@ -58,6 +63,7 @@ const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 30 * time.Second
 	writeTimeout      = 30 * time.Second
+	startupSweepDelay = 30 * time.Second
 	idleTimeout       = 2 * time.Minute
 	contentTypeJSON   = "application/json"
 )
@@ -79,6 +85,8 @@ type Server struct {
 	logsHdl       *apiLogs.Handler
 	streamHdl     *stream.Handler
 	auditHdl      *apiAudit.Handler
+	imagesHdl     *apiImages.Handler
+	engine        *imagecheck.Engine
 	hub           *hub.Hub
 	dispatcher    *dispatcher.Dispatcher
 }
@@ -99,7 +107,7 @@ func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
 	return err //nolint:wrapcheck // pass-through; the inner auditor already provides error context
 }
 
-// New constructs a Server wired with all v0.1 routes.
+// New constructs a Server wired with all routes.
 //
 //nolint:gocritic // AuthConfig passed by value intentionally; callers use cfg.Auth or inline literals
 func New(
@@ -107,6 +115,7 @@ func New(
 	authCfg config.AuthConfig,
 	auditor audit.Auditor,
 	queries *db.Queries,
+	regClient registry.Client,
 ) *Server {
 	bus := eventbus.New()
 	agentHub := hub.New(queries, bus)
@@ -124,6 +133,8 @@ func New(
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
 	auditHdl := apiAudit.New(queries)
+	engine := imagecheck.New(queries, regClient, bus)
+	imagesHdl := apiImages.New(queries, engine)
 	srv := &Server{
 		auditor:       wrappedAuditor,
 		authCfg:       authCfg,
@@ -139,6 +150,8 @@ func New(
 		logsHdl:       logsHdl,
 		streamHdl:     streamHdl,
 		auditHdl:      auditHdl,
+		imagesHdl:     imagesHdl,
+		engine:        engine,
 		hub:           agentHub,
 		dispatcher:    agentDispatcher,
 	}
@@ -167,6 +180,32 @@ func (srv *Server) ListenAndServe() error {
 	}
 
 	return nil
+}
+
+// StartupSweep runs a one-shot image-check sweep in the background after a short
+// delay so agents have time to push their initial inventory snapshot.
+func (srv *Server) StartupSweep(ctx context.Context) {
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(startupSweepDelay):
+		}
+
+		logger.L().Info("starting startup image-check sweep")
+
+		summary, err := srv.engine.CheckAll(ctx)
+		if err != nil {
+			logger.L().Warn("startup image-check sweep failed", slog.String("err", err.Error()))
+
+			return
+		}
+
+		logger.L().Info("startup image-check sweep complete",
+			slog.Int("checked", summary.Checked),
+			slog.Int("updateAvailable", summary.UpdateAvailable),
+			slog.Int("authFailed", summary.AuthFailed))
+	}()
 }
 
 // Shutdown gracefully drains in-flight requests.
@@ -241,6 +280,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Post("/containers/{id}/restart", srv.containersHdl.Restart)
 				adminRouter.Post("/containers/{id}/stop", srv.containersHdl.Stop)
 				adminRouter.Delete("/containers/{id}", srv.containersHdl.Remove)
+
+				// Image check endpoints (v0.2).
+				adminRouter.Post("/images/check", srv.imagesHdl.CheckAll)
+				adminRouter.Post("/services/{id}/check", srv.imagesHdl.CheckService)
 			})
 		})
 	})

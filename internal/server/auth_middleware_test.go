@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 )
 
@@ -57,7 +58,13 @@ func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server
 	}
 
 	queries := db.New(sqlDB)
-	srv := server.New(config.ServerConfig{Addr: ":0"}, authCfg, audit.New(queries), queries)
+	srv := server.New(
+		config.ServerConfig{Addr: ":0"},
+		authCfg,
+		audit.New(queries),
+		queries,
+		registry.New(nil, 0),
+	)
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 

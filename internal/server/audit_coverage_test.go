@@ -99,6 +99,9 @@ var auditExemptSpecRoutes = map[string]struct{}{
 	"POST /api/containers/{containerId}/logs": {},
 	"POST /api/services/{serviceId}/logs":     {},
 	"DELETE /api/streams/{streamId}":          {},
+	// Image-check endpoints query the remote registry; they do not mutate Docker state.
+	"POST /api/images/check":               {},
+	"POST /api/services/{serviceId}/check": {},
 }
 
 // startFakeAgentResponder answers every action.request envelope with a success

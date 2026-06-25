@@ -490,6 +490,55 @@ components:
         message:
           type: string
 
+    ImageCheckResult:
+      type: object
+      required: [serviceId, serviceName, imageRef, updateState, policySource]
+      properties:
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        imageRef:
+          type: string
+        platform:
+          type: string
+        updateState:
+          type: string
+          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+        policySource:
+          type: string
+          enum: [label, inferred, config, default]
+        remoteDigest:
+          type: string
+        indexDigest:
+          type: string
+        failureClass:
+          type: string
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport]
+        failureDetail:
+          type: string
+
+    ImageCheckSummary:
+      type: object
+      required: [checked, current, updateAvailable, authFailed, pinned, monitor, results]
+      properties:
+        checked:
+          type: integer
+        current:
+          type: integer
+        updateAvailable:
+          type: integer
+        authFailed:
+          type: integer
+        pinned:
+          type: integer
+        monitor:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageCheckResult"
+
   responses:
     Unauthorized:
       description: Missing or invalid bearer token.
@@ -853,6 +902,52 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/services/{serviceId}/check:
+    post:
+      tags: [services, images]
+      summary: Check image digest for a service
+      description: >
+        Resolves the remote image digest for the service and computes its update state.
+        Requires admin role.
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Image check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageCheckResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/images/check:
+    post:
+      tags: [images]
+      summary: Check image digests for all services
+      description: >
+        Sweeps all tracked services and resolves remote image digests.
+        Requires admin role.
+      responses:
+        "200":
+          description: Sweep summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageCheckSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/services/{serviceId}/logs:
     post:

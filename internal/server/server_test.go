@@ -29,6 +29,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 )
 
@@ -41,7 +42,7 @@ func newTestServer(t *testing.T) http.Handler {
 
 	cfg := config.ServerConfig{Addr: ":0"}
 	queries := db.New(&sql.DB{})
-	srv := server.New(cfg, config.AuthConfig{}, noopAuditor{}, queries)
+	srv := server.New(cfg, config.AuthConfig{}, noopAuditor{}, queries, registry.New(nil, 0))
 
 	return srv.Handler()
 }

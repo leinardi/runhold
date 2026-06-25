@@ -38,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -65,7 +66,13 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 	queries := db.New(sqlDB)
 	auditor := audit.New(queries)
 	cfg := config.ServerConfig{Addr: ":0"}
-	srv := server.New(cfg, config.AuthConfig{BootstrapToken: bootstrapToken}, auditor, queries)
+	srv := server.New(
+		cfg,
+		config.AuthConfig{BootstrapToken: bootstrapToken},
+		auditor,
+		queries,
+		registry.New(nil, 0),
+	)
 
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
