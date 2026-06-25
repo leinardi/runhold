@@ -20,6 +20,7 @@
 package registry_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -27,11 +28,13 @@ import (
 	"testing"
 	"time"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/registry"
 )
 
@@ -218,4 +221,97 @@ func TestDigestCache_MissAfterTTL(t *testing.T) {
 
 	_, ok := cache.Get("key")
 	assert.False(t, ok, "entry should be expired")
+}
+
+// ---------------------------------------------------------------------------
+// ResolveDigest — digest-only reference guard
+// ---------------------------------------------------------------------------
+
+func TestResolveDigest_DigestOnlyRefRejected(t *testing.T) {
+	t.Parallel()
+
+	client := registry.New(nil, 0)
+
+	ref, err := image.Parse(
+		"nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	)
+	require.NoError(t, err)
+	require.True(t, ref.HasDigest)
+	require.False(t, ref.HasTag)
+
+	_, resolveErr := client.ResolveDigest(
+		context.Background(),
+		ref,
+		registry.Platform{OS: "linux", Arch: "amd64"},
+	)
+	require.Error(t, resolveErr)
+	assert.ErrorIs(t, resolveErr, registry.ErrManifestMismatch,
+		"digest-only ref should return ErrManifestMismatch, got: %v", resolveErr)
+}
+
+// ---------------------------------------------------------------------------
+// platformMatches — variant-aware matching
+// ---------------------------------------------------------------------------
+
+func TestPlatformMatches(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		entry   *v1.Platform
+		want    registry.Platform
+		matches bool
+	}{
+		{
+			name:    "nil entry never matches",
+			entry:   nil,
+			want:    registry.Platform{OS: "linux", Arch: "amd64"},
+			matches: false,
+		},
+		{
+			name:    "exact match amd64",
+			entry:   &v1.Platform{OS: "linux", Architecture: "amd64"},
+			want:    registry.Platform{OS: "linux", Arch: "amd64"},
+			matches: true,
+		},
+		{
+			name:    "arch mismatch",
+			entry:   &v1.Platform{OS: "linux", Architecture: "arm64"},
+			want:    registry.Platform{OS: "linux", Arch: "amd64"},
+			matches: false,
+		},
+		{
+			name:    "variant required — correct variant matches",
+			entry:   &v1.Platform{OS: "linux", Architecture: "arm", Variant: "v7"},
+			want:    registry.Platform{OS: "linux", Arch: "arm", Variant: "v7"},
+			matches: true,
+		},
+		{
+			name:    "variant required — wrong variant rejected",
+			entry:   &v1.Platform{OS: "linux", Architecture: "arm", Variant: "v8"},
+			want:    registry.Platform{OS: "linux", Arch: "arm", Variant: "v7"},
+			matches: false,
+		},
+		{
+			name:    "no variant specified — entry with variant accepted",
+			entry:   &v1.Platform{OS: "linux", Architecture: "arm", Variant: "v7"},
+			want:    registry.Platform{OS: "linux", Arch: "arm"},
+			matches: true,
+		},
+		{
+			name:    "no variant specified — entry without variant accepted",
+			entry:   &v1.Platform{OS: "linux", Architecture: "amd64"},
+			want:    registry.Platform{OS: "linux", Arch: "amd64"},
+			matches: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := registry.PlatformMatchesForTest(tc.entry, tc.want)
+			assert.Equal(t, tc.matches, got)
+		})
+	}
 }

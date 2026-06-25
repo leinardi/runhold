@@ -19,7 +19,16 @@
 
 package registry
 
-import "time"
+import (
+	"time"
+
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+)
+
+// PlatformMatchesForTest exposes platformMatches for unit testing.
+func PlatformMatchesForTest(entry *v1.Platform, want Platform) bool {
+	return platformMatches(entry, want)
+}
 
 // ClassifyError exposes the internal classifyError function for unit tests.
 var ClassifyError = classifyError
