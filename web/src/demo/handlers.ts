@@ -65,6 +65,8 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/services\/([^/]+)$/, m => req(adapter.getServiceData(m[1]), 'service', m[1])],
   ['POST', /^\/api\/services\/([^/]+)\/logs$/, () => startLogs()],
   ['POST', /^\/api\/services\/([^/]+)\/restart$/, () => adapter.demoActionData()],
+  ['POST', /^\/api\/services\/([^/]+)\/refresh-digest$/, () => adapter.demoActionData()],
+  ['POST', /^\/api\/services\/([^/]+)\/check$/, () => adapter.demoActionData()],
   ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
   // Tasks
   ['GET', /^\/api\/tasks$/, (_, p) => adapter.listTasksData(p)],
@@ -87,6 +89,9 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/configs\/([^/]+)$/, m => req(adapter.getConfigData(m[1]), 'config', m[1])],
   ['GET', /^\/api\/secrets$/, () => adapter.listSecretsData()],
   ['GET', /^\/api\/secrets\/([^/]+)$/, m => req(adapter.getSecretData(m[1]), 'secret', m[1])],
+  // Images
+  ['GET', /^\/api\/images$/, () => adapter.listImagesData()],
+  ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
   // Audit
   ['GET', /^\/api\/audit$/, (_, p) => adapter.listAuditData(p)],
   ['GET', /^\/api\/audit\/([^/]+)$/, m => req(adapter.getAuditData(m[1]), 'audit', m[1])],

@@ -7,7 +7,10 @@
       "removeError": "Failed to remove {name}",
       "idCopied": "Workload ID copied",
       "idCopyError": "Failed to copy workload ID",
-      "digestRefreshV02": "Digest refresh available in v0.2"
+      "digestRefresh": {
+        "success": "Digest refresh dispatched for {name}",
+        "failed": "Digest refresh failed for {name}"
+      }
     },
     "container": {
       "restartStarted": "Restarting {name}",

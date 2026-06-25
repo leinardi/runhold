@@ -25,6 +25,7 @@ import { nodeKeys } from '@/api/nodes'
 import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
+import { imageKeys } from '@/api/images'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { isConnected, isReconnecting, scheduleRetry, resetRetry } from './useConnectionState'
 
@@ -76,6 +77,24 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
     },
     'agent.status_changed': () => void queryClient.invalidateQueries({ queryKey: agentKeys.all }),
     'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
+    'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),
+    'digest_refresh.applied': (payload) => {
+      const p = payload as GenericPayload | undefined
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+    },
+    'digest_refresh.skipped': (payload) => {
+      const p = payload as GenericPayload | undefined
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    },
+    'digest_refresh.failed': (payload) => {
+      const p = payload as GenericPayload | undefined
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+    },
     'logs.chunk': (payload) => {
       const chunk = payload as LogsChunkPayload | undefined
       if (chunk?.streamId) dispatchLogChunk(chunk.streamId, chunk.lines ?? [])

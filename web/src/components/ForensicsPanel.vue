@@ -21,24 +21,27 @@
 import { XCircle } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { DLWorkloadForensics } from '@/demo/dataset'
+import type { components } from '@/api/types.gen'
 import ConditionBadge from './ConditionBadge.vue'
 import StatusBadge from './StatusBadge.vue'
 
+type ServiceForensics = components['schemas']['ServiceForensics']
+
 const props = defineProps<{
-  forensics: DLWorkloadForensics
+  forensics: ServiceForensics | null
 }>()
 
 const { t } = useI18n()
 
 const rollbackStatus = computed(() => {
-  if (!props.forensics.rollback) return 'updating'
+  if (!props.forensics?.rollback) return 'updating'
   return props.forensics.rollbackPhase === 'completed' ? 'running' : 'paused'
 })
 </script>
 
 <template>
-  <div class="forensics-panel">
+  <p v-if="!forensics" class="spec-empty">{{ t('workloads.detail.forensicsEmpty') }}</p>
+  <div v-else class="forensics-panel">
     <div v-if="forensics.rollback" class="badge-row">
       <ConditionBadge type="rollback-detected" />
       <span v-if="forensics.rollbackPhase" class="typechip lg">

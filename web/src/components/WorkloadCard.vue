@@ -48,7 +48,7 @@ import { serviceKeys } from '@/api/services'
 import { containerKeys } from '@/api/containers'
 import { taskKeys } from '@/api/tasks'
 import { auditKeys } from '@/api/audit'
-import { restartService, deleteService } from '@/api/mutations'
+import { restartService, deleteService, refreshDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import { serviceStatus } from '@/lib/serviceStatus'
@@ -178,9 +178,19 @@ async function handleCopyId(e: Event) {
   }
 }
 
-function handleRefreshDigest(e: Event) {
+async function handleRefreshDigest(e: Event) {
   e.stopPropagation()
-  toast.success(t('toast.workload.digestRefreshV02'))
+  try {
+    await refreshDigest(props.service.serviceId)
+    toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+  } catch (err) {
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.service.name })))
+  }
 }
 
 const staleTooltip = 'Agent offline — action unavailable'
