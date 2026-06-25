@@ -41,6 +41,9 @@ const (
 	EventAuditEvent             EventType = "audit.event"
 	EventLogsChunk              EventType = "logs.chunk"
 	EventLogsEnd                EventType = "logs.end"
+	EventImageCheckCompleted    EventType = "digest_refresh.completed"
+	EventDigestRefreshApplied   EventType = "digest_refresh.applied"
+	EventDigestRefreshFailed    EventType = "digest_refresh.failed"
 )
 
 // Event is a single published message on the bus.

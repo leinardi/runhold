@@ -584,6 +584,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/services/{serviceId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check image digest for a service
+         * @description Resolves the remote image digest for the service and computes its update state. Requires admin role.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image check result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImageCheckResult"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check image digests for all services
+         * @description Sweeps all tracked services and resolves remote image digests. Requires admin role.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sweep summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImageCheckSummary"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services/{serviceId}/logs": {
         parameters: {
             query?: never;
@@ -1714,6 +1799,30 @@ export interface components {
             /** @enum {string} */
             status: "accepted";
             message?: string;
+        };
+        ImageCheckResult: {
+            serviceId: string;
+            serviceName: string;
+            imageRef: string;
+            platform?: string;
+            /** @enum {string} */
+            updateState: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed";
+            /** @enum {string} */
+            policySource: "label" | "inferred" | "config" | "default";
+            remoteDigest?: string;
+            indexDigest?: string;
+            /** @enum {string} */
+            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport";
+            failureDetail?: string;
+        };
+        ImageCheckSummary: {
+            checked: number;
+            current: number;
+            updateAvailable: number;
+            authFailed: number;
+            pinned: number;
+            monitor: number;
+            results: components["schemas"]["ImageCheckResult"][];
         };
     };
     responses: {

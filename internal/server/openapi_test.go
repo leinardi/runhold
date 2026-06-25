@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 )
 
@@ -91,6 +92,7 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 		config.AuthConfig{},
 		audit.New(queries),
 		queries,
+		registry.New(nil, 0),
 	)
 
 	return srv.Handler()
@@ -100,7 +102,13 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 
 	queries := db.New(&sql.DB{})
-	srv := server.New(config.ServerConfig{Addr: ":0"}, config.AuthConfig{}, noopAuditor{}, queries)
+	srv := server.New(
+		config.ServerConfig{Addr: ":0"},
+		config.AuthConfig{},
+		noopAuditor{},
+		queries,
+		registry.New(nil, 0),
+	)
 
 	return srv.Handler()
 }

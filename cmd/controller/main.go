@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 )
 
@@ -85,7 +86,15 @@ func run() error {
 
 	queries := db.New(database)
 	auditor := audit.New(queries)
-	srv := server.New(cfg.Server, cfg.Auth, auditor, queries)
+
+	credStore, credErr := registry.NewCredentialStore(cfg.Registries)
+	if credErr != nil {
+		return fmt.Errorf("build credential store: %w", credErr)
+	}
+
+	regClient := registry.New(credStore, 0)
+	srv := server.New(cfg.Server, cfg.Auth, auditor, queries, regClient)
+	srv.StartupSweep(ctx)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
 
