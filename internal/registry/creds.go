@@ -1,0 +1,129 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package registry
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/google/go-containerregistry/pkg/authn"
+
+	"github.com/leinardi/runhold/internal/config"
+)
+
+const authTypeFile = "file"
+
+var (
+	errUsernameFileRequired = errors.New(`username_file is required for auth type "file"`)
+	errPasswordFileRequired = errors.New(`password_file is required for auth type "file"`)
+)
+
+// credential holds the decoded username and password for one registry host.
+type credential struct {
+	username string
+	password Secret
+}
+
+// CredentialStore maps registry hostnames to file-backed credentials.
+// Hosts not present in the store fall back to anonymous access.
+type CredentialStore struct {
+	entries map[string]credential
+}
+
+// NewCredentialStore builds a CredentialStore from the controller's registry
+// configuration.
+//
+// Security rules enforced at load time:
+//   - Plaintext password values (config.RegistryAuthConfig.Password != "") are
+//     rejected with an error — only file-backed passwords are accepted.
+//   - auth.type must be "file"; other values are rejected.
+func NewCredentialStore(configs []config.RegistryConfig) (*CredentialStore, error) {
+	store := &CredentialStore{
+		entries: make(map[string]credential, len(configs)),
+	}
+
+	for idx := range configs {
+		regCfg := &configs[idx]
+
+		if regCfg.Auth.Password != "" {
+			return nil, fmt.Errorf( //nolint:err113 // plaintext password rejection is a deliberate security gate
+				"registry %q: plaintext password is not allowed; use password_file instead",
+				regCfg.Host,
+			)
+		}
+
+		if regCfg.Auth.Type != authTypeFile {
+			return nil, fmt.Errorf( //nolint:err113 // dynamic error with registry host name
+				"registry %q: unsupported auth type %q; only %q is supported",
+				regCfg.Host, regCfg.Auth.Type, authTypeFile,
+			)
+		}
+
+		cred, err := loadCredential(regCfg)
+		if err != nil {
+			return nil, fmt.Errorf("registry %q: %w", regCfg.Host, err)
+		}
+
+		store.entries[regCfg.Host] = cred
+	}
+
+	return store, nil
+}
+
+// AuthFor returns an authn.Authenticator for the given registry hostname.
+// Returns authn.Anonymous for hosts not present in the store.
+//
+//nolint:ireturn // authn.Authenticator is the stable interface boundary from go-containerregistry
+func (cs *CredentialStore) AuthFor(host string) authn.Authenticator {
+	cred, ok := cs.entries[host]
+	if !ok {
+		return authn.Anonymous
+	}
+
+	return authn.FromConfig(authn.AuthConfig{
+		Username: cred.username,
+		Password: cred.password.Value(),
+	})
+}
+
+func loadCredential(regCfg *config.RegistryConfig) (credential, error) {
+	if regCfg.Auth.UsernameFile == "" {
+		return credential{}, errUsernameFileRequired
+	}
+
+	if regCfg.Auth.PasswordFile == "" {
+		return credential{}, errPasswordFileRequired
+	}
+
+	userSecret, err := SecretFromFile(regCfg.Auth.UsernameFile)
+	if err != nil {
+		return credential{}, fmt.Errorf("load username: %w", err)
+	}
+
+	passSecret, err := SecretFromFile(regCfg.Auth.PasswordFile)
+	if err != nil {
+		return credential{}, fmt.Errorf("load password: %w", err)
+	}
+
+	return credential{
+		username: userSecret.Value(),
+		password: passSecret,
+	}, nil
+}
