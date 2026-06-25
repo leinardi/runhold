@@ -17,12 +17,12 @@
 
 -- name: UpsertContainer :exec
 INSERT INTO containers (
-    container_id, agent_id, node_id, name, image_ref, image_id,
+    container_id, agent_id, node_id, name, image_ref, image_id, image_digest,
     status, health_status, restart_count, ports, labels,
     compose_project, compose_service, swarm_task_id, swarm_service_id,
     created_at, started_at, finished_at, collected_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?
@@ -33,6 +33,7 @@ ON CONFLICT(container_id) DO UPDATE SET
     name             = excluded.name,
     image_ref        = excluded.image_ref,
     image_id         = excluded.image_id,
+    image_digest     = excluded.image_digest,
     status           = excluded.status,
     health_status    = excluded.health_status,
     restart_count    = excluded.restart_count,

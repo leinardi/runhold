@@ -29,7 +29,7 @@ func (q *Queries) DeleteStaleContainers(ctx context.Context, collectedAt string)
 }
 
 const getContainerByID = `-- name: GetContainerByID :one
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers WHERE container_id = ? LIMIT 1
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers WHERE container_id = ? LIMIT 1
 `
 
 func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Container, error) {
@@ -56,12 +56,13 @@ func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Con
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.CollectedAt,
+		&i.ImageDigest,
 	)
 	return i, err
 }
 
 const listContainers = `-- name: ListContainers :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers ORDER BY name ASC
 `
 
 func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
@@ -94,6 +95,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.CollectedAt,
+			&i.ImageDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -109,7 +111,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 }
 
 const listContainersByAgent = `-- name: ListContainersByAgent :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers WHERE agent_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers WHERE agent_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullString) ([]Container, error) {
@@ -142,6 +144,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.CollectedAt,
+			&i.ImageDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -157,7 +160,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 }
 
 const listContainersByNode = `-- name: ListContainersByNode :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers WHERE node_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers WHERE node_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullString) ([]Container, error) {
@@ -190,6 +193,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.CollectedAt,
+			&i.ImageDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -205,7 +209,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 }
 
 const listContainersByStatus = `-- name: ListContainersByStatus :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers WHERE status = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers WHERE status = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]Container, error) {
@@ -238,6 +242,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.CollectedAt,
+			&i.ImageDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -253,7 +258,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 }
 
 const listContainersBySwarmService = `-- name: ListContainersBySwarmService :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmServiceID sql.NullString) ([]Container, error) {
@@ -286,6 +291,7 @@ func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmService
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.CollectedAt,
+			&i.ImageDigest,
 		); err != nil {
 			return nil, err
 		}
@@ -303,12 +309,12 @@ func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmService
 const upsertContainer = `-- name: UpsertContainer :exec
 
 INSERT INTO containers (
-    container_id, agent_id, node_id, name, image_ref, image_id,
+    container_id, agent_id, node_id, name, image_ref, image_id, image_digest,
     status, health_status, restart_count, ports, labels,
     compose_project, compose_service, swarm_task_id, swarm_service_id,
     created_at, started_at, finished_at, collected_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?
@@ -319,6 +325,7 @@ ON CONFLICT(container_id) DO UPDATE SET
     name             = excluded.name,
     image_ref        = excluded.image_ref,
     image_id         = excluded.image_id,
+    image_digest     = excluded.image_digest,
     status           = excluded.status,
     health_status    = excluded.health_status,
     restart_count    = excluded.restart_count,
@@ -341,6 +348,7 @@ type UpsertContainerParams struct {
 	Name           string
 	ImageRef       string
 	ImageID        sql.NullString
+	ImageDigest    sql.NullString
 	Status         string
 	HealthStatus   sql.NullString
 	RestartCount   int64
@@ -380,6 +388,7 @@ func (q *Queries) UpsertContainer(ctx context.Context, arg UpsertContainerParams
 		arg.Name,
 		arg.ImageRef,
 		arg.ImageID,
+		arg.ImageDigest,
 		arg.Status,
 		arg.HealthStatus,
 		arg.RestartCount,

@@ -128,6 +128,7 @@ type Container struct {
 	Name           string
 	ImageRef       string
 	ImageID        sql.NullString
+	ImageDigest    sql.NullString // repo digest reported by the agent, e.g. nginx@sha256:...
 	Status         string
 	HealthStatus   sql.NullString
 	RestartCount   int64
@@ -196,4 +197,16 @@ type Secret struct {
 	CreatedAt   sql.NullString // RFC 3339 UTC
 	UpdatedAt   sql.NullString // RFC 3339 UTC
 	CollectedAt string         // RFC 3339 UTC
+}
+
+// ImageCheck mirrors a row in the image_checks table.
+type ImageCheck struct {
+	ImageRef      string
+	Platform      string         // e.g. linux/amd64
+	RemoteDigest  sql.NullString // platform-specific manifest digest
+	IndexDigest   sql.NullString // top-level manifest list digest; empty for single-arch
+	FailureClass  sql.NullString // auth/forbidden/not_found/rate_limited/tls/manifest_mismatch/transport
+	FailureDetail sql.NullString
+	LastCheckAt   int64         // Unix seconds
+	LastSuccessAt sql.NullInt64 // Unix seconds; invalid if never succeeded
 }
