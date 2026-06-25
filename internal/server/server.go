@@ -123,7 +123,9 @@ func New(
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries, agentDispatcher)
-	servicesHdl := services.New(queries, agentDispatcher)
+	engine := imagecheck.New(queries, regClient, bus)
+	imagesHdl := apiImages.New(queries, engine)
+	servicesHdl := services.New(queries, agentDispatcher, engine)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
 	networksHdl := networks.New(queries)
@@ -133,8 +135,6 @@ func New(
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
 	auditHdl := apiAudit.New(queries)
-	engine := imagecheck.New(queries, regClient, bus)
-	imagesHdl := apiImages.New(queries, engine)
 	srv := &Server{
 		auditor:       wrappedAuditor,
 		authCfg:       authCfg,
@@ -276,6 +276,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))
 
 				adminRouter.Post("/services/{id}/restart", srv.servicesHdl.Restart)
+				adminRouter.Post("/services/{id}/refresh-digest", srv.servicesHdl.RefreshDigest)
 				adminRouter.Delete("/services/{id}", srv.servicesHdl.Remove)
 				adminRouter.Post("/containers/{id}/restart", srv.containersHdl.Restart)
 				adminRouter.Post("/containers/{id}/stop", srv.containersHdl.Stop)

@@ -558,6 +558,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Request conflicts with the current state of the resource.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     InternalError:
       description: Unexpected server error.
       content:
@@ -902,6 +908,40 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/services/{serviceId}/refresh-digest:
+    post:
+      tags: [services, images]
+      summary: Refresh a service's image to the latest remote digest
+      description: >
+        Resolves the current remote digest for the service's image and dispatches a
+        same-reference digest refresh to the agent. Only the image digest is changed;
+        no other spec fields are touched (IaC safety invariant).
+        Requires admin role. Creates an audit event.
+        Returns 409 if the service is not eligible (e.g. already current or auth failed).
+        Pass X-Runhold-Override: true to force refresh when the service is pinned or
+        monitoring-only.
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Digest refresh accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/services/{serviceId}/check:
     post:

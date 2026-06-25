@@ -26,6 +26,8 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/swarm"
+
+	"github.com/leinardi/runhold/internal/image"
 )
 
 // RestartContainer restarts the given container.
@@ -97,6 +99,54 @@ func (cli *Client) RestartService(ctx context.Context, serviceID string) error {
 	)
 	if err != nil {
 		return fmt.Errorf("update service %q: %w", serviceID, err)
+	}
+
+	return nil
+}
+
+// RefreshServiceImageDigest pins the service's image to newDigest while keeping the
+// declared registry/repository/tag unchanged. This is the sole same-reference digest
+// refresh operation; it is the only ServiceUpdate call permitted by the IaC invariant.
+//
+// Safety gates (third layer of three):
+//   - If the spec image is already digest-pinned to a *different* digest, the call is
+//     refused — the user expressed immutable intent via a pinned ref.
+//   - Only the digest suffix of the image ref is changed; no other spec fields are touched.
+func (cli *Client) RefreshServiceImageDigest(
+	ctx context.Context,
+	serviceID string,
+	newDigest string,
+) error {
+	svc, _, err := cli.docker.ServiceInspectWithRaw(ctx, serviceID, swarm.ServiceInspectOptions{})
+	if err != nil {
+		return fmt.Errorf("inspect service %q: %w", serviceID, err)
+	}
+
+	currentImage := svc.Spec.TaskTemplate.ContainerSpec.Image
+
+	ref, parseErr := image.Parse(currentImage)
+	if parseErr != nil {
+		return fmt.Errorf("parse spec image %q: %w", currentImage, parseErr)
+	}
+
+	if ref.HasDigest && ref.Digest != newDigest {
+		return fmt.Errorf( //nolint:err113 // dynamic digest values; not a sentinel
+			"spec image is digest-pinned to %q; refusing to overwrite immutable user intent",
+			ref.Digest,
+		)
+	}
+
+	svc.Spec.TaskTemplate.ContainerSpec.Image = image.BaseRef(ref) + "@" + newDigest
+
+	_, updateErr := cli.docker.ServiceUpdate(
+		ctx,
+		serviceID,
+		svc.Version,
+		svc.Spec,
+		swarm.ServiceUpdateOptions{},
+	)
+	if updateErr != nil {
+		return fmt.Errorf("update service %q: %w", serviceID, updateErr)
 	}
 
 	return nil
