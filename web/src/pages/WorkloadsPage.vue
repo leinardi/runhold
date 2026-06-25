@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
 import { serviceKeys, listServices } from '@/api/services'
@@ -34,11 +35,20 @@ import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
 
 const { t } = useI18n()
+const route = useRoute()
 
 type Filter = 'all' | 'attention' | 'updates'
 
+const VALID_FILTERS = new Set<Filter>(['all', 'attention', 'updates'])
+
+function routeFilter(): Filter {
+  const raw = route.query.filter
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return value && VALID_FILTERS.has(value as Filter) ? (value as Filter) : 'all'
+}
+
 const searchQuery = ref('')
-const activeFilter = ref<Filter>('all')
+const activeFilter = ref<Filter>(routeFilter())
 
 const { data, isPending, isError } = useQuery({
   queryKey: serviceKeys.list(),
@@ -65,7 +75,7 @@ const staleServiceIds = computed(() => {
   return stale
 })
 
-const UPDATE_STATES_AVAILABLE = new Set(['available', 'update-available', 'major'])
+const UPDATE_STATES_AVAILABLE = new Set(['update-available', 'major-available'])
 
 const tallies = computed(() => ({
   all: services.value.length,

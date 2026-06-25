@@ -89,7 +89,7 @@ const { data: secretsData } = useQuery({
   queryKey: secretKeys.list(),
   queryFn: ({ signal }) => listSecrets(signal),
 })
-const { data: imagesData } = useQuery({
+const { data: imagesData, isPending: imagesPending, isError: imagesError } = useQuery({
   queryKey: imageKeys.list(),
   queryFn: ({ signal }) => listImages(signal),
   enabled: computed(() => activeTab.value === 'images'),
@@ -168,6 +168,7 @@ const currentRows = computed(() => {
     case 'volumes': return filteredVolumes.value.length
     case 'configs': return filteredConfigs.value.length
     case 'secrets': return filteredSecrets.value.length
+    case 'images': return filteredImages.value.length
     default: return 0
   }
 })
@@ -607,7 +608,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 
     <!-- Images -->
     <template v-else>
-      <div v-if="filteredImages.length === 0 && ql">
+      <div v-if="imagesPending || imagesError" />
+      <div v-else-if="filteredImages.length === 0 && ql">
         <EmptyState
           :heading="t('resources.empty.noMatch')"
           :body="t('resources.empty.clearFilters')"
