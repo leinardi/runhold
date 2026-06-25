@@ -1867,8 +1867,6 @@ export interface components {
             collectedAt: string;
             /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
             imageDigest?: string | null;
-            /** @description All repo digests reported by the container runtime (v0.2+). */
-            repoDigests?: string[] | null;
         };
         Network: {
             networkId: string;

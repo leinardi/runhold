@@ -354,12 +354,6 @@ components:
           type: string
           nullable: true
           description: Running image digest (populated when agent reports RepoDigests, v0.2+).
-        repoDigests:
-          type: array
-          nullable: true
-          description: All repo digests reported by the container runtime (v0.2+).
-          items:
-            type: string
 
     # --- Network ---
 
