@@ -30,6 +30,7 @@ import (
 
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 
@@ -38,14 +39,19 @@ import (
 
 const defaultCacheTTL = 5 * time.Minute
 
-// Platform identifies the OS and architecture of a container image.
+// Platform identifies the OS, architecture, and optional variant of a container image.
 type Platform struct {
-	OS   string // e.g. "linux"
-	Arch string // e.g. "amd64", "arm64"
+	OS      string // e.g. "linux"
+	Arch    string // e.g. "amd64", "arm64", "arm"
+	Variant string // e.g. "v7", "v8" — populated for multi-variant arch families (arm)
 }
 
-// String returns "os/arch" for use in cache keys and log messages.
+// String returns "os/arch" or "os/arch/variant" for use in cache keys and log messages.
 func (pl Platform) String() string {
+	if pl.Variant != "" {
+		return pl.OS + "/" + pl.Arch + "/" + pl.Variant
+	}
+
 	return pl.OS + "/" + pl.Arch
 }
 
@@ -67,7 +73,7 @@ type Client interface {
 }
 
 // New returns a Client backed by go-containerregistry.
-// cacheTTL controls how long resolved digests are cached (0 disables caching).
+// cacheTTL controls how long resolved digests are cached; 0 uses the default TTL (5 minutes).
 //
 //nolint:ireturn // Client is the stable API boundary; concrete type is unexported
 func New(creds *CredentialStore, cacheTTL time.Duration) Client {
@@ -92,6 +98,17 @@ func (rc *registryClient) ResolveDigest(
 	ref image.Ref,
 	platform Platform,
 ) (RemoteDigest, error) {
+	// Digest-only references (e.g. nginx@sha256:...) have no mutable tag to
+	// re-resolve. The engine classifies these as pinned before reaching here;
+	// this guard defends against callers that bypass that check.
+	if !ref.HasTag {
+		return RemoteDigest{}, fmt.Errorf(
+			"%w: digest-only reference %q cannot be re-resolved; the declared digest is the intent",
+			ErrManifestMismatch,
+			image.BaseRef(ref),
+		)
+	}
+
 	cacheKey := image.BaseRef(ref) + "|" + platform.String()
 
 	if cached, ok := rc.cache.get(cacheKey); ok {
@@ -171,12 +188,14 @@ func resolveIndexDigest(desc *remote.Descriptor, platform Platform) (RemoteDiges
 			continue
 		}
 
-		if entry.Platform.OS == platform.OS && entry.Platform.Architecture == platform.Arch {
-			return RemoteDigest{
-				Digest:      entry.Digest.String(),
-				IndexDigest: indexDigest,
-			}, nil
+		if !platformMatches(entry.Platform, platform) {
+			continue
 		}
+
+		return RemoteDigest{
+			Digest:      entry.Digest.String(),
+			IndexDigest: indexDigest,
+		}, nil
 	}
 
 	return RemoteDigest{}, fmt.Errorf(
@@ -185,6 +204,25 @@ func resolveIndexDigest(desc *remote.Descriptor, platform Platform) (RemoteDiges
 		platform,
 		indexDigest,
 	)
+}
+
+// platformMatches reports whether a manifest list entry's platform satisfies want.
+// When want.Variant is set, the entry's variant must match exactly (arm/v7 ≠ arm/v8).
+// When want.Variant is empty, any variant is accepted (typical for amd64/arm64).
+func platformMatches(entry *v1.Platform, want Platform) bool {
+	if entry == nil {
+		return false
+	}
+
+	if entry.OS != want.OS || entry.Architecture != want.Arch {
+		return false
+	}
+
+	if want.Variant != "" && entry.Variant != want.Variant {
+		return false
+	}
+
+	return true
 }
 
 // digestCache is a simple in-memory TTL cache for resolved digests.
