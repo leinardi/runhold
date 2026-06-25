@@ -33,12 +33,12 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
-	labelProtect       = "runhold.prune.protect"
 	headerOverride     = "X-Runhold-Override"
 	queryOverride      = "override"
 	overrideTrue       = "true"
@@ -206,7 +206,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 			fmt.Sprintf(
 				"service %q has label %s=true; pass X-Runhold-Override: true to proceed",
 				svc.Name,
-				labelProtect,
+				labels.KeyPruneProtect,
 			),
 		)
 
@@ -252,14 +252,14 @@ func isProtected(labelsJSON string) bool {
 		return false
 	}
 
-	var labels map[string]string
+	var lbls map[string]string
 
-	err := json.Unmarshal([]byte(labelsJSON), &labels)
+	err := json.Unmarshal([]byte(labelsJSON), &lbls)
 	if err != nil {
 		return false
 	}
 
-	return labels[labelProtect] == overrideTrue
+	return labels.IsProtected(lbls)
 }
 
 // hasOverride returns true if X-Runhold-Override header or ?override=true is present.
