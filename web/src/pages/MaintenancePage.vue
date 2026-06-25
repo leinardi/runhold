@@ -403,8 +403,9 @@ function outcomeCls(result: string): string {
 
 .maint-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3-5);
+  gap: var(--space-2-5) var(--space-3-5);
   padding: var(--space-3-5) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -445,6 +446,8 @@ function outcomeCls(result: string): string {
 .res {
   font-size: var(--text-sm);
   color: var(--fg-muted);
+  flex: 1 1 200px;
+  min-width: 96px;
 }
 
 .run-outcome {
@@ -464,6 +467,14 @@ function outcomeCls(result: string): string {
   color: var(--fg-muted);
   font-family: var(--font-mono);
   white-space: nowrap;
+  flex: none;
+}
+
+/* Action cluster — wraps to its own right-aligned line when the row runs out
+   of room, rather than overflowing the card edge. */
+.qa {
+  margin-left: auto;
+  flex: none;
 }
 
 .faint {

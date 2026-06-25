@@ -1,6 +1,35 @@
 {
   "namespace": "DriftLockDesignSystem_2aa18d",
-  "components": [],
+  "components": [
+    {
+      "name": "ConditionBadge",
+      "sourcePath": "components/core/ConditionBadge.jsx"
+    },
+    {
+      "name": "Icon",
+      "sourcePath": "components/core/Icon.jsx"
+    },
+    {
+      "name": "StatusBadge",
+      "sourcePath": "components/core/StatusBadge.jsx"
+    },
+    {
+      "name": "StatusPill",
+      "sourcePath": "components/core/StatusPill.jsx"
+    },
+    {
+      "name": "TypeChip",
+      "sourcePath": "components/core/TypeChip.jsx"
+    },
+    {
+      "name": "UpdateBadge",
+      "sourcePath": "components/core/UpdateBadge.jsx"
+    },
+    {
+      "name": "WorkloadCard",
+      "sourcePath": "components/core/WorkloadCard.jsx"
+    }
+  ],
   "startingPoints": [],
   "cards": [
     {
@@ -32,6 +61,13 @@
       "group": "Colors"
     },
     {
+      "path": "components/core/core.card.html",
+      "group": "Components",
+      "viewport": "760x640",
+      "subtitle": "Exported React primitives — status, update, condition, type, and the workload card",
+      "name": "Core components"
+    },
+    {
       "path": "preview/agent-status.html",
       "group": "Components"
     },
@@ -46,6 +82,13 @@
     {
       "path": "preview/confirm-dialog.html",
       "group": "Components"
+    },
+    {
+      "path": "preview/dangerous-action.html",
+      "group": "Components",
+      "viewport": "520x620",
+      "subtitle": "Confirm modal with the blast-radius block — what it touches, named before anything runs",
+      "name": "Dangerous-action preflight"
     },
     {
       "path": "preview/detail-states.html",
@@ -181,6 +224,7 @@
     }
   ],
   "templates": [],
+  "hasThumbnailHtml": false,
   "globalCssPaths": [
     "colors_and_type.css",
     "ui_kits/console/buttons.css",
@@ -189,6 +233,7 @@
     "ui_kits/console/surfaces.css",
     "ui_kits/console/forensics.css",
     "ui_kits/console/tables.css",
+    "ui_kits/console/dialog.css",
     "ui_kits/console/console.css",
     "ui_kits/console/maintenance.css",
     "ui_kits/console/pickers.css",
@@ -1444,6 +1489,12 @@
     {
       "name": "--tracking-caps",
       "value": "0.08em",
+      "kind": "font",
+      "definedIn": "colors_and_type.css"
+    },
+    {
+      "name": "--tracking-redacted",
+      "value": "0.12em",
       "kind": "font",
       "definedIn": "colors_and_type.css"
     },

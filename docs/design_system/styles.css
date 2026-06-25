@@ -22,8 +22,8 @@
    Link this one file instead of the individual CSS files. Import order is the
    cascade order: token foundation first, then the component layers, then each
    kit's styles. console.css itself imports the canonical component files —
-   buttons → badges → inputs → surfaces → forensics → tables — so they ride
-   along in the correct order.
+   buttons → badges → inputs → surfaces → forensics → tables → dialog — so they
+   ride along in the correct order.
 
    preview/card.css is deliberately NOT bundled: it is the spec-card framing
    shell (it pads and recolors <body>) and belongs only to preview/*.html,

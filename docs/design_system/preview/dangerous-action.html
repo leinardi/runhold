@@ -1,0 +1,117 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" name="Dangerous-action preflight" subtitle="Confirm modal with the blast-radius block — what it touches, named before anything runs" viewport="520x620" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <!-- Canonical modal shell + dangerous-action preflight (.modal/.preflight/.pf-row)
+       from dialog.css and .btn states from buttons.css — no local component copies.
+       This card shows the BLAST-RADIUS rows; the compact running→resolved digest
+       diff (.pf-diff) variant lives in digest-card.html. -->
+  <link href="../ui_kits/console/dialog.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
+  <style>
+      body {
+          background: var(--bg-void);
+      }
+
+      .modal {
+          position: relative;
+      }
+
+      /* Spec-card only: size the lucide glyphs (the kit sizes them via <Icon size=>). */
+      .mi svg {
+          width: 18px;
+          height: 18px;
+      }
+
+      .scope svg {
+          width: 14px;
+          height: 14px;
+      }
+
+      .btn svg {
+          width: 14px;
+          height: 14px;
+      }
+
+      .desc {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          line-height: 1.55;
+          max-width: 452px;
+          margin-top: var(--space-5);
+      }
+
+      .desc .mono {
+          font-family: var(--font-mono);
+      }
+
+      .desc b {
+          color: var(--fg);
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Dangerous action · preflight names the blast radius before anything runs</div>
+<div class="modal mt-3">
+  <div class="mh">
+    <div class="mi danger"><i data-lucide="alert-triangle"></i></div>
+    <div>
+      <div class="mt">Remove api-gateway?</div>
+      <div class="md">Removing <b>api-gateway</b> affects running state. Review what depends on it before continuing.</div>
+    </div>
+  </div>
+  <!-- Blast radius — per-fact rows, mono where the value is machine identity. -->
+  <div aria-label="Preflight — what this action touches" class="preflight" role="group">
+    <div class="pf-row"><span class="pf-k">Used by</span><span class="pf-v">2 nodes · 4 tasks</span></div>
+    <div class="pf-row"><span class="pf-k">Protected labels</span><span class="pf-v mono">com.docker.stack.namespace</span></div>
+    <div class="pf-row"><span class="pf-k">Last seen used</span><span class="pf-v">served a request 12s ago</span></div>
+    <div class="pf-row"><span class="pf-k">What will happen</span><span class="pf-v">Runhold removes the service and its 4 tasks on swarm-01, swarm-02. Containers are stopped and deleted.</span>
+    </div>
+    <div class="pf-row"><span class="pf-k">Blocked?</span><span class="pf-v ok">No — allowed with confirmation</span></div>
+  </div>
+  <div class="scope"><i class="ico" data-lucide="shield-check"></i>This is a runtime action. Your declared IaC is the source of truth and is not
+    edited.
+  </div>
+  <div class="mf">
+    <button class="btn secondary">Cancel</button>
+    <button class="btn danger-solid"><i data-lucide="trash-2"></i>Remove</button>
+  </div>
+</div>
+<div class="desc">
+  Every destructive runtime action routes through this preflight: it <b>names the blast radius precisely</b>
+  — <span class="mono">Used by</span>, <span class="mono">Protected labels</span>, <span class="mono">Last seen used</span>,
+  <span class="mono">What will happen</span> — <b>before</b> anything runs, and closes with the <b>Blocked?</b> verdict in the
+  ok hue (permitted <em>with</em> confirmation, never silently). The <b>scope</b> strip always reaffirms IaC is untouched.
+  Same vocabulary as the compact <span class="mono">.pf-diff</span> digest preview (digest-card) — one block, two depths.
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

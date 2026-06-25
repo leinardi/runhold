@@ -62,10 +62,15 @@ targets only).
 | `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
 | `Workloads.jsx` | Workload table with Type / status / update / flags / quick actions + filters + empty state. |
 | `WorkloadDetail.jsx` | Signature screen: action bar, Image & update panel, update/rollback forensics, instances, timeline. |
+| `ContainerDetail.jsx` | Instance-level detail route (ownership-aware actions, sibling navigation, full field groups). |
+| `DetailParts.jsx` | Shared detail primitives: `<DetailActionBar>`, `<ActionBtn>` / `<ProgressBtn>` (disabled-with-reason + inline run progress), `<Section>`, `<KV>`, `<CopyableId>`, `<Signal>`, `<PortsTable>` / `<NetworksTable>` / `<MountsTable>`, `<ChipList>` (redacted env/labels), `<LogsSupport>`, `<SiblingList>`, `ownerType()`. |
 | `NodeDetail.jsx` | `<NodeDetail>` (agent status, summary cards, workloads, prune preview) and `<Containers>` (instance table). |
 | `Resources.jsx` | Networks / Volumes / Configs / Secrets / Images, with removal preflight. |
 | `Settings.jsx` | Settings IA; Appearance (theme + reduce-motion + density) is wired. |
-| `MiscViews.jsx` | `<Nodes>` (operational list), `<Maintenance>` (job action bar), `<Activity>` + shared `<ActivityRows>`. |
+| `MiscViews.jsx` | `<Nodes>` (operational list), `<Activity>` + shared `<ActivityRows>`. |
+| `Maintenance.jsx` | Maintenance job list (rows open detail; Run now / Dry run inline). |
+| `MaintenanceDetail.jsx` | Job detail on the single-scroll pattern: scope & targets, schedule, last-run report, run history. |
+| `MaintenanceOverlays.jsx` | Dry-run sheet (blast-radius + *would refresh / would delete* framing) and the creation/edit flow. |
 | `Overlays.jsx` | `<ConfirmModal>` (with preflight block), `<CommandPalette>`, `<LogsDrawer>` (logs toolbar + resumable terminal), `<Toasts>`. |
 | `App.jsx` | State, routing for the 8 nav items, global keyboard (g-chord / palette / esc), banners, and confirm/drawer/toast orchestration. |
 | `buttons.css` | **Canonical `.btn` component** — variants / sizes / states (+ `.lg` marketing size) and the `.has-tip` disabled-reason tooltip pattern; single source shared with the preview cards and the web kit. |
@@ -74,9 +79,31 @@ targets only).
 | `surfaces.css` | **Canonical shared surfaces** — card, skeleton + progress bar, empty state, banner family, agent-offline block, connection-lost strip, toast. |
 | `forensics.css` | **Canonical digest & diff vocabulary** — `.digest`/`.digline`/`.hash declared\|same\|diff` + the compact preflight `.pf-diff`. |
 | `tables.css` | **Canonical data table & list furniture** — `.tbl` contract (density-aware), sortable `.th-sort` headers, `.pager` (+ `.stream`), `.reltime`, `.tz-badge`. |
-| `console.css` | App-shell + screen styles; imports the six canonical component files first and only **extends** their contracts (pinned columns, mobile `.flip`, app chrome). |
+| `dialog.css` | **Canonical confirm-dialog shell + dangerous-action preflight** — `.modal`/`.mh`/`.mi`/`.mt`/`.md`/`.scope`/`.mf` and the `.preflight`/`.pf-row` blast-radius block; single source shared with the preview cards (confirm-dialog, dangerous-action). |
+| `console.css` | App-shell + screen styles; imports the seven canonical component files first and only **extends** their contracts (pinned columns, mobile `.flip`, palette/dryrun modal reuse, app chrome). |
 | `maintenance.css` | Maintenance list/detail, dry-run sheet, job editor styles. |
 | `pickers.css` | Date / time / range picker styles. |
+
+## Detail pages & state coverage
+
+Workload, Container, and Maintenance-job detail share one **single-scroll pattern**: a sticky identity
+
+- canonical action band → only the state signals that apply right now (most-urgent first, always
+  icon + text, never color alone) → a grid of grouped spec sections, activity/timeline last. Unknown
+  Docker-API fields render as a muted `—`; env/secret **values** are always redacted (names only).
+
+- **Cross-screen links:** Instances row → Container Detail (or **task inspect** when a Swarm task
+  failed before a container existed, `containerId: null`); Container Detail → parent workload (when
+  ownership is derivable) + sibling instances; both → Node detail.
+- **Ownership-aware container actions:** Swarm task restart/stop is *discouraged* (steers to the
+  service-level rolling action); Compose warns the container may be recreated; standalone applies
+  directly. Runtime actions disable on offline agents (inventory stays read-only + stale-marked).
+- **Maintenance:** one verb — **Dry run** (never "preview"); scans have no dry run (already
+  non-mutating). `file`-configured jobs disable Enable/Edit/Delete with a reason tooltip; `ui` jobs
+  are fully editable. Run progress is inline on the button (`Run now → Running… → Done ✓`), not modal.
+- **State galleries:** `preview/detail-states.html` (all detail states incl. offline, failed,
+  rollback, registry-auth, distroless/no-shell, unsupported-logging-driver, digest-pinned) and
+  `preview/maintenance-job.html` (job spec card).
 
 ## Notes for production
 

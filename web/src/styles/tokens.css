@@ -389,6 +389,7 @@
   --tracking-wide: 0.02em;
   --tracking-caps-tight: 0.05em;
   --tracking-caps: 0.08em;
+  --tracking-redacted: 0.12em; /* dot-mask redaction texture (••••) — widens bullets so a masked value never reads as a real one */
 
   --space-0: 0;
   --space-0-5: 2px;

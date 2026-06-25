@@ -483,6 +483,7 @@
     --tracking-wide: 0.02em;
     --tracking-caps-tight: 0.05em; /* dense inline caps: table th, kv keys, pills, badges */
     --tracking-caps: 0.08em; /* eyebrows / prominent section labels */
+    --tracking-redacted: 0.12em; /* dot-mask redaction texture (••••) — widens the bullets so a masked value never reads as a real one */
 
     /* Spacing scale — 4px base grid, with a 2px DENSE SUB-GRID at the small end.
        A control-room UI is instrument-dense: chip / pill / kbd / button inner
