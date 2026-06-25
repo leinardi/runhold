@@ -44,10 +44,33 @@ type serviceJSON struct {
 	ReplicasRunning *int64           `json:"replicasRunning"`
 	ImageRef        string           `json:"imageRef"`
 	ImageDigest     *string          `json:"imageDigest"`
+	UpdateState     *string          `json:"updateState,omitempty"`
+	PolicySource    *string          `json:"policySource,omitempty"`
+	Forensics       *forensicsJSON   `json:"forensics,omitempty"`
 	Stack           *string          `json:"stack"`
 	Ports           *json.RawMessage `json:"ports"`
 	Labels          *json.RawMessage `json:"labels"`
 	CollectedAt     string           `json:"collectedAt"`
+}
+
+// forensicsJSON backs the ForensicsPanel.vue shape.
+type forensicsJSON struct {
+	DeclaredRef    string        `json:"declaredRef"`
+	ResolvedDigest string        `json:"resolvedDigest"`
+	PreviousImage  *string       `json:"previousImage,omitempty"`
+	UpdateState    *string       `json:"updateState,omitempty"`
+	UpdateMsg      *string       `json:"updateMsg,omitempty"`
+	LastStart      *string       `json:"lastStart,omitempty"`
+	LastEnd        *string       `json:"lastEnd,omitempty"`
+	Rollback       bool          `json:"rollback"`
+	RollbackPhase  *string       `json:"rollbackPhase,omitempty"`
+	Failures       []failureJSON `json:"failures,omitempty"`
+}
+
+type failureJSON struct {
+	Task   string `json:"task"`
+	Node   string `json:"node"`
+	Reason string `json:"reason"`
 }
 
 type serviceListResponse struct {

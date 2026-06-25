@@ -673,6 +673,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tracked image aggregates
+         * @description Returns one row per distinct image reference currently in use across services and containers. Reflects the last cached check results; issue POST /api/images/check to refresh.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Image"][];
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get tracked image aggregate detail
+         * @description Returns the aggregate row for a single image reference. The ref parameter may contain slashes (e.g. ghcr.io/org/repo:tag) — pass it as consecutive path segments after /api/images/.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Image reference. Slashes are supported as raw path segments. */
+                    ref: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Image"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/check": {
         parameters: {
             query?: never;
@@ -1719,7 +1809,11 @@ export interface components {
             mode: "replicated" | "global" | "replicated-job" | "global-job";
             replicasDesired?: number | null;
             replicasRunning?: number | null;
-            updateState?: string | null;
+            /** @enum {string|null} */
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed" | null;
+            /** @enum {string|null} */
+            policySource?: "label" | "inferred" | "config" | "default" | null;
+            forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
             labels?: {
                 [key: string]: string;
@@ -1771,6 +1865,10 @@ export interface components {
             startedAt?: string | null;
             /** Format: date-time */
             collectedAt: string;
+            /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
+            imageDigest?: string | null;
+            /** @description All repo digests reported by the container runtime (v0.2+). */
+            repoDigests?: string[] | null;
         };
         Network: {
             networkId: string;
@@ -1868,6 +1966,51 @@ export interface components {
             pinned: number;
             monitor: number;
             results: components["schemas"]["ImageCheckResult"][];
+        };
+        ServiceForensics: {
+            declaredRef?: string;
+            resolvedDigest?: string;
+            previousImage?: string | null;
+            updateState?: string | null;
+            updateMsg?: string | null;
+            /** Format: date-time */
+            lastStart?: string | null;
+            /** Format: date-time */
+            lastEnd?: string | null;
+            rollback?: boolean;
+            rollbackPhase?: string | null;
+            failures?: {
+                task?: string;
+                node?: string;
+                reason?: string;
+            }[] | null;
+        };
+        Image: {
+            /** @description Full image reference as declared in the service spec. */
+            imageRef: string;
+            registry: string;
+            repository: string;
+            tag?: string | null;
+            /** @description Digest currently running (from service or container inventory). */
+            runningDigest?: string | null;
+            /** @description Latest platform-specific remote digest from last check. */
+            remoteDigest?: string | null;
+            /** @description Multi-arch index digest from last check. */
+            indexDigest?: string | null;
+            platforms: string[];
+            /** @enum {string|null} */
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed" | null;
+            /** @enum {string|null} */
+            policySource?: "label" | "inferred" | "config" | "default" | null;
+            /** @enum {string|null} */
+            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | null;
+            failureDetail?: string | null;
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            /** @description Service IDs that use this image reference. */
+            usedByServices: string[];
+            /** @description Container IDs that use this image reference. */
+            usedByContainers: string[];
         };
     };
     responses: {

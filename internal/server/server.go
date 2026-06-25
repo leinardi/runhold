@@ -271,6 +271,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/audit", srv.auditHdl.List)
 			protectedRouter.Get("/audit/{operationId}", srv.auditHdl.Get)
 
+			// Image aggregate endpoints (v0.2).
+			protectedRouter.Get("/images", srv.imagesHdl.List)
+			protectedRouter.Get("/images/*", srv.imagesHdl.Get)
+
 			// Mutating endpoints — admin role required.
 			protectedRouter.Group(func(adminRouter chi.Router) {
 				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))

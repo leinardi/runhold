@@ -41,6 +41,7 @@ type containerJSON struct {
 	Name           string           `json:"name"`
 	ImageRef       string           `json:"imageRef"`
 	ImageID        *string          `json:"imageId"`
+	ImageDigest    *string          `json:"imageDigest,omitempty"`
 	Status         string           `json:"status"`
 	HealthStatus   *string          `json:"healthStatus"`
 	RestartCount   int64            `json:"restartCount"`
@@ -180,6 +181,10 @@ func containerToJSON(row *db.Container) containerJSON {
 
 	if row.ImageID.Valid {
 		rec.ImageID = &row.ImageID.String
+	}
+
+	if row.ImageDigest.Valid {
+		rec.ImageDigest = &row.ImageDigest.String
 	}
 
 	if row.HealthStatus.Valid {

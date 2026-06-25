@@ -37,6 +37,8 @@ tags:
     description: Audit event log.
   - name: stream
     description: Real-time event stream (WebSocket).
+  - name: images
+    description: Tracked image digest intelligence (v0.2+).
 
 # ---------------------------------------------------------------------------
 # Reusable components
@@ -224,6 +226,14 @@ components:
           nullable: true
         updateState:
           type: string
+          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+          nullable: true
+        policySource:
+          type: string
+          enum: [label, inferred, config, default]
+          nullable: true
+        forensics:
+          $ref: "#/components/schemas/ServiceForensics"
           nullable: true
         stackName:
           type: string
@@ -340,6 +350,16 @@ components:
         collectedAt:
           type: string
           format: date-time
+        imageDigest:
+          type: string
+          nullable: true
+          description: Running image digest (populated when agent reports RepoDigests, v0.2+).
+        repoDigests:
+          type: array
+          nullable: true
+          description: All repo digests reported by the container runtime (v0.2+).
+          items:
+            type: string
 
     # --- Network ---
 
@@ -538,6 +558,108 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ImageCheckResult"
+
+    ServiceForensics:
+      type: object
+      properties:
+        declaredRef:
+          type: string
+        resolvedDigest:
+          type: string
+        previousImage:
+          type: string
+          nullable: true
+        updateState:
+          type: string
+          nullable: true
+        updateMsg:
+          type: string
+          nullable: true
+        lastStart:
+          type: string
+          format: date-time
+          nullable: true
+        lastEnd:
+          type: string
+          format: date-time
+          nullable: true
+        rollback:
+          type: boolean
+        rollbackPhase:
+          type: string
+          nullable: true
+        failures:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              task:
+                type: string
+              node:
+                type: string
+              reason:
+                type: string
+
+    Image:
+      type: object
+      required: [imageRef, registry, repository, platforms, usedByServices, usedByContainers]
+      properties:
+        imageRef:
+          type: string
+          description: Full image reference as declared in the service spec.
+        registry:
+          type: string
+        repository:
+          type: string
+        tag:
+          type: string
+          nullable: true
+        runningDigest:
+          type: string
+          nullable: true
+          description: Digest currently running (from service or container inventory).
+        remoteDigest:
+          type: string
+          nullable: true
+          description: Latest platform-specific remote digest from last check.
+        indexDigest:
+          type: string
+          nullable: true
+          description: Multi-arch index digest from last check.
+        platforms:
+          type: array
+          items:
+            type: string
+        updateState:
+          type: string
+          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+          nullable: true
+        policySource:
+          type: string
+          enum: [label, inferred, config, default]
+          nullable: true
+        failureClass:
+          type: string
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport]
+          nullable: true
+        failureDetail:
+          type: string
+          nullable: true
+        lastCheckAt:
+          type: string
+          format: date-time
+          nullable: true
+        usedByServices:
+          type: array
+          description: Service IDs that use this image reference.
+          items:
+            type: string
+        usedByContainers:
+          type: array
+          description: Container IDs that use this image reference.
+          items:
+            type: string
 
   responses:
     Unauthorized:
@@ -967,6 +1089,70 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/images:
+    get:
+      tags: [images]
+      summary: List tracked image aggregates
+      description: >
+        Returns one row per distinct image reference currently in use across services and
+        containers. Reflects the last cached check results; issue POST /api/images/check
+        to refresh.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Image list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Image"
+                  total:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/images/{ref}:
+    get:
+      tags: [images]
+      summary: Get tracked image aggregate detail
+      description: >
+        Returns the aggregate row for a single image reference. The ref parameter may
+        contain slashes (e.g. ghcr.io/org/repo:tag) — pass it as consecutive path
+        segments after /api/images/.
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Image reference. Slashes are supported as raw path segments.
+      responses:
+        "200":
+          description: Image detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
 

@@ -100,7 +100,29 @@ RUNHOLD_LOG_LEVEL=info
 RUNHOLD_DB_PATH=/data/runhold.db
 ```
 
-### 13.4 Secrets
+### 13.4 Registry Credentials (v0.2+)
+
+Runhold resolves remote image digests via the controller. Private registries require
+credentials, which must be stored in files (plaintext `password:` keys are rejected at
+startup). Cross-reference `docs/features/images.md` §Images 4.
+
+```yaml
+registries:
+  - host: ghcr.io
+    auth:
+      type: file
+      username_file: /run/secrets/ghcr_username
+      password_file: /run/secrets/ghcr_token
+  - host: registry.example.com
+    auth:
+      type: file
+      username_file: /run/secrets/reg_user
+      password_file: /run/secrets/reg_pass
+```
+
+Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`, `RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
+
+### 13.5 Secrets
 
 Use Docker secrets or mounted secret files for:
 
