@@ -67,6 +67,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/services\/([^/]+)\/restart$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/services\/([^/]+)\/refresh-digest$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/services\/([^/]+)\/check$/, () => adapter.demoActionData()],
+  ['GET', /^\/api\/services\/([^/]+)\/refresh-history$/, m => adapter.listServiceRefreshHistoryData(m[1])],
   ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
   // Tasks
   ['GET', /^\/api\/tasks$/, (_, p) => adapter.listTasksData(p)],
@@ -91,6 +92,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/secrets\/([^/]+)$/, m => req(adapter.getSecretData(m[1]), 'secret', m[1])],
   // Images
   ['GET', /^\/api\/images$/, () => adapter.listImagesData()],
+  ['GET', /^\/api\/images\/([^/]+)\/refresh-history$/, m => adapter.listImageRefreshHistoryData(m[1])],
   ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
   // Audit
   ['GET', /^\/api\/audit$/, (_, p) => adapter.listAuditData(p)],

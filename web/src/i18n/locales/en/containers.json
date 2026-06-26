@@ -73,6 +73,7 @@
         "imageId": "Image ID",
         "platform": "Platform",
         "repoDigests": "Repo digests",
+        "digestDrift": "Container digest differs from the declared service digest — workload update may be in progress.",
         "node": "Node",
         "agent": "Agent",
         "lastContact": "Last contact",

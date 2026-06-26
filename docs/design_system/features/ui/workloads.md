@@ -44,8 +44,8 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
 - **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
   Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available.
 
-Use badges instead of plain text for states such as Running, Update available, Major available, Rollback detected, Registry auth failed, Agent
-offline, Monitor only, and Pinned.
+Use badges instead of plain text for states such as Running, Update available, Rollback detected, Registry auth failed, Agent offline, Monitor
+only, and Pinned. Major available is a v0.7 state (release detection) — not present in v0.2.
 
 When a workload's node agent is offline, Logs, Terminal, Restart, Refresh digest, and Remove are disabled on that workload card. See
 [Nodes — Agent status](nodes.md#agent-status) for the canonical Online/Degraded/Offline matrix. For loading, empty, and stale-data rendering,
@@ -60,8 +60,10 @@ underlying signals, the following placeholders are used:
 | --- | --- | --- |
 | Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | v0.5 (metrics endpoint) |
 | Update pill | Defaults to `Current` when `updateState` is absent | v0.2 (image digest intelligence) |
-| Update available, Major, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
-| Force refresh against policy overflow action | Hidden until a Pinned / Monitor / Major / Auth-failed state is present | v0.2 |
+| Update available, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
+| Major available pill | Rendered only when `updateState === 'major-available'` — requires tag listing and semver detection | v0.7 |
+| Force refresh against policy overflow action | Hidden until a Semver-pinned or Monitor state is present; resolves registry digest against the tag and dispatches (bypasses policy gate). Digest-only pinned is not override-eligible. | v0.2 |
+| Force refresh for Major | Hidden until Major state present | v0.7 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
 | Condition badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
 | Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
@@ -71,7 +73,7 @@ underlying signals, the following placeholders are used:
 
 - **Needs attention** — `status === 'failed' || flags includes 'rollback-detected'`. At v0.1 the rollback flag is
   not emitted, so the count reflects only failed services; the full definition is reached in v0.5.
-- **Updates available** — `updateState in (available, update-available, major)`. Always 0 until v0.2 populates
+- **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
   `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
 
 ### Filter Bar
@@ -86,7 +88,7 @@ A shared filter bar sits above the grid:
 - **Chips** — mutually exclusive status filters with live counts:
     - **All** — no filter applied.
     - **Needs attention** — workloads in a non-running or degraded state.
-    - **Updates available** — workloads with a same-reference digest refresh or a newer release available.
+    - **Updates available** — workloads with a same-reference digest available (update-available state). Release/major detection is v0.7.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
   [Error, empty, and loading states](error-empty-loading-states.md).
@@ -147,7 +149,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Refresh digest | Update-state-gated | Primary button. Enabled only when `update === 'available'`; otherwise stays **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). |
 | Inspect | Enabled | Opens `RuntimeDrawer`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
-| ⋯ Force refresh against policy | Conditional | Shown when `update` is neither `available` nor `current`; agent-gated. |
+| ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned and registry-failure states do not show this action. |
 | ⋯ Stop | Conditional | Standalone / Compose workloads only; agent-gated. |
 | ⋯ Remove | Agent + protect-label-gated | Dangerous-action confirmation. |
 

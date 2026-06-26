@@ -21,6 +21,8 @@ import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Service = components['schemas']['Service']
+export type RefreshRun = components['schemas']['RefreshRun']
+type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 
 export interface ListServicesParams {
   stack?: string
@@ -37,6 +39,7 @@ export const serviceKeys = {
   all: ['services'] as const,
   list: (params?: ListServicesParams) => [...serviceKeys.all, 'list', params ?? {}] as const,
   detail: (id: string) => [...serviceKeys.all, 'detail', id] as const,
+  refreshHistory: (id: string) => [...serviceKeys.all, 'refresh-history', id] as const,
 }
 
 export function listServices(params: ListServicesParams = {}, signal?: AbortSignal): Promise<ListServicesResponse> {
@@ -52,4 +55,8 @@ export function getService(serviceId: string, signal?: AbortSignal): Promise<Ser
 
 export function inspectService(serviceId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   return apiFetch<Record<string, unknown>>(`/api/services/${serviceId}/inspect`, { signal })
+}
+
+export function listServiceRefreshHistory(serviceId: string, signal?: AbortSignal): Promise<RefreshHistoryList> {
+  return apiFetch<RefreshHistoryList>(`/api/services/${serviceId}/refresh-history`, { signal })
 }

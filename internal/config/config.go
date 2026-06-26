@@ -114,10 +114,12 @@ type AuthConfig struct {
 // Only file-backed credentials are supported; plaintext passwords are rejected
 // at load time to prevent accidental secret exposure via config files or env vars.
 type RegistryAuthConfig struct {
-	Type         string `koanf:"type"`          // must be "file"
-	UsernameFile string `koanf:"username_file"` // path to a file containing the username
-	PasswordFile string `koanf:"password_file"` // path to a file containing the password/token
-	Password     string `koanf:"password"`      // always rejected — use password_file instead
+	Type         string `koanf:"type"`          // "file" or "env"
+	UsernameFile string `koanf:"username_file"` // path to a file containing the username (type=file)
+	PasswordFile string `koanf:"password_file"` // path to a file containing the password/token (type=file)
+	UsernameEnv  string `koanf:"username_env"`  // env var name containing the username (type=env)
+	PasswordEnv  string `koanf:"password_env"`  // env var name containing the password/token (type=env)
+	Password     string `koanf:"password"`      // always rejected — use password_file or password_env instead
 }
 
 // RegistryConfig holds connection settings for a single private registry host.

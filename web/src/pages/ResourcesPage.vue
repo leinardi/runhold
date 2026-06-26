@@ -21,11 +21,12 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX } from '@lucide/vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX, RefreshCw } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages } from '@/api/images'
+import { checkImage } from '@/api/mutations'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -34,6 +35,7 @@ import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 
 const { t } = useI18n()
+const queryClient = useQueryClient()
 
 type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
@@ -71,6 +73,19 @@ watch(
 function handleSort(key: string, dir: SortDir) {
   sortKey.value = dir ? key : null
   sortDir.value = dir
+}
+
+const expandedImageRefs = ref<Set<string>>(new Set())
+
+function toggleImageExpand(ref: string) {
+  const next = new Set(expandedImageRefs.value)
+  if (next.has(ref)) { next.delete(ref) } else { next.add(ref) }
+  expandedImageRefs.value = next
+}
+
+async function handleRecheckImage(imageRef: string) {
+  await checkImage(imageRef)
+  void queryClient.invalidateQueries({ queryKey: imageKeys.all })
 }
 
 const { data: networksData } = useQuery({
@@ -630,28 +645,99 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           <thead>
             <tr>
               <SortTh sort-key="imageRef" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.imageRef') }}</SortTh>
+              <SortTh sort-key="registry" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.registry') }}</SortTh>
               <SortTh sort-key="updateState" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.updateState') }}</SortTh>
-              <SortTh sort-key="policySource" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.policySource') }}</SortTh>
+              <SortTh sort-key="failureClass" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.failureClass') }}</SortTh>
               <SortTh sort-key="runningDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.runningDigest') }}</SortTh>
               <SortTh sort-key="remoteDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.remoteDigest') }}</SortTh>
               <SortTh sort-key="lastCheckAt" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.lastCheckAt') }}</SortTh>
+              <th class="num">{{ t('resources.images.col.usedBy') }}</th>
+              <th>{{ t('resources.images.col.actions') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr
+            <template
               v-for="img in sortKey ? sortRows(filteredImages, sortKey as keyof typeof filteredImages[0], sortDir) : filteredImages"
               :key="img.imageRef"
-              class="res-row"
             >
-              <td class="mono">{{ img.imageRef }}</td>
-              <td>
-                <UpdateBadge :update-status="img.updateState ?? undefined" />
-              </td>
-              <td>{{ img.policySource ?? '—' }}</td>
-              <td class="mono faint">{{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}</td>
-              <td class="mono faint">{{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}</td>
-              <td class="faint">{{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}</td>
-            </tr>
+              <tr
+                class="res-row"
+                :class="{ 'res-row--expanded': expandedImageRefs.has(img.imageRef) }"
+              >
+                <td class="mono">
+                  <button
+                    v-if="img.nodes && img.nodes.length > 1"
+                    class="expand-btn"
+                    :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
+                    @click.stop="toggleImageExpand(img.imageRef)"
+                  >{{ img.imageRef }}
+                    <span class="expand-hint faint">{{ expandedImageRefs.has(img.imageRef) ? t('resources.images.multiArchCollapse', { n: img.nodes.length }) : t('resources.images.multiArchExpand', { n: img.nodes.length }) }}</span>
+                  </button>
+                  <span v-else>{{ img.imageRef }}</span>
+                </td>
+                <td class="faint">{{ img.registry ?? '—' }}</td>
+                <td>
+                  <UpdateBadge :update-status="img.updateState ?? undefined" />
+                </td>
+                <td>
+                  <span
+                    v-if="img.failureClass"
+                    class="failure-chip"
+                  >{{ img.failureClass }}</span>
+                  <span
+                    v-else
+                    class="faint"
+                  >—</span>
+                </td>
+                <td class="mono faint">{{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}</td>
+                <td class="mono faint">{{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}</td>
+                <td class="faint">{{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}</td>
+                <td class="num faint">{{ (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) }}</td>
+                <td class="col-actions">
+                  <button
+                    class="recheck-btn"
+                    :title="t('resources.images.recheckTitle')"
+                    @click.stop="handleRecheckImage(img.imageRef)"
+                  >
+                    <RefreshCw :size="13" />
+                    {{ t('resources.images.recheck') }}
+                  </button>
+                </td>
+              </tr>
+              <!-- Multi-arch expansion row -->
+              <tr
+                v-if="expandedImageRefs.has(img.imageRef) && img.nodes && img.nodes.length"
+                class="multiarch-row"
+              >
+                <td :colspan="9">
+                  <div class="multiarch-wrap">
+                    <div
+                      v-if="img.indexDigest"
+                      class="multiarch-index mono faint"
+                    >{{ t('resources.images.indexDigest') }}: {{ img.indexDigest.slice(0, 19) }}</div>
+                    <table class="multiarch-tbl">
+                      <thead>
+                        <tr>
+                          <th>{{ t('resources.images.platform') }}</th>
+                          <th>{{ t('resources.images.node') }}</th>
+                          <th>{{ t('resources.images.digest') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr
+                          v-for="nd in img.nodes"
+                          :key="nd.nodeId + nd.platform"
+                        >
+                          <td class="mono">{{ nd.platform }}</td>
+                          <td class="faint">{{ nd.nodeId.slice(0, 12) }}</td>
+                          <td class="mono faint">{{ nd.digest ? nd.digest.slice(0, 19) : '—' }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -863,5 +949,78 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 
 .res-path {
   font-size: var(--text-caption);
+}
+
+.failure-chip {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.expand-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.recheck-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-2);
+  font-size: var(--text-micro);
+  color: var(--fg-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.recheck-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.multiarch-row td {
+  background: var(--surface-2);
+  padding: 0;
+}
+
+.multiarch-wrap {
+  padding: var(--space-2) var(--space-4);
+}
+
+.multiarch-index {
+  font-size: var(--text-caption);
+  margin-bottom: var(--space-2);
+}
+
+.multiarch-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-caption);
+}
+
+.multiarch-tbl th,
+.multiarch-tbl td {
+  padding: 2px var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.multiarch-tbl th {
+  font-weight: var(--weight-medium);
+  color: var(--fg-muted);
 }
 </style>

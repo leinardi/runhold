@@ -28,11 +28,16 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 )
 
-const authTypeFile = "file"
+const (
+	authTypeFile = "file"
+	authTypeEnv  = "env"
+)
 
 var (
 	errUsernameFileRequired = errors.New(`username_file is required for auth type "file"`)
 	errPasswordFileRequired = errors.New(`password_file is required for auth type "file"`)
+	errUsernameEnvRequired  = errors.New(`username_env is required for auth type "env"`)
+	errPasswordEnvRequired  = errors.New(`password_env is required for auth type "env"`)
 )
 
 // credential holds the decoded username and password for one registry host.
@@ -64,21 +69,30 @@ func NewCredentialStore(configs []config.RegistryConfig) (*CredentialStore, erro
 
 		if regCfg.Auth.Password != "" {
 			return nil, fmt.Errorf( //nolint:err113 // plaintext password rejection is a deliberate security gate
-				"registry %q: plaintext password is not allowed; use password_file instead",
+				"registry %q: plaintext password is not allowed; use password_file or password_env instead",
 				regCfg.Host,
 			)
 		}
 
-		if regCfg.Auth.Type != authTypeFile {
+		var (
+			cred    credential
+			credErr error
+		)
+
+		switch regCfg.Auth.Type {
+		case authTypeFile:
+			cred, credErr = loadCredential(regCfg)
+		case authTypeEnv:
+			cred, credErr = loadCredentialFromEnv(regCfg)
+		default:
 			return nil, fmt.Errorf( //nolint:err113 // dynamic error with registry host name
-				"registry %q: unsupported auth type %q; only %q is supported",
-				regCfg.Host, regCfg.Auth.Type, authTypeFile,
+				"registry %q: unsupported auth type %q; supported types are %q and %q",
+				regCfg.Host, regCfg.Auth.Type, authTypeFile, authTypeEnv,
 			)
 		}
 
-		cred, err := loadCredential(regCfg)
-		if err != nil {
-			return nil, fmt.Errorf("registry %q: %w", regCfg.Host, err)
+		if credErr != nil {
+			return nil, fmt.Errorf("registry %q: %w", regCfg.Host, credErr)
 		}
 
 		store.entries[regCfg.Host] = cred
@@ -103,6 +117,7 @@ func (cs *CredentialStore) AuthFor(host string) authn.Authenticator {
 	})
 }
 
+//nolint:dupl // structurally similar to loadCredentialFromEnv but reads files not env vars
 func loadCredential(regCfg *config.RegistryConfig) (credential, error) {
 	if regCfg.Auth.UsernameFile == "" {
 		return credential{}, errUsernameFileRequired
@@ -120,6 +135,32 @@ func loadCredential(regCfg *config.RegistryConfig) (credential, error) {
 	passSecret, err := SecretFromFile(regCfg.Auth.PasswordFile)
 	if err != nil {
 		return credential{}, fmt.Errorf("load password: %w", err)
+	}
+
+	return credential{
+		username: userSecret.Value(),
+		password: passSecret,
+	}, nil
+}
+
+//nolint:dupl // structurally similar to loadCredential but reads env vars not files
+func loadCredentialFromEnv(regCfg *config.RegistryConfig) (credential, error) {
+	if regCfg.Auth.UsernameEnv == "" {
+		return credential{}, errUsernameEnvRequired
+	}
+
+	if regCfg.Auth.PasswordEnv == "" {
+		return credential{}, errPasswordEnvRequired
+	}
+
+	userSecret, userErr := SecretFromEnv(regCfg.Auth.UsernameEnv)
+	if userErr != nil {
+		return credential{}, fmt.Errorf("load username from env: %w", userErr)
+	}
+
+	passSecret, passErr := SecretFromEnv(regCfg.Auth.PasswordEnv)
+	if passErr != nil {
+		return credential{}, fmt.Errorf("load password from env: %w", passErr)
 	}
 
 	return credential{

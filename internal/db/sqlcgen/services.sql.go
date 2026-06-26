@@ -29,7 +29,7 @@ func (q *Queries) DeleteStaleServices(ctx context.Context, collectedAt string) e
 }
 
 const getServiceByID = `-- name: GetServiceByID :one
-SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at FROM services WHERE service_id = ? LIMIT 1
+SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at, declared_image_ref FROM services WHERE service_id = ? LIMIT 1
 `
 
 func (q *Queries) GetServiceByID(ctx context.Context, serviceID string) (Service, error) {
@@ -50,12 +50,13 @@ func (q *Queries) GetServiceByID(ctx context.Context, serviceID string) (Service
 		&i.Labels,
 		&i.SpecJson,
 		&i.CollectedAt,
+		&i.DeclaredImageRef,
 	)
 	return i, err
 }
 
 const listServices = `-- name: ListServices :many
-SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at FROM services ORDER BY name ASC
+SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at, declared_image_ref FROM services ORDER BY name ASC
 `
 
 func (q *Queries) ListServices(ctx context.Context) ([]Service, error) {
@@ -82,6 +83,7 @@ func (q *Queries) ListServices(ctx context.Context) ([]Service, error) {
 			&i.Labels,
 			&i.SpecJson,
 			&i.CollectedAt,
+			&i.DeclaredImageRef,
 		); err != nil {
 			return nil, err
 		}
@@ -97,7 +99,7 @@ func (q *Queries) ListServices(ctx context.Context) ([]Service, error) {
 }
 
 const listServicesByStack = `-- name: ListServicesByStack :many
-SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at FROM services WHERE stack = ? ORDER BY name ASC
+SELECT id, service_id, agent_id, name, mode, replicas_desired, replicas_running, image_ref, image_digest, stack, ports, labels, spec_json, collected_at, declared_image_ref FROM services WHERE stack = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString) ([]Service, error) {
@@ -124,6 +126,7 @@ func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString)
 			&i.Labels,
 			&i.SpecJson,
 			&i.CollectedAt,
+			&i.DeclaredImageRef,
 		); err != nil {
 			return nil, err
 		}
@@ -142,40 +145,42 @@ const upsertService = `-- name: UpsertService :exec
 
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
-    image_ref, image_digest, stack, ports, labels, spec_json, collected_at
+    image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(service_id) DO UPDATE SET
-    agent_id         = excluded.agent_id,
-    name             = excluded.name,
-    mode             = excluded.mode,
-    replicas_desired = excluded.replicas_desired,
-    replicas_running = excluded.replicas_running,
-    image_ref        = excluded.image_ref,
-    image_digest     = excluded.image_digest,
-    stack            = excluded.stack,
-    ports            = excluded.ports,
-    labels           = excluded.labels,
-    spec_json        = excluded.spec_json,
-    collected_at     = excluded.collected_at
+    agent_id          = excluded.agent_id,
+    name              = excluded.name,
+    mode              = excluded.mode,
+    replicas_desired  = excluded.replicas_desired,
+    replicas_running  = excluded.replicas_running,
+    image_ref         = excluded.image_ref,
+    image_digest      = excluded.image_digest,
+    declared_image_ref = excluded.declared_image_ref,
+    stack             = excluded.stack,
+    ports             = excluded.ports,
+    labels            = excluded.labels,
+    spec_json         = excluded.spec_json,
+    collected_at      = excluded.collected_at
 `
 
 type UpsertServiceParams struct {
-	ServiceID       string
-	AgentID         sql.NullString
-	Name            string
-	Mode            string
-	ReplicasDesired sql.NullInt64
-	ReplicasRunning sql.NullInt64
-	ImageRef        string
-	ImageDigest     sql.NullString
-	Stack           sql.NullString
-	Ports           sql.NullString
-	Labels          sql.NullString
-	SpecJson        sql.NullString
-	CollectedAt     string
+	ServiceID        string
+	AgentID          sql.NullString
+	Name             string
+	Mode             string
+	ReplicasDesired  sql.NullInt64
+	ReplicasRunning  sql.NullInt64
+	ImageRef         string
+	ImageDigest      sql.NullString
+	DeclaredImageRef sql.NullString
+	Stack            sql.NullString
+	Ports            sql.NullString
+	Labels           sql.NullString
+	SpecJson         sql.NullString
+	CollectedAt      string
 }
 
 // This file is part of Runhold.
@@ -204,6 +209,7 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) er
 		arg.ReplicasRunning,
 		arg.ImageRef,
 		arg.ImageDigest,
+		arg.DeclaredImageRef,
 		arg.Stack,
 		arg.Ports,
 		arg.Labels,

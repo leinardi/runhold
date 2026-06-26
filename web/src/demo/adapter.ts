@@ -39,6 +39,8 @@ type AuditEvent = components['schemas']['AuditEvent']
 type PaginationMeta = components['schemas']['PaginationMeta']
 type ActionAccepted = components['schemas']['ActionAccepted']
 type Image = components['schemas']['Image']
+type RefreshRun = components['schemas']['RefreshRun']
+type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 
 // ─── Build indexed lookups at module init ──────────────────────────────────
 
@@ -108,7 +110,7 @@ function getServiceMode(mode?: string): Service['mode'] {
 
 type UpdateState = Service['updateState']
 const validUpdateStates: ReadonlySet<string> = new Set([
-  'current', 'update-available', 'major-available', 'pinned', 'monitor', 'auth-failed',
+  'current', 'update-available', 'pinned', 'semver-pinned', 'monitor', 'auth-failed',
 ])
 
 function getServiceUpdateState(_status: string, update: string): UpdateState {
@@ -632,7 +634,6 @@ export function inspectContainerData(id: string): Record<string, unknown> | unde
 function toImage(entry: DLImageEntry): Image {
   const updateMap: Record<string, Image['updateState']> = {
     available: 'update-available',
-    major: 'major-available',
     current: 'current',
     pinned: 'pinned',
     monitor: 'monitor',
@@ -720,4 +721,53 @@ export function demoActionData(): ActionAccepted {
     status: 'accepted',
     message: 'Demo mode — no action taken',
   }
+}
+
+function demoRefreshRuns(id: string): RefreshRun[] {
+  const base = slugToId('run:' + id)
+  const now = new Date()
+  const ago = (secs: number) => new Date(now.getTime() - secs * 1000).toISOString()
+  const runs: RefreshRun[] = [
+    {
+      id: base + '-1',
+      serviceId: id,
+      imageRef: 'nginx:latest',
+      outcome: 'applied',
+      actor: 'admin',
+      startedAt: ago(3600),
+      finishedAt: ago(3595),
+      oldDigest: 'sha256:aaaa1111',
+      newDigest: 'sha256:bbbb2222',
+    },
+    {
+      id: base + '-2',
+      serviceId: id,
+      imageRef: 'nginx:latest',
+      outcome: 'skipped',
+      actor: 'scheduler',
+      startedAt: ago(7200),
+      finishedAt: ago(7195),
+    },
+    {
+      id: base + '-3',
+      serviceId: id,
+      imageRef: 'nginx:latest',
+      outcome: 'failed',
+      actor: 'admin',
+      startedAt: ago(10800),
+      finishedAt: ago(10795),
+      failureDetail: 'dial tcp: connect: connection refused',
+    },
+  ]
+  return runs
+}
+
+export function listServiceRefreshHistoryData(serviceId: string): RefreshHistoryList {
+  const runs = demoRefreshRuns(serviceId)
+  return { items: runs, total: runs.length }
+}
+
+export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryList {
+  const runs = demoRefreshRuns(imageRef)
+  return { items: runs, total: runs.length }
 }

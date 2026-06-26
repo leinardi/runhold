@@ -82,20 +82,21 @@ type AuditEvent struct {
 
 // Service mirrors a row in the services table.
 type Service struct {
-	ID              int64
-	ServiceID       string
-	AgentID         sql.NullString
-	Name            string
-	Mode            string
-	ReplicasDesired sql.NullInt64
-	ReplicasRunning sql.NullInt64
-	ImageRef        string
-	ImageDigest     sql.NullString
-	Stack           sql.NullString
-	Ports           sql.NullString // JSON array
-	Labels          sql.NullString // JSON object
-	SpecJSON        sql.NullString // JSON object
-	CollectedAt     string         // RFC 3339 UTC
+	ID               int64
+	ServiceID        string
+	AgentID          sql.NullString
+	Name             string
+	Mode             string
+	ReplicasDesired  sql.NullInt64
+	ReplicasRunning  sql.NullInt64
+	ImageRef         string
+	ImageDigest      sql.NullString
+	DeclaredImageRef sql.NullString // raw spec image, e.g. nginx:1.27@sha256:…
+	Stack            sql.NullString
+	Ports            sql.NullString // JSON array
+	Labels           sql.NullString // JSON object
+	SpecJSON         sql.NullString // JSON object
+	CollectedAt      string         // RFC 3339 UTC
 }
 
 // Task mirrors a row in the tasks table.
@@ -209,4 +210,18 @@ type ImageCheck struct {
 	FailureDetail sql.NullString
 	LastCheckAt   int64         // Unix seconds
 	LastSuccessAt sql.NullInt64 // Unix seconds; invalid if never succeeded
+}
+
+type ImageUpdateHistory struct {
+	ID            string
+	ServiceID     string
+	ImageRef      string
+	OldDigest     sql.NullString // digest before the refresh
+	NewDigest     sql.NullString // digest after the refresh; invalid on failure
+	Outcome       string         // applied / skipped / failed
+	FailureClass  sql.NullString
+	FailureDetail sql.NullString
+	Actor         string
+	StartedAt     int64         // Unix seconds
+	FinishedAt    sql.NullInt64 // Unix seconds
 }

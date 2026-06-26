@@ -44,6 +44,8 @@ const (
 	EventImageCheckCompleted    EventType = "image.check_completed"
 	EventDigestRefreshApplied   EventType = "digest_refresh.applied"
 	EventDigestRefreshFailed    EventType = "digest_refresh.failed"
+	EventDigestRefreshSkipped   EventType = "digest_refresh.skipped"
+	EventRegistryAuthFailed     EventType = "registry.auth_failed"
 )
 
 // Event is a single published message on the bus.

@@ -85,7 +85,7 @@ const { data: imagesData } = useQuery({
 
 const images = computed(() => imagesData.value?.items ?? [])
 const updatesAvailableCount = computed(
-  () => images.value.filter((img) => img.updateState === 'update-available' || img.updateState === 'major-available').length,
+  () => images.value.filter((img) => img.updateState === 'update-available').length,
 )
 
 const lastChecked = useRelativeTime(() =>

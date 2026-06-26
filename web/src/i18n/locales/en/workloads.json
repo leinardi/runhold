@@ -75,6 +75,12 @@
         "platform": "Platform",
         "constraints": "Constraints",
         "updateState": "Update state",
+        "policySource": "Policy source",
+        "policySourceLabel": "Label",
+        "policySourceInferred": "Inferred",
+        "policySourceConfig": "Config",
+        "policySourceDefault": "Default",
+        "reason": "Policy reason",
         "cpuPct": "CPU%",
         "memUsage": "Mem",
         "ports": "Ports",
@@ -171,6 +177,18 @@
       "stopComposeTitle": "Stop {name}?",
       "stopComposeDescription": "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply.",
       "stopConfirm": "Stop"
+    },
+    "refreshHistory": {
+      "sectionTitle": "Refresh history",
+      "empty": "No digest refresh runs recorded yet.",
+      "col": {
+        "startedAt": "Started",
+        "outcome": "Outcome",
+        "actor": "Actor",
+        "oldDigest": "Old digest",
+        "newDigest": "New digest",
+        "detail": "Detail"
+      }
     }
   }
 }

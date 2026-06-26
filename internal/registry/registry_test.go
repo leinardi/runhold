@@ -98,7 +98,7 @@ func TestNewCredentialStore_RejectsUnsupportedAuthType(t *testing.T) {
 		{
 			Host: "ghcr.io",
 			Auth: config.RegistryAuthConfig{
-				Type: "env", // not supported
+				Type: "oauth", // not supported
 			},
 		},
 	}

@@ -114,9 +114,11 @@ const driftFlags = computed(() => {
   return flags
 })
 
+const overridableStates = ['semver-pinned', 'monitor']
+
 const showForceRefresh = computed(() => {
   const u = props.service.updateState
-  return !!u && !['current', 'update-available'].includes(u)
+  return !!u && overridableStates.includes(u)
 })
 
 const showRefreshDigest = computed(() =>
@@ -178,10 +180,9 @@ async function handleCopyId(e: Event) {
   }
 }
 
-async function handleRefreshDigest(e: Event) {
-  e.stopPropagation()
+async function doRefreshDigest(force: boolean) {
   try {
-    await refreshDigest(props.service.serviceId)
+    await refreshDigest(props.service.serviceId, force)
     toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
@@ -193,19 +194,14 @@ async function handleRefreshDigest(e: Event) {
   }
 }
 
+async function handleRefreshDigest(e: Event) {
+  e.stopPropagation()
+  await doRefreshDigest(false)
+}
+
 async function handleForceRefresh(e: Event) {
   e.stopPropagation()
-  try {
-    await refreshDigest(props.service.serviceId, true)
-    toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
-      actionLabel: t('common.action.viewInActivity'),
-      actionTo: '/activity',
-    })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
-    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
-  } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.service.name })))
-  }
+  await doRefreshDigest(true)
 }
 
 const staleTooltip = 'Agent offline — action unavailable'
@@ -405,7 +401,7 @@ const staleTooltip = 'Agent offline — action unavailable'
                 </button>
               </RootDropdownMenuItem>
 
-              <!-- Force refresh against policy — only for Pinned/Monitor/Major/Auth-failed (v0.2+) -->
+              <!-- Force refresh against policy — only for Pinned/Monitor (v0.2). Major lands v0.7. -->
               <RootDropdownMenuItem
                 v-if="showForceRefresh"
                 as-child

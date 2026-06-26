@@ -33,6 +33,7 @@ vi.mock('vue-router', () => ({
 
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: () => ({ data: ref({ items: [] }), isLoading: ref(false), error: ref(null) }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
 vi.mock('@/api/swarmResources', () => ({

@@ -110,9 +110,15 @@ Features:
 - Update operation history.
 - Registry auth basics.
 - Dashboard surfacing of image-refresh failures and registry auth failures.
-- Workloads card update-policy pills (Current / Update available / Major / Pinned / Monitor / Registry
-  auth failed) become live; the "Force refresh against policy" overflow action becomes visible for Pinned,
-  Monitor, Major, and Auth-failed states.
+- Workloads card update-policy pills (Current / Update available / Semver-pinned / Pinned / Monitor /
+  Registry auth failed) become live; the "Force refresh against policy" overflow action becomes visible
+  for Semver-pinned and Monitor states (resolves registry digest against the tag and dispatches,
+  bypassing the policy gate). Digest-only pinned refs (`repo/img@sha256:…`) display as a read-only
+  Pinned badge — no force refresh because there is no mutable tag to resolve. Major detection and its
+  pill are deferred to v0.7 (§16.7). Registry failure states (auth-failed, forbidden, registry-error,
+  manifest-mismatch) are not override-eligible — they display as read-only badges.
+- Registry interop: generic OCI client via go-containerregistry (Docker Hub, GHCR, GitLab Registry,
+  Quay, private registries); unit-tested. Live cross-registry integration tests deferred.
 
 ### 16.3 Version 0.3: Terminal and Better Logs
 

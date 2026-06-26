@@ -125,7 +125,7 @@ func New(
 	nodesHdl := nodes.New(queries, agentDispatcher)
 	engine := imagecheck.New(queries, regClient, bus)
 	imagesHdl := apiImages.New(queries, engine)
-	servicesHdl := services.New(queries, agentDispatcher, engine)
+	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
 	networksHdl := networks.New(queries)
@@ -273,7 +273,13 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 			// Image aggregate endpoints (v0.2).
 			protectedRouter.Get("/images", srv.imagesHdl.List)
-			protectedRouter.Get("/images/*", srv.imagesHdl.Get)
+			protectedRouter.Get("/images/*", srv.imagesHdl.GetOrHistory)
+			// Explicit single-segment route for OpenAPI parity; multi-segment refs use /images/*.
+			protectedRouter.Get(
+				"/images/{imageRef}/refresh-history",
+				srv.imagesHdl.RefreshHistoryByParam,
+			)
+			protectedRouter.Get("/services/{id}/refresh-history", srv.servicesHdl.RefreshHistory)
 
 			// Mutating endpoints — admin role required.
 			protectedRouter.Group(func(adminRouter chi.Router) {

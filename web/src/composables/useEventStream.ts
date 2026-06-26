@@ -19,6 +19,7 @@
 
 import { onMounted, onUnmounted } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
+import { toast } from 'vue-sonner'
 import { useAuthToken } from '@/api/auth'
 import { serviceKeys } from '@/api/services'
 import { nodeKeys } from '@/api/nodes'
@@ -94,6 +95,13 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       const p = payload as GenericPayload | undefined
       if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
       void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+    },
+    'registry.auth_failed': (payload) => {
+      const p = payload as { imageRef?: string; registry?: string } | undefined
+      const label = p?.registry ?? p?.imageRef ?? 'registry'
+      toast.error(`Registry auth failed for ${label}`)
+      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     },
     'logs.chunk': (payload) => {
       const chunk = payload as LogsChunkPayload | undefined

@@ -52,3 +52,7 @@ export function refreshDigest(serviceId: string, override = false): Promise<Acti
 export function checkService(serviceId: string): Promise<ImageCheckResult> {
   return apiFetch<ImageCheckResult>(`/api/services/${serviceId}/check`, { method: 'POST' })
 }
+
+export function checkImage(imageRef: string): Promise<void> {
+  return apiFetch<void>(`/api/images/check`, { method: 'POST', body: JSON.stringify({ ref: imageRef }) })
+}

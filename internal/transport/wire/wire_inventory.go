@@ -76,9 +76,10 @@ type ServiceRecord struct {
 	Stack               string            `json:"stack"`
 	Ports               []string          `json:"ports"`
 	Labels              map[string]string `json:"labels"`
-	CollectedAt         string            `json:"collectedAt"`         // RFC 3339 UTC
-	UpdateState         string            `json:"updateState"`         // controller-populated; "" until first check
-	ImagePlatformDigest string            `json:"imagePlatformDigest"` // agent-populated platform-specific digest
+	CollectedAt         string            `json:"collectedAt"`                // RFC 3339 UTC
+	UpdateState         string            `json:"updateState"`                // controller-populated; "" until first check
+	ImagePlatformDigest string            `json:"imagePlatformDigest"`        // agent-populated platform-specific digest
+	DeclaredImageRef    string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
 }
 
 // TaskRecord carries Swarm task state for inventory messages.

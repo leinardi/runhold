@@ -46,12 +46,25 @@
     "images": {
       "col": {
         "imageRef": "Image reference",
+        "registry": "Registry",
         "updateState": "Update state",
+        "failureClass": "Failure",
         "policySource": "Policy source",
         "runningDigest": "Running digest",
         "remoteDigest": "Remote digest",
-        "lastCheckAt": "Last checked"
-      }
+        "lastCheckAt": "Last checked",
+        "usedBy": "Used by",
+        "actions": "Actions"
+      },
+      "recheck": "Recheck",
+      "recheckTitle": "Trigger a fresh registry digest check for this image",
+      "multiArchTitle": "Multi-arch: {n} platforms",
+      "multiArchExpand": "+ {n} platforms",
+      "multiArchCollapse": "- {n} platforms",
+      "indexDigest": "index",
+      "platform": "Platform",
+      "digest": "Digest",
+      "node": "Node"
     },
     "action": {
       "inspect": "Inspect",

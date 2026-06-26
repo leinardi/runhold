@@ -26,13 +26,17 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
@@ -49,6 +53,10 @@ const (
 	actionAcceptedMsgF = "service image digest refresh accepted"
 
 	paramDigest = "digest"
+
+	outcomeApplied = "applied"
+	outcomeFailed  = "failed"
+	outcomeSkipped = "skipped"
 )
 
 // actionAcceptedResponse is the 202 body for async actions.
@@ -254,8 +262,13 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 // It resolves the current remote digest, validates the service is eligible for
 // a same-reference digest refresh, then dispatches the action to the agent.
 //
-// Eligible states: update-available (always), pinned/monitor/major-available (override only).
-// Ineligible: current (nothing to apply), auth-failed (no remote digest available).
+// Eligible states: update-available (always), pinned/monitor (override uses CheckForce to
+// resolve the registry digest even for pinned/monitor refs, then dispatches).
+// Registry failure states (auth-failed, forbidden, registry-error, manifest-mismatch) are never
+// override-eligible — the handler rejects with 409 when no remote digest can be resolved.
+// Ineligible: current (nothing to apply).
+//
+//nolint:gocyclo,cyclop,funlen,maintidx // inherent: eligibility check + override + history + dispatch + event
 func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -283,19 +296,31 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	checkResult, checkErr := hdl.checker.Check(req.Context(), svc)
+	override := hasOverride(req)
+
+	var (
+		checkResult imagecheck.Result
+		checkErr    error
+	)
+
+	if override {
+		checkResult, checkErr = hdl.checker.CheckForce(req.Context(), svc)
+	} else {
+		checkResult, checkErr = hdl.checker.Check(req.Context(), svc)
+	}
+
 	if checkErr != nil {
 		apierr.WriteInternalError(resp, checkErr)
 
 		return
 	}
 
-	override := hasOverride(req)
-
 	switch checkResult.UpdateState {
 	case imagecheck.StateUpdateAvailable:
 		// always allowed
-	case imagecheck.StatePinned, imagecheck.StateMonitor, imagecheck.StateMajorAvailable:
+	case imagecheck.StateSemverPinned, imagecheck.StateMonitor,
+		imagecheck.StateAuthFailed, imagecheck.StateForbidden,
+		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
 		if !override {
 			apierr.WriteError(
 				resp,
@@ -323,18 +348,55 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	ident, _ := identity.FromContext(req.Context())
+
+	actor := ident.Actor
+	if actor == "" {
+		actor = "unknown"
+	}
+
+	oldDigest := sql.NullString{}
+	if svc.ImageDigest.Valid {
+		oldDigest = svc.ImageDigest
+	}
+
+	startedAt := time.Now().UTC()
+	prevState := buildRefreshPrevState(svc)
+
 	if checkResult.RemoteDigest == "" {
+		// Override bypasses policy gates (pinned/monitor) but not registry failures.
+		// A digest refresh requires a resolved remote digest — use the restart endpoint
+		// for a restart-only operation when the registry is unreachable.
+		failClass := "no_remote_digest"
+		if checkResult.FailureClass != "" {
+			failClass = checkResult.FailureClass
+		}
+
+		_ = hdl.queries.InsertImageUpdateRun(req.Context(), &db.InsertImageUpdateRunParams{
+			ID:           uuid.New().String(),
+			ServiceID:    serviceID,
+			ImageRef:     svc.ImageRef,
+			OldDigest:    oldDigest,
+			Outcome:      outcomeSkipped,
+			FailureClass: sql.NullString{String: failClass, Valid: true},
+			FailureDetail: sql.NullString{
+				String: "registry unreachable; remote digest could not be resolved",
+				Valid:  true,
+			},
+			Actor:      actor,
+			StartedAt:  startedAt.Unix(),
+			FinishedAt: sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+		})
+
 		apierr.WriteError(
 			resp,
 			http.StatusConflict,
 			"no_remote_digest",
-			"remote digest not available",
+			"registry unreachable; cannot resolve remote digest — use restart for a restart-only operation",
 		)
 
 		return
 	}
-
-	prevState := buildRefreshPrevState(svc)
 
 	result, err := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
 		AgentID:    svc.AgentID.String,
@@ -345,6 +407,75 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		PrevState:  prevState,
 		Params:     map[string]string{paramDigest: checkResult.RemoteDigest},
 	})
+
+	outcome, failureDetail := outcomeApplied, ""
+	newDigest := sql.NullString{String: checkResult.RemoteDigest, Valid: true}
+
+	if err != nil {
+		outcome = outcomeFailed
+		failureDetail = err.Error()
+		newDigest = sql.NullString{}
+	} else if result.Status == wire.ActionStatusFailure {
+		outcome = outcomeFailed
+
+		if result.Error != nil {
+			failureDetail = result.Error.Message
+		}
+
+		newDigest = sql.NullString{}
+	}
+
+	histFailureClass := sql.NullString{}
+
+	if outcome == outcomeFailed {
+		cls := "refresh_error"
+		if checkResult.FailureClass != "" {
+			cls = checkResult.FailureClass
+		}
+
+		histFailureClass = sql.NullString{String: cls, Valid: true}
+	}
+
+	histErr := hdl.queries.InsertImageUpdateRun(req.Context(), &db.InsertImageUpdateRunParams{
+		ID:            uuid.New().String(),
+		ServiceID:     serviceID,
+		ImageRef:      svc.ImageRef,
+		OldDigest:     oldDigest,
+		NewDigest:     newDigest,
+		Outcome:       outcome,
+		FailureClass:  histFailureClass,
+		FailureDetail: sql.NullString{String: failureDetail, Valid: failureDetail != ""},
+		Actor:         actor,
+		StartedAt:     startedAt.Unix(),
+		FinishedAt:    sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+	})
+	if histErr != nil {
+		logger.L().Warn("record refresh history",
+			slog.String("service", serviceID),
+			slog.String("err", histErr.Error()))
+	}
+
+	if hdl.bus != nil {
+		evtType := eventbus.EventDigestRefreshApplied
+
+		switch outcome {
+		case outcomeFailed:
+			evtType = eventbus.EventDigestRefreshFailed
+		case outcomeSkipped:
+			evtType = eventbus.EventDigestRefreshSkipped
+		}
+
+		hdl.bus.Publish(eventbus.Event{
+			Type: evtType,
+			Payload: map[string]string{
+				"serviceId": serviceID,
+				"imageRef":  svc.ImageRef,
+				"outcome":   outcome,
+				"actor":     actor,
+			},
+		})
+	}
+
 	if err != nil {
 		writeDispatchError(resp, err)
 

@@ -133,7 +133,7 @@ the action becomes available.
 | --- | --- |
 | Node agent offline | `Agent offline — action unavailable` |
 | No running task/container to attach to | `Container is not running` / `No running task to attach to` |
-| Refresh digest not applicable | Matrix reason — e.g. `Already current`, `Semver-pinned tag`, `Major upgrade needs an IaC change` |
+| Refresh digest not applicable | Matrix reason — e.g. `Already current`, `Semver-pinned tag`. `Major upgrade needs an IaC change` is a v0.7 reason (Major detection not present in v0.2). |
 | Unsupported logging driver | `This driver doesn't expose logs to the Docker API` |
 | No shell in image (distroless) | `No shell to attach` |
 | Digest-pinned, nothing to refresh to | `No same-reference digest to refresh to` |
