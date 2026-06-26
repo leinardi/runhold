@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -110,7 +111,7 @@ func dialFakeAgent(
 	t *testing.T,
 	agentHub *hub.Hub,
 	agentID string,
-) (*httptest.Server, *websocket.Conn) {
+) *websocket.Conn {
 	t.Helper()
 
 	mux := http.NewServeMux()
@@ -138,7 +139,7 @@ func dialFakeAgent(
 
 	time.Sleep(50 * time.Millisecond)
 
-	return srv, conn
+	return conn
 }
 
 // newAdminCtx returns a context with an admin identity injected.
@@ -154,7 +155,7 @@ func TestServiceRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
 	queries := setupActionDB(t, "agent1", "svc1", "myservice", sql.NullString{})
-	hdl := services.New(queries, nil, nil)
+	hdl := services.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -178,7 +179,7 @@ func TestServiceRestart_NoAgent(t *testing.T) {
 
 	// Service with no agent ID.
 	queries := setupActionDB(t, "", "svc-noagent", "orphan", sql.NullString{})
-	hdl := services.New(queries, nil, nil)
+	hdl := services.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -202,7 +203,7 @@ func TestServiceRemove_Protected_Rejected(t *testing.T) {
 
 	labels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, "agent1", "svc-protected", "protected-svc", labels)
-	hdl := services.New(queries, nil, nil)
+	hdl := services.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -234,7 +235,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	agentHub := hub.New(queries, nil)
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{})
-	hdl := services.New(queries, disp, nil)
+	hdl := services.New(queries, disp, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -256,6 +257,81 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	}
 }
 
+// fakeImageChecker is a stub imageChecker for unit tests.
+type fakeImageChecker struct {
+	result imagecheck.Result
+	err    error
+}
+
+func (fkc *fakeImageChecker) Check(_ context.Context, _ *db.Service) (imagecheck.Result, error) {
+	return fkc.result, fkc.err
+}
+
+func (fkc *fakeImageChecker) CheckForce(
+	_ context.Context,
+	_ *db.Service,
+) (imagecheck.Result, error) {
+	return fkc.result, fkc.err
+}
+
+// setupActionDBWithDigest is like setupActionDB but also stores the running image digest.
+func setupActionDBWithDigest(
+	t *testing.T,
+	agentID, serviceID, imageDigest string,
+) *db.Queries {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	ctx := context.Background()
+
+	err = db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	if agentID != "" {
+		//nolint:gosec // pre-computed bcrypt hash for test, not a real credential
+		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+		err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+			AgentID:       agentID,
+			TokenHash:     tokenHash,
+			Hostname:      "test-host",
+			OS:            "linux",
+			Arch:          "amd64",
+			EngineVersion: "27.0.0",
+			SwarmRole:     "manager",
+			EnrolledAt:    time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatalf("insert agent: %v", err)
+		}
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   serviceID,
+		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
+		Name:        serviceID,
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		ImageDigest: sql.NullString{String: imageDigest, Valid: imageDigest != ""},
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	return queries
+}
+
 func TestServiceRestart_Success(t *testing.T) {
 	t.Parallel()
 
@@ -266,7 +342,7 @@ func TestServiceRestart_Success(t *testing.T) {
 
 	queries := setupActionDB(t, agentID, serviceID, "my-svc", sql.NullString{})
 	agentHub := hub.New(queries, nil)
-	_, conn := dialFakeAgent(t, agentHub, agentID)
+	conn := dialFakeAgent(t, agentHub, agentID)
 
 	// Fake agent: read action.request, reply action.result success.
 	go func() {
@@ -295,7 +371,7 @@ func TestServiceRestart_Success(t *testing.T) {
 	}()
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{})
-	hdl := services.New(queries, disp, nil)
+	hdl := services.New(queries, disp, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -318,5 +394,386 @@ func TestServiceRestart_Success(t *testing.T) {
 
 	if rec.Header().Get("Location") == "" {
 		t.Error("expected Location header in 202 response")
+	}
+}
+
+func TestRefreshDigest_HappyPath(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-refresh-happy"
+		serviceID = "svc-refresh-happy"
+	)
+
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:old")
+	agentHub := hub.New(queries, nil)
+	conn := dialFakeAgent(t, agentHub, agentID)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		payload, marshalErr := json.Marshal(wire.ActionResultPayload{
+			OperationID: reqEnv.ID,
+			Status:      wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Errorf("status: got %d, want 202", rec.Code)
+	}
+}
+
+func TestRefreshDigest_PolicyBlocked_WithoutOverride(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-refresh-blocked"
+		serviceID = "svc-refresh-blocked"
+	)
+
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:old")
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateAuthFailed,
+			FailureClass: "auth",
+		},
+	}
+	hdl := services.New(queries, nil, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	req := httptest.NewRequestWithContext(
+		newAdminCtx(),
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status: got %d, want 409 (policy gate should block without override)", rec.Code)
+	}
+}
+
+func TestRefreshDigest_Override_AuthFailed_Rejected(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-refresh-override"
+		serviceID = "svc-refresh-override"
+	)
+
+	// Override bypasses policy gates (pinned/monitor) but not registry failures.
+	// When RemoteDigest is empty (registry unreachable), the handler must return 409
+	// regardless of the override header.
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:running")
+	agentHub := hub.New(queries, nil)
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateAuthFailed,
+			FailureClass: "auth",
+			RemoteDigest: "",
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	req.Header.Set("X-Runhold-Override", "true")
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf(
+			"status: got %d, want 409 (registry unreachable — override must not dispatch)",
+			rec.Code,
+		)
+	}
+}
+
+func TestRefreshDigest_Override_Pinned_Dispatched(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID      = "agent-override-pinned"
+		serviceID    = "svc-override-pinned"
+		remoteDigest = "sha256:pinnedremote000000000000000000000000000000000000000000000000000"
+	)
+
+	// CheckForce returns StateSemverPinned with a populated RemoteDigest — force refresh
+	// must proceed past the policy gate and dispatch successfully.
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:old")
+	agentHub := hub.New(queries, nil)
+	conn := dialFakeAgent(t, agentHub, agentID)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		payload, marshalErr := json.Marshal(wire.ActionResultPayload{
+			OperationID: reqEnv.ID,
+			Status:      wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateSemverPinned,
+			RemoteDigest: remoteDigest,
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	req.Header.Set("X-Runhold-Override", "true")
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Errorf(
+			"status: got %d, want 202 (force refresh on semver-pinned must dispatch)",
+			rec.Code,
+		)
+	}
+}
+
+func TestRefreshDigest_Override_Monitor_Dispatched(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID      = "agent-override-monitor"
+		serviceID    = "svc-override-monitor"
+		remoteDigest = "sha256:monitorremote00000000000000000000000000000000000000000000000000"
+	)
+
+	// CheckForce returns StateMonitor with a populated RemoteDigest — force refresh
+	// must proceed past the policy gate and dispatch successfully.
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:old")
+	agentHub := hub.New(queries, nil)
+	conn := dialFakeAgent(t, agentHub, agentID)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		payload, marshalErr := json.Marshal(wire.ActionResultPayload{
+			OperationID: reqEnv.ID,
+			Status:      wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateMonitor,
+			RemoteDigest: remoteDigest,
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	req.Header.Set("X-Runhold-Override", "true")
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Errorf("status: got %d, want 202 (force refresh on monitor must dispatch)", rec.Code)
+	}
+}
+
+func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-refresh-hist"
+		serviceID = "svc-refresh-hist"
+	)
+
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:running")
+	agentHub := hub.New(queries, nil)
+	conn := dialFakeAgent(t, agentHub, agentID)
+
+	// Fake agent returns failure so outcome == "failed" and failure_class is propagated.
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		payload, marshalErr := json.Marshal(wire.ActionResultPayload{
+			OperationID: reqEnv.ID,
+			Status:      wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCode("refresh_failed"),
+				Message: "docker update rejected",
+			},
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateAuthFailed,
+			FailureClass: "auth",
+			RemoteDigest: "",
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+
+	ctx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	req := httptest.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	req.Header.Set("X-Runhold-Override", "true")
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	_ = rec.Code // response code is not the focus of this test
+
+	runs, histErr := queries.ListImageUpdateRunsByService(context.Background(), serviceID)
+	if histErr != nil {
+		t.Fatalf("list history: %v", histErr)
+	}
+
+	if len(runs) == 0 {
+		t.Fatal("expected at least one history row")
+	}
+
+	got := runs[0]
+
+	if !got.FailureClass.Valid || got.FailureClass.String != "auth" {
+		t.Errorf("failure_class: got %v, want %q", got.FailureClass, "auth")
 	}
 }

@@ -103,8 +103,10 @@ RUNHOLD_DB_PATH=/data/runhold.db
 ### 13.4 Registry Credentials (v0.2+)
 
 Runhold resolves remote image digests via the controller. Private registries require
-credentials, which must be stored in files (plaintext `password:` keys are rejected at
-startup). Cross-reference `docs/features/images.md` §Images 4.
+credentials; plaintext `password:` keys are rejected at startup. Two auth types are supported.
+Cross-reference `docs/features/images.md` §Images 4.
+
+**type: file** — read credentials from mounted secret files (recommended for Docker Swarm):
 
 ```yaml
 registries:
@@ -119,6 +121,19 @@ registries:
       username_file: /run/secrets/reg_user
       password_file: /run/secrets/reg_pass
 ```
+
+**type: env** — read credentials from environment variables (useful in dev / CI):
+
+```yaml
+registries:
+  - host: ghcr.io
+    auth:
+      type: env
+      username_env: GHCR_USERNAME   # name of the env var, not the value
+      password_env: GHCR_TOKEN
+```
+
+Credential values are never logged, stored in audit events, or exposed via the API.
 
 Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`, `RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
 

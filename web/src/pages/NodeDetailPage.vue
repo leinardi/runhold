@@ -40,6 +40,7 @@ import { nodeKeys, getNode, inspectNode } from '@/api/nodes'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { serviceKeys, listServices } from '@/api/services'
+import { imageKeys, listImages } from '@/api/images'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
@@ -75,6 +76,22 @@ const { data: auditData } = useQuery({
 const { data: servicesData } = useQuery({
   queryKey: serviceKeys.list(),
   queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
+})
+
+const { data: imagesData } = useQuery({
+  queryKey: imageKeys.list(),
+  queryFn: ({ signal }) => listImages(signal),
+})
+
+// fallow-ignore-next-line complexity
+const platformByImageRef = computed<Map<string, string>>(() => {
+  const result = new Map<string, string>()
+  const thisNodeId = nodeId.value
+  for (const img of imagesData.value?.items ?? []) {
+    const match = (img.nodes ?? []).find((n) => n.nodeId === thisNodeId)
+    if (match?.platform) result.set(img.imageRef, match.platform)
+  }
+  return result
 })
 
 const isOffline = computed(() => node.value?.agentStatus === 'offline')
@@ -335,9 +352,13 @@ async function handleInspect() {
                     </td>
                     <td
                       data-label="Image"
-                      class="img-cell mono"
+                      class="img-cell"
                     >
-                      {{ svc.imageRef }}
+                      <span class="mono">{{ svc.imageRef }}</span>
+                      <span
+                        v-if="platformByImageRef.get(svc.imageRef)"
+                        class="platform-sub faint"
+                      >{{ platformByImageRef.get(svc.imageRef) }}</span>
                     </td>
                     <td data-label="State">
                       <StatusBadge
@@ -745,6 +766,12 @@ async function handleInspect() {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 240px;
+}
+
+.platform-sub {
+  display: block;
+  font-size: var(--text-micro);
+  margin-top: 1px;
 }
 
 .empty-cell {

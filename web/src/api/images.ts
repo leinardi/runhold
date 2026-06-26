@@ -23,6 +23,7 @@ import type { components } from './types.gen'
 export type Image = components['schemas']['Image']
 // fallow-ignore-next-line unused-type
 export type ImageCheckSummary = components['schemas']['ImageCheckSummary']
+export type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 
 export interface ListImagesResponse {
   items: Image[]
@@ -33,9 +34,9 @@ export const imageKeys = {
   all: ['images'] as const,
   list: () => [...imageKeys.all, 'list'] as const,
   detail: (ref: string) => [...imageKeys.all, 'detail', ref] as const,
+  refreshHistory: (ref: string) => [...imageKeys.all, 'refresh-history', ref] as const,
 }
 
-// fallow-ignore-next-line unused-export
 export function listImages(signal?: AbortSignal): Promise<ListImagesResponse> {
   return apiFetch<ListImagesResponse>('/api/images', { signal })
 }
@@ -43,4 +44,9 @@ export function listImages(signal?: AbortSignal): Promise<ListImagesResponse> {
 // fallow-ignore-next-line unused-export
 export function getImage(ref: string, signal?: AbortSignal): Promise<Image> {
   return apiFetch<Image>(`/api/images/${encodeURIComponent(ref)}`, { signal })
+}
+
+// fallow-ignore-next-line unused-export
+export function listImageRefreshHistory(ref: string, signal?: AbortSignal): Promise<RefreshHistoryList> {
+  return apiFetch<RefreshHistoryList>(`/api/images/${encodeURIComponent(ref)}/refresh-history`, { signal })
 }

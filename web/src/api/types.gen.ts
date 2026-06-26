@@ -595,7 +595,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh a service's image to the latest remote digest
-         * @description Resolves the current remote digest for the service's image and dispatches a same-reference digest refresh to the agent. Only the image digest is changed; no other spec fields are touched (IaC safety invariant). Requires admin role. Creates an audit event. Returns 409 if the service is not eligible (e.g. already current or auth failed). Pass X-Runhold-Override: true to force refresh when the service is pinned or monitoring-only.
+         * @description Resolves the current remote digest for the service's image and dispatches a same-reference digest refresh to the agent. Only the image digest is changed; no other spec fields are touched (IaC safety invariant). Requires admin role. Creates an audit event. Returns 409 if the service is not eligible (e.g. already current or auth failed). Pass X-Runhold-Override: true to force refresh when the service is semver-pinned or monitoring-only. Digest-only pinned refs (repo/img@sha256:…) are not override-eligible.
          */
         post: {
             parameters: {
@@ -667,6 +667,47 @@ export interface paths {
                 404: components["responses"]["NotFound"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/services/{serviceId}/refresh-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Digest-refresh operation history for a service */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Refresh history list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RefreshHistoryList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -763,6 +804,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/{ref}/refresh-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Digest-refresh operation history for an image reference */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Image reference. Slashes are supported as raw path segments. */
+                    ref: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Refresh history list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RefreshHistoryList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/check": {
         parameters: {
             query?: never;
@@ -773,8 +855,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Check image digests for all services
-         * @description Sweeps all tracked services and resolves remote image digests. Requires admin role.
+         * Check image digests — per-image or all services
+         * @description If a request body with `ref` is provided, checks only services whose imageRef matches that value and returns an array of per-service results. Without a body (or with `all=true` query param) sweeps all services and returns an aggregate summary. Requires admin role.
          */
         post: {
             parameters: {
@@ -783,15 +865,22 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description Image reference to check (e.g. "nginx:latest") */
+                        ref: string;
+                    };
+                };
+            };
             responses: {
-                /** @description Sweep summary */
+                /** @description Per-image results array (when ref provided) or sweep summary (no body) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ImageCheckSummary"];
+                        "application/json": components["schemas"]["ImageCheckSummary"] | components["schemas"]["ImageCheckResult"][];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -1810,9 +1899,11 @@ export interface components {
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed" | null;
+            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
+            /** @description Operator-facing explanation of the update state and policy decision. */
+            reason?: string | null;
             forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
             labels?: {
@@ -1947,9 +2038,11 @@ export interface components {
             imageRef: string;
             platform?: string;
             /** @enum {string} */
-            updateState: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed";
+            updateState: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch";
             /** @enum {string} */
             policySource: "label" | "inferred" | "config" | "default";
+            /** @description Operator-facing explanation of the update state and policy decision. */
+            reason?: string;
             remoteDigest?: string;
             indexDigest?: string;
             /** @enum {string} */
@@ -1996,10 +2089,20 @@ export interface components {
             /** @description Multi-arch index digest from last check. */
             indexDigest?: string | null;
             platforms: string[];
+            /** @description Nodes running this image reference, with their resolved platform and digest. */
+            nodes?: {
+                nodeId: string;
+                /** @description OS/arch, e.g. linux/amd64 */
+                platform: string;
+                /** @description Running digest on this node, if known. */
+                digest?: string;
+            }[];
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "major-available" | "pinned" | "monitor" | "auth-failed" | null;
+            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
+            /** @description Operator-facing explanation of the update state and policy decision. */
+            reason?: string | null;
             /** @enum {string|null} */
             failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | null;
             failureDetail?: string | null;
@@ -2009,6 +2112,30 @@ export interface components {
             usedByServices: string[];
             /** @description Container IDs that use this image reference. */
             usedByContainers: string[];
+        };
+        RefreshRun: {
+            /** @description UUID v4 run identifier. */
+            id: string;
+            serviceId: string;
+            imageRef: string;
+            /** @description Digest before the refresh; null if unknown. */
+            oldDigest?: string | null;
+            /** @description Digest after the refresh; null on failure or skipped. */
+            newDigest?: string | null;
+            /** @enum {string} */
+            outcome: "applied" | "skipped" | "failed";
+            failureClass?: string | null;
+            failureDetail?: string | null;
+            /** @description Username or "scheduler". */
+            actor: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
+        RefreshHistoryList: {
+            items: components["schemas"]["RefreshRun"][];
+            total: number;
         };
     };
     responses: {

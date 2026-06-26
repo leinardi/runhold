@@ -75,7 +75,7 @@ const staleServiceIds = computed(() => {
   return stale
 })
 
-const UPDATE_STATES_AVAILABLE = new Set(['update-available', 'major-available'])
+const UPDATE_STATES_AVAILABLE = new Set(['update-available'])
 
 const tallies = computed(() => ({
   all: services.value.length,

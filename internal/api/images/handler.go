@@ -24,8 +24,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -35,14 +37,19 @@ import (
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/logger"
 )
 
-const contentTypeJSON = "application/json"
+const (
+	contentTypeJSON      = "application/json"
+	refreshHistorySuffix = "/refresh-history"
+)
 
 // Checker is the subset of imagecheck.Engine used by this handler.
 type Checker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 	CheckAll(ctx context.Context) (imagecheck.Summary, error)
+	CheckByRef(ctx context.Context, imageRef string) ([]imagecheck.Result, error)
 }
 
 // Handler handles image-check HTTP requests.
@@ -56,16 +63,55 @@ func New(queries *db.Queries, engine Checker) *Handler {
 	return &Handler{queries: queries, engine: engine}
 }
 
-// CheckAll handles POST /api/images/check — sweeps all services.
+// checkBody is the optional request body for POST /api/images/check.
+type checkBody struct {
+	Ref string `json:"ref"`
+}
+
+// CheckAll handles POST /api/images/check.
+// With body {"ref":"<imageRef>"}: checks only services using that ref, returns []ImageCheckResult.
+// Without body (or empty ref): sweeps all services, returns ImageCheckSummary.
 func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
+	var body checkBody
+
+	if req.ContentLength > 0 {
+		decErr := json.NewDecoder(req.Body).Decode(&body)
+		if decErr != nil {
+			apierr.WriteError(resp, http.StatusBadRequest, "invalid_body", "invalid request body")
+
+			return
+		}
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	if body.Ref != "" {
+		results, err := hdl.engine.CheckByRef(req.Context(), body.Ref)
+		if err != nil {
+			apierr.WriteInternal(resp, "image check by ref", err)
+
+			return
+		}
+
+		items := make([]resultJSON, 0, len(results))
+		for idx := range results {
+			items = append(items, resultToJSON(&results[idx]))
+		}
+
+		encErr := json.NewEncoder(resp).Encode(items)
+		if encErr != nil {
+			apierr.WriteInternal(resp, "encode results", encErr)
+		}
+
+		return
+	}
+
 	summary, err := hdl.engine.CheckAll(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "image check all", err)
 
 		return
 	}
-
-	resp.Header().Set("Content-Type", contentTypeJSON)
 
 	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary))
 	if encErr != nil {
@@ -112,6 +158,7 @@ type resultJSON struct {
 	Platform      string `json:"platform"`
 	UpdateState   string `json:"updateState"`
 	PolicySource  string `json:"policySource"`
+	Reason        string `json:"reason,omitempty"`
 	RemoteDigest  string `json:"remoteDigest,omitempty"`
 	IndexDigest   string `json:"indexDigest,omitempty"`
 	FailureClass  string `json:"failureClass,omitempty"`
@@ -136,6 +183,7 @@ func resultToJSON(res *imagecheck.Result) resultJSON {
 		Platform:      res.Platform,
 		UpdateState:   res.UpdateState,
 		PolicySource:  res.PolicySource,
+		Reason:        res.Reason,
 		RemoteDigest:  res.RemoteDigest,
 		IndexDigest:   res.IndexDigest,
 		FailureClass:  res.FailureClass,
@@ -161,23 +209,32 @@ func summaryToJSON(sum imagecheck.Summary) summaryJSON {
 	}
 }
 
+// nodePlatformJSON describes a node that runs a given image and the resolved platform digest.
+type nodePlatformJSON struct {
+	NodeID   string `json:"nodeId"`
+	Platform string `json:"platform"`
+	Digest   string `json:"digest,omitempty"`
+}
+
 // imageJSON is the JSON shape of a tracked-image aggregate row (GET /api/images).
 type imageJSON struct {
-	ImageRef         string   `json:"imageRef"`
-	Registry         string   `json:"registry"`
-	Repository       string   `json:"repository"`
-	Tag              *string  `json:"tag,omitempty"`
-	RunningDigest    *string  `json:"runningDigest,omitempty"`
-	RemoteDigest     *string  `json:"remoteDigest,omitempty"`
-	IndexDigest      *string  `json:"indexDigest,omitempty"`
-	Platforms        []string `json:"platforms"`
-	UpdateState      *string  `json:"updateState,omitempty"`
-	PolicySource     *string  `json:"policySource,omitempty"`
-	FailureClass     *string  `json:"failureClass,omitempty"`
-	FailureDetail    *string  `json:"failureDetail,omitempty"`
-	LastCheckAt      *string  `json:"lastCheckAt,omitempty"`
-	UsedByServices   []string `json:"usedByServices"`
-	UsedByContainers []string `json:"usedByContainers"`
+	ImageRef         string             `json:"imageRef"`
+	Registry         string             `json:"registry"`
+	Repository       string             `json:"repository"`
+	Tag              *string            `json:"tag,omitempty"`
+	RunningDigest    *string            `json:"runningDigest,omitempty"`
+	RemoteDigest     *string            `json:"remoteDigest,omitempty"`
+	IndexDigest      *string            `json:"indexDigest,omitempty"`
+	Platforms        []string           `json:"platforms"`
+	Nodes            []nodePlatformJSON `json:"nodes"`
+	UpdateState      *string            `json:"updateState,omitempty"`
+	PolicySource     *string            `json:"policySource,omitempty"`
+	Reason           *string            `json:"reason,omitempty"`
+	FailureClass     *string            `json:"failureClass,omitempty"`
+	FailureDetail    *string            `json:"failureDetail,omitempty"`
+	LastCheckAt      *string            `json:"lastCheckAt,omitempty"`
+	UsedByServices   []string           `json:"usedByServices"`
+	UsedByContainers []string           `json:"usedByContainers"`
 }
 
 type imageListResponse struct {
@@ -207,10 +264,28 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// GetOrHistory handles GET /api/images/* and dispatches to the image aggregate
+// detail or refresh-history list depending on whether the path ends with /refresh-history.
+func (hdl *Handler) GetOrHistory(resp http.ResponseWriter, req *http.Request) {
+	raw := chi.URLParam(req, "*")
+	ref, isHistory := strings.CutSuffix(raw, refreshHistorySuffix)
+
+	if isHistory {
+		hdl.serveRefreshHistory(resp, req, ref)
+
+		return
+	}
+
+	hdl.serveGet(resp, req, raw)
+}
+
 // Get returns the aggregate row for the image reference captured from the wildcard path segment.
 func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
-	ref := chi.URLParam(req, "*")
+	hdl.serveGet(resp, req, chi.URLParam(req, "*"))
+}
 
+//nolint:funcorder // helper immediately follows the exported Get method it serves
+func (hdl *Handler) serveGet(resp http.ResponseWriter, req *http.Request, ref string) {
 	items, err := hdl.listImages(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "get image", err)
@@ -234,6 +309,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	apierr.WriteNotFound(resp)
 }
 
+//nolint:funcorder // helper immediately follows the exported List method it serves
 func (hdl *Handler) listImages(ctx context.Context) ([]imageJSON, error) {
 	checks, err := hdl.queries.ListImageChecks(ctx)
 	if err != nil {
@@ -250,7 +326,158 @@ func (hdl *Handler) listImages(ctx context.Context) ([]imageJSON, error) {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
 
-	return buildImageAggregates(checks, services, containers), nil
+	nodesByImage, err := hdl.buildNodesByImage(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("build nodes-by-image: %w", err)
+	}
+
+	return buildImageAggregates(checks, services, containers, nodesByImage), nil
+}
+
+//nolint:funcorder // helper immediately follows the exported List method it serves
+func (hdl *Handler) buildNodesByImage(ctx context.Context) (map[string][]nodePlatformJSON, error) {
+	tasks, err := hdl.queries.ListTasks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks: %w", err)
+	}
+
+	nodes, err := hdl.queries.ListNodes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list nodes: %w", err)
+	}
+
+	nodeByID := make(map[string]*db.Node, len(nodes))
+	for idx := range nodes {
+		nodeByID[nodes[idx].NodeID] = &nodes[idx]
+	}
+
+	// seen tracks (imageRef, nodeID) pairs to avoid duplicates.
+	seen := make(map[string]struct{})
+	result := make(map[string][]nodePlatformJSON)
+
+	for idx := range tasks {
+		task := &tasks[idx]
+
+		if !task.NodeID.Valid || task.NodeID.String == "" {
+			continue
+		}
+
+		nodeID := task.NodeID.String
+		key := task.ImageRef + "\x00" + nodeID
+
+		if _, dup := seen[key]; dup {
+			continue
+		}
+
+		seen[key] = struct{}{}
+
+		node, ok := nodeByID[nodeID]
+		if !ok || node.OS == "" || node.Arch == "" {
+			continue
+		}
+
+		digest := ""
+		if task.ImageDigest.Valid {
+			digest = task.ImageDigest.String
+		}
+
+		result[task.ImageRef] = append(result[task.ImageRef], nodePlatformJSON{
+			NodeID:   nodeID,
+			Platform: node.OS + "/" + node.Arch,
+			Digest:   digest,
+		})
+	}
+
+	return result, nil
+}
+
+// RefreshHistory returns the digest-refresh operation history for an image reference
+// captured from the wildcard path segment.
+func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) {
+	hdl.serveRefreshHistory(resp, req, chi.URLParam(req, "*"))
+}
+
+// RefreshHistoryByParam returns the refresh history for a single-segment image ref
+// captured via the named {imageRef} path parameter.
+func (hdl *Handler) RefreshHistoryByParam(resp http.ResponseWriter, req *http.Request) {
+	hdl.serveRefreshHistory(resp, req, chi.URLParam(req, "imageRef"))
+}
+
+func (hdl *Handler) serveRefreshHistory(
+	resp http.ResponseWriter,
+	req *http.Request,
+	imageRef string,
+) {
+	runs, err := hdl.queries.ListImageUpdateRunsByImage(req.Context(), imageRef)
+	if err != nil {
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	items := make([]refreshRunJSON, 0, len(runs))
+	for idx := range runs {
+		items = append(items, refreshRunToJSON(&runs[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(struct {
+		Items []refreshRunJSON `json:"items"`
+		Total int              `json:"total"`
+	}{Items: items, Total: len(items)})
+	if encErr != nil {
+		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
+	}
+}
+
+// refreshRunJSON is the JSON shape for a single digest-refresh history entry.
+type refreshRunJSON struct {
+	ID            string  `json:"id"`
+	ServiceID     string  `json:"serviceId"`
+	ImageRef      string  `json:"imageRef"`
+	OldDigest     *string `json:"oldDigest,omitempty"`
+	NewDigest     *string `json:"newDigest,omitempty"`
+	Outcome       string  `json:"outcome"`
+	FailureClass  *string `json:"failureClass,omitempty"`
+	FailureDetail *string `json:"failureDetail,omitempty"`
+	Actor         string  `json:"actor"`
+	StartedAt     string  `json:"startedAt"`
+	FinishedAt    *string `json:"finishedAt,omitempty"`
+}
+
+func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
+	rec := refreshRunJSON{
+		ID:        run.ID,
+		ServiceID: run.ServiceID,
+		ImageRef:  run.ImageRef,
+		Outcome:   run.Outcome,
+		Actor:     run.Actor,
+		StartedAt: time.Unix(run.StartedAt, 0).UTC().Format(time.RFC3339),
+	}
+
+	if run.OldDigest.Valid {
+		rec.OldDigest = &run.OldDigest.String
+	}
+
+	if run.NewDigest.Valid {
+		rec.NewDigest = &run.NewDigest.String
+	}
+
+	if run.FailureClass.Valid {
+		rec.FailureClass = &run.FailureClass.String
+	}
+
+	if run.FailureDetail.Valid {
+		rec.FailureDetail = &run.FailureDetail.String
+	}
+
+	if run.FinishedAt.Valid {
+		ts := time.Unix(run.FinishedAt.Int64, 0).UTC().Format(time.RFC3339)
+		rec.FinishedAt = &ts
+	}
+
+	return rec
 }
 
 //nolint:gocyclo,cyclop // inherent: service loop + container loop + check loop + state derivation loop
@@ -258,6 +485,7 @@ func buildImageAggregates(
 	checks []db.ImageCheck,
 	services []db.Service,
 	containers []db.Container,
+	nodesByImage map[string][]nodePlatformJSON,
 ) []imageJSON {
 	agg := make(map[string]*imageJSON)
 
@@ -294,6 +522,11 @@ func buildImageAggregates(
 		applyCheckData(img, refChecks)
 	}
 
+	for imageRef, nodes := range nodesByImage {
+		img := getOrCreateAggregate(agg, imageRef)
+		img.Nodes = nodes
+	}
+
 	for idx := range services {
 		svc := &services[idx]
 		img := agg[svc.ImageRef]
@@ -302,12 +535,16 @@ func buildImageAggregates(
 			continue
 		}
 
-		state, src := deriveImageStateForService(img, svc)
+		state, src, rsn := deriveImageStateForService(img, svc)
 		if state != "" &&
 			imageStatePriority(state) > imageStatePriority(ptrOrEmpty(img.UpdateState)) {
 			stateCopy := state
 			img.UpdateState = &stateCopy
+
 			img.PolicySource = &src
+			if rsn != "" {
+				img.Reason = &rsn
+			}
 		}
 	}
 
@@ -332,6 +569,7 @@ func getOrCreateAggregate(agg map[string]*imageJSON, imageRef string) *imageJSON
 	img = &imageJSON{
 		ImageRef:         imageRef,
 		Platforms:        []string{},
+		Nodes:            []nodePlatformJSON{},
 		UsedByServices:   []string{},
 		UsedByContainers: []string{},
 	}
@@ -395,12 +633,11 @@ const (
 // Higher number = higher priority.
 func imageStatePriority(state string) int {
 	switch state {
-	case imagecheck.StateAuthFailed:
+	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
+		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
 		return prioAuthFailed
 	case imagecheck.StateUpdateAvailable:
 		return prioUpdateAvailable
-	case imagecheck.StateMajorAvailable:
-		return 3
 	case imagecheck.StateCurrent:
 		return 2
 	case imagecheck.StateMonitor:
@@ -423,10 +660,24 @@ func ptrOrEmpty(ptr *string) string {
 // deriveImageStateForService returns the update state and policy source for a single
 // service's contribution to an image aggregate. The caller is responsible for choosing
 // the highest-priority result across all services that share the same image ref.
-func deriveImageStateForService(img *imageJSON, svc *db.Service) (state, policySource string) {
+func deriveImageStateForService(
+	img *imageJSON,
+	svc *db.Service,
+) (state, policySource, reason string) {
 	parsed, parseErr := image.Parse(img.ImageRef)
-	if parseErr == nil && (image.IsDigestPinned(parsed) || image.IsSemverPinned(parsed)) {
-		return imagecheck.StatePinned, string(labels.SourceDefault)
+	if parseErr == nil {
+		if image.IsDigestPinned(parsed) {
+			return imagecheck.StatePinned, string(labels.SourceInferred),
+				"image is digest-pinned with an immutable reference"
+		}
+
+		if image.IsSemverPinned(parsed) {
+			return imagecheck.StatePinned, string(labels.SourceInferred),
+				fmt.Sprintf(
+					"%q is a semver-pinned tag; same-reference digest refresh not applicable",
+					parsed.Tag,
+				)
+		}
 	}
 
 	var lblMap map[string]string
@@ -441,23 +692,33 @@ func deriveImageStateForService(img *imageJSON, svc *db.Service) (state, policyS
 	pol := labels.Read(lblMap, labels.Defaults{})
 	polSrc := string(pol.UpdateSource)
 
-	if pol.Update == labels.UpdateMonitorOnly || pol.Update == labels.UpdateDisabled {
-		return imagecheck.StateMonitor, polSrc
+	if pol.Update == labels.UpdateMonitorOnly {
+		return imagecheck.StateMonitor, polSrc, "monitor-only policy; showing status without updating"
+	}
+
+	if pol.Update == labels.UpdateDisabled {
+		return imagecheck.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
 	}
 
 	if img.FailureClass != nil {
-		return imagecheck.StateAuthFailed, polSrc
+		fc := *img.FailureClass
+
+		return imagecheck.FailureState(fc), polSrc, imagecheck.FailureReason(fc)
 	}
 
 	if img.RemoteDigest != nil {
 		runningDigest := ptrOrEmpty(img.RunningDigest)
 
 		if runningDigest != "" && runningDigest == *img.RemoteDigest {
-			return imagecheck.StateCurrent, polSrc
+			return imagecheck.StateCurrent, polSrc, "running digest matches remote digest; image is up to date"
 		}
 
-		return imagecheck.StateUpdateAvailable, polSrc
+		return imagecheck.StateUpdateAvailable, polSrc,
+			fmt.Sprintf(
+				"%q is a floating tag; remote digest differs from running digest",
+				img.ImageRef,
+			)
 	}
 
-	return "", polSrc
+	return "", polSrc, ""
 }

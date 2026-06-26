@@ -226,12 +226,16 @@ components:
           nullable: true
         updateState:
           type: string
-          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
           nullable: true
         policySource:
           type: string
           enum: [label, inferred, config, default]
           nullable: true
+        reason:
+          type: string
+          nullable: true
+          description: Operator-facing explanation of the update state and policy decision.
         forensics:
           $ref: "#/components/schemas/ServiceForensics"
           nullable: true
@@ -518,10 +522,13 @@ components:
           type: string
         updateState:
           type: string
-          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
         policySource:
           type: string
           enum: [label, inferred, config, default]
+        reason:
+          type: string
+          description: Operator-facing explanation of the update state and policy decision.
         remoteDigest:
           type: string
         indexDigest:
@@ -625,14 +632,33 @@ components:
           type: array
           items:
             type: string
+        nodes:
+          type: array
+          description: Nodes running this image reference, with their resolved platform and digest.
+          items:
+            type: object
+            required: [nodeId, platform]
+            properties:
+              nodeId:
+                type: string
+              platform:
+                type: string
+                description: "OS/arch, e.g. linux/amd64"
+              digest:
+                type: string
+                description: Running digest on this node, if known.
         updateState:
           type: string
-          enum: [current, update-available, major-available, pinned, monitor, auth-failed]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
           nullable: true
         policySource:
           type: string
           enum: [label, inferred, config, default]
           nullable: true
+        reason:
+          type: string
+          nullable: true
+          description: Operator-facing explanation of the update state and policy decision.
         failureClass:
           type: string
           enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport]
@@ -654,6 +680,64 @@ components:
           description: Container IDs that use this image reference.
           items:
             type: string
+
+    RefreshRun:
+      type: object
+      required:
+        - id
+        - serviceId
+        - imageRef
+        - outcome
+        - actor
+        - startedAt
+      properties:
+        id:
+          type: string
+          description: UUID v4 run identifier.
+        serviceId:
+          type: string
+        imageRef:
+          type: string
+        oldDigest:
+          type: string
+          nullable: true
+          description: Digest before the refresh; null if unknown.
+        newDigest:
+          type: string
+          nullable: true
+          description: Digest after the refresh; null on failure or skipped.
+        outcome:
+          type: string
+          enum: [applied, skipped, failed]
+        failureClass:
+          type: string
+          nullable: true
+        failureDetail:
+          type: string
+          nullable: true
+        actor:
+          type: string
+          description: Username or "scheduler".
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    RefreshHistoryList:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RefreshRun"
+        total:
+          type: integer
 
   responses:
     Unauthorized:
@@ -1035,8 +1119,8 @@ paths:
         no other spec fields are touched (IaC safety invariant).
         Requires admin role. Creates an audit event.
         Returns 409 if the service is not eligible (e.g. already current or auth failed).
-        Pass X-Runhold-Override: true to force refresh when the service is pinned or
-        monitoring-only.
+        Pass X-Runhold-Override: true to force refresh when the service is semver-pinned or
+        monitoring-only. Digest-only pinned refs (repo/img@sha256:…) are not override-eligible.
       parameters:
         - name: serviceId
           in: path
@@ -1079,6 +1163,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImageCheckResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{serviceId}/refresh-history:
+    get:
+      tags: [services]
+      summary: Digest-refresh operation history for a service
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Refresh history list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshHistoryList"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1150,20 +1260,63 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/images/check:
-    post:
+  /api/images/{ref}/refresh-history:
+    get:
       tags: [images]
-      summary: Check image digests for all services
-      description: >
-        Sweeps all tracked services and resolves remote image digests.
-        Requires admin role.
+      summary: Digest-refresh operation history for an image reference
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Image reference. Slashes are supported as raw path segments.
       responses:
         "200":
-          description: Sweep summary
+          description: Refresh history list
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ImageCheckSummary"
+                $ref: "#/components/schemas/RefreshHistoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/images/check:
+    post:
+      tags: [images]
+      summary: Check image digests — per-image or all services
+      description: >
+        If a request body with `ref` is provided, checks only services whose
+        imageRef matches that value and returns an array of per-service results.
+        Without a body (or with `all=true` query param) sweeps all services and
+        returns an aggregate summary.
+        Requires admin role.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ref:
+                  type: string
+                  description: Image reference to check (e.g. "nginx:latest")
+              required: [ref]
+      responses:
+        "200":
+          description: Per-image results array (when ref provided) or sweep summary (no body)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ImageCheckSummary"
+                  - type: array
+                    items:
+                      $ref: "#/components/schemas/ImageCheckResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

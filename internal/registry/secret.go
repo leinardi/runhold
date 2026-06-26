@@ -20,10 +20,13 @@
 package registry
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 )
+
+var errEnvVarEmpty = errors.New("env var is not set or empty")
 
 const secretRedacted = "***"
 
@@ -46,6 +49,17 @@ func SecretFromFile(path string) (Secret, error) {
 	}
 
 	return Secret{value: strings.TrimRight(string(data), " \t\r\n")}, nil
+}
+
+// SecretFromEnv loads a secret from an environment variable.
+// The variable must be set and non-empty, otherwise an error is returned.
+func SecretFromEnv(envVar string) (Secret, error) {
+	val, ok := os.LookupEnv(envVar)
+	if !ok || val == "" {
+		return Secret{}, fmt.Errorf("env var %q: %w", envVar, errEnvVarEmpty)
+	}
+
+	return Secret{value: val}, nil
 }
 
 // Value returns the raw secret value.  Must not be logged, returned in API

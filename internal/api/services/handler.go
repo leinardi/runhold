@@ -24,16 +24,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/logger"
 )
 
 const contentTypeJSON = "application/json"
@@ -49,6 +53,7 @@ type serviceJSON struct {
 	ImageDigest     *string          `json:"imageDigest"`
 	UpdateState     *string          `json:"updateState,omitempty"`
 	PolicySource    *string          `json:"policySource,omitempty"`
+	Reason          *string          `json:"reason,omitempty"`
 	Forensics       *forensicsJSON   `json:"forensics,omitempty"`
 	Stack           *string          `json:"stack"`
 	Ports           *json.RawMessage `json:"ports"`
@@ -81,9 +86,26 @@ type serviceListResponse struct {
 	Total int           `json:"total"`
 }
 
+type refreshRunJSON struct {
+	ID            string  `json:"id"`
+	ServiceID     string  `json:"serviceId"`
+	ImageRef      string  `json:"imageRef"`
+	OldDigest     *string `json:"oldDigest,omitempty"`
+	NewDigest     *string `json:"newDigest,omitempty"`
+	Outcome       string  `json:"outcome"`
+	FailureClass  *string `json:"failureClass,omitempty"`
+	FailureDetail *string `json:"failureDetail,omitempty"`
+	Actor         string  `json:"actor"`
+	StartedAt     string  `json:"startedAt"`
+	FinishedAt    *string `json:"finishedAt,omitempty"`
+}
+
 // imageChecker is the subset of imagecheck.Engine used by RefreshDigest.
 type imageChecker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	// CheckForce is like Check but bypasses pin/semver/monitor early exits so force
+	// refresh (X-Runhold-Override) can reach the registry for pinned/monitor services.
+	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 }
 
 // Handler provides HTTP handlers for /api/services.
@@ -91,11 +113,17 @@ type Handler struct {
 	queries    *db.Queries
 	dispatcher *dispatcher.Dispatcher
 	checker    imageChecker
+	bus        *eventbus.Bus
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher, checker imageChecker) *Handler {
-	return &Handler{queries: queries, dispatcher: disp, checker: checker}
+func New(
+	queries *db.Queries,
+	disp *dispatcher.Dispatcher,
+	checker imageChecker,
+	bus *eventbus.Bus,
+) *Handler {
+	return &Handler{queries: queries, dispatcher: disp, checker: checker, bus: bus}
 }
 
 // List handles GET /api/services.
@@ -179,6 +207,8 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 // loadChecksByRef returns a map of imageRef → most-recent ImageCheck using the cached
 // image_checks table. Platform-level rows for the same ref are collapsed to one entry
 // (the first returned, which is ordered by last_check_at desc in the query).
+//
+//nolint:funcorder // helper immediately precedes the exported methods it serves
 func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string]db.ImageCheck, error) {
 	checks, err := hdl.queries.ListImageChecks(ctx)
 	if err != nil {
@@ -195,6 +225,33 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string]db.ImageChe
 	}
 
 	return result, nil
+}
+
+// RefreshHistory returns the digest-refresh operation history for a service.
+func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) {
+	serviceID := chi.URLParam(req, "id")
+
+	runs, err := hdl.queries.ListImageUpdateRunsByService(req.Context(), serviceID)
+	if err != nil {
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	items := make([]refreshRunJSON, 0, len(runs))
+	for idx := range runs {
+		items = append(items, refreshRunToJSON(&runs[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(struct {
+		Items []refreshRunJSON `json:"items"`
+		Total int              `json:"total"`
+	}{Items: items, Total: len(items)})
+	if encErr != nil {
+		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
+	}
 }
 
 func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) serviceJSON {
@@ -244,7 +301,7 @@ func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) servic
 		chkPtr = &chk
 	}
 
-	state, polSrc := serviceImageState(row, chkPtr)
+	state, polSrc, rsn := serviceImageState(row, chkPtr)
 
 	if state != "" {
 		rec.UpdateState = &state
@@ -254,6 +311,10 @@ func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) servic
 		rec.PolicySource = &polSrc
 	}
 
+	if rsn != "" {
+		rec.Reason = &rsn
+	}
+
 	rec.Forensics = serviceForensics(row, chkPtr, state)
 
 	return rec
@@ -261,10 +322,21 @@ func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) servic
 
 // serviceImageState derives (updateState, policySource) from a service row and its
 // latest cached image check. Returns empty strings when state cannot be determined.
-func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource string) {
+func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource, reason string) {
 	parsed, parseErr := image.Parse(svc.ImageRef)
-	if parseErr == nil && (image.IsDigestPinned(parsed) || image.IsSemverPinned(parsed)) {
-		return imagecheck.StatePinned, string(labels.SourceDefault)
+	if parseErr == nil {
+		if image.IsDigestPinned(parsed) {
+			return imagecheck.StatePinned, string(labels.SourceInferred),
+				"image is digest-pinned with an immutable reference"
+		}
+
+		if image.IsSemverPinned(parsed) {
+			return imagecheck.StatePinned, string(labels.SourceInferred),
+				fmt.Sprintf(
+					"%q is a semver-pinned tag; same-reference digest refresh not applicable",
+					parsed.Tag,
+				)
+		}
 	}
 
 	var lblMap map[string]string
@@ -276,16 +348,22 @@ func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource
 	pol := labels.Read(lblMap, labels.Defaults{})
 	polSrc := string(pol.UpdateSource)
 
-	if pol.Update == labels.UpdateMonitorOnly || pol.Update == labels.UpdateDisabled {
-		return imagecheck.StateMonitor, polSrc
+	if pol.Update == labels.UpdateMonitorOnly {
+		return imagecheck.StateMonitor, polSrc, "monitor-only policy; showing status without updating"
+	}
+
+	if pol.Update == labels.UpdateDisabled {
+		return imagecheck.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
 	}
 
 	if chk == nil {
-		return "", polSrc
+		return "", polSrc, ""
 	}
 
 	if chk.FailureClass.Valid && chk.FailureClass.String != "" {
-		return imagecheck.StateAuthFailed, polSrc
+		fc := chk.FailureClass.String
+
+		return imagecheck.FailureState(fc), polSrc, imagecheck.FailureReason(fc)
 	}
 
 	if chk.RemoteDigest.Valid && chk.RemoteDigest.String != "" {
@@ -296,13 +374,17 @@ func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource
 		}
 
 		if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
-			return imagecheck.StateCurrent, polSrc
+			return imagecheck.StateCurrent, polSrc, "running digest matches remote digest; image is up to date"
 		}
 
-		return imagecheck.StateUpdateAvailable, polSrc
+		return imagecheck.StateUpdateAvailable, polSrc,
+			fmt.Sprintf(
+				"%q is a floating tag; remote digest differs from running digest",
+				svc.ImageRef,
+			)
 	}
 
-	return "", polSrc
+	return "", polSrc, ""
 }
 
 func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *forensicsJSON {
@@ -324,4 +406,42 @@ func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *
 	}
 
 	return foren
+}
+
+func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
+	rec := refreshRunJSON{
+		ID:        run.ID,
+		ServiceID: run.ServiceID,
+		ImageRef:  run.ImageRef,
+		Outcome:   run.Outcome,
+		Actor:     run.Actor,
+		StartedAt: formatUnixSec(run.StartedAt),
+	}
+
+	if run.OldDigest.Valid {
+		rec.OldDigest = &run.OldDigest.String
+	}
+
+	if run.NewDigest.Valid {
+		rec.NewDigest = &run.NewDigest.String
+	}
+
+	if run.FailureClass.Valid {
+		rec.FailureClass = &run.FailureClass.String
+	}
+
+	if run.FailureDetail.Valid {
+		rec.FailureDetail = &run.FailureDetail.String
+	}
+
+	if run.FinishedAt.Valid {
+		ts := formatUnixSec(run.FinishedAt.Int64)
+		rec.FinishedAt = &ts
+	}
+
+	return rec
+}
+
+func formatUnixSec(unixSec int64) string {
+	return time.Unix(unixSec, 0).UTC().Format(time.RFC3339)
 }

@@ -18,24 +18,25 @@
 -- name: UpsertService :exec
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
-    image_ref, image_digest, stack, ports, labels, spec_json, collected_at
+    image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(service_id) DO UPDATE SET
-    agent_id         = excluded.agent_id,
-    name             = excluded.name,
-    mode             = excluded.mode,
-    replicas_desired = excluded.replicas_desired,
-    replicas_running = excluded.replicas_running,
-    image_ref        = excluded.image_ref,
-    image_digest     = excluded.image_digest,
-    stack            = excluded.stack,
-    ports            = excluded.ports,
-    labels           = excluded.labels,
-    spec_json        = excluded.spec_json,
-    collected_at     = excluded.collected_at;
+    agent_id          = excluded.agent_id,
+    name              = excluded.name,
+    mode              = excluded.mode,
+    replicas_desired  = excluded.replicas_desired,
+    replicas_running  = excluded.replicas_running,
+    image_ref         = excluded.image_ref,
+    image_digest      = excluded.image_digest,
+    declared_image_ref = excluded.declared_image_ref,
+    stack             = excluded.stack,
+    ports             = excluded.ports,
+    labels            = excluded.labels,
+    spec_json         = excluded.spec_json,
+    collected_at      = excluded.collected_at;
 
 -- name: GetServiceByID :one
 SELECT * FROM services WHERE service_id = ? LIMIT 1;

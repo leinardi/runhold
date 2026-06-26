@@ -29,19 +29,20 @@ import (
 
 // UpsertServiceParams holds the parameters for UpsertService.
 type UpsertServiceParams struct {
-	ServiceID       string
-	AgentID         sql.NullString
-	Name            string
-	Mode            string
-	ReplicasDesired sql.NullInt64
-	ReplicasRunning sql.NullInt64
-	ImageRef        string
-	ImageDigest     sql.NullString
-	Stack           sql.NullString
-	Ports           sql.NullString // JSON array
-	Labels          sql.NullString // JSON object
-	SpecJSON        sql.NullString // JSON object (non-secret fields only)
-	CollectedAt     string         // RFC 3339 UTC
+	ServiceID        string
+	AgentID          sql.NullString
+	Name             string
+	Mode             string
+	ReplicasDesired  sql.NullInt64
+	ReplicasRunning  sql.NullInt64
+	ImageRef         string
+	ImageDigest      sql.NullString
+	DeclaredImageRef sql.NullString // raw spec image, e.g. nginx:1.27@sha256:…
+	Stack            sql.NullString
+	Ports            sql.NullString // JSON array
+	Labels           sql.NullString // JSON object
+	SpecJSON         sql.NullString // JSON object (non-secret fields only)
+	CollectedAt      string         // RFC 3339 UTC
 }
 
 // UpsertService inserts or updates a service row identified by service_id.
@@ -49,19 +50,20 @@ type UpsertServiceParams struct {
 
 func (qrs *Queries) UpsertService(ctx context.Context, params *UpsertServiceParams) error {
 	err := qrs.generated.UpsertService(ctx, sqlcgen.UpsertServiceParams{
-		ServiceID:       params.ServiceID,
-		AgentID:         params.AgentID,
-		Name:            params.Name,
-		Mode:            params.Mode,
-		ReplicasDesired: params.ReplicasDesired,
-		ReplicasRunning: params.ReplicasRunning,
-		ImageRef:        params.ImageRef,
-		ImageDigest:     params.ImageDigest,
-		Stack:           params.Stack,
-		Ports:           params.Ports,
-		Labels:          params.Labels,
-		SpecJson:        params.SpecJSON,
-		CollectedAt:     params.CollectedAt,
+		ServiceID:        params.ServiceID,
+		AgentID:          params.AgentID,
+		Name:             params.Name,
+		Mode:             params.Mode,
+		ReplicasDesired:  params.ReplicasDesired,
+		ReplicasRunning:  params.ReplicasRunning,
+		ImageRef:         params.ImageRef,
+		ImageDigest:      params.ImageDigest,
+		DeclaredImageRef: params.DeclaredImageRef,
+		Stack:            params.Stack,
+		Ports:            params.Ports,
+		Labels:           params.Labels,
+		SpecJson:         params.SpecJSON,
+		CollectedAt:      params.CollectedAt,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
@@ -143,19 +145,20 @@ func (qrs *Queries) PruneServicesNotIn(ctx context.Context, agentID string, keep
 
 func serviceFromRow(row *sqlcgen.Service) Service {
 	return Service{
-		ID:              row.ID,
-		ServiceID:       row.ServiceID,
-		AgentID:         row.AgentID,
-		Name:            row.Name,
-		Mode:            row.Mode,
-		ReplicasDesired: row.ReplicasDesired,
-		ReplicasRunning: row.ReplicasRunning,
-		ImageRef:        row.ImageRef,
-		ImageDigest:     row.ImageDigest,
-		Stack:           row.Stack,
-		Ports:           row.Ports,
-		Labels:          row.Labels,
-		SpecJSON:        row.SpecJson,
-		CollectedAt:     row.CollectedAt,
+		ID:               row.ID,
+		ServiceID:        row.ServiceID,
+		AgentID:          row.AgentID,
+		Name:             row.Name,
+		Mode:             row.Mode,
+		ReplicasDesired:  row.ReplicasDesired,
+		ReplicasRunning:  row.ReplicasRunning,
+		ImageRef:         row.ImageRef,
+		ImageDigest:      row.ImageDigest,
+		DeclaredImageRef: row.DeclaredImageRef,
+		Stack:            row.Stack,
+		Ports:            row.Ports,
+		Labels:           row.Labels,
+		SpecJSON:         row.SpecJson,
+		CollectedAt:      row.CollectedAt,
 	}
 }

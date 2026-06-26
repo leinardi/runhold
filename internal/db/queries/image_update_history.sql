@@ -1,0 +1,40 @@
+--  This file is part of Runhold.
+--
+--  Copyright (c) 2026 Roberto Leinardi
+--
+--  Runhold is free software: you can redistribute it and/or modify
+--  it under the terms of the GNU General Public License as published by
+--  the Free Software Foundation, either version 3 of the License, or
+--  (at your option) any later version.
+--
+--  Runhold is distributed in the hope that it will be useful,
+--  but WITHOUT ANY WARRANTY; without even the implied warranty of
+--  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+--  GNU General Public License for more details.
+--
+--  You should have received a copy of the GNU General Public License
+--  along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+
+-- name: InsertImageUpdateRun :exec
+INSERT INTO image_update_history (
+    id, service_id, image_ref, old_digest, new_digest,
+    outcome, failure_class, failure_detail, actor, started_at, finished_at
+) VALUES (
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?
+);
+
+-- name: ListImageUpdateRunsByService :many
+SELECT * FROM image_update_history
+WHERE service_id = ?
+ORDER BY started_at DESC
+LIMIT 100;
+
+-- name: ListImageUpdateRunsByImage :many
+SELECT * FROM image_update_history
+WHERE image_ref = ?
+ORDER BY started_at DESC
+LIMIT 100;
+
+-- name: GetImageUpdateRun :one
+SELECT * FROM image_update_history WHERE id = ? LIMIT 1;

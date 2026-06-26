@@ -32,17 +32,18 @@ const labelStackNamespace = "com.docker.stack.namespace"
 
 // ServiceInfo holds Swarm service facts. Manager-only; calling on a worker returns an error.
 type ServiceInfo struct {
-	ServiceID       string
-	Name            string
-	Mode            string // "replicated", "global", "replicated_job", "global_job"
-	ReplicasDesired int64
-	ReplicasRunning int64
-	ImageRef        string
-	ImageDigest     string
-	Stack           string
-	Ports           []string
-	Labels          map[string]string
-	CollectedAt     string // RFC 3339 UTC
+	ServiceID        string
+	Name             string
+	Mode             string // "replicated", "global", "replicated_job", "global_job"
+	ReplicasDesired  int64
+	ReplicasRunning  int64
+	ImageRef         string
+	ImageDigest      string
+	DeclaredImageRef string // raw TaskTemplate.ContainerSpec.Image, e.g. nginx:1.27@sha256:…
+	Stack            string
+	Ports            []string
+	Labels           map[string]string
+	CollectedAt      string // RFC 3339 UTC
 }
 
 // ListServices returns all Swarm services. Manager-only.
@@ -74,18 +75,24 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 
 	imageRef, imageDigest := resolveServiceImage(svc)
 
+	declaredImageRef := ""
+	if svc.Spec.TaskTemplate.ContainerSpec != nil {
+		declaredImageRef = svc.Spec.TaskTemplate.ContainerSpec.Image
+	}
+
 	return ServiceInfo{
-		ServiceID:       svc.ID,
-		Name:            svc.Spec.Name,
-		Mode:            mode,
-		ReplicasDesired: desired,
-		ReplicasRunning: running,
-		ImageRef:        imageRef,
-		ImageDigest:     imageDigest,
-		Stack:           svc.Spec.Labels[labelStackNamespace],
-		Ports:           formatServicePorts(svc.Endpoint.Ports),
-		Labels:          svc.Spec.Labels,
-		CollectedAt:     collectedAt,
+		ServiceID:        svc.ID,
+		Name:             svc.Spec.Name,
+		Mode:             mode,
+		ReplicasDesired:  desired,
+		ReplicasRunning:  running,
+		ImageRef:         imageRef,
+		ImageDigest:      imageDigest,
+		DeclaredImageRef: declaredImageRef,
+		Stack:            svc.Spec.Labels[labelStackNamespace],
+		Ports:            formatServicePorts(svc.Endpoint.Ports),
+		Labels:           svc.Spec.Labels,
+		CollectedAt:      collectedAt,
 	}
 }
 

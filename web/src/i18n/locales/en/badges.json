@@ -46,10 +46,6 @@
         "label": "Update available",
         "title": "Same reference, new digest. Runhold can apply it."
       },
-      "major": {
-        "label": "Major available",
-        "title": "Newer major version exists. Informational only; adopt via IaC."
-      },
       "pinned": {
         "label": "Pinned",
         "title": "Semver-pinned tag; automatic refresh disabled by policy."
@@ -61,6 +57,14 @@
       "authFailed": {
         "label": "Registry auth failed",
         "title": "Cannot reach registry; digest check skipped."
+      },
+      "forbidden": {
+        "label": "Forbidden",
+        "title": "Registry refused access (403); check credentials or repo visibility."
+      },
+      "registryError": {
+        "label": "Registry error",
+        "title": "Registry returned an error; digest check could not complete."
       },
       "staleTooltip": "{base} Agent offline — digest check may be stale."
     },

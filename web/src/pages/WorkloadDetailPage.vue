@@ -42,7 +42,7 @@ import {
   IdCard,
   Info,
 } from '@lucide/vue'
-import { serviceKeys, getService, inspectService } from '@/api/services'
+import { serviceKeys, getService, inspectService, listServiceRefreshHistory } from '@/api/services'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -64,6 +64,7 @@ import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import FutureBadge from '@/components/detail/FutureBadge.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
+import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
@@ -122,6 +123,12 @@ useQuery({
   queryFn: ({ signal }) => listAgents(signal),
 })
 
+const { data: refreshHistoryData } = useQuery({
+  queryKey: computed(() => serviceKeys.refreshHistory(serviceId.value)),
+  queryFn: ({ signal }) => listServiceRefreshHistory(serviceId.value, signal),
+  enabled: computed(() => !!serviceId.value),
+})
+
 // Nodes for hostname lookup
 const { data: nodesData } = useQuery({
   queryKey: nodeKeys.list(),
@@ -131,6 +138,18 @@ const { data: nodesData } = useQuery({
 const tasks = computed(() => tasksData.value?.items ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
 const nodes = computed(() => nodesData.value ?? [])
+const refreshRuns = computed(() => refreshHistoryData.value?.items ?? [])
+
+const policySourceLabels: Record<string, string> = {
+  label: 'Label',
+  inferred: 'Inferred',
+  config: 'Config',
+  default: 'Default',
+}
+const policySourceLabel = computed(() => {
+  const src = service.value?.policySource
+  return src ? (policySourceLabels[src] ?? src) : ''
+})
 
 // Unique node IDs from tasks
 const taskNodeIds = computed(() =>
@@ -351,7 +370,7 @@ const placementRows = computed(() => {
   ]
 })
 
-const refreshableStates = new Set(['update-available', 'major-available', 'pinned', 'monitor'])
+const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor'])
 
 // fallow-ignore-next-line complexity
 const refreshBlocked = computed(() => {
@@ -522,6 +541,20 @@ async function handleCopyId() {
                 <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
                 <span class="hash mono faint">{{ fmtDigest(service.imageDigest) }}</span>
               </div>
+              <div
+                v-if="service.policySource"
+                class="digline"
+              >
+                <span class="tag">{{ t('workloads.detail.fields.policySource') }}</span>
+                <span class="hash faint">{{ policySourceLabel }}</span>
+              </div>
+              <div
+                v-if="service.reason"
+                class="digline"
+              >
+                <span class="tag">{{ t('workloads.detail.fields.reason') }}</span>
+                <span class="hash faint">{{ service.reason }}</span>
+              </div>
             </div>
             <div class="scope" style="margin-top: var(--space-3-5)">
               <WifiOff :size="14" style="color: var(--ok); flex: none; margin-top: 1px" />
@@ -543,6 +576,14 @@ async function handleCopyId() {
           <Section :title="t('workloads.detail.sections.forensics')">
             <template #icon><Activity :size="16" /></template>
             <ForensicsPanel :forensics="serviceForensics" />
+          </Section>
+        </div>
+
+        <!-- Digest refresh history (col-12) -->
+        <div class="col-12">
+          <Section :title="t('workloads.refreshHistory.sectionTitle')">
+            <template #icon><RefreshCw :size="16" /></template>
+            <RefreshHistoryTable :runs="refreshRuns" />
           </Section>
         </div>
 

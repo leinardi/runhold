@@ -85,6 +85,20 @@ type ImageCheck struct {
 	LastSuccessAt sql.NullInt64
 }
 
+type ImageUpdateHistory struct {
+	ID            string
+	ServiceID     string
+	ImageRef      string
+	OldDigest     sql.NullString
+	NewDigest     sql.NullString
+	Outcome       string
+	FailureClass  sql.NullString
+	FailureDetail sql.NullString
+	Actor         string
+	StartedAt     int64
+	FinishedAt    sql.NullInt64
+}
+
 type Network struct {
 	ID          int64
 	NetworkID   string
@@ -133,20 +147,21 @@ type Secret struct {
 }
 
 type Service struct {
-	ID              int64
-	ServiceID       string
-	AgentID         sql.NullString
-	Name            string
-	Mode            string
-	ReplicasDesired sql.NullInt64
-	ReplicasRunning sql.NullInt64
-	ImageRef        string
-	ImageDigest     sql.NullString
-	Stack           sql.NullString
-	Ports           sql.NullString
-	Labels          sql.NullString
-	SpecJson        sql.NullString
-	CollectedAt     string
+	ID               int64
+	ServiceID        string
+	AgentID          sql.NullString
+	Name             string
+	Mode             string
+	ReplicasDesired  sql.NullInt64
+	ReplicasRunning  sql.NullInt64
+	ImageRef         string
+	ImageDigest      sql.NullString
+	Stack            sql.NullString
+	Ports            sql.NullString
+	Labels           sql.NullString
+	SpecJson         sql.NullString
+	CollectedAt      string
+	DeclaredImageRef sql.NullString
 }
 
 type Task struct {

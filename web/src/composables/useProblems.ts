@@ -80,6 +80,20 @@ function imageAuthFailedProblems(images: Image[], navigate: () => void): Problem
     }))
 }
 
+function imageRegistryErrorProblems(images: Image[], navigate: () => void): Problem[] {
+  const errorStates = ['forbidden', 'registry-error', 'manifest-mismatch']
+  return images
+    .filter((img) => img.updateState != null && errorStates.includes(img.updateState))
+    .map((img) => ({
+      icon: ImageOff,
+      severity: 'warn' as const,
+      title: img.imageRef,
+      detail: img.failureDetail ?? `image refresh failed (${img.updateState})`,
+      kind: `image refresh failed (${img.updateState})`,
+      navigate,
+    }))
+}
+
 export function useProblems() {
   const router = useRouter()
 
@@ -108,6 +122,10 @@ export function useProblems() {
       () => { void router.push('/nodes') },
     ),
     ...imageAuthFailedProblems(
+      imagesData.value?.items ?? [],
+      () => { void router.push('/resources/images') },
+    ),
+    ...imageRegistryErrorProblems(
       imagesData.value?.items ?? [],
       () => { void router.push('/resources/images') },
     ),

@@ -20,17 +20,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, Lock, Pin } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, Lock, Pin, ShieldAlert } from '@lucide/vue'
 
 type UpdateStatus =
   | 'current'
   | 'available'
   | 'update-available'
-  | 'major'
   | 'pinned'
+  | 'semver-pinned'
   | 'monitor'
   | 'auth-failed'
   | 'registry-auth'
+  | 'forbidden'
+  | 'registry-error'
+  | 'manifest-mismatch'
 
 const props = defineProps<{
   updateStatus?: string
@@ -47,15 +50,19 @@ const config = computed(() => {
     case 'available':
     case 'update-available':
       return { icon: ArrowDownCircle, cls: 'update--warn', label: t('badges.update.available.label'), title: t('badges.update.available.title') }
-    case 'major':
-      return { icon: ArrowUpCircle, cls: 'update--release', label: t('badges.update.major.label'), title: t('badges.update.major.title') }
     case 'pinned':
+    case 'semver-pinned':
       return { icon: Pin, cls: 'update--muted', label: t('badges.update.pinned.label'), title: t('badges.update.pinned.title') }
     case 'monitor':
       return { icon: Eye, cls: 'update--muted', label: t('badges.update.monitor.label'), title: t('badges.update.monitor.title') }
     case 'auth-failed':
     case 'registry-auth':
       return { icon: Lock, cls: 'update--danger', label: t('badges.update.authFailed.label'), title: t('badges.update.authFailed.title') }
+    case 'forbidden':
+      return { icon: ShieldAlert, cls: 'update--danger', label: t('badges.update.forbidden.label'), title: t('badges.update.forbidden.title') }
+    case 'registry-error':
+    case 'manifest-mismatch':
+      return { icon: AlertCircle, cls: 'update--danger', label: t('badges.update.registryError.label'), title: t('badges.update.registryError.title') }
     default:
       return null
   }

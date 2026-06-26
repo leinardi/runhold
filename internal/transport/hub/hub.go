@@ -593,10 +593,14 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		ReplicasRunning: sql.NullInt64{Int64: rec.ReplicasRunning, Valid: true},
 		ImageRef:        rec.ImageRef,
 		ImageDigest:     sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
-		Stack:           sql.NullString{String: rec.Stack, Valid: rec.Stack != ""},
-		Ports:           portsJSON,
-		Labels:          labelsJSON,
-		CollectedAt:     collectedAt,
+		DeclaredImageRef: sql.NullString{
+			String: rec.DeclaredImageRef,
+			Valid:  rec.DeclaredImageRef != "",
+		},
+		Stack:       sql.NullString{String: rec.Stack, Valid: rec.Stack != ""},
+		Ports:       portsJSON,
+		Labels:      labelsJSON,
+		CollectedAt: collectedAt,
 	}
 
 	err := hub.queries.UpsertService(ctx, params)

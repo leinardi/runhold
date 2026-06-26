@@ -42,12 +42,26 @@ import (
 
 // Update-state vocabulary — mirrors the UpdateBadge.vue state set in the frontend.
 const (
-	StateCurrent         = "current"
-	StateUpdateAvailable = "update-available"
-	StateMajorAvailable  = "major-available"
-	StatePinned          = "pinned"
-	StateMonitor         = "monitor"
-	StateAuthFailed      = "auth-failed"
+	StateCurrent          = "current"
+	StateUpdateAvailable  = "update-available"
+	StatePinned           = "pinned"        // digest-only pin (repo/img@sha256:…) — force refresh not applicable
+	StateSemverPinned     = "semver-pinned" // tag-addressable semver pin (img:1.2) — force refresh resolves the tag
+	StateMonitor          = "monitor"
+	StateAuthFailed       = "auth-failed"
+	StateForbidden        = "forbidden"
+	StateRegistryError    = "registry-error"
+	StateManifestMismatch = "manifest-mismatch"
+)
+
+// Failure class strings returned by classifyFailure and stored in image_update_history.
+const (
+	failureClassAuth             = "auth"
+	failureClassForbidden        = "forbidden"
+	failureClassManifestMismatch = "manifest_mismatch"
+	failureClassNotFound         = "not_found"
+	failureClassRateLimited      = "rate_limited"
+	failureClassTLS              = "tls"
+	failureClassTransport        = "transport"
 )
 
 const (
@@ -56,14 +70,25 @@ const (
 	checkConcurrency    = 4
 )
 
+// Priority levels for statePriority. Higher = more actionable / worse state.
+const (
+	prioFailure         = 4
+	prioUpdateAvailable = 3
+	prioCurrent         = 2
+	prioMonitor         = 1
+	prioPinned          = 0
+)
+
 // Result is the outcome of checking one service's image.
 type Result struct {
 	ServiceID     string
 	ServiceName   string
 	ImageRef      string
+	ResolvedRef   string // ref actually used for registry resolution (may differ from ImageRef)
 	Platform      string
 	UpdateState   string
 	PolicySource  string
+	Reason        string
 	RemoteDigest  string
 	IndexDigest   string
 	FailureClass  string
@@ -80,6 +105,15 @@ type Summary struct {
 	Pinned          int
 	Monitor         int
 	Results         []Result
+}
+
+// platformInfo bundles a node's platform with the running digest reported by that node's task.
+// The running digest is used for per-platform current/update-available comparison so that
+// mixed-architecture services are compared correctly per node rather than against the
+// single service-level digest.
+type platformInfo struct {
+	platform      registry.Platform
+	runningDigest string
 }
 
 // Engine resolves remote image digests and computes update states for Swarm services.
@@ -143,7 +177,7 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 			sum.UpdateAvailable++
 		case StateAuthFailed:
 			sum.AuthFailed++
-		case StatePinned:
+		case StatePinned, StateSemverPinned:
 			sum.Pinned++
 		case StateMonitor:
 			sum.Monitor++
@@ -151,6 +185,34 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 	}
 
 	return sum, nil
+}
+
+// CheckByRef checks all tracked services whose ImageRef matches the given ref.
+// Registry errors are captured per-result; the returned error covers infrastructure failures.
+func (eng *Engine) CheckByRef(ctx context.Context, imageRef string) ([]Result, error) {
+	svcs, err := eng.queries.ListServices(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list services: %w", err)
+	}
+
+	var results []Result
+
+	for idx := range svcs {
+		if svcs[idx].ImageRef != imageRef {
+			continue
+		}
+
+		res, checkErr := eng.Check(ctx, &svcs[idx])
+		if checkErr != nil {
+			logger.L().Warn("image check by ref failed",
+				slog.String("service", svcs[idx].ServiceID),
+				slog.String("err", checkErr.Error()))
+		}
+
+		results = append(results, res)
+	}
+
+	return results, nil
 }
 
 // Check resolves the remote digest for one service and computes its update state.
@@ -161,90 +223,288 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 		ServiceID:   svc.ServiceID,
 		ServiceName: svc.Name,
 		ImageRef:    svc.ImageRef,
+		ResolvedRef: svc.ImageRef,
 		CheckedAt:   time.Now().UTC(),
 	}
 
-	ref, err := image.Parse(svc.ImageRef)
-	if err != nil {
-		return result, fmt.Errorf("parse image ref %q: %w", svc.ImageRef, err)
+	ref, parseErr := image.Parse(svc.ImageRef)
+	if parseErr != nil {
+		return result, fmt.Errorf("parse image ref %q: %w", svc.ImageRef, parseErr)
 	}
 
 	lblMap := parseLabels(svc.Labels)
 	policy := labels.Read(lblMap, labels.Defaults{})
 	result.PolicySource = string(policy.UpdateSource)
 
-	if image.IsDigestPinned(ref) || image.IsSemverPinned(ref) {
+	// Determine the resolution target first — the label override (runhold.declared-image)
+	// or the spec-level DeclaredImageRef can change whether the ref is pinned or floating.
+	resolveRef, resolvedRefStr := determineResolveRef(svc, &policy, ref)
+	result.ResolvedRef = resolvedRefStr
+
+	defaultPlatStr := defaultPlatformOS + "/" + defaultPlatformArch
+
+	if image.IsDigestPinned(resolveRef) {
+		if policy.UpdateSource != labels.SourceLabel {
+			result.PolicySource = string(labels.SourceInferred)
+		}
+
 		result.UpdateState = StatePinned
-		eng.persistCheck(ctx, &result, defaultPlatformOS+"/"+defaultPlatformArch)
+		result.Reason = "image is digest-pinned with an immutable reference"
+		eng.persistCheck(ctx, &result, defaultPlatStr)
+
+		return result, nil
+	}
+
+	if image.IsSemverPinned(resolveRef) {
+		if policy.UpdateSource != labels.SourceLabel {
+			result.PolicySource = string(labels.SourceInferred)
+		}
+
+		result.UpdateState = StateSemverPinned
+		result.Reason = fmt.Sprintf(
+			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
+			resolveRef.Tag,
+		)
+		eng.persistCheck(ctx, &result, defaultPlatStr)
 
 		return result, nil
 	}
 
 	if policy.Update == labels.UpdateDisabled {
 		result.UpdateState = StateMonitor
-		eng.persistCheck(ctx, &result, defaultPlatformOS+"/"+defaultPlatformArch)
+		result.Reason = "update checks disabled by runhold.update=disabled label"
+		eng.persistCheck(ctx, &result, defaultPlatStr)
 
 		return result, nil
 	}
 
-	platform, inferErr := eng.inferPlatform(ctx, svc.ServiceID)
+	infos, inferErr := eng.inferPlatforms(ctx, svc.ServiceID)
 	if inferErr != nil {
 		logger.L().Warn("platform inference failed; using default",
 			slog.String("service", svc.ServiceID),
 			slog.String("err", inferErr.Error()))
 
-		platform = registry.Platform{OS: defaultPlatformOS, Arch: defaultPlatformArch}
+		infos = []platformInfo{{
+			platform:      registry.Platform{OS: defaultPlatformOS, Arch: defaultPlatformArch},
+			runningDigest: svc.ImageDigest.String,
+		}}
 	}
 
-	result.Platform = platform.String()
+	return eng.resolvePerPlatform(ctx, svc, &policy, resolveRef, infos, &result)
+}
 
-	remote, resolveErr := eng.registry.ResolveDigest(ctx, ref, platform)
+// CheckForce resolves the remote digest for one service, bypassing the digest-pinned,
+// semver-pinned, and runhold.update=disabled early exits that Check uses. Called by
+// RefreshDigest when X-Runhold-Override is set so that force refresh actually reaches
+// the registry. The aggregate Result.UpdateState is restored to the policy-gate state
+// (StatePinned or StateMonitor) after resolution so the caller knows which gate was
+// bypassed; per-platform image_checks rows record the live registry comparison result.
+func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, error) {
+	result := Result{
+		ServiceID:   svc.ServiceID,
+		ServiceName: svc.Name,
+		ImageRef:    svc.ImageRef,
+		ResolvedRef: svc.ImageRef,
+		CheckedAt:   time.Now().UTC(),
+	}
+
+	ref, parseErr := image.Parse(svc.ImageRef)
+	if parseErr != nil {
+		return result, fmt.Errorf("parse image ref %q: %w", svc.ImageRef, parseErr)
+	}
+
+	lblMap := parseLabels(svc.Labels)
+	policy := labels.Read(lblMap, labels.Defaults{})
+	result.PolicySource = string(policy.UpdateSource)
+
+	resolveRef, resolvedRefStr := determineResolveRef(svc, &policy, ref)
+	result.ResolvedRef = resolvedRefStr
+
+	// Note the policy gate that would normally short-circuit this service, so it can
+	// be restored on the aggregate after resolution.
+	var gateState string
+
+	switch {
+	case image.IsDigestPinned(resolveRef):
+		if policy.UpdateSource != labels.SourceLabel {
+			result.PolicySource = string(labels.SourceInferred)
+		}
+
+		gateState = StatePinned
+		result.Reason = "image is digest-pinned with an immutable reference"
+
+	case image.IsSemverPinned(resolveRef):
+		if policy.UpdateSource != labels.SourceLabel {
+			result.PolicySource = string(labels.SourceInferred)
+		}
+
+		gateState = StateSemverPinned
+		result.Reason = fmt.Sprintf(
+			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
+			resolveRef.Tag,
+		)
+
+	case policy.Update == labels.UpdateDisabled:
+		gateState = StateMonitor
+		result.Reason = "update checks disabled by runhold.update=disabled label"
+	}
+
+	infos, inferErr := eng.inferPlatforms(ctx, svc.ServiceID)
+	if inferErr != nil {
+		logger.L().Warn("platform inference failed; using default",
+			slog.String("service", svc.ServiceID),
+			slog.String("err", inferErr.Error()))
+
+		infos = []platformInfo{{
+			platform:      registry.Platform{OS: defaultPlatformOS, Arch: defaultPlatformArch},
+			runningDigest: svc.ImageDigest.String,
+		}}
+	}
+
+	aggregate, resolveErr := eng.resolvePerPlatform(ctx, svc, &policy, resolveRef, infos, &result)
 	if resolveErr != nil {
-		result.FailureClass = classifyFailure(resolveErr)
-		result.FailureDetail = resolveErr.Error()
-		result.UpdateState = StateAuthFailed
-		eng.persistCheck(ctx, &result, platform.String())
+		return aggregate, resolveErr
+	}
+
+	// Restore the policy-gate state so RefreshDigest knows which gate was bypassed.
+	// Only restore on successful resolution — registry failures keep their failure state.
+	if gateState != "" && aggregate.FailureClass == "" {
+		aggregate.UpdateState = gateState
+	}
+
+	return aggregate, nil
+}
+
+// determineResolveRef picks the image reference to use for registry digest resolution.
+// Priority: runhold.declared-image label > DeclaredImageRef from spec > ImageRef.
+// This must be called before any pin/semver checks so that label overrides can affect
+// the pin decision (e.g., a semver-pinned ImageRef with a floating declared-image label
+// should still be resolved against the floating tag).
+func determineResolveRef(
+	svc *db.Service,
+	policy *labels.Policy,
+	defaultRef image.Ref,
+) (resolveRef image.Ref, resolvedRefStr string) {
+	if policy.DeclaredImage != "" {
+		labelRef, parseErr := image.Parse(policy.DeclaredImage)
+		if parseErr == nil {
+			return labelRef, policy.DeclaredImage
+		}
+
+		logger.L().
+			Warn("runhold.declared-image label could not be parsed; falling back to ImageRef",
+				slog.String("service", svc.ServiceID),
+				slog.String("declared", policy.DeclaredImage),
+				slog.String("err", parseErr.Error()))
+	}
+
+	if svc.DeclaredImageRef.Valid && svc.DeclaredImageRef.String != "" {
+		declaredRef, parseErr := image.Parse(svc.DeclaredImageRef.String)
+		if parseErr == nil {
+			return declaredRef, svc.DeclaredImageRef.String
+		}
+	}
+
+	return defaultRef, svc.ImageRef
+}
+
+func (eng *Engine) resolvePerPlatform(
+	ctx context.Context,
+	svc *db.Service,
+	policy *labels.Policy,
+	resolveRef image.Ref,
+	infos []platformInfo,
+	baseResult *Result,
+) (Result, error) {
+	aggregate := *baseResult
+	aggregate.UpdateState = ""
+
+	for _, info := range infos {
+		platResult := *baseResult
+		platResult.Platform = info.platform.String()
+
+		remote, resolveErr := eng.registry.ResolveDigest(ctx, resolveRef, info.platform)
+		if resolveErr != nil {
+			failClass := classifyFailure(resolveErr)
+			platResult.FailureClass = failClass
+			platResult.FailureDetail = resolveErr.Error()
+			platResult.UpdateState = FailureState(failClass)
+			platResult.Reason = FailureReason(failClass)
+		} else {
+			platResult.RemoteDigest = remote.Digest
+			platResult.IndexDigest = remote.IndexDigest
+			// Compare against the per-platform running digest from the task; fall back to
+			// the service-level digest when no task digest is available.
+			runningDigest := info.runningDigest
+			if runningDigest == "" {
+				runningDigest = svc.ImageDigest.String
+			}
+
+			platResult.UpdateState, platResult.Reason = computeState(
+				policy,
+				runningDigest,
+				remote.Digest,
+				svc.ImageRef,
+			)
+		}
+
+		eng.persistCheck(ctx, &platResult, info.platform.String())
 		eng.bus.Publish(eventbus.Event{
 			Type:    eventbus.EventImageCheckCompleted,
-			Payload: result,
+			Payload: platResult,
 		})
 
-		return result, nil
+		if platResult.FailureClass == failureClassAuth {
+			eng.bus.Publish(eventbus.Event{
+				Type: eventbus.EventRegistryAuthFailed,
+				Payload: map[string]string{
+					"imageRef": svc.ImageRef,
+					"registry": resolveRef.Registry,
+				},
+			})
+		}
+
+		if statePriority(platResult.UpdateState) > statePriority(aggregate.UpdateState) {
+			aggregate.UpdateState = platResult.UpdateState
+			aggregate.Platform = platResult.Platform
+			aggregate.RemoteDigest = platResult.RemoteDigest
+			aggregate.IndexDigest = platResult.IndexDigest
+			aggregate.FailureClass = platResult.FailureClass
+			aggregate.FailureDetail = platResult.FailureDetail
+			aggregate.Reason = platResult.Reason
+		}
 	}
 
-	result.RemoteDigest = remote.Digest
-	result.IndexDigest = remote.IndexDigest
-
-	result.UpdateState = computeState(svc, &policy, remote.Digest)
-
-	eng.persistCheck(ctx, &result, platform.String())
-	eng.bus.Publish(eventbus.Event{
-		Type:    eventbus.EventImageCheckCompleted,
-		Payload: result,
-	})
-
-	return result, nil
+	return aggregate, nil
 }
 
-func computeState(svc *db.Service, policy *labels.Policy, remoteDigest string) string {
+func computeState(
+	policy *labels.Policy,
+	runningDigest, remoteDigest, imageRef string,
+) (updateState, reason string) {
 	if policy.Update == labels.UpdateMonitorOnly {
-		return StateMonitor
+		return StateMonitor, "monitor-only policy; showing status without updating"
 	}
 
-	running := svc.ImageDigest.String
-
-	if running != "" && running == remoteDigest {
-		return StateCurrent
+	if runningDigest != "" && runningDigest == remoteDigest {
+		return StateCurrent, "running digest matches remote digest; image is up to date"
 	}
 
-	return StateUpdateAvailable
+	return StateUpdateAvailable, fmt.Sprintf(
+		"%q is a floating tag; remote digest differs from running digest",
+		imageRef,
+	)
 }
 
-func (eng *Engine) inferPlatform(ctx context.Context, serviceID string) (registry.Platform, error) {
+func (eng *Engine) inferPlatforms(ctx context.Context, serviceID string) ([]platformInfo, error) {
 	tasks, err := eng.queries.ListCurrentTasksByService(ctx, serviceID)
 	if err != nil {
-		return registry.Platform{}, fmt.Errorf("list tasks for service %q: %w", serviceID, err)
+		return nil, fmt.Errorf("list tasks for service %q: %w", serviceID, err)
 	}
+
+	seen := make(map[string]struct{})
+
+	var infos []platformInfo
 
 	for idx := range tasks {
 		nodeID := tasks[idx].NodeID
@@ -258,15 +518,50 @@ func (eng *Engine) inferPlatform(ctx context.Context, serviceID string) (registr
 			continue
 		}
 
-		if node.OS != "" && node.Arch != "" {
-			return registry.Platform{OS: node.OS, Arch: node.Arch}, nil
+		if node.OS == "" || node.Arch == "" {
+			continue
 		}
+
+		key := node.OS + "/" + node.Arch
+		if _, dup := seen[key]; dup {
+			continue
+		}
+
+		seen[key] = struct{}{}
+
+		infos = append(infos, platformInfo{
+			platform:      registry.Platform{OS: node.OS, Arch: node.Arch},
+			runningDigest: tasks[idx].ImageDigest.String,
+		})
 	}
 
-	return registry.Platform{}, fmt.Errorf( //nolint:err113 // dynamic service ID; no static sentinel needed here
-		"no running tasks with node platform data for service %q",
-		serviceID,
-	)
+	if len(infos) == 0 {
+		return nil, fmt.Errorf( //nolint:err113 // dynamic service ID; no static sentinel needed here
+			"no running tasks with node platform data for service %q",
+			serviceID,
+		)
+	}
+
+	return infos, nil
+}
+
+// statePriority returns a numeric priority so that the worst (most actionable) state wins
+// when aggregating results across multiple platforms. Higher = higher priority.
+func statePriority(state string) int {
+	switch state {
+	case StateAuthFailed, StateForbidden, StateRegistryError, StateManifestMismatch:
+		return prioFailure
+	case StateUpdateAvailable:
+		return prioUpdateAvailable
+	case StateCurrent:
+		return prioCurrent
+	case StateMonitor:
+		return prioMonitor
+	case StatePinned, StateSemverPinned:
+		return prioPinned
+	default:
+		return -1
+	}
 }
 
 func (eng *Engine) persistCheck(ctx context.Context, result *Result, platform string) {
@@ -318,18 +613,52 @@ func parseLabels(raw sql.NullString) map[string]string {
 func classifyFailure(err error) string {
 	switch {
 	case errors.Is(err, registry.ErrAuthFailed):
-		return "auth"
+		return failureClassAuth
 	case errors.Is(err, registry.ErrForbidden):
-		return "forbidden"
+		return failureClassForbidden
 	case errors.Is(err, registry.ErrNotFound):
-		return "not_found"
+		return failureClassNotFound
 	case errors.Is(err, registry.ErrRateLimited):
-		return "rate_limited"
+		return failureClassRateLimited
 	case errors.Is(err, registry.ErrTLS):
-		return "tls"
+		return failureClassTLS
 	case errors.Is(err, registry.ErrManifestMismatch):
-		return "manifest_mismatch"
+		return failureClassManifestMismatch
 	default:
-		return "transport"
+		return failureClassTransport
+	}
+}
+
+// FailureState maps a classified failure class to an update-state constant.
+func FailureState(failureClass string) string {
+	switch failureClass {
+	case failureClassAuth:
+		return StateAuthFailed
+	case failureClassForbidden:
+		return StateForbidden
+	case failureClassManifestMismatch:
+		return StateManifestMismatch
+	default: // not_found, rate_limited, tls, transport
+		return StateRegistryError
+	}
+}
+
+// FailureReason returns an operator-facing explanation for a classified failure.
+func FailureReason(failureClass string) string {
+	switch failureClass {
+	case failureClassAuth:
+		return "registry auth failed (401)"
+	case failureClassForbidden:
+		return "registry token lacks pull permission (403)"
+	case failureClassNotFound:
+		return "repository or tag not found in registry (404)"
+	case failureClassRateLimited:
+		return "registry rate limit reached (429)"
+	case failureClassTLS:
+		return "registry certificate not trusted (TLS error)"
+	case failureClassManifestMismatch:
+		return "no image found for this node's platform"
+	default:
+		return "registry connection failed"
 	}
 }

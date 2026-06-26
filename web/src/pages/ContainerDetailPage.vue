@@ -69,6 +69,7 @@ import LogsSupport from '@/components/detail/LogsSupport.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import UpdateBadge from '@/components/UpdateBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
@@ -144,6 +145,14 @@ const { data: tasksData } = useQuery({
 const agents = computed(() => agentsData.value ?? [])
 const nodes = computed(() => nodesData.value ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
+
+const workloadUpdateState = computed(() => parentService.value?.updateState ?? undefined)
+// fallow-ignore-next-line complexity
+const hasDigestDrift = computed(() => {
+  const cDigest = container.value?.imageDigest
+  const sDigest = parentService.value?.imageDigest
+  return !!(cDigest && sDigest && cDigest !== sDigest)
+})
 
 const containerAgent = computed(() =>
   container.value ? agents.value.find(a => a.agentId === container.value!.agentId) : undefined,
@@ -670,6 +679,20 @@ const runtimeRows = computed((): KVRow[] => {
         <div class="col-6">
           <Section :title="t('containers.detail.sections.image')">
             <template #icon><Layers :size="16" /></template>
+            <template
+              v-if="workloadUpdateState || hasDigestDrift"
+              #right
+            >
+              <UpdateBadge
+                v-if="workloadUpdateState"
+                :update-status="workloadUpdateState"
+              />
+              <span
+                v-if="hasDigestDrift"
+                class="update-badge update--warn"
+                :title="t('containers.detail.fields.digestDrift')"
+              >{{ t('badges.condition.imageDrift.label') }}</span>
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.image'), v: container.imageRef, mono: true },
