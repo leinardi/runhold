@@ -44,6 +44,7 @@ export interface CardWorkload {
   routeId?: string
   type: 'swarm' | 'compose' | 'standalone'
   updateStatus?: string
+  decision?: string
 }
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
@@ -201,6 +202,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
         <UpdateBadge
           v-if="workload?.updateStatus"
           :update-status="workload.updateStatus"
+          :decision="workload.decision"
           :stale="stale"
         />
         <span
