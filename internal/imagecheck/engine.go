@@ -67,6 +67,9 @@ const FailureClassDigestOnlyPinned = "digest_only_pinned"
 type DecisionClass string
 
 const (
+	// DecisionApplied means a same-reference digest refresh was dispatched successfully.
+	// Set at the action layer (refresh-digest endpoint), not by the check engine.
+	DecisionApplied DecisionClass = "applied"
 	// DecisionAllowed means auto-refresh is allowed; the update has not yet been executed.
 	DecisionAllowed DecisionClass = "allowed"
 	// DecisionBlocked means policy prevents the update (e.g. semver-pinned without override).
@@ -712,6 +715,8 @@ func FailureState(failureClass string) string {
 // DecisionForState derives the DecisionClass from an update state and reason string.
 // Callers outside this package (e.g., API handlers) use this to populate the decision
 // field on list responses derived from cached check data.
+// Note: DecisionApplied is never returned here — it is set by the action layer (refresh-digest)
+// on history entries where the dispatch succeeded.
 func DecisionForState(state, reason string) DecisionClass {
 	switch state {
 	case StateCurrent:

@@ -52,6 +52,7 @@ import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { useToast } from '@/composables/useToast'
+import { formatRelative } from '@/composables/useTimeFormat'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
@@ -389,6 +390,20 @@ const refreshRequiresOverride = computed(() => {
 // Instances rows from tasks
 const instances = computed(() => tasks.value.map(task => task))
 
+const removeDialogUsedBy = computed(() =>
+  tasks.value
+    .filter(tk => tk.containerId)
+    .map(tk => ({ id: tk.containerId!, label: tk.containerId!.slice(0, 12), href: `/containers/${tk.containerId}` })),
+)
+
+const removeDialogLastSeen = computed<{ timestamp: string; relative: string } | null>(() => {
+  const ts = tasks.value.reduce<string | null>(
+    (best, tk) => (tk.startedAt && (!best || tk.startedAt > best) ? tk.startedAt : best),
+    null,
+  )
+  return ts ? { timestamp: ts, relative: formatRelative(ts) } : null
+})
+
 // Activity rows (top 5)
 const activityEvents = computed(() => auditEvents.value.slice(0, 5))
 
@@ -640,6 +655,10 @@ async function handleCopyId() {
               <Info :size="13" />
               <span><FutureBadge version="v0.5" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.metricsV05') }}</span>
             </div>
+            <div class="spec-note" style="margin-bottom: var(--space-3)">
+              <Info :size="13" />
+              <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.terminalV03') }}</span>
+            </div>
             <div class="rt-grid">
               <div>
                 <div class="section-label">{{ t('detail.ports.published') }}</div>
@@ -804,6 +823,13 @@ async function handleCopyId() {
     :description="t('workloads.dialog.removeDescription', { name: service?.name ?? '' })"
     :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
+    :used-by="removeDialogUsedBy"
+    :last-seen-used="removeDialogLastSeen"
+    :what-will-happen="[
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.specRemoved') },
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.tasksTerminated') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
+    ]"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
   />

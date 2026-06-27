@@ -12,7 +12,20 @@
         "title": "Last seen used"
       },
       "whatWillHappen": {
-        "title": "What will happen"
+        "title": "What will happen",
+        "serviceRemove": {
+          "specRemoved": "Service spec removed from Swarm",
+          "tasksTerminated": "All tasks terminated on all nodes",
+          "auditRecorded": "Audit entry recorded"
+        },
+        "containerStop": {
+          "processStopped": "Container stopped (process receives SIGTERM/SIGKILL)",
+          "auditRecorded": "Audit entry recorded"
+        },
+        "containerRemove": {
+          "containerRemoved": "Container removed from the host",
+          "auditRecorded": "Audit entry recorded"
+        }
       }
     }
   }

@@ -504,6 +504,11 @@ const staleTooltip = 'Agent offline — action unavailable'
     :description="t('workloads.dialog.removeDescription', { name: service.name })"
     :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
+    :what-will-happen="[
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.specRemoved') },
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.serviceRemove.tasksTerminated') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
+    ]"
     @confirm="handleRemove"
     @cancel="showConfirm = false"
   />

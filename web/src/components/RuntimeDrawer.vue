@@ -82,9 +82,10 @@ const emit = defineEmits<{
 const activeTab = ref<RuntimeTab>(props.initialTab ?? 'inspect')
 const fullScreen = ref(false)
 const inspectData = ref<Record<string, unknown> | null>(null)
+const prevInspectData = ref<Record<string, unknown> | null>(null)
 const inspectError = ref<string | null>(null)
 const inspectLoading = ref(false)
-const pretty = ref(true)
+const inspectView = ref<'pretty' | 'raw' | 'diff'>('pretty')
 const copied = ref(false)
 const logsLive = ref(true)
 const { t } = useI18n()
@@ -112,10 +113,53 @@ const tabIcon = computed(() => {
 
 const inspectText = computed(() => {
   if (!inspectData.value) return ''
-  return pretty.value ? JSON.stringify(inspectData.value, null, 2) : JSON.stringify(inspectData.value)
+  return inspectView.value !== 'raw' ? JSON.stringify(inspectData.value, null, 2) : JSON.stringify(inspectData.value)
 })
 
 const inspectTokens = computed(() => tokenizeJson(inspectText.value))
+
+const hasDiff = computed(() => {
+  if (!prevInspectData.value || !inspectData.value) return false
+  return JSON.stringify(prevInspectData.value) !== JSON.stringify(inspectData.value)
+})
+
+type DiffLine = { kind: 'added' | 'removed' | 'context'; text: string }
+
+// fallow-ignore-next-line complexity
+function computeDiff(prev: unknown, next: unknown): DiffLine[] {
+  const oldLines = JSON.stringify(prev, null, 2).split('\n')
+  const newLines = JSON.stringify(next, null, 2).split('\n')
+  const m = oldLines.length
+  const n = newLines.length
+  const lcs: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      lcs[i][j] = oldLines[i - 1] === newLines[j - 1]
+        ? lcs[i - 1][j - 1] + 1
+        : Math.max(lcs[i - 1][j], lcs[i][j - 1])
+    }
+  }
+  const result: DiffLine[] = []
+  let i = m; let j = n
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+      result.unshift({ kind: 'context', text: oldLines[i - 1] })
+      i--; j--
+    } else if (j > 0 && (i === 0 || lcs[i][j - 1] >= lcs[i - 1][j])) {
+      result.unshift({ kind: 'added', text: `+ ${newLines[j - 1]}` })
+      j--
+    } else {
+      result.unshift({ kind: 'removed', text: `- ${oldLines[i - 1]}` })
+      i--
+    }
+  }
+  return result
+}
+
+const diffLines = computed<DiffLine[]>(() => {
+  if (!hasDiff.value || !prevInspectData.value || !inspectData.value) return []
+  return computeDiff(prevInspectData.value, inspectData.value)
+})
 
 const visibleLogLines = computed(() => {
   if (logsLineCap.value === 'all') return logsLines.value
@@ -172,6 +216,7 @@ async function loadInspect() {
   const request = ++inspectRequest
   inspectLoading.value = true
   inspectError.value = null
+  const previous = inspectData.value
   inspectData.value = null
   try {
     const data = props.targetType === 'service'
@@ -182,6 +227,9 @@ async function loadInspect() {
           ? await getTask(props.targetId)
           : await inspectContainer(props.targetId)
     if (request !== inspectRequest) return
+    if (previous && JSON.stringify(previous) !== JSON.stringify(data)) {
+      prevInspectData.value = previous
+    }
     inspectData.value = data
   } catch (err) {
     if (request !== inspectRequest) return
@@ -285,14 +333,17 @@ function onKeyDown(event: KeyboardEvent) {
 
 watch(
   () => [props.open, props.initialTab, props.targetType, props.targetId] as const,
-  ([open, tab]) => {
+  ([open, tab], [, , prevType, prevId]) => {
     if (!open) {
       fullScreen.value = false
       copied.value = false
       return
     }
+    if (props.targetType !== prevType || props.targetId !== prevId) {
+      prevInspectData.value = null
+    }
     activeTab.value = tab ?? 'inspect'
-    pretty.value = true
+    inspectView.value = 'pretty'
   },
 )
 
@@ -593,21 +644,31 @@ onUnmounted(() => {
             >
               <button
                 class="seg-btn"
-                :class="{ on: pretty }"
+                :class="{ on: inspectView === 'pretty' }"
                 type="button"
-                :aria-pressed="pretty"
-                @click="pretty = true"
+                :aria-pressed="inspectView === 'pretty'"
+                @click="inspectView = 'pretty'"
               >
                 {{ t('drawer.inspect.pretty') }}
               </button>
               <button
                 class="seg-btn"
-                :class="{ on: !pretty }"
+                :class="{ on: inspectView === 'raw' }"
                 type="button"
-                :aria-pressed="!pretty"
-                @click="pretty = false"
+                :aria-pressed="inspectView === 'raw'"
+                @click="inspectView = 'raw'"
               >
                 {{ t('drawer.inspect.raw') }}
+              </button>
+              <button
+                v-if="hasDiff"
+                class="seg-btn"
+                :class="{ on: inspectView === 'diff' }"
+                type="button"
+                :aria-pressed="inspectView === 'diff'"
+                @click="inspectView = 'diff'"
+              >
+                {{ t('drawer.inspect.diff') }}
               </button>
             </div>
             <button
@@ -627,7 +688,7 @@ onUnmounted(() => {
 
           <div
             class="json-view"
-            :class="{ raw: !pretty }"
+            :class="{ raw: inspectView === 'raw' }"
           >
             <div
               v-if="inspectLoading"
@@ -646,6 +707,15 @@ onUnmounted(() => {
             >
               {{ inspectError }}
             </div>
+            <pre
+              v-else-if="inspectView === 'diff' && hasDiff"
+              class="diff-view"
+            ><span
+              v-for="(line, index) in diffLines"
+              :key="index"
+              :class="`diff-line diff-line--${line.kind}`"
+            >{{ line.text }}
+</span></pre>
             <pre v-else-if="inspectText"><span
               v-for="(token, index) in inspectTokens"
               :key="index"
@@ -1081,6 +1151,26 @@ onUnmounted(() => {
 
 .json-token--null {
   color: var(--fg-faint);
+}
+
+.diff-view {
+  display: block;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.diff-line--added {
+  color: var(--color-success);
+}
+
+.diff-line--removed {
+  color: var(--color-destructive);
+}
+
+.diff-line--context {
+  color: var(--fg-muted);
 }
 
 .runtime-state {

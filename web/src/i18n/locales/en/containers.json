@@ -129,6 +129,7 @@
       },
       "futureNote": {
         "registryV02": "Registry-update intelligence arrives in v0.2",
+        "terminalV03": "Terminal arrives in v0.3",
         "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
         "composeV06": "Compose service grouping arrives in v0.6"
       },

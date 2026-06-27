@@ -553,3 +553,91 @@ func TestCheck_ConfigDefaultPolicy_SourceReportedAsConfig(t *testing.T) {
 		t.Errorf("policySource: got %q, want %q", result.PolicySource, labels.SourceConfig)
 	}
 }
+
+// TestUpsertImageCheck_SuccessThenFailure_PreservesSuccessFields verifies that the
+// COALESCE logic in image_checks.sql keeps remote_digest, index_digest, and
+// last_success_at from a prior successful check when a subsequent check fails.
+func TestUpsertImageCheck_SuccessThenFailure_PreservesSuccessFields(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+	ctx := context.Background()
+
+	const (
+		imageRef     = "nginx:latest"
+		platform     = "linux/amd64"
+		remoteDigest = "sha256:success1111"
+		indexDigest  = "sha256:index1111"
+	)
+
+	now := time.Now().UTC().Unix()
+
+	// Step 1: upsert a successful check.
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      imageRef,
+		Platform:      platform,
+		RemoteDigest:  sql.NullString{String: remoteDigest, Valid: true},
+		IndexDigest:   sql.NullString{String: indexDigest, Valid: true},
+		LastCheckAt:   now,
+		LastSuccessAt: sql.NullInt64{Int64: now, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert success: %v", err)
+	}
+
+	// Step 2: upsert a failing check (no remote/index digest, no last_success_at).
+	failNow := now + 60
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      imageRef,
+		Platform:      platform,
+		RemoteDigest:  sql.NullString{},
+		IndexDigest:   sql.NullString{},
+		FailureClass:  sql.NullString{String: "auth", Valid: true},
+		FailureDetail: sql.NullString{String: "registry returned 401", Valid: true},
+		LastCheckAt:   failNow,
+		LastSuccessAt: sql.NullInt64{},
+	})
+	if err != nil {
+		t.Fatalf("upsert failure: %v", err)
+	}
+
+	// Step 3: read back and assert COALESCE preserved previous success fields.
+	row, err := queries.GetImageCheck(ctx, imageRef, platform)
+	if err != nil {
+		t.Fatalf("get check: %v", err)
+	}
+
+	if !row.RemoteDigest.Valid || row.RemoteDigest.String != remoteDigest {
+		t.Errorf(
+			"remote_digest: got %v, want %q (success value must be preserved)",
+			row.RemoteDigest,
+			remoteDigest,
+		)
+	}
+
+	if !row.IndexDigest.Valid || row.IndexDigest.String != indexDigest {
+		t.Errorf(
+			"index_digest: got %v, want %q (success value must be preserved)",
+			row.IndexDigest,
+			indexDigest,
+		)
+	}
+
+	if !row.LastSuccessAt.Valid || row.LastSuccessAt.Int64 != now {
+		t.Errorf(
+			"last_success_at: got %v, want %d (success timestamp must be preserved)",
+			row.LastSuccessAt,
+			now,
+		)
+	}
+
+	// Failure fields must be updated to the new values.
+	if !row.FailureClass.Valid || row.FailureClass.String != "auth" {
+		t.Errorf("failure_class: got %v, want %q", row.FailureClass, "auth")
+	}
+
+	if row.LastCheckAt != failNow {
+		t.Errorf("last_check_at: got %d, want %d", row.LastCheckAt, failNow)
+	}
+}

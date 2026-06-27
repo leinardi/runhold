@@ -337,6 +337,10 @@ const terminalTooltip = 'Terminal arrives in v0.3'
     :description="`Restart '${container.name}'?`"
     confirm-label="Restart"
     :protected="false"
+    :what-will-happen="[
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerStop.processStopped') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRemove.auditRecorded') },
+    ]"
     @confirm="handleRestart"
     @cancel="showRestartConfirm = false"
   />
