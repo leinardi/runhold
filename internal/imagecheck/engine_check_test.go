@@ -136,6 +136,10 @@ func TestCheck_SemverPinned(t *testing.T) {
 	if result.UpdateState != StateSemverPinned {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StateSemverPinned)
 	}
+
+	if result.Decision != DecisionBlocked {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionBlocked)
+	}
 }
 
 func TestCheck_DigestPinned(t *testing.T) {
@@ -156,6 +160,10 @@ func TestCheck_DigestPinned(t *testing.T) {
 
 	if result.UpdateState != StatePinned {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StatePinned)
+	}
+
+	if result.Decision != DecisionUnsafe {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnsafe)
 	}
 }
 
@@ -180,6 +188,10 @@ func TestCheck_MonitorLabel(t *testing.T) {
 	if result.UpdateState != StateMonitor {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
 	}
+
+	if result.Decision != DecisionInformational {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionInformational)
+	}
 }
 
 func TestCheck_DisabledLabel(t *testing.T) {
@@ -201,6 +213,10 @@ func TestCheck_DisabledLabel(t *testing.T) {
 
 	if result.UpdateState != StateMonitor {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
+	}
+	// disabled label → StateMonitor + reasonUpdateDisabled → DecisionSkipped (not Informational)
+	if result.Decision != DecisionSkipped {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionSkipped)
 	}
 }
 
@@ -226,6 +242,10 @@ func TestCheck_AuthFailed(t *testing.T) {
 	if result.FailureClass != failureClassAuth {
 		t.Errorf("failure_class: got %q, want %q", result.FailureClass, failureClassAuth)
 	}
+
+	if result.Decision != DecisionUnknown {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnknown)
+	}
 }
 
 func TestCheck_Current(t *testing.T) {
@@ -248,6 +268,10 @@ func TestCheck_Current(t *testing.T) {
 	if result.UpdateState != StateCurrent {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StateCurrent)
 	}
+
+	if result.Decision != DecisionInformational {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionInformational)
+	}
 }
 
 func TestCheck_UpdateAvailable(t *testing.T) {
@@ -267,6 +291,10 @@ func TestCheck_UpdateAvailable(t *testing.T) {
 
 	if result.UpdateState != StateUpdateAvailable {
 		t.Errorf("state: got %q, want %q", result.UpdateState, StateUpdateAvailable)
+	}
+
+	if result.Decision != DecisionAllowed {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionAllowed)
 	}
 }
 
