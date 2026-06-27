@@ -83,7 +83,14 @@ func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
 	auditor := audit.New(queries)
 
 	authCfg := config.AuthConfig{BootstrapToken: bootstrapTok}
-	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries, registry.New(nil, 0))
+	srv := server.New(
+		config.ServerConfig{},
+		authCfg,
+		config.ImageConfig{},
+		auditor,
+		queries,
+		registry.New(nil, 0),
+	)
 
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
@@ -345,7 +352,14 @@ func TestE2E_Auth(t *testing.T) {
 		},
 	}
 
-	srv := server.New(config.ServerConfig{}, authCfg, auditor, queries, registry.New(nil, 0))
+	srv := server.New(
+		config.ServerConfig{},
+		authCfg,
+		config.ImageConfig{},
+		auditor,
+		queries,
+		registry.New(nil, 0),
+	)
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
