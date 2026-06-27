@@ -801,3 +801,107 @@ func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
 		t.Errorf("failure_class: got %v, want %q", got.FailureClass, "registry_timeout")
 	}
 }
+
+func TestRefreshHistory_Decision_Applied(t *testing.T) {
+	t.Parallel()
+
+	const (
+		agentID   = "agent-refresh-dec"
+		serviceID = "svc-refresh-dec"
+	)
+
+	queries := setupActionDBWithDigest(t, agentID, serviceID, "sha256:old")
+	agentHub := hub.New(queries, nil)
+	conn := dialFakeAgent(t, agentHub, agentID)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		err := wsjson.Read(ctx, conn, &reqEnv)
+		if err != nil {
+			return
+		}
+
+		payload, err2 := json.Marshal(wire.ActionResultPayload{
+			OperationID: reqEnv.ID,
+			Status:      wire.ActionStatusSuccess,
+		})
+		if err2 != nil {
+			t.Errorf("marshal result payload: %v", err2)
+
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	checker := &fakeImageChecker{
+		result: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	hdl := services.New(queries, disp, checker, nil)
+
+	router := chi.NewRouter()
+	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
+	router.Get("/services/{id}/refresh-history", hdl.RefreshHistory)
+
+	refreshCtx, cancel := context.WithTimeout(newAdminCtx(), 5*time.Second)
+	defer cancel()
+
+	postReq := httptest.NewRequestWithContext(
+		refreshCtx,
+		http.MethodPost,
+		"/services/"+serviceID+"/refresh-digest",
+		http.NoBody,
+	)
+	postRec := httptest.NewRecorder()
+	router.ServeHTTP(postRec, postReq)
+
+	if postRec.Code != http.StatusAccepted {
+		t.Fatalf("refresh-digest status: got %d, want 202", postRec.Code)
+	}
+
+	histReq := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/services/"+serviceID+"/refresh-history",
+		http.NoBody,
+	)
+	histRec := httptest.NewRecorder()
+	router.ServeHTTP(histRec, histReq)
+
+	var resp struct {
+		Items []struct {
+			Outcome  string `json:"outcome"`
+			Decision string `json:"decision"`
+		} `json:"items"`
+	}
+
+	err := json.NewDecoder(histRec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one history item")
+	}
+
+	item := resp.Items[0]
+
+	if item.Outcome != "applied" {
+		t.Errorf("outcome: got %q, want %q", item.Outcome, "applied")
+	}
+
+	if item.Decision != "applied" {
+		t.Errorf("decision: got %q, want %q", item.Decision, "applied")
+	}
+}

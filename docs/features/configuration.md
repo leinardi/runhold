@@ -137,7 +137,39 @@ Credential values are never logged, stored in audit events, or exposed via the A
 
 Environment override (koanf indexed paths): `RUNHOLD_REGISTRIES__0__HOST`, `RUNHOLD_REGISTRIES__0__AUTH__PASSWORD_FILE`, etc.
 
-### 13.5 Secrets
+### 13.5 Image Update Policy (v0.2+)
+
+`image.update_policy` sets the controller-wide default update behaviour for resources that have
+no explicit `runhold.update` label. If a label is present it always wins.
+
+```yaml
+image:
+  update_policy: ""   # unspecified (SourceDefault) — equivalent to "digest-refresh"
+```
+
+| Value | Behaviour |
+| --- | --- |
+| `""` / omitted | Unspecified; treated as `digest-refresh` |
+| `"digest-refresh"` | Auto-refresh eligible when a new digest is available |
+| `"monitor-only"` | Show update state but never auto-refresh |
+| `"disabled"` | Skip update checks entirely |
+
+Environment variable override: `RUNHOLD_IMAGE_UPDATE_POLICY`.
+
+Example — opt all services into monitor-only by default, with individual services opting in via label:
+
+```yaml
+image:
+  update_policy: monitor-only
+```
+
+Service-level override (beats the config default):
+
+```
+runhold.update=digest-refresh
+```
+
+### 13.6 Secrets
 
 Use Docker secrets or mounted secret files for:
 

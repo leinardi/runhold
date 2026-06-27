@@ -1971,7 +1971,7 @@ export interface components {
              * @description Policy decision class per the §9.6 taxonomy.
              * @enum {string|null}
              */
-            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
+            decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
             labels?: {
@@ -2115,7 +2115,7 @@ export interface components {
              * @description Policy decision class per the §9.6 taxonomy.
              * @enum {string}
              */
-            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe";
+            decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe";
             remoteDigest?: string;
             indexDigest?: string;
             /** @enum {string} */
@@ -2137,6 +2137,11 @@ export interface components {
             previousImage?: string | null;
             updateState?: string | null;
             updateMsg?: string | null;
+            /**
+             * @description Policy decision class per the §9.6 taxonomy.
+             * @enum {string|null}
+             */
+            decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             /** Format: date-time */
             lastStart?: string | null;
             /** Format: date-time */
@@ -2178,7 +2183,7 @@ export interface components {
              * @description Policy decision class per the §9.6 taxonomy.
              * @enum {string|null}
              */
-            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
+            decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
             reason?: string | null;
             /** @enum {string|null} */
@@ -2202,6 +2207,11 @@ export interface components {
             newDigest?: string | null;
             /** @enum {string} */
             outcome: "applied" | "skipped" | "failed";
+            /**
+             * @description Policy decision class derived from the refresh outcome.
+             * @enum {string}
+             */
+            decision: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe";
             failureClass?: string | null;
             failureDetail?: string | null;
             /** @description Username or "scheduler". */

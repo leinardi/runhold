@@ -82,6 +82,7 @@ import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuConte
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { useToast } from '@/composables/useToast'
+import { formatRelative } from '@/composables/useTimeFormat'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -658,6 +659,10 @@ const runtimeRows = computed((): KVRow[] => {
           <Section :title="t('containers.detail.sections.runtime')">
             <template #icon><Activity :size="16" /></template>
             <KV :rows="runtimeRows" />
+            <div class="spec-note">
+              <Info :size="13" />
+              <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('containers.detail.futureNote.terminalV03') }}</span>
+            </div>
           </Section>
         </div>
 
@@ -840,6 +845,12 @@ const runtimeRows = computed((): KVRow[] => {
     :description="t('containers.dialog.stopDescription', { name: container?.name ?? '' })"
     :confirm-label="t('containers.dialog.stopConfirm')"
     :protected="false"
+    :used-by="parentService ? [{ id: parentService.serviceId, label: parentService.name, href: `/workloads/${parentService.serviceId}` }] : null"
+    :last-seen-used="container?.startedAt ? { timestamp: container.startedAt, relative: formatRelative(container.startedAt) } : null"
+    :what-will-happen="[
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerStop.processStopped') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerStop.auditRecorded') },
+    ]"
     @confirm="handleStop"
     @cancel="showStopConfirm = false"
   />
@@ -850,6 +861,12 @@ const runtimeRows = computed((): KVRow[] => {
     :description="t('containers.dialog.removeDescription', { name: container?.name ?? '' })"
     :confirm-label="t('containers.dialog.removeConfirm')"
     :protected="isProtected"
+    :used-by="parentService ? [{ id: parentService.serviceId, label: parentService.name, href: `/workloads/${parentService.serviceId}` }] : null"
+    :last-seen-used="container?.startedAt ? { timestamp: container.startedAt, relative: formatRelative(container.startedAt) } : null"
+    :what-will-happen="[
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.containerRemove.containerRemoved') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRemove.auditRecorded') },
+    ]"
     @confirm="handleRemove"
     @cancel="showRemoveConfirm = false"
   />

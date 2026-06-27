@@ -74,6 +74,7 @@
       "lastSeen": "Last seen {relative}"
     },
     "decision": {
+      "applied": "Applied",
       "allowed": "Allowed",
       "blocked": "Blocked",
       "informational": "Informational",

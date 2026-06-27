@@ -57,7 +57,7 @@
   [UI — Command palette and search](ui/command-search.md).
 - Keyboard-shortcuts overlay (`?`) + Gmail-style `g`-chord global navigation. See
   [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
-- Dark mode / theme selector (System / Light / Dark), persisted per account. See
+- Dark mode / theme selector (System / Light / Dark), persisted per browser (localStorage); per-account server-side preferences deferred until a user-preferences schema lands. See
   [UI — Theming](ui/theming-and-i18n.md).
 - In-app notifications substrate: toasts, banners, inline indicators. See
   [UI — Notifications and toasts](ui/notifications-and-toasts.md).

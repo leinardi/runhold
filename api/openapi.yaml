@@ -262,7 +262,7 @@ components:
           description: Operator-facing explanation of the update state and policy decision.
         decision:
           type: string
-          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
           nullable: true
           description: Policy decision class per the §9.6 taxonomy.
         forensics:
@@ -560,7 +560,7 @@ components:
           description: Operator-facing explanation of the update state and policy decision.
         decision:
           type: string
-          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
           description: Policy decision class per the §9.6 taxonomy.
         remoteDigest:
           type: string
@@ -609,6 +609,11 @@ components:
         updateMsg:
           type: string
           nullable: true
+        decision:
+          type: string
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
+          nullable: true
+          description: Policy decision class per the §9.6 taxonomy.
         lastStart:
           type: string
           format: date-time
@@ -690,7 +695,7 @@ components:
           nullable: true
         decision:
           type: string
-          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
           nullable: true
           description: Policy decision class per the §9.6 taxonomy.
         reason:
@@ -726,6 +731,7 @@ components:
         - serviceId
         - imageRef
         - outcome
+        - decision
         - actor
         - startedAt
       properties:
@@ -747,6 +753,10 @@ components:
         outcome:
           type: string
           enum: [applied, skipped, failed]
+        decision:
+          type: string
+          enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
+          description: Policy decision class derived from the refresh outcome.
         failureClass:
           type: string
           nullable: true

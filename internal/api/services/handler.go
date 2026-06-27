@@ -69,6 +69,7 @@ type forensicsJSON struct {
 	PreviousImage  *string       `json:"previousImage,omitempty"`
 	UpdateState    *string       `json:"updateState,omitempty"`
 	UpdateMsg      *string       `json:"updateMsg,omitempty"`
+	Decision       *string       `json:"decision,omitempty"`
 	LastStart      *string       `json:"lastStart,omitempty"`
 	LastEnd        *string       `json:"lastEnd,omitempty"`
 	Rollback       bool          `json:"rollback"`
@@ -94,6 +95,7 @@ type refreshRunJSON struct {
 	OldDigest     *string `json:"oldDigest,omitempty"`
 	NewDigest     *string `json:"newDigest,omitempty"`
 	Outcome       string  `json:"outcome"`
+	Decision      string  `json:"decision"`
 	FailureClass  *string `json:"failureClass,omitempty"`
 	FailureDetail *string `json:"failureDetail,omitempty"`
 	Actor         string  `json:"actor"`
@@ -419,6 +421,14 @@ func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *
 
 	if updateState != "" {
 		foren.UpdateState = &updateState
+
+		rsn := ""
+		if chk != nil && chk.FailureDetail.Valid {
+			rsn = chk.FailureDetail.String
+		}
+
+		dec := string(imagecheck.DecisionForState(updateState, rsn))
+		foren.Decision = &dec
 	}
 
 	if chk != nil && chk.FailureDetail.Valid && chk.FailureDetail.String != "" {
@@ -429,12 +439,24 @@ func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *
 	return foren
 }
 
+func refreshRunDecision(outcome string) string {
+	switch outcome {
+	case outcomeApplied:
+		return string(imagecheck.DecisionApplied)
+	case outcomeFailed:
+		return string(imagecheck.DecisionUnknown)
+	default: // skipped
+		return string(imagecheck.DecisionSkipped)
+	}
+}
+
 func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
 	rec := refreshRunJSON{
 		ID:        run.ID,
 		ServiceID: run.ServiceID,
 		ImageRef:  run.ImageRef,
 		Outcome:   run.Outcome,
+		Decision:  refreshRunDecision(run.Outcome),
 		Actor:     run.Actor,
 		StartedAt: formatUnixSec(run.StartedAt),
 	}

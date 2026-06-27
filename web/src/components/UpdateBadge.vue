@@ -70,6 +70,7 @@ const config = computed(() => {
 })
 
 const decisionLabels: Record<string, string> = {
+  applied: t('badges.decision.applied'),
   allowed: t('badges.decision.allowed'),
   blocked: t('badges.decision.blocked'),
   informational: t('badges.decision.informational'),
