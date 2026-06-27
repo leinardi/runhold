@@ -486,7 +486,7 @@ async function handleCopyId() {
         <!-- Action bar (only when service loaded) -->
         <DetailActionBar v-if="service" :label="t('workloads.detail.actionsAriaLabel', { name: service.name })">
           <ActionBtn :icon="ScrollText" :label="t('workloads.detail.action.logs')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('logs')" />
-          <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" disabled :reason="t('workloads.detail.actionReason.terminalV03')" />
+          <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" @click="openRuntime('terminal')" />
           <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="isBlocked || inFlight || actionPending" :reason="isBlocked ? t('workloads.detail.actionReason.agentOffline') : t('workloads.detail.actionReason.inFlight')" @click="handleRestart" />
           <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="handleRefreshDigest" />
           <ActionBtn :icon="FileJson" :label="t('workloads.detail.action.inspect')" @click="openRuntime('inspect')" />

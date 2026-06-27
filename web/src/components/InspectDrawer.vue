@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Sheet,
@@ -31,6 +31,7 @@ const props = defineProps<{
   open: boolean
   title: string
   data: Record<string, unknown> | null | undefined
+  previousData?: Record<string, unknown> | null
   loading?: boolean
 }>()
 
@@ -40,8 +41,51 @@ const emit = defineEmits<{
   close: []
 }>()
 
-type Tab = 'pretty' | 'raw'
+type Tab = 'pretty' | 'raw' | 'diff'
 const activeTab = ref<Tab>('pretty')
+
+const hasDiff = computed(() => {
+  if (!props.previousData || !props.data) return false
+  return JSON.stringify(props.previousData) !== JSON.stringify(props.data)
+})
+
+type DiffLine = { kind: 'added' | 'removed' | 'context'; text: string }
+
+// fallow-ignore-next-line complexity
+function computeDiff(prev: unknown, next: unknown): DiffLine[] {
+  const oldLines = JSON.stringify(prev, null, 2).split('\n')
+  const newLines = JSON.stringify(next, null, 2).split('\n')
+  const m = oldLines.length
+  const n = newLines.length
+  const lcs: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0))
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      lcs[i][j] = oldLines[i - 1] === newLines[j - 1]
+        ? lcs[i - 1][j - 1] + 1
+        : Math.max(lcs[i - 1][j], lcs[i][j - 1])
+    }
+  }
+  const result: DiffLine[] = []
+  let i = m; let j = n
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+      result.unshift({ kind: 'context', text: oldLines[i - 1] })
+      i--; j--
+    } else if (j > 0 && (i === 0 || lcs[i][j - 1] >= lcs[i - 1][j])) {
+      result.unshift({ kind: 'added', text: `+ ${newLines[j - 1]}` })
+      j--
+    } else {
+      result.unshift({ kind: 'removed', text: `- ${oldLines[i - 1]}` })
+      i--
+    }
+  }
+  return result
+}
+
+const diffLines = computed<DiffLine[]>(() => {
+  if (!hasDiff.value || !props.previousData || !props.data) return []
+  return computeDiff(props.previousData, props.data)
+})
 
 watch(
   () => props.open,
@@ -49,6 +93,10 @@ watch(
     if (val) activeTab.value = 'pretty'
   },
 )
+
+watch(hasDiff, (val) => {
+  if (!val && activeTab.value === 'diff') activeTab.value = 'pretty'
+})
 
 function formatJson(obj: unknown): string {
   return JSON.stringify(obj, null, 2)
@@ -85,6 +133,14 @@ function formatJson(obj: unknown): string {
         >
           {{ t('drawer.inspect.rawJson') }}
         </button>
+        <button
+          v-if="hasDiff"
+          class="drawer-tab"
+          :class="{ 'drawer-tab--active': activeTab === 'diff' }"
+          @click="activeTab = 'diff'"
+        >
+          {{ t('drawer.inspect.diff') }}
+        </button>
       </div>
 
       <div class="drawer-body">
@@ -94,6 +150,27 @@ function formatJson(obj: unknown): string {
         >
           {{ t('drawer.inspect.loadingShort') }}
         </div>
+        <template v-else-if="activeTab === 'diff'">
+          <p
+            v-if="!hasDiff"
+            class="drawer-msg"
+          >
+            {{ t('drawer.inspect.noDiff') }}
+          </p>
+          <pre
+            v-else
+            class="drawer-json"
+          ><span
+            v-for="(line, idx) in diffLines"
+            :key="idx"
+            :class="[
+              'diff-line',
+              line.kind === 'added' && 'diff-line--added',
+              line.kind === 'removed' && 'diff-line--removed',
+            ]"
+          >{{ line.text }}
+</span></pre>
+        </template>
         <pre
           v-else-if="data"
           class="drawer-json"
@@ -156,5 +233,21 @@ function formatJson(obj: unknown): string {
 .drawer-msg {
   font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+.diff-line {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.diff-line--added {
+  color: var(--ok);
+  background: color-mix(in oklch, var(--ok) 8%, transparent);
+}
+
+.diff-line--removed {
+  color: var(--danger);
+  background: color-mix(in oklch, var(--danger) 8%, transparent);
 }
 </style>

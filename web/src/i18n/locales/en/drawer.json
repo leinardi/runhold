@@ -52,7 +52,9 @@
       "loading": "Loading inspect data…",
       "noData": "No inspect data available.",
       "copyError": "Failed to copy JSON",
-      "inspect": "inspect"
+      "inspect": "inspect",
+      "diff": "Diff",
+      "noDiff": "No changes from previous state."
     },
     "targetLabel": {
       "service": "workload",
