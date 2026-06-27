@@ -66,13 +66,11 @@ On tablet (< 1024 px) the drawer becomes a full-height sheet that slides over th
 
 ### Current Implementation Note
 
-The unified runtime drawer ships now with live Inspect, the Logs workspace shell, and a placeholder Terminal tab.
+The unified runtime drawer ships with live Logs streaming and live Inspect. Terminal shows a v0.3 placeholder.
 
-- **Inspect** is fully implemented for workloads and containers.
-- **Logs** currently shows a `Better Logs arrive in v0.3` placeholder.
-- **Terminal** currently shows a `Terminal arrives in v0.3` placeholder.
-
-This preserves the final navigation model while the v0.3 runtime capabilities are still pending.
+- **Logs** is fully implemented: live tail, range picker, line cap, timestamps, wrap.
+- **Inspect** is fully implemented for workloads, containers, nodes, and tasks.
+- **Terminal** shows a `Terminal arrives in v0.3` placeholder. Clicking the Terminal button opens the drawer on the terminal tab so the placeholder is visible.
 
 ## Runtime Drawer Tabs
 
@@ -136,20 +134,6 @@ Function contract:
 - The tab loads JSON via the existing inspect endpoints for workloads/services and containers.
 - Loading, error, and empty states must render inline inside the tab body.
 - Pretty mode should use syntax-aware token colouring when practical.
-
-## Bottom Panel
-
-Good for an operations-console feel where the detail and the log stream should both be visible:
-
-```text
-┌─────────────────────────────┐
-│ workload detail             │
-├─────────────────────────────┤
-│ bottom panel: logs/terminal │
-└─────────────────────────────┘
-```
-
-Below 768 px the bottom panel becomes a full-screen sheet, dismissable with a swipe-down gesture.
 
 ## Full-Screen Workspace
 

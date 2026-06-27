@@ -519,8 +519,7 @@ const runtimeRows = computed((): KVRow[] => {
           <ActionBtn
             :icon="SquareTerminal"
             :label="t('containers.detail.action.terminal')"
-            disabled
-            :reason="t('containers.detail.actionReason.terminalV03')"
+            @click="openRuntime('terminal')"
           />
           <ActionBtn
             :icon="RotateCcw"

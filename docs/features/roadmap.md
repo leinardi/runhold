@@ -49,7 +49,7 @@
 - Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
 - Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
   See [UI — Activity and settings](ui/activity-settings.md).
-- Panels and overlays: side drawer, bottom panel, full-screen workspace, contextual inspect
+- Panels and overlays: runtime drawer (logs, terminal, inspect tabs), full-screen workspace, contextual inspect
   (Pretty | Raw JSON | Diff). See [UI — Panels and overlays](ui/panels-and-overlays.md).
 - Action bar + dangerous-action preflight (used-by / protected labels / last-seen-used /
   what-will-happen / blocked reason). See [UI — Actions and edge cases](ui/actions-and-edge-cases.md).
