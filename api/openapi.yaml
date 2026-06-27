@@ -77,6 +77,30 @@ components:
         offset:
           type: integer
 
+    # --- Identity ---
+
+    Me:
+      type: object
+      required: [subject, displayName, role, source]
+      properties:
+        subject:
+          type: string
+          description: Authenticated username or token name.
+          example: admin
+        displayName:
+          type: string
+          description: Human-readable name for display.
+          example: admin
+        role:
+          type: string
+          enum: [viewer, admin]
+          description: Authorization level.
+          example: admin
+        source:
+          type: string
+          description: Auth mode that produced this identity.
+          example: local_admin
+
     # --- Agent ---
 
     AgentEnrollRequest:
@@ -236,6 +260,11 @@ components:
           type: string
           nullable: true
           description: Operator-facing explanation of the update state and policy decision.
+        decision:
+          type: string
+          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          nullable: true
+          description: Policy decision class per the §9.6 taxonomy.
         forensics:
           $ref: "#/components/schemas/ServiceForensics"
           nullable: true
@@ -529,6 +558,10 @@ components:
         reason:
           type: string
           description: Operator-facing explanation of the update state and policy decision.
+        decision:
+          type: string
+          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          description: Policy decision class per the §9.6 taxonomy.
         remoteDigest:
           type: string
         indexDigest:
@@ -655,6 +688,11 @@ components:
           type: string
           enum: [label, inferred, config, default]
           nullable: true
+        decision:
+          type: string
+          enum: [allowed, blocked, informational, unknown, skipped, unsafe]
+          nullable: true
+          description: Policy decision class per the §9.6 taxonomy.
         reason:
           type: string
           nullable: true
@@ -836,6 +874,23 @@ paths:
             text/plain:
               schema:
                 type: string
+
+  # ---------- Identity ----------
+
+  /api/me:
+    get:
+      tags: [identity]
+      summary: Current session identity
+      description: Returns the authenticated caller's subject, display name, role, and auth source.
+      responses:
+        "200":
+          description: Caller identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   # ---------- Agents ----------
 

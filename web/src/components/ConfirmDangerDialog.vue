@@ -39,6 +39,9 @@ const props = defineProps<{
   confirmLabel?: string
   protected?: boolean
   diff?: { ref: string; from: string; to: string }
+  usedBy?: Array<{ id: string; label: string; href?: string }> | null
+  lastSeenUsed?: { timestamp: string; relative: string } | null
+  whatWillHappen?: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> | null
 }>()
 
 const emit = defineEmits<{
@@ -90,6 +93,32 @@ const isBlocked = computed(() => props.protected === true)
         <span class="pf-diff-ref">{{ diff.ref }}</span>
       </div>
 
+      <div v-if="usedBy?.length" class="pf-meta-section">
+        <p class="pf-meta-title">{{ t('dialogs.confirm.usedBy.title') }}</p>
+        <ul class="pf-used-by">
+          <li v-for="item in usedBy" :key="item.id">
+            <a v-if="item.href" :href="item.href" class="pf-link">{{ item.label }}</a>
+            <span v-else>{{ item.label }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div v-if="lastSeenUsed" class="pf-meta-section">
+        <p class="pf-meta-title">{{ t('dialogs.confirm.lastSeen.title') }}</p>
+        <span class="pf-meta-value">{{ lastSeenUsed.relative }}</span>
+      </div>
+
+      <div v-if="whatWillHappen?.length" class="pf-meta-section">
+        <p class="pf-meta-title">{{ t('dialogs.confirm.whatWillHappen.title') }}</p>
+        <ul class="pf-consequences">
+          <li
+            v-for="(item, idx) in whatWillHappen"
+            :key="idx"
+            :class="['pf-consequence', `pf-consequence--${item.kind}`]"
+          >{{ item.text }}</li>
+        </ul>
+      </div>
+
       <div
         v-if="isBlocked"
         class="block-notice"
@@ -134,6 +163,69 @@ const isBlocked = computed(() => props.protected === true)
 </template>
 
 <style scoped>
+.pf-meta-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pf-meta-title {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.pf-meta-value {
+  font-size: var(--text-sm);
+  color: var(--fg-primary);
+}
+
+.pf-used-by,
+.pf-consequences {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pf-used-by li {
+  font-size: var(--text-sm);
+}
+
+.pf-link {
+  color: var(--action-primary);
+  text-decoration: none;
+}
+
+.pf-link:hover {
+  text-decoration: underline;
+}
+
+.pf-consequence {
+  font-size: var(--text-sm);
+  padding-left: var(--space-3);
+  position: relative;
+}
+
+.pf-consequence::before {
+  content: '·';
+  position: absolute;
+  left: 0;
+}
+
+.pf-consequence--warning {
+  color: var(--warn);
+}
+
+.pf-consequence--destructive {
+  color: var(--danger);
+}
+
 .block-notice {
   display: flex;
   align-items: flex-start;

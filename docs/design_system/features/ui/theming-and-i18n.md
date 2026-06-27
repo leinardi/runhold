@@ -17,7 +17,7 @@ Dark mode ships in v0.1. See [Roadmap §16.1](../roadmap.md#161-version-01-swarm
 - The full labelled selector lives under `Settings → Appearance` (see [Activity and settings](activity-settings.md#settings)).
 - The top bar includes a quick theme-cycle button before the user chip. It cycles `System → Light → Dark → System` and writes the same preference as
   the Settings selector.
-- The user's choice is persisted per account in controller storage, with a session fallback for unauthenticated states.
+- The user's choice is persisted per browser/user in `localStorage` (no server-side storage).
 - Apply `data-theme="light"` on the root element to activate the paper theme. Dark is `:root` default.
 
 ### Token convention
@@ -62,7 +62,7 @@ density.section-gap         (default: 24px comfortable, 16px compact)
 All list tables, card grids, and timeline feeds must consume these tokens; hard-coded pixel values for row height or cell padding are not allowed.
 Drawers, modals, and the top bar are not density-sensitive — they use fixed sizing.
 
-The user's choice is persisted per account alongside the theme preference.
+The user's choice is persisted per browser/user in `localStorage` alongside the theme preference.
 
 ### Reduced motion
 

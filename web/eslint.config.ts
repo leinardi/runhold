@@ -20,6 +20,7 @@
 import pluginVue from 'eslint-plugin-vue'
 import vueTsConfig from '@vue/eslint-config-typescript'
 import vueI18n from '@intlify/eslint-plugin-vue-i18n'
+import vueA11y from 'eslint-plugin-vuejs-accessibility'
 
 export default [
   {
@@ -28,6 +29,16 @@ export default [
   ...pluginVue.configs['flat/recommended'],
   ...vueTsConfig(),
   ...vueI18n.configs['flat/recommended'],
+  ...vueA11y.configs['flat/recommended'].map((cfg: Record<string, unknown>) => {
+    if (typeof cfg.rules !== 'object' || cfg.rules === null) return cfg
+    const warnedRules = Object.fromEntries(
+      Object.entries(cfg.rules as Record<string, unknown>).map(([key, val]) => [
+        key,
+        val === 'error' ? 'warn' : val,
+      ]),
+    )
+    return { ...cfg, rules: warnedRules }
+  }),
   {
     settings: {
       'vue-i18n': {

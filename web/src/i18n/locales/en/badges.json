@@ -72,6 +72,14 @@
       "label": "stale",
       "noLastSeen": "Data may be stale.",
       "lastSeen": "Last seen {relative}"
+    },
+    "decision": {
+      "allowed": "Allowed",
+      "blocked": "Blocked",
+      "informational": "Informational",
+      "unknown": "Unknown",
+      "skipped": "Skipped",
+      "unsafe": "Unsafe"
     }
   }
 }

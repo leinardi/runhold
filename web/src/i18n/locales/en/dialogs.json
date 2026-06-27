@@ -4,7 +4,16 @@
       "cancel": "Cancel",
       "confirm": "Confirm",
       "iacNote": "Runhold won't change your Compose files.",
-      "protectedNotice": "This resource is protected by the {label} label and cannot be removed. Remove the label in your deployment definition first."
+      "protectedNotice": "This resource is protected by the {label} label and cannot be removed. Remove the label in your deployment definition first.",
+      "usedBy": {
+        "title": "Used by"
+      },
+      "lastSeen": {
+        "title": "Last seen used"
+      },
+      "whatWillHappen": {
+        "title": "What will happen"
+      }
     }
   }
 }

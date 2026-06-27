@@ -27,6 +27,7 @@ import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSec
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages } from '@/api/images'
 import { checkImage } from '@/api/mutations'
+import { useToast } from '@/composables/useToast'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -36,6 +37,7 @@ import type { SortDir } from '@/lib/sortRows'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
+const toast = useToast()
 
 type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
@@ -84,8 +86,18 @@ function toggleImageExpand(ref: string) {
 }
 
 async function handleRecheckImage(imageRef: string) {
-  await checkImage(imageRef)
-  void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+  try {
+    const results = await checkImage(imageRef)
+    void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+    const failed = results.filter((r) => r.failureClass)
+    if (failed.length > 0) {
+      toast.error(t('toast.images.recheckPartialFailure', { count: failed.length, total: results.length }))
+    } else {
+      toast.success(t('toast.images.recheckDone', { count: results.length }))
+    }
+  } catch {
+    toast.error(t('toast.images.recheckError'))
+  }
 }
 
 const { data: networksData } = useQuery({

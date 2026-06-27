@@ -23,13 +23,16 @@ import AppShell from '@/layouts/AppShell.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
+import { useSession } from '@/composables/useSession'
 
 const { initTheme } = useTheme()
 const { initDensity } = useDensity()
+const { loadSession } = useSession()
 
 onMounted(() => {
   initTheme()
   initDensity()
+  void loadSession()
 })
 </script>
 

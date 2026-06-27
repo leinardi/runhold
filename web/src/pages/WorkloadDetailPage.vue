@@ -576,6 +576,10 @@ async function handleCopyId() {
           <Section :title="t('workloads.detail.sections.forensics')">
             <template #icon><Activity :size="16" /></template>
             <ForensicsPanel :forensics="serviceForensics" />
+            <div class="spec-note">
+              <Info :size="13" />
+              <span><FutureBadge version="v0.2" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.forensicsV02') }}</span>
+            </div>
           </Section>
         </div>
 
@@ -752,6 +756,10 @@ async function handleCopyId() {
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="spec-note">
+              <Info :size="13" />
+              <span><FutureBadge version="v0.6" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.composeV06') }}</span>
             </div>
           </Section>
         </div>

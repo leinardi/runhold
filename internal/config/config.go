@@ -48,6 +48,8 @@ db:
   path: runhold.db
 auth:
   bootstrap_token: ""
+image:
+  update_policy: ""
 `
 
 // ServerConfig holds HTTP server settings.
@@ -128,12 +130,21 @@ type RegistryConfig struct {
 	Auth RegistryAuthConfig `koanf:"auth"`
 }
 
+// ImageConfig controls image-intelligence defaults.
+type ImageConfig struct {
+	// UpdatePolicy is the controller-wide default for services without a runhold.update label.
+	// Allowed values: "digest-refresh", "monitor-only", "disabled", or "" (SourceDefault).
+	// Per-service runhold.update labels always take precedence.
+	UpdatePolicy string `koanf:"update_policy"`
+}
+
 // Config is the root configuration object for the controller.
 type Config struct {
 	Server     ServerConfig     `koanf:"server"`
 	Log        LogConfig        `koanf:"log"`
 	DB         DBConfig         `koanf:"db"`
 	Auth       AuthConfig       `koanf:"auth"`
+	Image      ImageConfig      `koanf:"image"`
 	Registries []RegistryConfig `koanf:"registries"`
 }
 
@@ -150,6 +161,19 @@ func Load(configPath string) (*Config, error) {
 	err = kfg.Unmarshal("", &cfg)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshal controller config: %w", err)
+	}
+
+	validPolicies := map[string]bool{
+		"":               true,
+		"digest-refresh": true,
+		"monitor-only":   true,
+		"disabled":       true,
+	}
+	if !validPolicies[cfg.Image.UpdatePolicy] {
+		return nil, fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"image.update_policy %q: must be one of digest-refresh, monitor-only, disabled, or empty",
+			cfg.Image.UpdatePolicy,
+		)
 	}
 
 	return &cfg, nil

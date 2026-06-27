@@ -24,18 +24,18 @@ INSERT INTO image_checks (
     ?, ?, ?, ?
 )
 ON CONFLICT(image_ref, platform) DO UPDATE SET
-    remote_digest   = excluded.remote_digest,
-    index_digest    = excluded.index_digest,
+    remote_digest   = COALESCE(excluded.remote_digest, image_checks.remote_digest),
+    index_digest    = COALESCE(excluded.index_digest, image_checks.index_digest),
     failure_class   = excluded.failure_class,
     failure_detail  = excluded.failure_detail,
     last_check_at   = excluded.last_check_at,
-    last_success_at = excluded.last_success_at;
+    last_success_at = COALESCE(excluded.last_success_at, image_checks.last_success_at);
 
 -- name: GetImageCheck :one
 SELECT * FROM image_checks WHERE image_ref = ? AND platform = ? LIMIT 1;
 
 -- name: ListImageChecks :many
-SELECT * FROM image_checks ORDER BY image_ref ASC, platform ASC;
+SELECT * FROM image_checks ORDER BY last_check_at DESC, image_ref ASC, platform ASC;
 
 -- name: DeleteStaleImageChecks :exec
 DELETE FROM image_checks WHERE last_check_at < ?;
