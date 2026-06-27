@@ -254,6 +254,7 @@ const staleTooltip = 'Agent offline — action unavailable'
       <span class="fv">
         <UpdateBadge
           :update-status="service.updateState ?? 'current'"
+          :decision="service.decision ?? undefined"
           :stale="stale"
         />
       </span>

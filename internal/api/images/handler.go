@@ -657,7 +657,7 @@ func imageStatePriority(state string) int {
 		return 2
 	case imagecheck.StateMonitor:
 		return 1
-	case imagecheck.StatePinned:
+	case imagecheck.StatePinned, imagecheck.StateSemverPinned:
 		return 0
 	default:
 		return -1

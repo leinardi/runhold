@@ -528,7 +528,7 @@ async function handleCopyId() {
         <div class="col-8">
           <Section :title="t('workloads.detail.sections.imageUpdate')">
             <template #icon><Layers :size="16" /></template>
-            <template #right><UpdateBadge :update-status="service.updateState ?? undefined" /></template>
+            <template #right><UpdateBadge :update-status="service.updateState ?? undefined" :decision="service.decision ?? undefined" /></template>
             <div class="digest">
               <div class="digline">
                 <span class="tag">{{ t('workloads.detail.fields.declaredRef') }}</span>

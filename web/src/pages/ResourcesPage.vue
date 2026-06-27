@@ -689,7 +689,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 </td>
                 <td class="faint">{{ img.registry ?? '—' }}</td>
                 <td>
-                  <UpdateBadge :update-status="img.updateState ?? undefined" />
+                  <UpdateBadge :update-status="img.updateState ?? undefined" :decision="img.decision ?? undefined" />
                 </td>
                 <td>
                   <span

@@ -63,14 +63,14 @@ const isBlocked = computed(() => props.protected === true)
         <div class="flex items-center gap-3">
           <ShieldAlert
             v-if="isBlocked"
-            class="shrink-0 text-[var(--danger)]"
+            class="shrink-0 dialog-icon--danger"
             :size="20"
             :stroke-width="1.75"
             aria-hidden="true"
           />
           <AlertTriangle
             v-else
-            class="shrink-0 text-[var(--warn)]"
+            class="shrink-0 dialog-icon--warn"
             :size="20"
             :stroke-width="1.75"
             aria-hidden="true"
@@ -163,6 +163,14 @@ const isBlocked = computed(() => props.protected === true)
 </template>
 
 <style scoped>
+.dialog-icon--danger {
+  color: var(--danger);
+}
+
+.dialog-icon--warn {
+  color: var(--warn);
+}
+
 .pf-meta-section {
   display: flex;
   flex-direction: column;
