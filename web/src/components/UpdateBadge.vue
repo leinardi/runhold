@@ -38,6 +38,7 @@ type UpdateStatus =
 const props = defineProps<{
   updateStatus?: string
   stale?: boolean
+  decision?: string
 }>()
 
 const { t } = useI18n()
@@ -68,9 +69,21 @@ const config = computed(() => {
   }
 })
 
+const decisionLabels: Record<string, string> = {
+  allowed: t('badges.decision.allowed'),
+  blocked: t('badges.decision.blocked'),
+  informational: t('badges.decision.informational'),
+  unknown: t('badges.decision.unknown'),
+  skipped: t('badges.decision.skipped'),
+  unsafe: t('badges.decision.unsafe'),
+}
+
+const decisionLabel = computed(() => (props.decision ? (decisionLabels[props.decision] ?? props.decision) : ''))
+
 const title = computed(() => {
   if (!config.value) return undefined
-  return props.stale ? t('badges.update.staleTooltip', { base: config.value.title }) : config.value.title
+  const base = props.stale ? t('badges.update.staleTooltip', { base: config.value.title }) : config.value.title
+  return decisionLabel.value ? `${base} · ${decisionLabel.value}` : base
 })
 </script>
 

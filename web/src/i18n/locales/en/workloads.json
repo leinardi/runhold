@@ -142,6 +142,8 @@
         }
       },
       "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
+      "forensicsV02": "Digest forensics (declared/resolved/previous, rollback phase, failed tasks) arrive in v0.2",
+      "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {
         "requestedRef": "Requested ref",

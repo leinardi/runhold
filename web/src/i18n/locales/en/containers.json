@@ -127,6 +127,11 @@
         "terminalV03": "Terminal arrives in v0.3",
         "agentOffline": "Agent offline — action unavailable"
       },
+      "futureNote": {
+        "registryV02": "Registry-update intelligence arrives in v0.2",
+        "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
+        "composeV06": "Compose service grouping arrives in v0.6"
+      },
       "signals": {
         "agentOffline": {
           "title": "Agent offline",

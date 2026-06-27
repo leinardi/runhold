@@ -28,6 +28,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry"
 )
 
@@ -125,7 +126,7 @@ func TestCheck_SemverPinned(t *testing.T) {
 	insertCheckSvc(t, queries, "svc-semver", "nginx:1.27.0", "", "")
 	svc := fetchCheckSvc(t, queries, "svc-semver")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New())
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -146,7 +147,7 @@ func TestCheck_DigestPinned(t *testing.T) {
 	insertCheckSvc(t, queries, "svc-digest", ref, "", "")
 	svc := fetchCheckSvc(t, queries, "svc-digest")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New())
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -169,7 +170,7 @@ func TestCheck_MonitorLabel(t *testing.T) {
 
 	// Registry returns a new digest, but monitor policy should still yield StateMonitor.
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -191,7 +192,7 @@ func TestCheck_DisabledLabel(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-disabled")
 
 	// Registry should not be called for disabled services; fakeRegistryClient returns zero values.
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New())
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -211,7 +212,7 @@ func TestCheck_AuthFailed(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-auth")
 
 	client := &fakeRegistryClient{err: registry.ErrAuthFailed}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -237,7 +238,7 @@ func TestCheck_Current(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-current")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -257,7 +258,7 @@ func TestCheck_UpdateAvailable(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-update")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -345,7 +346,12 @@ func TestCheck_DeclaredImageRef_DigestPinned(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-decl-pin")
 
 	// Registry must not be called — the service is effectively digest-pinned via its stack spec.
-	eng := New(queries, &fakeRegistryClient{err: registry.ErrAuthFailed}, eventbus.New())
+	eng := New(
+		queries,
+		&fakeRegistryClient{err: registry.ErrAuthFailed},
+		eventbus.New(),
+		labels.UpdateUnspecified,
+	)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -376,7 +382,7 @@ func TestCheck_DeclaredImage_Label(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-label-ref")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -415,7 +421,7 @@ func TestCheck_MultiPlatform_WorstStateWins(t *testing.T) {
 			"linux/arm64": {err: registry.ErrAuthFailed},                   // auth-failed
 		},
 	}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -449,7 +455,7 @@ func TestCheck_MultiPlatform_UpdateAvailableWins(t *testing.T) {
 			"linux/arm64": {remote: registry.RemoteDigest{Digest: newDigest}}, // update-available
 		},
 	}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -505,7 +511,7 @@ func TestCheck_MultiPlatform_PerPlatformDigest(t *testing.T) {
 			"linux/arm64": {remote: registry.RemoteDigest{Digest: digestArm64}},
 		},
 	}
-	eng := New(queries, client, eventbus.New())
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -521,5 +527,29 @@ func TestCheck_MultiPlatform_PerPlatformDigest(t *testing.T) {
 			result.UpdateState,
 			StateCurrent,
 		)
+	}
+}
+
+func TestCheck_ConfigDefaultPolicy_SourceReportedAsConfig(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, "svc-cfg-default", "nginx:latest", "sha256:old", "")
+	svc := fetchCheckSvc(t, queries, "svc-cfg-default")
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateMonitorOnly)
+
+	result, err := eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	if result.UpdateState != StateMonitor {
+		t.Errorf("state: got %q, want %q", result.UpdateState, StateMonitor)
+	}
+
+	if result.PolicySource != string(labels.SourceConfig) {
+		t.Errorf("policySource: got %q, want %q", result.PolicySource, labels.SourceConfig)
 	}
 }

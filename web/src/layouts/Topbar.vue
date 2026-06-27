@@ -27,6 +27,7 @@ import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucid
 import { useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
+import { useSession } from '@/composables/useSession'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
 import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
@@ -46,6 +47,7 @@ const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
 const { isConnected } = useConnectionState()
 const { theme, setTheme } = useTheme()
+const { user, userInitials } = useSession()
 
 const refreshing = ref(false)
 const lastRefresh = ref(Date.now())
@@ -114,7 +116,6 @@ function cycleTheme() {
   setTheme(nextTheme)
 }
 
-const stubUser = { initials: 'ro', name: 'roberto', role: 'Operator' }
 </script>
 
 <template>
@@ -199,16 +200,16 @@ const stubUser = { initials: 'ro', name: 'roberto', role: 'Operator' }
       </button>
       <button
         class="topbar__user-chip"
-        :aria-label="`Account: ${stubUser.name}, ${stubUser.role}`"
-        :title="`${stubUser.name} · ${stubUser.role}`"
+        :aria-label="`Account: ${user?.displayName ?? '—'}, ${user?.role ?? ''}`"
+        :title="`${user?.displayName ?? '—'} · ${user?.role ?? ''}`"
       >
         <span
           class="topbar__avatar"
           aria-hidden="true"
-        >{{ stubUser.initials }}</span>
+        >{{ userInitials() }}</span>
         <span class="topbar__who">
-          <span class="topbar__name">{{ stubUser.name }}</span>
-          <span class="topbar__role">{{ stubUser.role }}</span>
+          <span class="topbar__name">{{ user?.displayName ?? '—' }}</span>
+          <span class="topbar__role">{{ user?.role ?? '' }}</span>
         </span>
         <ChevronDown
           :size="14"

@@ -129,6 +129,58 @@ func TestServicesList_WithData(t *testing.T) {
 	}
 }
 
+func TestServicesList_SemverPinnedState(t *testing.T) {
+	queries := openTestDB(t)
+
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID: "svc-semver",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:1.27.3",
+	})
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+
+	hdl := services.New(queries, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp struct {
+		Items []map[string]any `json:"items"`
+		Total int              `json:"total"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if resp.Total != 1 {
+		t.Fatalf("total: got %d want 1", resp.Total)
+	}
+
+	got, _ := resp.Items[0]["updateState"].(string)
+	if got != "semver-pinned" {
+		t.Errorf("updateState: got %q want %q", got, "semver-pinned")
+	}
+
+	src, _ := resp.Items[0]["policySource"].(string)
+	if src != "inferred" {
+		t.Errorf("policySource: got %q want %q", src, "inferred")
+	}
+}
+
 // openTestDB creates an in-memory SQLite DB with migrations applied.
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()

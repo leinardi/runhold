@@ -21,6 +21,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -54,6 +55,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/transport/hub"
@@ -113,6 +115,7 @@ func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
 func New(
 	cfg config.ServerConfig,
 	authCfg config.AuthConfig,
+	imageCfg config.ImageConfig,
 	auditor audit.Auditor,
 	queries *db.Queries,
 	regClient registry.Client,
@@ -123,7 +126,7 @@ func New(
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	nodesHdl := nodes.New(queries, agentDispatcher)
-	engine := imagecheck.New(queries, regClient, bus)
+	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
 	tasksHdl := tasks.New(queries)
@@ -238,6 +241,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 		apiRouter.Group(func(protectedRouter chi.Router) {
 			protectedRouter.Use(authMW)
 
+			protectedRouter.Get("/me", srv.handleMe)
 			protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
 			protectedRouter.Get("/agents", srv.agentsHdl.List)
 			protectedRouter.Get("/nodes", srv.nodesHdl.List)
@@ -355,6 +359,33 @@ func (*Server) handleReadyz(resp http.ResponseWriter, _ *http.Request) {
 	resp.Header().Set("Content-Type", contentTypeJSON)
 	resp.WriteHeader(http.StatusOK)
 	_, _ = resp.Write([]byte(`{"status":"ready"}`))
+}
+
+func (*Server) handleMe(resp http.ResponseWriter, req *http.Request) {
+	ident, _ := identity.FromContext(req.Context())
+
+	type meJSON struct {
+		Subject     string `json:"subject"`
+		DisplayName string `json:"displayName"`
+		Role        string `json:"role"`
+		Source      string `json:"source"`
+	}
+
+	out := meJSON{
+		Subject:     ident.Actor,
+		DisplayName: ident.Actor,
+		Role:        string(ident.Role),
+		Source:      ident.Source,
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(out)
+	if encErr != nil {
+		http.Error(resp, "encode error", http.StatusInternalServerError)
+
+		return
+	}
 }
 
 func (srv *Server) handleDebugAudit(resp http.ResponseWriter, req *http.Request) {

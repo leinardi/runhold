@@ -262,11 +262,11 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 // It resolves the current remote digest, validates the service is eligible for
 // a same-reference digest refresh, then dispatches the action to the agent.
 //
-// Eligible states: update-available (always), pinned/monitor (override uses CheckForce to
-// resolve the registry digest even for pinned/monitor refs, then dispatches).
-// Registry failure states (auth-failed, forbidden, registry-error, manifest-mismatch) are never
-// override-eligible — the handler rejects with 409 when no remote digest can be resolved.
-// Ineligible: current (nothing to apply).
+// Eligible states: update-available (always), semver-pinned/monitor (override uses
+// CheckForce to resolve the registry digest even for policy-gated refs, then dispatches).
+// Registry failure states (auth-failed, forbidden, registry-error, manifest-mismatch) are
+// never override-eligible — resolve the underlying registry issue first.
+// Ineligible: current (nothing to apply), pinned (digest-only, no mutable tag).
 //
 //nolint:gocyclo,cyclop,funlen,maintidx // inherent: eligibility check + override + history + dispatch + event
 func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
@@ -315,12 +315,23 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// digest_only_pinned is set by CheckForce when the ref has no mutable tag — check
+	// before the update-state switch so StatePinned does not fall to the default branch.
+	if checkResult.FailureClass == imagecheck.FailureClassDigestOnlyPinned {
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"digest_only_pinned",
+			"image is digest-pinned with no mutable tag; force refresh has no target",
+		)
+
+		return
+	}
+
 	switch checkResult.UpdateState {
 	case imagecheck.StateUpdateAvailable:
 		// always allowed
-	case imagecheck.StateSemverPinned, imagecheck.StateMonitor,
-		imagecheck.StateAuthFailed, imagecheck.StateForbidden,
-		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
+	case imagecheck.StateSemverPinned, imagecheck.StateMonitor:
 		if !override {
 			apierr.WriteError(
 				resp,
@@ -334,6 +345,19 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 
 			return
 		}
+	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
+		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"not_override_eligible",
+			fmt.Sprintf(
+				"service update state is %q; resolve the registry issue first",
+				checkResult.UpdateState,
+			),
+		)
+
+		return
 	default:
 		apierr.WriteError(
 			resp,
@@ -364,7 +388,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	prevState := buildRefreshPrevState(svc)
 
 	if checkResult.RemoteDigest == "" {
-		// Override bypasses policy gates (pinned/monitor) but not registry failures.
+		// Override bypasses policy gates (semver-pinned/monitor) but not registry failures.
 		// A digest refresh requires a resolved remote digest — use the restart endpoint
 		// for a restart-only operation when the registry is unreachable.
 		failClass := "no_remote_digest"

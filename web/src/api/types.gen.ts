@@ -136,6 +136,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current session identity
+         * @description Returns the authenticated caller's subject, display name, role, and auth source.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Caller identity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Me"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/enroll": {
         parameters: {
             query?: never;
@@ -1826,6 +1866,29 @@ export interface components {
             limit: number;
             offset: number;
         };
+        Me: {
+            /**
+             * @description Authenticated username or token name.
+             * @example admin
+             */
+            subject: string;
+            /**
+             * @description Human-readable name for display.
+             * @example admin
+             */
+            displayName: string;
+            /**
+             * @description Authorization level.
+             * @example admin
+             * @enum {string}
+             */
+            role: "viewer" | "admin";
+            /**
+             * @description Auth mode that produced this identity.
+             * @example local_admin
+             */
+            source: string;
+        };
         AgentEnrollRequest: {
             displayName: string;
             hostname: string;
@@ -1904,6 +1967,11 @@ export interface components {
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
             reason?: string | null;
+            /**
+             * @description Policy decision class per the §9.6 taxonomy.
+             * @enum {string|null}
+             */
+            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
             labels?: {
@@ -2043,6 +2111,11 @@ export interface components {
             policySource: "label" | "inferred" | "config" | "default";
             /** @description Operator-facing explanation of the update state and policy decision. */
             reason?: string;
+            /**
+             * @description Policy decision class per the §9.6 taxonomy.
+             * @enum {string}
+             */
+            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe";
             remoteDigest?: string;
             indexDigest?: string;
             /** @enum {string} */
@@ -2101,6 +2174,11 @@ export interface components {
             updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
+            /**
+             * @description Policy decision class per the §9.6 taxonomy.
+             * @enum {string|null}
+             */
+            decision?: "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
             reason?: string | null;
             /** @enum {string|null} */

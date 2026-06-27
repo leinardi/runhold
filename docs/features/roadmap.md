@@ -28,7 +28,7 @@
 - SQLite persistence + schema migrations (migration tool: decide `goose` vs `atlas` during early
   implementation; see [Technical stack — Decisions](technical-stack/decisions.md)).
 - mTLS or agent-token auth, agent enrollment.
-- Direct mode (controller → agent) and reverse connection mode (agent dials controller).
+- Reverse connection mode (agent dials controller). Direct mode (controller → agent) is explicitly out of scope for v0.1; reverse-only is the default.
 - Integration-test harness: two-tier DinD (default, CI) + Multipass (high-fidelity local). See
   [Technical stack — Testing](technical-stack/testing.md).
 

@@ -61,6 +61,7 @@ func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server
 	srv := server.New(
 		config.ServerConfig{Addr: ":0"},
 		authCfg,
+		config.ImageConfig{},
 		audit.New(queries),
 		queries,
 		registry.New(nil, 0),

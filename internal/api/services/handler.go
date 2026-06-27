@@ -54,6 +54,7 @@ type serviceJSON struct {
 	UpdateState     *string          `json:"updateState,omitempty"`
 	PolicySource    *string          `json:"policySource,omitempty"`
 	Reason          *string          `json:"reason,omitempty"`
+	Decision        *string          `json:"decision,omitempty"`
 	Forensics       *forensicsJSON   `json:"forensics,omitempty"`
 	Stack           *string          `json:"stack"`
 	Ports           *json.RawMessage `json:"ports"`
@@ -106,6 +107,8 @@ type imageChecker interface {
 	// CheckForce is like Check but bypasses pin/semver/monitor early exits so force
 	// refresh (X-Runhold-Override) can reach the registry for pinned/monitor services.
 	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	// Defaults returns the controller-wide policy defaults for label resolution.
+	Defaults() labels.Defaults
 }
 
 // Handler provides HTTP handlers for /api/services.
@@ -161,7 +164,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 	items := make([]serviceJSON, 0, len(page))
 	for idx := range page {
-		items = append(items, serviceToJSON(&page[idx], checksByRef))
+		items = append(items, serviceToJSON(&page[idx], checksByRef, hdl.checkerDefaults()))
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -198,7 +201,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(serviceToJSON(row, checksByRef))
+	encErr := json.NewEncoder(resp).Encode(serviceToJSON(row, checksByRef, hdl.checkerDefaults()))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode service", encErr)
 	}
@@ -254,7 +257,19 @@ func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) 
 	}
 }
 
-func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) serviceJSON {
+func (hdl *Handler) checkerDefaults() labels.Defaults {
+	if hdl.checker == nil {
+		return labels.Defaults{}
+	}
+
+	return hdl.checker.Defaults()
+}
+
+func serviceToJSON(
+	row *db.Service,
+	checksByRef map[string]db.ImageCheck,
+	defaults labels.Defaults,
+) serviceJSON {
 	rec := serviceJSON{
 		ServiceID:   row.ServiceID,
 		Name:        row.Name,
@@ -301,10 +316,12 @@ func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) servic
 		chkPtr = &chk
 	}
 
-	state, polSrc, rsn := serviceImageState(row, chkPtr)
+	state, polSrc, rsn := serviceImageState(row, chkPtr, defaults)
 
 	if state != "" {
 		rec.UpdateState = &state
+		dec := string(imagecheck.DecisionForState(state, rsn))
+		rec.Decision = &dec
 	}
 
 	if polSrc != "" {
@@ -322,7 +339,11 @@ func serviceToJSON(row *db.Service, checksByRef map[string]db.ImageCheck) servic
 
 // serviceImageState derives (updateState, policySource) from a service row and its
 // latest cached image check. Returns empty strings when state cannot be determined.
-func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource, reason string) {
+func serviceImageState(
+	svc *db.Service,
+	chk *db.ImageCheck,
+	defaults labels.Defaults,
+) (state, policySource, reason string) {
 	parsed, parseErr := image.Parse(svc.ImageRef)
 	if parseErr == nil {
 		if image.IsDigestPinned(parsed) {
@@ -331,7 +352,7 @@ func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource
 		}
 
 		if image.IsSemverPinned(parsed) {
-			return imagecheck.StatePinned, string(labels.SourceInferred),
+			return imagecheck.StateSemverPinned, string(labels.SourceInferred),
 				fmt.Sprintf(
 					"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 					parsed.Tag,
@@ -345,7 +366,7 @@ func serviceImageState(svc *db.Service, chk *db.ImageCheck) (state, policySource
 		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
 	}
 
-	pol := labels.Read(lblMap, labels.Defaults{})
+	pol := labels.Read(lblMap, defaults)
 	polSrc := string(pol.UpdateSource)
 
 	if pol.Update == labels.UpdateMonitorOnly {

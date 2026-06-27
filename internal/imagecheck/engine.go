@@ -53,6 +53,34 @@ const (
 	StateManifestMismatch = "manifest-mismatch"
 )
 
+// reasonUpdateDisabled is the reason string stored when update checks are
+// disabled via the runhold.update=disabled label.
+const reasonUpdateDisabled = "update checks disabled by runhold.update=disabled label"
+
+// FailureClassDigestOnlyPinned is set by CheckForce when the image ref is a
+// digest-only pin (repo/img@sha256:…) with no mutable tag to resolve.
+// The caller uses this to return a clean "digest_only_pinned" 409 rather than
+// the generic no_remote_digest path.
+const FailureClassDigestOnlyPinned = "digest_only_pinned"
+
+// DecisionClass classifies the policy decision for an image check per the §9.6 taxonomy.
+type DecisionClass string
+
+const (
+	// DecisionAllowed means auto-refresh is allowed; the update has not yet been executed.
+	DecisionAllowed DecisionClass = "allowed"
+	// DecisionBlocked means policy prevents the update (e.g. semver-pinned without override).
+	DecisionBlocked DecisionClass = "blocked"
+	// DecisionInformational means no update action is available (current or monitor-only).
+	DecisionInformational DecisionClass = "informational"
+	// DecisionUnknown means a registry error prevented a definitive decision.
+	DecisionUnknown DecisionClass = "unknown"
+	// DecisionSkipped means update checks are explicitly disabled.
+	DecisionSkipped DecisionClass = "skipped"
+	// DecisionUnsafe means the image is digest-only pinned; force refresh has no target.
+	DecisionUnsafe DecisionClass = "unsafe"
+)
+
 // Failure class strings returned by classifyFailure and stored in image_update_history.
 const (
 	failureClassAuth             = "auth"
@@ -94,6 +122,7 @@ type Result struct {
 	FailureClass  string
 	FailureDetail string
 	CheckedAt     time.Time
+	Decision      DecisionClass
 }
 
 // Summary aggregates the results of a CheckAll sweep.
@@ -118,18 +147,32 @@ type platformInfo struct {
 
 // Engine resolves remote image digests and computes update states for Swarm services.
 type Engine struct {
-	queries  *db.Queries
-	registry registry.Client
-	bus      *eventbus.Bus
+	queries       *db.Queries
+	registry      registry.Client
+	bus           *eventbus.Bus
+	defaultPolicy labels.UpdatePolicy
 }
 
 // New creates an Engine.
-func New(queries *db.Queries, regClient registry.Client, bus *eventbus.Bus) *Engine {
+// defaultPolicy is the controller-wide fallback for services without a runhold.update label.
+// Pass labels.UpdateUnspecified (empty string) for the default behavior.
+func New(
+	queries *db.Queries,
+	regClient registry.Client,
+	bus *eventbus.Bus,
+	defaultPolicy labels.UpdatePolicy,
+) *Engine {
 	return &Engine{
-		queries:  queries,
-		registry: regClient,
-		bus:      bus,
+		queries:       queries,
+		registry:      regClient,
+		bus:           bus,
+		defaultPolicy: defaultPolicy,
 	}
+}
+
+// Defaults returns the controller-wide label defaults configured for this engine.
+func (eng *Engine) Defaults() labels.Defaults {
+	return labels.Defaults{Update: eng.defaultPolicy}
 }
 
 // CheckAll checks every tracked service concurrently and returns an aggregate summary.
@@ -233,7 +276,7 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 	}
 
 	lblMap := parseLabels(svc.Labels)
-	policy := labels.Read(lblMap, labels.Defaults{})
+	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
 	// Determine the resolution target first — the label override (runhold.declared-image)
@@ -250,6 +293,7 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 
 		result.UpdateState = StatePinned
 		result.Reason = "image is digest-pinned with an immutable reference"
+		result.Decision = DecisionForState(result.UpdateState, result.Reason)
 		eng.persistCheck(ctx, &result, defaultPlatStr)
 
 		return result, nil
@@ -265,6 +309,7 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 			resolveRef.Tag,
 		)
+		result.Decision = DecisionForState(result.UpdateState, result.Reason)
 		eng.persistCheck(ctx, &result, defaultPlatStr)
 
 		return result, nil
@@ -272,7 +317,8 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 
 	if policy.Update == labels.UpdateDisabled {
 		result.UpdateState = StateMonitor
-		result.Reason = "update checks disabled by runhold.update=disabled label"
+		result.Reason = reasonUpdateDisabled
+		result.Decision = DecisionForState(result.UpdateState, result.Reason)
 		eng.persistCheck(ctx, &result, defaultPlatStr)
 
 		return result, nil
@@ -314,7 +360,7 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 	}
 
 	lblMap := parseLabels(svc.Labels)
-	policy := labels.Read(lblMap, labels.Defaults{})
+	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
 	resolveRef, resolvedRefStr := determineResolveRef(svc, &policy, ref)
@@ -325,7 +371,23 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 	var gateState string
 
 	switch {
+	case image.IsDigestPinned(resolveRef) && !resolveRef.HasTag:
+		// Digest-only ref (repo/img@sha256:abc) — no mutable tag to resolve against.
+		// Return early with a distinct failure class; the caller surfaces a clean error.
+		if policy.UpdateSource != labels.SourceLabel {
+			result.PolicySource = string(labels.SourceInferred)
+		}
+
+		result.UpdateState = StatePinned
+		result.FailureClass = FailureClassDigestOnlyPinned
+		result.Reason = "image is digest-pinned with no mutable tag; force refresh has no target"
+		result.Decision = DecisionUnsafe
+		eng.persistCheck(ctx, &result, defaultPlatformOS+"/"+defaultPlatformArch)
+
+		return result, nil
+
 	case image.IsDigestPinned(resolveRef):
+		// Swarm-resolved tag@sha256:old ref — has a mutable tag; proceed to resolution.
 		if policy.UpdateSource != labels.SourceLabel {
 			result.PolicySource = string(labels.SourceInferred)
 		}
@@ -346,7 +408,7 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 
 	case policy.Update == labels.UpdateDisabled:
 		gateState = StateMonitor
-		result.Reason = "update checks disabled by runhold.update=disabled label"
+		result.Reason = reasonUpdateDisabled
 	}
 
 	infos, inferErr := eng.inferPlatforms(ctx, svc.ServiceID)
@@ -371,6 +433,8 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 	if gateState != "" && aggregate.FailureClass == "" {
 		aggregate.UpdateState = gateState
 	}
+
+	aggregate.Decision = DecisionForState(aggregate.UpdateState, aggregate.Reason)
 
 	return aggregate, nil
 }
@@ -474,6 +538,8 @@ func (eng *Engine) resolvePerPlatform(
 			aggregate.Reason = platResult.Reason
 		}
 	}
+
+	aggregate.Decision = DecisionForState(aggregate.UpdateState, aggregate.Reason)
 
 	return aggregate, nil
 }
@@ -640,6 +706,32 @@ func FailureState(failureClass string) string {
 		return StateManifestMismatch
 	default: // not_found, rate_limited, tls, transport
 		return StateRegistryError
+	}
+}
+
+// DecisionForState derives the DecisionClass from an update state and reason string.
+// Callers outside this package (e.g., API handlers) use this to populate the decision
+// field on list responses derived from cached check data.
+func DecisionForState(state, reason string) DecisionClass {
+	switch state {
+	case StateCurrent:
+		return DecisionInformational
+	case StateUpdateAvailable:
+		return DecisionAllowed
+	case StatePinned:
+		return DecisionUnsafe
+	case StateSemverPinned:
+		return DecisionBlocked
+	case StateMonitor:
+		if reason == reasonUpdateDisabled {
+			return DecisionSkipped
+		}
+
+		return DecisionInformational
+	case StateAuthFailed, StateForbidden, StateRegistryError, StateManifestMismatch:
+		return DecisionUnknown
+	default:
+		return DecisionUnknown
 	}
 }
 

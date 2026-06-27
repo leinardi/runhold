@@ -90,6 +90,7 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 	srv := server.New(
 		config.ServerConfig{Addr: ":0"},
 		config.AuthConfig{},
+		config.ImageConfig{},
 		audit.New(queries),
 		queries,
 		registry.New(nil, 0),
@@ -105,6 +106,7 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 	srv := server.New(
 		config.ServerConfig{Addr: ":0"},
 		config.AuthConfig{},
+		config.ImageConfig{},
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),

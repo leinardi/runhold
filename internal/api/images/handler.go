@@ -50,6 +50,8 @@ type Checker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 	CheckAll(ctx context.Context) (imagecheck.Summary, error)
 	CheckByRef(ctx context.Context, imageRef string) ([]imagecheck.Result, error)
+	// Defaults returns the controller-wide policy defaults for label resolution.
+	Defaults() labels.Defaults
 }
 
 // Handler handles image-check HTTP requests.
@@ -159,6 +161,7 @@ type resultJSON struct {
 	UpdateState   string `json:"updateState"`
 	PolicySource  string `json:"policySource"`
 	Reason        string `json:"reason,omitempty"`
+	Decision      string `json:"decision,omitempty"`
 	RemoteDigest  string `json:"remoteDigest,omitempty"`
 	IndexDigest   string `json:"indexDigest,omitempty"`
 	FailureClass  string `json:"failureClass,omitempty"`
@@ -184,6 +187,7 @@ func resultToJSON(res *imagecheck.Result) resultJSON {
 		UpdateState:   res.UpdateState,
 		PolicySource:  res.PolicySource,
 		Reason:        res.Reason,
+		Decision:      string(res.Decision),
 		RemoteDigest:  res.RemoteDigest,
 		IndexDigest:   res.IndexDigest,
 		FailureClass:  res.FailureClass,
@@ -229,6 +233,7 @@ type imageJSON struct {
 	Nodes            []nodePlatformJSON `json:"nodes"`
 	UpdateState      *string            `json:"updateState,omitempty"`
 	PolicySource     *string            `json:"policySource,omitempty"`
+	Decision         *string            `json:"decision,omitempty"`
 	Reason           *string            `json:"reason,omitempty"`
 	FailureClass     *string            `json:"failureClass,omitempty"`
 	FailureDetail    *string            `json:"failureDetail,omitempty"`
@@ -331,7 +336,13 @@ func (hdl *Handler) listImages(ctx context.Context) ([]imageJSON, error) {
 		return nil, fmt.Errorf("build nodes-by-image: %w", err)
 	}
 
-	return buildImageAggregates(checks, services, containers, nodesByImage), nil
+	return buildImageAggregates(
+		checks,
+		services,
+		containers,
+		nodesByImage,
+		hdl.engine.Defaults(),
+	), nil
 }
 
 //nolint:funcorder // helper immediately follows the exported List method it serves
@@ -486,6 +497,7 @@ func buildImageAggregates(
 	services []db.Service,
 	containers []db.Container,
 	nodesByImage map[string][]nodePlatformJSON,
+	defaults labels.Defaults,
 ) []imageJSON {
 	agg := make(map[string]*imageJSON)
 
@@ -535,13 +547,16 @@ func buildImageAggregates(
 			continue
 		}
 
-		state, src, rsn := deriveImageStateForService(img, svc)
+		state, src, rsn := deriveImageStateForService(img, svc, defaults)
 		if state != "" &&
 			imageStatePriority(state) > imageStatePriority(ptrOrEmpty(img.UpdateState)) {
 			stateCopy := state
 			img.UpdateState = &stateCopy
 
 			img.PolicySource = &src
+			dec := string(imagecheck.DecisionForState(state, rsn))
+
+			img.Decision = &dec
 			if rsn != "" {
 				img.Reason = &rsn
 			}
@@ -663,6 +678,7 @@ func ptrOrEmpty(ptr *string) string {
 func deriveImageStateForService(
 	img *imageJSON,
 	svc *db.Service,
+	defaults labels.Defaults,
 ) (state, policySource, reason string) {
 	parsed, parseErr := image.Parse(img.ImageRef)
 	if parseErr == nil {
@@ -672,7 +688,7 @@ func deriveImageStateForService(
 		}
 
 		if image.IsSemverPinned(parsed) {
-			return imagecheck.StatePinned, string(labels.SourceInferred),
+			return imagecheck.StateSemverPinned, string(labels.SourceInferred),
 				fmt.Sprintf(
 					"%q is a semver-pinned tag; same-reference digest refresh not applicable",
 					parsed.Tag,
@@ -689,7 +705,7 @@ func deriveImageStateForService(
 		}
 	}
 
-	pol := labels.Read(lblMap, labels.Defaults{})
+	pol := labels.Read(lblMap, defaults)
 	polSrc := string(pol.UpdateSource)
 
 	if pol.Update == labels.UpdateMonitorOnly {
