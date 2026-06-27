@@ -477,7 +477,7 @@ async function handleCopyId() {
             <span class="mono">{{ replicaText }}</span>
             <span class="sep">·</span>
             <span class="mono img">{{ service.imageRef }}</span>
-            <UpdateBadge :update-status="service.updateState ?? undefined" />
+            <UpdateBadge :update-status="service.updateState ?? undefined" :decision="service.decision ?? undefined" />
             <StaleMarker :last-seen-at="undefined" />
           </div>
         </div>
