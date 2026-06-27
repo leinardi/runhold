@@ -149,6 +149,28 @@ func TestE2E_V0_2_RefreshDigest(t *testing.T) {
 		) {
 			assert.Equal(subT, digest2, *history.Items[0].NewDigest)
 		}
+
+		// Assert the Docker service spec was actually updated to reference the new digest.
+		// ServiceUpdate is spec-only and does not require tasks to pull the image, so it
+		// succeeds even though DinD nodes cannot reach the in-process registry.
+		specCli, specCliErr := dockerclient.NewClientWithOpts(
+			dockerclient.WithHost(cluster.Manager.DockerHost),
+			dockerclient.WithAPIVersionNegotiation(),
+		)
+		require.NoError(subT, specCliErr, "create docker client for spec assertion")
+		subT.Cleanup(func() { _ = specCli.Close() })
+
+		specUpdated := poll(subT, inventoryWait, func() bool {
+			svc, _, err := specCli.ServiceInspectWithRaw(
+				subT.Context(),
+				floatingSvcID,
+				dockerswarm.ServiceInspectOptions{},
+			)
+			return err == nil &&
+				strings.Contains(svc.Spec.TaskTemplate.ContainerSpec.Image, digest2)
+		})
+		require.True(subT, specUpdated,
+			"Docker service spec must reference new digest %s within %s", digest2, inventoryWait)
 	})
 
 	t.Run("semver_pinned_without_override_returns_409_policy_blocked", func(subT *testing.T) {
