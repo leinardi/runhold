@@ -78,7 +78,9 @@ Actions:
 
 ## Images
 
-Columns: Reference, Digest, Platform, Size, Used by, Policy, Update.
+Columns: Reference, Registry, Update state, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions.
+
+Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest). Size is not yet available (requires registry manifest size fetching — deferred).
 
 Images belong under Resources, but workload image/update panels should be the primary way users encounter image status. The Images tab supports
 cross-resource investigations by image reference, digest, registry failure, platform, and policy.

@@ -22,6 +22,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -45,6 +47,8 @@ import (
 )
 
 const unexpectedHTTPStatus = "enroll: unexpected HTTP status %d"
+
+var errNoPEMCerts = errors.New("no valid PEM certificates found")
 
 func main() {
 	err := run()
@@ -118,6 +122,11 @@ func run() error {
 		slog.Bool("is_manager", isManager),
 	)
 
+	tlsCfg, err := buildTLSConfig(cfg)
+	if err != nil {
+		return fmt.Errorf("build TLS config: %w", err)
+	}
+
 	agentClient := agent.New(
 		cfg.Controller.URL,
 		state.AgentID,
@@ -126,6 +135,7 @@ func run() error {
 		coll,
 		exec,
 		logMgr,
+		tlsCfg,
 	)
 	agentClient.Run(ctx)
 
@@ -205,4 +215,33 @@ func enroll(
 	logger.L().Info("enrolled with controller")
 
 	return &agentstate.State{AgentID: result.AgentID, Token: result.Token}, nil
+}
+
+func buildTLSConfig(cfg *config.AgentConfig) (*tls.Config, error) {
+	tlsCfg := &tls.Config{
+		InsecureSkipVerify: cfg.Controller.TLS.SkipVerify, //nolint:gosec // user-controlled opt-in
+	}
+
+	if cfg.Controller.TLS.CAFile != "" {
+		pem, err := os.ReadFile(cfg.Controller.TLS.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read TLS CA file %q: %w", cfg.Controller.TLS.CAFile, err)
+		}
+
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("TLS CA file %q: %w", cfg.Controller.TLS.CAFile, errNoPEMCerts)
+		}
+
+		tlsCfg.RootCAs = pool
+	}
+
+	if cfg.Controller.TLS.SkipVerify && cfg.Controller.TLS.CAFile != "" {
+		logger.L().
+			Warn("controller.tls.skip_verify is true but ca_file is also set; ca_file takes precedence — skip_verify ignored")
+
+		tlsCfg.InsecureSkipVerify = false
+	}
+
+	return tlsCfg, nil
 }

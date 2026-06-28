@@ -87,6 +87,7 @@ const toast = useToast()
 
 const serviceId = computed(() => route.params['workloadId'] as string)
 const showRemoveConfirm = ref(false)
+const showForceRefreshConfirm = ref(false)
 const showRuntime = ref(false)
 const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
 const showTaskDrawer = ref(false)
@@ -377,9 +378,12 @@ const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor
 const refreshBlocked = computed(() => {
   const state = service.value?.updateState
   if (!state) return t('workloads.detail.actionReason.noCheckYet')
+  if (state === 'update-available') return null
   if (state === 'current') return t('workloads.detail.actionReason.alreadyCurrent')
   if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
-  return null
+  if (state === 'semver-pinned' || state === 'monitor') return t('workloads.detail.actionReason.policyPin')
+  if (state === 'pinned') return t('workloads.detail.actionReason.digestPinned')
+  return t('workloads.detail.actionReason.notOverrideEligible')
 })
 
 const refreshRequiresOverride = computed(() => {
@@ -444,10 +448,11 @@ async function handleRemove() {
 }
 
 // fallow-ignore-next-line complexity
-async function handleRefreshDigest() {
+async function handleRefreshDigest(override = false) {
+  if (override) showForceRefreshConfirm.value = false
   actionPending.value = true
   try {
-    await refreshDigest(serviceId.value, refreshRequiresOverride.value)
+    await refreshDigest(serviceId.value, override)
     toast.success(t('toast.workload.digestRefresh.success', { name: service.value?.name ?? serviceId.value }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
@@ -515,6 +520,9 @@ async function handleCopyId() {
             <DropdownMenuContent>
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('workloads.detail.action.copyId') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem v-if="refreshRequiresOverride" :disabled="isBlocked || actionPending" @click="showForceRefreshConfirm = true">
+                <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem class="item-danger" @click="showRemoveConfirm = true">
@@ -591,10 +599,6 @@ async function handleCopyId() {
           <Section :title="t('workloads.detail.sections.forensics')">
             <template #icon><Activity :size="16" /></template>
             <ForensicsPanel :forensics="serviceForensics" />
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge version="v0.2" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.forensicsV02') }}</span>
-            </div>
           </Section>
         </div>
 
@@ -816,6 +820,20 @@ async function handleCopyId() {
       </div>
     </template>
   </div>
+
+  <ConfirmDangerDialog
+    :open="showForceRefreshConfirm"
+    :title="t('workloads.dialog.forceRefreshTitle', { name: service?.name ?? '' })"
+    :description="t('workloads.dialog.forceRefreshDescription')"
+    :confirm-label="t('workloads.dialog.forceRefreshConfirm')"
+    :what-will-happen="[
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.policyBypassed') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.serviceUpdated') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.auditRecorded') },
+    ]"
+    @confirm="handleRefreshDigest(true)"
+    @cancel="showForceRefreshConfirm = false"
+  />
 
   <ConfirmDangerDialog
     :open="showRemoveConfirm"

@@ -15,7 +15,58 @@
         "audit": "Audit sinks",
         "appearance": "Appearance"
       },
-      "placeholderBody": "This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces."
+      "placeholderBody": "This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces.",
+      "loadError": "Failed to load server configuration."
+    },
+    "authentication": {
+      "modeLabel": "Auth mode",
+      "modeHelp": "How the controller authenticates incoming requests.",
+      "modes": {
+        "reverse_proxy": "Reverse proxy (trusted header)",
+        "local_admin": "Local admin (bcrypt password file)",
+        "api_tokens": "API tokens (bearer token files)",
+        "": "Unauthenticated (development only)"
+      },
+      "roleMapHeading": "Role map",
+      "roleMapEmpty": "No role mappings configured.",
+      "headerUser": "Trusted header",
+      "headerUserHelp": "Upstream reverse proxy sets this header to the authenticated username.",
+      "headerUserValue": "X-Forwarded-User"
+    },
+    "rbac": {
+      "heading": "Roles",
+      "tableActor": "Actor / token name",
+      "tableRole": "Role",
+      "empty": "No role assignments configured.",
+      "roleAdmin": "Admin",
+      "roleViewer": "Viewer"
+    },
+    "agents": {
+      "tableHostname": "Hostname",
+      "tableStatus": "Status",
+      "tableEnrolled": "Enrolled",
+      "tableSeen": "Last seen",
+      "empty": "No agents enrolled yet."
+    },
+    "registries": {
+      "heading": "Configured registries",
+      "tableHost": "Host",
+      "empty": "No private registries configured.",
+      "credNote": "Credentials are never shown — only hostnames."
+    },
+    "audit": {
+      "heading": "Audit log",
+      "body": "All mutating actions are written to the audit log. View the full history on the Activity page.",
+      "activityLink": "Go to Activity"
+    },
+    "notifications": {
+      "futureNote": "Notification sinks arrive in v0.4."
+    },
+    "maintenance": {
+      "futureNote": "Maintenance scheduling config arrives in v0.4."
+    },
+    "terminal": {
+      "futureNote": "Terminal exec arrives in v0.3; policy controls in v0.8."
     },
     "appearance": {
       "theme": {

@@ -48,7 +48,11 @@
       },
       "pinned": {
         "label": "Pinned",
-        "title": "Semver-pinned tag; automatic refresh disabled by policy."
+        "title": "Digest-only pin; no mutable tag to resolve. Cannot be force-refreshed."
+      },
+      "semverPinned": {
+        "label": "Semver pinned",
+        "title": "Semver-pinned tag; automatic refresh disabled by policy. Force-refresh available."
       },
       "monitor": {
         "label": "Monitor only",

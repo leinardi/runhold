@@ -38,3 +38,9 @@ LIMIT 100;
 
 -- name: GetImageUpdateRun :one
 SELECT * FROM image_update_history WHERE id = ? LIMIT 1;
+
+-- name: ListRecentFailedImageUpdateRuns :many
+SELECT * FROM image_update_history
+WHERE outcome = 'failed'
+ORDER BY started_at DESC
+LIMIT ?;

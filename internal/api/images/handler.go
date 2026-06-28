@@ -414,6 +414,34 @@ func (hdl *Handler) RefreshHistoryByParam(resp http.ResponseWriter, req *http.Re
 	hdl.serveRefreshHistory(resp, req, chi.URLParam(req, "imageRef"))
 }
 
+// RefreshHistoryFailed returns the most recent failed digest-refresh runs across all services.
+func (hdl *Handler) RefreshHistoryFailed(resp http.ResponseWriter, req *http.Request) {
+	const defaultLimit = 50
+
+	runs, err := hdl.queries.ListRecentFailedImageUpdateRuns(req.Context(), defaultLimit)
+	if err != nil {
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	items := make([]refreshRunJSON, 0, len(runs))
+	for idx := range runs {
+		items = append(items, refreshRunToJSON(&runs[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(struct {
+		Items []refreshRunJSON `json:"items"`
+		Total int              `json:"total"`
+	}{Items: items, Total: len(items)})
+	if encErr != nil {
+		logger.L().
+			Warn("encode failed refresh history response", slog.String("err", encErr.Error()))
+	}
+}
+
 func (hdl *Handler) serveRefreshHistory(
 	resp http.ResponseWriter,
 	req *http.Request,

@@ -90,8 +90,11 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/configs\/([^/]+)$/, m => req(adapter.getConfigData(m[1]), 'config', m[1])],
   ['GET', /^\/api\/secrets$/, () => adapter.listSecretsData()],
   ['GET', /^\/api\/secrets\/([^/]+)$/, m => req(adapter.getSecretData(m[1]), 'secret', m[1])],
+  // Server info
+  ['GET', /^\/api\/server\/info$/, () => adapter.getServerInfoData()],
   // Images
   ['GET', /^\/api\/images$/, () => adapter.listImagesData()],
+  ['GET', /^\/api\/images\/refresh-history\/failed$/, () => adapter.listFailedRefreshHistoryData()],
   ['GET', /^\/api\/images\/([^/]+)\/refresh-history$/, m => adapter.listImageRefreshHistoryData(m[1])],
   ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
   // Audit

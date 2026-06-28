@@ -174,3 +174,45 @@ func (q *Queries) ListImageUpdateRunsByService(ctx context.Context, serviceID st
 	}
 	return items, nil
 }
+
+const listRecentFailedImageUpdateRuns = `-- name: ListRecentFailedImageUpdateRuns :many
+SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
+WHERE outcome = 'failed'
+ORDER BY started_at DESC
+LIMIT ?
+`
+
+func (q *Queries) ListRecentFailedImageUpdateRuns(ctx context.Context, limit int64) ([]ImageUpdateHistory, error) {
+	rows, err := q.db.QueryContext(ctx, listRecentFailedImageUpdateRuns, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImageUpdateHistory{}
+	for rows.Next() {
+		var i ImageUpdateHistory
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceID,
+			&i.ImageRef,
+			&i.OldDigest,
+			&i.NewDigest,
+			&i.Outcome,
+			&i.FailureClass,
+			&i.FailureDetail,
+			&i.Actor,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

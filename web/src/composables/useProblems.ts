@@ -21,12 +21,13 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { WifiOff, ImageOff } from '@lucide/vue'
+import { formatRelative } from '@/composables/useTimeFormat'
 import { serviceKeys, listServices } from '@/api/services'
 import type { Service } from '@/api/services'
 import { agentKeys, listAgents } from '@/api/agents'
 import type { Agent } from '@/api/agents'
-import { imageKeys, listImages } from '@/api/images'
-import type { Image } from '@/api/images'
+import { imageKeys, listImages, listFailedImageRefreshHistory } from '@/api/images'
+import type { Image, RefreshHistoryList } from '@/api/images'
 
 type Problem = {
   icon: typeof WifiOff
@@ -94,6 +95,35 @@ function imageRegistryErrorProblems(images: Image[], navigate: () => void): Prob
     }))
 }
 
+function imageRefreshFailureProblems(
+  history: RefreshHistoryList | undefined,
+  navigate: () => void,
+): { problems: Problem[]; refs: Set<string> } {
+  if (!history) return { problems: [], refs: new Set() }
+  const seen = new Set<string>()
+  const refs = new Set<string>()
+  const problems = history.items
+    .filter((run) => {
+      if (seen.has(run.serviceId)) return false
+      seen.add(run.serviceId)
+      refs.add(run.imageRef)
+      return true
+    })
+    .map((run) => {
+      const base = run.failureDetail ?? `digest refresh failed (${run.failureClass ?? 'unknown'})`
+      const detail = run.startedAt ? `${base} · ${formatRelative(run.startedAt)}` : base
+      return {
+        icon: ImageOff,
+        severity: 'warn' as const,
+        title: run.imageRef,
+        detail,
+        kind: 'refresh failed',
+        navigate,
+      }
+    })
+  return { problems, refs }
+}
+
 export function useProblems() {
   const router = useRouter()
 
@@ -112,24 +142,35 @@ export function useProblems() {
     queryFn: ({ signal }) => listImages(signal),
   })
 
-  const problems = computed<Problem[]>(() => [
-    ...replicaDeficitProblems(
-      servicesData.value?.items ?? [],
-      (id) => { void router.push(`/workloads/${id}`) },
-    ),
-    ...agentOfflineProblems(
-      agentsData.value ?? [],
-      () => { void router.push('/nodes') },
-    ),
-    ...imageAuthFailedProblems(
-      imagesData.value?.items ?? [],
-      () => { void router.push('/resources/images') },
-    ),
-    ...imageRegistryErrorProblems(
-      imagesData.value?.items ?? [],
-      () => { void router.push('/resources/images') },
-    ),
-  ])
+  const { data: failedRefreshData } = useQuery({
+    queryKey: imageKeys.failedRefreshHistory(),
+    queryFn: ({ signal }) => listFailedImageRefreshHistory(signal),
+    staleTime: 30_000,
+  })
+
+  const problems = computed<Problem[]>(() => {
+    const images = imagesData.value?.items ?? []
+    const navigateToImages = () => { void router.push('/resources/images') }
+
+    const { problems: refreshFailures, refs: refreshFailureRefs } =
+      imageRefreshFailureProblems(failedRefreshData.value, navigateToImages)
+
+    const nonHistoryImages = images.filter((img) => !refreshFailureRefs.has(img.imageRef))
+
+    return [
+      ...replicaDeficitProblems(
+        servicesData.value?.items ?? [],
+        (id) => { void router.push(`/workloads/${id}`) },
+      ),
+      ...agentOfflineProblems(
+        agentsData.value ?? [],
+        () => { void router.push('/nodes') },
+      ),
+      ...imageAuthFailedProblems(nonHistoryImages, navigateToImages),
+      ...imageRegistryErrorProblems(nonHistoryImages, navigateToImages),
+      ...refreshFailures,
+    ]
+  })
 
   return { problems, count: computed(() => problems.value.length) }
 }

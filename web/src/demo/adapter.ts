@@ -41,6 +41,7 @@ type ActionAccepted = components['schemas']['ActionAccepted']
 type Image = components['schemas']['Image']
 type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
+type ServerInfo = components['schemas']['ServerInfo']
 
 // ─── Build indexed lookups at module init ──────────────────────────────────
 
@@ -773,4 +774,34 @@ export function listServiceRefreshHistoryData(serviceId: string): RefreshHistory
 export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryList {
   const runs = demoRefreshRuns(imageRef)
   return { items: runs, total: runs.length }
+}
+
+export function listFailedRefreshHistoryData(): RefreshHistoryList {
+  const items: RefreshRun[] = [
+    {
+      id: 'failed-run-1',
+      serviceId: 'svc-demo-1',
+      imageRef: 'registry.example.com/app:stable',
+      outcome: 'failed',
+      decision: 'unknown',
+      actor: 'scheduler',
+      startedAt: relativeToISO('30m'),
+      finishedAt: relativeToISO('29m'),
+      failureDetail: 'connection refused: registry.example.com:443',
+      failureClass: 'registry-error',
+    },
+  ]
+  return { items, total: items.length }
+}
+
+export function getServerInfoData(): ServerInfo {
+  return {
+    authMode: 'api_tokens',
+    apiTokens: [
+      { name: 'admin-token', role: 'admin' },
+      { name: 'ci-viewer', role: 'viewer' },
+    ],
+    imagePolicyDefault: 'digest-refresh',
+    registryHosts: ['registry.example.com', 'ghcr.io'],
+  }
 }

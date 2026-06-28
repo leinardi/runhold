@@ -39,6 +39,8 @@ tags:
     description: Real-time event stream (WebSocket).
   - name: images
     description: Tracked image digest intelligence (v0.2+).
+  - name: server
+    description: Server configuration introspection (sanitized, read-only).
 
 # ---------------------------------------------------------------------------
 # Reusable components
@@ -787,6 +789,43 @@ components:
         total:
           type: integer
 
+    TokenInfo:
+      type: object
+      required: [name, role]
+      properties:
+        name:
+          type: string
+          description: Human-readable name for this API token (no credential value).
+        role:
+          type: string
+          description: "Role granted: viewer or admin."
+
+    ServerInfo:
+      type: object
+      required: [authMode, imagePolicyDefault, registryHosts]
+      properties:
+        authMode:
+          type: string
+          description: "Active authentication mode: reverse_proxy, local_admin, api_tokens, or empty (dev)."
+        roleMap:
+          type: object
+          additionalProperties:
+            type: string
+          description: Actor → role mapping (reverse_proxy mode only).
+        apiTokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenInfo"
+          description: Named API tokens with their roles (api_tokens mode only; no credential values).
+        imagePolicyDefault:
+          type: string
+          description: Controller-wide default image update policy.
+        registryHosts:
+          type: array
+          items:
+            type: string
+          description: Configured private registry hostnames (no credentials).
+
   responses:
     Unauthorized:
       description: Missing or invalid bearer token.
@@ -1324,6 +1363,24 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/images/refresh-history/failed:
+    get:
+      tags: [images]
+      summary: Most recent failed digest-refresh runs across all services
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of failed refresh runs (up to 50, most recent first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshHistoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/images/{ref}/refresh-history:
     get:
@@ -1978,6 +2035,25 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/server/info:
+    get:
+      tags: [server]
+      summary: Sanitized server configuration
+      operationId: getServerInfo
+      description: >
+        Returns sanitized, read-only server configuration: auth mode, RBAC role mapping,
+        image policy default, and configured registry hostnames. No credentials or secrets
+        are ever included.
+      responses:
+        "200":
+          description: Server info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerInfo"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/stream/events:
     get:

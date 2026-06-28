@@ -33,12 +33,30 @@ import {
   Monitor,
   Sun,
   Moon,
+  ExternalLink,
 } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { useQuery } from '@tanstack/vue-query'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
 import EmptyState from '@/components/EmptyState.vue'
+import FutureBadge from '@/components/detail/FutureBadge.vue'
+import { serverKeys, getServerInfo } from '@/api/server'
+import { agentKeys, listAgents } from '@/api/agents'
 
 const { t } = useI18n()
+const router = useRouter()
+
+const { data: serverInfo, isError: serverInfoError } = useQuery({
+  queryKey: serverKeys.info(),
+  queryFn: ({ signal }) => getServerInfo(signal),
+  staleTime: 60_000,
+})
+
+const { data: agentsData } = useQuery({
+  queryKey: agentKeys.list(),
+  queryFn: ({ signal }) => listAgents(signal),
+})
 
 type Section = 'authentication' | 'rbac' | 'agents' | 'registries' | 'notifications' | 'maintenance' | 'terminal' | 'audit' | 'appearance'
 
@@ -237,7 +255,286 @@ function toggleReducedMotion() {
           </div>
         </template>
 
-        <!-- Placeholder sections -->
+        <!-- Authentication section -->
+        <template v-else-if="activeSection === 'authentication'">
+          <div class="card-b">
+            <div
+              v-if="serverInfoError"
+              class="set-error"
+            >
+              {{ t('settings.page.loadError') }}
+            </div>
+            <template v-else>
+              <div class="set-row">
+                <div>
+                  <div class="set-label">
+                    {{ t('settings.authentication.modeLabel') }}
+                  </div>
+                  <div class="set-help">
+                    {{ t('settings.authentication.modeHelp') }}
+                  </div>
+                </div>
+                <span class="set-value">
+                  <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+                  {{ serverInfo ? t(`settings.authentication.modes.${serverInfo.authMode}`) : '—' }}
+                </span>
+              </div>
+              <div
+                v-if="serverInfo?.authMode === 'reverse_proxy'"
+                class="set-row"
+              >
+                <div>
+                  <div class="set-label">
+                    {{ t('settings.authentication.headerUser') }}
+                  </div>
+                  <div class="set-help">
+                    {{ t('settings.authentication.headerUserHelp') }}
+                  </div>
+                </div>
+                <span class="set-value mono">{{ t('settings.authentication.headerUserValue') }}</span>
+              </div>
+            </template>
+          </div>
+        </template>
+
+        <!-- RBAC section -->
+        <template v-else-if="activeSection === 'rbac'">
+          <div class="card-b">
+            <div
+              v-if="serverInfoError"
+              class="set-error"
+            >
+              {{ t('settings.page.loadError') }}
+            </div>
+            <template v-else>
+              <div class="set-section-head">
+                {{ t('settings.rbac.heading') }}
+              </div>
+              <!-- api_tokens: show token name + role -->
+              <template v-if="serverInfo?.authMode === 'api_tokens' && serverInfo.apiTokens?.length">
+                <table class="set-tbl">
+                  <thead>
+                    <tr>
+                      <th>{{ t('settings.rbac.tableActor') }}</th>
+                      <th>{{ t('settings.rbac.tableRole') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="tok in serverInfo.apiTokens"
+                      :key="tok.name"
+                    >
+                      <td>{{ tok.name }}</td>
+                      <td>
+                        <span :class="['role-badge', tok.role]">{{ tok.role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
+              <!-- reverse_proxy: show role map -->
+              <template v-else-if="serverInfo?.authMode === 'reverse_proxy' && serverInfo.roleMap && Object.keys(serverInfo.roleMap).length">
+                <table class="set-tbl">
+                  <thead>
+                    <tr>
+                      <th>{{ t('settings.rbac.tableActor') }}</th>
+                      <th>{{ t('settings.rbac.tableRole') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(role, actor) in serverInfo.roleMap"
+                      :key="actor"
+                    >
+                      <td>{{ actor }}</td>
+                      <td>
+                        <span :class="['role-badge', role]">{{ role === 'admin' ? t('settings.rbac.roleAdmin') : t('settings.rbac.roleViewer') }}</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
+              <EmptyState
+                v-else
+                variant="plain"
+                :heading="t('settings.rbac.empty')"
+              >
+                <template #icon>
+                  <Users :size="20" />
+                </template>
+              </EmptyState>
+            </template>
+          </div>
+        </template>
+
+        <!-- Agents section -->
+        <template v-else-if="activeSection === 'agents'">
+          <div class="card-b">
+            <template v-if="agentsData?.length">
+              <table class="set-tbl">
+                <thead>
+                  <tr>
+                    <th>{{ t('settings.agents.tableHostname') }}</th>
+                    <th>{{ t('settings.agents.tableStatus') }}</th>
+                    <th>{{ t('settings.agents.tableEnrolled') }}</th>
+                    <th>{{ t('settings.agents.tableSeen') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="agent in agentsData"
+                    :key="agent.agentId"
+                  >
+                    <td>{{ agent.hostname }}</td>
+                    <td>
+                      <span :class="['status-dot', agent.status]" />
+                      {{ agent.status }}
+                    </td>
+                    <td class="faint">
+                      {{ new Date(agent.enrolledAt).toLocaleDateString() }}
+                    </td>
+                    <td class="faint">
+                      {{ agent.lastSeenAt ? new Date(agent.lastSeenAt).toLocaleString() : '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </template>
+            <EmptyState
+              v-else
+              variant="plain"
+              :heading="t('settings.agents.empty')"
+            >
+              <template #icon>
+                <Radio :size="20" />
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+
+        <!-- Registries section -->
+        <template v-else-if="activeSection === 'registries'">
+          <div class="card-b">
+            <div
+              v-if="serverInfoError"
+              class="set-error"
+            >
+              {{ t('settings.page.loadError') }}
+            </div>
+            <template v-else>
+              <div class="set-section-head">
+                {{ t('settings.registries.heading') }}
+              </div>
+              <p class="set-note">
+                {{ t('settings.registries.credNote') }}
+              </p>
+              <template v-if="serverInfo?.registryHosts?.length">
+                <table class="set-tbl">
+                  <thead>
+                    <tr>
+                      <th>{{ t('settings.registries.tableHost') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="host in serverInfo.registryHosts"
+                      :key="host"
+                    >
+                      <td class="mono">
+                        {{ host }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
+              <EmptyState
+                v-else-if="serverInfo"
+                variant="plain"
+                :heading="t('settings.registries.empty')"
+              >
+                <template #icon>
+                  <Package :size="20" />
+                </template>
+              </EmptyState>
+            </template>
+          </div>
+        </template>
+
+        <!-- Audit section -->
+        <template v-else-if="activeSection === 'audit'">
+          <div class="card-b">
+            <div class="set-row">
+              <div>
+                <div class="set-label">
+                  {{ t('settings.audit.heading') }}
+                </div>
+                <div class="set-help">
+                  {{ t('settings.audit.body') }}
+                </div>
+              </div>
+              <button
+                class="set-link-btn"
+                @click="router.push('/activity')"
+              >
+                <ExternalLink :size="14" />
+                {{ t('settings.audit.activityLink') }}
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <!-- Notifications (future v0.4c) -->
+        <template v-else-if="activeSection === 'notifications'">
+          <div class="card-b">
+            <EmptyState
+              variant="plain"
+              :heading="t('settings.page.sections.notifications')"
+            >
+              <template #icon>
+                <Bell :size="20" />
+              </template>
+              <template #body>
+                <span><FutureBadge version="v0.4" style="margin-right: var(--space-1)" /> {{ t('settings.notifications.futureNote') }}</span>
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+
+        <!-- Maintenance config source (future v0.4) -->
+        <template v-else-if="activeSection === 'maintenance'">
+          <div class="card-b">
+            <EmptyState
+              variant="plain"
+              :heading="t('settings.page.sections.maintenance')"
+            >
+              <template #icon>
+                <GitBranch :size="20" />
+              </template>
+              <template #body>
+                <span><FutureBadge version="v0.4" style="margin-right: var(--space-1)" /> {{ t('settings.maintenance.futureNote') }}</span>
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+
+        <!-- Terminal policy (future v0.3 / v0.8) -->
+        <template v-else-if="activeSection === 'terminal'">
+          <div class="card-b">
+            <EmptyState
+              variant="plain"
+              :heading="t('settings.page.sections.terminal')"
+            >
+              <template #icon>
+                <SquareTerminal :size="20" />
+              </template>
+              <template #body>
+                <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('settings.terminal.futureNote') }}</span>
+              </template>
+            </EmptyState>
+          </div>
+        </template>
+
+        <!-- Fallback (should never render given exhaustive section list above) -->
         <template v-else>
           <div class="card-b">
             <EmptyState
@@ -448,5 +745,130 @@ function toggleReducedMotion() {
 .switch.on .knob {
   transform: translateX(18px);
   background: var(--fg-on-solid);
+}
+
+.set-value {
+  font-size: var(--text-sm);
+  color: var(--fg);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.set-value.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+.set-error {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  padding: var(--space-4);
+}
+
+.set-section-head {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: var(--text-caption);
+  margin-bottom: var(--space-3);
+}
+
+.set-note {
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin: 0 0 var(--space-3);
+}
+
+.set-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.set-tbl th {
+  text-align: left;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  padding: var(--space-1-5) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-tbl td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--fg);
+}
+
+.set-tbl tr:last-child td {
+  border-bottom: none;
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  height: 20px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  background: var(--surface-3);
+  color: var(--fg-muted);
+}
+
+.role-badge.admin {
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-faint);
+  margin-right: var(--space-1-5);
+  vertical-align: middle;
+}
+
+.status-dot.online {
+  background: var(--success);
+}
+
+.status-dot.offline {
+  background: var(--danger);
+}
+
+.set-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-3);
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--surface-1);
+  color: var(--fg);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+.set-link-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
 }
 </style>

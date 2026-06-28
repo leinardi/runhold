@@ -660,6 +660,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               <SortTh sort-key="registry" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.registry') }}</SortTh>
               <SortTh sort-key="updateState" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.updateState') }}</SortTh>
               <SortTh sort-key="failureClass" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.failureClass') }}</SortTh>
+              <SortTh sort-key="policySource" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.policySource') }}</SortTh>
               <SortTh sort-key="runningDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.runningDigest') }}</SortTh>
               <SortTh sort-key="remoteDigest" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.remoteDigest') }}</SortTh>
               <SortTh sort-key="lastCheckAt" :active-key="sortKey" :dir="sortDir" @sort="handleSort">{{ t('resources.images.col.lastCheckAt') }}</SortTh>
@@ -701,6 +702,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     class="faint"
                   >—</span>
                 </td>
+                <td class="faint">{{ img.policySource ?? '—' }}</td>
                 <td class="mono faint">{{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}</td>
                 <td class="mono faint">{{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}</td>
                 <td class="faint">{{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}</td>
@@ -721,7 +723,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 v-if="expandedImageRefs.has(img.imageRef) && img.nodes && img.nodes.length"
                 class="multiarch-row"
               >
-                <td :colspan="9">
+                <td :colspan="10">
                   <div class="multiarch-wrap">
                     <div
                       v-if="img.indexDigest"

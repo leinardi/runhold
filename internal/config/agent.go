@@ -25,7 +25,9 @@ const defaultAgentConfigYAML = `
 controller:
   url: "ws://localhost:8080"
   bootstrap_token: ""
-  tls_skip_verify: false
+  tls:
+    ca_file: ""
+    skip_verify: false
 log:
   format: plain
   level: info
@@ -33,11 +35,19 @@ log:
 data_dir: /var/lib/runhold/agent
 `
 
+// ControllerTLSConfig holds TLS options for the controller connection.
+type ControllerTLSConfig struct {
+	// CAFile is the path to a PEM-encoded CA certificate used to verify the controller's TLS certificate.
+	// Use this for self-signed or internal CA deployments instead of skip_verify.
+	CAFile     string `koanf:"ca_file"`
+	SkipVerify bool   `koanf:"skip_verify"`
+}
+
 // ControllerConnectionConfig holds settings for connecting to the controller.
 type ControllerConnectionConfig struct {
-	URL            string `koanf:"url"`
-	BootstrapToken string `koanf:"bootstrap_token"`
-	TLSSkipVerify  bool   `koanf:"tls_skip_verify"`
+	URL            string              `koanf:"url"`
+	BootstrapToken string              `koanf:"bootstrap_token"`
+	TLS            ControllerTLSConfig `koanf:"tls"`
 }
 
 // AgentConfig is the root configuration for the agent binary.

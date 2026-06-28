@@ -22,9 +22,11 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"sync"
 	"time"
 
@@ -55,18 +57,21 @@ type Client struct {
 	coll          *collector.Collector
 	exec          *executor.Executor
 	logMgr        *logstream.Manager
+	tlsCfg        *tls.Config
 
 	mu sync.Mutex // protects concurrent wsjson.Write calls on the same conn
 }
 
 // New creates a Client. coll drives inventory collection and sends snapshots/deltas.
 // exec handles synchronous action.request messages. logMgr handles log streaming actions.
+// tlsCfg is applied to the WebSocket dial; pass nil to use the system default.
 func New(
 	controllerURL, agentID, rawToken string,
 	hello *wire.HelloPayload,
 	coll *collector.Collector,
 	exec *executor.Executor,
 	logMgr *logstream.Manager,
+	tlsCfg *tls.Config,
 ) *Client {
 	return &Client{
 		controllerURL: controllerURL,
@@ -76,6 +81,7 @@ func New(
 		coll:          coll,
 		exec:          exec,
 		logMgr:        logMgr,
+		tlsCfg:        tlsCfg,
 	}
 }
 
@@ -116,11 +122,18 @@ func (cli *Client) connect(ctx context.Context) error {
 		HTTPHeader: map[string][]string{
 			"Authorization": {"Bearer " + bearer},
 		},
+		HTTPClient: &http.Client{
+			Transport: &http.Transport{TLSClientConfig: cli.tlsCfg},
+		},
 	}
 
-	conn, _, err := websocket.Dial(ctx, connectURL, wsOpts)
+	conn, httpResp, err := websocket.Dial(ctx, connectURL, wsOpts)
 	if err != nil {
 		return fmt.Errorf("dial controller: %w", err)
+	}
+
+	if httpResp != nil {
+		httpResp.Body.Close()
 	}
 
 	conn.SetReadLimit(wire.MaxMessageBytes)

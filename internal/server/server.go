@@ -72,25 +72,27 @@ const (
 
 // Server wraps an http.Server with chi routing.
 type Server struct {
-	httpSrv       *http.Server
-	auditor       audit.Auditor
-	authCfg       config.AuthConfig
-	agentsHdl     *agents.Handler
-	nodesHdl      *nodes.Handler
-	servicesHdl   *services.Handler
-	tasksHdl      *tasks.Handler
-	containersHdl *containers.Handler
-	networksHdl   *networks.Handler
-	volumesHdl    *volumes.Handler
-	configsHdl    *configs.Handler
-	secretsHdl    *secrets.Handler
-	logsHdl       *apiLogs.Handler
-	streamHdl     *stream.Handler
-	auditHdl      *apiAudit.Handler
-	imagesHdl     *apiImages.Handler
-	engine        *imagecheck.Engine
-	hub           *hub.Hub
-	dispatcher    *dispatcher.Dispatcher
+	httpSrv            *http.Server
+	auditor            audit.Auditor
+	authCfg            config.AuthConfig
+	imagePolicyDefault string
+	registryHosts      []string
+	agentsHdl          *agents.Handler
+	nodesHdl           *nodes.Handler
+	servicesHdl        *services.Handler
+	tasksHdl           *tasks.Handler
+	containersHdl      *containers.Handler
+	networksHdl        *networks.Handler
+	volumesHdl         *volumes.Handler
+	configsHdl         *configs.Handler
+	secretsHdl         *secrets.Handler
+	logsHdl            *apiLogs.Handler
+	streamHdl          *stream.Handler
+	auditHdl           *apiAudit.Handler
+	imagesHdl          *apiImages.Handler
+	engine             *imagecheck.Engine
+	hub                *hub.Hub
+	dispatcher         *dispatcher.Dispatcher
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -116,6 +118,7 @@ func New(
 	cfg config.ServerConfig,
 	authCfg config.AuthConfig,
 	imageCfg config.ImageConfig,
+	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
 	regClient registry.Client,
@@ -139,24 +142,26 @@ func New(
 	streamHdl := stream.New(bus)
 	auditHdl := apiAudit.New(queries)
 	srv := &Server{
-		auditor:       wrappedAuditor,
-		authCfg:       authCfg,
-		agentsHdl:     agentsHdl,
-		nodesHdl:      nodesHdl,
-		servicesHdl:   servicesHdl,
-		tasksHdl:      tasksHdl,
-		containersHdl: containersHdl,
-		networksHdl:   networksHdl,
-		volumesHdl:    volumesHdl,
-		configsHdl:    configsHdl,
-		secretsHdl:    secretsHdl,
-		logsHdl:       logsHdl,
-		streamHdl:     streamHdl,
-		auditHdl:      auditHdl,
-		imagesHdl:     imagesHdl,
-		engine:        engine,
-		hub:           agentHub,
-		dispatcher:    agentDispatcher,
+		auditor:            wrappedAuditor,
+		authCfg:            authCfg,
+		imagePolicyDefault: imageCfg.UpdatePolicy,
+		registryHosts:      registryHosts,
+		agentsHdl:          agentsHdl,
+		nodesHdl:           nodesHdl,
+		servicesHdl:        servicesHdl,
+		tasksHdl:           tasksHdl,
+		containersHdl:      containersHdl,
+		networksHdl:        networksHdl,
+		volumesHdl:         volumesHdl,
+		configsHdl:         configsHdl,
+		secretsHdl:         secretsHdl,
+		logsHdl:            logsHdl,
+		streamHdl:          streamHdl,
+		auditHdl:           auditHdl,
+		imagesHdl:          imagesHdl,
+		engine:             engine,
+		hub:                agentHub,
+		dispatcher:         agentDispatcher,
 	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
@@ -242,6 +247,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Use(authMW)
 
 			protectedRouter.Get("/me", srv.handleMe)
+			protectedRouter.Get("/server/info", srv.handleServerInfo)
 			protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
 			protectedRouter.Get("/agents", srv.agentsHdl.List)
 			protectedRouter.Get("/nodes", srv.nodesHdl.List)
@@ -284,6 +290,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 				srv.imagesHdl.RefreshHistoryByParam,
 			)
 			protectedRouter.Get("/services/{id}/refresh-history", srv.servicesHdl.RefreshHistory)
+			protectedRouter.Get(
+				"/images/refresh-history/failed",
+				srv.imagesHdl.RefreshHistoryFailed,
+			)
 
 			// Mutating endpoints — admin role required.
 			protectedRouter.Group(func(adminRouter chi.Router) {
@@ -376,6 +386,50 @@ func (*Server) handleMe(resp http.ResponseWriter, req *http.Request) {
 		DisplayName: ident.Actor,
 		Role:        string(ident.Role),
 		Source:      ident.Source,
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(out)
+	if encErr != nil {
+		http.Error(resp, "encode error", http.StatusInternalServerError)
+
+		return
+	}
+}
+
+func (srv *Server) handleServerInfo(resp http.ResponseWriter, _ *http.Request) {
+	type tokenInfoJSON struct {
+		Name string `json:"name"`
+		Role string `json:"role"`
+	}
+
+	type serverInfoJSON struct {
+		AuthMode           string            `json:"authMode"`
+		RoleMap            map[string]string `json:"roleMap,omitempty"`
+		APITokens          []tokenInfoJSON   `json:"apiTokens,omitempty"`
+		ImagePolicyDefault string            `json:"imagePolicyDefault"`
+		RegistryHosts      []string          `json:"registryHosts"`
+	}
+
+	out := serverInfoJSON{
+		AuthMode:           srv.authCfg.Mode,
+		ImagePolicyDefault: srv.imagePolicyDefault,
+		RegistryHosts:      srv.registryHosts,
+	}
+
+	if srv.authCfg.Mode == config.AuthModeReverseProxy &&
+		len(srv.authCfg.ReverseProxy.RoleMap) > 0 {
+		out.RoleMap = srv.authCfg.ReverseProxy.RoleMap
+	}
+
+	if srv.authCfg.Mode == config.AuthModeAPITokens {
+		tokens := make([]tokenInfoJSON, 0, len(srv.authCfg.APITokens))
+		for _, t := range srv.authCfg.APITokens {
+			tokens = append(tokens, tokenInfoJSON{Name: t.Name, Role: t.Role})
+		}
+
+		out.APITokens = tokens
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
