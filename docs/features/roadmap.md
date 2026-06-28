@@ -46,6 +46,10 @@
 - Containers page.
 - Nodes page.
 - Resources page: networks, volumes, configs, secrets, images. See [UI — Resources](ui/resources.md).
+  Images table columns: Reference, Registry, Update state, Failure, Policy source, Running digest,
+  Remote digest, Last checked, Used by, Actions. Platform is surfaced via multi-arch row expansion.
+  Image Size column is deferred to a future milestone — requires an extra registry manifest round-trip
+  per image that is out of scope for v0.1.
 - Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
 - Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
   See [UI — Activity and settings](ui/activity-settings.md).

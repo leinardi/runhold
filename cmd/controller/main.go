@@ -93,7 +93,13 @@ func run() error {
 	}
 
 	regClient := registry.New(credStore, 0)
-	srv := server.New(cfg.Server, cfg.Auth, cfg.Image, auditor, queries, regClient)
+
+	registryHosts := make([]string, len(cfg.Registries))
+	for i, r := range cfg.Registries {
+		registryHosts[i] = r.Host
+	}
+
+	srv := server.New(cfg.Server, cfg.Auth, cfg.Image, registryHosts, auditor, queries, regClient)
 	srv.StartupSweep(ctx)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))

@@ -46,6 +46,7 @@ func newTestServer(t *testing.T) http.Handler {
 		cfg,
 		config.AuthConfig{},
 		config.ImageConfig{},
+		nil,
 		noopAuditor{},
 		queries,
 		registry.New(nil, 0),

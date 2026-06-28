@@ -58,9 +58,15 @@ const { data, isPending, isError } = useQuery({
 const { offlineAgents } = useOfflineAgents()
 const { byService: nodeMap } = useServiceNodes()
 
-useQuery({
+const { data: nodesData } = useQuery({
   queryKey: nodeKeys.list(),
   queryFn: ({ signal }) => listNodes({}, signal),
+})
+
+const nodeHostnameById = computed(() => {
+  const m = new Map<string, string>()
+  for (const n of nodesData.value ?? []) m.set(n.nodeId, n.hostname)
+  return m
 })
 
 const services = computed(() => data.value?.items ?? [])
@@ -90,12 +96,14 @@ const filtered = computed(() => {
 
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.imageRef.toLowerCase().includes(q) ||
-        (s.stackName ?? '').toLowerCase().includes(q),
-    )
+    // fallow-ignore-next-line complexity
+    list = list.filter((s) => {
+      if (s.name.toLowerCase().includes(q)) return true
+      if (s.imageRef.toLowerCase().includes(q)) return true
+      if ((s.stackName ?? '').toLowerCase().includes(q)) return true
+      const nodeIds = nodeMap.value.get(s.serviceId) ?? []
+      return nodeIds.some((id) => (nodeHostnameById.value.get(id) ?? '').toLowerCase().includes(q))
+    })
   }
 
   if (activeFilter.value === 'attention') {

@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, Lock, Pin, ShieldAlert } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 
 type UpdateStatus =
   | 'current'
@@ -52,8 +52,9 @@ const config = computed(() => {
     case 'update-available':
       return { icon: ArrowDownCircle, cls: 'update--warn', label: t('badges.update.available.label'), title: t('badges.update.available.title') }
     case 'pinned':
-    case 'semver-pinned':
       return { icon: Pin, cls: 'update--muted', label: t('badges.update.pinned.label'), title: t('badges.update.pinned.title') }
+    case 'semver-pinned':
+      return { icon: Tag, cls: 'update--muted', label: t('badges.update.semverPinned.label'), title: t('badges.update.semverPinned.title') }
     case 'monitor':
       return { icon: Eye, cls: 'update--muted', label: t('badges.update.monitor.label'), title: t('badges.update.monitor.title') }
     case 'auth-failed':

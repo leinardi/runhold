@@ -35,6 +35,7 @@ export const imageKeys = {
   list: () => [...imageKeys.all, 'list'] as const,
   detail: (ref: string) => [...imageKeys.all, 'detail', ref] as const,
   refreshHistory: (ref: string) => [...imageKeys.all, 'refresh-history', ref] as const,
+  failedRefreshHistory: () => [...imageKeys.all, 'refresh-history', 'failed'] as const,
 }
 
 export function listImages(signal?: AbortSignal): Promise<ListImagesResponse> {
@@ -49,4 +50,8 @@ export function getImage(ref: string, signal?: AbortSignal): Promise<Image> {
 // fallow-ignore-next-line unused-export
 export function listImageRefreshHistory(ref: string, signal?: AbortSignal): Promise<RefreshHistoryList> {
   return apiFetch<RefreshHistoryList>(`/api/images/${encodeURIComponent(ref)}/refresh-history`, { signal })
+}
+
+export function listFailedImageRefreshHistory(signal?: AbortSignal): Promise<RefreshHistoryList> {
+  return apiFetch<RefreshHistoryList>('/api/images/refresh-history/failed', { signal })
 }

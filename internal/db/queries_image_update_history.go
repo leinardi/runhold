@@ -93,6 +93,19 @@ func (qrs *Queries) ListImageUpdateRunsByImage(
 	return imageUpdateHistoryFromRows(rows), nil
 }
 
+// ListRecentFailedImageUpdateRuns returns the most recent failed refresh runs across all services.
+func (qrs *Queries) ListRecentFailedImageUpdateRuns(
+	ctx context.Context,
+	limit int64,
+) ([]ImageUpdateHistory, error) {
+	rows, err := qrs.generated.ListRecentFailedImageUpdateRuns(ctx, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list recent failed image update runs: %w", err)
+	}
+
+	return imageUpdateHistoryFromRows(rows), nil
+}
+
 // GetImageUpdateRun returns a single refresh-run record by ID.
 func (qrs *Queries) GetImageUpdateRun(
 	ctx context.Context,

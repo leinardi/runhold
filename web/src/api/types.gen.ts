@@ -844,6 +844,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/refresh-history/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Most recent failed digest-refresh runs across all services */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of failed refresh runs (up to 50, most recent first) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RefreshHistoryList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/{ref}/refresh-history": {
         parameters: {
             query?: never;
@@ -1805,6 +1843,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/server/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sanitized server configuration
+         * @description Returns sanitized, read-only server configuration: auth mode, RBAC role mapping, image policy default, and configured registry hostnames. No credentials or secrets are ever included.
+         */
+        get: operations["getServerInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stream/events": {
         parameters: {
             query?: never;
@@ -2225,6 +2283,26 @@ export interface components {
             items: components["schemas"]["RefreshRun"][];
             total: number;
         };
+        TokenInfo: {
+            /** @description Human-readable name for this API token (no credential value). */
+            name: string;
+            /** @description Role granted: viewer or admin. */
+            role: string;
+        };
+        ServerInfo: {
+            /** @description Active authentication mode: reverse_proxy, local_admin, api_tokens, or empty (dev). */
+            authMode: string;
+            /** @description Actor → role mapping (reverse_proxy mode only). */
+            roleMap?: {
+                [key: string]: string;
+            };
+            /** @description Named API tokens with their roles (api_tokens mode only; no credential values). */
+            apiTokens?: components["schemas"]["TokenInfo"][];
+            /** @description Controller-wide default image update policy. */
+            imagePolicyDefault: string;
+            /** @description Configured private registry hostnames (no credentials). */
+            registryHosts: string[];
+        };
     };
     responses: {
         /** @description Missing or invalid bearer token. */
@@ -2279,4 +2357,26 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    getServerInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server info */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+}

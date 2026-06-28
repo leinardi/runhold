@@ -99,6 +99,7 @@
         "terminal": "Terminal",
         "restart": "Restart",
         "refreshDigest": "Refresh digest",
+        "forceRefresh": "Force refresh against policy",
         "inspect": "Inspect",
         "moreActions": "More actions",
         "copyId": "Copy service ID",
@@ -111,7 +112,10 @@
         "inFlight": "Update in progress — wait for completion",
         "noCheckYet": "No image check has run for this service yet",
         "alreadyCurrent": "Running digest matches remote — no update available",
-        "authFailed": "Registry auth failed — fix credentials to enable refresh"
+        "authFailed": "Registry auth failed — fix credentials to enable refresh",
+        "policyPin": "Policy pin active — use Force refresh to bypass",
+        "digestPinned": "Digest-only pin — refresh not permitted for this service",
+        "notOverrideEligible": "Registry error state — resolve the registry issue to enable refresh"
       },
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "digestRefreshNote": "Refresh digest will pull the latest image resolving to the declared tag without changing the declared reference.",
@@ -143,7 +147,6 @@
       },
       "terminalV03": "Terminal arrives in v0.3",
       "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
-      "forensicsV02": "Digest forensics (declared/resolved/previous, rollback phase, failed tasks) arrive in v0.2",
       "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {
@@ -175,6 +178,9 @@
       "removeTitle": "Remove service",
       "removeDescription": "Remove {name}? The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
       "removeConfirm": "Remove",
+      "forceRefreshTitle": "Force refresh digest for {name}?",
+      "forceRefreshDescription": "This will resolve the latest digest for the declared tag and apply it, ignoring the declared policy pin.",
+      "forceRefreshConfirm": "Force refresh",
       "stopStandaloneTitle": "Stop {name}?",
       "stopStandaloneDescription": "The standalone container is stopped. It is not removed and can be started again.",
       "stopComposeTitle": "Stop {name}?",

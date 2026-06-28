@@ -25,6 +25,11 @@
         "containerRemove": {
           "containerRemoved": "Container removed from the host",
           "auditRecorded": "Audit entry recorded"
+        },
+        "serviceForceRefresh": {
+          "policyBypassed": "Registry digest resolved against declared tag, bypassing the declared policy pin",
+          "serviceUpdated": "Swarm service updated to the resolved digest",
+          "auditRecorded": "Audit entry recorded"
         }
       }
     }

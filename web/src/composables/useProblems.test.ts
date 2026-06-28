@@ -44,15 +44,23 @@ vi.mock('@/api/agents', () => ({
 }))
 vi.mock('@/api/images', () => ({
   listImages: vi.fn(),
-  imageKeys: { list: () => ['images', 'list'] },
+  listFailedImageRefreshHistory: vi.fn(),
+  imageKeys: {
+    list: () => ['images', 'list'],
+    failedRefreshHistory: () => ['images', 'refresh-history', 'failed'],
+  },
 }))
 vi.mock('@lucide/vue', () => ({ WifiOff: {}, ImageOff: {} }))
+vi.mock('@/composables/useTimeFormat', () => ({
+  formatRelative: (ts: string) => `${ts}-relative`,
+}))
 
-function mountProblems(services: unknown[], agents: unknown[], images: unknown[] = []) {
+function mountProblems(services: unknown[], agents: unknown[], images: unknown[] = [], failedHistory: unknown[] = []) {
   mockUseQuery
     .mockReturnValueOnce({ data: ref({ items: services }) })
     .mockReturnValueOnce({ data: ref(agents) })
     .mockReturnValueOnce({ data: ref({ items: images }) })
+    .mockReturnValueOnce({ data: ref({ items: failedHistory }) })
 
   let result: ReturnType<typeof useProblems>
   mount(defineComponent({
@@ -200,6 +208,7 @@ describe('useProblems / problems computed', () => {
       .mockReturnValueOnce({ data: ref(null) })
       .mockReturnValueOnce({ data: ref([]) })
       .mockReturnValueOnce({ data: ref({ items: [] }) })
+      .mockReturnValueOnce({ data: ref({ items: [] }) })
 
     let result: ReturnType<typeof useProblems>
     mount(defineComponent({
@@ -207,5 +216,53 @@ describe('useProblems / problems computed', () => {
       template: '<div/>',
     }))
     expect(result!.problems.value).toHaveLength(0)
+  })
+
+  it('aggregates refresh-history failures, one problem per service (latest only)', () => {
+    const { problems } = mountProblems([], [], [], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: 'transport', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'older failure', failureClass: 'transport', startedAt: '2025-12-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { serviceId: 'svc-2', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: '401 Unauthorized', failureClass: 'auth', startedAt: '2026-01-02T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    expect(problems.value).toHaveLength(2)
+    expect(problems.value.map((p) => p.kind)).toEqual(['refresh failed', 'refresh failed'])
+  })
+
+  it('refresh-history failure detail includes startedAt timestamp', () => {
+    const { problems } = mountProblems([], [], [], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    expect(problems.value[0].detail).toBe('timeout · 2026-01-01T00:00:00Z-relative')
+  })
+
+  it('history failure takes precedence over current-state failure for same imageRef', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: 'current-state failure' },
+    ], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'history failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('refresh failed')
+    expect(problems.value[0].detail).toContain('history failure')
+  })
+
+  it('current-state failures still appear when no history entry for that ref', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: '401 Unauthorized' },
+    ], [
+      { serviceId: 'svc-99', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: 'unrelated', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    const kinds = problems.value.map((p) => p.kind)
+    expect(kinds).toContain('registry auth failed')
+    expect(kinds).toContain('refresh failed')
+    expect(problems.value).toHaveLength(2)
+  })
+
+  it('navigate() for refresh-history failure pushes to /resources/images', () => {
+    const { problems } = mountProblems([], [], [], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: null, failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/resources/images')
   })
 })

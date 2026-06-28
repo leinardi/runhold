@@ -716,10 +716,6 @@ const runtimeRows = computed((): KVRow[] => {
                 </span>
               </div>
             </div>
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge version="v0.2" style="margin-right: var(--space-1)" /> {{ t('containers.detail.futureNote.registryV02') }}</span>
-            </div>
           </Section>
         </div>
 
