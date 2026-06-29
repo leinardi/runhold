@@ -74,6 +74,25 @@ make docker-build          # both container images
 
 Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh: `make mk-common-update`.
 
+## Commit messages
+
+All commits MUST be Conventional Commits 1.0.0:
+
+`<type>[scope][!]: <description>` + optional blank-line body + optional blank-line footers.
+
+`type` required noun. Use `feat` for features, `fix` for bugs. Other nouns allowed: `docs`,
+`test`, `refactor`, `chore`, `build`, `ci`, `perf`, `style`, `revert`.
+
+`scope` optional noun in `()`. Description required after colon + space. Body free-form. Footers use
+`Token: value` or `Token #value`; footer tokens use `-` not spaces, except `BREAKING CHANGE`.
+
+Breaking change MUST use either `!` before `:` or footer `BREAKING CHANGE: description`.
+`BREAKING-CHANGE` also valid. `BREAKING CHANGE` MUST be uppercase. If `!` used, description
+describes break.
+
+Examples: `feat(api): add restart endpoint`, `fix(web): keep filters`,
+`feat(api)!: remove legacy token`.
+
 ## Validation matrix
 
 Run before considering an edit done:
