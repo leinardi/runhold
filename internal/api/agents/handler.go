@@ -76,6 +76,7 @@ type agentJSON struct {
 	Status        string  `json:"status"`
 	EnrolledAt    string  `json:"enrolledAt"`
 	LastSeenAt    *string `json:"lastSeenAt"`
+	LastError     *string `json:"lastError"`
 	NodeID        *string `json:"nodeId"`
 }
 
@@ -202,6 +203,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		if row.LastSeenAt.Valid {
 			lastSeen := row.LastSeenAt.Time.Format(time.RFC3339)
 			rec.LastSeenAt = &lastSeen
+		}
+
+		if row.LastError.Valid {
+			rec.LastError = &row.LastError.String
 		}
 
 		if row.NodeID.Valid {

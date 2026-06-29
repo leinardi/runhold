@@ -96,11 +96,22 @@ type Envelope struct {
 
 // HelloPayload carries agent identity at connect time.
 type HelloPayload struct {
-	Hostname      string `json:"hostname"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
-	EngineVersion string `json:"engineVersion"`
-	SwarmRole     string `json:"swarmRole"`
+	Hostname        string `json:"hostname"`
+	OS              string `json:"os"`
+	Arch            string `json:"arch"`
+	EngineVersion   string `json:"engineVersion"`
+	SwarmRole       string `json:"swarmRole"`
+	DockerAvailable bool   `json:"dockerAvailable"`
+	DockerError     string `json:"dockerError,omitempty"`
+}
+
+// HeartbeatPayload carries the agent's current Docker engine health.
+// It is sent periodically and immediately on any health transition.
+// NOTE: v0.3+ agents always populate DockerAvailable. Pre-v0.3 agents send
+// {} which decodes as DockerAvailable=false and will be marked degraded.
+type HeartbeatPayload struct {
+	DockerAvailable bool   `json:"dockerAvailable"`
+	DockerError     string `json:"dockerError,omitempty"`
 }
 
 // NodeRecord carries a single Swarm node's state in an inventory snapshot.

@@ -39,6 +39,8 @@
     "banner": {
       "agentSingleOffline": "is offline. Some actions are unavailable.",
       "agentMultiOffline": "are offline. Some actions are unavailable.",
+      "agentSingleDegraded": "cannot reach its local Docker daemon. Retrying automatically.",
+      "agentMultiDegraded": "agents cannot reach their Docker daemon. Retrying automatically.",
       "lastContact": "Last contact: {time}.",
       "viewNode": "View node",
       "connectionLost": "Lost connection to the controller. Reconnecting…",

@@ -22,12 +22,15 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/docker/docker/api/types/events"
 
+	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -42,18 +45,20 @@ type SendFn func(msgType wire.MessageType, payload any) error
 // Collector builds inventory snapshots and delta events from the local Docker engine.
 type Collector struct {
 	docker         *dockerclient.Client
+	probe          *dockerhealth.Probe
+	mu             sync.RWMutex
 	isManager      bool
 	resyncInterval time.Duration
 	refreshCh      chan struct{}
 	selfNodeID     string // own Swarm node ID; populated at Run time; empty on non-Swarm hosts
 }
 
-// New creates a Collector. Pass isManager=true on Swarm manager nodes to collect
-// services, tasks, configs, and secrets in addition to the common resource kinds.
-func New(docker *dockerclient.Client, isManager bool) *Collector {
+// New creates a Collector. probe is used to gate snapshot emission and to
+// re-discover isManager / selfNodeID after Docker daemon recovery.
+func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 	return &Collector{
 		docker:         docker,
-		isManager:      isManager,
+		probe:          probe,
 		resyncInterval: defaultResyncInterval,
 		refreshCh:      make(chan struct{}, 1),
 	}
@@ -75,52 +80,86 @@ func (coll *Collector) TriggerRefresh() {
 	}
 }
 
-// Run collects inventory until ctx is canceled. It sends an initial full snapshot,
-// subscribes to Docker events for incremental deltas, and periodically re-sends a
-// full snapshot to correct any drift.
+// Run collects inventory until ctx is canceled. It waits for the Docker daemon
+// to become available, sends an initial full snapshot, subscribes to Docker
+// events for incremental deltas, and periodically re-sends a full snapshot to
+// correct any drift.
+//
+// When the daemon becomes unreachable mid-session, Run pauses and waits for
+// recovery rather than sending empty snapshots (which would prune all inventory
+// rows on the controller side).
 func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 	log := logger.L()
 
-	engineInfo, infoErr := coll.docker.Info(ctx)
-	if infoErr != nil {
-		log.Warn("docker info failed, node id will be empty", slog.String("err", infoErr.Error()))
-	} else {
-		coll.selfNodeID = engineInfo.SwarmNodeID
+	for {
+		// Block until Docker daemon is reachable (probe retries with backoff).
+		snap, ok := coll.probe.WaitAvailable(ctx)
+		if !ok {
+			return // ctx canceled
+		}
+
+		coll.mu.Lock()
+		coll.selfNodeID = snap.Info.SwarmNodeID
+		coll.isManager = snap.Info.SwarmRole == "manager"
+		coll.mu.Unlock()
+
+		err := coll.sendSnapshot(ctx, sendFn)
+		if err != nil {
+			log.Warn("initial snapshot failed", slog.String("err", err.Error()))
+
+			if ctx.Err() != nil {
+				return
+			}
+
+			continue
+		}
+
+		ticker := time.NewTicker(coll.resyncInterval)
+		eventCh, errCh := coll.docker.Subscribe(ctx)
+
+		coll.runEvents(ctx, ticker, eventCh, errCh, sendFn)
+		ticker.Stop()
+
+		if ctx.Err() != nil {
+			return
+		}
+		// Docker events stream disconnected; loop back to WaitAvailable.
+		// If the daemon is still up, WaitAvailable returns immediately and we
+		// resubscribe. If it went down, we wait for recovery.
 	}
+}
 
-	err := coll.sendSnapshot(ctx, sendFn)
-	if err != nil {
-		log.Warn("initial snapshot failed", slog.String("err", err.Error()))
-
-		return
-	}
-
-	ticker := time.NewTicker(coll.resyncInterval)
-	defer ticker.Stop()
-
-	eventCh, errCh := coll.docker.Subscribe(ctx)
+// runEvents drives the incremental event loop. It returns when the Docker
+// events subscription disconnects or ctx is canceled.
+func (coll *Collector) runEvents(
+	ctx context.Context,
+	ticker *time.Ticker,
+	eventCh <-chan events.Message,
+	errCh <-chan error,
+	sendFn SendFn,
+) {
+	log := logger.L()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case evErr := <-errCh:
-			log.Warn("docker events disconnected, resyncing",
-				slog.String("err", evErr.Error()),
-			)
+			log.Warn("docker events disconnected", slog.String("err", evErr.Error()))
+			// Force an immediate probe re-poll so WaitAvailable won't unblock
+			// with a stale "available" snapshot if the daemon just went away.
+			coll.probe.Recheck(ctx)
 
-			_ = coll.sendSnapshot(ctx, sendFn)
-
-			eventCh, errCh = coll.docker.Subscribe(ctx)
+			return // outer loop calls WaitAvailable before resubscribing
 		case msg := <-eventCh:
 			coll.handleEvent(ctx, &msg, sendFn)
 		case <-coll.refreshCh:
-			err = coll.sendSnapshot(ctx, sendFn)
+			err := coll.sendSnapshot(ctx, sendFn)
 			if err != nil {
 				log.Warn("refresh snapshot failed", slog.String("err", err.Error()))
 			}
 		case <-ticker.C:
-			err = coll.sendSnapshot(ctx, sendFn)
+			err := coll.sendSnapshot(ctx, sendFn)
 			if err != nil {
 				log.Warn("periodic snapshot failed", slog.String("err", err.Error()))
 			}
@@ -129,9 +168,23 @@ func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 }
 
 func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
-	snapshot := coll.buildFullSnapshot(ctx)
+	// Guard against sending an empty snapshot when the daemon is unreachable —
+	// an empty snapshot would prune all inventory rows on the controller side.
+	if !coll.probe.Available() {
+		return nil
+	}
 
-	err := sendFn(wire.TypeInventorySnapshot, snapshot)
+	snapshot, err := coll.buildFullSnapshot(ctx)
+	if err != nil {
+		// At least one kind-list failed. Skip this send to avoid a partial
+		// snapshot pruning inventory rows the daemon can no longer serve.
+		logger.L().
+			Warn("snapshot skipped: one or more kind-lists failed", slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, snapshot)
 	if err != nil {
 		return err
 	}
@@ -241,7 +294,11 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 }
 
 func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) error {
-	if !coll.isManager {
+	coll.mu.RLock()
+	isManager := coll.isManager
+	coll.mu.RUnlock()
+
+	if !isManager {
 		return nil
 	}
 
@@ -315,7 +372,9 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 	return nil
 }
 
-func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySnapshotPayload {
+func (coll *Collector) buildFullSnapshot(
+	ctx context.Context,
+) (*wire.InventorySnapshotPayload, error) {
 	snap := &wire.InventorySnapshotPayload{
 		Kinds: []wire.InventoryKind{
 			wire.KindNode,
@@ -325,7 +384,11 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 		},
 	}
 
-	if coll.isManager {
+	coll.mu.RLock()
+	isManager := coll.isManager
+	coll.mu.RUnlock()
+
+	if isManager {
 		snap.Kinds = append(snap.Kinds,
 			wire.KindService,
 			wire.KindTask,
@@ -334,18 +397,18 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 		)
 	}
 
-	log := logger.L()
+	var errs []error
 
 	nodes, err := coll.collectNodes(ctx)
 	if err != nil {
-		log.Warn("node list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("nodes: %w", err))
 	} else {
 		snap.Nodes = nodes
 	}
 
 	containers, err := coll.docker.ListContainers(ctx)
 	if err != nil {
-		log.Warn("container list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("containers: %w", err))
 	} else {
 		snap.Containers = make([]wire.ContainerRecord, 0, len(containers))
 
@@ -359,7 +422,7 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 
 	networks, err := coll.docker.ListNetworks(ctx)
 	if err != nil {
-		log.Warn("network list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("networks: %w", err))
 	} else {
 		snap.Networks = make([]wire.NetworkRecord, 0, len(networks))
 
@@ -370,7 +433,7 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 
 	volumes, err := coll.docker.ListVolumes(ctx)
 	if err != nil {
-		log.Warn("volume list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("volumes: %w", err))
 	} else {
 		snap.Volumes = make([]wire.VolumeRecord, 0, len(volumes))
 
@@ -379,15 +442,22 @@ func (coll *Collector) buildFullSnapshot(ctx context.Context) *wire.InventorySna
 		}
 	}
 
-	if coll.isManager {
-		coll.collectManagerResources(ctx, snap)
+	if isManager {
+		mgrErr := coll.collectManagerResources(ctx, snap)
+		if mgrErr != nil {
+			errs = append(errs, mgrErr)
+		}
 	}
 
-	return snap
+	return snap, errors.Join(errs...)
 }
 
 func (coll *Collector) collectNodes(ctx context.Context) ([]wire.NodeRecord, error) {
-	if !coll.isManager {
+	coll.mu.RLock()
+	isManager := coll.isManager
+	coll.mu.RUnlock()
+
+	if !isManager {
 		return nil, nil
 	}
 
@@ -423,12 +493,12 @@ func (coll *Collector) collectNodes(ctx context.Context) ([]wire.NodeRecord, err
 func (coll *Collector) collectManagerResources(
 	ctx context.Context,
 	snap *wire.InventorySnapshotPayload,
-) {
-	log := logger.L()
+) error {
+	var errs []error
 
 	services, err := coll.docker.ListServices(ctx)
 	if err != nil {
-		log.Warn("service list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("services: %w", err))
 	} else {
 		snap.Services = make([]wire.ServiceRecord, 0, len(services))
 
@@ -439,7 +509,7 @@ func (coll *Collector) collectManagerResources(
 
 	tasks, err := coll.docker.ListTasks(ctx)
 	if err != nil {
-		log.Warn("task list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("tasks: %w", err))
 	} else {
 		snap.Tasks = make([]wire.TaskRecord, 0, len(tasks))
 
@@ -450,7 +520,7 @@ func (coll *Collector) collectManagerResources(
 
 	configs, err := coll.docker.ListConfigs(ctx)
 	if err != nil {
-		log.Warn("config list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("configs: %w", err))
 	} else {
 		snap.Configs = make([]wire.ConfigRecord, 0, len(configs))
 
@@ -461,7 +531,7 @@ func (coll *Collector) collectManagerResources(
 
 	secrets, err := coll.docker.ListSecrets(ctx)
 	if err != nil {
-		log.Warn("secret list failed", slog.String("err", err.Error()))
+		errs = append(errs, fmt.Errorf("secrets: %w", err))
 	} else {
 		snap.Secrets = make([]wire.SecretRecord, 0, len(secrets))
 
@@ -469,6 +539,8 @@ func (coll *Collector) collectManagerResources(
 			snap.Secrets = append(snap.Secrets, secretInfoToRecord(&secrets[idx]))
 		}
 	}
+
+	return errors.Join(errs...)
 }
 
 func containerInfoToRecord(

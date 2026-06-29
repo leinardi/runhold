@@ -31,8 +31,21 @@ export function useOfflineAgents() {
     (data.value ?? []).filter((agent) => agent.status === 'offline'),
   )
 
+  const degradedAgents = computed(() =>
+    (data.value ?? []).filter((agent) => agent.status === 'degraded'),
+  )
+
+  const unhealthyAgents = computed(() => [
+    ...offlineAgents.value,
+    ...degradedAgents.value,
+  ])
+
   return {
     offlineAgents,
     offlineAgentCount: computed(() => offlineAgents.value.length),
+    degradedAgents,
+    degradedAgentCount: computed(() => degradedAgents.value.length),
+    unhealthyAgents,
+    unhealthyAgentCount: computed(() => unhealthyAgents.value.length),
   }
 }

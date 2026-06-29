@@ -83,6 +83,7 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { useToast } from '@/composables/useToast'
 import { formatRelative } from '@/composables/useTimeFormat'
+import { isAgentUnreachable } from '@/composables/useAgentReachability'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -169,7 +170,7 @@ const agentStatus = computed(() => {
   if (s === 'online' || s === 'degraded' || s === 'offline') return s
   return 'unknown' as const
 })
-const isOffline = computed(() => agentStatus.value === 'offline')
+const isOffline = computed(() => isAgentUnreachable(agentStatus.value))
 const isDegraded = computed(() => agentStatus.value === 'degraded')
 
 const containerNode = computed(() =>
@@ -520,6 +521,8 @@ const runtimeRows = computed((): KVRow[] => {
           <ActionBtn
             :icon="SquareTerminal"
             :label="t('containers.detail.action.terminal')"
+            :disabled="isOffline"
+            :reason="t('containers.detail.actionReason.agentOffline')"
             @click="openRuntime('terminal')"
           />
           <ActionBtn

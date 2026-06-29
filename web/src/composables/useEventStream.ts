@@ -76,7 +76,10 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     },
-    'agent.status_changed': () => void queryClient.invalidateQueries({ queryKey: agentKeys.all }),
+    'agent.status_changed': () => {
+      void queryClient.invalidateQueries({ queryKey: agentKeys.all })
+      void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+    },
     'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
     'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),
     'digest_refresh.applied': (payload) => {

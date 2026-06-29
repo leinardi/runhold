@@ -142,13 +142,54 @@ func (qrs *Queries) ReenrollAgent(
 	return agentID, nil
 }
 
-// UpdateAgentStatus sets the status column for the given agent.
-func (qrs *Queries) UpdateAgentStatus(ctx context.Context, agentID, status string) error {
-	const updateStatusQuery = `UPDATE agents SET status = ? WHERE agent_id = ?`
+// UpdateAgentStatusParams holds the parameters for UpdateAgentStatus.
+type UpdateAgentStatusParams struct {
+	AgentID   string
+	Status    string
+	LastError string // empty string clears last_error in the DB
+}
 
-	_, err := qrs.sqlDB.ExecContext(ctx, updateStatusQuery, status, agentID)
+// UpdateAgentStatus sets the status and last_error columns for the given agent.
+func (qrs *Queries) UpdateAgentStatus(ctx context.Context, params UpdateAgentStatusParams) error {
+	const updateStatusQuery = `UPDATE agents SET status = ?, last_error = ? WHERE agent_id = ?`
+
+	var lastErr sql.NullString
+	if params.LastError != "" {
+		lastErr = sql.NullString{String: params.LastError, Valid: true}
+	}
+
+	_, err := qrs.sqlDB.ExecContext(ctx, updateStatusQuery, params.Status, lastErr, params.AgentID)
 	if err != nil {
-		return fmt.Errorf("update agent status %q: %w", agentID, err)
+		return fmt.Errorf("update agent status %q: %w", params.AgentID, err)
+	}
+
+	return nil
+}
+
+// UpdateAgentEngineInfoParams holds the parameters for UpdateAgentEngineInfo.
+type UpdateAgentEngineInfoParams struct {
+	AgentID       string
+	Hostname      string
+	OS            string
+	Arch          string
+	EngineVersion string
+	SwarmRole     string
+}
+
+// UpdateAgentEngineInfo refreshes the engine metadata for an enrolled agent.
+// Called when the hub receives a hello with DockerAvailable=true.
+func (qrs *Queries) UpdateAgentEngineInfo(
+	ctx context.Context,
+	params *UpdateAgentEngineInfoParams,
+) error {
+	const query = `UPDATE agents SET hostname = ?, os = ?, arch = ?, engine_version = ?, swarm_role = ? WHERE agent_id = ?`
+
+	_, err := qrs.sqlDB.ExecContext(ctx, query,
+		params.Hostname, params.OS, params.Arch, params.EngineVersion, params.SwarmRole,
+		params.AgentID,
+	)
+	if err != nil {
+		return fmt.Errorf("update agent engine info %q: %w", params.AgentID, err)
 	}
 
 	return nil

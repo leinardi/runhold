@@ -35,6 +35,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -54,35 +55,69 @@ type Client struct {
 	agentID       string
 	rawToken      string
 	hello         *wire.HelloPayload
+	probe         *dockerhealth.Probe
 	coll          *collector.Collector
 	exec          *executor.Executor
 	logMgr        *logstream.Manager
 	tlsCfg        *tls.Config
 
-	mu sync.Mutex // protects concurrent wsjson.Write calls on the same conn
+	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
+	mu       sync.Mutex    // protects concurrent wsjson.Write calls on the same conn
+	notifyCh chan struct{} // probe signals an immediate hello+heartbeat on this channel
 }
 
-// New creates a Client. coll drives inventory collection and sends snapshots/deltas.
-// exec handles synchronous action.request messages. logMgr handles log streaming actions.
+// New creates a Client. probe is used to update hello and heartbeat payloads on
+// Docker daemon state transitions. coll drives inventory collection. exec handles
+// synchronous action.request messages. logMgr handles log streaming.
 // tlsCfg is applied to the WebSocket dial; pass nil to use the system default.
 func New(
 	controllerURL, agentID, rawToken string,
 	hello *wire.HelloPayload,
+	probe *dockerhealth.Probe,
 	coll *collector.Collector,
 	exec *executor.Executor,
 	logMgr *logstream.Manager,
 	tlsCfg *tls.Config,
 ) *Client {
-	return &Client{
+	cli := &Client{
 		controllerURL: controllerURL,
 		agentID:       agentID,
 		rawToken:      rawToken,
 		hello:         hello,
+		probe:         probe,
 		coll:          coll,
 		exec:          exec,
 		logMgr:        logMgr,
 		tlsCfg:        tlsCfg,
+		notifyCh:      make(chan struct{}, 1),
 	}
+
+	// Register a probe callback to update the hello payload and trigger an
+	// immediate hello+heartbeat when the Docker engine state changes.
+	probe.OnChange(func(snap dockerhealth.Snapshot) {
+		cli.helloMu.Lock()
+
+		cli.hello.DockerAvailable = snap.Available
+		cli.hello.DockerError = snap.ErrMsg
+
+		if snap.Available && snap.Info != nil {
+			cli.hello.Hostname = snap.Info.Hostname
+			cli.hello.OS = snap.Info.OS
+			cli.hello.Arch = snap.Info.Arch
+			cli.hello.EngineVersion = snap.Info.EngineVersion
+			cli.hello.SwarmRole = snap.Info.SwarmRole
+		}
+
+		cli.helloMu.Unlock()
+
+		// Signal heartbeat loop to send immediately (non-blocking; drop if already pending).
+		select {
+		case cli.notifyCh <- struct{}{}:
+		default:
+		}
+	})
+
+	return cli
 }
 
 // Run connects to the controller and reconnects on failure until ctx is canceled.
@@ -132,7 +167,7 @@ func (cli *Client) connect(ctx context.Context) error {
 		return fmt.Errorf("dial controller: %w", err)
 	}
 
-	if httpResp != nil {
+	if httpResp != nil && httpResp.Body != nil {
 		httpResp.Body.Close()
 	}
 
@@ -147,7 +182,11 @@ func (cli *Client) connect(ctx context.Context) error {
 
 	sendFn := cli.makeSendFn(sessCtx, conn)
 
-	err = sendFn(wire.TypeHello, cli.hello)
+	cli.helloMu.Lock()
+	helloCopy := *cli.hello
+	cli.helloMu.Unlock()
+
+	err = sendFn(wire.TypeHello, &helloCopy)
 	if err != nil {
 		return fmt.Errorf("send hello: %w", err)
 	}
@@ -160,7 +199,7 @@ func (cli *Client) connect(ctx context.Context) error {
 
 	// Launch heartbeat goroutine; cancel session if it exits unexpectedly.
 	go func() {
-		heartbeatLoop(sessCtx, sendFn)
+		cli.heartbeatLoop(sessCtx, sendFn)
 		sessCancel()
 	}()
 
@@ -324,7 +363,11 @@ func (cli *Client) handleLogsStop(req *wire.ActionRequestPayload, sendFn collect
 	}
 }
 
-func heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
+// heartbeatLoop sends periodic heartbeats and also reacts immediately whenever the
+// probe signals a Docker engine state transition (via cli.notifyCh). On a transition
+// the updated hello payload is re-sent so the hub refreshes engine metadata, followed
+// by a heartbeat carrying the new docker health status.
+func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
 
@@ -332,13 +375,48 @@ func heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			err := sendFn(wire.TypeHeartbeat, struct{}{})
-			if err != nil {
-				logger.L().Warn("heartbeat failed", slog.String("err", err.Error()))
+		case <-cli.notifyCh:
+			// Probe state changed — re-send hello with updated engine info so the hub
+			// can refresh metadata, then send a heartbeat with the new health status.
+			cli.helloMu.Lock()
+			helloCopy := *cli.hello
+			cli.helloMu.Unlock()
 
+			err := sendFn(wire.TypeHello, &helloCopy)
+			if err != nil {
+				logger.L().Warn("re-send hello failed", slog.String("err", err.Error()))
+
+				return
+			}
+
+			err = cli.sendHeartbeat(ctx, sendFn)
+			if err != nil {
+				return
+			}
+		case <-ticker.C:
+			err := cli.sendHeartbeat(ctx, sendFn)
+			if err != nil {
 				return
 			}
 		}
 	}
+}
+
+func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) error {
+	snap := cli.probe.Snapshot()
+	payload := wire.HeartbeatPayload{
+		DockerAvailable: snap.Available,
+		DockerError:     snap.ErrMsg,
+	}
+
+	err := sendFn(wire.TypeHeartbeat, payload)
+	if err != nil {
+		logger.L().Warn("heartbeat failed", slog.String("err", err.Error()))
+
+		return err
+	}
+
+	_ = ctx // ctx reserved for future timeout use
+
+	return nil
 }

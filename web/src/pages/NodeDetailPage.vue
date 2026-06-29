@@ -46,6 +46,7 @@ import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import { isAgentUnreachable } from '@/composables/useAgentReachability'
 
 const route = useRoute()
 const router = useRouter()
@@ -94,7 +95,7 @@ const platformByImageRef = computed<Map<string, string>>(() => {
   return result
 })
 
-const isOffline = computed(() => node.value?.agentStatus === 'offline')
+const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
 const isLeader = computed(() => node.value?.managerStatus === 'leader')
 const auditEvents = computed(() => auditData.value?.events ?? [])
 

@@ -41,6 +41,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/audit"
@@ -237,19 +238,32 @@ func launchAgent(t *testing.T, controllerURL, agentID, rawToken, dockerHost stri
 	require.NoError(t, err, "agent docker info")
 
 	hello := &wire.HelloPayload{
-		Hostname:      info.Hostname,
-		OS:            info.OS,
-		Arch:          info.Arch,
-		EngineVersion: info.EngineVersion,
-		SwarmRole:     info.SwarmRole,
+		Hostname:        info.Hostname,
+		OS:              info.OS,
+		Arch:            info.Arch,
+		EngineVersion:   info.EngineVersion,
+		SwarmRole:       info.SwarmRole,
+		DockerAvailable: true,
 	}
 
-	isManager := info.SwarmRole == "manager"
-	coll := collector.New(dockerCli, isManager)
+	probe := dockerhealth.New(dockerCli)
+	go probe.Run(ctx)
+
+	coll := collector.New(dockerCli, probe)
 	exec := executor.New(dockerCli, coll.TriggerRefresh)
 	logMgr := logstream.New(dockerCli)
 
-	agentClient := agentTransport.New(controllerURL, agentID, rawToken, hello, coll, exec, logMgr)
+	agentClient := agentTransport.New(
+		controllerURL,
+		agentID,
+		rawToken,
+		hello,
+		probe,
+		coll,
+		exec,
+		logMgr,
+		nil,
+	)
 	go agentClient.Run(ctx)
 }
 
@@ -308,8 +322,8 @@ func TestE2E_Enrollment(t *testing.T) {
 		fix.mustPost(subT, "/api/agents/enroll", body, http.StatusUnauthorized, nil)
 	})
 
-	t.Run("duplicate_hostname_rejected", func(subT *testing.T) {
-		fix.enroll(subT, testBootstrapToken, "dup-node")
+	t.Run("duplicate_hostname_reenrolls", func(subT *testing.T) {
+		firstAgentID, firstToken := fix.enroll(subT, testBootstrapToken, "dup-node")
 
 		body := map[string]string{
 			"bootstrapToken": testBootstrapToken,
@@ -320,7 +334,15 @@ func TestE2E_Enrollment(t *testing.T) {
 			"swarmRole":      "manager",
 		}
 
-		fix.mustPost(subT, "/api/agents/enroll", body, http.StatusConflict, nil)
+		var resp struct {
+			AgentID string `json:"agentId"`
+			Token   string `json:"token"`
+		}
+
+		fix.mustPost(subT, "/api/agents/enroll", body, http.StatusCreated, &resp)
+		assert.Equal(subT, firstAgentID, resp.AgentID)
+		assert.NotEmpty(subT, resp.Token)
+		assert.NotEqual(subT, firstToken, resp.Token)
 	})
 }
 

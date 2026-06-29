@@ -57,12 +57,12 @@ function replicaDeficitProblems(services: Service[], navigate: (id: string) => v
 
 function agentOfflineProblems(agents: Agent[], navigate: () => void): Problem[] {
   return agents
-    .filter((a) => a.status === 'offline')
+    .filter((a) => a.status === 'offline' || a.status === 'degraded')
     .map((a) => ({
       icon: WifiOff,
       severity: 'warn' as const,
       title: a.displayName || a.hostname,
-      detail: 'agent offline',
+      detail: a.status === 'degraded' ? 'docker daemon unreachable' : 'agent offline',
       kind: 'agent offline',
       navigate,
     }))

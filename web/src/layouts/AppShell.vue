@@ -38,29 +38,62 @@ import { formatRelative } from '@/composables/useTimeFormat'
 const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
-const { offlineAgents, offlineAgentCount } = useOfflineAgents()
+const { offlineAgents, offlineAgentCount, degradedAgents, degradedAgentCount } = useOfflineAgents()
 
 // fallow-ignore-next-line complexity
-const offlineAgentBanner = computed(() => {
-  const [first] = offlineAgents.value
-  if (!first) return null
-  const nodeName = first.displayName || first.hostname
-  if (offlineAgentCount.value === 1) {
+const agentBanner = computed(() => {
+  // Degraded agents (docker daemon unreachable) take priority over offline agents.
+  const degraded = degradedAgents.value
+  const offline = offlineAgents.value
+
+  if (degraded.length > 0) {
+    const [first] = degraded
+    const nodeName = first.displayName || first.hostname
+    if (degradedAgentCount.value === 1) {
+      return {
+        kind: 'single' as const,
+        severity: 'degraded' as const,
+        nodeId: first.nodeId ?? first.agentId,
+        nodeName,
+        message: t('shell.banner.agentSingleDegraded'),
+        lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : null,
+        lastError: first.lastError ?? null,
+      }
+    }
     return {
-      kind: 'single' as const,
+      kind: 'multiple' as const,
+      severity: 'degraded' as const,
       nodeId: first.nodeId ?? first.agentId,
-      nodeName,
-      message: t('shell.banner.agentSingleOffline'),
+      nodeName: `${degradedAgentCount.value}`,
+      message: t('shell.banner.agentMultiDegraded'),
+      lastContact: null,
+    }
+  }
+
+  if (offline.length > 0) {
+    const [first] = offline
+    const nodeName = first.displayName || first.hostname
+    if (offlineAgentCount.value === 1) {
+      return {
+        kind: 'single' as const,
+        severity: 'offline' as const,
+        nodeId: first.nodeId ?? first.agentId,
+        nodeName,
+        message: t('shell.banner.agentSingleOffline'),
+        lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
+      }
+    }
+    return {
+      kind: 'multiple' as const,
+      severity: 'offline' as const,
+      nodeId: first.nodeId ?? first.agentId,
+      nodeName: `${offlineAgentCount.value} agents`,
+      message: t('shell.banner.agentMultiOffline'),
       lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
     }
   }
-  return {
-    kind: 'multiple' as const,
-    nodeId: first.nodeId ?? first.agentId,
-    nodeName: `${offlineAgentCount.value} agents`,
-    message: t('shell.banner.agentMultiOffline'),
-    lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : 'unknown',
-  }
+
+  return null
 })
 
 useKeyboardNav()
@@ -90,8 +123,9 @@ useEventStream()
 
       <Transition name="banner">
         <div
-          v-if="offlineAgentBanner"
+          v-if="agentBanner"
           class="agent-banner"
+          :class="`agent-banner--${agentBanner.severity}`"
           role="alert"
         >
           <TriangleAlert
@@ -101,16 +135,23 @@ useEventStream()
             class="agent-banner__icon"
           />
           <span class="agent-banner__message">
-            <template v-if="offlineAgentBanner.kind === 'single'">
-              {{ t('shell.banner.agentOnNode') }} <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
+            <template v-if="agentBanner.kind === 'single'">
+              {{ t('shell.banner.agentOnNode') }} <span class="agent-banner__node">{{ agentBanner.nodeName }}</span> {{ agentBanner.message }}
             </template>
             <template v-else>
-              <span class="agent-banner__node">{{ offlineAgentBanner.nodeName }}</span> {{ offlineAgentBanner.message }}
+              <span class="agent-banner__node">{{ agentBanner.nodeName }}</span> {{ agentBanner.message }}
             </template>
-            <span class="agent-banner__faint"> {{ t('shell.banner.lastContact', { time: offlineAgentBanner.lastContact }) }}</span>
+            <span
+              v-if="agentBanner.lastContact"
+              class="agent-banner__faint"
+            > {{ t('shell.banner.lastContact', { time: agentBanner.lastContact }) }}</span>
+            <span
+              v-if="'lastError' in agentBanner && agentBanner.lastError"
+              class="agent-banner__faint agent-banner__last-error"
+            > — {{ agentBanner.lastError }}</span>
           </span>
           <RouterLink
-            :to="`/nodes/${offlineAgentBanner.nodeId}`"
+            :to="`/nodes/${agentBanner.nodeId}`"
             class="agent-banner__link"
           >
             {{ t('shell.banner.viewNode') }}
@@ -204,6 +245,15 @@ useEventStream()
 
 .agent-banner__faint {
   color: var(--fg-faint);
+}
+
+.agent-banner__last-error {
+  display: inline-block;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .agent-banner__link {

@@ -72,10 +72,11 @@ type Hub struct {
 }
 
 type session struct {
-	agentID string
-	conn    *websocket.Conn
-	sendCh  chan wire.Envelope
-	done    chan struct{} // closed when the session's read loop exits
+	agentID          string
+	conn             *websocket.Conn
+	sendCh           chan wire.Envelope
+	done             chan struct{} // closed when the session's read loop exits
+	lastDockerStatus string        // last status written by updateDockerHealth; "" on first call
 }
 
 // New returns a Hub backed by queries. bus may be nil; when non-nil, the hub publishes
@@ -328,24 +329,26 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 
 	defer log.Info("agent disconnected")
 
-	statusErr := hub.queries.UpdateAgentStatus(ctx, sess.agentID, "online")
+	statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: sess.agentID,
+		Status:  "online",
+	})
 	if statusErr != nil {
 		log.Warn("set agent online", slog.String("err", statusErr.Error()))
 	}
 
-	hub.publishAgentStatus(sess.agentID, "connected")
+	hub.publishAgentStatus(sess.agentID, "online")
 
 	defer func() {
-		statusErr := hub.queries.UpdateAgentStatus(
-			ctx,
-			sess.agentID,
-			"offline",
-		)
+		statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+			AgentID: sess.agentID,
+			Status:  "offline",
+		})
 		if statusErr != nil {
 			log.Warn("set agent offline", slog.String("err", statusErr.Error()))
 		}
 
-		hub.publishAgentStatus(sess.agentID, "disconnected")
+		hub.publishAgentStatus(sess.agentID, "offline")
 	}()
 
 	go writeLoop(ctx, sess)
@@ -376,6 +379,7 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	}
 }
 
+//nolint:gocyclo,cyclop // inherent: dispatches over all wire message types
 func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Envelope) error {
 	switch env.Type {
 	case wire.TypeHeartbeat:
@@ -385,6 +389,13 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		})
 		if err != nil {
 			return fmt.Errorf("update last_seen_at: %w", err)
+		}
+
+		var hb wire.HeartbeatPayload
+
+		jsonErr := json.Unmarshal(env.Payload, &hb)
+		if jsonErr == nil {
+			hub.updateDockerHealth(ctx, sess, hb.DockerAvailable, hb.DockerError)
 		}
 	case wire.TypeInventorySnapshot:
 		err := hub.handleInventorySnapshot(ctx, sess, env)
@@ -409,12 +420,72 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 	case wire.TypeLogsEnd:
 		hub.handleLogsEnd(env.Payload)
 	case wire.TypeHello:
-		// hello acknowledged; agent_id verified via auth header
+		var hello wire.HelloPayload
+
+		jsonErr := json.Unmarshal(env.Payload, &hello)
+		if jsonErr == nil {
+			hub.updateDockerHealth(ctx, sess, hello.DockerAvailable, hello.DockerError)
+
+			if hello.DockerAvailable && hello.EngineVersion != "" {
+				infoErr := hub.queries.UpdateAgentEngineInfo(ctx, &db.UpdateAgentEngineInfoParams{
+					AgentID:       sess.agentID,
+					Hostname:      hello.Hostname,
+					OS:            hello.OS,
+					Arch:          hello.Arch,
+					EngineVersion: hello.EngineVersion,
+					SwarmRole:     hello.SwarmRole,
+				})
+				if infoErr != nil {
+					logger.L().Warn("update agent engine info",
+						slog.String("agent_id", sess.agentID),
+						slog.String("err", infoErr.Error()),
+					)
+				}
+			}
+		}
 	case wire.TypeError, wire.TypePing:
 		// not sent by agents in this direction; ignore
 	}
 
 	return nil
+}
+
+// updateDockerHealth flips the agent status between "online" and "degraded" based
+// on whether the agent's local Docker daemon is reachable. The status change is
+// persisted to the DB and published on the event bus so the frontend banner updates.
+// It is a no-op when the derived status has not changed since the last call for
+// this session, preventing redundant DB writes and SSE events on each heartbeat.
+func (hub *Hub) updateDockerHealth(
+	ctx context.Context,
+	sess *session,
+	available bool,
+	dockerErr string,
+) {
+	status := "online"
+	if !available {
+		status = "degraded"
+	}
+
+	if sess.lastDockerStatus == status {
+		return
+	}
+
+	sess.lastDockerStatus = status
+
+	err := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID:   sess.agentID,
+		Status:    status,
+		LastError: dockerErr,
+	})
+	if err != nil {
+		logger.L().Warn("update agent docker health",
+			slog.String("agent_id", sess.agentID),
+			slog.String("status", status),
+			slog.String("err", err.Error()),
+		)
+	}
+
+	hub.publishAgentStatus(sess.agentID, status)
 }
 
 func (hub *Hub) handleInventorySnapshot(

@@ -36,6 +36,7 @@ import (
 	"syscall"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/agentstate"
@@ -84,10 +85,15 @@ func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	engineInfo, err := dockerCli.Info(ctx)
-	if err != nil {
-		return fmt.Errorf("docker info: %w", err)
-	}
+	// Probe the Docker daemon health without blocking startup.
+	// If the daemon is unreachable we still enroll and connect to the controller
+	// so the UI can surface a "degraded" banner. The probe retries automatically
+	// and triggers callbacks when the daemon becomes available or goes away.
+	probe := dockerhealth.New(dockerCli)
+
+	engineInfo, dockerErr := dockerCli.Info(ctx)
+
+	hello := buildHello(engineInfo, dockerErr)
 
 	state, err := agentstate.Load(cfg.DataDir)
 	if errors.Is(err, agentstate.ErrNotFound) {
@@ -104,22 +110,13 @@ func run() error {
 		return fmt.Errorf("load agent state: %w", err)
 	}
 
-	hello := &wire.HelloPayload{
-		Hostname:      engineInfo.Hostname,
-		OS:            engineInfo.OS,
-		Arch:          engineInfo.Arch,
-		EngineVersion: engineInfo.EngineVersion,
-		SwarmRole:     engineInfo.SwarmRole,
-	}
-
-	isManager := engineInfo.SwarmRole == "manager"
-	coll := collector.New(dockerCli, isManager)
+	coll := collector.New(dockerCli, probe)
 	exec := executor.New(dockerCli, coll.TriggerRefresh)
 	logMgr := logstream.New(dockerCli)
 
 	log.Info("starting agent",
 		slog.String("agent_id", state.AgentID),
-		slog.Bool("is_manager", isManager),
+		slog.Bool("docker_available", engineInfo != nil),
 	)
 
 	tlsCfg, err := buildTLSConfig(cfg)
@@ -132,14 +129,46 @@ func run() error {
 		state.AgentID,
 		state.Token,
 		hello,
+		probe,
 		coll,
 		exec,
 		logMgr,
 		tlsCfg,
 	)
+
+	// Run the health probe in the background for the lifetime of the agent.
+	go probe.Run(ctx)
+
 	agentClient.Run(ctx)
 
 	return nil
+}
+
+// buildHello constructs the initial hello payload from engine info.
+// When engineInfo is nil (daemon unreachable), placeholder values are used
+// and DockerAvailable is set to false.
+func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPayload {
+	hello := &wire.HelloPayload{
+		DockerAvailable: info != nil,
+		SwarmRole:       "none",
+	}
+
+	if info != nil {
+		hello.Hostname = info.Hostname
+		hello.OS = info.OS
+		hello.Arch = info.Arch
+		hello.EngineVersion = info.EngineVersion
+		hello.SwarmRole = info.SwarmRole
+	} else {
+		hostname, _ := os.Hostname()
+		hello.Hostname = hostname
+
+		if dockerErr != nil {
+			hello.DockerError = dockerErr.Error()
+		}
+	}
+
+	return hello
 }
 
 type enrollRequestBody struct {
@@ -163,11 +192,18 @@ func enroll(
 ) (*agentstate.State, error) {
 	reqBody := enrollRequestBody{
 		BootstrapToken: cfg.Controller.BootstrapToken,
-		Hostname:       info.Hostname,
-		OS:             info.OS,
-		Arch:           info.Arch,
-		EngineVersion:  info.EngineVersion,
-		SwarmRole:      info.SwarmRole,
+		SwarmRole:      "none",
+	}
+
+	if info != nil {
+		reqBody.Hostname = info.Hostname
+		reqBody.OS = info.OS
+		reqBody.Arch = info.Arch
+		reqBody.EngineVersion = info.EngineVersion
+		reqBody.SwarmRole = info.SwarmRole
+	} else {
+		hostname, _ := os.Hostname()
+		reqBody.Hostname = hostname
 	}
 
 	bodyJSON, err := json.Marshal(reqBody)

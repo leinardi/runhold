@@ -21,6 +21,7 @@
 package nodes
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -144,6 +145,7 @@ type nodeJSON struct {
 	CPUCount      *int64           `json:"cpuCount"`
 	MemBytes      *int64           `json:"memBytes"`
 	LastSeenAt    *string          `json:"lastSeenAt"`
+	AgentStatus   *string          `json:"agentStatus"`
 }
 
 // List handles GET /api/nodes.
@@ -155,6 +157,8 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 		return
 	}
+
+	agentStatusByID := hdl.loadAgentStatusMap(req.Context())
 
 	result := make([]nodeJSON, 0, len(nodeRows))
 
@@ -173,6 +177,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 		if row.AgentID.Valid {
 			rec.AgentID = &row.AgentID.String
+
+			if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
+				rec.AgentStatus = &agentStatus
+			}
 		}
 
 		if row.ManagerStatus.Valid {
@@ -246,6 +254,11 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 
 	if row.AgentID.Valid {
 		rec.AgentID = &row.AgentID.String
+
+		agentStatusByID := hdl.loadAgentStatusMap(req.Context())
+		if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
+			rec.AgentStatus = &agentStatus
+		}
 	}
 
 	if row.ManagerStatus.Valid {
@@ -279,4 +292,22 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	if encErr != nil {
 		logger.L().Error("encode node", slog.String("err", encErr.Error()))
 	}
+}
+
+// loadAgentStatusMap returns a map of agentID → status for fast node enrichment.
+func (hdl *Handler) loadAgentStatusMap(ctx context.Context) map[string]string {
+	agents, err := hdl.queries.ListAgents(ctx)
+	if err != nil {
+		logger.L().Warn("list agents for node status", slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	statusMap := make(map[string]string, len(agents))
+
+	for idx := range agents {
+		statusMap[agents[idx].AgentID] = agents[idx].Status
+	}
+
+	return statusMap
 }
