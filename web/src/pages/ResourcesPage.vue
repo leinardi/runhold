@@ -235,29 +235,27 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
     </div>
 
     <!-- Tab bar -->
-    <div
-      class="tabs scroll-x"
-      style="margin-bottom: 14px"
-    >
-      <button
-        v-for="tab in RES_TABS"
-        :key="tab.id"
-        class="tab"
-        :class="{ active: activeTab === tab.id }"
-        @click="changeTab(tab.id)"
-      >
-        <component
-          :is="tab.icon"
-          :size="15"
-          :stroke-width="1.75"
-        />
-        <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-        {{ t(`resources.page.tabs.${tab.id}`) }}
-        <span
-          class="faint mono"
-          style="margin-left: 2px"
-        >{{ tabCounts[tab.id] }}</span>
-      </button>
+    <div class="resources__tabs">
+      <div class="tabs">
+        <button
+          v-for="tab in RES_TABS"
+          :key="tab.id"
+          class="tab"
+          :class="{ active: activeTab === tab.id }"
+          @click="changeTab(tab.id)"
+        >
+          <component
+            :is="tab.icon"
+            :size="15"
+            :stroke-width="1.75"
+          />
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ t(`resources.page.tabs.${tab.id}`) }}
+          <span
+            class="faint mono"
+          >{{ tabCounts[tab.id] }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- Filter bar -->
@@ -784,43 +782,18 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
   margin: 0;
 }
 
-.tabs {
-  display: flex;
-  gap: var(--space-0-5);
+.resources__tabs {
   margin-bottom: var(--space-3-5);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.scroll-x {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
-.tab {
-  height: 36px;
-  padding: 0 var(--space-3);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--fg-subtle);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  background: none;
-  border-top: none;
-  border-left: none;
-  border-right: none;
-  cursor: pointer;
-  white-space: nowrap;
+.resources__tabs > .tabs {
+  min-width: max-content;
 }
 
-.tab:hover {
-  color: var(--fg);
-}
-
-.tab.active {
-  color: var(--fg);
-  border-bottom-color: var(--primary);
+.tab .mono {
+  margin-left: var(--space-0-5);
 }
 
 .faint {
