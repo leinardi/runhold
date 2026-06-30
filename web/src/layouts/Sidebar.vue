@@ -214,7 +214,7 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
 
 .sidebar__logo-hold {
   color: var(--primary);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 .sidebar__nav {

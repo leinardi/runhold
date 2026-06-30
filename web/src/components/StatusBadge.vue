@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, CheckCircle, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
+import { AlertCircle, CircleCheck, Loader, Pause, PauseCircle, RotateCw, Square, XCircle, RefreshCw } from '@lucide/vue'
 import type { Status } from '@/lib/statusMap'
 
 
@@ -34,11 +34,11 @@ const { t } = useI18n()
 const config = computed(() => {
   switch (props.status) {
     case 'running':
-      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.running'), pulse: true }
+      return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.running'), pulse: true }
     case 'healthy':
-      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.healthy'), pulse: false }
+      return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.healthy'), pulse: false }
     case 'complete':
-      return { icon: CheckCircle, cls: 'status--ok', label: t('badges.status.complete'), pulse: false }
+      return { icon: CircleCheck, cls: 'status--ok', label: t('badges.status.complete'), pulse: false }
     case 'restarting':
       return { icon: RotateCw, cls: 'status--warn', label: t('badges.status.restarting'), pulse: false }
     case 'starting':
@@ -93,7 +93,7 @@ const config = computed(() => {
   border-radius: var(--radius-full);
   font-family: var(--font-cond);
   font-weight: var(--weight-semibold);
-  font-size: var(--text-caption);
+  font-size: var(--text-micro);
   letter-spacing: var(--tracking-caps-tight);
   text-transform: uppercase;
   border: 1px solid transparent;

@@ -48,19 +48,17 @@ const label = computed(() => {
   display: inline-flex;
   align-items: center;
   height: 20px;
-  padding: 0 var(--space-2-5);
-  font-size: var(--text-caption);
+  padding: 0 var(--space-2);
+  font-size: var(--text-micro);
   font-weight: var(--weight-semibold);
   border-radius: var(--radius-xs);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-subtle);
   background: var(--surface-3);
   color: var(--fg-muted);
 }
 
 .type-chip--lg {
-  height: 30px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-full);
-  font-size: var(--text-sm);
+  height: 24px;
+  font-size: var(--text-caption);
 }
 </style>
