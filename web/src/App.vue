@@ -41,7 +41,10 @@ onMounted(() => {
     <RouterView />
   </AppShell>
   <Toaster
-    rich-colors
     close-button
+    close-button-position="top-right"
+    position="bottom-right"
+    offset="var(--space-5)"
+    mobile-offset="var(--space-4)"
   />
 </template>

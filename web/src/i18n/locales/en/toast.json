@@ -21,7 +21,8 @@
       "removeError": "Failed to remove {name}"
     },
     "data": {
-      "refreshed": "Data refreshed"
+      "refreshed": "Data refreshed",
+      "inSync": "In sync with the controller."
     },
     "images": {
       "recheckDone": "Image check complete — {count} service(s) checked",

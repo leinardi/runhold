@@ -24,8 +24,9 @@ export function useToast() {
   const router = useRouter()
 
   // fallow-ignore-next-line complexity
-  function success(message: string, opts?: { actionLabel?: string; actionTo?: string }) {
+  function success(message: string, opts?: { actionLabel?: string; actionTo?: string; description?: string }) {
     toast.success(message, {
+      description: opts?.description,
       action:
         opts?.actionLabel && opts?.actionTo
           ? { label: opts.actionLabel, onClick: () => router.push(opts.actionTo!) }

@@ -94,7 +94,7 @@ async function refreshData() {
     await queryClient.invalidateQueries()
     lastRefresh.value = Date.now()
     clock.value = lastRefresh.value
-    toast.success(t('toast.data.refreshed'))
+    toast.success(t('toast.data.refreshed'), { description: t('toast.data.inSync') })
   } finally {
     refreshing.value = false
   }
