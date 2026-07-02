@@ -84,7 +84,7 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 
 	startedAt := ""
 
-	switch task.Status.State { //nolint:exhaustive // pre-running states carry no start timestamp
+	switch task.Status.State {
 	case swarm.TaskStateRunning, swarm.TaskStateComplete, swarm.TaskStateFailed,
 		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
 		if !task.Status.Timestamp.IsZero() {
@@ -94,7 +94,7 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 
 	finishedAt := ""
 
-	switch task.Status.State { //nolint:exhaustive // only terminal states carry a finish timestamp
+	switch task.Status.State {
 	case swarm.TaskStateComplete, swarm.TaskStateFailed,
 		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
 		if !task.Status.Timestamp.IsZero() {

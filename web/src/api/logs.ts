@@ -18,18 +18,27 @@
  */
 
 import { apiFetch } from './client'
+import type { components } from './types.gen'
 export type { LogLine } from './logEvents'
 
 interface LogStreamStarted {
   streamId: string
 }
 
-export function startServiceLogs(serviceId: string): Promise<LogStreamStarted> {
-  return apiFetch<LogStreamStarted>(`/api/services/${serviceId}/logs`, { method: 'POST' })
+export type LogsStartOptions = components['schemas']['LogsStartOptions']
+
+export function startServiceLogs(serviceId: string, options?: LogsStartOptions): Promise<LogStreamStarted> {
+  return apiFetch<LogStreamStarted>(`/api/services/${serviceId}/logs`, {
+    method: 'POST',
+    body: options ? JSON.stringify(options) : undefined,
+  })
 }
 
-export function startContainerLogs(containerId: string): Promise<LogStreamStarted> {
-  return apiFetch<LogStreamStarted>(`/api/containers/${containerId}/logs`, { method: 'POST' })
+export function startContainerLogs(containerId: string, options?: LogsStartOptions): Promise<LogStreamStarted> {
+  return apiFetch<LogStreamStarted>(`/api/containers/${containerId}/logs`, {
+    method: 'POST',
+    body: options ? JSON.stringify(options) : undefined,
+  })
 }
 
 export function stopLogStream(streamId: string): Promise<void> {

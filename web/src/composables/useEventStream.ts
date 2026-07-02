@@ -45,6 +45,9 @@ interface LogsChunkPayload {
 
 interface LogsEndPayload {
   streamId: string
+  reason?: string
+  code?: string
+  message?: string
 }
 
 type EventHandler = (payload: unknown) => void
@@ -112,7 +115,9 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
     },
     'logs.end': (payload) => {
       const end = payload as LogsEndPayload | undefined
-      if (end?.streamId) dispatchLogEnd(end.streamId)
+      if (end?.streamId) {
+        dispatchLogEnd(end.streamId, { reason: end.reason, code: end.code, message: end.message })
+      }
     },
   }
 }

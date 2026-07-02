@@ -200,7 +200,19 @@ describe('useEventStream / onmessage dispatch', () => {
 
   it('logs.end with streamId calls dispatchLogEnd', () => {
     fireMessage({ type: 'logs.end', payload: { streamId: 'stream-1' } })
-    expect(mockDispatchLogEnd).toHaveBeenCalledWith('stream-1')
+    expect(mockDispatchLogEnd).toHaveBeenCalledWith('stream-1', { reason: undefined, code: undefined, message: undefined })
+  })
+
+  it('logs.end with reason/code/message forwards them to dispatchLogEnd', () => {
+    fireMessage({
+      type: 'logs.end',
+      payload: { streamId: 'stream-1', reason: 'unsupported', code: 'log_driver_unsupported', message: 'driver "none" unsupported' },
+    })
+    expect(mockDispatchLogEnd).toHaveBeenCalledWith('stream-1', {
+      reason: 'unsupported',
+      code: 'log_driver_unsupported',
+      message: 'driver "none" unsupported',
+    })
   })
 
   it('logs.end without streamId does not call dispatchLogEnd', () => {

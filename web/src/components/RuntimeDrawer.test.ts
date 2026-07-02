@@ -17,14 +17,15 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 import type { LogLine } from '@/api/logs'
+import type { LogEndInfo } from '@/api/logEvents'
 import { makeTestI18n } from '@/test/i18n'
 
 const logMocks = vi.hoisted(() => ({
-  onEnd: null as (() => void) | null,
+  onEnd: null as ((info: LogEndInfo) => void) | null,
   onLines: null as ((lines: LogLine[]) => void) | null,
   startContainerLogs: vi.fn().mockResolvedValue({ streamId: 'stream-1' }),
   startServiceLogs: vi.fn().mockResolvedValue({ streamId: 'stream-service' }),
@@ -39,7 +40,7 @@ vi.mock('@/api/logs', () => ({
 }))
 
 vi.mock('@/api/logEvents', () => ({
-  subscribeLogStream: vi.fn((_streamId: string, lines: (value: LogLine[]) => void, end: () => void) => {
+  subscribeLogStream: vi.fn((_streamId: string, lines: (value: LogLine[]) => void, end: (info: LogEndInfo) => void) => {
     logMocks.onLines = lines
     logMocks.onEnd = end
     return logMocks.unsubscribe
@@ -76,7 +77,20 @@ function resetMocks() {
   logMocks.onEnd = null
 }
 
+const FIXED_NOW = new Date('2026-07-03T10:00:00Z')
+const DEFAULT_SINCE = new Date(FIXED_NOW.getTime() - 15 * 60_000).toISOString()
+const DEFAULT_UNTIL = FIXED_NOW.toISOString()
+
 describe('RuntimeDrawer logs', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXED_NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('starts, renders, and stops a container log stream', async () => {
     resetMocks()
 
@@ -86,12 +100,17 @@ describe('RuntimeDrawer logs', () => {
     })
 
     await flushPromises()
-    expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-1')
+    expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-1', {
+      follow: true,
+      tail: '1000',
+      since: DEFAULT_SINCE,
+      until: DEFAULT_UNTIL,
+    })
 
     const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
-    const endHandler = logMocks.onEnd as unknown as () => void
+    const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
     linesHandler([{ line: 'ready', stream: 'stdout', ts: '2026-01-01T00:00:00Z' }])
-    endHandler()
+    endHandler({})
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('[stdout] ready')
@@ -113,8 +132,142 @@ describe('RuntimeDrawer logs', () => {
     })
 
     await flushPromises()
-    expect(logMocks.startServiceLogs).toHaveBeenCalledWith('svc-1')
+    expect(logMocks.startServiceLogs).toHaveBeenCalledWith('svc-1', {
+      follow: true,
+      tail: '1000',
+      since: DEFAULT_SINCE,
+      until: DEFAULT_UNTIL,
+    })
     expect(logMocks.startContainerLogs).not.toHaveBeenCalled()
+  })
+
+  it('restarts the stream with since/until when the range picker changes', async () => {
+    resetMocks()
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+    expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(1)
+
+    const rangePicker = wrapper.findComponent({ name: 'RangePicker' })
+    const from = new Date('2026-01-01T00:00:00Z')
+    const to = new Date('2026-01-01T01:00:00Z')
+    rangePicker.vm.$emit('change', { from, to }, '1h')
+    await flushPromises()
+
+    expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+    expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(2)
+    expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
+      follow: true,
+      tail: '1000',
+      since: from.toISOString(),
+      until: to.toISOString(),
+    })
+  })
+
+  it('restarts the stream when the live-tail toggle is switched off', async () => {
+    resetMocks()
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+
+    const liveToggle = wrapper.findAll('button').find((b) => b.text().includes('Live tail'))
+    await liveToggle!.trigger('click')
+    await flushPromises()
+
+    expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(2)
+    expect(logMocks.startContainerLogs).toHaveBeenLastCalledWith('ctr-1', {
+      follow: false,
+      tail: '1000',
+      since: DEFAULT_SINCE,
+      until: DEFAULT_UNTIL,
+    })
+  })
+
+  it('downloads the currently visible lines as a text blob', async () => {
+    resetMocks()
+
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+
+    const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
+    linesHandler([{ line: 'hello world', stream: 'stdout' }])
+    await wrapper.vm.$nextTick()
+
+    const downloadBtn = wrapper.findAll('button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const blobArg = createObjectURL.mock.calls[0][0] as Blob
+    expect(blobArg.type).toBe('text/plain')
+    await expect(blobArg.text()).resolves.toContain('hello world')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+
+    clickSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('filters rendered lines by the search query', async () => {
+    resetMocks()
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+
+    const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
+    linesHandler([
+      { line: 'connection accepted', stream: 'stdout' },
+      { line: 'health check ok', stream: 'stdout' },
+    ])
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('connection accepted')
+    expect(wrapper.text()).toContain('health check ok')
+
+    const search = wrapper.findComponent({ name: 'SearchInput' })
+    await search.vm.$emit('update:modelValue', 'health')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('connection accepted')
+    expect(wrapper.text()).toContain('health check ok')
+  })
+
+  it('shows a driver-unsupported panel when logs.end carries that code', async () => {
+    resetMocks()
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+
+    const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+    endHandler({ reason: 'unsupported', code: 'log_driver_unsupported', message: 'driver "none" is unsupported' })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('driver "none" is unsupported')
+    expect(wrapper.text()).not.toContain('# stream ended')
   })
 })
 

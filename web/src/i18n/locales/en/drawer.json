@@ -29,7 +29,13 @@
       "capAll": "all lines",
       "starting": "Starting log stream…",
       "waiting": "Waiting for log lines…",
-      "ended": "# stream ended"
+      "ended": "# stream ended",
+      "search": "Search logs",
+      "download": "Download",
+      "downloadTitle": "Download the currently visible log lines",
+      "noMatches": "No log lines match your search.",
+      "truncatedNote": "Showing the last {cap} retrieved from the engine — choose \"All\" or a wider time range to see more.",
+      "driverUnsupported": "This container's logging driver does not support reading logs back through the Docker API."
     },
     "terminal": {
       "sectionAriaLabel": "Terminal",

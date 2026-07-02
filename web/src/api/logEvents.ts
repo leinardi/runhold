@@ -23,8 +23,14 @@ export interface LogLine {
   stream?: string
 }
 
+export interface LogEndInfo {
+  reason?: string
+  code?: string
+  message?: string
+}
+
 type LinesHandler = (lines: LogLine[]) => void
-type EndHandler = () => void
+type EndHandler = (info: LogEndInfo) => void
 
 const lineHandlers = new Map<string, Set<LinesHandler>>()
 const endHandlers = new Map<string, Set<EndHandler>>()
@@ -49,6 +55,6 @@ export function dispatchLogChunk(streamId: string, lines: LogLine[]) {
   for (const handler of lineHandlers.get(streamId) ?? []) handler(lines)
 }
 
-export function dispatchLogEnd(streamId: string) {
-  for (const handler of endHandlers.get(streamId) ?? []) handler()
+export function dispatchLogEnd(streamId: string, info: LogEndInfo = {}) {
+  for (const handler of endHandlers.get(streamId) ?? []) handler(info)
 }

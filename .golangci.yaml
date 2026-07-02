@@ -132,6 +132,16 @@ linters:
           - paralleltest
           - testpackage
           - varnamelen
+      # Config-level exclude, not an inline //nolint: golangci-lint run --fix has a
+      # reproducible bug where nolintlint + exhaustive interact and the fix pass strips
+      # a still-needed //nolint:exhaustive comment, which then flags as a real violation
+      # on the next run. See: switch on swarm.TaskState intentionally covers only the
+      # states relevant to each timestamp (pre-running states carry no start timestamp;
+      # only terminal states carry a finish timestamp).
+      - path: internal/dockerclient/tasks\.go
+        linters:
+          - exhaustive
+        text: "swarm\\.TaskState"
 
 formatters:
   enable:

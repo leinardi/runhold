@@ -21,9 +21,11 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  AlertCircle,
   Check,
   Clock,
   Copy,
+  Download,
   FileJson,
   List,
   Loader2,
@@ -50,10 +52,12 @@ import {
   startServiceLogs,
   stopLogStream,
   type LogLine,
+  type LogsStartOptions,
 } from '@/api/logs'
-import { subscribeLogStream } from '@/api/logEvents'
+import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
 import RangePicker from '@/components/RangePicker.vue'
-import type { DateRangeValue } from '@/lib/pickers'
+import SearchInput from '@/components/SearchInput.vue'
+import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
@@ -91,13 +95,21 @@ const logsLive = ref(true)
 const { t } = useI18n()
 
 const logsRangeLabel = ref(t('drawer.range.preset15m'))
+const logsRange = ref<DateRangeValue | null>(null)
+// True once the user has explicitly changed the range via RangePicker. Until then,
+// each stream start re-seeds a fresh "last 15 minutes" window from RangePicker's own
+// default-preset="15m", so the displayed label always matches what was requested.
+const logsRangeUserSet = ref(false)
 const logsLineCap = ref('1000')
 const logsShowTimestamps = ref(true)
 const logsWrap = ref(false)
+const logsSearch = ref('')
 const logsLines = ref<LogLine[]>([])
 const logsLoading = ref(false)
 const logsError = ref<string | null>(null)
 const logsEnded = ref(false)
+const logsEndCode = ref<string | null>(null)
+const logsEndMessage = ref<string | null>(null)
 
 let inspectRequest = 0
 let logsRequest = 0
@@ -167,12 +179,27 @@ const visibleLogLines = computed(() => {
   return Number.isFinite(cap) ? logsLines.value.slice(-cap) : logsLines.value
 })
 
-const logsStreamHeader = computed(() => {
-  const cap = logsLineCap.value === 'all'
+const filteredLogLines = computed(() => {
+  const query = logsSearch.value.trim().toLowerCase()
+  if (!query) return visibleLogLines.value
+  return visibleLogLines.value.filter((line) => formatLogLine(line).toLowerCase().includes(query))
+})
+
+const logsCapLabel = computed(() => (
+  logsLineCap.value === 'all'
     ? t('drawer.logs.capAll')
     : t('drawer.logs.capLines', { count: logsLineCap.value })
-  return t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap })
-})
+))
+
+const logsStreamHeader = computed(() => (
+  t('drawer.logs.streamHeader', { targetId: props.targetId, range: logsRangeLabel.value, cap: logsCapLabel.value })
+))
+
+// True when the engine may hold more history than the selected tail retrieved —
+// nudges the user toward "All" or a wider range instead of assuming a quiet container.
+const logsTruncated = computed(() => (
+  logsLineCap.value !== 'all' && logsLines.value.length >= Number(logsLineCap.value)
+))
 
 const hasLogs = computed(() => props.targetType !== 'node' && props.targetType !== 'task')
 
@@ -185,8 +212,11 @@ function targetLabel(type: RuntimeTargetType): string {
 
 // fallow-ignore-next-line complexity
 function updateLogsRange(value: DateRangeValue | null, presetKey: string | null) {
+  logsRangeUserSet.value = true
   if (!value?.from || !value.to) {
     logsRangeLabel.value = t('drawer.range.allTime')
+    logsRange.value = null
+    restartLogs()
     return
   }
   const presetLabels: Record<string, string> = {
@@ -199,6 +229,8 @@ function updateLogsRange(value: DateRangeValue | null, presetKey: string | null)
   logsRangeLabel.value = presetKey && presetLabels[presetKey]
     ? presetLabels[presetKey]
     : `${shortDateTime(value.from)} -> ${shortDateTime(value.to)}`
+  logsRange.value = value
+  restartLogs()
 }
 
 function shortDateTime(value: Date): string {
@@ -255,18 +287,54 @@ function cleanupLogs() {
   logsLoading.value = false
 }
 
+function restartLogs() {
+  if (!props.open || activeTab.value !== 'logs') return
+  cleanupLogs()
+  void startLogs()
+}
+
+function toggleLive() {
+  logsLive.value = !logsLive.value
+  restartLogs()
+}
+
+function buildLogsOptions(): LogsStartOptions {
+  const opts: LogsStartOptions = {
+    follow: logsLive.value,
+    tail: logsLineCap.value,
+  }
+  if (logsRange.value?.from) opts.since = logsRange.value.from.toISOString()
+  if (logsRange.value?.to) opts.until = logsRange.value.to.toISOString()
+  return opts
+}
+
+function downloadLogs() {
+  const text = filteredLogLines.value.map(formatLogLine).join('\n')
+  const blob = new Blob([text], { type: 'text/plain' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${props.targetType}-${props.targetId}-logs.txt`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 // fallow-ignore-next-line complexity
 async function startLogs() {
   if (!props.open || activeTab.value !== 'logs' || activeStreamId || logsLoading.value) return
+  if (!logsRangeUserSet.value) logsRange.value = resolvePreset('15m').getRange()
   const request = ++logsRequest
   logsLoading.value = true
   logsError.value = null
   logsEnded.value = false
+  logsEndCode.value = null
+  logsEndMessage.value = null
   logsLines.value = []
   try {
+    const options = buildLogsOptions()
     const started = props.targetType === 'service'
-      ? await startServiceLogs(props.targetId)
-      : await startContainerLogs(props.targetId)
+      ? await startServiceLogs(props.targetId, options)
+      : await startContainerLogs(props.targetId, options)
     if (request !== logsRequest) {
       void stopLogStream(started.streamId)
       return
@@ -275,7 +343,11 @@ async function startLogs() {
     unsubscribeLogs = subscribeLogStream(
       started.streamId,
       (lines) => { logsLines.value = [...logsLines.value, ...lines] },
-      () => { logsEnded.value = true },
+      (info: LogEndInfo) => {
+        logsEnded.value = true
+        logsEndCode.value = info.code ?? null
+        logsEndMessage.value = info.message ?? null
+      },
     )
   } catch (err) {
     if (request !== logsRequest) return
@@ -341,6 +413,9 @@ watch(
     }
     if (props.targetType !== prevType || props.targetId !== prevId) {
       prevInspectData.value = null
+      logsRangeUserSet.value = false
+      logsRange.value = null
+      logsRangeLabel.value = t('drawer.range.preset15m')
     }
     activeTab.value = tab ?? 'inspect'
     inspectView.value = 'pretty'
@@ -367,6 +442,10 @@ watch(
   },
   { immediate: true },
 )
+
+// tail size determines how much history the engine sends at stream start —
+// it cannot be changed mid-stream, so a new value requires a fresh stream.
+watch(logsLineCap, () => restartLogs())
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown, true)
@@ -487,7 +566,7 @@ onUnmounted(() => {
               type="button"
               :aria-pressed="logsLive"
               :title="t('drawer.logs.liveTailTitle')"
-              @click="logsLive = !logsLive"
+              @click="toggleLive"
             >
               <span
                 class="logs-led"
@@ -558,6 +637,27 @@ onUnmounted(() => {
               />
               {{ t('drawer.logs.wrap') }}
             </button>
+
+            <SearchInput
+              v-model="logsSearch"
+              :placeholder="t('drawer.logs.search')"
+              :max-width="180"
+            />
+
+            <button
+              class="logs-toggle"
+              type="button"
+              :disabled="!filteredLogLines.length"
+              :title="t('drawer.logs.downloadTitle')"
+              @click="downloadLogs"
+            >
+              <Download
+                :size="13"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+              {{ t('drawer.logs.download') }}
+            </button>
           </div>
 
           <div
@@ -568,6 +668,12 @@ onUnmounted(() => {
               <span class="mg subtle">
                 {{ logsStreamHeader }}
               </span>
+            </div>
+            <div
+              v-if="logsTruncated"
+              class="ln"
+            >
+              <span class="mg subtle">{{ t('drawer.logs.truncatedNote', { cap: logsCapLabel }) }}</span>
             </div>
             <div
               v-if="logsLoading"
@@ -586,9 +692,19 @@ onUnmounted(() => {
             >
               {{ logsError }}
             </div>
-            <template v-else-if="visibleLogLines.length">
+            <div
+              v-else-if="logsEndCode === 'log_driver_unsupported'"
+              class="runtime-state runtime-state--error logs-empty"
+            >
+              <AlertCircle
+                :size="15"
+                aria-hidden="true"
+              />
+              {{ logsEndMessage || t('drawer.logs.driverUnsupported') }}
+            </div>
+            <template v-else-if="filteredLogLines.length">
               <div
-                v-for="(line, index) in visibleLogLines"
+                v-for="(line, index) in filteredLogLines"
                 :key="`${line.ts ?? ''}-${index}-${line.line}`"
                 class="ln"
               >
@@ -601,6 +717,12 @@ onUnmounted(() => {
                 <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
               </div>
             </template>
+            <div
+              v-else-if="logsSearch.trim()"
+              class="runtime-state logs-empty"
+            >
+              {{ t('drawer.logs.noMatches') }}
+            </div>
             <div
               v-else
               class="runtime-state logs-empty"
@@ -954,6 +1076,11 @@ onUnmounted(() => {
 .logs-select:focus-within {
   outline: var(--space-0-5) solid var(--ring);
   outline-offset: var(--space-0-5);
+}
+
+.logs-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .logs-led {
