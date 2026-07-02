@@ -23,6 +23,7 @@ package logstream
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 
@@ -39,6 +40,10 @@ type logStreamer interface {
 		opts dockerclient.LogStreamOptions,
 		chunkFn dockerclient.LogChunkFn,
 	) error
+	ContainerLogDriver(
+		ctx context.Context,
+		containerID string,
+	) (driver string, readable bool, err error)
 }
 
 // SendFn sends a wire message to the controller.
@@ -114,28 +119,29 @@ func (mgr *Manager) run(
 	sendFn SendFn,
 ) {
 	defer func() {
-		// Check ctx.Err() before cancel() to distinguish natural EOF from Stop().
-		reason := "eof"
-		if ctx.Err() != nil {
-			reason = "stopped"
-		}
-
 		cancel()
 
 		mgr.mu.Lock()
 		delete(mgr.streams, streamID)
 		mgr.mu.Unlock()
-
-		endPayload := wire.LogsEndPayload{StreamID: streamID, Reason: reason}
-
-		sendErr := sendFn(wire.TypeLogsEnd, endPayload)
-		if sendErr != nil {
-			logger.L().Warn("logstream: send end frame",
-				slog.String("stream_id", streamID),
-				slog.String("err", sendErr.Error()),
-			)
-		}
 	}()
+
+	driver, readable, driverErr := mgr.streamer.ContainerLogDriver(ctx, containerID)
+	if driverErr != nil {
+		logger.L().Warn("logstream: driver check",
+			slog.String("stream_id", streamID),
+			slog.String("err", driverErr.Error()),
+		)
+	} else if !readable {
+		logger.L().Info("logstream: unsupported log driver",
+			slog.String("stream_id", streamID),
+			slog.String("driver", driver),
+		)
+		sendLogsEnd(streamID, "unsupported", wire.ErrorCodeLogDriverUnsupported,
+			fmt.Sprintf("logging driver %q does not support reading logs back", driver), sendFn)
+
+		return
+	}
 
 	chunkFn := func(lines []wire.LogLine) error {
 		return sendFn(wire.TypeLogsChunk, wire.LogsChunkPayload{
@@ -145,10 +151,36 @@ func (mgr *Manager) run(
 	}
 
 	streamErr := mgr.streamer.StreamContainerLogs(ctx, containerID, opts, chunkFn)
+
+	// Check ctx.Err() before the deferred cancel() runs, to distinguish natural EOF from Stop().
+	reason := "eof"
+	if ctx.Err() != nil {
+		reason = "stopped"
+	}
+
 	if streamErr != nil && !errors.Is(streamErr, context.Canceled) {
 		logger.L().Warn("logstream: stream error",
 			slog.String("stream_id", streamID),
 			slog.String("err", streamErr.Error()),
+		)
+	}
+
+	sendLogsEnd(streamID, reason, "", "", sendFn)
+}
+
+func sendLogsEnd(streamID, reason string, code wire.ErrorCode, message string, sendFn SendFn) {
+	endPayload := wire.LogsEndPayload{
+		StreamID: streamID,
+		Reason:   reason,
+		Code:     code,
+		Message:  message,
+	}
+
+	sendErr := sendFn(wire.TypeLogsEnd, endPayload)
+	if sendErr != nil {
+		logger.L().Warn("logstream: send end frame",
+			slog.String("stream_id", streamID),
+			slog.String("err", sendErr.Error()),
 		)
 	}
 }

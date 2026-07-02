@@ -44,9 +44,40 @@ const (
 
 // LogStreamOptions configures a log stream request.
 type LogStreamOptions struct {
-	Tail       string // number of lines from end; empty = "100"
+	Tail       string // number of lines from end, or "all"; empty = "100"
 	Follow     bool
 	Timestamps bool
+	Since      string // RFC3339; empty = unbounded
+	Until      string // RFC3339; empty = unbounded
+}
+
+// readableLogDrivers lists logging drivers whose output the Engine API can read
+// back via ContainerLogs. Drivers outside this set (e.g. "none", "syslog",
+// "fluentd") forward output elsewhere and reject log reads.
+var readableLogDrivers = map[string]bool{
+	"json-file": true,
+	"local":     true,
+	"journald":  true,
+}
+
+// ContainerLogDriver returns the logging driver configured for containerID and
+// whether the Engine API can read its output back via ContainerLogs.
+func (cli *Client) ContainerLogDriver(
+	ctx context.Context,
+	containerID string,
+) (driver string, readable bool, err error) {
+	info, err := cli.docker.ContainerInspect(ctx, containerID)
+	if err != nil {
+		return "", false, fmt.Errorf("inspect container %q: %w", containerID, err)
+	}
+
+	if info.HostConfig == nil {
+		return "", true, nil
+	}
+
+	driver = info.HostConfig.LogConfig.Type
+
+	return driver, readableLogDrivers[driver], nil
 }
 
 // LogChunkFn is called for each batch of log lines. If it returns an error, streaming stops.
@@ -71,6 +102,8 @@ func (cli *Client) StreamContainerLogs(
 		Follow:     opts.Follow,
 		Timestamps: opts.Timestamps,
 		Tail:       tail,
+		Since:      opts.Since,
+		Until:      opts.Until,
 	})
 	if err != nil {
 		return fmt.Errorf("container logs %q: %w", containerID, err)

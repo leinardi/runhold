@@ -32,14 +32,16 @@ import (
 
 // mockLogStreamer blocks until its doneCh is closed or the context is canceled.
 type mockLogStreamer struct {
-	mu      sync.Mutex
-	called  bool
-	doneCh  chan struct{}
-	chunkFn dockerclient.LogChunkFn
+	mu       sync.Mutex
+	called   bool
+	doneCh   chan struct{}
+	chunkFn  dockerclient.LogChunkFn
+	driver   string
+	readable bool
 }
 
 func newMockLogStreamer() *mockLogStreamer {
-	return &mockLogStreamer{doneCh: make(chan struct{})}
+	return &mockLogStreamer{doneCh: make(chan struct{}), readable: true}
 }
 
 func (mlk *mockLogStreamer) StreamContainerLogs(
@@ -59,6 +61,16 @@ func (mlk *mockLogStreamer) StreamContainerLogs(
 	case <-mlk.doneCh:
 		return nil
 	}
+}
+
+func (mlk *mockLogStreamer) ContainerLogDriver(
+	_ context.Context,
+	_ string,
+) (driver string, readable bool, err error) {
+	mlk.mu.Lock()
+	defer mlk.mu.Unlock()
+
+	return mlk.driver, mlk.readable, nil
 }
 
 func (mlk *mockLogStreamer) complete() {
@@ -270,6 +282,77 @@ func TestManager_StopAll_CancelsAllStreams(t *testing.T) {
 
 	if !gotEnded2 {
 		t.Error("stream-2 end frame not received after StopAll")
+	}
+}
+
+func TestManager_UnsupportedDriver_EndsWithoutStreaming(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mock.driver = "none"
+	mock.readable = false
+	mgr := logstream.New(mock)
+
+	var (
+		mu  sync.Mutex
+		end wire.LogsEndPayload
+		got bool
+	)
+
+	sendFn := func(msgType wire.MessageType, payload any) error {
+		if msgType == wire.TypeLogsEnd {
+			payloadVal, ok := payload.(wire.LogsEndPayload)
+			if ok {
+				mu.Lock()
+				end = payloadVal
+				got = true
+				mu.Unlock()
+			}
+		}
+
+		return nil
+	}
+
+	mgr.Start(
+		context.Background(),
+		"stream-unsupported",
+		"container-unsupported",
+		dockerclient.LogStreamOptions{},
+		sendFn,
+	)
+
+	deadline := time.Now().Add(time.Second)
+
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		received := got
+		mu.Unlock()
+
+		if received {
+			break
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	mu.Lock()
+	gotEnd := end
+	mu.Unlock()
+
+	if gotEnd.Reason != "unsupported" {
+		t.Errorf("reason: got %q, want %q", gotEnd.Reason, "unsupported")
+	}
+
+	if gotEnd.Code != wire.ErrorCodeLogDriverUnsupported {
+		t.Errorf("code: got %q, want %q", gotEnd.Code, wire.ErrorCodeLogDriverUnsupported)
+	}
+
+	mock.mu.Lock()
+	streamCalled := mock.called
+	mock.mu.Unlock()
+
+	if streamCalled {
+		t.Error("StreamContainerLogs must not be called for an unreadable driver")
 	}
 }
 

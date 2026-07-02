@@ -282,6 +282,29 @@ func TestLogsEndPayload_RoundTrip(t *testing.T) {
 	}
 }
 
+func TestLogsEndPayload_RoundTrip_WithCodeAndMessage(t *testing.T) {
+	payload := wire.LogsEndPayload{
+		StreamID: "stream-002",
+		Reason:   "unsupported",
+		Code:     wire.ErrorCodeLogDriverUnsupported,
+		Message:  `logging driver "none" does not support reading logs back`,
+	}
+
+	got := roundTrip(t, payload)
+
+	if got.Reason != payload.Reason {
+		t.Errorf("reason: got %q, want %q", got.Reason, payload.Reason)
+	}
+
+	if got.Code != payload.Code {
+		t.Errorf("code: got %q, want %q", got.Code, payload.Code)
+	}
+
+	if got.Message != payload.Message {
+		t.Errorf("message: got %q, want %q", got.Message, payload.Message)
+	}
+}
+
 func TestErrorPayload_RoundTrip(t *testing.T) {
 	payload := wire.ErrorPayload{
 		Code:    wire.ErrorCodeDockerUnavailable,

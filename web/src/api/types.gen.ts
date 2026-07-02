@@ -993,7 +993,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogsStartOptions"];
+                };
+            };
             responses: {
                 /** @description Log stream started */
                 200: {
@@ -1006,6 +1010,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
             };
@@ -1367,7 +1372,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogsStartOptions"];
+                };
+            };
             responses: {
                 /** @description Log stream started */
                 200: {
@@ -1380,6 +1389,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
             };
@@ -2303,8 +2313,36 @@ export interface components {
             /** @description Configured private registry hostnames (no credentials). */
             registryHosts: string[];
         };
+        /** @description Optional log stream options. Absent fields fall back to defaults (tail 100, follow true, timestamps true). */
+        LogsStartOptions: {
+            /** @description Number of lines from the end, or "all". Default "100". */
+            tail?: string;
+            /**
+             * Format: date-time
+             * @description Only return logs at or after this RFC3339 timestamp.
+             */
+            since?: string;
+            /**
+             * Format: date-time
+             * @description Only return logs at or before this RFC3339 timestamp.
+             */
+            until?: string;
+            /** @description Keep streaming new lines as they are written. Default true. */
+            follow?: boolean;
+            /** @description Prefix each line with its RFC3339 timestamp. Default true. */
+            timestamps?: boolean;
+        };
     };
     responses: {
+        /** @description Request failed validation. */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Missing or invalid bearer token. */
         Unauthorized: {
             headers: {

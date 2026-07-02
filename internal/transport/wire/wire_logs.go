@@ -35,6 +35,8 @@ type LogsChunkPayload struct {
 
 // LogsEndPayload signals that a log stream has terminated.
 type LogsEndPayload struct {
-	StreamID string `json:"streamId"`
-	Reason   string `json:"reason"` // e.g. "eof", "stopped", "error"
+	StreamID string    `json:"streamId"`
+	Reason   string    `json:"reason"`            // e.g. "eof", "stopped", "unsupported", "error"
+	Code     ErrorCode `json:"code,omitempty"`    // set when Reason indicates a classified error
+	Message  string    `json:"message,omitempty"` // human-readable detail for Code
 }

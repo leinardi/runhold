@@ -293,6 +293,12 @@ Reply to a controller `action.request`. Uses the same `id` as the request.
 `error`: error string if `status != success`.
 `output_ref`: opaque ID for streaming output (e.g. used with `logs.stream`); null otherwise.
 
+`logs.start` action params: `stream_id` (required), `tail` (line count, or `"all"`; default
+`"100"`), `follow` (default `"true"`), `timestamps` (default `"true"`), `since` / `until`
+(optional RFC3339 timestamps bounding the range). Server-side validation of these fields
+happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
+`POST /api/services/{id}/logs`) before the `action.request` is dispatched.
+
 #### `logs.chunk`
 
 Streamed log data. Sent after a `logs.start` action is acknowledged. Continues until the
@@ -317,7 +323,11 @@ Line format follows Docker's multiplexed stream (8-byte header stripped; raw log
 
 #### `logs.end`
 
-Signals that the log stream is complete (container exited or tail limit reached).
+Signals that the log stream is complete. `reason` is one of `eof` (container/stream ended
+naturally), `stopped` (controller sent `logs.stop`), or `unsupported` (the container's logging
+driver cannot be read back via the Engine API — e.g. `none`, `syslog`, `fluentd`; only
+`json-file`, `local`, and `journald` are readable). When `reason` is `unsupported`, `code`
+carries `log_driver_unsupported` and `message` describes the driver.
 
 ```json
 {
@@ -325,7 +335,10 @@ Signals that the log stream is complete (container exited or tail limit reached)
   "id": "...",
   "ts": "...",
   "payload": {
-    "stream_id": "..."
+    "stream_id": "...",
+    "reason": "unsupported",
+    "code": "log_driver_unsupported",
+    "message": "logging driver \"none\" does not support reading logs back"
   }
 }
 ```

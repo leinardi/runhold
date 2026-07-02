@@ -326,6 +326,8 @@ func (cli *Client) handleLogsStart(
 		Tail:       req.Params["tail"],
 		Follow:     req.Params["follow"] == "true",
 		Timestamps: req.Params["timestamps"] == "true",
+		Since:      req.Params["since"],
+		Until:      req.Params["until"],
 	}
 
 	// Start is non-blocking: it launches a goroutine that streams and sends chunks.
