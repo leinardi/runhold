@@ -683,8 +683,34 @@ func (hub *Hub) snapshotSteps(
 			kinds[wire.KindService],
 		),
 		func(ctx context.Context, agentID string) error {
+			knownServiceIDs := make(map[string]bool, len(payload.Services))
+			for idx := range payload.Services {
+				knownServiceIDs[payload.Services[idx].ServiceID] = true
+			}
+
+			knownNodeIDs := make(map[string]bool, len(payload.Nodes))
+			for idx := range payload.Nodes {
+				knownNodeIDs[payload.Nodes[idx].NodeID] = true
+			}
+
 			for idx := range payload.Tasks {
-				err := hub.upsertTask(ctx, agentID, &payload.Tasks[idx])
+				task := payload.Tasks[idx]
+
+				// A task can reference a service/node that no longer exists by the time it's
+				// collected (Swarm retains a removed service's shutdown tasks briefly, and
+				// there's a TOCTOU gap between listing services and tasks). The FK requires
+				// the parent row to exist, so scrub dangling references rather than aborting
+				// the whole snapshot: losing containers/networks/etc. for one orphan task is
+				// worse than recording that task with an unknown parent.
+				if task.ServiceID != "" && !knownServiceIDs[task.ServiceID] {
+					task.ServiceID = ""
+				}
+
+				if task.NodeID != "" && !knownNodeIDs[task.NodeID] {
+					task.NodeID = ""
+				}
+
+				err := hub.upsertTask(ctx, agentID, &task)
 				if err != nil {
 					return err
 				}

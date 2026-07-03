@@ -95,7 +95,7 @@
 See [Architecture](architecture.md) and [Deployment example](deployment-example.md) for the binary /
 container topology.
 
-### 16.2 Version 0.2: Image Digest Intelligence
+### 16.2 Version 0.2: Image Digest Intelligence ✅ **Done**
 
 Features:
 
@@ -124,7 +124,7 @@ Features:
 - Registry interop: generic OCI client via go-containerregistry (Docker Hub, GHCR, GitLab Registry,
   Quay, private registries); unit-tested. Live cross-registry integration tests deferred.
 
-### 16.3 Version 0.3: Terminal and Better Logs
+### 16.3 Version 0.3: Terminal and Better Logs ✅ **Done**
 
 Features:
 

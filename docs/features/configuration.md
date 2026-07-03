@@ -79,6 +79,11 @@ terminal:
   record_metadata: true
 ```
 
+v0.3 enforces `terminal.enabled`, `terminal.default_shells`, and `terminal.max_session_lifetime`.
+`max_idle`, `require_reauth`, and `record_metadata` are accepted and validated but not yet
+enforced — idle timeout, re-authentication, and session metadata recording are deferred to v0.8
+(see [Terminal — current v0.3 implementation](observability/terminal.md#current-v03-implementation)).
+
 ### 13.2 Default Ports
 
 | Component | Port | Protocol | Purpose |

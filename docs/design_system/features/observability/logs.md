@@ -19,9 +19,16 @@ Required features:
 
 Current browser streaming flow:
 
-- The UI creates a stream with `POST /api/containers/{id}/logs` or `POST /api/services/{id}/logs`.
+- The UI creates a stream with `POST /api/containers/{id}/logs` or `POST /api/services/{id}/logs`,
+  with an optional JSON body `{tail?, since?, until?, follow?, timestamps?}` (v0.3): `tail` is a
+  line count or `"all"` (default `100`); `since`/`until` are RFC3339 timestamps bounding the
+  window; `follow` and `timestamps` default to `true`.
 - The controller returns a `streamId`.
 - The UI receives `logs.chunk` and `logs.end` messages for that stream ID on `/api/stream/events`.
+- The agent checks the container's logging driver before streaming; drivers the Engine API cannot
+  read back (e.g. `none`, `syslog`, `fluentd`) end the stream immediately with `logs.end`
+  `reason: "unsupported"` and `code: "log_driver_unsupported"` instead of attempting to read.
+- Text search/filter and log download are client-side, over the buffered lines already delivered.
 - Closing the drawer or log viewer calls `DELETE /api/streams/{streamId}` and unsubscribes local stream handlers.
 
 The controller still routes log collection through the responsible agent and local Docker Engine. Log lines share the browser event WebSocket;

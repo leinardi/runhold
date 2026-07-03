@@ -97,6 +97,18 @@ Supporting frontend decisions:
 
 **Not chosen:** full Nuxt application, Nuxt routing, SSR, GraphQL, or frontend-server behavior.
 
+### 10. Audit action naming — dotted `<domain>.<verb>` (v0.3)
+
+Every mutating action's audit `Action` field uses a dotted `<domain>.<verb>` name (e.g.
+`service.restart`, `service.image_digest_refresh`, `terminal.start`, `terminal.end`), matching the
+convention already used across `internal/dispatcher` and `internal/terminal`. Locked at v0.3 when
+terminal sessions became the first non-dispatcher writer of audit events, so future writers do not
+invent a different naming scheme.
+
+Terminal audit records (`terminal.start`/`terminal.end`) carry only session metadata (session ID,
+agent ID, shell or command, duration, exit code, end reason) — never PTY input/output — consistent
+with "Recording terminal contents by default" in Stack Decisions to Avoid.
+
 ## Open Technical Decisions
 
 Deferred; must be revisited at the milestone noted.

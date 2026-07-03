@@ -241,6 +241,158 @@ func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
 	conn.Close(websocket.StatusNormalClosure, "test done")
 }
 
+// setupHubServerWithQueries is like setupHubServer but also returns the underlying db.Queries so
+// a test can inspect persisted rows directly instead of only observing hub behavior.
+func setupHubServerWithQueries(t *testing.T) (*httptest.Server, *hub.Hub, string, *db.Queries) {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	ctx := context.Background()
+
+	err = db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	const agentID = "test-agent-hub-fk"
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      "hub-test-host-fk",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent: %v", err)
+	}
+
+	h := hub.New(queries, nil)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/connect", h.ConnectHandler)
+
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return srv, h, agentID, queries
+}
+
+// TestConnect_ScrubsDanglingTaskReferences covers the case where a snapshot's task references a
+// service (or node) that isn't present in that same snapshot — e.g. a Swarm task lingering after
+// its service was removed. Before the fix, the task's dangling service_id/node_id FK caused the
+// whole snapshot to abort mid-way, so later steps (containers, networks, ...) were never applied.
+// The hub must instead null out the dangling reference and keep processing the rest of the
+// snapshot.
+func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
+	srv, _, agentID, queries := setupHubServerWithQueries(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	snapshot := wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{wire.KindContainer},
+		// No wire.NodeRecord and no wire.ServiceRecord: this task's ServiceID/NodeID are
+		// dangling on arrival, mirroring an orphaned Swarm task.
+		Tasks: []wire.TaskRecord{{
+			TaskID:       "task-orphan-1",
+			ServiceID:    "service-does-not-exist",
+			NodeID:       "node-does-not-exist",
+			ImageRef:     "alpine:3.19",
+			CurrentState: "shutdown",
+			DesiredState: "shutdown",
+			CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+		}},
+		Containers: []wire.ContainerRecord{{
+			ContainerID: "container-after-orphan-task-1",
+			Name:        "after-orphan-task",
+			ImageRef:    "alpine:3.19",
+			Status:      "running",
+			CollectedAt: time.Now().UTC().Format(time.RFC3339),
+		}},
+	}
+
+	rawPayload, marshalErr := json.Marshal(snapshot)
+	if marshalErr != nil {
+		t.Fatalf("marshal snapshot: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeInventorySnapshot,
+		ID:      "orphan-task-snapshot-001",
+		TS:      time.Now().UTC(),
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write snapshot: %v", writeErr)
+	}
+
+	// Give the hub time to process the snapshot.
+	time.Sleep(100 * time.Millisecond)
+
+	task, getErr := queries.GetTaskByID(ctx, "task-orphan-1")
+	if getErr != nil {
+		t.Fatalf("get task: %v", getErr)
+	}
+
+	if task.ServiceID.Valid {
+		t.Errorf("task.ServiceID: got %q, want NULL (dangling reference)", task.ServiceID.String)
+	}
+
+	if task.NodeID.Valid {
+		t.Errorf("task.NodeID: got %q, want NULL (dangling reference)", task.NodeID.String)
+	}
+
+	container, getErr := queries.GetContainerByID(ctx, "container-after-orphan-task-1")
+	if getErr != nil {
+		t.Fatalf(
+			"get container: %v (container step must still run despite the orphan task)",
+			getErr,
+		)
+	}
+
+	if container.ContainerID != "container-after-orphan-task-1" {
+		t.Errorf(
+			"container.ContainerID: got %q, want %q",
+			container.ContainerID,
+			"container-after-orphan-task-1",
+		)
+	}
+}
+
 func TestPending_RoundTrip(t *testing.T) {
 	srv, h, agentID := setupHubServer(t)
 
