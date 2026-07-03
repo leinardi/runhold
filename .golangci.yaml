@@ -127,11 +127,20 @@ linters:
         linters:
           - dupl
           - goconst
+          - gocyclo
           - lll
           - mnd
           - paralleltest
           - testpackage
           - varnamelen
+      - path: (.+)_test\.go
+        linters:
+          - cyclop
+        text: "calculated cyclomatic complexity"
+      - path: (.+)_test\.go
+        linters:
+          - gosec
+        text: "G101: Potential hardcoded credentials"
       # Config-level exclude, not an inline //nolint: golangci-lint run --fix has a
       # reproducible bug where nolintlint + exhaustive interact and the fix pass strips
       # a still-needed //nolint:exhaustive comment, which then flags as a real violation

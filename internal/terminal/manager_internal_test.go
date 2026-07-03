@@ -92,8 +92,6 @@ func (f *internalFakeAuditor) recorded() []audit.Event {
 // TestManager_StartupTimeout covers the WP4 gap: an agent that accepts terminal.start but never
 // replies (no terminal.started, no terminal.end) must not strand the browser until
 // MaxSessionLifetime — a short startupTimeout must end the session first.
-//
-//nolint:gocyclo,cyclop // linear sequence of assertions across a full session lifecycle
 func TestManager_StartupTimeout(t *testing.T) {
 	t.Parallel()
 

@@ -65,9 +65,10 @@ func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 
 	queries := db.New(sqlDB)
 
-	const agentID = "disp-test-agent"
-	//nolint:gosec // pre-computed bcrypt hash for test agent, not a real credential
-	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+	const (
+		agentID   = "disp-test-agent"
+		tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+	)
 
 	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,

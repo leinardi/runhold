@@ -61,7 +61,6 @@ func setupHubServer(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 
 	const agentID = "test-agent-hub"
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
-	//nolint:gosec // pre-computed bcrypt hash for test agent, not a real credential
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
 	err = queries.InsertAgent(ctx, &db.InsertAgentParams{

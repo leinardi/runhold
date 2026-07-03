@@ -74,7 +74,6 @@ func setupActionDB(
 	queries := db.New(sqlDB)
 
 	if agentID != "" {
-		//nolint:gosec // pre-computed bcrypt hash for test, not a real credential
 		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
 		err = queries.InsertAgent(ctx, &db.InsertAgentParams{
@@ -304,7 +303,6 @@ func setupActionDBWithDigest(
 	queries := db.New(sqlDB)
 
 	if agentID != "" {
-		//nolint:gosec // pre-computed bcrypt hash for test, not a real credential
 		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
 		err = queries.InsertAgent(ctx, &db.InsertAgentParams{

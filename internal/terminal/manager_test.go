@@ -321,7 +321,6 @@ func TestManager_Start_NoAgent(t *testing.T) {
 	}
 }
 
-//nolint:gocyclo,cyclop // linear sequence of assertions across one session's start, not branchy
 func TestManager_Start_Success(t *testing.T) {
 	t.Parallel()
 
@@ -399,7 +398,6 @@ func TestManager_Start_Success(t *testing.T) {
 	mgr.Stop(sess.ID, "test done")
 }
 
-//nolint:gocyclo,cyclop // linear sequence of assertions across a full session lifecycle
 func TestManager_NaturalEnd_RecordsAuditAndClosesFrames(t *testing.T) {
 	t.Parallel()
 
