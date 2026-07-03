@@ -378,6 +378,7 @@ async function startLogs() {
 
 // Resolves the running task/container list for a service's Terminal tab (roadmap §16.3:
 // "choose container/task when multiple replicas exist"). Container targets skip this entirely.
+// fallow-ignore-next-line complexity
 async function loadTerminalTasks() {
   if (!props.open || activeTab.value !== 'terminal' || props.targetType !== 'service') return
   const request = ++terminalTasksRequest

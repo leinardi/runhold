@@ -24,6 +24,8 @@ import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
 import { makeTestI18n } from '@/test/i18n'
 
+type RuntimeDrawerProps = InstanceType<typeof RuntimeDrawer>['$props']
+
 const logMocks = vi.hoisted(() => ({
   onEnd: null as ((info: LogEndInfo) => void) | null,
   onLines: null as ((lines: LogLine[]) => void) | null,
@@ -88,6 +90,29 @@ function resetMocks() {
   logMocks.onEnd = null
 }
 
+function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}) {
+  return mount(RuntimeDrawer, {
+    props: {
+      initialTab: 'logs',
+      open: true,
+      targetId: 'ctr-1',
+      targetType: 'container',
+      title: 'api.1',
+      ...props,
+    },
+    global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+  })
+}
+
+async function mountLogsDrawer(props: Partial<RuntimeDrawerProps> = {}) {
+  resetMocks()
+
+  const wrapper = mountRuntimeDrawer(props)
+  await flushPromises()
+
+  return wrapper
+}
+
 const FIXED_NOW = new Date('2026-07-03T10:00:00Z')
 const DEFAULT_SINCE = new Date(FIXED_NOW.getTime() - 15 * 60_000).toISOString()
 const DEFAULT_UNTIL = FIXED_NOW.toISOString()
@@ -103,14 +128,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('starts, renders, and stops a container log stream', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
     expect(logMocks.startContainerLogs).toHaveBeenCalledWith('ctr-1', {
       follow: true,
       tail: '1000',
@@ -135,14 +153,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('uses startServiceLogs for service target type', async () => {
-    resetMocks()
-
-    mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    await mountLogsDrawer({ targetId: 'svc-1', targetType: 'service', title: 'my-service' })
     expect(logMocks.startServiceLogs).toHaveBeenCalledWith('svc-1', {
       follow: true,
       tail: '1000',
@@ -153,14 +164,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('restarts the stream with since/until when the range picker changes', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
     expect(logMocks.startContainerLogs).toHaveBeenCalledTimes(1)
 
     const rangePicker = wrapper.findComponent({ name: 'RangePicker' })
@@ -180,14 +184,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('restarts the stream when the live-tail toggle is switched off', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
 
     const liveToggle = wrapper.findAll('button').find((b) => b.text().includes('Live tail'))
     await liveToggle!.trigger('click')
@@ -203,19 +200,12 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('downloads the currently visible lines as a text blob', async () => {
-    resetMocks()
-
     const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
 
     const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
     linesHandler([{ line: 'hello world', stream: 'stdout' }])
@@ -236,14 +226,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('filters rendered lines by the search query', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
 
     const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
     linesHandler([
@@ -264,14 +247,7 @@ describe('RuntimeDrawer logs', () => {
   })
 
   it('shows a driver-unsupported panel when logs.end carries that code', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
 
     const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
     endHandler({ reason: 'unsupported', code: 'log_driver_unsupported', message: 'driver "none" is unsupported' })
@@ -381,14 +357,7 @@ describe('RuntimeDrawer terminal', () => {
 
 describe('RuntimeDrawer tab switching', () => {
   it('stops the log stream when switching from logs to inspect tab', async () => {
-    resetMocks()
-
-    const wrapper = mount(RuntimeDrawer, {
-      props: { initialTab: 'logs', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
-      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
-    })
-
-    await flushPromises()
+    const wrapper = await mountLogsDrawer()
     expect(logMocks.startContainerLogs).toHaveBeenCalled()
 
     const inspectTab = wrapper.findAll('button[role="tab"]').find((b) => b.text().trim() === 'Inspect')

@@ -17,12 +17,12 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ContainerDetailPage from './ContainerDetailPage.vue'
-import ActionBtn from '@/components/detail/ActionBtn.vue'
 import { makeTestI18n } from '@/test/i18n'
+import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
 import type { Agent } from '@/api/agents'
 
@@ -37,6 +37,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
+// fallow-ignore-next-line code-duplication
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({ error: vi.fn(), success: vi.fn() }),
 }))
@@ -127,19 +128,13 @@ function mountPage() {
   })
 }
 
-function terminalBtn(wrapper: ReturnType<typeof mount>) {
-  return wrapper.findAllComponents(ActionBtn).find((c) => c.props('label') === 'Terminal')!
-}
-
 describe('ContainerDetailPage terminal action gating', () => {
   it('disables the Terminal action for a viewer', async () => {
     sessionMocks.isAdmin.value = false
     const wrapper = mountPage()
     await flushPromises()
 
-    const btn = terminalBtn(wrapper)
-    expect(btn.props('disabled')).toBe(true)
-    expect(btn.props('reason')).toBe('Admin role required for terminal access')
+    expectActionDisabled(wrapper, 'Terminal', 'Admin role required for terminal access')
   })
 
   it('enables the Terminal action for an admin on a running container with an online agent', async () => {
@@ -147,8 +142,7 @@ describe('ContainerDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const btn = terminalBtn(wrapper)
-    expect(btn.props('disabled')).toBe(false)
+    expectActionEnabled(wrapper, 'Terminal')
   })
 
   it('disables the Terminal action for an admin when the container is not running', async () => {
@@ -159,8 +153,6 @@ describe('ContainerDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    const btn = terminalBtn(wrapper)
-    expect(btn.props('disabled')).toBe(true)
-    expect(btn.props('reason')).toBe('Container is not running')
+    expectActionDisabled(wrapper, 'Terminal', 'Container is not running')
   })
 })
