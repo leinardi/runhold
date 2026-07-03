@@ -115,7 +115,7 @@ func dialAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Co
 		t.Fatalf("dial: %v", err)
 	}
 
-	t.Cleanup(func() { conn.CloseNow() }) //nolint:errcheck // best-effort cleanup
+	t.Cleanup(func() { conn.CloseNow() })
 
 	// Allow hub to register the session.
 	time.Sleep(50 * time.Millisecond)

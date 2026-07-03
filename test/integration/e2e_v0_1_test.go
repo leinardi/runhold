@@ -712,7 +712,7 @@ func TestE2E_Stream(t *testing.T) {
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 	require.NoError(t, dialErr, "dial WS event stream")
-	defer conn.CloseNow() //nolint:errcheck // best-effort close on session exit
+	defer conn.CloseNow()
 
 	// POST a debug audit event; the busAuditor wrapping publishes it on the event bus.
 	debugStatus, _ := fix.request(t, http.MethodPost, "/api/_debug/audit", nil)
@@ -793,7 +793,7 @@ func TestE2E_Logs(t *testing.T) {
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 	require.NoError(t, dialErr, "dial WS event stream")
-	defer conn.CloseNow() //nolint:errcheck // best-effort close on session exit
+	defer conn.CloseNow()
 
 	// Start a container log stream; nginx emits startup lines that arrive immediately.
 	var streamResp struct {

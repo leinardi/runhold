@@ -118,7 +118,7 @@ func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	// Give the hub time to register the session.
 	time.Sleep(50 * time.Millisecond)
@@ -168,7 +168,7 @@ func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	// Give the hub time to register the session.
 	time.Sleep(50 * time.Millisecond)
@@ -262,7 +262,7 @@ func TestPending_RoundTrip(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // test cleanup
+	defer conn.CloseNow()
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -379,7 +379,7 @@ func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	// Give the hub time to register the session.
 	time.Sleep(50 * time.Millisecond)
@@ -477,7 +477,7 @@ func TestSendWait_ContextCanceled(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	// Give the hub time to register the session.
 	time.Sleep(50 * time.Millisecond)
@@ -538,7 +538,7 @@ func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -583,7 +583,7 @@ func TestTerminalSink_RoutesFramesToRegisteredSession(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	time.Sleep(50 * time.Millisecond)
 

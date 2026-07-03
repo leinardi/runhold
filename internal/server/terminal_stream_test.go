@@ -174,7 +174,7 @@ func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+	defer conn.CloseNow()
 
 	var frame struct {
 		Type    string `json:"type"`

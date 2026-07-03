@@ -136,7 +136,7 @@ func dialFakeAgent(
 		t.Fatalf("dial: %v", err)
 	}
 
-	t.Cleanup(func() { conn.CloseNow() }) //nolint:errcheck // test cleanup
+	t.Cleanup(func() { conn.CloseNow() })
 
 	time.Sleep(50 * time.Millisecond)
 

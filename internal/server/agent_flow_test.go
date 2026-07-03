@@ -168,7 +168,7 @@ func dialTestAgent(
 	})
 	require.NoError(t, err)
 
-	t.Cleanup(func() { conn.CloseNow() }) //nolint:errcheck // best-effort close in test cleanup
+	t.Cleanup(func() { conn.CloseNow() })
 
 	return conn
 }

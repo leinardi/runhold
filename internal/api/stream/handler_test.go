@@ -76,7 +76,7 @@ func TestEventsHandler_DeliversBusEvent(t *testing.T) {
 		t.Fatalf("websocket dial: %v", err)
 	}
 
-	defer conn.CloseNow() //nolint:errcheck // test teardown
+	defer conn.CloseNow()
 
 	// Give handler goroutine time to subscribe.
 	time.Sleep(20 * time.Millisecond)
