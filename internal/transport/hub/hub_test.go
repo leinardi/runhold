@@ -354,3 +354,91 @@ func TestSend_DropOnSessionClosed(t *testing.T) {
 	// After session ends, Send should fail gracefully (not panic).
 	_ = h.Send(agentID, &wire.Envelope{Type: wire.TypePing})
 }
+
+// TestHandleMessage_IgnoresTerminalEnvelopes covers the WP3 no-op cases added ahead of WP4's
+// real terminal session routing: the hub must not error, panic, or tear down the agent session
+// when it receives terminal.* envelopes it does not yet route anywhere.
+func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	// wired-in-WP4 case: agent sends output/started/end before the hub has a sink to route to.
+	outputPayload, err := json.Marshal(
+		wire.TerminalOutputPayload{SessionID: "sess-1", Data: []byte("hi")},
+	)
+	if err != nil {
+		t.Fatalf("marshal terminal output payload: %v", err)
+	}
+
+	err = wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeTerminalOutput,
+		ID:      "term-output-001",
+		Payload: outputPayload,
+	})
+	if err != nil {
+		t.Fatalf("write terminal.output envelope: %v", err)
+	}
+
+	// wrong-direction case: an agent should never send terminal.input, but the hub must still
+	// tolerate it (mirrors the existing action.request "controller→agent only" case).
+	inputPayload, err := json.Marshal(
+		wire.TerminalInputPayload{SessionID: "sess-1", Data: []byte("ls\n")},
+	)
+	if err != nil {
+		t.Fatalf("marshal terminal input payload: %v", err)
+	}
+
+	err = wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeTerminalInput,
+		ID:      "term-input-001",
+		Payload: inputPayload,
+	})
+	if err != nil {
+		t.Fatalf("write terminal.input envelope: %v", err)
+	}
+
+	// Give the hub a moment to process both ignored envelopes before asserting liveness.
+	time.Sleep(50 * time.Millisecond)
+
+	// The session must still be alive: a controller->agent Send should still reach it.
+	err = h.Send(
+		agentID,
+		&wire.Envelope{Type: wire.TypeActionRequest, ID: "after-terminal-envelopes"},
+	)
+	if err != nil {
+		t.Fatalf("Send after terminal envelopes: %v", err)
+	}
+
+	var received wire.Envelope
+
+	err = wsjson.Read(ctx, conn, &received)
+	if err != nil {
+		t.Fatalf("read from agent conn: %v", err)
+	}
+
+	if received.ID != "after-terminal-envelopes" {
+		t.Errorf("envelope id: got %q, want %q", received.ID, "after-terminal-envelopes")
+	}
+}

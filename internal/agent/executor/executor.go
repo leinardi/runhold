@@ -171,6 +171,17 @@ func (ex *Executor) dispatch(
 			},
 		}, nil
 
+	case wire.ActionTerminalStart, wire.ActionTerminalStop:
+		// Terminal sessions are intercepted in transport/agent before reaching the executor
+		// (same as logs.start/stop); this path is unreachable in practice but kept exhaustive.
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "terminal actions must not reach the executor",
+			},
+		}, nil
+
 	default:
 		return wire.ActionResultPayload{}, fmt.Errorf( //nolint:err113 // action name is runtime data, not a sentinel
 			"unknown action %q",

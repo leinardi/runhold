@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
+	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/agentstate"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -113,6 +114,7 @@ func run() error {
 	coll := collector.New(dockerCli, probe)
 	exec := executor.New(dockerCli, coll.TriggerRefresh)
 	logMgr := logstream.New(dockerCli)
+	termMgr := termsession.New(dockerCli)
 
 	log.Info("starting agent",
 		slog.String("agent_id", state.AgentID),
@@ -133,6 +135,7 @@ func run() error {
 		coll,
 		exec,
 		logMgr,
+		termMgr,
 		tlsCfg,
 	)
 

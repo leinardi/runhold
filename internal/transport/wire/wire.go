@@ -42,6 +42,11 @@ const (
 	TypeActionResult      MessageType = "action.result"
 	TypeLogsChunk         MessageType = "logs.chunk"
 	TypeLogsEnd           MessageType = "logs.end"
+	TypeTerminalOutput    MessageType = "terminal.output"
+	TypeTerminalInput     MessageType = "terminal.input"
+	TypeTerminalResize    MessageType = "terminal.resize"
+	TypeTerminalStarted   MessageType = "terminal.started"
+	TypeTerminalEnd       MessageType = "terminal.end"
 	TypeError             MessageType = "error"
 	TypePing              MessageType = "ping"
 )
@@ -62,6 +67,8 @@ const (
 	ActionInspectService       ActionType = "inspect.service"
 	ActionInspectNode          ActionType = "inspect.node"
 	ActionServiceDigestRefresh ActionType = "service.image_digest_refresh"
+	ActionTerminalStart        ActionType = "terminal.start"
+	ActionTerminalStop         ActionType = "terminal.stop"
 )
 
 // ActionStatus is the outcome of an action reported in action.result.
@@ -84,6 +91,8 @@ const (
 	ErrorCodeLogDriverUnsupported ErrorCode = "log_driver_unsupported"
 	ErrorCodeTooLarge             ErrorCode = "too_large"
 	ErrorCodeTimeout              ErrorCode = "timeout"
+	ErrorCodeShellNotFound        ErrorCode = "shell_not_found"
+	ErrorCodeTerminalDisabled     ErrorCode = "terminal_disabled"
 )
 
 // Envelope is the top-level JSON wrapper for all controller↔agent messages.

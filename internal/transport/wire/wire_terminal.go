@@ -1,0 +1,72 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package wire
+
+// TerminalStartParams describes a terminal.start action request. It is JSON-encoded into the
+// ActionRequestPayload.Params["start"] entry, since Params is map[string]string and cannot hold
+// the Candidates slice directly. The session ID and target container ID are carried separately,
+// as ActionRequestPayload.Params["session_id"] and ActionRequestPayload.TargetID respectively
+// (same convention as logs.start's stream_id/TargetID split) — they are not fields on this
+// struct.
+type TerminalStartParams struct {
+	// Cmd is a custom command, split on whitespace and run directly with no shell (works in
+	// shell-less/distroless containers); empty = probe Candidates in order instead.
+	Cmd        string   `json:"cmd,omitempty"`
+	Candidates []string `json:"candidates,omitempty"` // shell paths tried in order when Cmd is empty
+	Cols       uint16   `json:"cols"`
+	Rows       uint16   `json:"rows"`
+}
+
+// TerminalOutputPayload carries a raw chunk of exec output. TTY-mode exec combines
+// stdout/stderr into a single stream, so unlike LogsChunkPayload there is no stream field.
+// Data is base64-encoded automatically by encoding/json ([]byte).
+type TerminalOutputPayload struct {
+	SessionID string `json:"sessionId"`
+	Data      []byte `json:"data"`
+}
+
+// TerminalInputPayload carries raw stdin bytes typed by the browser user.
+type TerminalInputPayload struct {
+	SessionID string `json:"sessionId"`
+	Data      []byte `json:"data"`
+}
+
+// TerminalResizePayload requests a TTY resize for an active session.
+type TerminalResizePayload struct {
+	SessionID string `json:"sessionId"`
+	Cols      uint16 `json:"cols"`
+	Rows      uint16 `json:"rows"`
+}
+
+// TerminalStartedPayload signals that a terminal session's exec process is running.
+// Shell is the candidate (or custom command) that succeeded.
+type TerminalStartedPayload struct {
+	SessionID string `json:"sessionId"`
+	Shell     string `json:"shell"`
+}
+
+// TerminalEndPayload signals that a terminal session has terminated.
+type TerminalEndPayload struct {
+	SessionID string    `json:"sessionId"`
+	Reason    string    `json:"reason"`             // e.g. "eof", "stopped", "shell_not_found", "error"
+	Code      ErrorCode `json:"code,omitempty"`     // set when Reason indicates a classified error
+	Message   string    `json:"message,omitempty"`  // human-readable detail for Code
+	ExitCode  *int      `json:"exitCode,omitempty"` // nil when the process never started (e.g. shell_not_found)
+}

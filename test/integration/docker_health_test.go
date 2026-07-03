@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
+	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
@@ -122,6 +123,7 @@ func TestE2E_V0_3_DockerUnavailableAtStartup(t *testing.T) {
 	coll := collector.New(dockerCli, probe)
 	exec := executor.New(dockerCli, coll.TriggerRefresh)
 	logMgr := logstream.New(dockerCli)
+	termMgr := termsession.New(dockerCli)
 
 	agentClient := agentTransport.New(
 		testSrv.URL,
@@ -132,6 +134,7 @@ func TestE2E_V0_3_DockerUnavailableAtStartup(t *testing.T) {
 		coll,
 		exec,
 		logMgr,
+		termMgr,
 		nil,
 	)
 	go agentClient.Run(ctx)

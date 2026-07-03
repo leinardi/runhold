@@ -38,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
+	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -59,6 +60,7 @@ type Client struct {
 	coll          *collector.Collector
 	exec          *executor.Executor
 	logMgr        *logstream.Manager
+	termMgr       *termsession.Manager
 	tlsCfg        *tls.Config
 
 	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
@@ -68,7 +70,8 @@ type Client struct {
 
 // New creates a Client. probe is used to update hello and heartbeat payloads on
 // Docker daemon state transitions. coll drives inventory collection. exec handles
-// synchronous action.request messages. logMgr handles log streaming.
+// synchronous action.request messages. logMgr handles log streaming. termMgr handles
+// terminal (exec) sessions.
 // tlsCfg is applied to the WebSocket dial; pass nil to use the system default.
 func New(
 	controllerURL, agentID, rawToken string,
@@ -77,6 +80,7 @@ func New(
 	coll *collector.Collector,
 	exec *executor.Executor,
 	logMgr *logstream.Manager,
+	termMgr *termsession.Manager,
 	tlsCfg *tls.Config,
 ) *Client {
 	cli := &Client{
@@ -88,6 +92,7 @@ func New(
 		coll:          coll,
 		exec:          exec,
 		logMgr:        logMgr,
+		termMgr:       termMgr,
 		tlsCfg:        tlsCfg,
 		notifyCh:      make(chan struct{}, 1),
 	}
@@ -179,6 +184,7 @@ func (cli *Client) connect(ctx context.Context) error {
 
 	sessCtx, sessCancel := context.WithCancel(ctx)
 	defer sessCancel()
+	defer cli.termMgr.StopAll()
 
 	sendFn := cli.makeSendFn(sessCtx, conn)
 
@@ -275,10 +281,25 @@ func (cli *Client) handleIncoming(
 	conn *websocket.Conn,
 	sendFn collector.SendFn,
 ) {
-	if env.Type != wire.TypeActionRequest {
-		return
+	//nolint:exhaustive // default case ignores all agent-originated message types
+	switch env.Type {
+	case wire.TypeActionRequest:
+		cli.handleActionRequest(ctx, env, conn, sendFn)
+	case wire.TypeTerminalInput:
+		cli.handleTerminalInput(env)
+	case wire.TypeTerminalResize:
+		cli.handleTerminalResize(ctx, env)
+	default:
+		// All other message types are agent-originated; the controller never sends them.
 	}
+}
 
+func (cli *Client) handleActionRequest(
+	ctx context.Context,
+	env *wire.Envelope,
+	conn *websocket.Conn,
+	sendFn collector.SendFn,
+) {
 	var req wire.ActionRequestPayload
 
 	err := json.Unmarshal(env.Payload, &req)
@@ -300,6 +321,10 @@ func (cli *Client) handleIncoming(
 		cli.handleLogsStart(ctx, &req, sendFn)
 	case wire.ActionLogsStop:
 		cli.handleLogsStop(&req, sendFn)
+	case wire.ActionTerminalStart:
+		cli.handleTerminalStart(ctx, &req, sendFn)
+	case wire.ActionTerminalStop:
+		cli.handleTerminalStop(&req, sendFn)
 	default:
 		// Run synchronous actions in a goroutine so the read loop is not blocked.
 		go func() {
@@ -363,6 +388,104 @@ func (cli *Client) handleLogsStop(req *wire.ActionRequestPayload, sendFn collect
 			slog.String("err", sendErr.Error()),
 		)
 	}
+}
+
+func (cli *Client) handleTerminalStart(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+	sendFn collector.SendFn,
+) {
+	sessionID := req.Params["session_id"]
+
+	var startParams wire.TerminalStartParams
+
+	err := json.Unmarshal([]byte(req.Params["start"]), &startParams)
+	if err != nil {
+		logger.L().Warn("terminal start: unmarshal params",
+			slog.String("session_id", sessionID),
+			slog.String("err", err.Error()),
+		)
+
+		result := wire.ActionResultPayload{
+			OperationID: req.OperationID,
+			Status:      wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "invalid terminal start params",
+			},
+		}
+
+		sendErr := sendFn(wire.TypeActionResult, result)
+		if sendErr != nil {
+			logger.L().Warn("send terminal start result",
+				slog.String("session_id", sessionID),
+				slog.String("err", sendErr.Error()),
+			)
+		}
+
+		return
+	}
+
+	// Start is non-blocking: it launches a goroutine that runs the exec session and sends
+	// terminal.started/output/end frames as the session progresses.
+	cli.termMgr.Start(ctx, sessionID, req.TargetID, startParams, sendFn)
+
+	result := wire.ActionResultPayload{
+		OperationID: req.OperationID,
+		Status:      wire.ActionStatusSuccess,
+	}
+
+	sendErr := sendFn(wire.TypeActionResult, result)
+	if sendErr != nil {
+		logger.L().Warn("send terminal start result",
+			slog.String("session_id", sessionID),
+			slog.String("err", sendErr.Error()),
+		)
+	}
+}
+
+func (cli *Client) handleTerminalStop(req *wire.ActionRequestPayload, sendFn collector.SendFn) {
+	sessionID := req.Params["session_id"]
+	cli.termMgr.Stop(sessionID)
+
+	result := wire.ActionResultPayload{
+		OperationID: req.OperationID,
+		Status:      wire.ActionStatusSuccess,
+	}
+
+	sendErr := sendFn(wire.TypeActionResult, result)
+	if sendErr != nil {
+		logger.L().Warn("send terminal stop result",
+			slog.String("session_id", sessionID),
+			slog.String("err", sendErr.Error()),
+		)
+	}
+}
+
+func (cli *Client) handleTerminalInput(env *wire.Envelope) {
+	var payload wire.TerminalInputPayload
+
+	err := json.Unmarshal(env.Payload, &payload)
+	if err != nil {
+		logger.L().Warn("unmarshal terminal input", slog.String("err", err.Error()))
+
+		return
+	}
+
+	cli.termMgr.Input(payload.SessionID, payload.Data)
+}
+
+func (cli *Client) handleTerminalResize(ctx context.Context, env *wire.Envelope) {
+	var payload wire.TerminalResizePayload
+
+	err := json.Unmarshal(env.Payload, &payload)
+	if err != nil {
+		logger.L().Warn("unmarshal terminal resize", slog.String("err", err.Error()))
+
+		return
+	}
+
+	cli.termMgr.Resize(ctx, payload.SessionID, uint(payload.Cols), uint(payload.Rows))
 }
 
 // heartbeatLoop sends periodic heartbeats and also reacts immediately whenever the

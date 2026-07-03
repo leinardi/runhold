@@ -20,6 +20,7 @@
 package wire_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -302,6 +303,142 @@ func TestLogsEndPayload_RoundTrip_WithCodeAndMessage(t *testing.T) {
 
 	if got.Message != payload.Message {
 		t.Errorf("message: got %q, want %q", got.Message, payload.Message)
+	}
+}
+
+func TestTerminalStartParams_RoundTrip(t *testing.T) {
+	params := wire.TerminalStartParams{
+		Candidates: []string{"/bin/bash", "/bin/sh"},
+		Cols:       80,
+		Rows:       24,
+	}
+
+	got := roundTrip(t, params)
+
+	if len(got.Candidates) != 2 || got.Candidates[0] != "/bin/bash" {
+		t.Errorf("candidates: got %v", got.Candidates)
+	}
+
+	if got.Cols != 80 || got.Rows != 24 {
+		t.Errorf("cols/rows: got %d/%d, want 80/24", got.Cols, got.Rows)
+	}
+
+	if got.Cmd != "" {
+		t.Errorf("cmd: got %q, want empty", got.Cmd)
+	}
+}
+
+func TestTerminalOutputPayload_RoundTrip_Base64Bytes(t *testing.T) {
+	payload := wire.TerminalOutputPayload{
+		SessionID: "sess-1",
+		Data:      []byte{0x00, 0xff, 'h', 'i'},
+	}
+
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	var raw map[string]any
+
+	err = json.Unmarshal(data, &raw)
+	if err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	// encoding/json base64-encodes []byte fields automatically; a raw string round trip
+	// confirms the wire payload never carries unescaped binary.
+	dataField, ok := raw["data"].(string)
+	if !ok {
+		t.Fatalf("data field is not a JSON string: %T", raw["data"])
+	}
+
+	if dataField == "" {
+		t.Error("data field must not be empty")
+	}
+
+	got := roundTrip(t, payload)
+
+	if !bytes.Equal(got.Data, payload.Data) {
+		t.Errorf("data: got %v, want %v", got.Data, payload.Data)
+	}
+
+	if got.SessionID != payload.SessionID {
+		t.Errorf("session_id: got %q, want %q", got.SessionID, payload.SessionID)
+	}
+}
+
+func TestTerminalInputPayload_RoundTrip(t *testing.T) {
+	payload := wire.TerminalInputPayload{
+		SessionID: "sess-1",
+		Data:      []byte("ls -la\n"),
+	}
+
+	got := roundTrip(t, payload)
+
+	if !bytes.Equal(got.Data, payload.Data) {
+		t.Errorf("data: got %v, want %v", got.Data, payload.Data)
+	}
+}
+
+func TestTerminalResizePayload_RoundTrip(t *testing.T) {
+	payload := wire.TerminalResizePayload{
+		SessionID: "sess-1",
+		Cols:      120,
+		Rows:      40,
+	}
+
+	got := roundTrip(t, payload)
+
+	if got.Cols != 120 || got.Rows != 40 {
+		t.Errorf("cols/rows: got %d/%d, want 120/40", got.Cols, got.Rows)
+	}
+}
+
+func TestTerminalStartedPayload_RoundTrip(t *testing.T) {
+	payload := wire.TerminalStartedPayload{
+		SessionID: "sess-1",
+		Shell:     "/bin/bash",
+	}
+
+	got := roundTrip(t, payload)
+
+	if got.Shell != payload.Shell {
+		t.Errorf("shell: got %q, want %q", got.Shell, payload.Shell)
+	}
+}
+
+func TestTerminalEndPayload_RoundTrip_WithExitCode(t *testing.T) {
+	exitCode := 127
+	payload := wire.TerminalEndPayload{
+		SessionID: "sess-1",
+		Reason:    "eof",
+		ExitCode:  &exitCode,
+	}
+
+	got := roundTrip(t, payload)
+
+	if got.ExitCode == nil || *got.ExitCode != 127 {
+		t.Errorf("exit_code: got %v, want 127", got.ExitCode)
+	}
+}
+
+func TestTerminalEndPayload_RoundTrip_ShellNotFound(t *testing.T) {
+	payload := wire.TerminalEndPayload{
+		SessionID: "sess-1",
+		Reason:    "shell_not_found",
+		Code:      wire.ErrorCodeShellNotFound,
+		Message:   "tried /bin/bash, /bin/sh: no shell found",
+	}
+
+	got := roundTrip(t, payload)
+
+	if got.Code != wire.ErrorCodeShellNotFound {
+		t.Errorf("code: got %q, want %q", got.Code, wire.ErrorCodeShellNotFound)
+	}
+
+	if got.ExitCode != nil {
+		t.Errorf("exit_code: got %v, want nil", got.ExitCode)
 	}
 }
 

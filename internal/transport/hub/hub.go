@@ -419,6 +419,10 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		hub.handleLogsChunk(env.Payload)
 	case wire.TypeLogsEnd:
 		hub.handleLogsEnd(env.Payload)
+	case wire.TypeTerminalOutput, wire.TypeTerminalStarted, wire.TypeTerminalEnd:
+		// wired in WP4: terminal session routing (browser-facing sink registry)
+	case wire.TypeTerminalInput, wire.TypeTerminalResize:
+		// controller→agent only; ignore if agent sends it
 	case wire.TypeHello:
 		var hello wire.HelloPayload
 
