@@ -43,6 +43,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/api/stream"
 	"github.com/leinardi/runhold/internal/api/tasks"
+	apiTerminal "github.com/leinardi/runhold/internal/api/terminal"
 	"github.com/leinardi/runhold/internal/api/volumes"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/apitoken"
@@ -58,6 +59,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
+	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/hub"
 )
 
@@ -88,6 +90,7 @@ type Server struct {
 	secretsHdl         *secrets.Handler
 	logsHdl            *apiLogs.Handler
 	streamHdl          *stream.Handler
+	terminalHdl        *apiTerminal.Handler
 	auditHdl           *apiAudit.Handler
 	imagesHdl          *apiImages.Handler
 	engine             *imagecheck.Engine
@@ -118,6 +121,7 @@ func New(
 	cfg config.ServerConfig,
 	authCfg config.AuthConfig,
 	imageCfg config.ImageConfig,
+	terminalCfg config.TerminalConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
@@ -140,6 +144,8 @@ func New(
 	secretsHdl := secrets.New(queries)
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
+	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
+	terminalHdl := apiTerminal.New(terminalMgr, terminalCfg)
 	auditHdl := apiAudit.New(queries)
 	srv := &Server{
 		auditor:            wrappedAuditor,
@@ -157,6 +163,7 @@ func New(
 		secretsHdl:         secretsHdl,
 		logsHdl:            logsHdl,
 		streamHdl:          streamHdl,
+		terminalHdl:        terminalHdl,
 		auditHdl:           auditHdl,
 		imagesHdl:          imagesHdl,
 		engine:             engine,
@@ -309,6 +316,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 				// Image check endpoints (v0.2).
 				adminRouter.Post("/images/check", srv.imagesHdl.CheckAll)
 				adminRouter.Post("/services/{id}/check", srv.imagesHdl.CheckService)
+
+				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
+				adminRouter.Get("/stream/terminal", srv.terminalHdl.StreamHandler)
 			})
 		})
 	})

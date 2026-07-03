@@ -22,6 +22,7 @@ package hub_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -440,5 +441,287 @@ func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
 
 	if received.ID != "after-terminal-envelopes" {
 		t.Errorf("envelope id: got %q, want %q", received.ID, "after-terminal-envelopes")
+	}
+}
+
+func TestSendWait_AgentNotConnected(t *testing.T) {
+	_, h, _ := setupHubServer(t)
+
+	err := h.SendWait(
+		context.Background(),
+		"nonexistent-agent",
+		&wire.Envelope{Type: wire.TypePing},
+	)
+	if err == nil {
+		t.Fatal("expected error sending to disconnected agent")
+	}
+}
+
+func TestSendWait_ContextCanceled(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	// The write loop drains the send channel concurrently, so a fixed send count is not a
+	// reliable way to reach a full buffer — it races the drain. Instead, send until the
+	// buffer is actually reported full: the test client never reads, so once the OS socket
+	// buffers fill, the write loop's blocking write stalls and stops draining, and Send's own
+	// buffer-full error proves the channel cannot accept more without waiting.
+	fillDeadline := time.Now().Add(15 * time.Second)
+
+	var full bool
+
+	for time.Now().Before(fillDeadline) {
+		sendErr := h.Send(agentID, &wire.Envelope{Type: wire.TypePing})
+		if errors.Is(sendErr, hub.ErrAgentSendBufferFull) {
+			full = true
+
+			break
+		}
+
+		if sendErr != nil {
+			t.Fatalf("unexpected send error: %v", sendErr)
+		}
+	}
+
+	if !full {
+		t.Fatal("timed out waiting for the agent send buffer to fill")
+	}
+
+	sendCtx, sendCancel := context.WithCancel(context.Background())
+	sendCancel()
+
+	err = h.SendWait(sendCtx, agentID, &wire.Envelope{Type: wire.TypePing})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("SendWait error = %v, want context.Canceled", err)
+	}
+}
+
+func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+
+	time.Sleep(50 * time.Millisecond)
+
+	sendErr := h.SendWait(ctx, agentID, &wire.Envelope{Type: wire.TypePing, ID: "send-wait-001"})
+	if sendErr != nil {
+		t.Fatalf("SendWait: %v", sendErr)
+	}
+
+	var received wire.Envelope
+
+	err = wsjson.Read(ctx, conn, &received)
+	if err != nil {
+		t.Fatalf("read from agent conn: %v", err)
+	}
+
+	if received.ID != "send-wait-001" {
+		t.Errorf("envelope id: got %q, want send-wait-001", received.ID)
+	}
+}
+
+// TestTerminalSink_RoutesFramesToRegisteredSession covers the WP4 terminal routing added in
+// handleMessage: a terminal.output envelope for a registered session must reach the sink
+// channel, and TerminalSessionAgentID must report the routing entry.
+func TestTerminalSink_RoutesFramesToRegisteredSession(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow() //nolint:errcheck // best-effort cleanup in test
+
+	time.Sleep(50 * time.Millisecond)
+
+	const sessionID = "term-sess-routed"
+
+	sink := make(chan wire.Envelope, 1)
+	h.RegisterTerminalSink(sessionID, agentID, sink)
+
+	defer h.UnregisterTerminalSink(sessionID)
+
+	gotAgentID, ok := h.TerminalSessionAgentID(sessionID)
+	if !ok || gotAgentID != agentID {
+		t.Fatalf("TerminalSessionAgentID = (%q, %v), want (%q, true)", gotAgentID, ok, agentID)
+	}
+
+	outputPayload, marshalErr := json.Marshal(
+		wire.TerminalOutputPayload{SessionID: sessionID, Data: []byte("hello")},
+	)
+	if marshalErr != nil {
+		t.Fatalf("marshal terminal output payload: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeTerminalOutput,
+		ID:      "term-output-routed",
+		Payload: outputPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write terminal.output envelope: %v", writeErr)
+	}
+
+	select {
+	case env := <-sink:
+		var payload wire.TerminalOutputPayload
+
+		unmarshalErr := json.Unmarshal(env.Payload, &payload)
+		if unmarshalErr != nil {
+			t.Fatalf("unmarshal routed payload: %v", unmarshalErr)
+		}
+
+		if string(payload.Data) != "hello" {
+			t.Errorf("routed data = %q, want %q", payload.Data, "hello")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timeout waiting for routed terminal.output envelope")
+	}
+}
+
+// TestTerminalSink_CleanupOnAgentDisconnect covers ending active terminal sessions when their
+// owning agent disconnects: the session's disconnect channel must close, and the registry
+// entry must be removed.
+func TestTerminalSink_CleanupOnAgentDisconnect(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	const sessionID = "term-sess-disconnect"
+
+	sink := make(chan wire.Envelope, 1)
+	disconnect := h.RegisterTerminalSink(sessionID, agentID, sink)
+
+	conn.Close(websocket.StatusNormalClosure, "closing")
+
+	select {
+	case <-disconnect:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timeout waiting for disconnect channel to close")
+	}
+
+	_, ok := h.TerminalSessionAgentID(sessionID)
+	if ok {
+		t.Error("terminal sink should be removed after agent disconnect")
+	}
+}
+
+// TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel covers the bug fix: the disconnect
+// notification must never be dropped for lack of room on the data channel. It reproduces the
+// exact failure mode — a completely full sink.ch — and asserts the disconnect channel still
+// closes immediately, since it is a dedicated channel that cleanupAgentTerminalSessions closes
+// rather than sends on.
+func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	time.Sleep(50 * time.Millisecond)
+
+	const sessionID = "term-sess-disconnect-full"
+
+	// Unbuffered and never drained: any attempt to send on it would block forever.
+	sink := make(chan wire.Envelope)
+	disconnect := h.RegisterTerminalSink(sessionID, agentID, sink)
+
+	conn.Close(websocket.StatusNormalClosure, "closing")
+
+	select {
+	case <-disconnect:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timeout waiting for disconnect channel to close with a full/undrained sink")
+	}
+
+	_, ok := h.TerminalSessionAgentID(sessionID)
+	if ok {
+		t.Error("terminal sink should be removed after agent disconnect")
 	}
 }

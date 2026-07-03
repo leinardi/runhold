@@ -41,6 +41,8 @@ tags:
     description: Tracked image digest intelligence (v0.2+).
   - name: server
     description: Server configuration introspection (sanitized, read-only).
+  - name: terminal
+    description: Browser terminal sessions into containers (v0.3+).
 
 # ---------------------------------------------------------------------------
 # Reusable components
@@ -2124,3 +2126,53 @@ paths:
           description: Switching Protocols (WebSocket upgrade)
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /api/stream/terminal:
+    get:
+      tags: [terminal]
+      summary: Browser terminal session (WebSocket)
+      description: >
+        **WebSocket endpoint.** Requires admin role. Upgrades the connection and opens a
+        terminal (exec) session into a running container on the node its agent runs on. Query
+        parameters: `containerId` (required), `cols`, `rows` (default 80x24), and an optional
+        `cmd` (a literal command run with no shell, for shell-less/distroless containers —
+        otherwise the configured `terminal.default_shells` are probed in order).
+
+        Client→server JSON frames: `stdin` (`data`, base64), `resize` (`cols`, `rows`), `ping`.
+        Server→client JSON frames: `started` (`sessionId`, `shell`), `stdout` (`data`, base64),
+        `exit` (`code`, `reason`), `error` (`code`, `message`), `pong`. See wire-protocol.md for
+        the underlying controller↔agent terminal.* message catalog.
+
+        Returns `403` before the upgrade when terminal sessions are disabled by config
+        (`terminal.enabled: false`) or the caller lacks the admin role. Once upgraded, a
+        missing/unowned container is reported as an `error` frame rather than an HTTP status,
+        since the connection has already switched protocols.
+
+        No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
+        `Authorization` header or as a `?token=` query parameter (for browser WebSocket
+        clients that cannot set headers).
+      parameters:
+        - name: containerId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: cols
+          in: query
+          schema:
+            type: integer
+        - name: rows
+          in: query
+          schema:
+            type: integer
+        - name: cmd
+          in: query
+          schema:
+            type: string
+      responses:
+        "101":
+          description: Switching Protocols (WebSocket upgrade)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"

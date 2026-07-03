@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/env"
@@ -50,6 +51,13 @@ auth:
   bootstrap_token: ""
 image:
   update_policy: ""
+terminal:
+  enabled: true
+  default_shells: ["/bin/bash", "/bin/sh"]
+  max_idle: 30m
+  max_session_lifetime: 4h
+  require_reauth: true
+  record_metadata: true
 `
 
 // ServerConfig holds HTTP server settings.
@@ -138,6 +146,18 @@ type ImageConfig struct {
 	UpdatePolicy string `koanf:"update_policy"`
 }
 
+// TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3).
+// MaxIdle, RequireReauth, and RecordMetadata are accepted and validated but not yet enforced —
+// idle timeout, re-authentication, and session metadata recording are deferred to v0.8.
+type TerminalConfig struct {
+	Enabled            bool          `koanf:"enabled"`
+	DefaultShells      []string      `koanf:"default_shells"`
+	MaxIdle            time.Duration `koanf:"max_idle"`
+	MaxSessionLifetime time.Duration `koanf:"max_session_lifetime"`
+	RequireReauth      bool          `koanf:"require_reauth"`
+	RecordMetadata     bool          `koanf:"record_metadata"`
+}
+
 // Config is the root configuration object for the controller.
 type Config struct {
 	Server     ServerConfig     `koanf:"server"`
@@ -145,6 +165,7 @@ type Config struct {
 	DB         DBConfig         `koanf:"db"`
 	Auth       AuthConfig       `koanf:"auth"`
 	Image      ImageConfig      `koanf:"image"`
+	Terminal   TerminalConfig   `koanf:"terminal"`
 	Registries []RegistryConfig `koanf:"registries"`
 }
 
@@ -199,11 +220,18 @@ func loadKoanf(defaultsYAML, configPath string) (*koanf.Koanf, error) {
 		}
 	}
 
-	err = kfg.Load(env.Provider(envPrefix, ".", func(rawKey string) string {
+	err = kfg.Load(env.ProviderWithValue(envPrefix, ".", func(rawKey, value string) (string, any) {
 		key := strings.TrimPrefix(rawKey, envPrefix)
 		key = strings.ToLower(key)
+		key = strings.ReplaceAll(key, envHierarchySep, ".")
 
-		return strings.ReplaceAll(key, envHierarchySep, ".")
+		// terminal.default_shells is the only slice-typed config field; env vars carry it as a
+		// comma-separated list since koanf/mapstructure does not split scalar env values.
+		if key == "terminal.default_shells" {
+			return key, strings.Split(value, ",")
+		}
+
+		return key, value
 	}), nil)
 	if err != nil {
 		return nil, fmt.Errorf("load env vars: %w", err)

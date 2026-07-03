@@ -299,6 +299,12 @@ Reply to a controller `action.request`. Uses the same `id` as the request.
 happens once, in the public REST endpoint (`POST /api/containers/{id}/logs`,
 `POST /api/services/{id}/logs`) before the `action.request` is dispatched.
 
+`terminal.start` action params: `session_id` (required), `start` — a JSON-encoded
+`TerminalStartParams` object (`cmd`, `candidates`, `cols`, `rows`); `target_id` is the
+container ID. `candidates` is the configured `terminal.default_shells` list, tried in order,
+unless `cmd` is set (a literal command run with no shell, for shell-less/distroless
+containers). `terminal.stop` action params: `session_id` (required).
+
 #### `logs.chunk`
 
 Streamed log data. Sent after a `logs.start` action is acknowledged. Continues until the
@@ -342,6 +348,103 @@ carries `log_driver_unsupported` and `message` describes the driver.
   }
 }
 ```
+
+#### `terminal.started`
+
+Sent once the agent has an exec session running for a `terminal.start` action. `shell` is the
+candidate (or custom command) that succeeded.
+
+```json
+{
+  "type": "terminal.started",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sessionId": "...",
+    "shell": "/bin/bash"
+  }
+}
+```
+
+#### `terminal.output`
+
+A raw chunk of exec output, chunked at 32 KiB. TTY-mode exec combines stdout/stderr into a
+single stream, so unlike `logs.chunk` there is no stream field. `data` is base64-encoded (the
+JSON encoding of a Go `[]byte`).
+
+```json
+{
+  "type": "terminal.output",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sessionId": "...",
+    "data": "bHMgLWxhCg=="
+  }
+}
+```
+
+#### `terminal.input`
+
+Controller → agent: raw stdin bytes typed by the browser user. `data` is base64-encoded, same
+convention as `terminal.output`.
+
+```json
+{
+  "type": "terminal.input",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sessionId": "...",
+    "data": "bHMK"
+  }
+}
+```
+
+#### `terminal.resize`
+
+Controller → agent: requests a TTY size change for an active session.
+
+```json
+{
+  "type": "terminal.resize",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sessionId": "...",
+    "cols": 100,
+    "rows": 40
+  }
+}
+```
+
+#### `terminal.end`
+
+Sent by the agent when a terminal session has terminated. `reason` is one of `eof` (the exec
+process exited), `stopped` (controller sent `terminal.stop`), or `shell_not_found` (every
+candidate in `terminal.start`'s `candidates` failed to start — or the custom `cmd` failed).
+When `reason` is `shell_not_found`, `code` carries `shell_not_found` and `message` lists the
+candidates tried. `exitCode` is present only when the exec process actually started and has
+exited (absent for `shell_not_found`).
+
+```json
+{
+  "type": "terminal.end",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sessionId": "...",
+    "reason": "eof",
+    "exitCode": 0
+  }
+}
+```
+
+The controller also synthesizes `terminal.end`-shaped frames toward the *browser* (not over
+this agent wire) for `agent_disconnected` (the owning agent's WebSocket session ended),
+`lifetime_exceeded` (`terminal.max_session_lifetime` reached), and `start_timeout` (the agent
+never replied to `terminal.start`). See `/api/stream/terminal` in `api/openapi.yaml` for the
+browser-facing frame protocol.
 
 #### `error`
 

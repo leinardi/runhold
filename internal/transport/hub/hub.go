@@ -69,6 +69,22 @@ type Hub struct {
 	pending   map[string]chan wire.ActionResultPayload
 	streamsMu sync.RWMutex
 	streams   map[string]string // streamID → agentID; tracks active log streams
+	termMu    sync.RWMutex
+	termSinks map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+}
+
+// terminalSink routes agent-origin terminal.output/started/end envelopes for one session to
+// the controller-side terminal manager, and records which agent owns the session so
+// input/resize/stop can be sent back to the right place. Mirrors the streamID→agentID registry
+// used for log streams, plus the receiving channel — terminal output is never broadcast on the
+// shared event bus (D2: session content must stay scoped to the browser tab that opened it).
+type terminalSink struct {
+	agentID string
+	ch      chan wire.Envelope
+	// disconnect is closed (never sent on) by cleanupAgentTerminalSessions so agent-disconnect
+	// notification can never be dropped for lack of buffer room on ch — close() always
+	// succeeds regardless of whether the terminal manager's pump is currently draining ch.
+	disconnect chan struct{}
 }
 
 type session struct {
@@ -83,11 +99,12 @@ type session struct {
 // inventory updates, agent status changes, and log events to it.
 func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 	return &Hub{
-		queries:  queries,
-		bus:      bus,
-		sessions: make(map[string]*session),
-		pending:  make(map[string]chan wire.ActionResultPayload),
-		streams:  make(map[string]string),
+		queries:   queries,
+		bus:       bus,
+		sessions:  make(map[string]*session),
+		pending:   make(map[string]chan wire.ActionResultPayload),
+		streams:   make(map[string]string),
+		termSinks: make(map[string]*terminalSink),
 	}
 }
 
@@ -195,6 +212,7 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 
 	hub.unregister(agentID)
 	hub.cleanupAgentStreams(agentID)
+	hub.cleanupAgentTerminalSessions(agentID)
 
 	conn.CloseNow() //nolint:errcheck // best-effort close on session end
 }
@@ -219,6 +237,123 @@ func (hub *Hub) Send(agentID string, env *wire.Envelope) error {
 		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSessionClosed)
 	default:
 		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSendBufferFull)
+	}
+}
+
+// SendWait queues an envelope for delivery to the given agent, blocking until the session's
+// send buffer has room, the agent session closes, or ctx is canceled. Unlike Send, it never
+// drops a message on a full buffer: used for terminal.input/resize (D2), where losing a
+// keystroke or resize is worse than the caller waiting briefly.
+func (hub *Hub) SendWait(ctx context.Context, agentID string, env *wire.Envelope) error {
+	hub.mu.RLock()
+	sess, ok := hub.sessions[agentID]
+	hub.mu.RUnlock()
+
+	if !ok {
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+	}
+
+	select {
+	case sess.sendCh <- *env:
+		return nil
+	case <-sess.done:
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSessionClosed)
+	case <-ctx.Done():
+		return fmt.Errorf("send to agent %q: %w", agentID, ctx.Err())
+	}
+}
+
+// RegisterTerminalSink records that sessionID is routed to agentID, and that ch receives the
+// agent's terminal.output/started/end envelopes for that session. Called by the terminal
+// manager before dispatching a terminal.start action.
+func (hub *Hub) RegisterTerminalSink(
+	sessionID, agentID string,
+	sinkCh chan wire.Envelope,
+) <-chan struct{} {
+	hub.termMu.Lock()
+	defer hub.termMu.Unlock()
+
+	disconnect := make(chan struct{})
+	hub.termSinks[sessionID] = &terminalSink{agentID: agentID, ch: sinkCh, disconnect: disconnect}
+
+	return disconnect
+}
+
+// UnregisterTerminalSink removes the terminal sink registry entry for sessionID.
+// It is a no-op when the entry does not exist (e.g. already removed by agent disconnect
+// cleanup).
+func (hub *Hub) UnregisterTerminalSink(sessionID string) {
+	hub.termMu.Lock()
+	defer hub.termMu.Unlock()
+
+	delete(hub.termSinks, sessionID)
+}
+
+// TerminalSessionAgentID returns the agentID associated with sessionID, if registered.
+func (hub *Hub) TerminalSessionAgentID(sessionID string) (string, bool) {
+	hub.termMu.RLock()
+	defer hub.termMu.RUnlock()
+
+	sink, ok := hub.termSinks[sessionID]
+	if !ok {
+		return "", false
+	}
+
+	return sink.agentID, true
+}
+
+// routeTerminalFrame forwards an agent-origin terminal.output/started/end envelope to the
+// registered sink for its session, blocking until the sink accepts it or ctx is canceled
+// (mirrors SendWait: terminal output must never be silently dropped). It is a no-op when no
+// sink is registered for the session — e.g. the browser tab already disconnected.
+func (hub *Hub) routeTerminalFrame(ctx context.Context, env *wire.Envelope) {
+	var ident struct {
+		SessionID string `json:"sessionId"`
+	}
+
+	err := json.Unmarshal(env.Payload, &ident)
+	if err != nil || ident.SessionID == "" {
+		return
+	}
+
+	hub.termMu.RLock()
+	sink, ok := hub.termSinks[ident.SessionID]
+	hub.termMu.RUnlock()
+
+	if !ok {
+		return
+	}
+
+	select {
+	case sink.ch <- *env:
+	case <-ctx.Done():
+	}
+}
+
+// cleanupAgentTerminalSessions ends every terminal session routed to agentID when that agent
+// disconnects, mirroring cleanupAgentStreams for log streams. Each affected sink's disconnect
+// channel is closed (never sent on, so it can never be dropped for lack of buffer room) so the
+// terminal manager's pump goroutine runs its normal end-of-session bookkeeping (audit record,
+// gauge, sink cleanup) exactly as it would for an agent-reported end.
+func (hub *Hub) cleanupAgentTerminalSessions(agentID string) {
+	hub.termMu.Lock()
+
+	var orphaned []*terminalSink
+
+	for sessionID, sink := range hub.termSinks {
+		if sink.agentID != agentID {
+			continue
+		}
+
+		orphaned = append(orphaned, sink)
+
+		delete(hub.termSinks, sessionID)
+	}
+
+	hub.termMu.Unlock()
+
+	for _, sink := range orphaned {
+		close(sink.disconnect)
 	}
 }
 
@@ -420,7 +555,7 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 	case wire.TypeLogsEnd:
 		hub.handleLogsEnd(env.Payload)
 	case wire.TypeTerminalOutput, wire.TypeTerminalStarted, wire.TypeTerminalEnd:
-		// wired in WP4: terminal session routing (browser-facing sink registry)
+		hub.routeTerminalFrame(ctx, env)
 	case wire.TypeTerminalInput, wire.TypeTerminalResize:
 		// controller→agent only; ignore if agent sends it
 	case wire.TypeHello:

@@ -1914,6 +1914,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stream/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browser terminal session (WebSocket)
+         * @description **WebSocket endpoint.** Requires admin role. Upgrades the connection and opens a terminal (exec) session into a running container on the node its agent runs on. Query parameters: `containerId` (required), `cols`, `rows` (default 80x24), and an optional `cmd` (a literal command run with no shell, for shell-less/distroless containers — otherwise the configured `terminal.default_shells` are probed in order).
+         *     Client→server JSON frames: `stdin` (`data`, base64), `resize` (`cols`, `rows`), `ping`. Server→client JSON frames: `started` (`sessionId`, `shell`), `stdout` (`data`, base64), `exit` (`code`, `reason`), `error` (`code`, `message`), `pong`. See wire-protocol.md for the underlying controller↔agent terminal.* message catalog.
+         *     Returns `403` before the upgrade when terminal sessions are disabled by config (`terminal.enabled: false`) or the caller lacks the admin role. Once upgraded, a missing/unowned container is reported as an `error` frame rather than an HTTP status, since the connection has already switched protocols.
+         *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
+         */
+        get: {
+            parameters: {
+                query: {
+                    containerId: string;
+                    cols?: number;
+                    rows?: number;
+                    cmd?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Switching Protocols (WebSocket upgrade) */
+                101: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
