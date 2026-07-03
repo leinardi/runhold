@@ -55,8 +55,10 @@ import {
   type LogsStartOptions,
 } from '@/api/logs'
 import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
+import { listTasks } from '@/api/tasks'
 import RangePicker from '@/components/RangePicker.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import TerminalSession from '@/components/TerminalSession.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
@@ -111,8 +113,19 @@ const logsEnded = ref(false)
 const logsEndCode = ref<string | null>(null)
 const logsEndMessage = ref<string | null>(null)
 
+interface TerminalTaskOption {
+  containerId: string
+  label: string
+}
+
+const terminalContainers = ref<TerminalTaskOption[]>([])
+const terminalContainerId = ref<string | null>(null)
+const terminalTasksLoading = ref(false)
+const terminalTasksError = ref<string | null>(null)
+
 let inspectRequest = 0
 let logsRequest = 0
+let terminalTasksRequest = 0
 let activeStreamId: string | null = null
 let unsubscribeLogs: (() => void) | null = null
 let copyTimer: ReturnType<typeof setTimeout> | null = null
@@ -202,6 +215,12 @@ const logsTruncated = computed(() => (
 ))
 
 const hasLogs = computed(() => props.targetType !== 'node' && props.targetType !== 'task')
+
+// Container targets attach directly; service targets resolve to one of their running task
+// containers (picked below), since the terminal wire protocol always addresses one container.
+const terminalContainerIdResolved = computed(() => (
+  props.targetType === 'container' ? props.targetId : terminalContainerId.value
+))
 
 function targetLabel(type: RuntimeTargetType): string {
   if (type === 'service') return t('drawer.targetLabel.service')
@@ -357,6 +376,37 @@ async function startLogs() {
   }
 }
 
+// Resolves the running task/container list for a service's Terminal tab (roadmap §16.3:
+// "choose container/task when multiple replicas exist"). Container targets skip this entirely.
+async function loadTerminalTasks() {
+  if (!props.open || activeTab.value !== 'terminal' || props.targetType !== 'service') return
+  const request = ++terminalTasksRequest
+  terminalTasksLoading.value = true
+  terminalTasksError.value = null
+  try {
+    const res = await listTasks({ serviceId: props.targetId, currentState: 'running' })
+    if (request !== terminalTasksRequest) return
+    terminalContainers.value = res.items
+      .filter((task): task is typeof task & { containerId: string } => !!task.containerId)
+      .map((task) => ({
+        containerId: task.containerId,
+        label: task.slot != null ? `${props.targetId}.${task.slot}` : task.taskId.slice(0, 12),
+      }))
+    if (!terminalContainers.value.some((c) => c.containerId === terminalContainerId.value)) {
+      // Auto-attach only when there is a single running task — with multiple replicas the
+      // operator must explicitly pick one via the task selector rather than silently attaching.
+      terminalContainerId.value = terminalContainers.value.length === 1
+        ? terminalContainers.value[0].containerId
+        : null
+    }
+  } catch (err) {
+    if (request !== terminalTasksRequest) return
+    terminalTasksError.value = err instanceof Error ? err.message : t('drawer.terminal.taskLoadError')
+  } finally {
+    if (request === terminalTasksRequest) terminalTasksLoading.value = false
+  }
+}
+
 async function copyJson() {
   if (!inspectText.value) return
   try {
@@ -416,6 +466,8 @@ watch(
       logsRangeUserSet.value = false
       logsRange.value = null
       logsRangeLabel.value = t('drawer.range.preset15m')
+      terminalContainers.value = []
+      terminalContainerId.value = null
     }
     activeTab.value = tab ?? 'inspect'
     inspectView.value = 'pretty'
@@ -446,6 +498,14 @@ watch(
 // tail size determines how much history the engine sends at stream start —
 // it cannot be changed mid-stream, so a new value requires a fresh stream.
 watch(logsLineCap, () => restartLogs())
+
+watch(
+  () => [props.open, activeTab.value, props.targetType, props.targetId] as const,
+  ([open, tab]) => {
+    if (open && tab === 'terminal') void loadTerminalTasks()
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown, true)
@@ -734,18 +794,72 @@ onUnmounted(() => {
 
         <section
           v-else-if="activeTab === 'terminal'"
-          class="runtime-placeholder"
+          class="runtime-terminal"
           role="tabpanel"
-          :aria-label="t('drawer.tabs.terminal')"
+          :aria-label="t('drawer.terminal.sectionAriaLabel')"
         >
-          <span class="runtime-placeholder__eyebrow">{{ t('drawer.terminal.eyebrow') }}</span>
-          <h2>{{ t('drawer.terminal.heading') }}</h2>
-          <p>
-            {{ t('drawer.terminal.body') }}
-          </p>
-          <p class="runtime-placeholder__note">
-            {{ t('drawer.terminal.note') }}
-          </p>
+          <template v-if="targetType === 'service'">
+            <div
+              v-if="terminalTasksLoading"
+              class="runtime-state term-empty"
+            >
+              <Loader2
+                :size="16"
+                class="spin"
+                aria-hidden="true"
+              />
+              {{ t('drawer.terminal.loadingTasks') }}
+            </div>
+            <div
+              v-else-if="terminalTasksError"
+              class="runtime-state runtime-state--error term-empty"
+            >
+              {{ terminalTasksError }}
+            </div>
+            <div
+              v-else-if="!terminalContainers.length"
+              class="runtime-state term-empty"
+            >
+              {{ t('drawer.terminal.noRunningTask') }}
+            </div>
+            <div
+              v-else-if="terminalContainers.length > 1"
+              class="runtime-toolbar term-toolbar"
+            >
+              <label class="logs-select">
+                <span class="faint">{{ t('drawer.terminal.taskLabel') }}</span>
+                <select
+                  v-model="terminalContainerId"
+                  :aria-label="t('drawer.terminal.taskSelectAriaLabel')"
+                >
+                  <option
+                    :value="null"
+                    disabled
+                  >
+                    {{ t('drawer.terminal.chooseTask') }}
+                  </option>
+                  <option
+                    v-for="option in terminalContainers"
+                    :key="option.containerId"
+                    :value="option.containerId"
+                  >
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <div
+              v-if="terminalContainers.length > 1 && !terminalContainerId"
+              class="runtime-state term-empty"
+            >
+              {{ t('drawer.terminal.chooseTaskPrompt') }}
+            </div>
+          </template>
+          <TerminalSession
+            v-if="open && terminalContainerIdResolved"
+            :key="terminalContainerIdResolved"
+            :container-id="terminalContainerIdResolved"
+          />
         </section>
 
         <section
@@ -992,44 +1106,19 @@ onUnmounted(() => {
   color: var(--fg);
 }
 
-.runtime-placeholder {
+.runtime-terminal {
+  min-height: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-8);
-  background: var(--term-bg);
-  color: var(--term-fg);
 }
 
-.runtime-placeholder__eyebrow {
-  color: var(--primary);
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-caps-tight);
-  text-transform: uppercase;
+.term-toolbar {
+  flex-wrap: wrap;
 }
 
-.runtime-placeholder h2 {
-  margin: 0;
-  color: var(--fg);
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-semibold);
-}
-
-.runtime-placeholder p {
-  max-width: 620px;
-  margin: 0;
-  color: var(--fg-subtle);
-  font-size: var(--text-sm);
-  line-height: 1.7;
-}
-
-.runtime-placeholder__note {
-  color: var(--fg-faint) !important;
+.term-empty {
+  padding: var(--space-3-5) var(--space-4);
 }
 
 .runtime-logs {

@@ -51,6 +51,7 @@ import { auditKeys } from '@/api/audit'
 import { restartService, deleteService, refreshDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
+import { useSession } from '@/composables/useSession'
 import { serviceStatus } from '@/lib/serviceStatus'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
@@ -73,6 +74,7 @@ const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
+const { isAdmin } = useSession()
 
 const showConfirm = ref(false)
 const showRuntime = ref(false)
@@ -205,6 +207,12 @@ async function handleForceRefresh(e: Event) {
 }
 
 const staleTooltip = 'Agent offline — action unavailable'
+const terminalDisabled = computed(() => props.stale === true || !isAdmin.value)
+const terminalHint = computed(() => {
+  if (props.stale) return t('workloads.card.hint.agentOffline')
+  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+  return null
+})
 </script>
 
 <template>
@@ -368,23 +376,23 @@ const staleTooltip = 'Agent offline — action unavailable'
                 </button>
               </RootDropdownMenuItem>
 
-              <!-- Terminal — placeholder until v0.3 -->
+              <!-- Terminal -->
               <RootDropdownMenuItem
                 as-child
-                :disabled="stale"
+                :disabled="terminalDisabled"
                 @select.prevent
               >
                 <button
                   class="ovf-item"
-                  :disabled="stale || undefined"
+                  :disabled="terminalDisabled || undefined"
                   @click="openRuntime($event, 'terminal')"
                 >
                   <SquareTerminal :size="15" />
                   {{ t('workloads.card.action.terminal') }}
                   <span
-                    v-if="stale"
+                    v-if="terminalHint"
                     class="ovf-hint"
-                  >{{ t('workloads.card.hint.agentOffline') }}</span>
+                  >{{ terminalHint }}</span>
                 </button>
               </RootDropdownMenuItem>
 

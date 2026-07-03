@@ -1,0 +1,148 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import WorkloadCard from './WorkloadCard.vue'
+import type { Service } from '@/api/services'
+import { makeTestI18n } from '@/test/i18n'
+
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  invalidateQueries: vi.fn(),
+  isAdmin: { value: false },
+}))
+
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: mocks.isAdmin }),
+}))
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mocks.push }),
+}))
+
+vi.mock('@tanstack/vue-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+}))
+
+vi.mock('@/composables/useToast', () => ({
+  useToast: () => ({ error: vi.fn(), success: vi.fn() }),
+}))
+
+vi.mock('@/api/client', () => ({
+  errorMessage: (_err: unknown, fallback: string) => fallback,
+}))
+
+vi.mock('@/api/mutations', () => ({
+  restartService: vi.fn(),
+  deleteService: vi.fn(),
+  refreshDigest: vi.fn(),
+}))
+
+vi.mock('@/api/services', () => ({
+  serviceKeys: { detail: (id: string) => ['services', 'detail', id], all: ['services'] },
+}))
+
+vi.mock('@/api/containers', () => ({
+  containerKeys: { all: ['containers'] },
+}))
+
+vi.mock('@/api/tasks', () => ({
+  taskKeys: { all: ['tasks'] },
+}))
+
+vi.mock('@/api/audit', () => ({
+  auditKeys: { all: ['audit'] },
+}))
+
+vi.mock('reka-ui', () => {
+  const passThrough = { template: '<div><slot /></div>' }
+  return {
+    DropdownMenuRoot: passThrough,
+    DropdownMenuTrigger: passThrough,
+    DropdownMenuPortal: passThrough,
+    DropdownMenuContent: passThrough,
+    DropdownMenuItem: passThrough,
+    DropdownMenuSeparator: passThrough,
+  }
+})
+
+const service = {
+  serviceId: 'svc-1',
+  name: 'api',
+  imageRef: 'registry.example/api:latest',
+  mode: 'replicated',
+  replicasRunning: 1,
+  replicasDesired: 1,
+} as unknown as Service
+
+const stubs = {
+  Button: { template: '<button><slot /></button>' },
+  ConfirmDangerDialog: true,
+  ConditionBadge: true,
+  NodeChip: true,
+  RuntimeDrawer: true,
+  StatusBadge: true,
+  TypeChip: true,
+  UpdateBadge: true,
+}
+
+function terminalItem(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Terminal'))!
+}
+
+describe('WorkloadCard terminal action gating', () => {
+  it('disables the Terminal menu item for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = terminalItem(wrapper)
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('Admin role required')
+  })
+
+  it('enables the Terminal menu item for an admin when the agent is online', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = terminalItem(wrapper)
+    expect(item.attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables the Terminal menu item when the agent is offline, regardless of role', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: true },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = terminalItem(wrapper)
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('Agent offline')
+  })
+})

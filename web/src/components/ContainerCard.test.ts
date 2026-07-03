@@ -29,6 +29,11 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   invalidateQueries: vi.fn(),
   restartContainer: vi.fn().mockResolvedValue(undefined),
+  isAdmin: { value: false },
+}))
+
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: mocks.isAdmin }),
 }))
 
 vi.mock('vue-router', () => ({
@@ -136,5 +141,49 @@ describe('ContainerCard', () => {
     await flushPromises()
 
     expect(mocks.toastError).toHaveBeenCalled()
+  })
+})
+
+describe('ContainerCard terminal action gating', () => {
+  function terminalButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Terminal')!
+  }
+
+  it('disables Terminal for a viewer even on a running container', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = terminalButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required for terminal access')
+  })
+
+  it('enables Terminal for an admin on a running container', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = terminalButton(wrapper)
+    expect(btn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables Terminal for an admin when the container is not running', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(ContainerCard, {
+      props: { container: { ...container, status: 'exited' } },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = terminalButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe('Container is not running')
   })
 })

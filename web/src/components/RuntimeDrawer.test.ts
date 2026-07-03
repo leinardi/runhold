@@ -55,6 +55,14 @@ vi.mock('@/api/services', () => ({
   inspectService: vi.fn().mockResolvedValue({ ID: 'svc-1' }),
 }))
 
+const taskMocks = vi.hoisted(() => ({
+  listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
+
+vi.mock('@/api/tasks', () => ({
+  listTasks: taskMocks.listTasks,
+}))
+
 vi.mock('reka-ui', () => {
   const passThrough = { template: '<div><slot /></div>' }
   return {
@@ -66,7 +74,10 @@ vi.mock('reka-ui', () => {
   }
 })
 
-const globalStubs = { RangePicker: true }
+const globalStubs = {
+  RangePicker: true,
+  TerminalSession: { props: ['containerId'], template: '<div data-test="term" :data-container-id="containerId" />' },
+}
 
 function resetMocks() {
   logMocks.startContainerLogs.mockClear()
@@ -296,6 +307,75 @@ describe('RuntimeDrawer inspect', () => {
 
     await flushPromises()
     expect(wrapper.text()).toContain('inspect failed')
+  })
+})
+
+describe('RuntimeDrawer terminal', () => {
+  it('attaches directly to the container id for container targets', async () => {
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'terminal', open: true, targetId: 'ctr-1', targetType: 'container', title: 'api.1' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+    expect(taskMocks.listTasks).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-1')
+  })
+
+  it('auto-selects the only running task for a service target', async () => {
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [{ taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 }],
+      total: 1,
+    })
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+    expect(taskMocks.listTasks).toHaveBeenCalledWith({ serviceId: 'svc-1', currentState: 'running' })
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-a')
+  })
+
+  it('shows a task picker when a service has multiple running replicas', async () => {
+    taskMocks.listTasks.mockResolvedValueOnce({
+      items: [
+        { taskId: 'task-1', serviceId: 'svc-1', containerId: 'ctr-a', currentState: 'running', desiredState: 'running', image: 'img', slot: 1 },
+        { taskId: 'task-2', serviceId: 'svc-1', containerId: 'ctr-b', currentState: 'running', desiredState: 'running', image: 'img', slot: 2 },
+      ],
+      total: 2,
+    })
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+    const select = wrapper.get('select')
+    // "Choose a task…" placeholder + one option per running replica.
+    expect(select.findAll('option')).toHaveLength(3)
+    expect(wrapper.text()).toContain('Choose a task above to attach a terminal session.')
+    expect(wrapper.find('[data-test="term"]').exists()).toBe(false)
+
+    await select.setValue('ctr-b')
+    await flushPromises()
+    expect(wrapper.get('[data-test="term"]').attributes('data-container-id')).toBe('ctr-b')
+  })
+
+  it('shows an empty state when a service has no running task', async () => {
+    taskMocks.listTasks.mockResolvedValueOnce({ items: [], total: 0 })
+
+    const wrapper = mount(RuntimeDrawer, {
+      props: { initialTab: 'terminal', open: true, targetId: 'svc-1', targetType: 'service', title: 'my-service' },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+
+    await flushPromises()
+    expect(wrapper.text()).toContain('No running task to attach to.')
+    expect(wrapper.find('[data-test="term"]').exists()).toBe(false)
   })
 })
 

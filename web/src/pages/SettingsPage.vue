@@ -517,7 +517,7 @@ function toggleReducedMotion() {
           </div>
         </template>
 
-        <!-- Terminal policy (future v0.3 / v0.8) -->
+        <!-- Terminal policy (session controls deferred to v0.8) -->
         <template v-else-if="activeSection === 'terminal'">
           <div class="card-b">
             <EmptyState
@@ -528,7 +528,7 @@ function toggleReducedMotion() {
                 <SquareTerminal :size="20" />
               </template>
               <template #body>
-                <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('settings.terminal.futureNote') }}</span>
+                <span><FutureBadge version="v0.8" style="margin-right: var(--space-1)" /> {{ t('settings.terminal.futureNote') }}</span>
               </template>
             </EmptyState>
           </div>

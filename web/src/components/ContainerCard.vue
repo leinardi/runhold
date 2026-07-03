@@ -31,6 +31,7 @@ import { auditKeys } from '@/api/audit'
 import { restartContainer } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
+import { useSession } from '@/composables/useSession'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import ConditionBadge from './ConditionBadge.vue'
@@ -59,6 +60,7 @@ const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
+const { isAdmin } = useSession()
 
 const { data: agentsData } = useQuery({
   queryKey: agentKeys.list(),
@@ -153,7 +155,14 @@ function openRuntime(tab: RuntimeTab) {
 const actionsDisabled = computed(() => props.stale === true || actionPending.value)
 const staleTooltip = 'Agent offline — action unavailable'
 const actionDisabledTooltip = computed(() => (props.stale === true ? staleTooltip : 'Action pending'))
-const terminalTooltip = 'Terminal arrives in v0.3'
+
+const isRunning = computed(() => containerStatus.value === 'running')
+const terminalDisabled = computed(() => actionsDisabled.value || !isAdmin.value || !isRunning.value)
+const terminalDisabledReason = computed(() => {
+  if (actionsDisabled.value) return actionDisabledTooltip.value
+  if (!isAdmin.value) return t('containers.card.actionReason.adminOnly')
+  return t('containers.card.actionReason.notRunning')
+})
 </script>
 
 <template>
@@ -259,10 +268,10 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           <ScrollText :size="16" />
         </Button>
 
-        <!-- Terminal (v0.3) -->
+        <!-- Terminal -->
         <span
-          v-if="actionsDisabled"
-          :title="actionDisabledTooltip"
+          v-if="terminalDisabled"
+          :title="terminalDisabledReason"
         >
           <Button
             variant="card-action"
@@ -276,7 +285,7 @@ const terminalTooltip = 'Terminal arrives in v0.3'
           v-else
           variant="card-action"
           aria-label="Terminal"
-          :title="terminalTooltip"
+          title="Terminal"
           @click.stop="openRuntime('terminal')"
         >
           <SquareTerminal :size="16" />

@@ -26,7 +26,7 @@
     "hint": {
       "agentOffline": "Agent offline — action unavailable",
       "actionPending": "Action pending",
-      "terminalV03": "Terminal arrives in v0.3"
+      "adminOnly": "Admin role required for terminal access"
     },
     "field": {
       "image": "Image",

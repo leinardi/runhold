@@ -79,12 +79,14 @@ import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuConte
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { useSession } from '@/composables/useSession'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const queryClient = useQueryClient()
 const toast = useToast()
+const { isAdmin } = useSession()
 
 const serviceId = computed(() => route.params['workloadId'] as string)
 const showRemoveConfirm = ref(false)
@@ -172,6 +174,13 @@ const isBlocked = computed(() => {
     const node = nodeMap.get(id)
     return isAgentUnreachable(node?.agentStatus)
   })
+})
+
+const terminalDisabled = computed(() => isBlocked.value || !isAdmin.value)
+const terminalReason = computed(() => {
+  if (isBlocked.value) return t('workloads.detail.actionReason.agentOffline')
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
+  return ''
 })
 
 // Replica display text
@@ -507,7 +516,7 @@ async function handleCopyId() {
         <!-- Action bar (only when service loaded) -->
         <DetailActionBar v-if="service" :label="t('workloads.detail.actionsAriaLabel', { name: service.name })">
           <ActionBtn :icon="ScrollText" :label="t('workloads.detail.action.logs')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('logs')" />
-          <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('terminal')" />
+          <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" :disabled="terminalDisabled" :reason="terminalReason" @click="openRuntime('terminal')" />
           <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="isBlocked || inFlight || actionPending" :reason="isBlocked ? t('workloads.detail.actionReason.agentOffline') : t('workloads.detail.actionReason.inFlight')" @click="handleRestart" />
           <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="handleRefreshDigest" />
           <ActionBtn :icon="FileJson" :label="t('workloads.detail.action.inspect')" @click="openRuntime('inspect')" />
@@ -659,10 +668,6 @@ async function handleCopyId() {
             <div class="spec-note" style="margin-bottom: var(--space-3)">
               <Info :size="13" />
               <span><FutureBadge version="v0.5" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.metricsV05') }}</span>
-            </div>
-            <div class="spec-note" style="margin-bottom: var(--space-3)">
-              <Info :size="13" />
-              <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.terminalV03') }}</span>
             </div>
             <div class="rt-grid">
               <div>

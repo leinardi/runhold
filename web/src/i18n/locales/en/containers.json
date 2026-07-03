@@ -28,6 +28,12 @@
         "terminal": "Terminal",
         "restart": "Restart",
         "inspect": "Inspect"
+      },
+      "actionReason": {
+        "adminOnly": "Admin role required for terminal access",
+        "notRunning": "Container is not running",
+        "agentOffline": "Agent offline — action unavailable",
+        "actionPending": "Action pending"
       }
     },
     "detail": {
@@ -113,7 +119,6 @@
         "logs": "Logs",
         "logsTitle": "Better Logs arrive in v0.3",
         "terminal": "Terminal",
-        "terminalTitle": "Terminal arrives in v0.3",
         "restart": "Restart",
         "stop": "Stop",
         "inspect": "Inspect",
@@ -124,11 +129,11 @@
         "openNode": "Open node"
       },
       "actionReason": {
-        "terminalV03": "Terminal arrives in v0.3",
+        "adminOnly": "Admin role required for terminal access",
+        "notRunning": "Container is not running",
         "agentOffline": "Agent offline — action unavailable"
       },
       "futureNote": {
-        "terminalV03": "Terminal arrives in v0.3",
         "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
         "composeV06": "Compose service grouping arrives in v0.6"
       },

@@ -17,13 +17,14 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { apiFetch } from '@/api/client'
 import type { components } from '@/api/types.gen'
 
 type Me = components['schemas']['Me']
 
 const user = ref<Me | null>(null)
+const isAdmin = computed(() => user.value?.role === 'admin')
 
 function initials(name: string): string {
   return name
@@ -46,5 +47,5 @@ export function useSession() {
 
   const userInitials = () => (user.value ? initials(user.value.displayName) : '—')
 
-  return { user, userInitials, loadSession }
+  return { user, userInitials, isAdmin, loadSession }
 }

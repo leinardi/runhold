@@ -84,12 +84,14 @@ import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSep
 import { useToast } from '@/composables/useToast'
 import { formatRelative } from '@/composables/useTimeFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { useSession } from '@/composables/useSession'
 
 const route = useRoute()
 const { t } = useI18n()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
+const { isAdmin } = useSession()
 
 const containerId = computed(() => route.params['containerId'] as string)
 const showStopConfirm = ref(false)
@@ -180,6 +182,12 @@ const containerNode = computed(() =>
 const owner = computed(() => container.value ? ownerType(container.value) : 'Standalone')
 const isProtected = computed(() => container.value?.labels?.['runhold.protect'] === 'true')
 const isRunning = computed(() => container.value?.status === 'running')
+const terminalDisabled = computed(() => isOffline.value || !isAdmin.value || !isRunning.value)
+const terminalReason = computed(() => {
+  if (isOffline.value) return t('containers.detail.actionReason.agentOffline')
+  if (!isAdmin.value) return t('containers.detail.actionReason.adminOnly')
+  return t('containers.detail.actionReason.notRunning')
+})
 
 // fallow-ignore-next-line complexity
 const swarmTask = computed(() =>
@@ -521,8 +529,8 @@ const runtimeRows = computed((): KVRow[] => {
           <ActionBtn
             :icon="SquareTerminal"
             :label="t('containers.detail.action.terminal')"
-            :disabled="isOffline"
-            :reason="t('containers.detail.actionReason.agentOffline')"
+            :disabled="terminalDisabled"
+            :reason="terminalReason"
             @click="openRuntime('terminal')"
           />
           <ActionBtn
@@ -662,10 +670,6 @@ const runtimeRows = computed((): KVRow[] => {
           <Section :title="t('containers.detail.sections.runtime')">
             <template #icon><Activity :size="16" /></template>
             <KV :rows="runtimeRows" />
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge version="v0.3" style="margin-right: var(--space-1)" /> {{ t('containers.detail.futureNote.terminalV03') }}</span>
-            </div>
           </Section>
         </div>
 

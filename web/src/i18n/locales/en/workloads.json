@@ -39,7 +39,8 @@
         "moreActions": "More actions"
       },
       "hint": {
-        "agentOffline": "Agent offline"
+        "agentOffline": "Agent offline",
+        "adminOnly": "Admin role required"
       }
     },
     "detail": {
@@ -107,7 +108,7 @@
         "remove": "Remove"
       },
       "actionReason": {
-        "terminalV03": "Terminal arrives in v0.3",
+        "adminOnly": "Admin role required for terminal access",
         "agentOffline": "Agent offline — action unavailable",
         "inFlight": "Update in progress — wait for completion",
         "noCheckYet": "No image check has run for this service yet",
@@ -145,7 +146,6 @@
           "body": "Driver \"{driver}\" does not support streaming. Switch to json-file, journald, or local."
         }
       },
-      "terminalV03": "Terminal arrives in v0.3",
       "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
       "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",
