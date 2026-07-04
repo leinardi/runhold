@@ -144,15 +144,18 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 
 ### 16.4 Version 0.4: Scheduled Maintenance
 
-**v0.4a — Scheduler + digest refresh:**
+**v0.4a — Scheduler + digest refresh:** ✅ **Done**
 
 - Internal scheduler (cron expressions, timezone support, next-run preview).
 - Config-file cron schedules.
 - Scheduled image digest refresh.
 - Scheduled image scan / monitor-only jobs.
-- Manual job triggers (API + UI + CLI: `runhold job run <name>`).
-- Job locking: no concurrent digest refresh; no concurrent same-node prune; prune blocked while
-  refresh running; blocked during active service updates by default. See [Maintenance](maintenance.md).
+- Manual job triggers (API + UI). CLI (`runhold job run <name>`) deferred to the broader admin
+  CLI; the API it would call ships now.
+- Job locking: no concurrent digest refresh (scheduled/manual triggers arbitrate through the same
+  lock; the loser is skipped and recorded, never queued). Scan never conflicts — it is read-only.
+  No-concurrent-same-node-prune and prune-blocked-while-refresh-running are deferred to v0.4b; the
+  lock matrix's conflict check is already the extension seam for it. See [Maintenance](maintenance.md).
 - Durable maintenance run reports (per-run summary + per-resource detail; separate from audit log;
   linked from Activity). See [Maintenance](maintenance.md) and [UI — Maintenance](ui/maintenance.md).
 - Complete dynamic command-palette candidate registry: generated navigation commands, runtime objects,

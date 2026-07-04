@@ -275,9 +275,9 @@ Introduced in v0.4a.
 | `run_id` | TEXT | NOT NULL UNIQUE | UUID v4. |
 | `job_name` | TEXT | NOT NULL | Configured job name. |
 | `job_type` | TEXT | NOT NULL | `digest_refresh`, `prune`, `scan`. |
-| `trigger` | TEXT | NOT NULL | `schedule`, `manual`, `api`. |
+| `trigger` | TEXT | NOT NULL | `schedule`, `manual`, `api_token`. |
 | `actor` | TEXT | NOT NULL |  |
-| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`. |
+| `status` | TEXT | NOT NULL | `running`, `completed`, `failed`, `partial`, `skipped`. |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
 | `summary_json` | TEXT |  | JSON: per-resource outcome counts. |
@@ -304,7 +304,7 @@ Index: `CREATE INDEX ON ops_history(job_type)`.
 010_secrets.up.sql       / 010_secrets.down.sql
 ```
 
-`ops_history` is added in a v0.4 migration (`011_ops_history.{up,down}.sql`).
+`ops_history` is added in a v0.4a migration (`018_ops_history.sql`, single-file goose).
 
 ---
 

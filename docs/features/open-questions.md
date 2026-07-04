@@ -4,16 +4,15 @@
 
 These should be decided during implementation planning:
 
-1. Should scheduled digest refresh require explicit `runhold.managed` labels, or should it default to inferred eligibility?
-2. What authorization model should terminal access use after v0.8 (post-OIDC)? v0.3 gates terminal behind admin role + reverse-proxy/local-admin auth;
+1. What authorization model should terminal access use after v0.8 (post-OIDC)? v0.3 gates terminal behind admin role + reverse-proxy/local-admin auth;
    the post-OIDC shape is TBD.
-3. Should the controller support multi-cluster environments?
-4. Should agents connect outbound by default, or should direct mode be default?
-5. Should release detection use registry tag listing only, or allow custom release feeds?
-6. Should failed service updates trigger notifications by default?
-7. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
+2. Should the controller support multi-cluster environments?
+3. Should agents connect outbound by default, or should direct mode be default?
+4. Should release detection use registry tag listing only, or allow custom release feeds?
+5. Should failed service updates trigger notifications by default?
+6. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
    state; no Runhold-triggered rollback). Re-evaluate after v0.5 forensics lands.
-8. Should OIDC be available before or after the local admin bootstrap flow is considered stable? Current answer: **after** — roadmap places OIDC at
+7. Should OIDC be available before or after the local admin bootstrap flow is considered stable? Current answer: **after** — roadmap places OIDC at
    v0.8 once local admin + reverse-proxy auth is stable.
 
 Resolved and removed:
@@ -27,6 +26,10 @@ Resolved and removed:
 - _Should Compose digest refresh be supported in v1, or only status/visibility?_ **Yes — both, in v0.6**, gated on Runhold being able to reliably
   identify the Compose project, service, working directory, and configuration files. See [Environments §3.2](environments.md#32-docker-compose) and
   [Roadmap §16.6](roadmap.md#166-version-06-compose-runtime-support).
+- _Should scheduled digest refresh require explicit `runhold.managed` labels, or should it default to inferred eligibility?_ **Inferred eligibility,
+  all services by default** — the scheduled `digest_refresh` job runs against every service through the existing v0.2 policy engine (pinned/semver
+  /monitor/registry-failure services are still skipped by policy gates); optional `include_labels`/`exclude_labels` narrow the target set. No
+  `runhold.managed`-style opt-in label was introduced. Resolved during v0.4a implementation (roadmap §16.4a).
 
 ## Related
 
