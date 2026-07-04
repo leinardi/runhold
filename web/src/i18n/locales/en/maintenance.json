@@ -2,16 +2,9 @@
   "maintenance": {
     "page": {
       "heading": "Maintenance",
-      "sub": "Scheduled image digest refresh, image scans, and prune · safe, auditable jobs",
-      "pruneJobs": "Prune jobs",
-      "digestJobs": "Digest refresh jobs",
-      "scanJobs": "Scan jobs",
+      "sub": "Scheduled image digest refresh and image scans · runtime-only, auditable jobs",
       "recentRuns": "Recent runs",
-      "comingSoon": "Coming in v0.3",
-      "enabled": "Enabled",
-      "lastRunPending": "· last run pending ·",
-      "waitingForAgent": "waiting for agent",
-      "waitingForRegistry": "waiting for registry",
+      "newJobBlocked": "Configured by file — UI editing disabled",
       "tableHeaders": {
         "when": "When",
         "job": "Job",
@@ -21,37 +14,136 @@
       },
       "noRuns": "No maintenance runs yet."
     },
-    "jobs": {
-      "nodePrune": {
-        "name": "Node prune",
-        "schedule": "Daily at 03:00 · all nodes",
-        "actionsAriaLabel": "Actions for Node prune"
-      },
-      "digestRefresh": {
-        "name": "Image digest refresh",
-        "schedule": "Every 6h · all services",
-        "actionsAriaLabel": "Actions for Image digest refresh"
-      },
-      "imageScan": {
-        "name": "Image security scan",
-        "schedule": "Weekly · all images",
-        "unavailable": "Image scanning is not yet available."
-      },
-      "run": {
-        "succeeded": "Succeeded",
-        "next": "Next:"
+    "group": {
+      "digestRefresh": "Digest refresh jobs",
+      "scan": "Scan jobs",
+      "prune": "Prune jobs",
+      "empty": {
+        "digest_refresh": "No digest refresh jobs configured.",
+        "scan": "No scan jobs configured.",
+        "prune": "Prune jobs are not available yet — arriving in a later release."
       }
+    },
+    "type": {
+      "digest_refresh": "Digest refresh",
+      "scan": "Scan",
+      "prune": "Prune"
+    },
+    "outcome": {
+      "ok": "Succeeded",
+      "warn": "Partial",
+      "skip": "Skipped",
+      "fail": "Failed",
+      "would": "Would refresh",
+      "running": "Running…"
+    },
+    "row": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "paused": "Paused",
+      "noRunsYet": "No runs yet",
+      "adminOnly": "Admin role required to trigger maintenance jobs",
+      "scanDryRunBlocked": "Monitor-only — every scan run is already non-mutating",
+      "openAriaLabel": "Open {name}",
+      "actionsAriaLabel": "Actions for {name}"
     },
     "action": {
       "newJob": "New job",
       "runNow": "Run now",
       "dryRun": "Dry run",
-      "dryRunAriaLabel": "Dry run",
-      "viewHistory": "View history",
-      "viewHistoryAriaLabel": "View history",
-      "viewConfig": "View config",
-      "viewConfigAriaLabel": "View config",
-      "actionsAriaLabel": "Actions for {name}"
+      "dryRunAriaLabel": "Dry run"
+    },
+    "dialog": {
+      "runTitle": "Run {name} now?",
+      "runDescription": "Triggers an immediate run outside its schedule. The run is recorded in Activity and on this job's run history."
+    },
+    "toast": {
+      "runStarted": "{name} run started",
+      "runFailed": "Failed to start {name}"
+    },
+    "targets": {
+      "col": {
+        "target": "Target",
+        "node": "Node",
+        "result": "Result",
+        "detail": "Detail"
+      },
+      "empty": "No targets.",
+      "more": "+{n} more targets"
+    },
+    "history": {
+      "col": {
+        "when": "When",
+        "trigger": "Trigger",
+        "result": "Result",
+        "duration": "Duration"
+      },
+      "empty": "No runs yet."
+    },
+    "dryRun": {
+      "title": "Dry run · {name}",
+      "computing": "Computing preview…",
+      "error": "Failed to compute dry-run preview.",
+      "blast": "Would refresh {would} of {scanned} scanned services",
+      "noteNoMutation": "Nothing is mutated by a dry run — it evaluates the same policy gates a real run would use."
+    },
+    "detail": {
+      "back": "Maintenance",
+      "actionsAriaLabel": "Actions for {name}",
+      "fileManagedReason": "Configured by file — UI editing disabled",
+      "notFound": "Job not found.",
+      "viewAuditEntries": "View audit entries →",
+      "action": {
+        "enable": "Enable",
+        "disable": "Disable",
+        "editSchedule": "Edit schedule",
+        "moreActions": "More actions",
+        "copyId": "Copy job ID",
+        "delete": "Delete job"
+      },
+      "toast": {
+        "idCopied": "Job ID copied"
+      },
+      "sections": {
+        "scope": "Scope & targets",
+        "schedule": "Schedule",
+        "lastRunOutcome": "Last run outcome",
+        "runHistory": "Run history"
+      },
+      "fields": {
+        "type": "Type",
+        "source": "Source",
+        "sourceFile": "File",
+        "cadence": "Cadence",
+        "cron": "Cron",
+        "nextRun": "Next run",
+        "overlap": "Overlap",
+        "overlapValue": "Skip if the previous run is still active",
+        "configSource": "Config source"
+      },
+      "scopeNote": {
+        "digest_refresh": "Resolves the latest image digest for the declared tag and applies it without changing the declared reference — observability, not deployment authoring.",
+        "scan": "Monitor-only — every scan run evaluates image state without mutating anything.",
+        "prune": "Prune jobs are not available yet — arriving in a later release."
+      },
+      "signals": {
+        "lastRunFailed": {
+          "title": "Last run failed",
+          "body": "The most recent run of this job failed. Check the last run outcome below."
+        },
+        "registryAuthFailing": {
+          "title": "Registry auth failing",
+          "body": "At least one target failed with a registry authentication error — fix credentials to restore refreshes."
+        },
+        "nodeUnreachable": {
+          "title": "Node unreachable",
+          "body": "At least one target's agent was offline during the last run and was skipped."
+        },
+        "jobDisabled": {
+          "title": "Job disabled",
+          "body": "Scheduled runs are paused. Manual runs still work."
+        }
+      }
     }
   }
 }

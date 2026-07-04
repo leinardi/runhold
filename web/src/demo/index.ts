@@ -28,7 +28,16 @@ export async function demoFetch<T>(path: string, options: RequestInit = {}): Pro
   const search = qmark >= 0 ? path.slice(qmark + 1) : ''
   const params = new URLSearchParams(search)
 
-  const result = dispatch(method, pathname, params)
+  let body: unknown
+  if (typeof options.body === 'string') {
+    try {
+      body = JSON.parse(options.body)
+    } catch {
+      body = undefined
+    }
+  }
+
+  const result = dispatch(method, pathname, params, body)
 
   // null signals 204 No Content (matches apiFetch behaviour)
   if (result === null || result === undefined) {

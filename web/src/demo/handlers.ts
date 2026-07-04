@@ -24,7 +24,7 @@ import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
 import * as adapter from './adapter'
 import { DL } from './dataset'
 
-type Handler = (match: RegExpMatchArray, params: URLSearchParams) => unknown
+type Handler = (match: RegExpMatchArray, params: URLSearchParams, body?: unknown) => unknown
 
 function notFound(kind: string, id: string): never {
   throw new ApiError(404, 'not_found', `demo: ${kind} '${id}' not found`)
@@ -100,13 +100,21 @@ const ROUTES: [string, RegExp, Handler][] = [
   // Audit
   ['GET', /^\/api\/audit$/, (_, p) => adapter.listAuditData(p)],
   ['GET', /^\/api\/audit\/([^/]+)$/, m => req(adapter.getAuditData(m[1]), 'audit', m[1])],
+  // Maintenance
+  ['GET', /^\/api\/jobs$/, () => adapter.listJobsData()],
+  ['POST', /^\/api\/jobs\/([^/]+)\/run$/, (m, _p, body) => {
+    const dryRun = (body as { dryRun?: boolean } | undefined)?.dryRun ?? false
+    return req(adapter.runJobData(m[1], dryRun), 'job', m[1])
+  }],
+  ['GET', /^\/api\/maintenance\/runs$/, (_, p) => adapter.listMaintenanceRunsData(p)],
+  ['GET', /^\/api\/maintenance\/runs\/([^/]+)$/, m => req(adapter.getMaintenanceRunData(m[1]), 'maintenance run', m[1])],
 ]
 
-export function dispatch(method: string, pathname: string, params: URLSearchParams): unknown {
+export function dispatch(method: string, pathname: string, params: URLSearchParams, body?: unknown): unknown {
   for (const [m, re, handler] of ROUTES) {
     if (m !== method) continue
     const match = pathname.match(re)
-    if (match) return handler(match, params)
+    if (match) return handler(match, params, body)
   }
   console.warn('[demo] no handler for', method, pathname)
   throw new ApiError(404, 'not_found', `demo: no handler for ${method} ${pathname}`)

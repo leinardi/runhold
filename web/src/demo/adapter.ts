@@ -23,7 +23,7 @@
 import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
-import type { DLWorkloadForensics, DLImageEntry } from './dataset'
+import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget } from './dataset'
 import { DL } from './dataset'
 
 type Agent = components['schemas']['Agent']
@@ -42,6 +42,11 @@ type Image = components['schemas']['Image']
 type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 type ServerInfo = components['schemas']['ServerInfo']
+type Job = components['schemas']['Job']
+type MaintenanceRun = components['schemas']['MaintenanceRun']
+type TargetResult = components['schemas']['TargetResult']
+type RunSummary = components['schemas']['RunSummary']
+type JobRunAccepted = components['schemas']['JobRunAccepted']
 
 // ─── Build indexed lookups at module init ──────────────────────────────────
 
@@ -54,6 +59,7 @@ function networkId(name: string) { return slugToId('network:' + name) }
 function configId(name: string) { return slugToId('config:' + name) }
 function secretId(name: string) { return slugToId('secret:' + name) }
 function auditId(index: number) { return slugToId('audit:' + index) }
+function maintRunId(slug: string) { return slugToId('maintrun:' + slug) }
 
 // Pre-build all IDs (populates reverse map in ids.ts so lookups work both ways)
 DL.nodes.forEach(n => { nodeId(n.id); agentId(n.id) })
@@ -325,6 +331,135 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
   }
 }
 
+// v0.4a jobs are file-defined only — canonical names/types come from JobsFromConfig, not the
+// design-system fixture's human id/category. Prune is out of scope (not yet a real job type
+// the controller ever schedules), so it's excluded from the demo /api/jobs response entirely.
+const JOB_NAME_BY_FIXTURE_ID: Record<string, string> = {
+  'image-check': 'digest-refresh',
+  'image-scan': 'image-scan',
+}
+const JOB_TYPE_BY_FIXTURE_ID: Record<string, Job['type']> = {
+  'image-check': 'digest_refresh',
+  'image-scan': 'scan',
+}
+
+function mapTargetOutcome(result: string): TargetResult['result'] {
+  switch (result) {
+    case 'ok': return 'updated'
+    case 'would': return 'would_refresh'
+    case 'fail': return 'failed'
+    default: return 'skipped' // 'skip' | 'warn' (offline/unreachable) — no direct equivalent
+  }
+}
+
+function mapRunStatus(outcome: string): MaintenanceRun['status'] {
+  switch (outcome) {
+    case 'ok': return 'completed'
+    case 'warn': return 'partial'
+    case 'fail': return 'failed'
+    case 'skip': return 'skipped'
+    default: return 'completed'
+  }
+}
+
+function parseDurationMs(duration: string): number {
+  const [minutes, seconds] = duration.split(':').map(Number)
+  return ((minutes ?? 0) * 60 + (seconds ?? 0)) * 1000
+}
+
+function parseMoreCount(more?: string): number {
+  const match = more?.match(/^(\d+)/)
+  return match ? Number(match[1]) : 0
+}
+
+function toTargetResult(t: DLMaintenanceTarget, index: number): TargetResult {
+  return {
+    serviceId: serviceId(t.target),
+    service: t.target,
+    node: nodeId(t.node),
+    image: `${t.target}:latest`,
+    result: mapTargetOutcome(t.result),
+    detail: t.detail,
+    durationMs: 400 + index * 50,
+  }
+}
+
+function toMaintenanceRun(
+  fx: DLMaintenanceJob,
+  entry: DLMaintenanceJob['history'][number],
+  index: number,
+  jobName: string,
+  jobType: Job['type'],
+): MaintenanceRun {
+  const startedAt = relativeToISO(entry.at)
+  const endedAt = new Date(new Date(startedAt).getTime() + parseDurationMs(entry.duration)).toISOString()
+  const targets = entry.targets.map((t, i) => toTargetResult(t, i))
+  const extra = parseMoreCount(entry.more)
+  const isManual = entry.trigger.startsWith('manual')
+  const summary: RunSummary = {
+    scanned: targets.length + extra,
+    updated: targets.filter(t => t.result === 'updated' || t.result === 'would_refresh').length,
+    skipped: targets.filter(t => t.result === 'skipped').length + extra,
+    failed: targets.filter(t => t.result === 'failed').length,
+  }
+  return {
+    runId: maintRunId(`${fx.id}:${index}`),
+    jobName,
+    jobType,
+    trigger: isManual ? 'manual' : 'schedule',
+    actor: isManual ? (entry.trigger.replace(/^manual\s*\S+\s*/i, '').trim() || 'admin') : 'scheduler',
+    status: mapRunStatus(entry.outcome),
+    dryRun: false,
+    startedAt,
+    endedAt,
+    summary,
+    targets,
+  }
+}
+
+function stripTargets(run: MaintenanceRun): MaintenanceRun {
+  const { targets, ...rest } = run
+  void targets
+  return rest
+}
+
+function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
+  return {
+    name: JOB_NAME_BY_FIXTURE_ID[fx.id]!,
+    type: JOB_TYPE_BY_FIXTURE_ID[fx.id]!,
+    source: 'file',
+    enabled: fx.enabled,
+    schedule: fx.cron,
+    nextRun: fx.enabled ? relativeToISO(fx.nextAt.replace(' UTC', '')) : null,
+    lastRun: runs[0] ? stripTargets(runs[0]) : null,
+  }
+}
+
+function buildDryRunReport(job: Job, fx: DLMaintenanceJob | undefined): MaintenanceRun {
+  const rows = fx?.dryRun?.rows ?? []
+  const targets = rows.map((t, i) => toTargetResult(t, i))
+  const extra = parseMoreCount(fx?.dryRun?.more)
+  const summary: RunSummary = {
+    scanned: targets.length + extra,
+    updated: targets.filter(t => t.result === 'updated' || t.result === 'would_refresh').length,
+    skipped: targets.filter(t => t.result === 'skipped').length + extra,
+    failed: targets.filter(t => t.result === 'failed').length,
+  }
+  return {
+    runId: maintRunId(`dry:${job.name}:${Date.now()}`),
+    jobName: job.name,
+    jobType: job.type,
+    trigger: 'manual',
+    actor: 'demo',
+    status: 'completed',
+    dryRun: true,
+    startedAt: DEMO_NOW,
+    endedAt: DEMO_NOW,
+    summary,
+    targets,
+  }
+}
+
 // ─── Pre-computed collections ──────────────────────────────────────────────
 
 const NODE_SLUGS = new Set(DL.nodes.map(n => n.id))
@@ -344,6 +479,18 @@ const ALL_CONFIGS: SwarmConfig[] = DL.resources.configs.map(toConfig)
 const ALL_SECRETS: SwarmSecret[] = DL.resources.secrets.map(toSecret)
 const ALL_AUDIT: AuditEvent[] = DL.activity.map((a, i) => toAudit(a, i))
 
+const MAINTENANCE_JOBS_FX = DL.maintenance.filter(m => m.category !== 'prune')
+
+const RUNS_BY_FIXTURE_ID = new Map(
+  MAINTENANCE_JOBS_FX.map(fx => [
+    fx.id,
+    fx.history.map((entry, idx) => toMaintenanceRun(fx, entry, idx, JOB_NAME_BY_FIXTURE_ID[fx.id]!, JOB_TYPE_BY_FIXTURE_ID[fx.id]!)),
+  ]),
+)
+
+const ALL_JOBS: Job[] = MAINTENANCE_JOBS_FX.map(fx => toJob(fx, RUNS_BY_FIXTURE_ID.get(fx.id) ?? []))
+const ALL_MAINT_RUNS: MaintenanceRun[] = MAINTENANCE_JOBS_FX.flatMap(fx => RUNS_BY_FIXTURE_ID.get(fx.id) ?? [])
+
 // ID-keyed maps for single-item lookups
 const AGENT_BY_ID = new Map(ALL_AGENTS.map(a => [a.agentId, a]))
 const NODE_BY_ID = new Map(ALL_NODES.map(n => [n.nodeId, n]))
@@ -354,6 +501,9 @@ const NETWORK_BY_ID = new Map(ALL_NETWORKS.map(n => [n.networkId, n]))
 const CONFIG_BY_ID = new Map(ALL_CONFIGS.map(c => [c.configId, c]))
 const SECRET_BY_ID = new Map(ALL_SECRETS.map(s => [s.secretId, s]))
 const AUDIT_BY_ID = new Map(ALL_AUDIT.map(e => [e.operationId, e]))
+const JOB_BY_NAME = new Map(ALL_JOBS.map(j => [j.name, j]))
+const JOB_FIXTURE_BY_NAME = new Map(MAINTENANCE_JOBS_FX.map(fx => [JOB_NAME_BY_FIXTURE_ID[fx.id]!, fx]))
+const MAINT_RUN_BY_ID = new Map(ALL_MAINT_RUNS.map(r => [r.runId, r]))
 
 // ─── Public query functions ────────────────────────────────────────────────
 
@@ -714,6 +864,36 @@ export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; 
 
 export function getAuditData(id: string): AuditEvent | undefined {
   return AUDIT_BY_ID.get(id)
+}
+
+export function listJobsData(): { items: Job[]; total: number } {
+  return { items: ALL_JOBS, total: ALL_JOBS.length }
+}
+
+export function listMaintenanceRunsData(params: URLSearchParams): { items: MaintenanceRun[]; total: number } {
+  const jobName = params.get('jobName')
+  const jobType = params.get('jobType')
+  const status = params.get('status')
+
+  let base = ALL_MAINT_RUNS
+  if (jobName) base = base.filter(r => r.jobName === jobName)
+  if (jobType) base = base.filter(r => r.jobType === jobType)
+  if (status) base = base.filter(r => r.status === status)
+  base = [...base].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
+
+  const { items, total } = paginate(base, params)
+  return { items: items.map(stripTargets), total }
+}
+
+export function getMaintenanceRunData(runId: string): MaintenanceRun | undefined {
+  return MAINT_RUN_BY_ID.get(runId)
+}
+
+export function runJobData(jobName: string, dryRun: boolean): MaintenanceRun | JobRunAccepted | undefined {
+  const job = JOB_BY_NAME.get(jobName)
+  if (!job) return undefined
+  if (dryRun) return buildDryRunReport(job, JOB_FIXTURE_BY_NAME.get(jobName))
+  return { runId: maintRunId(`manual:${jobName}:${Date.now()}`), status: 'running' }
 }
 
 export function demoActionData(): ActionAccepted {

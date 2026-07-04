@@ -19,9 +19,11 @@
 
 import { apiFetch } from './client'
 import type { components } from './types.gen'
+import type { MaintenanceRun } from './maintenance'
 
 export type ActionAccepted = components['schemas']['ActionAccepted']
 export type ImageCheckResult = components['schemas']['ImageCheckResult']
+export type JobRunAccepted = components['schemas']['JobRunAccepted']
 
 export function restartService(serviceId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/restart`, { method: 'POST' })
@@ -57,5 +59,16 @@ export function checkImage(imageRef: string): Promise<ImageCheckResult[]> {
   return apiFetch<ImageCheckResult[]>(`/api/images/check`, {
     method: 'POST',
     body: JSON.stringify({ ref: imageRef }),
+  })
+}
+
+/**
+ * Response is polymorphic: 200 = synchronous unpersisted MaintenanceRun (dryRun:true),
+ * 202 = JobRunAccepted (async run started — poll getMaintenanceRun for the final status).
+ */
+export function runJob(jobName: string, dryRun = false): Promise<MaintenanceRun | JobRunAccepted> {
+  return apiFetch<MaintenanceRun | JobRunAccepted>(`/api/jobs/${jobName}/run`, {
+    method: 'POST',
+    body: JSON.stringify({ dryRun }),
   })
 }

@@ -230,6 +230,62 @@ export interface DLLogLine {
   msg: string
 }
 
+export interface DLMaintenanceTarget {
+  target: string
+  node: string
+  result: string
+  detail: string
+}
+
+export interface DLMaintenanceHistoryEntry {
+  at: string
+  trigger: string
+  outcome: string
+  duration: string
+  summary: string
+  detail: string
+  targets: DLMaintenanceTarget[]
+  more?: string
+}
+
+export interface DLMaintenanceDryRun {
+  summary: string
+  wouldLabel: string
+  rows: DLMaintenanceTarget[]
+  more?: string
+  notes: string[]
+}
+
+export interface DLMaintenanceJob {
+  id: string
+  category: string
+  name: string
+  schedule: string
+  cron: string
+  scope: string
+  nodes: string[]
+  enabled: boolean
+  next: string
+  nextAt: string
+  source: string
+  createdBy?: string
+  created?: string
+  configSource?: string
+  registryAuth?: { target: string; registry: string; error: string }
+  policy?: { until: string; volumes: boolean; allImages: boolean }
+  history: DLMaintenanceHistoryEntry[]
+  dryRun?: DLMaintenanceDryRun
+}
+
+export interface DLMaintenanceRun {
+  t: string
+  jobId: string
+  job: string
+  outcome: string
+  detail: string
+  duration: string
+}
+
 export interface DLDataset {
   nodes: DLNode[]
   workloads: DLWorkload[]
@@ -237,8 +293,8 @@ export interface DLDataset {
   containers: DLContainer[]
   resources: DLResources
   timeline: Record<string, unknown[]>
-  maintenance: unknown[]
-  maintenanceRuns: unknown[]
+  maintenance: DLMaintenanceJob[]
+  maintenanceRuns: DLMaintenanceRun[]
   activity: DLActivity[]
   logLines: DLLogLine[]
   shells: string[]

@@ -1,0 +1,85 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import type { MaintenanceRun, TargetResult } from '@/api/maintenance'
+
+// Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
+// icon+label always, never color alone (design_system/ui_kits/console/Maintenance.jsx).
+export type Outcome = 'ok' | 'warn' | 'skip' | 'fail' | 'would'
+
+// `running` has no terminal outcome — callers render a dedicated "Running…" state instead.
+// fallow-ignore-next-line complexity
+export function runStatusToOutcome(status: Exclude<MaintenanceRun['status'], 'running'>): Outcome {
+  switch (status) {
+    case 'completed': return 'ok'
+    case 'partial': return 'warn'
+    case 'skipped': return 'skip'
+    case 'failed': return 'fail'
+  }
+}
+
+// fallow-ignore-next-line complexity
+export function targetResultToOutcome(result: TargetResult['result']): Outcome {
+  switch (result) {
+    case 'updated': return 'ok'
+    case 'would_refresh': return 'would'
+    case 'skipped': return 'skip'
+    case 'failed': return 'fail'
+  }
+}
+
+export function triggerLabel(run: Pick<MaintenanceRun, 'trigger' | 'actor'>): string {
+  switch (run.trigger) {
+    case 'schedule': return 'Scheduled'
+    case 'api_token': return `API token · ${run.actor}`
+    case 'manual': return `Manual · ${run.actor}`
+  }
+}
+
+export function durationLabel(run: Pick<MaintenanceRun, 'startedAt' | 'endedAt'>): string {
+  if (!run.endedAt) return '—'
+  const ms = new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()
+  if (!Number.isFinite(ms) || ms < 0) return '—'
+  const totalSeconds = Math.round(ms / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+// fallow-ignore-next-line complexity
+export function runSummaryLine(run: MaintenanceRun): string | null {
+  const summary = run.summary
+  if (!summary) return null
+  const parts: string[] = []
+  if (summary.updated > 0) parts.push(run.dryRun ? `${summary.updated} would refresh` : `${summary.updated} refreshed`)
+  if (summary.failed > 0) parts.push(`${summary.failed} failed`)
+  if (summary.skipped > 0 && parts.length === 0) parts.push(`${summary.skipped} skipped`)
+  return parts.length ? parts.join(' · ') : null
+}
+
+const AGENT_OFFLINE_DETAIL = 'agent offline'
+const REGISTRY_AUTH_FAILED_DETAIL = 'registry auth failed'
+
+export function hasOfflineTarget(targets: TargetResult[] | undefined): boolean {
+  return !!targets?.some(target => target.detail === AGENT_OFFLINE_DETAIL)
+}
+
+export function hasRegistryAuthFailure(targets: TargetResult[] | undefined): boolean {
+  return !!targets?.some(target => target.detail === REGISTRY_AUTH_FAILED_DETAIL)
+}

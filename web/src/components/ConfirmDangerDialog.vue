@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ShieldAlert, AlertTriangle } from '@lucide/vue'
+import { ShieldAlert, AlertTriangle, Info } from '@lucide/vue'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -38,6 +38,8 @@ const props = defineProps<{
   description: string
   confirmLabel?: string
   protected?: boolean
+  /** Non-destructive confirms (e.g. triggering a maintenance job) set this false. Default true. */
+  danger?: boolean
   diff?: { ref: string; from: string; to: string }
   usedBy?: Array<{ id: string; label: string; href?: string }> | null
   lastSeenUsed?: { timestamp: string; relative: string } | null
@@ -51,6 +53,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const isBlocked = computed(() => props.protected === true)
+const isDanger = computed(() => props.danger !== false)
 </script>
 
 <template>
@@ -69,8 +72,15 @@ const isBlocked = computed(() => props.protected === true)
             aria-hidden="true"
           />
           <AlertTriangle
-            v-else
+            v-else-if="isDanger"
             class="shrink-0 dialog-icon--warn"
+            :size="20"
+            :stroke-width="1.75"
+            aria-hidden="true"
+          />
+          <Info
+            v-else
+            class="shrink-0 dialog-icon--info"
             :size="20"
             :stroke-width="1.75"
             aria-hidden="true"
@@ -152,7 +162,7 @@ const isBlocked = computed(() => props.protected === true)
         </AlertDialogCancel>
         <AlertDialogAction
           :disabled="isBlocked"
-          variant="danger-solid"
+          :variant="isDanger ? 'danger-solid' : 'default'"
           @click="!isBlocked && emit('confirm')"
         >
           {{ confirmLabel ?? t('dialogs.confirm.confirm') }}
@@ -169,6 +179,10 @@ const isBlocked = computed(() => props.protected === true)
 
 .dialog-icon--warn {
   color: var(--warn);
+}
+
+.dialog-icon--info {
+  color: var(--info);
 }
 
 .pf-meta-section {

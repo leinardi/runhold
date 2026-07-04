@@ -29,6 +29,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/nodes/:nodeId', name: 'node-detail', component: () => import('@/pages/NodeDetailPage.vue') },
   { path: '/resources/:type?', name: 'resources', component: () => import('@/pages/ResourcesPage.vue') },
   { path: '/maintenance', name: 'maintenance', component: () => import('@/pages/MaintenancePage.vue') },
+  { path: '/maintenance/:jobName', name: 'maintenance-detail', component: () => import('@/pages/MaintenanceJobDetailPage.vue') },
   { path: '/activity', name: 'activity', component: () => import('@/pages/ActivityPage.vue') },
   { path: '/settings', name: 'settings', component: () => import('@/pages/SettingsPage.vue') },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFoundPage.vue') },

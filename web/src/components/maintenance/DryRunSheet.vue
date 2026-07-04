@@ -1,0 +1,257 @@
+<!--
+  - This file is part of Runhold.
+  -
+  - Copyright (c) 2026 Roberto Leinardi
+  -
+  - Runhold is free software: you can redistribute it and/or modify
+  - it under the terms of the GNU General Public License as published by
+  - the Free Software Foundation, either version 3 of the License, or
+  - (at your option) any later version.
+  -
+  - Runhold is distributed in the hope that it will be useful,
+  - but WITHOUT ANY WARRANTY; without even the implied warranty of
+  - MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  - GNU General Public License for more details.
+  -
+  - You should have received a copy of the GNU General Public License
+  - along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!--
+  DryRunSheet — previews a job run without persisting or mutating anything.
+  Calls POST /api/jobs/{name}/run with dryRun:true (a real synchronous 200 response, not a
+  simulated wait) and renders the resulting blast radius + per-target preview.
+-->
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { X, Loader2, GitCompare } from '@lucide/vue'
+import type { Job } from '@/api/maintenance'
+import { runJob } from '@/api/mutations'
+import { errorMessage } from '@/api/client'
+import type { MaintenanceRun } from '@/api/maintenance'
+import TargetResultsTable from './TargetResultsTable.vue'
+
+const props = defineProps<{
+  open: boolean
+  job: Job | null
+}>()
+
+const emit = defineEmits<{
+  close: []
+  runNow: [job: Job]
+}>()
+
+const { t } = useI18n()
+
+type Phase = 'loading' | 'done' | 'error'
+const phase = ref<Phase>('loading')
+const report = ref<MaintenanceRun | null>(null)
+const errorMsg = ref('')
+
+// Bumped on every open/close transition so a request left in flight from a previous job (or a
+// closed sheet) can never overwrite state for whatever is showing now.
+let requestSeq = 0
+
+watch(
+  () => props.open,
+  // fallow-ignore-next-line complexity
+  async (isOpen) => {
+    const seq = ++requestSeq
+    if (!isOpen || !props.job) return
+    phase.value = 'loading'
+    report.value = null
+    try {
+      const result = await runJob(props.job.name, true)
+      if (seq !== requestSeq) return
+      report.value = result as MaintenanceRun
+      phase.value = 'done'
+    } catch (err) {
+      if (seq !== requestSeq) return
+      errorMsg.value = errorMessage(err, t('maintenance.dryRun.error'))
+      phase.value = 'error'
+    }
+  },
+)
+
+const blastHeadline = computed(() => {
+  const summary = report.value?.summary
+  if (!summary) return ''
+  return t('maintenance.dryRun.blast', { would: summary.updated, scanned: summary.scanned })
+})
+</script>
+
+<template>
+  <div
+    v-if="open"
+    class="dryrun-scrim"
+    @click.self="emit('close')"
+  >
+    <div
+      class="dryrun-modal"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('maintenance.dryRun.title', { name: job?.name ?? '' })"
+    >
+      <div class="dr-head">
+        <span class="dr-ic"><GitCompare :size="17" :stroke-width="1.75" /></span>
+        <div class="dr-sub">
+          <div class="dr-title">{{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}</div>
+          <div class="dr-schedule mono">{{ job?.schedule }}</div>
+        </div>
+        <button class="iconact" :aria-label="t('common.close')" @click="emit('close')">
+          <X :size="16" />
+        </button>
+      </div>
+
+      <div class="dr-body">
+        <div v-if="phase === 'loading'" class="dr-running">
+          <Loader2 :size="16" class="spin" aria-hidden="true" />
+          {{ t('maintenance.dryRun.computing') }}
+        </div>
+        <div v-else-if="phase === 'error'" class="dr-error">
+          {{ errorMsg }}
+        </div>
+        <template v-else-if="report">
+          <div class="dr-blast">
+            <span class="dr-blast-t">{{ blastHeadline }}</span>
+          </div>
+          <TargetResultsTable :rows="report.targets ?? []" />
+          <ul class="dr-notes">
+            <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
+            <li>{{ t('dialogs.confirm.iacNote') }}</li>
+          </ul>
+        </template>
+      </div>
+
+      <div class="dr-foot">
+        <button class="dl-btn dl-btn-secondary" @click="emit('close')">
+          {{ t('common.close') }}
+        </button>
+        <button
+          class="dl-btn dl-btn-primary"
+          :disabled="phase !== 'done' || !job"
+          @click="job && emit('runNow', job)"
+        >
+          {{ t('maintenance.action.runNow') }}…
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.dryrun-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-scrim, rgb(0 0 0 / 0.5));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+
+.dryrun-modal {
+  width: min(660px, calc(100vw - var(--space-6)));
+  max-height: calc(100vh - var(--space-8));
+  overflow-y: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg, 0 20px 40px rgb(0 0 0 / 0.3));
+  display: flex;
+  flex-direction: column;
+}
+
+.dr-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dr-ic {
+  color: var(--fg-subtle);
+  display: flex;
+}
+
+.dr-sub {
+  flex: 1;
+  min-width: 0;
+}
+
+.dr-title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+}
+
+.dr-schedule {
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  margin-top: var(--space-0-5);
+}
+
+.dr-body {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+.dr-running {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  padding: var(--space-6) 0;
+  justify-content: center;
+}
+
+.dr-error {
+  color: var(--danger-fg);
+  font-size: var(--text-sm);
+}
+
+.dr-blast {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.dr-blast-t {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--info-fg);
+}
+
+.dr-notes {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+}
+
+.dr-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3-5) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+</style>

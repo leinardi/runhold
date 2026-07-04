@@ -6,6 +6,8 @@
     "no": "No",
     "running": "Running…",
     "done": "Done",
+    "loading": "Loading…",
+    "close": "Close",
     "action": {
       "inspect": "Inspect",
       "restart": "Restart",

@@ -27,6 +27,7 @@ import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { imageKeys } from '@/api/images'
+import { maintenanceKeys } from '@/api/maintenance'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { isConnected, isReconnecting, scheduleRetry, resetRetry } from './useConnectionState'
 
@@ -36,6 +37,15 @@ interface GenericPayload {
   containerId?: string
   nodeId?: string
   agentId?: string
+}
+
+interface JobRunPayload {
+  jobName?: string
+  jobType?: string
+  runId?: string
+  status?: string
+  trigger?: string
+  reason?: string
 }
 
 interface LogsChunkPayload {
@@ -108,6 +118,19 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       toast.error(`Registry auth failed for ${label}`)
       void queryClient.invalidateQueries({ queryKey: imageKeys.all })
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    },
+    'job.run_started': () => void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all }),
+    'job.run_completed': (payload) => {
+      const p = payload as JobRunPayload | undefined
+      void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all })
+      if (p?.runId) void queryClient.invalidateQueries({ queryKey: maintenanceKeys.run(p.runId) })
+      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+    },
+    'job.run_skipped': (payload) => {
+      const p = payload as JobRunPayload | undefined
+      void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all })
+      if (p?.runId) void queryClient.invalidateQueries({ queryKey: maintenanceKeys.run(p.runId) })
+      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
     },
     'logs.chunk': (payload) => {
       const chunk = payload as LogsChunkPayload | undefined
