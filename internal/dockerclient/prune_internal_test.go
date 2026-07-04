@@ -213,7 +213,7 @@ func TestNetworkPassesStaticFilters(t *testing.T) {
 			net := base()
 			tc.modify(&net)
 
-			got := networkPassesStaticFilters(&net, time.Time{})
+			got := networkPassesStaticFilters(&net, time.Time{}, false)
 			if got != tc.want {
 				t.Errorf("networkPassesStaticFilters(%+v): got %v, want %v", net, got, tc.want)
 			}
@@ -231,7 +231,31 @@ func TestNetworkPassesStaticFilters_TooRecentExcluded(t *testing.T) {
 		Created: time.Now(),
 	}
 
-	if networkPassesStaticFilters(&net, cutoff) {
+	if networkPassesStaticFilters(&net, cutoff, false) {
 		t.Error("network created after cutoff should not pass")
+	}
+}
+
+func TestNetworkPassesStaticFilters_ProtectOverrideAllowsProtectedNetwork(t *testing.T) {
+	t.Parallel()
+
+	net := network.Inspect{
+		Name:   "my-net",
+		Scope:  dockerLocalScope,
+		Labels: map[string]string{"runhold.prune.protect": "true"},
+	}
+
+	if !networkPassesStaticFilters(&net, time.Time{}, true) {
+		t.Error("protect-labeled network should pass when protectOverride is true")
+	}
+}
+
+func TestPruneRealFilters_OverrideDropsProtectFilter(t *testing.T) {
+	t.Parallel()
+
+	args := pruneRealFilters(PrunePolicy{ProtectOverride: true}, true)
+
+	if args.Contains("label!") {
+		t.Error("label! filter should be absent when ProtectOverride is true")
 	}
 }

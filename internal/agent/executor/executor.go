@@ -202,15 +202,26 @@ func (ex *Executor) dispatch(
 
 // prunePolicyParams enumerates the node.prune wire action's Params keys.
 const (
-	pruneParamUntil      = "until"
-	pruneParamContainers = "containers"
-	pruneParamNetworks   = "networks"
-	pruneParamImages     = "images"
-	pruneParamBuildCache = "build_cache"
-	pruneParamAllImages  = "all_images"
-	pruneParamVolumes    = "volumes"
-	pruneParamDryRun     = "dry_run"
+	pruneParamUntil           = "until"
+	pruneParamContainers      = "containers"
+	pruneParamNetworks        = "networks"
+	pruneParamImages          = "images"
+	pruneParamBuildCache      = "build_cache"
+	pruneParamAllImages       = "all_images"
+	pruneParamVolumes         = "volumes"
+	pruneParamDryRun          = "dry_run"
+	pruneParamProtectOverride = "protect_override"
 )
+
+// prunePlanEnvelope is the node.prune wire action's OutputRef payload shape. For a real
+// (non-dry-run) dispatch, Plan is the preview computed immediately before execution and Result is
+// the actual outcome (maintenance.md §10.6: "A real prune run should reference the preview or
+// regenerate one immediately before execution"). For a dry-run dispatch, Plan is omitted since
+// Result already *is* the preview. Mirrored (for decoding) by maintenance.pruneDispatchEnvelope.
+type prunePlanEnvelope struct {
+	Plan   *dockerclient.PruneResult `json:"plan,omitempty"`
+	Result *dockerclient.PruneResult `json:"result"`
+}
 
 func (ex *Executor) dispatchPruneNode(
 	ctx context.Context,
@@ -221,12 +232,28 @@ func (ex *Executor) dispatchPruneNode(
 		return wire.ActionResultPayload{}, fmt.Errorf("parse prune policy: %w", err)
 	}
 
+	envelope := prunePlanEnvelope{}
+
+	if !policy.DryRun {
+		planPolicy := policy
+		planPolicy.DryRun = true
+
+		plan, planErr := ex.ops.PruneNode(ctx, planPolicy)
+		if planErr != nil {
+			return wire.ActionResultPayload{}, fmt.Errorf("compute prune plan: %w", planErr)
+		}
+
+		envelope.Plan = plan
+	}
+
 	result, err := ex.ops.PruneNode(ctx, policy)
 	if err != nil {
 		return wire.ActionResultPayload{}, fmt.Errorf("prune node: %w", err)
 	}
 
-	raw, err := json.Marshal(result)
+	envelope.Result = result
+
+	raw, err := json.Marshal(envelope)
 	if err != nil {
 		return wire.ActionResultPayload{}, fmt.Errorf("marshal prune result: %w", err)
 	}
@@ -260,6 +287,7 @@ func parsePrunePolicy(params map[string]string) (dockerclient.PrunePolicy, error
 		{pruneParamAllImages, &policy.AllImages},
 		{pruneParamVolumes, &policy.Volumes},
 		{pruneParamDryRun, &policy.DryRun},
+		{pruneParamProtectOverride, &policy.ProtectOverride},
 	}
 
 	for _, field := range boolFields {

@@ -359,14 +359,24 @@ func TestRunner_Run_Prune_ConflictsWithActiveDigestRefresh(t *testing.T) {
 
 // TestPruner_Prune_FormatsPerCategoryDetail locks in that a successful dispatch's Detail string
 // summarizes the agent's per-category PruneResult (maintenance.md §10.6).
+// pruneEnvelopeFixture mirrors the node.prune wire action's OutputRef payload shape (executor's
+// prunePlanEnvelope / maintenance's pruneDispatchEnvelope, both unexported).
+type pruneEnvelopeFixture struct {
+	Plan   *dockerclient.PruneResult `json:"plan,omitempty"`
+	Result *dockerclient.PruneResult `json:"result"`
+}
+
 func TestPruner_Prune_FormatsPerCategoryDetail(t *testing.T) {
 	t.Parallel()
 
-	pruneResult := dockerclient.PruneResult{
+	planResult := dockerclient.PruneResult{
+		Containers: &dockerclient.PruneCategoryResult{Count: 15, SpaceReclaimed: 5_000_000_000},
+	}
+	actualResult := dockerclient.PruneResult{
 		Containers: &dockerclient.PruneCategoryResult{Count: 12, SpaceReclaimed: 4_700_000_000},
 	}
 
-	raw, err := json.Marshal(pruneResult)
+	raw, err := json.Marshal(pruneEnvelopeFixture{Plan: &planResult, Result: &actualResult})
 	if err != nil {
 		t.Fatalf("marshal prune result: %v", err)
 	}
@@ -388,6 +398,7 @@ func TestPruner_Prune_FormatsPerCategoryDetail(t *testing.T) {
 		node,
 		config.PrunePolicyConfig{Containers: true},
 		false,
+		false,
 	)
 
 	if target.Result != "pruned" {
@@ -396,6 +407,67 @@ func TestPruner_Prune_FormatsPerCategoryDetail(t *testing.T) {
 
 	if target.Detail == "" {
 		t.Error("expected a non-empty per-category detail")
+	}
+
+	if target.Prune == nil || target.Prune.Containers == nil ||
+		target.Prune.Containers.Count != 12 {
+		t.Errorf("Prune (actual outcome) = %+v, want Containers.Count=12", target.Prune)
+	}
+
+	if target.PrunePlan == nil || target.PrunePlan.Containers == nil ||
+		target.PrunePlan.Containers.Count != 15 {
+		t.Errorf(
+			"PrunePlan (pre-execution preview) = %+v, want Containers.Count=15",
+			target.PrunePlan,
+		)
+	}
+}
+
+// TestPruner_Prune_DryRun_HasNoSeparatePlan covers the dry-run dispatch shape: the agent never
+// computes a separate plan when the dispatch itself is already a preview (Result already is it).
+func TestPruner_Prune_DryRun_HasNoSeparatePlan(t *testing.T) {
+	t.Parallel()
+
+	actualResult := dockerclient.PruneResult{
+		Containers: &dockerclient.PruneCategoryResult{Count: 12, SpaceReclaimed: 4_700_000_000},
+	}
+
+	raw, err := json.Marshal(pruneEnvelopeFixture{Result: &actualResult})
+	if err != nil {
+		t.Fatalf("marshal prune result: %v", err)
+	}
+
+	disp := &scriptedDispatcher{result: wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: raw},
+	}}
+	pruner := maintenance.NewPruner(disp)
+
+	node := &db.Node{
+		NodeID:   "node-1",
+		Hostname: "node-1.local",
+		AgentID:  sql.NullString{String: "agent-1", Valid: true},
+	}
+
+	target := pruner.Prune(
+		context.Background(),
+		node,
+		config.PrunePolicyConfig{Containers: true},
+		true,
+		false,
+	)
+
+	if target.Result != "would_prune" {
+		t.Errorf("Result = %q, want would_prune", target.Result)
+	}
+
+	if target.PrunePlan != nil {
+		t.Errorf("PrunePlan = %+v, want nil for a dry-run dispatch", target.PrunePlan)
+	}
+
+	if target.Prune == nil || target.Prune.Containers == nil ||
+		target.Prune.Containers.Count != 12 {
+		t.Errorf("Prune (the preview itself) = %+v, want Containers.Count=12", target.Prune)
 	}
 }
 
@@ -411,4 +483,181 @@ func (sdp *scriptedDispatcher) Run(
 	_ *dispatcher.Options,
 ) (wire.ActionResultPayload, error) {
 	return sdp.result, sdp.err
+}
+
+// TestRunner_Run_Prune_ManualOverrideSetsProtectOverrideParam locks in labels.md: a manual prune
+// trigger with Override:true must drop protect-label enforcement, surfaced to the agent via the
+// node.prune wire action's protect_override param.
+func TestRunner_Run_Prune_ManualOverrideSetsProtectOverrideParam(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerManual, Actor: "roberto", Persist: true, Override: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if got := disp.lastParams["node-1"]["protect_override"]; got != "true" {
+		t.Errorf("protect_override param = %q, want %q", got, "true")
+	}
+}
+
+// TestRunner_Run_Prune_ScheduledTriggerIgnoresOverride defends labels.md's "scheduled prune never
+// overrides runhold.prune.protect" rule even if RunOptions.Override were ever set on a scheduled
+// run (it never is today, since only the manual HTTP trigger sets it).
+func TestRunner_Run_Prune_ScheduledTriggerIgnoresOverride(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true, Override: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if got := disp.lastParams["node-1"]["protect_override"]; got != "false" {
+		t.Errorf(
+			"protect_override param = %q, want %q (scheduled trigger must never override)",
+			got,
+			"false",
+		)
+	}
+}
+
+// TestRunner_PlanNodePrune_ReturnsDryRunTarget covers the node-scoped preview endpoint's engine
+// method: it must use the configured prune job's policy and always run dry (never delete).
+func TestRunner_PlanNodePrune_ReturnsDryRunTarget(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	target, err := runner.PlanNodePrune(context.Background(), "node-1")
+	if err != nil {
+		t.Fatalf("PlanNodePrune: %v", err)
+	}
+
+	if target.Result != "would_prune" {
+		t.Errorf("Result = %q, want would_prune", target.Result)
+	}
+
+	if got := disp.lastParams["node-1"]["dry_run"]; got != "true" {
+		t.Errorf("dry_run param = %q, want %q", got, "true")
+	}
+
+	if got := disp.lastParams["node-1"]["protect_override"]; got != "false" {
+		t.Errorf("protect_override param = %q, want %q (preview never overrides)", got, "false")
+	}
+}
+
+// TestRunner_PlanNodePrune_OfflineAgentReportsFailed mirrors the scheduled-job behavior
+// (edge-cases.md §15.12): an unreachable agent must be reported failed, not silently skipped.
+func TestRunner_PlanNodePrune_OfflineAgentReportsFailed(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "offline")
+
+	pruner := maintenance.NewPruner(&fakeDispatcher{})
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Policy: config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	target, err := runner.PlanNodePrune(context.Background(), "node-1")
+	if err != nil {
+		t.Fatalf("PlanNodePrune: %v", err)
+	}
+
+	if target.Result != "failed" {
+		t.Errorf("Result = %q, want failed", target.Result)
+	}
+}
+
+// TestRunner_PlanNodePrune_UnknownNodeReturnsError covers the 404 path the HTTP handler maps.
+func TestRunner_PlanNodePrune_UnknownNodeReturnsError(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+
+	pruner := maintenance.NewPruner(&fakeDispatcher{})
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Policy: config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	_, err := runner.PlanNodePrune(context.Background(), "does-not-exist")
+	if err == nil {
+		t.Fatal("expected an error for an unknown node")
+	}
 }

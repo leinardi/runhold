@@ -44,14 +44,15 @@ const (
 
 // node.prune wire action Params keys — must match internal/agent/executor's parsePrunePolicy.
 const (
-	pruneParamUntil      = "until"
-	pruneParamContainers = "containers"
-	pruneParamNetworks   = "networks"
-	pruneParamImages     = "images"
-	pruneParamBuildCache = "build_cache"
-	pruneParamAllImages  = "all_images"
-	pruneParamVolumes    = "volumes"
-	pruneParamDryRun     = "dry_run"
+	pruneParamUntil           = "until"
+	pruneParamContainers      = "containers"
+	pruneParamNetworks        = "networks"
+	pruneParamImages          = "images"
+	pruneParamBuildCache      = "build_cache"
+	pruneParamAllImages       = "all_images"
+	pruneParamVolumes         = "volumes"
+	pruneParamDryRun          = "dry_run"
+	pruneParamProtectOverride = "protect_override"
 )
 
 const bytesUnit = 1000
@@ -70,14 +71,15 @@ func NewPruner(disp Dispatcher) *Pruner {
 }
 
 // Prune dispatches a node prune (real or dry-run, per dryRun) to node's agent and returns the
-// populated TargetResult. It never returns an error — dispatch failures are captured in the
-// returned TargetResult (Result == resultFailed) so callers can aggregate uniformly with digest
-// refresh's per-target outcomes.
+// populated TargetResult. override drops runhold.prune.protect enforcement for this dispatch only
+// — callers must gate it to manual triggers (labels.md: scheduled prune never overrides). It never
+// returns an error — dispatch failures are captured in the returned TargetResult (Result ==
+// resultFailed) so callers can aggregate uniformly with digest refresh's per-target outcomes.
 func (pr *Pruner) Prune(
 	ctx context.Context,
 	node *db.Node,
 	policy config.PrunePolicyConfig,
-	dryRun bool,
+	dryRun, override bool,
 ) TargetResult {
 	start := time.Now()
 
@@ -90,7 +92,7 @@ func (pr *Pruner) Prune(
 		TargetType: audit.TargetNode,
 		TargetName: node.Hostname,
 		NodeID:     node.NodeID,
-		Params:     prunePolicyParams(policy, dryRun),
+		Params:     prunePolicyParams(policy, dryRun, override),
 	})
 
 	switch {
@@ -112,9 +114,17 @@ func (pr *Pruner) Prune(
 	return target
 }
 
-// fillPruneOutcome sets target.Result/Detail for a successful (non-error, non-failure) dispatch —
-// the agent's response always carries a dockerclient.PruneResult, whether the run was real or a
-// dry-run preview (maintenance.md §10.6: both share the same per-category count/space shape).
+// pruneDispatchEnvelope mirrors internal/agent/executor's prunePlanEnvelope — the node.prune wire
+// action's OutputRef payload shape.
+type pruneDispatchEnvelope struct {
+	Plan   *dockerclient.PruneResult `json:"plan,omitempty"`
+	Result *dockerclient.PruneResult `json:"result"`
+}
+
+// fillPruneOutcome sets target.Result/Detail/Prune/PrunePlan for a successful (non-error,
+// non-failure) dispatch. For a real run, PrunePlan carries the preview the executor computed
+// immediately before executing (maintenance.md §10.6); for a dry run, Plan is absent and Result
+// already is the preview.
 func fillPruneOutcome(target *TargetResult, result *wire.ActionResultPayload, dryRun bool) {
 	target.Result = pruneResultPruned
 	if dryRun {
@@ -125,28 +135,27 @@ func fillPruneOutcome(target *TargetResult, result *wire.ActionResultPayload, dr
 		return
 	}
 
-	var pruneResult dockerclient.PruneResult
+	var envelope pruneDispatchEnvelope
 
-	err := json.Unmarshal(result.OutputRef.Inline, &pruneResult)
+	err := json.Unmarshal(result.OutputRef.Inline, &envelope)
 	if err != nil {
 		target.Detail = "decode prune result: " + err.Error()
 
 		return
 	}
 
-	target.Detail = formatPruneDetail(&pruneResult)
+	target.Prune = envelope.Result
+	target.PrunePlan = envelope.Plan
+
+	if envelope.Result != nil {
+		target.Detail = formatPruneDetail(envelope.Result)
+	}
 }
 
 // formatPruneDetail renders a human-readable per-category summary (maintenance.md §10.6: "Would
 // remove: 12 stopped containers, ..."). Categories the policy left disabled are nil and omitted.
-//
-// Protect-label skip counts are deliberately not included here: dockerclient.PruneResult (v0.4b
-// phase B1) reports only what was counted/removed per category — protected resources are excluded
-// upstream via the Docker `label!=runhold.prune.protect=true` filter and never surface as a
-// separate number. Surfacing a protected-skipped count requires an additional listing pass in
-// internal/dockerclient (comparing all-candidates vs. protect-filtered candidates) and a matching
-// PruneCategoryResult field; that is deferred to phase B3, which already extends the API DTOs with
-// a "protected-skipped count" field (see the phase B2/B3 plan).
+// The structured per-category breakdown (including protected-skipped counts, where computed) is
+// also available on TargetResult.Prune for API/UI consumers that need more than this string.
 func formatPruneDetail(result *dockerclient.PruneResult) string {
 	parts := make([]string, 0, 5) //nolint:mnd // 5 possible prune categories, not a magic threshold
 
@@ -155,10 +164,12 @@ func formatPruneDetail(result *dockerclient.PruneResult) string {
 			return
 		}
 
-		parts = append(
-			parts,
-			fmt.Sprintf("%s: %d (%s)", name, cat.Count, formatBytes(cat.SpaceReclaimed)),
-		)
+		detail := fmt.Sprintf("%s: %d (%s)", name, cat.Count, formatBytes(cat.SpaceReclaimed))
+		if cat.ProtectedSkipped > 0 {
+			detail += fmt.Sprintf(", %d protected skipped", cat.ProtectedSkipped)
+		}
+
+		parts = append(parts, detail)
 	}
 
 	appendCategory("containers", result.Containers)
@@ -191,15 +202,16 @@ func formatBytes(bytesCount uint64) string {
 }
 
 // prunePolicyParams converts a resolved prune policy into the node.prune wire action's Params.
-func prunePolicyParams(policy config.PrunePolicyConfig, dryRun bool) map[string]string {
+func prunePolicyParams(policy config.PrunePolicyConfig, dryRun, override bool) map[string]string {
 	params := map[string]string{
-		pruneParamContainers: strconv.FormatBool(policy.Containers),
-		pruneParamNetworks:   strconv.FormatBool(policy.Networks),
-		pruneParamImages:     strconv.FormatBool(policy.Images),
-		pruneParamBuildCache: strconv.FormatBool(policy.BuildCache),
-		pruneParamAllImages:  strconv.FormatBool(policy.AllImages),
-		pruneParamVolumes:    strconv.FormatBool(policy.Volumes),
-		pruneParamDryRun:     strconv.FormatBool(dryRun),
+		pruneParamContainers:      strconv.FormatBool(policy.Containers),
+		pruneParamNetworks:        strconv.FormatBool(policy.Networks),
+		pruneParamImages:          strconv.FormatBool(policy.Images),
+		pruneParamBuildCache:      strconv.FormatBool(policy.BuildCache),
+		pruneParamAllImages:       strconv.FormatBool(policy.AllImages),
+		pruneParamVolumes:         strconv.FormatBool(policy.Volumes),
+		pruneParamDryRun:          strconv.FormatBool(dryRun),
+		pruneParamProtectOverride: strconv.FormatBool(override),
 	}
 
 	if policy.Until > 0 {
@@ -207,4 +219,44 @@ func prunePolicyParams(policy config.PrunePolicyConfig, dryRun bool) map[string]
 	}
 
 	return params
+}
+
+// PrunePolicySummary echoes the resolved prune policy for a run or preview so API consumers can
+// show the label/age filters that produced it (maintenance.md §10.6: "Label filters and age
+// filters should be shown in the preview").
+type PrunePolicySummary struct {
+	Until      string `json:"until,omitempty"`
+	Containers bool   `json:"containers"`
+	Networks   bool   `json:"networks"`
+	Images     bool   `json:"images"`
+	BuildCache bool   `json:"buildCache"`
+	AllImages  bool   `json:"allImages"`
+	Volumes    bool   `json:"volumes"`
+}
+
+// newPrunePolicySummary converts a resolved config.PrunePolicyConfig into its JSON-friendly echo.
+func newPrunePolicySummary(policy config.PrunePolicyConfig) PrunePolicySummary {
+	summary := PrunePolicySummary{
+		Containers: policy.Containers,
+		Networks:   policy.Networks,
+		Images:     policy.Images,
+		BuildCache: policy.BuildCache,
+		AllImages:  policy.AllImages,
+		Volumes:    policy.Volumes,
+	}
+
+	if policy.Until > 0 {
+		summary.Until = policy.Until.String()
+	}
+
+	return summary
+}
+
+// NodePrunePlan is the node-scoped prune preview response (maintenance.md §10.6; ui/maintenance.md
+// "Node detail's Prune preview"): the same TargetResult shape as the prune job's own dry run, plus
+// the policy that produced it.
+type NodePrunePlan struct {
+	TargetResult
+
+	PrunePolicy PrunePolicySummary `json:"prunePolicy"`
 }

@@ -427,6 +427,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nodes/{nodeId}/prune/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a node-scoped prune (dry run)
+         * @description Requires admin role. Computes what the configured prune job's policy would remove on this node, without deleting anything — the node-scoped sibling of the prune job's own dry run. Runs even if the prune job is disabled (enablement only gates scheduling); never accepts a protect-label override. The underlying dispatch is still audited (action node.prune).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Prune plan preview for this node. result is failed when the node has no agent or the agent is offline — pruning never silently "succeeds" in that case. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NodePrunePlan"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services": {
         parameters: {
             query?: never;
@@ -1843,7 +1887,7 @@ export interface paths {
         put?: never;
         /**
          * Trigger a maintenance job run
-         * @description Requires admin role. With dryRun=true, evaluates the job synchronously and returns the full (unpersisted) report. Otherwise the run is persisted and executed asynchronously; the response returns immediately and callers poll GET /api/maintenance/runs/{runId} for the final status. Returns 409 if a conflicting run of the same job type is already active — the blocked attempt is still recorded as a skipped run.
+         * @description Requires admin role. With dryRun=true, evaluates the job synchronously and returns the full (unpersisted) report. Otherwise the run is persisted and executed asynchronously; the response returns immediately and callers poll GET /api/maintenance/runs/{runId} for the final status. Returns 409 if a conflicting run of the same job type is already active — the blocked attempt is still recorded as a skipped run. For the prune job only, pass X-Runhold-Override: true to drop runhold.prune.protect enforcement for this run; it records an additional prune.protect_override audit event. Scheduled prune runs never honor this — only a manual trigger can.
          */
         post: operations["runJob"];
         delete?: never;
@@ -2434,10 +2478,44 @@ export interface components {
             oldDigest?: string;
             newDigest?: string;
             /** @enum {string} */
-            result: "updated" | "would_refresh" | "skipped" | "failed";
+            result: "updated" | "would_refresh" | "pruned" | "would_prune" | "skipped" | "failed";
             detail?: string;
             /** Format: int64 */
             durationMs: number;
+            /** @description Structured per-category prune outcome. Only present for prune job targets. For a real (non-dry-run) dispatch this is the actual outcome; for a dry-run/preview dispatch it is the estimate (see prunePlan for the former case's pre-execution preview). */
+            prune?: components["schemas"]["PruneResult"] | null;
+            /** @description The preview computed immediately before execution, for a real (non-dry-run) prune dispatch only (maintenance.md §10.6). Null for dry-run/preview targets, since prune is already the preview in that case. */
+            prunePlan?: components["schemas"]["PruneResult"] | null;
+        };
+        /** @description The node-scoped prune preview response (maintenance.md §10.6; ui/maintenance.md "Node detail's Prune preview"): the same TargetResult shape as the prune job's own dry run, plus the policy that produced it. */
+        NodePrunePlan: components["schemas"]["TargetResult"] & {
+            prunePolicy: components["schemas"]["PrunePolicy"];
+        };
+        /** @description Echoes the resolved prune policy that produced a run or preview (maintenance.md §10.6: label/age filters must be visible in the preview). */
+        PrunePolicy: {
+            /** @description Age filter as a duration string (e.g. "168h"). Absent when unset. */
+            until?: string;
+            containers: boolean;
+            networks: boolean;
+            images: boolean;
+            buildCache: boolean;
+            allImages: boolean;
+            volumes: boolean;
+        };
+        PruneCategoryResult: {
+            count: number;
+            /** Format: int64 */
+            spaceReclaimed: number;
+            /** @description Candidates excluded solely by runhold.prune.protect=true. Only populated for the containers and images categories. */
+            protectedSkipped?: number;
+        };
+        /** @description Per-category prune outcome for one node. A category is absent when the run's policy left it disabled. */
+        PruneResult: {
+            containers?: components["schemas"]["PruneCategoryResult"];
+            networks?: components["schemas"]["PruneCategoryResult"];
+            images?: components["schemas"]["PruneCategoryResult"];
+            buildCache?: components["schemas"]["PruneCategoryResult"];
+            volumes?: components["schemas"]["PruneCategoryResult"];
         };
         Job: {
             /** @example digest-refresh */
@@ -2496,6 +2574,8 @@ export interface components {
             summary?: components["schemas"]["RunSummary"];
             /** @description Only populated on the single-run detail endpoint, never in list responses. */
             targets?: components["schemas"]["TargetResult"][];
+            /** @description Only populated on the live report returned by a manual dry-run trigger of the prune job — not persisted, so GetRun/ListRuns never include it. */
+            prunePolicy?: components["schemas"]["PrunePolicy"] | null;
         };
         MaintenanceRunList: {
             items: components["schemas"]["MaintenanceRun"][];

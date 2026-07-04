@@ -38,7 +38,9 @@ export function runStatusToOutcome(status: Exclude<MaintenanceRun['status'], 'ru
 export function targetResultToOutcome(result: TargetResult['result']): Outcome {
   switch (result) {
     case 'updated': return 'ok'
+    case 'pruned': return 'ok'
     case 'would_refresh': return 'would'
+    case 'would_prune': return 'would'
     case 'skipped': return 'skip'
     case 'failed': return 'fail'
   }

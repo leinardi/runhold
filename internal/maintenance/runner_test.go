@@ -77,6 +77,9 @@ type fakeDispatcher struct {
 	err     error
 	calls   int32
 	targets []string
+	// lastParams captures the most recent call's Params, keyed by TargetID, so tests can assert
+	// on wire-action params (e.g. protect_override) without a dedicated scripted double.
+	lastParams map[string]map[string]string
 }
 
 func (fdp *fakeDispatcher) Run(
@@ -87,6 +90,12 @@ func (fdp *fakeDispatcher) Run(
 
 	fdp.mu.Lock()
 	fdp.targets = append(fdp.targets, opts.TargetID)
+
+	if fdp.lastParams == nil {
+		fdp.lastParams = make(map[string]map[string]string)
+	}
+
+	fdp.lastParams[opts.TargetID] = opts.Params
 	fdp.mu.Unlock()
 
 	if fdp.err != nil {

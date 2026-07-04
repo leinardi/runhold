@@ -35,20 +35,28 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const contentTypeJSON = "application/json"
 
+// planner is the subset of *maintenance.Runner the handler needs for the node-scoped prune
+// preview — kept narrow so tests can fake it without a real Runner.
+type planner interface {
+	PlanNodePrune(ctx context.Context, nodeID string) (maintenance.NodePrunePlan, error)
+}
+
 // Handler provides the HTTP handler for the /api/nodes route.
 type Handler struct {
 	queries    *db.Queries
 	dispatcher *dispatcher.Dispatcher
+	planner    planner
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
-	return &Handler{queries: queries, dispatcher: disp}
+func New(queries *db.Queries, disp *dispatcher.Dispatcher, pln planner) *Handler {
+	return &Handler{queries: queries, dispatcher: disp, planner: pln}
 }
 
 // Inspect handles GET /api/nodes/{id}/inspect by dispatching an inspect
@@ -127,6 +135,35 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
 	_, _ = resp.Write(result.OutputRef.Inline)
+}
+
+// PrunePlan handles POST /api/nodes/{id}/prune/plan — a single-node dry-run prune preview using
+// the configured prune job's policy, sharing TargetResult with the prune job's own dry run
+// (maintenance.md §10.6; ui/maintenance.md "Node detail's Prune preview"). It never mutates, so
+// unlike the other node/container/service mutating routes it needs no audit-accepted envelope:
+// the underlying node.prune dispatch is still audited automatically (dispatcher.Run).
+func (hdl *Handler) PrunePlan(resp http.ResponseWriter, req *http.Request) {
+	nodeID := chi.URLParam(req, "id")
+
+	target, err := hdl.planner.PlanNodePrune(req.Context(), nodeID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternalError(resp, err)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(target)
+	if encErr != nil {
+		logger.L().Error("encode node prune plan", slog.String("err", encErr.Error()))
+	}
 }
 
 type nodeJSON struct {

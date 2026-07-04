@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
@@ -99,6 +100,11 @@ type RunOptions struct {
 	// always persist; the manual HTTP dry-run preview (POST /api/jobs/{name}/run {"dryRun":true})
 	// returns its report synchronously without persisting one.
 	Persist bool
+	// Override drops runhold.prune.protect enforcement for a prune job run. Only takes effect for
+	// JobTypePrune combined with Trigger == audit.TriggerManual — scheduled prune never overrides
+	// (labels.md), and non-prune jobs ignore it. Setting it records a prune.protect_override audit
+	// event alongside the run's own job.run/job.dry_run event.
+	Override bool
 }
 
 // TargetResult is the outcome for a single target within a run (maintenance.md §10.7).
@@ -112,6 +118,15 @@ type TargetResult struct {
 	Result     string `json:"result"`
 	Detail     string `json:"detail,omitempty"`
 	DurationMS int64  `json:"durationMs"`
+	// Prune is the structured per-category prune outcome (nil for non-prune job targets; see
+	// Detail for the human-readable equivalent, shared by both). For a real (non-dry-run) prune
+	// dispatch this is the actual outcome; for a dry-run/preview dispatch it is the estimate.
+	Prune *dockerclient.PruneResult `json:"prune,omitempty"`
+	// PrunePlan is the preview computed immediately before execution, populated only for real
+	// (non-dry-run) prune dispatches (maintenance.md §10.6: "A real prune run should reference the
+	// preview or regenerate one immediately before execution"). Nil for dry-run dispatches, since
+	// Prune already *is* the preview in that case.
+	PrunePlan *dockerclient.PruneResult `json:"prunePlan,omitempty"`
 }
 
 // RunSummary aggregates per-target outcomes for a run.
@@ -136,6 +151,11 @@ type RunReport struct {
 	Summary    RunSummary
 	Targets    []TargetResult
 	SkipReason string
+	// PrunePolicy echoes the policy applied by this run — only set for JobTypePrune (maintenance.md
+	// §10.6: label/age filters must be visible in the preview). Not persisted to ops_history (no
+	// migration expected for v0.4b), so this is only populated on the live synchronous report
+	// returned by a manual dry-run trigger, not on GetRun/ListRuns' historical rows.
+	PrunePolicy *PrunePolicySummary
 }
 
 // Runner executes maintenance jobs — the shared engine behind the scheduler and manual triggers
@@ -324,6 +344,33 @@ func (rn *Runner) RunAsync(
 	}, nil
 }
 
+// PlanNodePrune previews a single node's prune outcome using the configured prune job's policy —
+// the node-scoped sibling of the prune job's own dry run (maintenance.md §10.6; ui/maintenance.md
+// "Node detail's Prune preview"). It never mutates and never accepts a protect override; it always
+// runs even if the prune job is disabled, since enablement only gates scheduling. Returns
+// ErrUnknownJob if no prune job is configured at all (JobsFromConfig always creates one today, but
+// tests may construct a Runner without it).
+func (rn *Runner) PlanNodePrune(ctx context.Context, nodeID string) (NodePrunePlan, error) {
+	job, ok := rn.jobs[JobNamePrune]
+	if !ok {
+		return NodePrunePlan{}, fmt.Errorf("%w: %q", ErrUnknownJob, JobNamePrune)
+	}
+
+	node, err := rn.queries.GetNodeByID(ctx, nodeID)
+	if err != nil {
+		return NodePrunePlan{}, fmt.Errorf("get node %q: %w", nodeID, err)
+	}
+
+	agentStatus := rn.agentStatusByNodeAgentID(ctx)
+
+	target := rn.evaluatePruneTarget(ctx, node, agentStatus, job.PrunePolicy, true, false)
+
+	return NodePrunePlan{
+		TargetResult: target,
+		PrunePolicy:  newPrunePolicySummary(job.PrunePolicy),
+	}, nil
+}
+
 // runTargets discovers and evaluates a job's targets, persists and audits the terminal outcome,
 // and publishes the completion event. Shared by Run (called inline) and RunAsync (called from a
 // background goroutine) once the lock is held and the running row is started.
@@ -340,6 +387,11 @@ func (rn *Runner) runTargets(
 		summary RunSummary
 	)
 
+	// Scheduled prune never overrides runhold.prune.protect (labels.md); only a manual trigger of
+	// the prune job itself may request it.
+	effectiveOverride := opts.Override && job.Type == JobTypePrune &&
+		opts.Trigger == audit.TriggerManual
+
 	if job.Type == JobTypePrune {
 		nodes, err := rn.discoverPruneTargets(ctx, job)
 		if err != nil {
@@ -347,7 +399,13 @@ func (rn *Runner) runTargets(
 				fmt.Errorf("discover targets for job %q: %w", job.Name, err))
 		}
 
-		results, summary = rn.evaluatePruneTargets(ctx, job, nodes, effectiveDryRun)
+		results, summary = rn.evaluatePruneTargets(
+			ctx,
+			job,
+			nodes,
+			effectiveDryRun,
+			effectiveOverride,
+		)
 	} else {
 		targets, err := rn.discoverTargets(ctx, job)
 		if err != nil {
@@ -373,6 +431,10 @@ func (rn *Runner) runTargets(
 
 	rn.recordRunAudit(ctx, job.Name, opts, started, ended, status, effectiveDryRun, summary)
 
+	if effectiveOverride {
+		rn.recordProtectOverrideAudit(ctx, job.Name, opts, started, ended)
+	}
+
 	if rn.bus != nil {
 		rn.bus.Publish(eventbus.Event{
 			Type: eventbus.EventJobRunCompleted,
@@ -395,6 +457,11 @@ func (rn *Runner) runTargets(
 		Ended:   ended,
 		Summary: summary,
 		Targets: results,
+	}
+
+	if job.Type == JobTypePrune {
+		policy := newPrunePolicySummary(job.PrunePolicy)
+		report.PrunePolicy = &policy
 	}
 
 	if finishErr != nil {
@@ -618,6 +685,36 @@ func (rn *Runner) recordRunAudit(
 	}
 }
 
+// recordProtectOverrideAudit records the prune.protect_override event required whenever a manual
+// prune run drops runhold.prune.protect enforcement (labels.md), alongside the run's own
+// job.run/job.dry_run event from recordRunAudit.
+func (rn *Runner) recordProtectOverrideAudit(
+	ctx context.Context,
+	jobName string,
+	opts RunOptions,
+	started, ended time.Time,
+) {
+	if rn.auditor == nil {
+		return
+	}
+
+	err := rn.auditor.Record(ctx, &audit.Event{
+		Trigger:    opts.Trigger,
+		Actor:      opts.Actor,
+		TargetType: audit.TargetJob,
+		TargetID:   jobName,
+		TargetName: jobName,
+		Action:     "prune.protect_override",
+		Result:     audit.ResultSuccess,
+		StartedAt:  started,
+		EndedAt:    ended,
+	})
+	if err != nil {
+		logger.L().Warn("record prune protect override audit",
+			slog.String("job", jobName), slog.String("err", err.Error()))
+	}
+}
+
 func (rn *Runner) recordSkipAudit(
 	ctx context.Context,
 	jobName string,
@@ -729,7 +826,7 @@ func (rn *Runner) evaluatePruneTargets(
 	ctx context.Context,
 	job *JobDefinition,
 	nodes []db.Node,
-	dryRun bool,
+	dryRun, override bool,
 ) ([]TargetResult, RunSummary) {
 	limit := job.Concurrency
 	if limit < 1 {
@@ -751,7 +848,14 @@ func (rn *Runner) evaluatePruneTargets(
 		node := &nodes[idx]
 
 		grp.Go(func() error {
-			target := rn.evaluatePruneTarget(gctx, node, agentStatus, job.PrunePolicy, dryRun)
+			target := rn.evaluatePruneTarget(
+				gctx,
+				node,
+				agentStatus,
+				job.PrunePolicy,
+				dryRun,
+				override,
+			)
 
 			resultsMu.Lock()
 			defer resultsMu.Unlock()
@@ -784,7 +888,7 @@ func (rn *Runner) evaluatePruneTarget(
 	node *db.Node,
 	agentStatus map[string]string,
 	policy config.PrunePolicyConfig,
-	dryRun bool,
+	dryRun, override bool,
 ) TargetResult {
 	start := time.Now()
 
@@ -814,7 +918,7 @@ func (rn *Runner) evaluatePruneTarget(
 		}
 	}
 
-	return rn.pruner.Prune(ctx, node, policy, dryRun)
+	return rn.pruner.Prune(ctx, node, policy, dryRun, override)
 }
 
 func parseServiceLabels(svc *db.Service) map[string]string {

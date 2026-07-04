@@ -826,12 +826,96 @@ components:
           type: string
         result:
           type: string
-          enum: [updated, would_refresh, skipped, failed]
+          enum: [updated, would_refresh, pruned, would_prune, skipped, failed]
         detail:
           type: string
         durationMs:
           type: integer
           format: int64
+        prune:
+          allOf:
+            - $ref: "#/components/schemas/PruneResult"
+          nullable: true
+          description: >
+            Structured per-category prune outcome. Only present for prune job targets. For a real
+            (non-dry-run) dispatch this is the actual outcome; for a dry-run/preview dispatch it is
+            the estimate (see prunePlan for the former case's pre-execution preview).
+        prunePlan:
+          allOf:
+            - $ref: "#/components/schemas/PruneResult"
+          nullable: true
+          description: >
+            The preview computed immediately before execution, for a real (non-dry-run) prune
+            dispatch only (maintenance.md §10.6). Null for dry-run/preview targets, since prune is
+            already the preview in that case.
+
+    NodePrunePlan:
+      description: >
+        The node-scoped prune preview response (maintenance.md §10.6; ui/maintenance.md "Node
+        detail's Prune preview"): the same TargetResult shape as the prune job's own dry run, plus
+        the policy that produced it.
+      allOf:
+        - $ref: "#/components/schemas/TargetResult"
+        - type: object
+          required: [prunePolicy]
+          properties:
+            prunePolicy:
+              $ref: "#/components/schemas/PrunePolicy"
+
+    PrunePolicy:
+      type: object
+      description: >
+        Echoes the resolved prune policy that produced a run or preview (maintenance.md §10.6:
+        label/age filters must be visible in the preview).
+      required: [containers, networks, images, buildCache, allImages, volumes]
+      properties:
+        until:
+          type: string
+          description: Age filter as a duration string (e.g. "168h"). Absent when unset.
+        containers:
+          type: boolean
+        networks:
+          type: boolean
+        images:
+          type: boolean
+        buildCache:
+          type: boolean
+        allImages:
+          type: boolean
+        volumes:
+          type: boolean
+
+    PruneCategoryResult:
+      type: object
+      required: [count, spaceReclaimed]
+      properties:
+        count:
+          type: integer
+        spaceReclaimed:
+          type: integer
+          format: int64
+        protectedSkipped:
+          type: integer
+          description: >
+            Candidates excluded solely by runhold.prune.protect=true. Only populated for the
+            containers and images categories.
+
+    PruneResult:
+      type: object
+      description: >
+        Per-category prune outcome for one node. A category is absent when the run's policy left
+        it disabled.
+      properties:
+        containers:
+          $ref: "#/components/schemas/PruneCategoryResult"
+        networks:
+          $ref: "#/components/schemas/PruneCategoryResult"
+        images:
+          $ref: "#/components/schemas/PruneCategoryResult"
+        buildCache:
+          $ref: "#/components/schemas/PruneCategoryResult"
+        volumes:
+          $ref: "#/components/schemas/PruneCategoryResult"
 
     Job:
       type: object
@@ -931,6 +1015,13 @@ components:
           description: Only populated on the single-run detail endpoint, never in list responses.
           items:
             $ref: "#/components/schemas/TargetResult"
+        prunePolicy:
+          allOf:
+            - $ref: "#/components/schemas/PrunePolicy"
+          nullable: true
+          description: >
+            Only populated on the live report returned by a manual dry-run trigger of the prune
+            job — not persisted, so GetRun/ListRuns never include it.
 
     MaintenanceRunList:
       type: object
@@ -1258,6 +1349,37 @@ paths:
                 type: object
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/nodes/{nodeId}/prune/plan:
+    post:
+      tags: [nodes, maintenance]
+      summary: Preview a node-scoped prune (dry run)
+      description: >
+        Requires admin role. Computes what the configured prune job's policy would remove on this
+        node, without deleting anything — the node-scoped sibling of the prune job's own dry run.
+        Runs even if the prune job is disabled (enablement only gates scheduling); never accepts a
+        protect-label override. The underlying dispatch is still audited (action node.prune).
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: >
+            Prune plan preview for this node. result is failed when the node has no agent or the
+            agent is offline — pruning never silently "succeeds" in that case.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NodePrunePlan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -2245,6 +2367,9 @@ paths:
         the response returns immediately and callers poll GET /api/maintenance/runs/{runId} for
         the final status. Returns 409 if a conflicting run of the same job type is already active
         — the blocked attempt is still recorded as a skipped run.
+        For the prune job only, pass X-Runhold-Override: true to drop runhold.prune.protect
+        enforcement for this run; it records an additional prune.protect_override audit event.
+        Scheduled prune runs never honor this — only a manual trigger can.
       parameters:
         - name: jobName
           in: path

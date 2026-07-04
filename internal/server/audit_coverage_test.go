@@ -38,6 +38,7 @@ import (
 const (
 	auditTestServiceID   = "svc-audit-coverage"
 	auditTestContainerID = "cont-audit-coverage"
+	auditTestNodeID      = "node-audit-coverage"
 
 	// Distinct from testBootstrapToken so newLiveServer/enrollTestAgent see more
 	// than one token value across the package (keeps unparam satisfied).
@@ -100,6 +101,14 @@ var auditCoverageCases = []struct {
 		path:       "/api/services/" + auditTestServiceID,
 		specRoute:  "DELETE /api/services/{serviceId}",
 		wantAction: string(wire.ActionServiceRemove),
+	},
+	{
+		name:       "node prune plan",
+		method:     http.MethodPost,
+		path:       "/api/nodes/" + auditTestNodeID + "/prune/plan",
+		specRoute:  "POST /api/nodes/{nodeId}/prune/plan",
+		wantAction: string(wire.ActionNodePrune),
+		verify:     verifyNodePrunePlanAudit,
 	},
 	{
 		// Must run last: relies on the container/service remove cases above having already
@@ -188,6 +197,18 @@ func seedAuditInventory(
 	collectedAt := time.Now().UTC().Format(time.RFC3339)
 
 	snapshot := wire.InventorySnapshotPayload{
+		Nodes: []wire.NodeRecord{
+			{
+				NodeID:        auditTestNodeID,
+				Hostname:      "audit-host",
+				Role:          "manager",
+				Availability:  "active",
+				Status:        "ready",
+				EngineVersion: testEngineVersion,
+				OS:            "linux",
+				Arch:          "amd64",
+			},
+		},
 		Services: []wire.ServiceRecord{
 			{
 				ServiceID:   auditTestServiceID,
@@ -212,8 +233,69 @@ func seedAuditInventory(
 
 	require.Eventually(t, func() bool {
 		return apiObjectExists(ctx, testSrvURL, "/api/services/"+auditTestServiceID) &&
-			apiObjectExists(ctx, testSrvURL, "/api/containers/"+auditTestContainerID)
+			apiObjectExists(ctx, testSrvURL, "/api/containers/"+auditTestContainerID) &&
+			apiObjectExists(ctx, testSrvURL, "/api/nodes/"+auditTestNodeID)
 	}, waitTimeout, waitPoll)
+}
+
+// verifyNodePrunePlanAudit exercises the node-scoped prune plan preview separately from the
+// generic driver above: its response is a single TargetResult (200 OK), not the generic
+// 202+operationId shape — the underlying node.prune dispatch is still audited automatically
+// (dispatcher.Run), so this polls /api/audit the same way verifyMaintenanceJobRunAudit does.
+func verifyNodePrunePlanAudit(t *testing.T, ctx context.Context, testSrvURL string) {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/nodes/"+auditTestNodeID+"/prune/plan",
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	require.Eventually(t, func() bool {
+		return nodePruneAuditRecorded(ctx, testSrvURL)
+	}, waitTimeout, waitPoll)
+}
+
+func nodePruneAuditRecorded(ctx context.Context, testSrvURL string) bool {
+	auditResp, err := doGet(
+		ctx, testSrvURL, "/api/audit?target_id="+auditTestNodeID+"&action=node.prune",
+	)
+	if err != nil {
+		return false
+	}
+
+	defer auditResp.Body.Close()
+
+	if auditResp.StatusCode != http.StatusOK {
+		return false
+	}
+
+	var list struct {
+		Events []struct {
+			Result string `json:"result"`
+		} `json:"events"`
+	}
+
+	if json.NewDecoder(auditResp.Body).Decode(&list) != nil {
+		return false
+	}
+
+	for _, evt := range list.Events {
+		if evt.Result == "success" {
+			return true
+		}
+	}
+
+	return false
 }
 
 // verifyMaintenanceJobRunAudit exercises the async maintenance job trigger separately from the
@@ -318,6 +400,9 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 		Arch:          "amd64",
 		EngineVersion: testEngineVersion,
 		SwarmRole:     "manager",
+		// DockerAvailable must be true so the seeded node's agent status stays "online" (not
+		// "degraded") — the node prune plan case needs an online agent to actually dispatch.
+		DockerAvailable: true,
 	})
 
 	seedAuditInventory(t, ctx, testSrv.URL, conn)

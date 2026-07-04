@@ -42,6 +42,12 @@ import (
 
 const contentTypeJSON = "application/json"
 
+const (
+	headerOverride = "X-Runhold-Override"
+	queryOverride  = "override"
+	overrideTrue   = "true"
+)
+
 // scheduler is the subset of *scheduler.Scheduler the handler needs — kept narrow so tests can
 // fake it without constructing a real cron.Cron.
 type scheduler interface {
@@ -99,6 +105,10 @@ type maintenanceRunJSON struct {
 	EndedAt   *string                    `json:"endedAt,omitempty"`
 	Summary   *maintenance.RunSummary    `json:"summary,omitempty"`
 	Targets   []maintenance.TargetResult `json:"targets,omitempty"`
+	// PrunePolicy echoes the applied policy for a prune run (maintenance.md §10.6). Only populated
+	// on the live report returned by a manual dry-run trigger — not persisted to ops_history, so
+	// GetRun/ListRuns never set it (see maintenance.RunReport.PrunePolicy).
+	PrunePolicy *maintenance.PrunePolicySummary `json:"prunePolicy,omitempty"`
 }
 
 type maintenanceRunListJSON struct {
@@ -197,12 +207,17 @@ func (hdl *Handler) Run(resp http.ResponseWriter, req *http.Request) {
 		actor = "unknown"
 	}
 
+	// Protect-label override only ever takes effect for a manual prune run (Runner.runTargets
+	// gates on job.Type == JobTypePrune too); harmless no-op for every other job.
+	override := hasOverride(req)
+
 	if body.DryRun {
 		report, err := hdl.runner.Run(req.Context(), jobName, maintenance.RunOptions{
-			Trigger: audit.TriggerManual,
-			Actor:   actor,
-			DryRun:  true,
-			Persist: false,
+			Trigger:  audit.TriggerManual,
+			Actor:    actor,
+			DryRun:   true,
+			Persist:  false,
+			Override: override,
 		})
 		if err != nil {
 			writeRunError(resp, err)
@@ -218,9 +233,10 @@ func (hdl *Handler) Run(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	report, err := hdl.runner.RunAsync(req.Context(), jobName, maintenance.RunOptions{
-		Trigger: audit.TriggerManual,
-		Actor:   actor,
-		Persist: true,
+		Trigger:  audit.TriggerManual,
+		Actor:    actor,
+		Persist:  true,
+		Override: override,
 	})
 	if err != nil {
 		writeRunError(resp, err)
@@ -306,6 +322,13 @@ func (hdl *Handler) GetRun(resp http.ResponseWriter, req *http.Request) {
 	writeJSON(resp, converted)
 }
 
+// hasOverride returns true if X-Runhold-Override header or ?override=true is present (mirrors
+// internal/api/containers and internal/api/services' identical helper).
+func hasOverride(req *http.Request) bool {
+	return req.Header.Get(headerOverride) == overrideTrue ||
+		req.URL.Query().Get(queryOverride) == overrideTrue
+}
+
 func writeRunError(resp http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, maintenance.ErrUnknownJob):
@@ -326,16 +349,17 @@ func runReportToJSON(report *maintenance.RunReport) maintenanceRunJSON {
 	summary := report.Summary
 
 	converted := maintenanceRunJSON{
-		RunID:     report.RunID,
-		JobName:   report.JobName,
-		JobType:   string(report.JobType),
-		Trigger:   string(report.Trigger),
-		Actor:     report.Actor,
-		Status:    report.Status,
-		DryRun:    report.DryRun,
-		StartedAt: report.Started.UTC().Format(time.RFC3339),
-		Summary:   &summary,
-		Targets:   report.Targets,
+		RunID:       report.RunID,
+		JobName:     report.JobName,
+		JobType:     string(report.JobType),
+		Trigger:     string(report.Trigger),
+		Actor:       report.Actor,
+		Status:      report.Status,
+		DryRun:      report.DryRun,
+		StartedAt:   report.Started.UTC().Format(time.RFC3339),
+		Summary:     &summary,
+		Targets:     report.Targets,
+		PrunePolicy: report.PrunePolicy,
 	}
 
 	if !report.Ended.IsZero() {

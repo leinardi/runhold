@@ -139,7 +139,6 @@ func New(
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
-	nodesHdl := nodes.New(queries, agentDispatcher)
 	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
@@ -172,6 +171,7 @@ func New(
 	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
+	nodesHdl := nodes.New(queries, agentDispatcher, runner)
 
 	schedErr := sched.Register(jobs)
 	if schedErr != nil {
@@ -379,6 +379,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 				// Maintenance job trigger (v0.4a).
 				adminRouter.Post("/jobs/{jobName}/run", srv.jobsHdl.Run)
+
+				// Node-scoped prune plan preview (v0.4b).
+				adminRouter.Post("/nodes/{id}/prune/plan", srv.nodesHdl.PrunePlan)
 
 				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
 				adminRouter.Get("/stream/terminal", srv.terminalHdl.StreamHandler)

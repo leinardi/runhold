@@ -292,14 +292,24 @@ func TestExecute_UnknownAction_ReturnsFailure(t *testing.T) {
 	}
 }
 
-func TestExecute_NodePrune_Success(t *testing.T) {
+// prunePlanEnvelope mirrors executor.prunePlanEnvelope's JSON shape (that type is unexported, so
+// tests decode into an identical local struct instead of reaching into the package internals).
+type prunePlanEnvelope struct {
+	Plan   *dockerclient.PruneResult `json:"plan,omitempty"`
+	Result *dockerclient.PruneResult `json:"result"`
+}
+
+// TestExecute_NodePrune_Success_RealRun_ComputesPlanFirst locks in maintenance.md §10.6: a real
+// (non-dry-run) prune dispatch must compute a preview immediately before executing and embed it
+// in the result — here asserted via two PruneNode calls (plan then real) and the envelope's Plan.
+func TestExecute_NodePrune_Success_RealRun_ComputesPlanFirst(t *testing.T) {
 	t.Parallel()
 
-	var gotPolicy dockerclient.PrunePolicy
+	var gotPolicies []dockerclient.PrunePolicy
 
 	ops := &mockOps{
 		pruneNodeFn: func(_ context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error) {
-			gotPolicy = policy
+			gotPolicies = append(gotPolicies, policy)
 
 			return &dockerclient.PruneResult{
 				Containers: &dockerclient.PruneCategoryResult{Count: 2, SpaceReclaimed: 1024},
@@ -323,32 +333,132 @@ func TestExecute_NodePrune_Success(t *testing.T) {
 		t.Fatalf("status: got %q, want success", result.Status)
 	}
 
-	if gotPolicy.Until != 168*time.Hour {
-		t.Errorf("until: got %v, want 168h", gotPolicy.Until)
+	if len(gotPolicies) != 2 {
+		t.Fatalf("PruneNode calls = %d, want 2 (plan then real)", len(gotPolicies))
 	}
 
-	if !gotPolicy.Containers || !gotPolicy.Images || !gotPolicy.AllImages {
-		t.Errorf("policy flags not parsed: %+v", gotPolicy)
+	if !gotPolicies[0].DryRun {
+		t.Errorf("first call policy.DryRun = false, want true (plan computed before execution)")
 	}
 
-	if gotPolicy.Networks || gotPolicy.BuildCache || gotPolicy.Volumes || gotPolicy.DryRun {
-		t.Errorf("unset policy flags should stay false: %+v", gotPolicy)
+	if gotPolicies[1].DryRun {
+		t.Errorf("second call policy.DryRun = true, want false (the real execution)")
+	}
+
+	for i, policy := range gotPolicies {
+		if policy.Until != 168*time.Hour || !policy.Containers || !policy.Images ||
+			!policy.AllImages {
+			t.Errorf("call %d: policy flags not parsed: %+v", i, policy)
+		}
 	}
 
 	if result.OutputRef == nil {
 		t.Fatal("expected output ref, got nil")
 	}
 
-	var decoded dockerclient.PruneResult
+	var decoded prunePlanEnvelope
 
 	err := json.Unmarshal(result.OutputRef.Inline, &decoded)
 	if err != nil {
 		t.Fatalf("unmarshal output ref: %v", err)
 	}
 
-	if decoded.Containers == nil || decoded.Containers.Count != 2 ||
-		decoded.Containers.SpaceReclaimed != 1024 {
-		t.Errorf("decoded result: got %+v", decoded)
+	if decoded.Plan == nil || decoded.Plan.Containers == nil || decoded.Plan.Containers.Count != 2 {
+		t.Errorf("decoded plan: got %+v", decoded.Plan)
+	}
+
+	if decoded.Result == nil || decoded.Result.Containers == nil ||
+		decoded.Result.Containers.Count != 2 || decoded.Result.Containers.SpaceReclaimed != 1024 {
+		t.Errorf("decoded result: got %+v", decoded.Result)
+	}
+}
+
+// TestExecute_NodePrune_DryRun_NeverComputesASeparatePlan asserts the dry-run path calls PruneNode
+// exactly once and never embeds a Plan — Result already is the preview in that case.
+func TestExecute_NodePrune_DryRun_NeverComputesASeparatePlan(t *testing.T) {
+	t.Parallel()
+
+	calls := 0
+
+	ops := &mockOps{
+		pruneNodeFn: func(_ context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error) {
+			calls++
+
+			if !policy.DryRun {
+				t.Errorf("call %d: policy.DryRun = false, want true", calls)
+			}
+
+			return &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{Count: 5},
+			}, nil
+		},
+	}
+
+	req := makeReq(wire.ActionNodePrune, "")
+	req.Params = map[string]string{"containers": "true", "dry_run": "true"}
+
+	ex := executor.New(ops, func() {})
+	result := ex.Execute(context.Background(), req)
+
+	if result.Status != wire.ActionStatusSuccess {
+		t.Fatalf("status: got %q, want success", result.Status)
+	}
+
+	if calls != 1 {
+		t.Errorf(
+			"PruneNode calls = %d, want 1 (no separate plan for an already-dry-run dispatch)",
+			calls,
+		)
+	}
+
+	var decoded prunePlanEnvelope
+
+	err := json.Unmarshal(result.OutputRef.Inline, &decoded)
+	if err != nil {
+		t.Fatalf("unmarshal output ref: %v", err)
+	}
+
+	if decoded.Plan != nil {
+		t.Errorf("decoded plan = %+v, want nil for a dry-run dispatch", decoded.Plan)
+	}
+
+	if decoded.Result == nil || decoded.Result.Containers == nil ||
+		decoded.Result.Containers.Count != 5 {
+		t.Errorf("decoded result: got %+v", decoded.Result)
+	}
+}
+
+// TestExecute_NodePrune_RealRun_PlanFailure_ReturnsFailureBeforeExecuting asserts that if
+// computing the pre-execution plan fails, the real deletion is never attempted.
+func TestExecute_NodePrune_RealRun_PlanFailure_ReturnsFailureBeforeExecuting(t *testing.T) {
+	t.Parallel()
+
+	calls := 0
+
+	ops := &mockOps{
+		pruneNodeFn: func(_ context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error) {
+			calls++
+
+			if !policy.DryRun {
+				t.Error("real execution must not run when the plan computation failed")
+			}
+
+			return nil, errDockerFail
+		},
+	}
+
+	req := makeReq(wire.ActionNodePrune, "")
+	req.Params = map[string]string{"containers": "true", "dry_run": "false"}
+
+	ex := executor.New(ops, func() {})
+	result := ex.Execute(context.Background(), req)
+
+	if result.Status != wire.ActionStatusFailure {
+		t.Errorf("status: got %q, want failure", result.Status)
+	}
+
+	if calls != 1 {
+		t.Errorf("PruneNode calls = %d, want 1 (only the plan attempt)", calls)
 	}
 }
 
