@@ -69,6 +69,7 @@ const (
 	ActionServiceDigestRefresh ActionType = "service.image_digest_refresh"
 	ActionTerminalStart        ActionType = "terminal.start"
 	ActionTerminalStop         ActionType = "terminal.stop"
+	ActionNodePrune            ActionType = "node.prune"
 )
 
 // ActionStatus is the outcome of an action reported in action.result.

@@ -24,8 +24,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"sync"
+	"time"
 
+	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -43,6 +46,10 @@ type Operations interface {
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
 	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
+	PruneNode(
+		ctx context.Context,
+		policy dockerclient.PrunePolicy,
+	) (*dockerclient.PruneResult, error)
 }
 
 // RefreshTrigger is a function the executor calls to request an immediate inventory refresh.
@@ -152,6 +159,9 @@ func (ex *Executor) dispatch(
 
 		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
 
+	case wire.ActionNodePrune:
+		return ex.dispatchPruneNode(ctx, req)
+
 	case wire.ActionInspectContainer:
 		return inspectJSON(ctx, req.TargetID, ex.ops.InspectContainerJSON)
 
@@ -188,6 +198,85 @@ func (ex *Executor) dispatch(
 			req.Action,
 		)
 	}
+}
+
+// prunePolicyParams enumerates the node.prune wire action's Params keys.
+const (
+	pruneParamUntil      = "until"
+	pruneParamContainers = "containers"
+	pruneParamNetworks   = "networks"
+	pruneParamImages     = "images"
+	pruneParamBuildCache = "build_cache"
+	pruneParamAllImages  = "all_images"
+	pruneParamVolumes    = "volumes"
+	pruneParamDryRun     = "dry_run"
+)
+
+func (ex *Executor) dispatchPruneNode(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+) (wire.ActionResultPayload, error) {
+	policy, err := parsePrunePolicy(req.Params)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("parse prune policy: %w", err)
+	}
+
+	result, err := ex.ops.PruneNode(ctx, policy)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("prune node: %w", err)
+	}
+
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("marshal prune result: %w", err)
+	}
+
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: raw},
+	}, nil
+}
+
+func parsePrunePolicy(params map[string]string) (dockerclient.PrunePolicy, error) {
+	policy := dockerclient.PrunePolicy{}
+
+	if raw, ok := params[pruneParamUntil]; ok && raw != "" {
+		until, err := time.ParseDuration(raw)
+		if err != nil {
+			return policy, fmt.Errorf("parse %q duration %q: %w", pruneParamUntil, raw, err)
+		}
+
+		policy.Until = until
+	}
+
+	boolFields := []struct {
+		key string
+		dst *bool
+	}{
+		{pruneParamContainers, &policy.Containers},
+		{pruneParamNetworks, &policy.Networks},
+		{pruneParamImages, &policy.Images},
+		{pruneParamBuildCache, &policy.BuildCache},
+		{pruneParamAllImages, &policy.AllImages},
+		{pruneParamVolumes, &policy.Volumes},
+		{pruneParamDryRun, &policy.DryRun},
+	}
+
+	for _, field := range boolFields {
+		raw, ok := params[field.key]
+		if !ok || raw == "" {
+			continue
+		}
+
+		val, err := strconv.ParseBool(raw)
+		if err != nil {
+			return policy, fmt.Errorf("parse %q bool %q: %w", field.key, raw, err)
+		}
+
+		*field.dst = val
+	}
+
+	return policy, nil
 }
 
 func inspectJSON(

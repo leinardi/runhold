@@ -25,8 +25,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/agent/executor"
+	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -42,6 +44,7 @@ type mockOps struct {
 	inspectContainerFn func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectServiceFn   func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectNodeFn      func(ctx context.Context, id string) (json.RawMessage, error)
+	pruneNodeFn        func(ctx context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error)
 }
 
 func (m *mockOps) RestartContainer(ctx context.Context, id string) error {
@@ -110,6 +113,17 @@ func (m *mockOps) InspectNodeJSON(ctx context.Context, id string) (json.RawMessa
 	}
 
 	return json.RawMessage(`{}`), nil
+}
+
+func (m *mockOps) PruneNode(
+	ctx context.Context,
+	policy dockerclient.PrunePolicy,
+) (*dockerclient.PruneResult, error) {
+	if m.pruneNodeFn != nil {
+		return m.pruneNodeFn(ctx, policy)
+	}
+
+	return &dockerclient.PruneResult{}, nil
 }
 
 func makeReq(action wire.ActionType, targetID string) *wire.ActionRequestPayload {
@@ -272,6 +286,100 @@ func TestExecute_UnknownAction_ReturnsFailure(t *testing.T) {
 
 	ex := executor.New(&mockOps{}, func() {})
 	result := ex.Execute(context.Background(), makeReq("unknown.action", "x"))
+
+	if result.Status != wire.ActionStatusFailure {
+		t.Errorf("status: got %q, want failure", result.Status)
+	}
+}
+
+func TestExecute_NodePrune_Success(t *testing.T) {
+	t.Parallel()
+
+	var gotPolicy dockerclient.PrunePolicy
+
+	ops := &mockOps{
+		pruneNodeFn: func(_ context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error) {
+			gotPolicy = policy
+
+			return &dockerclient.PruneResult{
+				Containers: &dockerclient.PruneCategoryResult{Count: 2, SpaceReclaimed: 1024},
+			}, nil
+		},
+	}
+
+	req := makeReq(wire.ActionNodePrune, "")
+	req.Params = map[string]string{
+		"until":      "168h",
+		"containers": "true",
+		"images":     "true",
+		"all_images": "true",
+		"dry_run":    "false",
+	}
+
+	ex := executor.New(ops, func() {})
+	result := ex.Execute(context.Background(), req)
+
+	if result.Status != wire.ActionStatusSuccess {
+		t.Fatalf("status: got %q, want success", result.Status)
+	}
+
+	if gotPolicy.Until != 168*time.Hour {
+		t.Errorf("until: got %v, want 168h", gotPolicy.Until)
+	}
+
+	if !gotPolicy.Containers || !gotPolicy.Images || !gotPolicy.AllImages {
+		t.Errorf("policy flags not parsed: %+v", gotPolicy)
+	}
+
+	if gotPolicy.Networks || gotPolicy.BuildCache || gotPolicy.Volumes || gotPolicy.DryRun {
+		t.Errorf("unset policy flags should stay false: %+v", gotPolicy)
+	}
+
+	if result.OutputRef == nil {
+		t.Fatal("expected output ref, got nil")
+	}
+
+	var decoded dockerclient.PruneResult
+
+	err := json.Unmarshal(result.OutputRef.Inline, &decoded)
+	if err != nil {
+		t.Fatalf("unmarshal output ref: %v", err)
+	}
+
+	if decoded.Containers == nil || decoded.Containers.Count != 2 ||
+		decoded.Containers.SpaceReclaimed != 1024 {
+		t.Errorf("decoded result: got %+v", decoded)
+	}
+}
+
+func TestExecute_NodePrune_InvalidParam_ReturnsFailure(t *testing.T) {
+	t.Parallel()
+
+	req := makeReq(wire.ActionNodePrune, "")
+	req.Params = map[string]string{"until": "not-a-duration"}
+
+	ex := executor.New(&mockOps{}, func() {})
+	result := ex.Execute(context.Background(), req)
+
+	if result.Status != wire.ActionStatusFailure {
+		t.Errorf("status: got %q, want failure", result.Status)
+	}
+}
+
+func TestExecute_NodePrune_DockerFailure_ReturnsFailure(t *testing.T) {
+	t.Parallel()
+
+	ops := &mockOps{
+		pruneNodeFn: func(_ context.Context, _ dockerclient.PrunePolicy) (*dockerclient.PruneResult, error) {
+			return nil, errDockerFail
+		},
+	}
+
+	req := makeReq(wire.ActionNodePrune, "")
+	req.Params = map[string]string{"containers": "true"}
+
+	ex := executor.New(ops, func() {})
+	result := ex.Execute(context.Background(), req)
 
 	if result.Status != wire.ActionStatusFailure {
 		t.Errorf("status: got %q, want failure", result.Status)

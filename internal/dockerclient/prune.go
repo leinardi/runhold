@@ -1,0 +1,551 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package dockerclient
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/docker/docker/api/types"
+	"github.com/docker/docker/api/types/build"
+	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/api/types/network"
+
+	"github.com/leinardi/runhold/internal/labels"
+)
+
+// networkNameNone is the daemon's built-in "none" network, unrelated to the
+// "none" swarm-role string used elsewhere in this package (client.go).
+const networkNameNone = "none"
+
+// builtinNetworkNames are the daemon-created networks that are never prune candidates.
+var builtinNetworkNames = map[string]bool{
+	"bridge":        true,
+	"host":          true,
+	networkNameNone: true,
+}
+
+// PrunePolicy configures a single node-local Docker prune run (real or dry-run).
+// It is the decoded form of the node.prune wire action's Params.
+type PrunePolicy struct {
+	// Until excludes resources newer than this age from pruning. Zero means no age filter.
+	Until time.Duration
+	// Containers enables stopped-container pruning.
+	Containers bool
+	// Networks enables unused-network pruning.
+	Networks bool
+	// Images enables unused-image pruning.
+	Images bool
+	// BuildCache enables build-cache pruning.
+	BuildCache bool
+	// AllImages prunes all unused images, not just dangling (untagged) ones.
+	AllImages bool
+	// Volumes opt-in prunes unused volumes, named or anonymous. Never implied by
+	// other categories; see docs/features/maintenance.md §10.10.
+	Volumes bool
+	// DryRun computes counts/space estimates without deleting anything.
+	DryRun bool
+}
+
+// PruneCategoryResult reports one prune category's outcome (real run) or estimate (dry run).
+type PruneCategoryResult struct {
+	Count          int    `json:"count"`
+	SpaceReclaimed uint64 `json:"spaceReclaimed"`
+}
+
+// PruneResult reports per-category outcomes for a node prune run. A nil field
+// means the category was disabled by policy.
+type PruneResult struct {
+	Containers *PruneCategoryResult `json:"containers,omitempty"`
+	Networks   *PruneCategoryResult `json:"networks,omitempty"`
+	Images     *PruneCategoryResult `json:"images,omitempty"`
+	BuildCache *PruneCategoryResult `json:"buildCache,omitempty"`
+	Volumes    *PruneCategoryResult `json:"volumes,omitempty"`
+}
+
+// PruneNode runs (or, in policy.DryRun mode, previews) a Docker prune across the
+// categories enabled in policy. Every category excludes resources labeled
+// runhold.prune.protect=true (docs/features/labels.md). Volume pruning is
+// opt-in per policy.Volumes and is never triggered by any other category.
+func (cli *Client) PruneNode(ctx context.Context, policy PrunePolicy) (*PruneResult, error) {
+	result := &PruneResult{}
+
+	var err error
+
+	if policy.Containers {
+		result.Containers, err = cli.pruneContainers(ctx, policy)
+		if err != nil {
+			return nil, fmt.Errorf("prune containers: %w", err)
+		}
+	}
+
+	if policy.Networks {
+		result.Networks, err = cli.pruneNetworks(ctx, policy)
+		if err != nil {
+			return nil, fmt.Errorf("prune networks: %w", err)
+		}
+	}
+
+	if policy.Images {
+		result.Images, err = cli.pruneImages(ctx, policy)
+		if err != nil {
+			return nil, fmt.Errorf("prune images: %w", err)
+		}
+	}
+
+	if policy.BuildCache {
+		result.BuildCache, err = cli.pruneBuildCache(ctx, policy)
+		if err != nil {
+			return nil, fmt.Errorf("prune build cache: %w", err)
+		}
+	}
+
+	if policy.Volumes {
+		result.Volumes, err = cli.pruneVolumes(ctx, policy)
+		if err != nil {
+			return nil, fmt.Errorf("prune volumes: %w", err)
+		}
+	}
+
+	return result, nil
+}
+
+// pruneCutoff returns the time before which a resource must have been created
+// to be prune-eligible, mirroring the Docker daemon's own "until" semantics
+// (docker/docker daemon/prune.go). The zero Time means no age filter.
+func pruneCutoff(until time.Duration) time.Time {
+	if until <= 0 {
+		return time.Time{}
+	}
+
+	return time.Now().Add(-until)
+}
+
+// tooRecent reports whether created is newer than cutoff (i.e. must be kept).
+func tooRecent(created, cutoff time.Time) bool {
+	return !cutoff.IsZero() && created.After(cutoff)
+}
+
+// pruneRealFilters builds the label!/until filter set accepted by the
+// containers/networks/images/volumes prune endpoints (docker/docker
+// daemon/prune.go, volume/service/service.go accepted-filter maps).
+func pruneRealFilters(policy PrunePolicy, includeUntil bool) filters.Args {
+	args := filters.NewArgs()
+	args.Add("label!", labels.KeyPruneProtect+"=true")
+
+	if includeUntil && policy.Until > 0 {
+		args.Add("until", policy.Until.String())
+	}
+
+	return args
+}
+
+func (cli *Client) pruneContainers(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	if policy.DryRun {
+		return cli.planContainerPrune(ctx, policy)
+	}
+
+	report, err := cli.docker.ContainersPrune(ctx, pruneRealFilters(policy, true))
+	if err != nil {
+		return nil, fmt.Errorf("containers prune: %w", err)
+	}
+
+	return &PruneCategoryResult{
+		Count:          len(report.ContainersDeleted),
+		SpaceReclaimed: report.SpaceReclaimed,
+	}, nil
+}
+
+func (cli *Client) planContainerPrune(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true, Size: true})
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	cutoff := pruneCutoff(policy.Until)
+
+	result := &PruneCategoryResult{}
+
+	for i := range containers {
+		cont := &containers[i]
+
+		if cont.State == "running" {
+			continue
+		}
+
+		if labels.IsProtected(cont.Labels) {
+			continue
+		}
+
+		if tooRecent(time.Unix(cont.Created, 0), cutoff) {
+			continue
+		}
+
+		result.Count++
+
+		if cont.SizeRw > 0 {
+			result.SpaceReclaimed += uint64(
+				cont.SizeRw,
+			)
+		}
+	}
+
+	return result, nil
+}
+
+// pruneNetworks lists networks, narrows to prune-eligible candidates via cheap
+// list-derived fields, then confirms each candidate is actually unattached
+// before removing (or, in dry-run, counting) it.
+//
+// Runhold deliberately does not call the raw NetworksPrune Docker API here: on
+// a swarm manager node that endpoint also prunes unused *cluster*-scope overlay
+// networks (docker/docker daemon/prune.go clusterNetworksPrune), which would
+// silently exceed the node-local prune contract this feature promises
+// (docs/features/maintenance.md §10.5) and could remove overlay networks still
+// needed by a currently-scaled-to-zero stack.
+//
+// The attachment confirmation step is a separate NetworkInspect call because
+// NetworkList's Containers field is only populated by the daemon for pre-1.28
+// API requests (daemon/network.go GetNetworks: Detailed is version-gated); on
+// any modern negotiated API connection it is always empty, so relying on it
+// here would make dry-run overcount and the real run attempt (and fail on)
+// attached networks. NetworkInspect always populates Containers regardless of
+// API version (same file: getNetwork's findUniqueNetwork calls GetNetworks
+// with Detailed: true unconditionally), so it is the reliable source.
+func (cli *Client) pruneNetworks(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	nets, err := cli.docker.NetworkList(ctx, network.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list networks: %w", err)
+	}
+
+	cutoff := pruneCutoff(policy.Until)
+
+	result := &PruneCategoryResult{}
+
+	for i := range nets {
+		net := &nets[i]
+
+		if !networkPassesStaticFilters(net, cutoff) {
+			continue
+		}
+
+		attached, err := cli.networkIsAttached(ctx, net.ID)
+		if err != nil {
+			return nil, fmt.Errorf("inspect network %q: %w", net.Name, err)
+		}
+
+		if attached {
+			continue
+		}
+
+		if !policy.DryRun {
+			removeErr := cli.docker.NetworkRemove(ctx, net.ID)
+			if removeErr != nil {
+				return nil, fmt.Errorf("remove network %q: %w", net.Name, removeErr)
+			}
+		}
+
+		result.Count++
+	}
+
+	return result, nil
+}
+
+// networkPassesStaticFilters reports whether net passes every prune-candidate
+// check derivable from a NetworkList entry alone: not a built-in/config-only
+// network, local scope only (see pruneNetworks' doc comment on why swarm-scope
+// networks are excluded), not protect-labeled, and not too recently created.
+// Attachment (the remaining candidacy check) requires a NetworkInspect call
+// and is checked separately by networkIsAttached.
+func networkPassesStaticFilters(net *network.Inspect, cutoff time.Time) bool {
+	if net.ConfigOnly || builtinNetworkNames[net.Name] {
+		return false
+	}
+
+	if net.Scope != dockerLocalScope {
+		return false
+	}
+
+	if labels.IsProtected(net.Labels) {
+		return false
+	}
+
+	return !tooRecent(net.Created, cutoff)
+}
+
+// networkIsAttached reports whether any container is attached to networkID,
+// using NetworkInspect since NetworkList does not reliably populate this on
+// modern API versions (see pruneNetworks' doc comment).
+func (cli *Client) networkIsAttached(ctx context.Context, networkID string) (bool, error) {
+	detail, err := cli.docker.NetworkInspect(ctx, networkID, network.InspectOptions{})
+	if err != nil {
+		return false, fmt.Errorf("network inspect: %w", err)
+	}
+
+	return len(detail.Containers) > 0, nil
+}
+
+func (cli *Client) pruneImages(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	if policy.DryRun {
+		return cli.planImagePrune(ctx, policy)
+	}
+
+	args := pruneRealFilters(policy, true)
+	args.Add("dangling", strconv.FormatBool(!policy.AllImages))
+
+	report, err := cli.docker.ImagesPrune(ctx, args)
+	if err != nil {
+		return nil, fmt.Errorf("images prune: %w", err)
+	}
+
+	return &PruneCategoryResult{
+		Count:          len(report.ImagesDeleted),
+		SpaceReclaimed: report.SpaceReclaimed,
+	}, nil
+}
+
+func (cli *Client) planImagePrune(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	inUse := make(map[string]bool, len(containers))
+	for i := range containers {
+		inUse[containers[i].ImageID] = true
+	}
+
+	imgs, err := cli.docker.ImageList(ctx, image.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list images: %w", err)
+	}
+
+	cutoff := pruneCutoff(policy.Until)
+
+	result := &PruneCategoryResult{}
+
+	for i := range imgs {
+		img := &imgs[i]
+
+		if labels.IsProtected(img.Labels) {
+			continue
+		}
+
+		dangling := len(img.RepoTags) == 0 && len(img.RepoDigests) == 0
+		if !policy.AllImages && !dangling {
+			continue
+		}
+
+		if inUse[img.ID] {
+			continue
+		}
+
+		if tooRecent(time.Unix(img.Created, 0), cutoff) {
+			continue
+		}
+
+		result.Count++
+
+		if img.Size > 0 {
+			result.SpaceReclaimed += uint64(
+				img.Size,
+			)
+		}
+	}
+
+	return result, nil
+}
+
+// buildCacheFilters builds the until filter accepted by build/prune. "label"/"label!"
+// are accepted by the endpoint too but are a documented no-op in the vendored
+// buildkit version (builder/builder-next/builder.go: "TODO(tiborvass): handle
+// label"), so protect-label enforcement is intentionally skipped here — build
+// cache records are anonymous layers, not user-labeled resources.
+func buildCacheFilters(policy PrunePolicy) filters.Args {
+	args := filters.NewArgs()
+
+	if policy.Until > 0 {
+		args.Add("until", policy.Until.String())
+	}
+
+	return args
+}
+
+func (cli *Client) pruneBuildCache(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	if policy.DryRun {
+		return cli.planBuildCachePrune(ctx, policy)
+	}
+
+	opts := build.CachePruneOptions{Filters: buildCacheFilters(policy)}
+
+	report, err := cli.docker.BuildCachePrune(ctx, opts)
+	if err != nil {
+		return nil, fmt.Errorf("build cache prune: %w", err)
+	}
+
+	return &PruneCategoryResult{
+		Count:          len(report.CachesDeleted),
+		SpaceReclaimed: report.SpaceReclaimed,
+	}, nil
+}
+
+func (cli *Client) planBuildCachePrune(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{
+		Types: []types.DiskUsageObject{types.BuildCacheObject},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("disk usage: %w", err)
+	}
+
+	cutoff := pruneCutoff(policy.Until)
+
+	result := &PruneCategoryResult{}
+
+	for _, record := range usage.BuildCache {
+		if record.InUse {
+			continue
+		}
+
+		// "until" keeps entries used/created more recently than the cutoff,
+		// matching buildkit's KeepDuration semantics (compared against last use
+		// when available, falling back to creation time otherwise).
+		lastUsed := record.CreatedAt
+		if record.LastUsedAt != nil {
+			lastUsed = *record.LastUsedAt
+		}
+
+		if tooRecent(lastUsed, cutoff) {
+			continue
+		}
+
+		result.Count++
+
+		if record.Size > 0 {
+			result.SpaceReclaimed += uint64(
+				record.Size,
+			)
+		}
+	}
+
+	return result, nil
+}
+
+// pruneVolumes prunes all unused volumes, named or anonymous, once the operator
+// has opted in (policy.Volumes gated behind an explicit acknowledgement string
+// at the config layer — see docs/features/maintenance.md §10.10). The "all"
+// filter widens the daemon's default (anonymous-only) scope to match that intent.
+func (cli *Client) pruneVolumes(
+	ctx context.Context,
+	policy PrunePolicy,
+) (*PruneCategoryResult, error) {
+	if policy.DryRun {
+		return cli.planVolumePrune(ctx)
+	}
+
+	args := pruneRealFilters(policy, false)
+	args.Add("all", "true")
+
+	report, err := cli.docker.VolumesPrune(ctx, args)
+	if err != nil {
+		return nil, fmt.Errorf("volumes prune: %w", err)
+	}
+
+	return &PruneCategoryResult{
+		Count:          len(report.VolumesDeleted),
+		SpaceReclaimed: report.SpaceReclaimed,
+	}, nil
+}
+
+// dockerLocalScope is Docker's "not a plugin, not cluster-wide" value: it is both
+// the default (and only daemon-prune-eligible) volume driver name
+// (volume/service/service.go Prune: ByDriver(volume.DefaultDriverName)) and the
+// network Scope value for engine-local networks, as opposed to "swarm"/"global".
+const dockerLocalScope = "local"
+
+// planVolumePrune estimates the real prune's candidate set via the system disk
+// usage endpoint, which is the only call that reports per-volume reclaimable
+// size (volume.Volume.UsageData is populated only by GET /system/df). Candidate
+// rules mirror the daemon's volume Prune query exactly: local driver only, no
+// driver options set (mount-backed volumes reclaim no space and are skipped —
+// see the "intentionally skips volumes with mount options" comment in
+// volume/service/service.go), and unreferenced (RefCount == 0).
+func (cli *Client) planVolumePrune(ctx context.Context) (*PruneCategoryResult, error) {
+	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{
+		Types: []types.DiskUsageObject{types.VolumeObject},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("disk usage: %w", err)
+	}
+
+	result := &PruneCategoryResult{}
+
+	for _, vol := range usage.Volumes {
+		if vol.Driver != dockerLocalScope {
+			continue
+		}
+
+		if len(vol.Options) > 0 {
+			continue
+		}
+
+		if labels.IsProtected(vol.Labels) {
+			continue
+		}
+
+		if vol.UsageData == nil || vol.UsageData.RefCount != 0 {
+			continue
+		}
+
+		result.Count++
+
+		if vol.UsageData.Size > 0 {
+			result.SpaceReclaimed += uint64(
+				vol.UsageData.Size,
+			)
+		}
+	}
+
+	return result, nil
+}
