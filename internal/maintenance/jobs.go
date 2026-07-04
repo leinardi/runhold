@@ -34,8 +34,7 @@ const (
 	JobTypeDigestRefresh JobType = "digest_refresh"
 	// JobTypeScan is the monitor-only image scan job — never mutates runtime state.
 	JobTypeScan JobType = "scan"
-	// JobTypePrune is the node prune job. No job of this type is produced in v0.4a — the constant
-	// exists so the JobType enum, lock matrix, and UI group card are ready for v0.4b.
+	// JobTypePrune is the node prune job (maintenance.md §10.5).
 	JobTypePrune JobType = "prune"
 )
 
@@ -43,24 +42,33 @@ const (
 const (
 	JobNameDigestRefresh = "digest-refresh"
 	JobNameImageScan     = "image-scan"
+	JobNamePrune         = "prune"
 )
 
+// jobSourceFile is the only JobDefinition.Source value — jobs are file-defined only through
+// v0.4b; UI-authored jobs are a later milestone.
+const jobSourceFile = "file"
+
 // JobDefinition is the normalized, internal form of a configured maintenance job
-// (maintenance.md §10.13: config's dedicated `digest_refresh`/`image_scan` keys are normalized to
-// this flat shape at startup). Jobs are file-defined only in v0.4a — Source is always "file".
+// (maintenance.md §10.13: config's dedicated `digest_refresh`/`image_scan`/`prune` keys are
+// normalized to this flat shape at startup). Jobs are file-defined only in v0.4a/b — Source is
+// always "file".
 type JobDefinition struct {
-	Name        string
-	Type        JobType
-	Enabled     bool
-	Schedule    string
-	Location    *time.Location
-	Targets     config.TargetsConfig // digest_refresh only; zero value for scan
-	Concurrency int
-	DryRun      bool
-	Source      string
+	Name         string
+	Type         JobType
+	Enabled      bool
+	Schedule     string
+	Location     *time.Location
+	Targets      config.TargetsConfig // digest_refresh only; zero value for scan/prune
+	Concurrency  int
+	DryRun       bool
+	Source       string
+	Jitter       time.Duration             // prune only; scheduler start-delay upper bound
+	PruneTargets config.PruneTargetsConfig // prune only
+	PrunePolicy  config.PrunePolicyConfig  // prune only
 }
 
-// JobsFromConfig normalizes the maintenance config into the internal job list. Both jobs are
+// JobsFromConfig normalizes the maintenance config into the internal job list. All jobs are
 // always returned, even when disabled, so the API/UI can render their configuration; Enabled only
 // gates whether the scheduler registers a cron entry for them.
 func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
@@ -70,6 +78,7 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 	}
 
 	concurrency := max(cfg.DigestRefresh.Concurrency, 1)
+	concurrencyPerNode := max(cfg.Prune.ConcurrencyPerNode, 1)
 
 	return []JobDefinition{
 		{
@@ -81,7 +90,7 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Targets:     cfg.DigestRefresh.Targets,
 			Concurrency: concurrency,
 			DryRun:      cfg.DigestRefresh.DryRun,
-			Source:      "file",
+			Source:      jobSourceFile,
 		},
 		{
 			Name:     JobNameImageScan,
@@ -89,7 +98,20 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Enabled:  cfg.ImageScan.Enabled,
 			Schedule: cfg.ImageScan.Schedule,
 			Location: loc,
-			Source:   "file",
+			Source:   jobSourceFile,
+		},
+		{
+			Name:         JobNamePrune,
+			Type:         JobTypePrune,
+			Enabled:      cfg.Prune.Enabled,
+			Schedule:     cfg.Prune.Schedule,
+			Location:     loc,
+			Concurrency:  concurrencyPerNode,
+			DryRun:       cfg.Prune.DryRun,
+			Source:       jobSourceFile,
+			Jitter:       cfg.Prune.Jitter,
+			PruneTargets: cfg.Prune.Targets,
+			PrunePolicy:  cfg.Prune.Policy,
 		},
 	}, nil
 }

@@ -52,6 +52,17 @@ var errSwarmTargetsDisabled = errors.New(
 	"maintenance.digest_refresh.targets.swarm_services.enabled: must be true — it is the only supported target kind",
 )
 
+// pruneVolumeAcknowledgement is the exact string operators must set in
+// maintenance.prune.policy.volume_prune_acknowledgement to enable volume pruning
+// (maintenance.md §10.10). This is a deliberate speed bump, not a secret.
+const pruneVolumeAcknowledgement = "I_UNDERSTAND_THIS_CAN_DELETE_DATA"
+
+// errPruneVolumesNeedAcknowledgement is returned when maintenance.prune.policy.volumes is enabled
+// without the matching acknowledgement string (maintenance.md §10.10, edge-cases.md §15.10).
+var errPruneVolumesNeedAcknowledgement = errors.New(
+	`maintenance.prune.policy.volumes: true requires policy.volume_prune_acknowledgement "I_UNDERSTAND_THIS_CAN_DELETE_DATA"`,
+)
+
 const defaultConfigYAML = `
 server:
   addr: ":8080"
@@ -89,6 +100,26 @@ maintenance:
     enabled: false
     schedule: "30 8 * * *"
     mode: monitor-only
+  prune:
+    enabled: false
+    schedule: "30 4 * * 0"
+    targets:
+      nodes: all
+    policy:
+      until: 168h
+      containers: true
+      networks: true
+      images: true
+      build_cache: true
+      all_images: false
+      volumes: false
+    concurrency_per_node: 1
+    jitter: 5m
+    dry_run: false
+    notify:
+      on_success: false
+      on_reclaimed_space_over: 5GB
+      on_failure: true
 `
 
 // ServerConfig holds HTTP server settings.
@@ -225,12 +256,65 @@ type ImageScanJobConfig struct {
 	Mode     string `koanf:"mode"`
 }
 
+// pruneTargetAll is the sentinel value for PruneTargetsConfig.Nodes meaning "every node" rather
+// than an explicit node-ID list (maintenance.md §10.5).
+const pruneTargetAll = "all"
+
+// PruneTargetsConfig selects which nodes a prune job runs against. Nodes is either the
+// single-element ["all"] (from the YAML scalar `nodes: all`) or an explicit list of node IDs;
+// WeaklyTypedInput (see loadKoanf) auto-wraps a bare YAML scalar into a one-element slice.
+type PruneTargetsConfig struct {
+	Nodes []string `koanf:"nodes"`
+}
+
+// IsAll reports whether the target selector resolves to every node rather than an explicit list.
+func (cfg PruneTargetsConfig) IsAll() bool {
+	return len(cfg.Nodes) == 1 && cfg.Nodes[0] == pruneTargetAll
+}
+
+// PrunePolicyConfig configures which categories a prune run deletes (maintenance.md §10.5, §10.10).
+// It is the config-file form of dockerclient.PrunePolicy.
+type PrunePolicyConfig struct {
+	Until      time.Duration `koanf:"until"`
+	Containers bool          `koanf:"containers"`
+	Networks   bool          `koanf:"networks"`
+	Images     bool          `koanf:"images"`
+	BuildCache bool          `koanf:"build_cache"`
+	AllImages  bool          `koanf:"all_images"`
+	Volumes    bool          `koanf:"volumes"`
+	// VolumePruneAcknowledgement must equal pruneVolumeAcknowledgement when Volumes is true
+	// (maintenance.md §10.10).
+	VolumePruneAcknowledgement string `koanf:"volume_prune_acknowledgement"`
+}
+
+// PruneNotifyConfig configures prune-run notifications (notifications.md). Keys are parsed here
+// in v0.4b and consumed by the notification engine in v0.4c.
+type PruneNotifyConfig struct {
+	OnSuccess bool `koanf:"on_success"`
+	// OnReclaimedSpaceOver is a byte-size string (e.g. "5GB"); parsed by the notifier in v0.4c.
+	OnReclaimedSpaceOver string `koanf:"on_reclaimed_space_over"`
+	OnFailure            bool   `koanf:"on_failure"`
+}
+
+// PruneJobConfig configures the scheduled node prune job (maintenance.md §10.5).
+type PruneJobConfig struct {
+	Enabled            bool               `koanf:"enabled"`
+	Schedule           string             `koanf:"schedule"`
+	Targets            PruneTargetsConfig `koanf:"targets"`
+	Policy             PrunePolicyConfig  `koanf:"policy"`
+	ConcurrencyPerNode int                `koanf:"concurrency_per_node"`
+	Jitter             time.Duration      `koanf:"jitter"`
+	DryRun             bool               `koanf:"dry_run"`
+	Notify             PruneNotifyConfig  `koanf:"notify"`
+}
+
 // MaintenanceConfig holds the scheduled-maintenance settings (roadmap §16.4a).
 // Jobs are file-defined only in v0.4a; UI job creation/editing is deferred.
 type MaintenanceConfig struct {
 	Timezone      string                 `koanf:"timezone"`
 	DigestRefresh DigestRefreshJobConfig `koanf:"digest_refresh"`
 	ImageScan     ImageScanJobConfig     `koanf:"image_scan"`
+	Prune         PruneJobConfig         `koanf:"prune"`
 }
 
 // Config is the root configuration object for the controller.
@@ -334,6 +418,34 @@ func validateMaintenance(cfg *MaintenanceConfig) error {
 			"maintenance.image_scan.mode %q: must be %q or empty",
 			cfg.ImageScan.Mode, ImageScanModeMonitorOnly,
 		)
+	}
+
+	return validatePrune(&cfg.Prune)
+}
+
+// validatePrune checks the prune job config: cron schedule, non-negative age filter, the
+// concurrency floor, and the volume-prune acknowledgement gate (maintenance.md §10.10).
+func validatePrune(cfg *PruneJobConfig) error {
+	if cfg.Schedule != "" {
+		_, err := cron.ParseStandard(cfg.Schedule)
+		if err != nil {
+			return fmt.Errorf("maintenance.prune.schedule %q: %w", cfg.Schedule, err)
+		}
+	}
+
+	if cfg.Policy.Until < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"maintenance.prune.policy.until %q: must not be negative",
+			cfg.Policy.Until,
+		)
+	}
+
+	if cfg.Policy.Volumes && cfg.Policy.VolumePruneAcknowledgement != pruneVolumeAcknowledgement {
+		return errPruneVolumesNeedAcknowledgement
+	}
+
+	if cfg.ConcurrencyPerNode < 1 {
+		cfg.ConcurrencyPerNode = 1
 	}
 
 	return nil

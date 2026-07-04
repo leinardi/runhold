@@ -213,6 +213,7 @@ func TestRunner_Run_UnknownJob(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -249,6 +250,7 @@ func TestRunner_Run_DisabledJob_StillRunsManually(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -287,6 +289,7 @@ func TestRunner_Run_DigestRefresh_AppliesEligibleService(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -344,6 +347,7 @@ func TestRunner_Run_DryRun_NeverDispatches(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -384,6 +388,7 @@ func TestRunner_Run_ScanJob_NeverDispatchesEvenWithoutDryRunFlag(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -426,6 +431,7 @@ func TestRunner_Run_DiscoverTargetsFailure_MarksPersistedRunFailed(t *testing.T)
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -469,6 +475,7 @@ func TestRunner_Run_LockedJobIsSkippedAndRecorded(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		locks,
@@ -568,6 +575,7 @@ func TestRunner_Run_LabelFiltering(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -606,6 +614,7 @@ func TestRunner_Run_PartialStatusOnMixedOutcome(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),
@@ -656,6 +665,7 @@ func TestRunner_RecoverOrphans(t *testing.T) {
 	runner := maintenance.NewRunner(
 		queries,
 		refresher,
+		nil,
 		noopAuditor{},
 		nil,
 		maintenance.NewLockManager(),

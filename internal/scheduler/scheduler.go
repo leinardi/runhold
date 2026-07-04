@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -50,10 +51,15 @@ type runner interface {
 // arbitrates overlap itself — maintenance.LockManager (inside Runner) is the single arbiter of
 // both scheduled and manual runs, so a scheduled tick that loses the race is recorded as a
 // skipped run rather than silently dropped or queued.
+// jitterFunc returns a random duration in [0, maxDelay); overridable in tests for determinism.
+type jitterFunc func(maxDelay time.Duration) time.Duration
+
 type Scheduler struct {
 	cron    *cron.Cron
 	runner  runner
 	entries map[string]cron.EntryID
+	jitters map[string]time.Duration
+	jitter  jitterFunc
 	//nolint:containedctx // captured once at Start to seed each scheduled job closure's identity context
 	baseCtx context.Context
 }
@@ -66,15 +72,20 @@ func New(loc *time.Location, rn runner) *Scheduler {
 		cron:    cron.New(cron.WithLocation(loc), cron.WithChain(cron.Recover(cronLogAdapter{}))),
 		runner:  rn,
 		entries: make(map[string]cron.EntryID),
+		jitters: make(map[string]time.Duration),
+		jitter:  rand.N[time.Duration],
 	}
 }
 
 // Register adds a cron entry for every enabled job. Disabled jobs are intentionally left out of
 // the cron entry set — Enabled only gates scheduling, the job definition itself is still returned
-// by the runner/API for display (maintenance.md §10.13).
+// by the runner/API for display (maintenance.md §10.13). Every job's Jitter is recorded regardless
+// of Enabled, so a manual trigger on a normally-disabled job still gets its configured start delay.
 func (sch *Scheduler) Register(jobs []maintenance.JobDefinition) error {
 	for idx := range jobs {
 		job := &jobs[idx]
+		sch.jitters[job.Name] = job.Jitter
+
 		if !job.Enabled {
 			continue
 		}
@@ -123,15 +134,29 @@ func (sch *Scheduler) NextRun(jobName string) (time.Time, bool) {
 }
 
 // runJob is the cron closure body: it synthesizes a scheduler Identity so that any dispatched
-// agent action is audited with trigger=schedule (dispatcher.triggerFromSource), then runs jobName
-// through the shared engine. maintenance.ErrJobLocked is expected whenever a manual trigger won
-// the race — the runner has already recorded the skip, so it is not logged as a failure.
+// agent action is audited with trigger=schedule (dispatcher.triggerFromSource), waits out the
+// job's configured jitter (maintenance.md §10.5 — spreads scheduled prune/refresh starts across a
+// window instead of every node firing at once), then runs jobName through the shared engine.
+// maintenance.ErrJobLocked is expected whenever a manual trigger won the race — the runner has
+// already recorded the skip, so it is not logged as a failure.
 func (sch *Scheduler) runJob(jobName string) {
 	ctx := identity.NewContext(sch.baseCtx, identity.Identity{
 		Actor:  identity.SourceScheduler,
 		Role:   identity.RoleAdmin,
 		Source: identity.SourceScheduler,
 	})
+
+	if maxDelay := sch.jitters[jobName]; maxDelay > 0 {
+		timer := time.NewTimer(sch.jitter(maxDelay))
+
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+
+			return
+		}
+	}
 
 	_, err := sch.runner.Run(ctx, jobName, maintenance.RunOptions{
 		Trigger: audit.TriggerSchedule,

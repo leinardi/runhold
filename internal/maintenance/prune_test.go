@@ -1,0 +1,414 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package maintenance_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/transport/wire"
+)
+
+// insertTestNode enrolls an agent (with the given status) and a node row pointing at it. An empty
+// agentID inserts a node with no associated agent.
+func insertTestNode(t *testing.T, queries *db.Queries, nodeID, agentID, agentStatus string) {
+	t.Helper()
+
+	agentIDCol := sql.NullString{}
+
+	if agentID != "" {
+		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+		err := queries.InsertAgent(context.Background(), &db.InsertAgentParams{
+			AgentID:       agentID,
+			TokenHash:     tokenHash,
+			Hostname:      nodeID + ".local",
+			OS:            "linux",
+			Arch:          "amd64",
+			EngineVersion: "27.0.0",
+			SwarmRole:     "worker",
+			EnrolledAt:    time.Now().UTC(),
+		})
+		if err != nil {
+			t.Fatalf("insert agent %q: %v", agentID, err)
+		}
+
+		err = queries.UpdateAgentStatus(context.Background(), db.UpdateAgentStatusParams{
+			AgentID: agentID, Status: agentStatus,
+		})
+		if err != nil {
+			t.Fatalf("update agent status %q: %v", agentID, err)
+		}
+
+		agentIDCol = sql.NullString{String: agentID, Valid: true}
+	}
+
+	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
+		NodeID:        nodeID,
+		AgentID:       agentIDCol,
+		Hostname:      nodeID + ".local",
+		Role:          "worker",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+	})
+	if err != nil {
+		t.Fatalf("upsert node %q: %v", nodeID, err)
+	}
+}
+
+func newTestPruneJobs(t *testing.T, prune *config.PruneJobConfig) []maintenance.JobDefinition {
+	t.Helper()
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune:    *prune,
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	return jobs
+}
+
+func TestRunner_Run_Prune_DispatchesToAllOnlineNodes(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	insertTestNode(t, queries, "node-2", "agent-2", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Status != "completed" {
+		t.Errorf("status = %q, want completed", report.Status)
+	}
+
+	if report.Summary.Updated != 2 {
+		t.Errorf("Summary.Updated = %d, want 2", report.Summary.Updated)
+	}
+
+	if disp.calls != 2 {
+		t.Errorf("dispatcher calls = %d, want 2", disp.calls)
+	}
+
+	for _, target := range report.Targets {
+		if target.Result != "pruned" {
+			t.Errorf("target %q Result = %q, want pruned", target.Service, target.Result)
+		}
+	}
+}
+
+// TestRunner_Run_Prune_OfflineAgentReportsFailed locks in edge-cases.md §15.12: a node whose
+// agent cannot be reached must be reported as failed, not silently skipped — pruning never
+// "succeeded" there, so the run must reflect that rather than pretending it was intentionally
+// excluded.
+func TestRunner_Run_Prune_OfflineAgentReportsFailed(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	insertTestNode(t, queries, "node-2", "agent-2", "offline")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Summary.Updated != 1 || report.Summary.Failed != 1 {
+		t.Errorf("Summary = %+v, want 1 updated, 1 failed", report.Summary)
+	}
+
+	if report.Status != "partial" {
+		t.Errorf("status = %q, want partial (one node unreachable)", report.Status)
+	}
+
+	if disp.calls != 1 {
+		t.Errorf(
+			"dispatcher calls = %d, want 1 (offline agent must not be dispatched to)",
+			disp.calls,
+		)
+	}
+}
+
+// TestRunner_Run_Prune_AllNodesOfflineReportsFailedRun locks in that a prune run where every
+// target's agent is unreachable must be reported as a failed run, never completed — the offline
+// case is a failure, not a skip, so it must be able to drive the whole-run status to failed.
+func TestRunner_Run_Prune_AllNodesOfflineReportsFailedRun(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "offline")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Status != "failed" {
+		t.Errorf("status = %q, want failed", report.Status)
+	}
+
+	if disp.calls != 0 {
+		t.Errorf("dispatcher calls = %d, want 0", disp.calls)
+	}
+}
+
+func TestRunner_Run_Prune_ExplicitNodeListFiltersTargets(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-included", "agent-1", "online")
+	insertTestNode(t, queries, "node-excluded", "agent-2", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"node-included"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(report.Targets) != 1 || report.Targets[0].ServiceID != "node-included" {
+		t.Errorf("targets = %+v, want only node-included", report.Targets)
+	}
+}
+
+func TestRunner_Run_Prune_DryRunNeverDispatchesDeletion(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "admin", DryRun: true},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(report.Targets) != 1 || report.Targets[0].Result != "would_prune" {
+		t.Errorf("targets = %+v, want single would_prune result", report.Targets)
+	}
+}
+
+func TestRunner_Run_Prune_ConflictsWithActiveDigestRefresh(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	locks := maintenance.NewLockManager()
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, locks, jobs,
+	)
+
+	release, _, ok := locks.TryAcquire(maintenance.JobTypeDigestRefresh, maintenance.HolderInfo{
+		RunID: "already-running", Trigger: "schedule", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected initial digest_refresh lock acquire to succeed")
+	}
+
+	defer release()
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "admin", Persist: true},
+	)
+	if err == nil {
+		t.Fatal("expected prune run to be blocked by an active digest_refresh lock")
+	}
+
+	if disp.calls != 0 {
+		t.Errorf("dispatcher calls = %d, want 0 for a locked-out run", disp.calls)
+	}
+}
+
+// TestPruner_Prune_FormatsPerCategoryDetail locks in that a successful dispatch's Detail string
+// summarizes the agent's per-category PruneResult (maintenance.md §10.6).
+func TestPruner_Prune_FormatsPerCategoryDetail(t *testing.T) {
+	t.Parallel()
+
+	pruneResult := dockerclient.PruneResult{
+		Containers: &dockerclient.PruneCategoryResult{Count: 12, SpaceReclaimed: 4_700_000_000},
+	}
+
+	raw, err := json.Marshal(pruneResult)
+	if err != nil {
+		t.Fatalf("marshal prune result: %v", err)
+	}
+
+	disp := &scriptedDispatcher{result: wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: raw},
+	}}
+	pruner := maintenance.NewPruner(disp)
+
+	node := &db.Node{
+		NodeID:   "node-1",
+		Hostname: "node-1.local",
+		AgentID:  sql.NullString{String: "agent-1", Valid: true},
+	}
+
+	target := pruner.Prune(
+		context.Background(),
+		node,
+		config.PrunePolicyConfig{Containers: true},
+		false,
+	)
+
+	if target.Result != "pruned" {
+		t.Errorf("Result = %q, want pruned", target.Result)
+	}
+
+	if target.Detail == "" {
+		t.Error("expected a non-empty per-category detail")
+	}
+}
+
+// scriptedDispatcher returns a fixed result/error, for tests that need to control the exact
+// ActionResultPayload the agent "returned" rather than just its status.
+type scriptedDispatcher struct {
+	result wire.ActionResultPayload
+	err    error
+}
+
+func (sdp *scriptedDispatcher) Run(
+	_ context.Context,
+	_ *dispatcher.Options,
+) (wire.ActionResultPayload, error) {
+	return sdp.result, sdp.err
+}

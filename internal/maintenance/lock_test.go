@@ -80,3 +80,69 @@ func TestLockManager_TryAcquire_DifferentTypesDoNotConflict(t *testing.T) {
 		t.Fatal("expected scan acquire to succeed concurrently with digest_refresh")
 	}
 }
+
+// TestLockManager_TryAcquire_PruneConflictsWithDigestRefresh locks in edge-cases.md §15.9: prune
+// must not run while digest refresh is active, and vice versa (both directions).
+func TestLockManager_TryAcquire_PruneConflictsWithDigestRefresh(t *testing.T) {
+	t.Parallel()
+
+	lm := maintenance.NewLockManager()
+
+	release, _, ok := lm.TryAcquire(maintenance.JobTypeDigestRefresh, maintenance.HolderInfo{
+		RunID: "run-1", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected digest_refresh acquire to succeed")
+	}
+
+	_, holder, ok := lm.TryAcquire(maintenance.JobTypePrune, maintenance.HolderInfo{
+		RunID: "run-2", Since: time.Now(),
+	})
+	if ok {
+		t.Fatal("expected prune acquire to be blocked by an active digest_refresh")
+	}
+
+	if holder.RunID != "run-1" {
+		t.Errorf("holder.RunID = %q, want run-1", holder.RunID)
+	}
+
+	release()
+
+	release, _, ok = lm.TryAcquire(maintenance.JobTypePrune, maintenance.HolderInfo{
+		RunID: "run-3", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected prune acquire to succeed once digest_refresh released")
+	}
+
+	defer release()
+
+	_, _, ok = lm.TryAcquire(maintenance.JobTypeDigestRefresh, maintenance.HolderInfo{
+		RunID: "run-4", Since: time.Now(),
+	})
+	if ok {
+		t.Fatal("expected digest_refresh acquire to be blocked by an active prune")
+	}
+}
+
+func TestLockManager_TryAcquire_PruneDoesNotConflictWithScan(t *testing.T) {
+	t.Parallel()
+
+	lm := maintenance.NewLockManager()
+
+	release, _, ok := lm.TryAcquire(maintenance.JobTypePrune, maintenance.HolderInfo{
+		RunID: "run-1", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected prune acquire to succeed")
+	}
+
+	defer release()
+
+	_, _, ok = lm.TryAcquire(maintenance.JobTypeScan, maintenance.HolderInfo{
+		RunID: "run-2", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected scan acquire to succeed concurrently with prune")
+	}
+}

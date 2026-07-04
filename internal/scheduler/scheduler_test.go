@@ -121,6 +121,28 @@ func TestScheduler_Register_SkipsDisabledJobsAndReportsNextRun(t *testing.T) {
 	}
 }
 
+// TestScheduler_Register_RecordsJitterEvenForDisabledJobs locks in that Register captures a job's
+// configured jitter regardless of Enabled, so a manual trigger on a disabled job still gets its
+// start delay (maintenance.md §10.5).
+func TestScheduler_Register_RecordsJitterEvenForDisabledJobs(t *testing.T) {
+	t.Parallel()
+
+	sch := New(time.UTC, &fakeRunner{})
+
+	jobs := []maintenance.JobDefinition{
+		{Name: "weekly-prune", Enabled: false, Schedule: "30 4 * * 0", Jitter: 5 * time.Minute},
+	}
+
+	err := sch.Register(jobs)
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+
+	if sch.jitters["weekly-prune"] != 5*time.Minute {
+		t.Errorf("jitters[weekly-prune] = %v, want 5m", sch.jitters["weekly-prune"])
+	}
+}
+
 func TestScheduler_Register_InvalidScheduleReturnsError(t *testing.T) {
 	t.Parallel()
 
@@ -168,6 +190,89 @@ func TestScheduler_RunJob_UsesScheduleTriggerAndIdentity(t *testing.T) {
 
 	if ident.Role != identity.RoleAdmin {
 		t.Errorf("identity.Role = %q, want %q", ident.Role, identity.RoleAdmin)
+	}
+}
+
+// TestScheduler_RunJob_WaitsOutJitterBeforeRunning locks in that a configured jitter delays
+// dispatch by up to (but not exceeding) the configured maximum (maintenance.md §10.5).
+func TestScheduler_RunJob_WaitsOutJitterBeforeRunning(t *testing.T) {
+	t.Parallel()
+
+	fr := &fakeRunner{}
+	sch := New(time.UTC, fr)
+	sch.Start(context.Background())
+
+	const jitterDelay = 30 * time.Millisecond
+
+	sch.jitters["weekly-prune"] = jitterDelay
+	sch.jitter = func(maxDelay time.Duration) time.Duration { return maxDelay }
+
+	before := time.Now()
+
+	sch.runJob("weekly-prune")
+
+	elapsed := time.Since(before)
+
+	if elapsed < jitterDelay {
+		t.Errorf("elapsed = %v, want at least the configured jitter %v", elapsed, jitterDelay)
+	}
+
+	fr.lastCall(t)
+}
+
+// TestScheduler_RunJob_ZeroJitterDispatchesImmediately locks in that jobs without a configured
+// jitter are not delayed at all.
+func TestScheduler_RunJob_ZeroJitterDispatchesImmediately(t *testing.T) {
+	t.Parallel()
+
+	fr := &fakeRunner{}
+	sch := New(time.UTC, fr)
+	sch.Start(context.Background())
+	sch.jitter = func(time.Duration) time.Duration {
+		t.Fatal("jitter function should not be called when no jitter is configured")
+
+		return 0
+	}
+
+	sch.runJob("digest-refresh")
+
+	fr.lastCall(t)
+}
+
+// TestScheduler_RunJob_JitterAbortedByContextCancellation locks in that a canceled base context
+// skips the run entirely rather than dispatching once the jitter wait unblocks — this is what lets
+// Stop() return promptly instead of always waiting out the full jitter window.
+func TestScheduler_RunJob_JitterAbortedByContextCancellation(t *testing.T) {
+	t.Parallel()
+
+	fr := &fakeRunner{}
+	sch := New(time.UTC, fr)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	sch.Start(ctx)
+	cancel()
+
+	sch.jitters["weekly-prune"] = time.Hour
+	sch.jitter = func(maxDelay time.Duration) time.Duration { return maxDelay }
+
+	done := make(chan struct{})
+
+	go func() {
+		sch.runJob("weekly-prune")
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(testTimeout):
+		t.Fatal("runJob did not return promptly after context cancellation")
+	}
+
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+
+	if len(fr.calls) != 0 {
+		t.Errorf("expected no run call once the context was canceled, got %d", len(fr.calls))
 	}
 }
 

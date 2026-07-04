@@ -36,9 +36,12 @@ type HolderInfo struct {
 // never runs concurrently with itself, and scheduled/manual triggers arbitrate through the same
 // lock so the loser is skipped and recorded rather than queued.
 //
-// v0.4a only registers digest_refresh and scan job types; scan is read-only and never conflicts
-// with anything. conflictsWith is the extension point for v0.4b, where prune must not run
-// concurrently with an active digest refresh on the same node.
+// scan is read-only and never conflicts with anything. prune and digest_refresh conflict with
+// each other in both directions (maintenance.md §10.11, edge-cases.md §15.9: pruning while a
+// digest refresh is actively updating services is unsafe) in addition to each conflicting with
+// itself. Locking is job-type granularity, not per-node — a single active prune run blocks any
+// other prune run regardless of which nodes it targets; this is the simplest correct v1 (see
+// jobTypesMutuallyExclusive).
 type LockManager struct {
 	mu   sync.Mutex
 	held map[JobType]HolderInfo
@@ -49,10 +52,20 @@ func NewLockManager() *LockManager {
 	return &LockManager{held: make(map[JobType]HolderInfo)}
 }
 
+// jobTypesMutuallyExclusive are the job types that must never run concurrently with each other,
+// on top of each conflicting with itself (maintenance.md §10.11).
+var jobTypesMutuallyExclusive = map[JobType]bool{
+	JobTypePrune:         true,
+	JobTypeDigestRefresh: true,
+}
+
 // conflictsWith reports whether jobType conflicts with an in-flight run of otherType.
-// Only self-conflicts exist in v0.4a; the switch is the seam v0.4b extends for prune.
 func conflictsWith(jobType, otherType JobType) bool {
-	return jobType == otherType
+	if jobType == otherType {
+		return true
+	}
+
+	return jobTypesMutuallyExclusive[jobType] && jobTypesMutuallyExclusive[otherType]
 }
 
 // TryAcquire attempts to acquire the lock for jobType. On success it returns a release function

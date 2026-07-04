@@ -320,3 +320,181 @@ func TestLoad_TerminalDefaultShellsEnvOverride(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_PruneDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.Prune.Enabled {
+		t.Error("default Prune.Enabled should be false")
+	}
+
+	if cfg.Maintenance.Prune.Schedule != "30 4 * * 0" {
+		t.Errorf("default Prune.Schedule = %q, want \"30 4 * * 0\"", cfg.Maintenance.Prune.Schedule)
+	}
+
+	if !cfg.Maintenance.Prune.Targets.IsAll() {
+		t.Errorf("default Prune.Targets.Nodes = %v, want all", cfg.Maintenance.Prune.Targets.Nodes)
+	}
+
+	if cfg.Maintenance.Prune.Policy.Until != 168*time.Hour {
+		t.Errorf("default Prune.Policy.Until = %v, want 168h", cfg.Maintenance.Prune.Policy.Until)
+	}
+
+	if cfg.Maintenance.Prune.Policy.Volumes {
+		t.Error("default Prune.Policy.Volumes should be false")
+	}
+
+	if cfg.Maintenance.Prune.ConcurrencyPerNode != 1 {
+		t.Errorf(
+			"default Prune.ConcurrencyPerNode = %d, want 1",
+			cfg.Maintenance.Prune.ConcurrencyPerNode,
+		)
+	}
+
+	if cfg.Maintenance.Prune.Jitter != 5*time.Minute {
+		t.Errorf("default Prune.Jitter = %v, want 5m", cfg.Maintenance.Prune.Jitter)
+	}
+}
+
+func TestLoad_PruneInvalidCron(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    schedule: "not a cron expression"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for invalid prune cron schedule, got nil")
+	}
+}
+
+func TestLoad_PruneVolumesWithoutAcknowledgementRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    policy:
+      volumes: true
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for volumes=true without acknowledgement, got nil")
+	}
+}
+
+func TestLoad_PruneVolumesWithWrongAcknowledgementRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    policy:
+      volumes: true
+      volume_prune_acknowledgement: "yes please"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for a wrong acknowledgement string, got nil")
+	}
+}
+
+func TestLoad_PruneVolumesWithAcknowledgementAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    policy:
+      volumes: true
+      volume_prune_acknowledgement: "I_UNDERSTAND_THIS_CAN_DELETE_DATA"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if !cfg.Maintenance.Prune.Policy.Volumes {
+		t.Error("expected Prune.Policy.Volumes to be true")
+	}
+}
+
+func TestLoad_PruneTargetsNodeList(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    targets:
+      nodes: ["node-1", "node-2"]
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.Prune.Targets.IsAll() {
+		t.Error("expected an explicit node list, not the all sentinel")
+	}
+
+	want := []string{"node-1", "node-2"}
+	if len(cfg.Maintenance.Prune.Targets.Nodes) != len(want) {
+		t.Fatalf("Targets.Nodes = %v, want %v", cfg.Maintenance.Prune.Targets.Nodes, want)
+	}
+
+	for i, nodeID := range want {
+		if cfg.Maintenance.Prune.Targets.Nodes[i] != nodeID {
+			t.Errorf(
+				"Targets.Nodes[%d] = %q, want %q",
+				i, cfg.Maintenance.Prune.Targets.Nodes[i], nodeID,
+			)
+		}
+	}
+}

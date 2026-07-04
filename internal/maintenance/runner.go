@@ -33,6 +33,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
@@ -50,6 +51,11 @@ const (
 	resultSkipped      = "skipped"
 	resultFailed       = "failed"
 )
+
+// agentStatusOnline is the agents.status value required for a node to be prune-eligible; a
+// "degraded" (Docker daemon unreachable) or "offline" agent cannot execute a prune
+// (edge-cases.md §15.12).
+const agentStatusOnline = "online"
 
 // Run-level statuses persisted to ops_history.status and reported in RunReport.Status
 // (maintenance.md §10.11).
@@ -137,6 +143,7 @@ type RunReport struct {
 type Runner struct {
 	queries   *db.Queries
 	refresher *Refresher
+	pruner    *Pruner
 	auditor   audit.Auditor
 	bus       *eventbus.Bus
 	locks     *LockManager
@@ -147,6 +154,7 @@ type Runner struct {
 func NewRunner(
 	queries *db.Queries,
 	refresher *Refresher,
+	pruner *Pruner,
 	auditor audit.Auditor,
 	bus *eventbus.Bus,
 	locks *LockManager,
@@ -160,6 +168,7 @@ func NewRunner(
 	return &Runner{
 		queries:   queries,
 		refresher: refresher,
+		pruner:    pruner,
 		auditor:   auditor,
 		bus:       bus,
 		locks:     locks,
@@ -326,13 +335,28 @@ func (rn *Runner) runTargets(
 	started time.Time,
 	effectiveDryRun bool,
 ) (RunReport, error) {
-	targets, err := rn.discoverTargets(ctx, job)
-	if err != nil {
-		return rn.failRun(ctx, runID, job, opts, started,
-			fmt.Errorf("discover targets for job %q: %w", job.Name, err))
-	}
+	var (
+		results []TargetResult
+		summary RunSummary
+	)
 
-	results, summary := rn.evaluateTargets(ctx, job, targets, effectiveDryRun, opts.Actor)
+	if job.Type == JobTypePrune {
+		nodes, err := rn.discoverPruneTargets(ctx, job)
+		if err != nil {
+			return rn.failRun(ctx, runID, job, opts, started,
+				fmt.Errorf("discover targets for job %q: %w", job.Name, err))
+		}
+
+		results, summary = rn.evaluatePruneTargets(ctx, job, nodes, effectiveDryRun)
+	} else {
+		targets, err := rn.discoverTargets(ctx, job)
+		if err != nil {
+			return rn.failRun(ctx, runID, job, opts, started,
+				fmt.Errorf("discover targets for job %q: %w", job.Name, err))
+		}
+
+		results, summary = rn.evaluateTargets(ctx, job, targets, effectiveDryRun, opts.Actor)
+	}
 
 	status := runStatus(summary)
 	ended := time.Now().UTC()
@@ -651,6 +675,146 @@ func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db
 	}
 
 	return filtered, nil
+}
+
+// discoverPruneTargets lists the nodes a prune job should evaluate: every node when
+// job.PruneTargets resolves to "all" (the default), otherwise only the explicitly configured node
+// IDs (maintenance.md §10.5). Node-label scoping is deferred to v0.4c (roadmap §16.4c).
+func (rn *Runner) discoverPruneTargets(ctx context.Context, job *JobDefinition) ([]db.Node, error) {
+	all, err := rn.queries.ListNodes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list nodes: %w", err)
+	}
+
+	if job.PruneTargets.IsAll() {
+		return all, nil
+	}
+
+	selected := make(map[string]bool, len(job.PruneTargets.Nodes))
+	for _, nodeID := range job.PruneTargets.Nodes {
+		selected[nodeID] = true
+	}
+
+	filtered := make([]db.Node, 0, len(all))
+
+	for idx := range all {
+		if selected[all[idx].NodeID] {
+			filtered = append(filtered, all[idx])
+		}
+	}
+
+	return filtered, nil
+}
+
+// agentStatusByNodeAgentID returns a map of agentID → status, used to skip prune targets whose
+// agent cannot currently reach its local Docker daemon (edge-cases.md §15.12).
+func (rn *Runner) agentStatusByNodeAgentID(ctx context.Context) map[string]string {
+	agents, err := rn.queries.ListAgents(ctx)
+	if err != nil {
+		logger.L().Warn("list agents for prune target evaluation", slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	statusMap := make(map[string]string, len(agents))
+
+	for idx := range agents {
+		statusMap[agents[idx].AgentID] = agents[idx].Status
+	}
+
+	return statusMap
+}
+
+func (rn *Runner) evaluatePruneTargets(
+	ctx context.Context,
+	job *JobDefinition,
+	nodes []db.Node,
+	dryRun bool,
+) ([]TargetResult, RunSummary) {
+	limit := job.Concurrency
+	if limit < 1 {
+		limit = defaultConcurrency
+	}
+
+	agentStatus := rn.agentStatusByNodeAgentID(ctx)
+
+	var (
+		resultsMu sync.Mutex
+		results   = make([]TargetResult, 0, len(nodes))
+		summary   RunSummary
+	)
+
+	grp, gctx := errgroup.WithContext(ctx)
+	grp.SetLimit(limit)
+
+	for idx := range nodes {
+		node := &nodes[idx]
+
+		grp.Go(func() error {
+			target := rn.evaluatePruneTarget(gctx, node, agentStatus, job.PrunePolicy, dryRun)
+
+			resultsMu.Lock()
+			defer resultsMu.Unlock()
+
+			results = append(results, target)
+			summary.Scanned++
+
+			switch target.Result {
+			case pruneResultPruned, pruneResultWouldPrune:
+				summary.Updated++
+			case resultSkipped:
+				summary.Skipped++
+			case resultFailed:
+				summary.Failed++
+			}
+
+			return nil
+		})
+	}
+
+	_ = grp.Wait()
+
+	sort.Slice(results, func(i, j int) bool { return results[i].Service < results[j].Service })
+
+	return results, summary
+}
+
+func (rn *Runner) evaluatePruneTarget(
+	ctx context.Context,
+	node *db.Node,
+	agentStatus map[string]string,
+	policy config.PrunePolicyConfig,
+	dryRun bool,
+) TargetResult {
+	start := time.Now()
+
+	// A node whose agent cannot be reached never "succeeds" at pruning — it must be reported as
+	// failed, not silently skipped, so a run is never marked completed while nodes went unpruned
+	// for connectivity reasons (edge-cases.md §15.12: never pretend an action succeeded when the
+	// agent is unreachable).
+	if !node.AgentID.Valid {
+		return TargetResult{
+			ServiceID:  node.NodeID,
+			Service:    node.Hostname,
+			Node:       node.NodeID,
+			Result:     resultFailed,
+			Detail:     "no agent enrolled for node",
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+
+	if agentStatus[node.AgentID.String] != agentStatusOnline {
+		return TargetResult{
+			ServiceID:  node.NodeID,
+			Service:    node.Hostname,
+			Node:       node.NodeID,
+			Result:     resultFailed,
+			Detail:     "agent offline",
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+
+	return rn.pruner.Prune(ctx, node, policy, dryRun)
 }
 
 func parseServiceLabels(svc *db.Service) map[string]string {

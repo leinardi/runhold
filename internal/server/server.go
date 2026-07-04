@@ -167,8 +167,9 @@ func New(
 	}
 
 	refresher := maintenance.NewRefresher(queries, engine, agentDispatcher, bus)
+	pruner := maintenance.NewPruner(agentDispatcher)
 	locks := maintenance.NewLockManager()
-	runner := maintenance.NewRunner(queries, refresher, wrappedAuditor, bus, locks, jobs)
+	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
 

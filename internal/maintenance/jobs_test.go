@@ -21,12 +21,13 @@ package maintenance_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
 
-func TestJobsFromConfig_ReturnsBothJobsEvenWhenDisabled(t *testing.T) {
+func TestJobsFromConfig_ReturnsAllJobsEvenWhenDisabled(t *testing.T) {
 	t.Parallel()
 
 	cfg := &config.MaintenanceConfig{
@@ -39,6 +40,10 @@ func TestJobsFromConfig_ReturnsBothJobsEvenWhenDisabled(t *testing.T) {
 			Enabled:  false,
 			Schedule: "30 8 * * *",
 		},
+		Prune: config.PruneJobConfig{
+			Enabled:  false,
+			Schedule: "30 4 * * 0",
+		},
 	}
 
 	jobs, err := maintenance.JobsFromConfig(cfg)
@@ -46,8 +51,8 @@ func TestJobsFromConfig_ReturnsBothJobsEvenWhenDisabled(t *testing.T) {
 		t.Fatalf("JobsFromConfig: %v", err)
 	}
 
-	if len(jobs) != 2 {
-		t.Fatalf("expected 2 jobs, got %d", len(jobs))
+	if len(jobs) != 3 {
+		t.Fatalf("expected 3 jobs, got %d", len(jobs))
 	}
 
 	byName := map[string]maintenance.JobDefinition{}
@@ -83,6 +88,95 @@ func TestJobsFromConfig_ReturnsBothJobsEvenWhenDisabled(t *testing.T) {
 
 	if scanJob.Type != maintenance.JobTypeScan {
 		t.Errorf("image-scan job type = %q, want %q", scanJob.Type, maintenance.JobTypeScan)
+	}
+
+	pruneJob, ok := byName[maintenance.JobNamePrune]
+	if !ok {
+		t.Fatal("expected prune job to be present")
+	}
+
+	if pruneJob.Enabled {
+		t.Error("prune job should be disabled")
+	}
+
+	if pruneJob.Type != maintenance.JobTypePrune {
+		t.Errorf("prune job type = %q, want %q", pruneJob.Type, maintenance.JobTypePrune)
+	}
+
+	if pruneJob.Source != "file" {
+		t.Errorf("prune job source = %q, want file", pruneJob.Source)
+	}
+}
+
+func TestJobsFromConfig_PruneCarriesConfigThrough(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune: config.PruneJobConfig{
+			Enabled:  true,
+			Schedule: "30 4 * * 0",
+			Targets:  config.PruneTargetsConfig{Nodes: []string{"node-1", "node-2"}},
+			Policy: config.PrunePolicyConfig{
+				Until:      168 * time.Hour,
+				Containers: true,
+			},
+			ConcurrencyPerNode: 2,
+			Jitter:             5 * time.Minute,
+		},
+	}
+
+	jobs, err := maintenance.JobsFromConfig(cfg)
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	var pruneJob maintenance.JobDefinition
+
+	for _, job := range jobs {
+		if job.Name == maintenance.JobNamePrune {
+			pruneJob = job
+		}
+	}
+
+	if pruneJob.Concurrency != 2 {
+		t.Errorf("prune Concurrency = %d, want 2", pruneJob.Concurrency)
+	}
+
+	if pruneJob.Jitter != 5*time.Minute {
+		t.Errorf("prune Jitter = %v, want 5m", pruneJob.Jitter)
+	}
+
+	if !pruneJob.PruneTargets.IsAll() && len(pruneJob.PruneTargets.Nodes) != 2 {
+		t.Errorf("prune Targets.Nodes = %v, want [node-1 node-2]", pruneJob.PruneTargets.Nodes)
+	}
+
+	if !pruneJob.PrunePolicy.Containers {
+		t.Error("prune PrunePolicy.Containers should be true")
+	}
+
+	if pruneJob.PrunePolicy.Until != 168*time.Hour {
+		t.Errorf("prune PrunePolicy.Until = %v, want 168h", pruneJob.PrunePolicy.Until)
+	}
+}
+
+func TestJobsFromConfig_PruneDefaultsConcurrencyToOne(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune:    config.PruneJobConfig{Schedule: "30 4 * * 0", ConcurrencyPerNode: 0},
+	}
+
+	jobs, err := maintenance.JobsFromConfig(cfg)
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	for _, job := range jobs {
+		if job.Name == maintenance.JobNamePrune && job.Concurrency != 1 {
+			t.Errorf("prune Concurrency = %d, want 1", job.Concurrency)
+		}
 	}
 }
 
