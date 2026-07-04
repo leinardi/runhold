@@ -33,6 +33,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/hub"
@@ -43,6 +44,17 @@ import (
 type noopAuditor struct{}
 
 func (noopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
+
+// recordingAuditor captures every recorded event for assertions.
+type recordingAuditor struct {
+	events []*audit.Event
+}
+
+func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
+	a.events = append(a.events, evt)
+
+	return nil
+}
 
 // setupHub creates an in-memory DB, migrates, inserts a test agent, and returns
 // a hub with a test HTTP server and the raw token used for auth.
@@ -224,6 +236,72 @@ func TestDispatcher_AgentNotConnected(t *testing.T) {
 
 	if errors.Is(err, dispatcher.ErrAgentTimeout) {
 		t.Error("should not be a timeout error — agent is not connected")
+	}
+}
+
+func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID := setupHub(t)
+	conn := dialAgent(t, srv, agentID)
+
+	auditor := &recordingAuditor{}
+	disp := dispatcher.New(agentHub, auditor)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		resultEnv := wire.Envelope{
+			Type: wire.TypeActionResult,
+			ID:   reqEnv.ID,
+		}
+
+		payload, marshalErr := encodePayload(wire.ActionResultPayload{
+			OperationID: "will-be-overwritten",
+			Status:      wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		resultEnv.Payload = payload
+
+		_ = wsjson.Write(ctx, conn, resultEnv)
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	ctx = identity.NewContext(ctx, identity.Identity{
+		Actor:  "scheduler",
+		Role:   identity.RoleAdmin,
+		Source: identity.SourceScheduler,
+	})
+
+	_, err := disp.Run(ctx, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionServiceDigestRefresh,
+		TargetID:   "svc1",
+		TargetType: audit.TargetService,
+		Timeout:    3 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(auditor.events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(auditor.events))
+	}
+
+	if got := auditor.events[0].Trigger; got != audit.TriggerSchedule {
+		t.Errorf("Trigger: got %q, want %q", got, audit.TriggerSchedule)
 	}
 }
 

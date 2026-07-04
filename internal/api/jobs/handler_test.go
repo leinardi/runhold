@@ -35,6 +35,8 @@ import (
 
 	apiJobs "github.com/leinardi/runhold/internal/api/jobs"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/identity"
+	"github.com/leinardi/runhold/internal/auth/rbac"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
@@ -322,6 +324,61 @@ func TestRun_Locked_Returns409(t *testing.T) {
 	hdl.Run(rec, req)
 
 	assert.Equal(t, http.StatusConflict, rec.Code)
+}
+
+// TestRun_ViewerRole_Returns403 guards the RBAC placement documented in security.md §5.3
+// (trigger jobs = admin only): POST /api/jobs/{jobName}/run sits behind server.go's admin
+// subrouter, which chains rbac.RequireRole(identity.RoleAdmin) in front of the handler exactly
+// like every other mutating route — this wires that same middleware directly in front of
+// hdl.Run so a viewer identity is rejected before the handler ever runs.
+func TestRun_ViewerRole_Returns403(t *testing.T) {
+	t.Parallel()
+
+	rnr := &fakeRunner{asyncReport: maintenance.RunReport{
+		RunID: "async-1", JobName: "digest-refresh", Status: "running",
+	}}
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+
+	protected := rbac.RequireRole(identity.RoleAdmin)(http.HandlerFunc(hdl.Run))
+
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
+	)
+	req = withChiParam(req, "jobName", "digest-refresh")
+	req = req.WithContext(identity.NewContext(req.Context(), identity.Identity{
+		Actor: "viewer-1", Role: identity.RoleViewer, Source: "local_admin",
+	}))
+	rec := httptest.NewRecorder()
+
+	protected.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+}
+
+// TestRun_AdminRole_PassesRBACAndReaches202 is the positive counterpart to
+// TestRun_ViewerRole_Returns403 — it proves the same middleware chain does not block an admin.
+func TestRun_AdminRole_PassesRBACAndReaches202(t *testing.T) {
+	t.Parallel()
+
+	rnr := &fakeRunner{asyncReport: maintenance.RunReport{
+		RunID: "async-1", JobName: "digest-refresh", Status: "running",
+	}}
+	hdl := apiJobs.New(rnr, &fakeScheduler{}, openTestDB(t))
+
+	protected := rbac.RequireRole(identity.RoleAdmin)(http.HandlerFunc(hdl.Run))
+
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/api/jobs/digest-refresh/run", http.NoBody,
+	)
+	req = withChiParam(req, "jobName", "digest-refresh")
+	req = req.WithContext(identity.NewContext(req.Context(), identity.Identity{
+		Actor: "admin-1", Role: identity.RoleAdmin, Source: "local_admin",
+	}))
+	rec := httptest.NewRecorder()
+
+	protected.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusAccepted, rec.Code)
 }
 
 func TestListRuns_FiltersAndPaginates(t *testing.T) {

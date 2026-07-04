@@ -1,0 +1,137 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
+import { mount, flushPromises } from '@vue/test-utils'
+import { GitCompare, ScanSearch } from '@lucide/vue'
+import MaintJobRow from './MaintJobRow.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import BlockedBtn from '@/components/BlockedBtn.vue'
+import { makeTestI18n } from '@/test/i18n'
+import type { Job } from '@/api/maintenance'
+
+// MaintJobRow's template reads `isAdmin` directly (v-if="!isAdmin"), so the mock must be a real
+// Vue ref for <script setup>'s automatic top-level ref unwrapping to work in the template —
+// a plain `{ value }` object renders as truthy regardless of its value.
+const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
+const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
+
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: ref(sessionMocks.isAdmin) }),
+}))
+vi.mock('@/composables/useJobRun', () => ({
+  useJobRun: () => ({ runJobNow: jobRunMocks.runJobNow }),
+}))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
+const globalStubs = { ConfirmDangerDialog: true }
+
+function digestJob(overrides: Partial<Job> = {}): Job {
+  return {
+    name: 'digest-refresh',
+    type: 'digest_refresh',
+    source: 'file',
+    enabled: true,
+    schedule: '0 4 * * *',
+    nextRun: null,
+    lastRun: null,
+    ...overrides,
+  } as Job
+}
+
+function mountRow(job: Job, icon = GitCompare) {
+  return mount(MaintJobRow, {
+    props: { job, icon },
+    global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+  })
+}
+
+describe('MaintJobRow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sessionMocks.isAdmin = true
+  })
+
+  it('blocks Run now for a viewer with the admin-required reason', () => {
+    sessionMocks.isAdmin = false
+    const wrapper = mountRow(digestJob())
+
+    const blocked = wrapper.findAllComponents(BlockedBtn)
+    const runBlock = blocked.find((b) => b.props('reason') === 'Admin role required to trigger maintenance jobs')
+    expect(runBlock).toBeDefined()
+    expect(runBlock!.find('button[aria-disabled="true"]').exists()).toBe(true)
+  })
+
+  it('blocks Dry run for the scan job type regardless of role, with the monitor-only reason', () => {
+    sessionMocks.isAdmin = true
+    const wrapper = mountRow(digestJob({ name: 'image-scan', type: 'scan', schedule: '30 8 * * *' }), ScanSearch)
+
+    const blocked = wrapper.findAllComponents(BlockedBtn)
+    const dryRunBlock = blocked.find((b) => b.props('reason') === 'Monitor-only — every scan run is already non-mutating')
+    expect(dryRunBlock).toBeDefined()
+  })
+
+  it('emits dryRun with the job when an admin clicks the dry-run icon on a non-scan job', async () => {
+    const job = digestJob()
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.iconact').trigger('click')
+
+    expect(wrapper.emitted('dryRun')).toEqual([[job]])
+  })
+
+  it('opens a non-danger confirmation before running, then calls runJobNow and shows a done state', async () => {
+    vi.useFakeTimers()
+    const job = digestJob()
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('danger')).toBe(false)
+
+    await dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh')
+    expect(wrapper.text()).toContain('Done')
+
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(wrapper.text()).not.toContain('Done')
+
+    vi.useRealTimers()
+  })
+
+  it('cancelling the confirmation never runs the job', async () => {
+    const job = digestJob()
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+
+    await dialog.vm.$emit('cancel')
+
+    expect(dialog.props('open')).toBe(false)
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+  })
+})

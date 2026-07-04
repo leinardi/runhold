@@ -62,6 +62,9 @@ vi.mock('@/api/agents', () => ({
 vi.mock('@/api/audit', () => ({
   auditKeys: { all: ['audit'] },
 }))
+vi.mock('@/api/maintenance', () => ({
+  maintenanceKeys: { all: ['maintenance'], run: (id: string) => ['maintenance', 'run', id] },
+}))
 
 type WsHandler<E = Event> = ((e: E) => void) | null
 
@@ -184,6 +187,33 @@ describe('useEventStream / onmessage dispatch', () => {
 
   it('audit.event invalidates audit', () => {
     fireMessage({ type: 'audit.event' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+  })
+
+  it('job.run_started invalidates maintenance', () => {
+    fireMessage({ type: 'job.run_started' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
+  })
+
+  it('job.run_completed with runId invalidates maintenance, the run, and audit', () => {
+    fireMessage({ type: 'job.run_completed', payload: { runId: 'run-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+  })
+
+  it('job.run_completed without runId only invalidates maintenance + audit', () => {
+    fireMessage({ type: 'job.run_completed', payload: {} })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+    const calls = mockInvalidateQueries.mock.calls as Array<[{ queryKey: unknown[] }]>
+    expect(calls.every((c) => c[0].queryKey[1] !== 'run')).toBe(true)
+  })
+
+  it('job.run_skipped with runId invalidates maintenance, the run, and audit', () => {
+    fireMessage({ type: 'job.run_skipped', payload: { runId: 'run-2' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['maintenance', 'run', 'run-2'] })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
   })
 

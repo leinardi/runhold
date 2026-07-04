@@ -1,0 +1,398 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package maintenance_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/transport/wire"
+)
+
+var (
+	errTestRegistryUnreachable = errors.New("registry unreachable")
+	errTestAgentUnreachable    = errors.New("agent unreachable")
+)
+
+// TestRefresher_Evaluate_ClassificationTable locks in the eligibility classification switch
+// (maintenance.md §10.3) that used to live inline in the HTTP handler. Every UpdateState /
+// FailureClass / override combination the engine can observe must map to exactly one
+// EligibilityClass so the scheduler and the manual HTTP endpoint agree on what "eligible" means.
+func TestRefresher_Evaluate_ClassificationTable(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		check     imagecheck.Result
+		override  bool
+		wantClass maintenance.EligibilityClass
+	}{
+		{
+			name: "update available",
+			check: imagecheck.Result{
+				UpdateState:  imagecheck.StateUpdateAvailable,
+				RemoteDigest: "sha256:new",
+			},
+			wantClass: maintenance.ClassEligible,
+		},
+		{
+			name: "update available but registry unreachable for remote digest",
+			check: imagecheck.Result{
+				UpdateState:  imagecheck.StateUpdateAvailable,
+				RemoteDigest: "",
+			},
+			wantClass: maintenance.ClassNoRemoteDigest,
+		},
+		{
+			name:      "current",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateCurrent},
+			wantClass: maintenance.ClassNotEligible,
+		},
+		{
+			name: "digest-only pinned reported via failure class regardless of state",
+			check: imagecheck.Result{
+				UpdateState:  imagecheck.StatePinned,
+				FailureClass: imagecheck.FailureClassDigestOnlyPinned,
+			},
+			wantClass: maintenance.ClassDigestOnlyPinned,
+		},
+		{
+			name:      "semver-pinned without override is policy blocked",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateSemverPinned},
+			override:  false,
+			wantClass: maintenance.ClassPolicyBlocked,
+		},
+		{
+			name: "semver-pinned with override is eligible",
+			check: imagecheck.Result{
+				UpdateState:  imagecheck.StateSemverPinned,
+				RemoteDigest: "sha256:new",
+			},
+			override:  true,
+			wantClass: maintenance.ClassEligible,
+		},
+		{
+			name:      "monitor without override is policy blocked",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateMonitor},
+			override:  false,
+			wantClass: maintenance.ClassPolicyBlocked,
+		},
+		{
+			name: "monitor with override is eligible",
+			check: imagecheck.Result{
+				UpdateState:  imagecheck.StateMonitor,
+				RemoteDigest: "sha256:new",
+			},
+			override:  true,
+			wantClass: maintenance.ClassEligible,
+		},
+		{
+			name:      "auth failed is a registry failure, never override-eligible",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateAuthFailed},
+			override:  true,
+			wantClass: maintenance.ClassRegistryFailure,
+		},
+		{
+			name:      "forbidden is a registry failure",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateForbidden},
+			wantClass: maintenance.ClassRegistryFailure,
+		},
+		{
+			name:      "registry error is a registry failure",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateRegistryError},
+			wantClass: maintenance.ClassRegistryFailure,
+		},
+		{
+			name:      "manifest mismatch is a registry failure",
+			check:     imagecheck.Result{UpdateState: imagecheck.StateManifestMismatch},
+			wantClass: maintenance.ClassRegistryFailure,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := newTestQueries(t)
+			insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+			checker := &fakeChecker{byID: map[string]imagecheck.Result{"svc-1": tc.check}}
+			refresher := maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil)
+
+			svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+			if err != nil {
+				t.Fatalf("GetService: %v", err)
+			}
+
+			eval, err := refresher.Evaluate(context.Background(), svc, tc.override)
+			if err != nil {
+				t.Fatalf("Evaluate: %v", err)
+			}
+
+			if eval.Class != tc.wantClass {
+				t.Errorf("Class = %q, want %q", eval.Class, tc.wantClass)
+			}
+		})
+	}
+}
+
+// TestRefresher_Evaluate_OverrideUsesCheckForce verifies the override flag routes to CheckForce
+// (the X-Runhold-Override manual-endpoint path) and non-override routes to Check (the path used
+// by every scheduled/manual job run, which must always respect policy gates).
+func TestRefresher_Evaluate_OverrideUsesCheckForce(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-1": {UpdateState: imagecheck.StateCurrent},
+	}}
+	refresher := maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	_, err = refresher.Evaluate(context.Background(), svc, false)
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+
+	if checker.calls.Load() != 1 || checker.fCalls.Load() != 0 {
+		t.Errorf(
+			"calls=%d fCalls=%d, want 1/0 for non-override",
+			checker.calls.Load(),
+			checker.fCalls.Load(),
+		)
+	}
+
+	_, err = refresher.Evaluate(context.Background(), svc, true)
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+
+	// fakeChecker.CheckForce delegates to Check internally, so calls increments on both paths;
+	// fCalls only increments for the override (CheckForce) path.
+	if checker.calls.Load() != 2 || checker.fCalls.Load() != 1 {
+		t.Errorf(
+			"calls=%d fCalls=%d, want 2/1 after an override call",
+			checker.calls.Load(),
+			checker.fCalls.Load(),
+		)
+	}
+}
+
+func TestRefresher_Evaluate_CheckerError_Propagates(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	wantErr := errTestRegistryUnreachable
+	checker := &fakeChecker{err: wantErr}
+	refresher := maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	_, err = refresher.Evaluate(context.Background(), svc, false)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("Evaluate error = %v, want wrapping %v", err, wantErr)
+	}
+}
+
+// TestRefresher_Apply_Success is the Apply-parity half of the extraction: this is a verbatim move
+// of the dispatch + history + eventbus logic that used to live inline in the HTTP handler
+// (actions.go Handler.RefreshDigest), so both the manual endpoint and the scheduler must observe
+// identical behavior for the same eligible evaluation.
+func TestRefresher_Apply_Success(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	disp := &fakeDispatcher{}
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, bus)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, err := refresher.Apply(context.Background(), svc, eval, "roberto")
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	if result.Outcome != "applied" {
+		t.Errorf("Outcome = %q, want applied", result.Outcome)
+	}
+
+	if result.NewDigest != "sha256:new" {
+		t.Errorf("NewDigest = %q, want sha256:new", result.NewDigest)
+	}
+
+	if disp.calls != 1 {
+		t.Errorf("dispatcher calls = %d, want 1", disp.calls)
+	}
+
+	select {
+	case evt := <-sub.C():
+		if evt.Type != eventbus.EventDigestRefreshApplied {
+			t.Errorf("event type = %q, want %q", evt.Type, eventbus.EventDigestRefreshApplied)
+		}
+	default:
+		t.Error("expected an EventDigestRefreshApplied event to be published")
+	}
+}
+
+func TestRefresher_Apply_DispatcherError_RecordsFailedOutcome(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	dispatchErr := errTestAgentUnreachable
+	disp := &fakeDispatcher{err: dispatchErr}
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, bus)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, err := refresher.Apply(context.Background(), svc, eval, "roberto")
+	if !errors.Is(err, dispatchErr) {
+		t.Fatalf("Apply error = %v, want wrapping %v", err, dispatchErr)
+	}
+
+	if result.Outcome != "failed" {
+		t.Errorf("Outcome = %q, want failed", result.Outcome)
+	}
+
+	if result.NewDigest != "" {
+		t.Errorf("NewDigest = %q, want empty on failure", result.NewDigest)
+	}
+
+	select {
+	case evt := <-sub.C():
+		if evt.Type != eventbus.EventDigestRefreshFailed {
+			t.Errorf("event type = %q, want %q", evt.Type, eventbus.EventDigestRefreshFailed)
+		}
+	default:
+		t.Error("expected an EventDigestRefreshFailed event to be published")
+	}
+}
+
+func TestRefresher_Apply_AgentReportedFailure_RecordsFailedOutcome(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	disp := &fakeDispatcher{status: wire.ActionStatusFailure}
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, nil)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, err := refresher.Apply(context.Background(), svc, eval, "roberto")
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	if result.Outcome != "failed" {
+		t.Errorf("Outcome = %q, want failed", result.Outcome)
+	}
+
+	if result.NewDigest != "" {
+		t.Errorf("NewDigest = %q, want empty when the agent reports failure", result.NewDigest)
+	}
+}
+
+func TestRefresher_RecordSkip_InsertsSkippedHistoryRow(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	eval := &maintenance.Evaluation{Class: maintenance.ClassNoRemoteDigest}
+
+	err = refresher.RecordSkip(context.Background(), svc, eval, "scheduler")
+	if err != nil {
+		t.Fatalf("RecordSkip: %v", err)
+	}
+
+	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("ListImageUpdateRunsByService: %v", err)
+	}
+
+	if len(runs) != 1 || runs[0].Outcome != "skipped" {
+		t.Errorf("runs = %+v, want a single skipped run", runs)
+	}
+}
