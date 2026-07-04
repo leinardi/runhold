@@ -58,7 +58,9 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/registry"
+	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/hub"
 )
@@ -96,6 +98,8 @@ type Server struct {
 	engine             *imagecheck.Engine
 	hub                *hub.Hub
 	dispatcher         *dispatcher.Dispatcher
+	runner             *maintenance.Runner
+	scheduler          *scheduler.Scheduler
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -122,6 +126,7 @@ func New(
 	authCfg config.AuthConfig,
 	imageCfg config.ImageConfig,
 	terminalCfg config.TerminalConfig,
+	maintenanceCfg config.MaintenanceConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
@@ -147,6 +152,28 @@ func New(
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
 	terminalHdl := apiTerminal.New(terminalMgr, terminalCfg)
 	auditHdl := apiAudit.New(queries)
+
+	jobs, jobsErr := maintenance.JobsFromConfig(&maintenanceCfg)
+	if jobsErr != nil {
+		logger.L().Error("invalid maintenance config — maintenance scheduling disabled",
+			slog.String("err", jobsErr.Error()))
+	}
+
+	loc := time.UTC
+	if len(jobs) > 0 {
+		loc = jobs[0].Location
+	}
+
+	refresher := maintenance.NewRefresher(queries, engine, agentDispatcher, bus)
+	locks := maintenance.NewLockManager()
+	runner := maintenance.NewRunner(queries, refresher, wrappedAuditor, bus, locks, jobs)
+	sched := scheduler.New(loc, runner)
+
+	schedErr := sched.Register(jobs)
+	if schedErr != nil {
+		logger.L().Error("register maintenance jobs", slog.String("err", schedErr.Error()))
+	}
+
 	srv := &Server{
 		auditor:            wrappedAuditor,
 		authCfg:            authCfg,
@@ -169,6 +196,8 @@ func New(
 		engine:             engine,
 		hub:                agentHub,
 		dispatcher:         agentDispatcher,
+		runner:             runner,
+		scheduler:          sched,
 	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
@@ -221,6 +250,27 @@ func (srv *Server) StartupSweep(ctx context.Context) {
 			slog.Int("updateAvailable", summary.UpdateAvailable),
 			slog.Int("authFailed", summary.AuthFailed))
 	}()
+}
+
+// StartMaintenance recovers any run left in "running" status by a previous crash — this must
+// happen before the scheduler starts dispatching, so a crash never leaves a stale row masking a
+// real in-flight run (maintenance.md §10.11) — then starts the maintenance scheduler.
+func (srv *Server) StartMaintenance(ctx context.Context) {
+	err := srv.runner.RecoverOrphans(ctx)
+	if err != nil {
+		logger.L().Error("recover orphaned maintenance runs", slog.String("err", err.Error()))
+	}
+
+	srv.scheduler.Start(ctx)
+}
+
+// StopMaintenance halts the maintenance scheduler, waiting for any in-flight run to finish up to
+// ctx's deadline.
+func (srv *Server) StopMaintenance(ctx context.Context) {
+	err := srv.scheduler.Stop(ctx)
+	if err != nil {
+		logger.L().Error("stop maintenance scheduler", slog.String("err", err.Error()))
+	}
 }
 
 // Shutdown gracefully drains in-flight requests.

@@ -71,6 +71,7 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 		config.AuthConfig{BootstrapToken: bootstrapToken},
 		config.ImageConfig{},
 		config.TerminalConfig{},
+		config.MaintenanceConfig{},
 		nil,
 		auditor,
 		queries,

@@ -63,6 +63,7 @@ func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server
 		authCfg,
 		config.ImageConfig{},
 		config.TerminalConfig{},
+		config.MaintenanceConfig{},
 		nil,
 		audit.New(queries),
 		queries,

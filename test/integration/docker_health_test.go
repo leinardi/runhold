@@ -88,6 +88,7 @@ func TestE2E_V0_3_DockerUnavailableAtStartup(t *testing.T) {
 		config.AuthConfig{BootstrapToken: testBootstrapToken},
 		config.ImageConfig{},
 		config.TerminalConfig{},
+		config.MaintenanceConfig{},
 		nil,
 		auditor,
 		queries,

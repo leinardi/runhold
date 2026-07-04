@@ -104,12 +104,14 @@ func run() error {
 		cfg.Auth,
 		cfg.Image,
 		cfg.Terminal,
+		cfg.Maintenance,
 		registryHosts,
 		auditor,
 		queries,
 		regClient,
 	)
 	srv.StartupSweep(ctx)
+	srv.StartMaintenance(ctx)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
 
@@ -135,6 +137,8 @@ func run() error {
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 	defer shutdownCancel()
+
+	srv.StopMaintenance(shutdownCtx)
 
 	err = srv.Shutdown(shutdownCtx)
 	if err != nil {

@@ -67,6 +67,7 @@ func newTerminalTestServer(
 		authCfg,
 		config.ImageConfig{},
 		terminalCfg,
+		config.MaintenanceConfig{},
 		nil,
 		audit.New(queries),
 		queries,
