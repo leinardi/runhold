@@ -43,6 +43,8 @@ tags:
     description: Server configuration introspection (sanitized, read-only).
   - name: terminal
     description: Browser terminal sessions into containers (v0.3+).
+  - name: maintenance
+    description: Scheduled maintenance jobs and durable run reports (v0.4a+).
 
 # ---------------------------------------------------------------------------
 # Reusable components
@@ -788,6 +790,156 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RefreshRun"
+        total:
+          type: integer
+
+    # --- Maintenance (v0.4a) ---
+
+    RunSummary:
+      type: object
+      required: [scanned, updated, skipped, failed]
+      properties:
+        scanned:
+          type: integer
+        updated:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+
+    TargetResult:
+      type: object
+      required: [serviceId, service, image, result, durationMs]
+      properties:
+        serviceId:
+          type: string
+        service:
+          type: string
+        node:
+          type: string
+        image:
+          type: string
+        oldDigest:
+          type: string
+        newDigest:
+          type: string
+        result:
+          type: string
+          enum: [updated, would_refresh, skipped, failed]
+        detail:
+          type: string
+        durationMs:
+          type: integer
+          format: int64
+
+    Job:
+      type: object
+      required: [name, type, source, enabled, schedule]
+      properties:
+        name:
+          type: string
+          example: digest-refresh
+        type:
+          type: string
+          enum: [digest_refresh, scan, prune]
+        source:
+          type: string
+          enum: [file]
+          description: >
+            v0.4a supports file-defined jobs only — configured via maintenance.* in the
+            server config, read-only through the API.
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+          description: 5-field standard cron expression.
+        nextRun:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null when the job is disabled or has no scheduled entry.
+        lastRun:
+          allOf:
+            - $ref: "#/components/schemas/MaintenanceRun"
+          nullable: true
+          description: Most recent run for this job, if any; never includes targets.
+
+    JobList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Job"
+        total:
+          type: integer
+
+    JobRunRequest:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+          default: false
+          description: Previews the run without persisting a report or mutating anything.
+
+    JobRunAccepted:
+      type: object
+      required: [runId, status]
+      properties:
+        runId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [running]
+
+    MaintenanceRun:
+      type: object
+      required: [runId, jobName, jobType, trigger, actor, status, dryRun, startedAt]
+      properties:
+        runId:
+          type: string
+          format: uuid
+        jobName:
+          type: string
+        jobType:
+          type: string
+          enum: [digest_refresh, scan, prune]
+        trigger:
+          type: string
+          enum: [manual, schedule, api_token]
+        actor:
+          type: string
+        status:
+          type: string
+          enum: [running, completed, failed, partial, skipped]
+        dryRun:
+          type: boolean
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+        summary:
+          $ref: "#/components/schemas/RunSummary"
+        targets:
+          type: array
+          description: Only populated on the single-run detail endpoint, never in list responses.
+          items:
+            $ref: "#/components/schemas/TargetResult"
+
+    MaintenanceRunList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceRun"
         total:
           type: integer
 
@@ -2056,6 +2208,138 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuditEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Maintenance ----------
+
+  /api/jobs:
+    get:
+      tags: [maintenance]
+      operationId: listJobs
+      summary: List configured maintenance jobs
+      description: >
+        v0.4a jobs are file-defined (maintenance.digest_refresh / maintenance.image_scan in the
+        server config) — read-only through this API. Disabled jobs are still listed; enabled
+        gates scheduling only, not manual triggering.
+      responses:
+        "200":
+          description: Job list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/jobs/{jobName}/run:
+    post:
+      tags: [maintenance]
+      operationId: runJob
+      summary: Trigger a maintenance job run
+      description: >
+        Requires admin role. With dryRun=true, evaluates the job synchronously and returns the
+        full (unpersisted) report. Otherwise the run is persisted and executed asynchronously;
+        the response returns immediately and callers poll GET /api/maintenance/runs/{runId} for
+        the final status. Returns 409 if a conflicting run of the same job type is already active
+        — the blocked attempt is still recorded as a skipped run.
+      parameters:
+        - name: jobName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobRunRequest"
+      responses:
+        "200":
+          description: Dry-run report (not persisted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRun"
+        "202":
+          description: Run accepted and started asynchronously
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobRunAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/maintenance/runs:
+    get:
+      tags: [maintenance]
+      operationId: listMaintenanceRuns
+      summary: List maintenance job run reports
+      description: Flat collection across all jobs, most recent first. Never includes targets.
+      parameters:
+        - name: jobName
+          in: query
+          schema:
+            type: string
+        - name: jobType
+          in: query
+          schema:
+            type: string
+            enum: [digest_refresh, scan, prune]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [running, completed, failed, partial, skipped]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Run report list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRunList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/maintenance/runs/{runId}:
+    get:
+      tags: [maintenance]
+      operationId: getMaintenanceRun
+      summary: Get a maintenance job run report
+      description: Full report including per-target results.
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Run report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRun"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":

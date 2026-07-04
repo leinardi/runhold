@@ -225,6 +225,54 @@ func TestRunner_Run_UnknownJob(t *testing.T) {
 	}
 }
 
+// TestRunner_Run_DisabledJob_StillRunsManually locks in that JobDefinition.Enabled gates
+// automatic scheduling only (maintenance.md §10.9) — the HTTP trigger endpoint must still be able
+// to run a disabled job on demand.
+func TestRunner_Run_DisabledJob_StillRunsManually(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+	}}
+	disp := &fakeDispatcher{}
+	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
+
+	jobs := []maintenance.JobDefinition{
+		{
+			Name: maintenance.JobNameDigestRefresh, Type: maintenance.JobTypeDigestRefresh,
+			Enabled: false, Schedule: "0 4 * * *", Source: "file",
+		},
+	}
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "roberto", Persist: true},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Status != "completed" {
+		t.Errorf("status = %q, want completed", report.Status)
+	}
+
+	if report.Summary.Updated != 1 {
+		t.Errorf("Summary.Updated = %d, want 1", report.Summary.Updated)
+	}
+}
+
 func TestRunner_Run_DigestRefresh_AppliesEligibleService(t *testing.T) {
 	t.Parallel()
 

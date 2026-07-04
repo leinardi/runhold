@@ -240,13 +240,99 @@ func (rn *Runner) Run(ctx context.Context, jobName string, opts RunOptions) (Run
 		})
 	}
 
-	targets, err := rn.discoverTargets(ctx, &job)
-	if err != nil {
-		return rn.failRun(ctx, runID, &job, opts, started,
-			fmt.Errorf("discover targets for job %q: %w", jobName, err))
+	return rn.runTargets(ctx, runID, &job, opts, started, effectiveDryRun)
+}
+
+// RunAsync mirrors Run through job lookup, locking, and run-start bookkeeping (all synchronous
+// and fast), but evaluates and applies targets in a background goroutine instead of blocking the
+// caller. It exists for the HTTP trigger endpoint: a real (non-dry-run) request can respond with
+// 202 Accepted immediately, and callers poll the persisted run report (opts.Persist must be true
+// — an async run that isn't persisted would be unobservable once this call returns) for the final
+// status. ctx is detached from the caller's cancellation (via context.WithoutCancel) before the
+// goroutine starts so the run survives the HTTP request completing, while still carrying the
+// caller's identity for per-target audit trigger/actor attribution.
+func (rn *Runner) RunAsync(
+	ctx context.Context,
+	jobName string,
+	opts RunOptions,
+) (RunReport, error) {
+	job, ok := rn.jobs[jobName]
+	if !ok {
+		return RunReport{}, fmt.Errorf("%w: %q", ErrUnknownJob, jobName)
 	}
 
-	results, summary := rn.evaluateTargets(ctx, &job, targets, effectiveDryRun, opts.Actor)
+	runID := uuid.New().String()
+	started := time.Now().UTC()
+
+	release, holder, acquired := rn.locks.TryAcquire(job.Type, HolderInfo{
+		RunID: runID, JobName: jobName, Trigger: string(opts.Trigger), Since: started,
+	})
+	if !acquired {
+		return rn.recordSkippedRun(ctx, runID, &job, opts, started, holder)
+	}
+
+	effectiveDryRun := opts.DryRun || job.DryRun || job.Type == JobTypeScan
+
+	if opts.Persist {
+		err := rn.queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+			RunID: runID, JobName: jobName, JobType: string(job.Type),
+			Trigger: string(opts.Trigger), Actor: opts.Actor,
+			Status: statusRunning, DryRun: effectiveDryRun, StartedAt: started,
+		})
+		if err != nil {
+			release()
+
+			return RunReport{}, fmt.Errorf("insert ops run: %w", err)
+		}
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{
+			Type: eventbus.EventJobRunStarted,
+			Payload: map[string]string{
+				payloadJobName: jobName, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadTrigger: string(opts.Trigger),
+			},
+		})
+	}
+
+	backgroundCtx := context.WithoutCancel(ctx)
+
+	go func() {
+		defer release()
+
+		_, runErr := rn.runTargets(backgroundCtx, runID, &job, opts, started, effectiveDryRun)
+		if runErr != nil {
+			logger.L().Error("async maintenance job run failed",
+				slog.String("job", jobName),
+				slog.String("run_id", runID), slog.String("err", runErr.Error()))
+		}
+	}()
+
+	return RunReport{
+		RunID: runID, JobName: jobName, JobType: job.Type, Trigger: opts.Trigger, Actor: opts.Actor,
+		Status: statusRunning, DryRun: effectiveDryRun, Started: started,
+	}, nil
+}
+
+// runTargets discovers and evaluates a job's targets, persists and audits the terminal outcome,
+// and publishes the completion event. Shared by Run (called inline) and RunAsync (called from a
+// background goroutine) once the lock is held and the running row is started.
+func (rn *Runner) runTargets(
+	ctx context.Context,
+	runID string,
+	job *JobDefinition,
+	opts RunOptions,
+	started time.Time,
+	effectiveDryRun bool,
+) (RunReport, error) {
+	targets, err := rn.discoverTargets(ctx, job)
+	if err != nil {
+		return rn.failRun(ctx, runID, job, opts, started,
+			fmt.Errorf("discover targets for job %q: %w", job.Name, err))
+	}
+
+	results, summary := rn.evaluateTargets(ctx, job, targets, effectiveDryRun, opts.Actor)
 
 	status := runStatus(summary)
 	ended := time.Now().UTC()
@@ -261,28 +347,36 @@ func (rn *Runner) Run(ctx context.Context, jobName string, opts RunOptions) (Run
 		}
 	}
 
-	rn.recordRunAudit(ctx, jobName, opts, started, ended, status, effectiveDryRun, summary)
+	rn.recordRunAudit(ctx, job.Name, opts, started, ended, status, effectiveDryRun, summary)
 
 	if rn.bus != nil {
 		rn.bus.Publish(eventbus.Event{
 			Type: eventbus.EventJobRunCompleted,
 			Payload: map[string]string{
-				payloadJobName: jobName, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
 				payloadStatus: status, payloadTrigger: string(opts.Trigger),
 			},
 		})
 	}
 
 	report := RunReport{
-		RunID: runID, JobName: jobName, JobType: job.Type, Trigger: opts.Trigger, Actor: opts.Actor,
-		Status: status, DryRun: effectiveDryRun, Started: started, Ended: ended,
-		Summary: summary, Targets: results,
+		RunID:   runID,
+		JobName: job.Name,
+		JobType: job.Type,
+		Trigger: opts.Trigger,
+		Actor:   opts.Actor,
+		Status:  status,
+		DryRun:  effectiveDryRun,
+		Started: started,
+		Ended:   ended,
+		Summary: summary,
+		Targets: results,
 	}
 
 	if finishErr != nil {
 		return report, fmt.Errorf(
 			"job %q completed with status %s but the durable run report was not persisted: %w",
-			jobName,
+			job.Name,
 			status,
 			finishErr,
 		)

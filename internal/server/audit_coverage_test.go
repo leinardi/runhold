@@ -54,6 +54,10 @@ var auditCoverageCases = []struct {
 	path       string
 	specRoute  string
 	wantAction string
+	// verify overrides the generic 202+operationId assertion below for routes whose response
+	// shape or timing doesn't fit it (e.g. the async maintenance job trigger). When set, the
+	// generic block is skipped entirely and this func is run instead.
+	verify func(t *testing.T, ctx context.Context, testSrvURL string)
 }{
 	{
 		name:       "container restart",
@@ -96,6 +100,17 @@ var auditCoverageCases = []struct {
 		path:       "/api/services/" + auditTestServiceID,
 		specRoute:  "DELETE /api/services/{serviceId}",
 		wantAction: string(wire.ActionServiceRemove),
+	},
+	{
+		// Must run last: relies on the container/service remove cases above having already
+		// deleted the seeded inventory, so the digest-refresh job discovers zero targets and
+		// its async run completes almost immediately.
+		name:       "maintenance job run",
+		method:     http.MethodPost,
+		path:       "/api/jobs/digest-refresh/run",
+		specRoute:  "POST /api/jobs/{jobName}/run",
+		wantAction: "job.run",
+		verify:     verifyMaintenanceJobRunAudit,
 	},
 }
 
@@ -201,6 +216,75 @@ func seedAuditInventory(
 	}, waitTimeout, waitPoll)
 }
 
+// verifyMaintenanceJobRunAudit exercises the async maintenance job trigger separately from the
+// generic driver above: a real (non-dry-run) trigger responds 202 with a runId, not an
+// operationId, and its job.run audit event is only recorded once the background run finishes —
+// so this polls /api/audit instead of asserting on the initial response body.
+func verifyMaintenanceJobRunAudit(t *testing.T, ctx context.Context, testSrvURL string) {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/jobs/digest-refresh/run",
+		strings.NewReader(`{"dryRun":false}`),
+	)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+
+	var accepted struct {
+		RunID  string `json:"runId"`
+		Status string `json:"status"`
+	}
+
+	err = json.NewDecoder(resp.Body).Decode(&accepted)
+	require.NoError(t, err)
+	require.NotEmpty(t, accepted.RunID)
+	require.Equal(t, "running", accepted.Status)
+
+	require.Eventually(t, func() bool {
+		return jobRunAuditRecorded(ctx, testSrvURL)
+	}, waitTimeout, waitPoll)
+}
+
+func jobRunAuditRecorded(ctx context.Context, testSrvURL string) bool {
+	auditResp, err := doGet(ctx, testSrvURL, "/api/audit?target_id=digest-refresh&action=job.run")
+	if err != nil {
+		return false
+	}
+
+	defer auditResp.Body.Close()
+
+	if auditResp.StatusCode != http.StatusOK {
+		return false
+	}
+
+	var list struct {
+		Events []struct {
+			Result string `json:"result"`
+		} `json:"events"`
+	}
+
+	if json.NewDecoder(auditResp.Body).Decode(&list) != nil {
+		return false
+	}
+
+	for _, evt := range list.Events {
+		if evt.Result == "success" {
+			return true
+		}
+	}
+
+	return false
+}
+
 func apiObjectExists(ctx context.Context, testSrvURL, path string) bool {
 	resp, err := doGet(ctx, testSrvURL, path)
 	if err != nil {
@@ -244,6 +328,12 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 
 	for _, testCase := range auditCoverageCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.verify != nil {
+				testCase.verify(t, ctx, testSrv.URL)
+
+				return
+			}
+
 			req, err := http.NewRequestWithContext(
 				ctx,
 				testCase.method,

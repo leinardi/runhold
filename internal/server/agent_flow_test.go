@@ -66,12 +66,31 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 	queries := db.New(sqlDB)
 	auditor := audit.New(queries)
 	cfg := config.ServerConfig{Addr: ":0"}
+	// Jobs are left disabled (Enabled gates scheduling only, not manual triggering — see
+	// maintenance-scheduler roadmap §16.4a) so no live cron entry is registered here; a valid
+	// timezone/schedule/target selector still exercises JobsFromConfig realistically instead of
+	// relying on its zero-value defaults.
+	maintenanceCfg := config.MaintenanceConfig{
+		Timezone: "UTC",
+		DigestRefresh: config.DigestRefreshJobConfig{
+			Enabled:  false,
+			Schedule: "0 4 * * *",
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{Enabled: true},
+			},
+			Concurrency: 4,
+		},
+		ImageScan: config.ImageScanJobConfig{
+			Enabled:  false,
+			Schedule: "30 8 * * *",
+		},
+	}
 	srv := server.New(
 		cfg,
 		config.AuthConfig{BootstrapToken: bootstrapToken},
 		config.ImageConfig{},
 		config.TerminalConfig{},
-		config.MaintenanceConfig{},
+		maintenanceCfg,
 		nil,
 		auditor,
 		queries,

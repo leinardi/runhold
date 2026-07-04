@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/configs"
 	"github.com/leinardi/runhold/internal/api/containers"
 	apiImages "github.com/leinardi/runhold/internal/api/images"
+	apiJobs "github.com/leinardi/runhold/internal/api/jobs"
 	apiLogs "github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/api/nodes"
@@ -95,6 +96,7 @@ type Server struct {
 	terminalHdl        *apiTerminal.Handler
 	auditHdl           *apiAudit.Handler
 	imagesHdl          *apiImages.Handler
+	jobsHdl            *apiJobs.Handler
 	engine             *imagecheck.Engine
 	hub                *hub.Hub
 	dispatcher         *dispatcher.Dispatcher
@@ -168,6 +170,7 @@ func New(
 	locks := maintenance.NewLockManager()
 	runner := maintenance.NewRunner(queries, refresher, wrappedAuditor, bus, locks, jobs)
 	sched := scheduler.New(loc, runner)
+	jobsHdl := apiJobs.New(runner, sched, queries)
 
 	schedErr := sched.Register(jobs)
 	if schedErr != nil {
@@ -193,6 +196,7 @@ func New(
 		terminalHdl:        terminalHdl,
 		auditHdl:           auditHdl,
 		imagesHdl:          imagesHdl,
+		jobsHdl:            jobsHdl,
 		engine:             engine,
 		hub:                agentHub,
 		dispatcher:         agentDispatcher,
@@ -352,6 +356,11 @@ func (srv *Server) buildRouter() *chi.Mux {
 				srv.imagesHdl.RefreshHistoryFailed,
 			)
 
+			// Maintenance jobs and run reports (v0.4a) — viewer role sufficient for reads.
+			protectedRouter.Get("/jobs", srv.jobsHdl.List)
+			protectedRouter.Get("/maintenance/runs", srv.jobsHdl.ListRuns)
+			protectedRouter.Get("/maintenance/runs/{runId}", srv.jobsHdl.GetRun)
+
 			// Mutating endpoints — admin role required.
 			protectedRouter.Group(func(adminRouter chi.Router) {
 				adminRouter.Use(rbac.RequireRole(identity.RoleAdmin))
@@ -366,6 +375,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 				// Image check endpoints (v0.2).
 				adminRouter.Post("/images/check", srv.imagesHdl.CheckAll)
 				adminRouter.Post("/services/{id}/check", srv.imagesHdl.CheckService)
+
+				// Maintenance job trigger (v0.4a).
+				adminRouter.Post("/jobs/{jobName}/run", srv.jobsHdl.Run)
 
 				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
 				adminRouter.Get("/stream/terminal", srv.terminalHdl.StreamHandler)

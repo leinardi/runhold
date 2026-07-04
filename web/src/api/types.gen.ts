@@ -1812,6 +1812,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List configured maintenance jobs
+         * @description v0.4a jobs are file-defined (maintenance.digest_refresh / maintenance.image_scan in the server config) — read-only through this API. Disabled jobs are still listed; enabled gates scheduling only, not manual triggering.
+         */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobName}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger a maintenance job run
+         * @description Requires admin role. With dryRun=true, evaluates the job synchronously and returns the full (unpersisted) report. Otherwise the run is persisted and executed asynchronously; the response returns immediately and callers poll GET /api/maintenance/runs/{runId} for the final status. Returns 409 if a conflicting run of the same job type is already active — the blocked attempt is still recorded as a skipped run.
+         */
+        post: operations["runJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List maintenance job run reports
+         * @description Flat collection across all jobs, most recent first. Never includes targets.
+         */
+        get: operations["listMaintenanceRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a maintenance job run report
+         * @description Full report including per-target results.
+         */
+        get: operations["getMaintenanceRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/streams/{streamId}": {
         parameters: {
             query?: never;
@@ -2340,6 +2420,87 @@ export interface components {
             items: components["schemas"]["RefreshRun"][];
             total: number;
         };
+        RunSummary: {
+            scanned: number;
+            updated: number;
+            skipped: number;
+            failed: number;
+        };
+        TargetResult: {
+            serviceId: string;
+            service: string;
+            node?: string;
+            image: string;
+            oldDigest?: string;
+            newDigest?: string;
+            /** @enum {string} */
+            result: "updated" | "would_refresh" | "skipped" | "failed";
+            detail?: string;
+            /** Format: int64 */
+            durationMs: number;
+        };
+        Job: {
+            /** @example digest-refresh */
+            name: string;
+            /** @enum {string} */
+            type: "digest_refresh" | "scan" | "prune";
+            /**
+             * @description v0.4a supports file-defined jobs only — configured via maintenance.* in the server config, read-only through the API.
+             * @enum {string}
+             */
+            source: "file";
+            enabled: boolean;
+            /** @description 5-field standard cron expression. */
+            schedule: string;
+            /**
+             * Format: date-time
+             * @description Null when the job is disabled or has no scheduled entry.
+             */
+            nextRun?: string | null;
+            /** @description Most recent run for this job, if any; never includes targets. */
+            lastRun?: components["schemas"]["MaintenanceRun"] | null;
+        };
+        JobList: {
+            items: components["schemas"]["Job"][];
+            total: number;
+        };
+        JobRunRequest: {
+            /**
+             * @description Previews the run without persisting a report or mutating anything.
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        JobRunAccepted: {
+            /** Format: uuid */
+            runId: string;
+            /** @enum {string} */
+            status: "running";
+        };
+        MaintenanceRun: {
+            /** Format: uuid */
+            runId: string;
+            jobName: string;
+            /** @enum {string} */
+            jobType: "digest_refresh" | "scan" | "prune";
+            /** @enum {string} */
+            trigger: "manual" | "schedule" | "api_token";
+            actor: string;
+            /** @enum {string} */
+            status: "running" | "completed" | "failed" | "partial" | "skipped";
+            dryRun: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            summary?: components["schemas"]["RunSummary"];
+            /** @description Only populated on the single-run detail endpoint, never in list responses. */
+            targets?: components["schemas"]["TargetResult"][];
+        };
+        MaintenanceRunList: {
+            items: components["schemas"]["MaintenanceRun"][];
+            total: number;
+        };
         TokenInfo: {
             /** @description Human-readable name for this API token (no credential value). */
             name: string;
@@ -2443,6 +2604,117 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JobRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run report (not persisted) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRun"];
+                };
+            };
+            /** @description Run accepted and started asynchronously */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listMaintenanceRuns: {
+        parameters: {
+            query?: {
+                jobName?: string;
+                jobType?: "digest_refresh" | "scan" | "prune";
+                status?: "running" | "completed" | "failed" | "partial" | "skipped";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run report list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMaintenanceRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getServerInfo: {
         parameters: {
             query?: never;
