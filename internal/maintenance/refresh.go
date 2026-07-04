@@ -1,0 +1,362 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package maintenance implements the v0.4a scheduled-maintenance engine: same-reference image
+// digest refresh and monitor-only image scan, shared between the manual HTTP trigger
+// (POST /api/services/{id}/refresh-digest, POST /api/jobs/{name}/run) and the internal scheduler.
+package maintenance
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/transport/wire"
+)
+
+const (
+	outcomeApplied = "applied"
+	outcomeFailed  = "failed"
+	outcomeSkipped = "skipped"
+
+	paramDigest = "digest"
+
+	failureClassNoRemoteDigest = "no_remote_digest"
+	failureClassRefreshError   = "refresh_error"
+)
+
+// EligibilityClass classifies a service's current eligibility for a same-reference digest
+// refresh (maintenance.md §10.3). It replaces the inline eligibility switch that used to live in
+// the HTTP handler so both the manual-trigger endpoint and the scheduler share one decision path.
+type EligibilityClass string
+
+const (
+	// ClassEligible means the service can be refreshed now (state is update-available, or a
+	// policy gate — semver-pinned/monitor — was bypassed via override).
+	ClassEligible EligibilityClass = "eligible"
+	// ClassNotEligible means the service is already current, or in a state digest refresh does
+	// not apply to (e.g. digest-pinned without override).
+	ClassNotEligible EligibilityClass = "not_eligible"
+	// ClassPolicyBlocked means the service is semver-pinned or monitor-only and override was not
+	// requested.
+	ClassPolicyBlocked EligibilityClass = "policy_blocked"
+	// ClassRegistryFailure means the last check failed for a registry reason (auth, forbidden,
+	// generic registry error, or manifest mismatch) — never override-eligible.
+	ClassRegistryFailure EligibilityClass = "registry_failure"
+	// ClassDigestOnlyPinned means the image reference is digest-pinned with no mutable tag, so a
+	// forced refresh has no target to resolve against.
+	ClassDigestOnlyPinned EligibilityClass = "digest_only_pinned"
+	// ClassNoRemoteDigest means the state would otherwise be eligible, but the registry could not
+	// be reached to resolve a remote digest.
+	ClassNoRemoteDigest EligibilityClass = "no_remote_digest"
+)
+
+// Evaluation is the outcome of classifying a service's digest-refresh eligibility.
+type Evaluation struct {
+	Check imagecheck.Result
+	Class EligibilityClass
+}
+
+// Checker is the subset of imagecheck.Engine used by Refresher.
+type Checker interface {
+	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+	CheckForce(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
+}
+
+// Dispatcher is the subset of dispatcher.Dispatcher used by Refresher.
+type Dispatcher interface {
+	Run(ctx context.Context, opts *dispatcher.Options) (wire.ActionResultPayload, error)
+}
+
+// Refresher evaluates and applies same-reference image digest refreshes. It is shared by the
+// manual HTTP trigger and the scheduled digest-refresh job so both paths behave identically.
+type Refresher struct {
+	queries *db.Queries
+	checker Checker
+	disp    Dispatcher
+	bus     *eventbus.Bus
+}
+
+// NewRefresher returns a Refresher.
+func NewRefresher(
+	queries *db.Queries,
+	checker Checker,
+	disp Dispatcher,
+	bus *eventbus.Bus,
+) *Refresher {
+	return &Refresher{queries: queries, checker: checker, disp: disp, bus: bus}
+}
+
+// Evaluate classifies svc's current digest-refresh eligibility. When override is true, policy
+// gates (semver-pinned, monitor) are bypassed via CheckForce — this mirrors the
+// X-Runhold-Override header on the manual HTTP endpoint. The scheduler never passes override=true:
+// scheduled and manual-job runs respect policy gates like any other automated check.
+func (ref *Refresher) Evaluate(
+	ctx context.Context,
+	svc *db.Service,
+	override bool,
+) (Evaluation, error) {
+	var (
+		checkResult imagecheck.Result
+		err         error
+	)
+
+	if override {
+		checkResult, err = ref.checker.CheckForce(ctx, svc)
+	} else {
+		checkResult, err = ref.checker.Check(ctx, svc)
+	}
+
+	if err != nil {
+		return Evaluation{}, fmt.Errorf("check image %q: %w", svc.ImageRef, err)
+	}
+
+	// digest_only_pinned is set by CheckForce when the ref has no mutable tag — check before the
+	// update-state switch so StatePinned does not fall through to ClassNotEligible.
+	if checkResult.FailureClass == imagecheck.FailureClassDigestOnlyPinned {
+		return Evaluation{Check: checkResult, Class: ClassDigestOnlyPinned}, nil
+	}
+
+	class := classifyUpdateState(checkResult.UpdateState, override)
+
+	if class == ClassEligible && checkResult.RemoteDigest == "" {
+		class = ClassNoRemoteDigest
+	}
+
+	return Evaluation{Check: checkResult, Class: class}, nil
+}
+
+func classifyUpdateState(state string, override bool) EligibilityClass {
+	switch state {
+	case imagecheck.StateUpdateAvailable:
+		return ClassEligible
+	case imagecheck.StateSemverPinned, imagecheck.StateMonitor:
+		if override {
+			return ClassEligible
+		}
+
+		return ClassPolicyBlocked
+	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
+		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
+		return ClassRegistryFailure
+	default:
+		return ClassNotEligible
+	}
+}
+
+// ApplyResult carries the outcome of Apply.
+type ApplyResult struct {
+	Outcome   string // applied / failed
+	Result    wire.ActionResultPayload
+	NewDigest string // empty when Outcome == failed
+}
+
+// Apply dispatches the same-reference digest refresh to the owning agent and records the
+// attempt. Callers must only invoke Apply when eval.Class == ClassEligible (Evaluate never
+// returns ClassEligible with an empty RemoteDigest — that case is reclassified as
+// ClassNoRemoteDigest, which callers should treat as a skip, not an apply).
+func (ref *Refresher) Apply(
+	ctx context.Context,
+	svc *db.Service,
+	eval *Evaluation,
+	actor string,
+) (ApplyResult, error) {
+	oldDigest := sql.NullString{}
+	if svc.ImageDigest.Valid {
+		oldDigest = svc.ImageDigest
+	}
+
+	startedAt := time.Now().UTC()
+	prevState := buildRefreshPrevState(svc)
+
+	result, err := ref.disp.Run(ctx, &dispatcher.Options{
+		AgentID:    svc.AgentID.String,
+		Action:     wire.ActionServiceDigestRefresh,
+		TargetID:   svc.ServiceID,
+		TargetType: audit.TargetService,
+		TargetName: svc.Name,
+		PrevState:  prevState,
+		Params:     map[string]string{paramDigest: eval.Check.RemoteDigest},
+	})
+
+	outcome, failureDetail := outcomeApplied, ""
+	newDigest := sql.NullString{String: eval.Check.RemoteDigest, Valid: true}
+
+	if err != nil {
+		outcome = outcomeFailed
+		failureDetail = err.Error()
+		newDigest = sql.NullString{}
+	} else if result.Status == wire.ActionStatusFailure {
+		outcome = outcomeFailed
+
+		if result.Error != nil {
+			failureDetail = result.Error.Message
+		}
+
+		newDigest = sql.NullString{}
+	}
+
+	histFailureClass := sql.NullString{}
+
+	if outcome == outcomeFailed {
+		cls := failureClassRefreshError
+		if eval.Check.FailureClass != "" {
+			cls = eval.Check.FailureClass
+		}
+
+		histFailureClass = sql.NullString{String: cls, Valid: true}
+	}
+
+	// A history-insert failure is logged but never fails the request: the refresh itself already
+	// succeeded or failed independently of whether its record was persisted.
+	histErr := ref.queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:            uuid.New().String(),
+		ServiceID:     svc.ServiceID,
+		ImageRef:      svc.ImageRef,
+		OldDigest:     oldDigest,
+		NewDigest:     newDigest,
+		Outcome:       outcome,
+		FailureClass:  histFailureClass,
+		FailureDetail: sql.NullString{String: failureDetail, Valid: failureDetail != ""},
+		Actor:         actor,
+		StartedAt:     startedAt.Unix(),
+		FinishedAt:    sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+	})
+	if histErr != nil {
+		logger.L().Warn("record refresh history",
+			slog.String("service", svc.ServiceID),
+			slog.String("err", histErr.Error()))
+	}
+
+	ref.publishOutcome(svc, outcome, actor)
+
+	applyResult := ApplyResult{Outcome: outcome, Result: result}
+	if outcome == outcomeApplied {
+		applyResult.NewDigest = eval.Check.RemoteDigest
+	}
+
+	if err != nil {
+		return applyResult, fmt.Errorf(
+			"dispatch digest refresh for service %q: %w",
+			svc.ServiceID,
+			err,
+		)
+	}
+
+	return applyResult, nil
+}
+
+// RecordSkip records a digest-refresh attempt that could not proceed because the registry was
+// unreachable (eval.Class == ClassNoRemoteDigest). Unlike Apply, it never dispatches to an agent.
+func (ref *Refresher) RecordSkip(
+	ctx context.Context,
+	svc *db.Service,
+	eval *Evaluation,
+	actor string,
+) error {
+	oldDigest := sql.NullString{}
+	if svc.ImageDigest.Valid {
+		oldDigest = svc.ImageDigest
+	}
+
+	startedAt := time.Now().UTC()
+
+	failClass := failureClassNoRemoteDigest
+	if eval.Check.FailureClass != "" {
+		failClass = eval.Check.FailureClass
+	}
+
+	err := ref.queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:           uuid.New().String(),
+		ServiceID:    svc.ServiceID,
+		ImageRef:     svc.ImageRef,
+		OldDigest:    oldDigest,
+		Outcome:      outcomeSkipped,
+		FailureClass: sql.NullString{String: failClass, Valid: true},
+		FailureDetail: sql.NullString{
+			String: "registry unreachable; remote digest could not be resolved",
+			Valid:  true,
+		},
+		Actor:      actor,
+		StartedAt:  startedAt.Unix(),
+		FinishedAt: sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("record image update run: %w", err)
+	}
+
+	return nil
+}
+
+func (ref *Refresher) publishOutcome(svc *db.Service, outcome, actor string) {
+	if ref.bus == nil {
+		return
+	}
+
+	evtType := eventbus.EventDigestRefreshApplied
+	if outcome == outcomeFailed {
+		evtType = eventbus.EventDigestRefreshFailed
+	}
+
+	ref.bus.Publish(eventbus.Event{
+		Type: evtType,
+		Payload: map[string]string{
+			"serviceId": svc.ServiceID,
+			"imageRef":  svc.ImageRef,
+			"outcome":   outcome,
+			"actor":     actor,
+		},
+	})
+}
+
+// buildRefreshPrevState captures the service's image fields for audit.
+func buildRefreshPrevState(svc *db.Service) string {
+	type prevState struct {
+		Name        string `json:"name"`
+		ImageRef    string `json:"imageRef"`
+		ImageDigest string `json:"imageDigest,omitempty"`
+	}
+
+	digest := ""
+	if svc.ImageDigest.Valid {
+		digest = svc.ImageDigest.String
+	}
+
+	data, err := json.Marshal(prevState{
+		Name:        svc.Name,
+		ImageRef:    svc.ImageRef,
+		ImageDigest: digest,
+	})
+	if err != nil {
+		return ""
+	}
+
+	return string(data)
+}

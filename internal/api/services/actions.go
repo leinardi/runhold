@@ -26,20 +26,17 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/eventbus"
-	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -51,8 +48,6 @@ const (
 	actionAcceptedMsgR = "service restart accepted"
 	actionAcceptedMsgD = "service remove accepted"
 	actionAcceptedMsgF = "service image digest refresh accepted"
-
-	paramDigest = "digest"
 
 	outcomeApplied = "applied"
 	outcomeFailed  = "failed"
@@ -268,7 +263,8 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 // never override-eligible — resolve the underlying registry issue first.
 // Ineligible: current (nothing to apply), pinned (digest-only, no mutable tag).
 //
-//nolint:gocyclo,cyclop,funlen,maintidx // inherent: eligibility check + override + history + dispatch + event
+// Eligibility classification and dispatch are delegated to maintenance.Refresher so this
+// endpoint and the v0.4a scheduled digest-refresh job behave identically (roadmap §16.4a).
 func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -298,77 +294,14 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 
 	override := hasOverride(req)
 
-	var (
-		checkResult imagecheck.Result
-		checkErr    error
-	)
-
-	if override {
-		checkResult, checkErr = hdl.checker.CheckForce(req.Context(), svc)
-	} else {
-		checkResult, checkErr = hdl.checker.Check(req.Context(), svc)
-	}
-
-	if checkErr != nil {
-		apierr.WriteInternalError(resp, checkErr)
+	eval, err := hdl.refresher.Evaluate(req.Context(), svc, override)
+	if err != nil {
+		apierr.WriteInternalError(resp, err)
 
 		return
 	}
 
-	// digest_only_pinned is set by CheckForce when the ref has no mutable tag — check
-	// before the update-state switch so StatePinned does not fall to the default branch.
-	if checkResult.FailureClass == imagecheck.FailureClassDigestOnlyPinned {
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"digest_only_pinned",
-			"image is digest-pinned with no mutable tag; force refresh has no target",
-		)
-
-		return
-	}
-
-	switch checkResult.UpdateState {
-	case imagecheck.StateUpdateAvailable:
-		// always allowed
-	case imagecheck.StateSemverPinned, imagecheck.StateMonitor:
-		if !override {
-			apierr.WriteError(
-				resp,
-				http.StatusConflict,
-				"policy_blocked",
-				fmt.Sprintf(
-					"service update state is %q; pass X-Runhold-Override: true to force refresh",
-					checkResult.UpdateState,
-				),
-			)
-
-			return
-		}
-	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
-		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"not_override_eligible",
-			fmt.Sprintf(
-				"service update state is %q; resolve the registry issue first",
-				checkResult.UpdateState,
-			),
-		)
-
-		return
-	default:
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"not_eligible",
-			fmt.Sprintf(
-				"service update state is %q; digest refresh not applicable",
-				checkResult.UpdateState,
-			),
-		)
-
+	if !writeIneligibleResponse(resp, &eval) {
 		return
 	}
 
@@ -379,38 +312,11 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		actor = "unknown"
 	}
 
-	oldDigest := sql.NullString{}
-	if svc.ImageDigest.Valid {
-		oldDigest = svc.ImageDigest
-	}
-
-	startedAt := time.Now().UTC()
-	prevState := buildRefreshPrevState(svc)
-
-	if checkResult.RemoteDigest == "" {
+	if eval.Class == maintenance.ClassNoRemoteDigest {
 		// Override bypasses policy gates (semver-pinned/monitor) but not registry failures.
 		// A digest refresh requires a resolved remote digest — use the restart endpoint
 		// for a restart-only operation when the registry is unreachable.
-		failClass := "no_remote_digest"
-		if checkResult.FailureClass != "" {
-			failClass = checkResult.FailureClass
-		}
-
-		_ = hdl.queries.InsertImageUpdateRun(req.Context(), &db.InsertImageUpdateRunParams{
-			ID:           uuid.New().String(),
-			ServiceID:    serviceID,
-			ImageRef:     svc.ImageRef,
-			OldDigest:    oldDigest,
-			Outcome:      outcomeSkipped,
-			FailureClass: sql.NullString{String: failClass, Valid: true},
-			FailureDetail: sql.NullString{
-				String: "registry unreachable; remote digest could not be resolved",
-				Valid:  true,
-			},
-			Actor:      actor,
-			StartedAt:  startedAt.Unix(),
-			FinishedAt: sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
-		})
+		_ = hdl.refresher.RecordSkip(req.Context(), svc, &eval, actor)
 
 		apierr.WriteError(
 			resp,
@@ -422,122 +328,79 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	result, err := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
-		AgentID:    svc.AgentID.String,
-		Action:     wire.ActionServiceDigestRefresh,
-		TargetID:   serviceID,
-		TargetType: audit.TargetService,
-		TargetName: svc.Name,
-		PrevState:  prevState,
-		Params:     map[string]string{paramDigest: checkResult.RemoteDigest},
-	})
-
-	outcome, failureDetail := outcomeApplied, ""
-	newDigest := sql.NullString{String: checkResult.RemoteDigest, Valid: true}
-
-	if err != nil {
-		outcome = outcomeFailed
-		failureDetail = err.Error()
-		newDigest = sql.NullString{}
-	} else if result.Status == wire.ActionStatusFailure {
-		outcome = outcomeFailed
-
-		if result.Error != nil {
-			failureDetail = result.Error.Message
-		}
-
-		newDigest = sql.NullString{}
-	}
-
-	histFailureClass := sql.NullString{}
-
-	if outcome == outcomeFailed {
-		cls := "refresh_error"
-		if checkResult.FailureClass != "" {
-			cls = checkResult.FailureClass
-		}
-
-		histFailureClass = sql.NullString{String: cls, Valid: true}
-	}
-
-	histErr := hdl.queries.InsertImageUpdateRun(req.Context(), &db.InsertImageUpdateRunParams{
-		ID:            uuid.New().String(),
-		ServiceID:     serviceID,
-		ImageRef:      svc.ImageRef,
-		OldDigest:     oldDigest,
-		NewDigest:     newDigest,
-		Outcome:       outcome,
-		FailureClass:  histFailureClass,
-		FailureDetail: sql.NullString{String: failureDetail, Valid: failureDetail != ""},
-		Actor:         actor,
-		StartedAt:     startedAt.Unix(),
-		FinishedAt:    sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
-	})
-	if histErr != nil {
-		logger.L().Warn("record refresh history",
-			slog.String("service", serviceID),
-			slog.String("err", histErr.Error()))
-	}
-
-	if hdl.bus != nil {
-		evtType := eventbus.EventDigestRefreshApplied
-
-		switch outcome {
-		case outcomeFailed:
-			evtType = eventbus.EventDigestRefreshFailed
-		case outcomeSkipped:
-			evtType = eventbus.EventDigestRefreshSkipped
-		}
-
-		hdl.bus.Publish(eventbus.Event{
-			Type: evtType,
-			Payload: map[string]string{
-				"serviceId": serviceID,
-				"imageRef":  svc.ImageRef,
-				"outcome":   outcome,
-				"actor":     actor,
-			},
-		})
-	}
-
+	applyResult, err := hdl.refresher.Apply(req.Context(), svc, &eval, actor)
 	if err != nil {
 		writeDispatchError(resp, err)
 
 		return
 	}
 
-	if result.Status == wire.ActionStatusFailure {
-		writeActionFailure(resp, result)
+	if applyResult.Result.Status == wire.ActionStatusFailure {
+		writeActionFailure(resp, applyResult.Result)
 
 		return
 	}
 
-	writeAccepted(resp, result.OperationID, actionAcceptedMsgF)
+	writeAccepted(resp, applyResult.Result.OperationID, actionAcceptedMsgF)
 }
 
-// buildRefreshPrevState captures the service's image fields for audit.
-func buildRefreshPrevState(svc *db.Service) string {
-	type prevState struct {
-		Name        string `json:"name"`
-		ImageRef    string `json:"imageRef"`
-		ImageDigest string `json:"imageDigest,omitempty"`
-	}
+// writeIneligibleResponse writes the 409 response for every EligibilityClass that RefreshDigest
+// must reject outright. Returns false when a response was written (caller should return
+// immediately); returns true for ClassEligible and ClassNoRemoteDigest, which the caller handles
+// itself.
+func writeIneligibleResponse(resp http.ResponseWriter, eval *maintenance.Evaluation) bool {
+	switch eval.Class {
+	case maintenance.ClassEligible, maintenance.ClassNoRemoteDigest:
+		// Handled by the caller.
+		return true
+	case maintenance.ClassDigestOnlyPinned:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"digest_only_pinned",
+			"image is digest-pinned with no mutable tag; force refresh has no target",
+		)
 
-	digest := ""
-	if svc.ImageDigest.Valid {
-		digest = svc.ImageDigest.String
-	}
+		return false
+	case maintenance.ClassPolicyBlocked:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"policy_blocked",
+			fmt.Sprintf(
+				"service update state is %q; pass X-Runhold-Override: true to force refresh",
+				eval.Check.UpdateState,
+			),
+		)
 
-	data, err := json.Marshal(prevState{
-		Name:        svc.Name,
-		ImageRef:    svc.ImageRef,
-		ImageDigest: digest,
-	})
-	if err != nil {
-		return ""
-	}
+		return false
+	case maintenance.ClassRegistryFailure:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"not_override_eligible",
+			fmt.Sprintf(
+				"service update state is %q; resolve the registry issue first",
+				eval.Check.UpdateState,
+			),
+		)
 
-	return string(data)
+		return false
+	case maintenance.ClassNotEligible:
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"not_eligible",
+			fmt.Sprintf(
+				"service update state is %q; digest refresh not applicable",
+				eval.Check.UpdateState,
+			),
+		)
+
+		return false
+	default:
+		return true
+	}
 }
 
 // isProtected returns true if labels JSON contains "runhold.prune.protect": "true".

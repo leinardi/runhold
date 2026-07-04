@@ -41,6 +41,10 @@ func (r Role) HasAtLeast(required Role) bool {
 	return r == required
 }
 
+// SourceScheduler identifies an Identity synthesized by the internal maintenance scheduler
+// (roadmap §16.4a) rather than an authenticated HTTP caller.
+const SourceScheduler = "scheduler"
+
 // Identity carries authenticated caller information attached to a request context.
 type Identity struct {
 	// Actor is the authenticated username or token name.
@@ -48,7 +52,7 @@ type Identity struct {
 	// Role is the authorization level granted.
 	Role Role
 	// Source identifies the auth mode that produced this identity
-	// ("reverse_proxy", "local_admin", "api_token").
+	// ("reverse_proxy", "local_admin", "api_token", "scheduler").
 	Source string
 }
 

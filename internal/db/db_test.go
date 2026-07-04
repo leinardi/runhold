@@ -588,3 +588,150 @@ func TestUpsertAndListNodes(t *testing.T) {
 		t.Errorf("os: got %q, want %q", node.OS, "linux")
 	}
 }
+
+func TestInsertFinishAndGetOpsRun(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	started := time.Now().UTC().Truncate(time.Second)
+
+	err := queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+		RunID:     "run-1",
+		JobName:   "digest-refresh",
+		JobType:   "digest_refresh",
+		Trigger:   "schedule",
+		Actor:     "scheduler",
+		Status:    "running",
+		StartedAt: started,
+	})
+	if err != nil {
+		t.Fatalf("insert ops run: %v", err)
+	}
+
+	ended := started.Add(time.Minute)
+
+	err = queries.FinishOpsRun(ctx, &db.FinishOpsRunParams{
+		RunID:       "run-1",
+		Status:      "completed",
+		EndedAt:     ended,
+		SummaryJSON: `{"scanned":1,"updated":1,"skipped":0,"failed":0}`,
+		DetailJSON:  `[{"service":"web"}]`,
+	})
+	if err != nil {
+		t.Fatalf("finish ops run: %v", err)
+	}
+
+	run, err := queries.GetOpsRunByRunID(ctx, "run-1")
+	if err != nil {
+		t.Fatalf("get ops run: %v", err)
+	}
+
+	if run.Status != "completed" {
+		t.Errorf("status: got %q, want %q", run.Status, "completed")
+	}
+
+	if !run.EndedAt.Valid || !run.EndedAt.Time.Equal(ended) {
+		t.Errorf("ended_at: got %v, want %v", run.EndedAt, ended)
+	}
+
+	if run.DryRun {
+		t.Error("dry_run: got true, want false")
+	}
+}
+
+func TestListAndCountOpsRuns_Filters(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second)
+
+	insert := func(runID, jobName, jobType, status string, startedAt time.Time) {
+		t.Helper()
+
+		err := queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+			RunID:     runID,
+			JobName:   jobName,
+			JobType:   jobType,
+			Trigger:   "manual",
+			Actor:     "admin",
+			Status:    status,
+			StartedAt: startedAt,
+		})
+		if err != nil {
+			t.Fatalf("insert ops run %q: %v", runID, err)
+		}
+	}
+
+	insert("run-a", "digest-refresh", "digest_refresh", "completed", now)
+	insert("run-b", "image-scan", "scan", "completed", now.Add(time.Second))
+	insert("run-c", "digest-refresh", "digest_refresh", "skipped", now.Add(2*time.Second))
+
+	runs, err := queries.ListOpsRuns(ctx, &db.OpsHistoryFilterParams{
+		JobName: "digest-refresh",
+		Limit:   10,
+	})
+	if err != nil {
+		t.Fatalf("list ops runs: %v", err)
+	}
+
+	if len(runs) != 2 {
+		t.Fatalf("expected 2 runs for job_name=digest-refresh, got %d", len(runs))
+	}
+
+	// Most recent first.
+	if runs[0].RunID != "run-c" {
+		t.Errorf("runs[0].RunID = %q, want run-c", runs[0].RunID)
+	}
+
+	count, err := queries.CountOpsRuns(ctx, &db.OpsHistoryFilterParams{JobType: "scan"})
+	if err != nil {
+		t.Fatalf("count ops runs: %v", err)
+	}
+
+	if count != 1 {
+		t.Errorf("count for job_type=scan: got %d, want 1", count)
+	}
+
+	latest, err := queries.LatestOpsRunPerJob(ctx)
+	if err != nil {
+		t.Fatalf("latest ops run per job: %v", err)
+	}
+
+	if len(latest) != 2 {
+		t.Fatalf("expected 2 distinct jobs, got %d", len(latest))
+	}
+}
+
+func TestMarkOrphanedOpsRuns(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second)
+
+	err := queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+		RunID:     "run-orphan",
+		JobName:   "digest-refresh",
+		JobType:   "digest_refresh",
+		Trigger:   "schedule",
+		Actor:     "scheduler",
+		Status:    "running",
+		StartedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("insert ops run: %v", err)
+	}
+
+	err = queries.MarkOrphanedOpsRuns(ctx, now.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("mark orphaned ops runs: %v", err)
+	}
+
+	run, err := queries.GetOpsRunByRunID(ctx, "run-orphan")
+	if err != nil {
+		t.Fatalf("get ops run: %v", err)
+	}
+
+	if run.Status != "failed" {
+		t.Errorf("status after orphan recovery: got %q, want failed", run.Status)
+	}
+}

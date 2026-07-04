@@ -135,6 +135,21 @@ type Node struct {
 	LastPruneResult sql.NullString
 }
 
+type OpsHistory struct {
+	ID          int64
+	RunID       string
+	JobName     string
+	JobType     string
+	Trigger     string
+	Actor       string
+	Status      string
+	DryRun      int64
+	StartedAt   string
+	EndedAt     sql.NullString
+	SummaryJson sql.NullString
+	DetailJson  sql.NullString
+}
+
 type Secret struct {
 	ID          int64
 	SecretID    string

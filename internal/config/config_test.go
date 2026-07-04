@@ -100,6 +100,207 @@ terminal:
 // (mapstructure WeaklyTypedInput splits a comma-separated string into []string): the terminal
 // config's default_shells is the only []string field in Config, so this is the one place that
 // path can silently regress.
+func TestLoad_MaintenanceDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.Timezone != "UTC" {
+		t.Errorf("default Maintenance.Timezone = %q, want UTC", cfg.Maintenance.Timezone)
+	}
+
+	if cfg.Maintenance.DigestRefresh.Enabled {
+		t.Error("default DigestRefresh.Enabled should be false")
+	}
+
+	if cfg.Maintenance.DigestRefresh.Schedule != "0 4 * * *" {
+		t.Errorf(
+			"default DigestRefresh.Schedule = %q, want \"0 4 * * *\"",
+			cfg.Maintenance.DigestRefresh.Schedule,
+		)
+	}
+
+	if cfg.Maintenance.DigestRefresh.Concurrency != 1 {
+		t.Errorf(
+			"default DigestRefresh.Concurrency = %d, want 1",
+			cfg.Maintenance.DigestRefresh.Concurrency,
+		)
+	}
+
+	if !cfg.Maintenance.DigestRefresh.Targets.SwarmServices.Enabled {
+		t.Error("default Targets.SwarmServices.Enabled should be true")
+	}
+
+	if cfg.Maintenance.DigestRefresh.Targets.ComposeContainers.Enabled {
+		t.Error("default Targets.ComposeContainers.Enabled should be false")
+	}
+
+	if cfg.Maintenance.ImageScan.Mode != config.ImageScanModeMonitorOnly {
+		t.Errorf(
+			"default ImageScan.Mode = %q, want %q",
+			cfg.Maintenance.ImageScan.Mode,
+			config.ImageScanModeMonitorOnly,
+		)
+	}
+}
+
+func TestLoad_MaintenanceInvalidCron(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  digest_refresh:
+    schedule: "not a cron expression"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for invalid cron schedule, got nil")
+	}
+}
+
+func TestLoad_MaintenanceInvalidTimezone(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  timezone: "Not/A_Zone"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for invalid timezone, got nil")
+	}
+}
+
+func TestLoad_MaintenanceEmptyTimezoneNormalizesToUTC(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  timezone: ""
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.Timezone != "UTC" {
+		t.Errorf("Maintenance.Timezone = %q, want normalized \"UTC\"", cfg.Maintenance.Timezone)
+	}
+}
+
+func TestLoad_MaintenanceSwarmServicesDisabledRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  digest_refresh:
+    targets:
+      swarm_services:
+        enabled: false
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for swarm_services.enabled=false, got nil")
+	}
+}
+
+func TestLoad_MaintenanceComposeTargetsRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  digest_refresh:
+    targets:
+      compose_containers:
+        enabled: true
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for compose_containers.enabled=true, got nil")
+	}
+}
+
+func TestLoad_MaintenanceInvalidScanMode(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  image_scan:
+    mode: "aggressive"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for invalid image_scan.mode, got nil")
+	}
+}
+
+func TestLoad_MaintenanceScheduleEnvOverride(t *testing.T) {
+	t.Setenv("RUNHOLD_MAINTENANCE__DIGEST_REFRESH__SCHEDULE", "*/5 * * * *")
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.DigestRefresh.Schedule != "*/5 * * * *" {
+		t.Errorf(
+			"DigestRefresh.Schedule = %q, want \"*/5 * * * *\"",
+			cfg.Maintenance.DigestRefresh.Schedule,
+		)
+	}
+}
+
 func TestLoad_TerminalDefaultShellsEnvOverride(t *testing.T) {
 	t.Setenv("RUNHOLD_TERMINAL__DEFAULT_SHELLS", "/bin/ash,/bin/dash")
 

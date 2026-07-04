@@ -38,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/maintenance"
 )
 
 const contentTypeJSON = "application/json"
@@ -119,16 +120,25 @@ type Handler struct {
 	dispatcher *dispatcher.Dispatcher
 	checker    imageChecker
 	bus        *eventbus.Bus
+	refresher  *maintenance.Refresher
 }
 
-// New returns a Handler.
+// New returns a Handler. RefreshDigest delegates its eligibility check and dispatch to a
+// maintenance.Refresher built from the same checker/dispatcher/bus, so the manual HTTP trigger and
+// the v0.4a scheduler share one code path.
 func New(
 	queries *db.Queries,
 	disp *dispatcher.Dispatcher,
 	checker imageChecker,
 	bus *eventbus.Bus,
 ) *Handler {
-	return &Handler{queries: queries, dispatcher: disp, checker: checker, bus: bus}
+	return &Handler{
+		queries:    queries,
+		dispatcher: disp,
+		checker:    checker,
+		bus:        bus,
+		refresher:  maintenance.NewRefresher(queries, checker, disp, bus),
+	}
 }
 
 // List handles GET /api/services.

@@ -20,6 +20,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -30,11 +31,25 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
+	"github.com/robfig/cron/v3"
 )
 
 const (
 	envPrefix       = "RUNHOLD_"
 	envHierarchySep = "__"
+)
+
+// errComposeTargetsUnsupported is returned when maintenance.digest_refresh.targets.compose_containers
+// is enabled — Compose project/service grouping does not exist until v0.6 (roadmap §16.6).
+var errComposeTargetsUnsupported = errors.New(
+	"maintenance.digest_refresh.targets.compose_containers: not supported yet — Swarm services only",
+)
+
+// errSwarmTargetsDisabled is returned when maintenance.digest_refresh.targets.swarm_services is
+// disabled — with compose_containers unsupported (see errComposeTargetsUnsupported above), that
+// would leave the job with no eligible target kind at all.
+var errSwarmTargetsDisabled = errors.New(
+	"maintenance.digest_refresh.targets.swarm_services.enabled: must be true — it is the only supported target kind",
 )
 
 const defaultConfigYAML = `
@@ -58,6 +73,22 @@ terminal:
   max_session_lifetime: 4h
   require_reauth: true
   record_metadata: true
+maintenance:
+  timezone: UTC
+  digest_refresh:
+    enabled: false
+    schedule: "0 4 * * *"
+    concurrency: 1
+    dry_run: false
+    targets:
+      swarm_services:
+        enabled: true
+      compose_containers:
+        enabled: false
+  image_scan:
+    enabled: false
+    schedule: "30 8 * * *"
+    mode: monitor-only
 `
 
 // ServerConfig holds HTTP server settings.
@@ -158,15 +189,60 @@ type TerminalConfig struct {
 	RecordMetadata     bool          `koanf:"record_metadata"`
 }
 
+// ImageScanModeMonitorOnly is the only supported mode for the image_scan job — scan jobs never
+// mutate runtime state (roadmap §16.4a, maintenance.md §10.4).
+const ImageScanModeMonitorOnly = "monitor-only"
+
+// TargetSelectorConfig scopes a maintenance job to a subset of targets via label matching.
+type TargetSelectorConfig struct {
+	Enabled       bool              `koanf:"enabled"`
+	IncludeLabels map[string]string `koanf:"include_labels"`
+	ExcludeLabels map[string]string `koanf:"exclude_labels"`
+}
+
+// TargetsConfig lists the target kinds a digest-refresh job may scope to.
+// ComposeContainers is accepted for forward-compatibility with v0.6 Compose support but must be
+// disabled — Compose grouping does not exist yet (roadmap §16.6).
+type TargetsConfig struct {
+	SwarmServices     TargetSelectorConfig `koanf:"swarm_services"`
+	ComposeContainers TargetSelectorConfig `koanf:"compose_containers"`
+}
+
+// DigestRefreshJobConfig configures the scheduled same-reference digest refresh job
+// (maintenance.md §10.3).
+type DigestRefreshJobConfig struct {
+	Enabled     bool          `koanf:"enabled"`
+	Schedule    string        `koanf:"schedule"`
+	Targets     TargetsConfig `koanf:"targets"`
+	Concurrency int           `koanf:"concurrency"`
+	DryRun      bool          `koanf:"dry_run"`
+}
+
+// ImageScanJobConfig configures the scheduled monitor-only image scan job (maintenance.md §10.4).
+type ImageScanJobConfig struct {
+	Enabled  bool   `koanf:"enabled"`
+	Schedule string `koanf:"schedule"`
+	Mode     string `koanf:"mode"`
+}
+
+// MaintenanceConfig holds the scheduled-maintenance settings (roadmap §16.4a).
+// Jobs are file-defined only in v0.4a; UI job creation/editing is deferred.
+type MaintenanceConfig struct {
+	Timezone      string                 `koanf:"timezone"`
+	DigestRefresh DigestRefreshJobConfig `koanf:"digest_refresh"`
+	ImageScan     ImageScanJobConfig     `koanf:"image_scan"`
+}
+
 // Config is the root configuration object for the controller.
 type Config struct {
-	Server     ServerConfig     `koanf:"server"`
-	Log        LogConfig        `koanf:"log"`
-	DB         DBConfig         `koanf:"db"`
-	Auth       AuthConfig       `koanf:"auth"`
-	Image      ImageConfig      `koanf:"image"`
-	Terminal   TerminalConfig   `koanf:"terminal"`
-	Registries []RegistryConfig `koanf:"registries"`
+	Server      ServerConfig      `koanf:"server"`
+	Log         LogConfig         `koanf:"log"`
+	DB          DBConfig          `koanf:"db"`
+	Auth        AuthConfig        `koanf:"auth"`
+	Image       ImageConfig       `koanf:"image"`
+	Terminal    TerminalConfig    `koanf:"terminal"`
+	Maintenance MaintenanceConfig `koanf:"maintenance"`
+	Registries  []RegistryConfig  `koanf:"registries"`
 }
 
 // Load builds a Config from defaults, an optional YAML file, and environment variables.
@@ -197,7 +273,70 @@ func Load(configPath string) (*Config, error) {
 		)
 	}
 
+	err = validateMaintenance(&cfg.Maintenance)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+// validateMaintenance checks the scheduled-maintenance config: timezone, cron expressions, and
+// image-scan mode. Schedules are validated even when a job is disabled, so a typo surfaces at
+// startup rather than silently on the first would-be run.
+func validateMaintenance(cfg *MaintenanceConfig) error {
+	timezone := cfg.Timezone
+	if timezone == "" {
+		timezone = "UTC"
+	}
+
+	_, err := time.LoadLocation(timezone)
+	if err != nil {
+		return fmt.Errorf("maintenance.timezone %q: %w", cfg.Timezone, err)
+	}
+
+	cfg.Timezone = timezone
+
+	if cfg.DigestRefresh.Schedule != "" {
+		_, err = cron.ParseStandard(cfg.DigestRefresh.Schedule)
+		if err != nil {
+			return fmt.Errorf(
+				"maintenance.digest_refresh.schedule %q: %w",
+				cfg.DigestRefresh.Schedule,
+				err,
+			)
+		}
+	}
+
+	if cfg.DigestRefresh.Targets.ComposeContainers.Enabled {
+		return errComposeTargetsUnsupported
+	}
+
+	if !cfg.DigestRefresh.Targets.SwarmServices.Enabled {
+		return errSwarmTargetsDisabled
+	}
+
+	if cfg.DigestRefresh.Concurrency < 1 {
+		cfg.DigestRefresh.Concurrency = 1
+	}
+
+	if cfg.ImageScan.Schedule != "" {
+		_, err = cron.ParseStandard(cfg.ImageScan.Schedule)
+		if err != nil {
+			return fmt.Errorf("maintenance.image_scan.schedule %q: %w", cfg.ImageScan.Schedule, err)
+		}
+	}
+
+	if cfg.ImageScan.Mode == "" {
+		cfg.ImageScan.Mode = ImageScanModeMonitorOnly
+	} else if cfg.ImageScan.Mode != ImageScanModeMonitorOnly {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"maintenance.image_scan.mode %q: must be %q or empty",
+			cfg.ImageScan.Mode, ImageScanModeMonitorOnly,
+		)
+	}
+
+	return nil
 }
 
 // loadKoanf returns a koanf instance seeded with defaults, then overridden by an optional

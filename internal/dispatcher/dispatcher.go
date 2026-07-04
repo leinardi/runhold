@@ -224,6 +224,8 @@ func triggerFromSource(source string) audit.Trigger {
 	switch source {
 	case "api_token":
 		return audit.TriggerAPIToken
+	case identity.SourceScheduler:
+		return audit.TriggerSchedule
 	default:
 		return audit.TriggerManual
 	}

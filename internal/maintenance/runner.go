@@ -1,0 +1,744 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package maintenance
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
+
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/logger"
+)
+
+// defaultConcurrency bounds per-target concurrency for jobs that do not configure their own
+// (e.g. image_scan, which has no concurrency setting — see maintenance.md §10.4).
+const defaultConcurrency = 4
+
+// Run outcomes recorded per target in a run report's detail (maintenance.md §10.7).
+const (
+	resultUpdated      = "updated"
+	resultWouldRefresh = "would_refresh"
+	resultSkipped      = "skipped"
+	resultFailed       = "failed"
+)
+
+// Run-level statuses persisted to ops_history.status and reported in RunReport.Status
+// (maintenance.md §10.11).
+const (
+	statusRunning   = "running"
+	statusCompleted = "completed"
+	statusFailed    = "failed"
+	statusPartial   = "partial"
+	statusSkipped   = "skipped"
+)
+
+// Eventbus payload keys shared by the job.run_* events.
+const (
+	payloadJobName = "jobName"
+	payloadJobType = "jobType"
+	payloadRunID   = "runId"
+	payloadStatus  = "status"
+	payloadTrigger = "trigger"
+	payloadReason  = "reason"
+)
+
+const auditActionJobRun = "job.run"
+
+// ErrUnknownJob is returned when Run is called with a name that is not a configured job.
+// Only configured jobs can be triggered (maintenance.md §10.9).
+var ErrUnknownJob = errors.New("unknown maintenance job")
+
+// ErrJobLocked is returned when Run could not acquire the job-type lock because another run of a
+// conflicting type is already active. The blocked run is still recorded — skipped, never queued
+// (maintenance.md §10.11).
+var ErrJobLocked = errors.New("maintenance job is locked by another run")
+
+// RunOptions configures a single job run.
+type RunOptions struct {
+	Trigger audit.Trigger
+	Actor   string
+	// DryRun previews the run without mutating anything. Scan-type jobs and a job's own
+	// config dry_run:true always behave as dry runs regardless of this flag.
+	DryRun bool
+	// Persist controls whether the run is recorded in ops_history. Scheduled and manual-job runs
+	// always persist; the manual HTTP dry-run preview (POST /api/jobs/{name}/run {"dryRun":true})
+	// returns its report synchronously without persisting one.
+	Persist bool
+}
+
+// TargetResult is the outcome for a single target within a run (maintenance.md §10.7).
+type TargetResult struct {
+	ServiceID  string `json:"serviceId"`
+	Service    string `json:"service"`
+	Node       string `json:"node,omitempty"`
+	Image      string `json:"image"`
+	OldDigest  string `json:"oldDigest,omitempty"`
+	NewDigest  string `json:"newDigest,omitempty"`
+	Result     string `json:"result"`
+	Detail     string `json:"detail,omitempty"`
+	DurationMS int64  `json:"durationMs"`
+}
+
+// RunSummary aggregates per-target outcomes for a run.
+type RunSummary struct {
+	Scanned int `json:"scanned"`
+	Updated int `json:"updated"`
+	Skipped int `json:"skipped"`
+	Failed  int `json:"failed"`
+}
+
+// RunReport is the full result of a single job run.
+type RunReport struct {
+	RunID      string
+	JobName    string
+	JobType    JobType
+	Trigger    audit.Trigger
+	Actor      string
+	Status     string // running / completed / failed / partial / skipped
+	DryRun     bool
+	Started    time.Time
+	Ended      time.Time
+	Summary    RunSummary
+	Targets    []TargetResult
+	SkipReason string
+}
+
+// Runner executes maintenance jobs — the shared engine behind the scheduler and manual triggers
+// (maintenance.md §10.12: "manual and scheduled runs share the same operation engine").
+type Runner struct {
+	queries   *db.Queries
+	refresher *Refresher
+	auditor   audit.Auditor
+	bus       *eventbus.Bus
+	locks     *LockManager
+	jobs      map[string]JobDefinition
+}
+
+// NewRunner returns a Runner for the given normalized job set.
+func NewRunner(
+	queries *db.Queries,
+	refresher *Refresher,
+	auditor audit.Auditor,
+	bus *eventbus.Bus,
+	locks *LockManager,
+	jobs []JobDefinition,
+) *Runner {
+	jobMap := make(map[string]JobDefinition, len(jobs))
+	for idx := range jobs {
+		jobMap[jobs[idx].Name] = jobs[idx]
+	}
+
+	return &Runner{
+		queries:   queries,
+		refresher: refresher,
+		auditor:   auditor,
+		bus:       bus,
+		locks:     locks,
+		jobs:      jobMap,
+	}
+}
+
+// Jobs returns the configured jobs, sorted by name.
+func (rn *Runner) Jobs() []JobDefinition {
+	result := make([]JobDefinition, 0, len(rn.jobs))
+	for name := range rn.jobs {
+		result = append(result, rn.jobs[name])
+	}
+
+	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+
+	return result
+}
+
+// Job returns a single configured job definition.
+func (rn *Runner) Job(name string) (JobDefinition, bool) {
+	job, ok := rn.jobs[name]
+
+	return job, ok
+}
+
+// RecoverOrphans marks any run left in "running" status (e.g. after a controller crash) as
+// failed. Call once at startup, before the scheduler starts dispatching.
+func (rn *Runner) RecoverOrphans(ctx context.Context) error {
+	err := rn.queries.MarkOrphanedOpsRuns(ctx, time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("recover orphaned ops runs: %w", err)
+	}
+
+	return nil
+}
+
+// Run executes jobName once. It never queues: if a conflicting job type is already running, the
+// attempt is recorded as a skipped run and ErrJobLocked is returned.
+func (rn *Runner) Run(ctx context.Context, jobName string, opts RunOptions) (RunReport, error) {
+	job, ok := rn.jobs[jobName]
+	if !ok {
+		return RunReport{}, fmt.Errorf("%w: %q", ErrUnknownJob, jobName)
+	}
+
+	runID := uuid.New().String()
+	started := time.Now().UTC()
+
+	release, holder, acquired := rn.locks.TryAcquire(job.Type, HolderInfo{
+		RunID: runID, JobName: jobName, Trigger: string(opts.Trigger), Since: started,
+	})
+	if !acquired {
+		return rn.recordSkippedRun(ctx, runID, &job, opts, started, holder)
+	}
+
+	defer release()
+
+	effectiveDryRun := opts.DryRun || job.DryRun || job.Type == JobTypeScan
+
+	if opts.Persist {
+		err := rn.queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+			RunID: runID, JobName: jobName, JobType: string(job.Type),
+			Trigger: string(opts.Trigger), Actor: opts.Actor,
+			Status: statusRunning, DryRun: effectiveDryRun, StartedAt: started,
+		})
+		if err != nil {
+			return RunReport{}, fmt.Errorf("insert ops run: %w", err)
+		}
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{
+			Type: eventbus.EventJobRunStarted,
+			Payload: map[string]string{
+				payloadJobName: jobName, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadTrigger: string(opts.Trigger),
+			},
+		})
+	}
+
+	targets, err := rn.discoverTargets(ctx, &job)
+	if err != nil {
+		return rn.failRun(ctx, runID, &job, opts, started,
+			fmt.Errorf("discover targets for job %q: %w", jobName, err))
+	}
+
+	results, summary := rn.evaluateTargets(ctx, &job, targets, effectiveDryRun, opts.Actor)
+
+	status := runStatus(summary)
+	ended := time.Now().UTC()
+
+	var finishErr error
+
+	if opts.Persist {
+		finishErr = rn.finishRun(ctx, runID, status, ended, summary, results)
+		if finishErr != nil {
+			logger.L().
+				Error("finish ops run", slog.String("run_id", runID), slog.String("err", finishErr.Error()))
+		}
+	}
+
+	rn.recordRunAudit(ctx, jobName, opts, started, ended, status, effectiveDryRun, summary)
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{
+			Type: eventbus.EventJobRunCompleted,
+			Payload: map[string]string{
+				payloadJobName: jobName, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadStatus: status, payloadTrigger: string(opts.Trigger),
+			},
+		})
+	}
+
+	report := RunReport{
+		RunID: runID, JobName: jobName, JobType: job.Type, Trigger: opts.Trigger, Actor: opts.Actor,
+		Status: status, DryRun: effectiveDryRun, Started: started, Ended: ended,
+		Summary: summary, Targets: results,
+	}
+
+	if finishErr != nil {
+		return report, fmt.Errorf(
+			"job %q completed with status %s but the durable run report was not persisted: %w",
+			jobName,
+			status,
+			finishErr,
+		)
+	}
+
+	return report, nil
+}
+
+// failRun handles a run that could not proceed past target discovery: the persisted row (if any)
+// is finished as failed, a failure audit event is recorded, and job.run_completed is published
+// with status=failed, so a discovery error never leaves a durable row stuck at status=running.
+func (rn *Runner) failRun(
+	ctx context.Context,
+	runID string,
+	job *JobDefinition,
+	opts RunOptions,
+	started time.Time,
+	runErr error,
+) (RunReport, error) {
+	ended := time.Now().UTC()
+
+	if opts.Persist {
+		finErr := rn.finishRun(ctx, runID, statusFailed, ended, RunSummary{}, nil)
+		if finErr != nil {
+			logger.L().
+				Error("finish failed ops run", slog.String("run_id", runID), slog.String("err", finErr.Error()))
+		}
+	}
+
+	if rn.auditor != nil {
+		auditErr := rn.auditor.Record(ctx, &audit.Event{
+			Trigger: opts.Trigger, Actor: opts.Actor, TargetType: audit.TargetJob,
+			TargetID: job.Name, TargetName: job.Name, Action: auditActionJobRun,
+			Result: audit.ResultFailure, ErrorDetails: runErr.Error(),
+			StartedAt: started, EndedAt: ended,
+		})
+		if auditErr != nil {
+			logger.L().
+				Warn("record job run failure audit", slog.String("job", job.Name), slog.String("err", auditErr.Error()))
+		}
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{
+			Type: eventbus.EventJobRunCompleted,
+			Payload: map[string]string{
+				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadStatus: statusFailed, payloadTrigger: string(opts.Trigger),
+			},
+		})
+	}
+
+	return RunReport{
+		RunID:   runID,
+		JobName: job.Name,
+		JobType: job.Type,
+		Trigger: opts.Trigger,
+		Actor:   opts.Actor,
+		Status:  statusFailed,
+		Started: started,
+		Ended:   ended,
+	}, runErr
+}
+
+func runStatus(summary RunSummary) string {
+	switch {
+	case summary.Failed > 0 && summary.Updated == 0 && summary.Skipped == 0:
+		return statusFailed
+	case summary.Failed > 0:
+		return statusPartial
+	default:
+		return statusCompleted
+	}
+}
+
+func (rn *Runner) finishRun(
+	ctx context.Context,
+	runID, status string,
+	ended time.Time,
+	summary RunSummary,
+	results []TargetResult,
+) error {
+	summaryJSON, err := json.Marshal(summary)
+	if err != nil {
+		logger.L().
+			Warn("marshal run summary", slog.String("run_id", runID), slog.String("err", err.Error()))
+	}
+
+	detailJSON, err := json.Marshal(results)
+	if err != nil {
+		logger.L().
+			Warn("marshal run detail", slog.String("run_id", runID), slog.String("err", err.Error()))
+	}
+
+	finErr := rn.queries.FinishOpsRun(ctx, &db.FinishOpsRunParams{
+		RunID: runID, Status: status, EndedAt: ended,
+		SummaryJSON: string(summaryJSON), DetailJSON: string(detailJSON),
+	})
+	if finErr != nil {
+		return fmt.Errorf("finish ops run %s: %w", runID, finErr)
+	}
+
+	return nil
+}
+
+func (rn *Runner) recordSkippedRun(
+	ctx context.Context,
+	runID string,
+	job *JobDefinition,
+	opts RunOptions,
+	started time.Time,
+	holder HolderInfo,
+) (RunReport, error) {
+	reason := fmt.Sprintf(
+		"skipped: a %s job run (%s, trigger=%s) is already active",
+		job.Type, holder.RunID, holder.Trigger,
+	)
+	ended := time.Now().UTC()
+
+	if opts.Persist {
+		err := rn.queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
+			RunID: runID, JobName: job.Name, JobType: string(job.Type),
+			Trigger: string(opts.Trigger), Actor: opts.Actor,
+			Status: statusSkipped, DryRun: opts.DryRun, StartedAt: started,
+		})
+		if err != nil {
+			logger.L().
+				Warn("insert skipped ops run", slog.String("run_id", runID), slog.String("err", err.Error()))
+		} else {
+			// Skipped runs never evaluate targets, so the reason has nowhere else to live in the
+			// persisted row; record it as a single synthetic detail entry (data-model.md §10.11).
+			detail := []TargetResult{{Result: resultSkipped, Detail: reason}}
+
+			finErr := rn.finishRun(ctx, runID, statusSkipped, ended, RunSummary{}, detail)
+			if finErr != nil {
+				logger.L().
+					Warn("finish skipped ops run", slog.String("run_id", runID), slog.String("err", finErr.Error()))
+			}
+		}
+	}
+
+	rn.recordSkipAudit(ctx, job.Name, opts, started, ended, reason)
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{
+			Type: eventbus.EventJobRunSkipped,
+			Payload: map[string]string{
+				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
+				payloadReason: reason,
+			},
+		})
+	}
+
+	return RunReport{
+		RunID:      runID,
+		JobName:    job.Name,
+		JobType:    job.Type,
+		Trigger:    opts.Trigger,
+		Actor:      opts.Actor,
+		Status:     statusSkipped,
+		Started:    started,
+		Ended:      ended,
+		SkipReason: reason,
+	}, ErrJobLocked
+}
+
+func (rn *Runner) recordRunAudit(
+	ctx context.Context,
+	jobName string,
+	opts RunOptions,
+	started, ended time.Time,
+	status string,
+	dryRun bool,
+	summary RunSummary,
+) {
+	if rn.auditor == nil {
+		return
+	}
+
+	action := auditActionJobRun
+	if dryRun {
+		action = "job.dry_run"
+	}
+
+	result := audit.ResultSuccess
+
+	switch status {
+	case statusFailed:
+		result = audit.ResultFailure
+	case statusPartial:
+		result = audit.ResultPartial
+	}
+
+	summaryJSON, marshalErr := json.Marshal(summary)
+	if marshalErr != nil {
+		logger.L().Warn("marshal run summary for audit",
+			slog.String("job", jobName), slog.String("err", marshalErr.Error()))
+	}
+
+	err := rn.auditor.Record(ctx, &audit.Event{
+		Trigger:    opts.Trigger,
+		Actor:      opts.Actor,
+		TargetType: audit.TargetJob,
+		TargetID:   jobName,
+		TargetName: jobName,
+		Action:     action,
+		PrevState:  string(summaryJSON),
+		Result:     result,
+		StartedAt:  started,
+		EndedAt:    ended,
+	})
+	if err != nil {
+		logger.L().
+			Warn("record job run audit", slog.String("job", jobName), slog.String("err", err.Error()))
+	}
+}
+
+func (rn *Runner) recordSkipAudit(
+	ctx context.Context,
+	jobName string,
+	opts RunOptions,
+	started, ended time.Time,
+	reason string,
+) {
+	if rn.auditor == nil {
+		return
+	}
+
+	err := rn.auditor.Record(ctx, &audit.Event{
+		Trigger:      opts.Trigger,
+		Actor:        opts.Actor,
+		TargetType:   audit.TargetJob,
+		TargetID:     jobName,
+		TargetName:   jobName,
+		Action:       "job.skip",
+		Result:       audit.ResultSuccess,
+		ErrorDetails: reason,
+		StartedAt:    started,
+		EndedAt:      ended,
+	})
+	if err != nil {
+		logger.L().
+			Warn("record job skip audit", slog.String("job", jobName), slog.String("err", err.Error()))
+	}
+}
+
+// discoverTargets lists the services a job should evaluate. Scan jobs have no target selector and
+// check every service; digest-refresh jobs apply the configured include/exclude label filters
+// (empty filters match every service — scheduled digest refresh is opt-out, not opt-in, by
+// default; see the eligibility-default decision recorded in docs/features/open-questions.md).
+func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db.Service, error) {
+	all, err := rn.queries.ListServices(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list services: %w", err)
+	}
+
+	if job.Type != JobTypeDigestRefresh {
+		return all, nil
+	}
+
+	sel := job.Targets.SwarmServices
+	if len(sel.IncludeLabels) == 0 && len(sel.ExcludeLabels) == 0 {
+		return all, nil
+	}
+
+	filtered := make([]db.Service, 0, len(all))
+
+	for idx := range all {
+		if matchesLabels(parseServiceLabels(&all[idx]), sel.IncludeLabels, sel.ExcludeLabels) {
+			filtered = append(filtered, all[idx])
+		}
+	}
+
+	return filtered, nil
+}
+
+func parseServiceLabels(svc *db.Service) map[string]string {
+	if !svc.Labels.Valid || svc.Labels.String == "" {
+		return nil
+	}
+
+	var lbls map[string]string
+
+	_ = json.Unmarshal([]byte(svc.Labels.String), &lbls)
+
+	return lbls
+}
+
+func (rn *Runner) evaluateTargets(
+	ctx context.Context,
+	job *JobDefinition,
+	targets []db.Service,
+	dryRun bool,
+	actor string,
+) ([]TargetResult, RunSummary) {
+	limit := job.Concurrency
+	if limit < 1 {
+		limit = defaultConcurrency
+	}
+
+	var (
+		resultsMu sync.Mutex
+		results   = make([]TargetResult, 0, len(targets))
+		summary   RunSummary
+	)
+
+	grp, gctx := errgroup.WithContext(ctx)
+	grp.SetLimit(limit)
+
+	for idx := range targets {
+		svc := &targets[idx]
+
+		grp.Go(func() error {
+			target := rn.evaluateTarget(gctx, svc, dryRun, actor)
+
+			resultsMu.Lock()
+			defer resultsMu.Unlock()
+
+			results = append(results, target)
+			summary.Scanned++
+
+			switch target.Result {
+			case resultUpdated, resultWouldRefresh:
+				summary.Updated++
+			case resultSkipped:
+				summary.Skipped++
+			case resultFailed:
+				summary.Failed++
+			}
+
+			return nil
+		})
+	}
+
+	_ = grp.Wait()
+
+	sort.Slice(results, func(i, j int) bool { return results[i].Service < results[j].Service })
+
+	return results, summary
+}
+
+func (rn *Runner) evaluateTarget(
+	ctx context.Context,
+	svc *db.Service,
+	dryRun bool,
+	actor string,
+) TargetResult {
+	start := time.Now()
+
+	target := TargetResult{ServiceID: svc.ServiceID, Service: svc.Name, Image: svc.ImageRef}
+	if svc.AgentID.Valid {
+		target.Node = svc.AgentID.String
+	}
+
+	if svc.ImageDigest.Valid {
+		target.OldDigest = svc.ImageDigest.String
+	}
+
+	if !svc.AgentID.Valid {
+		target.Result = resultSkipped
+		target.Detail = "agent offline"
+		target.DurationMS = time.Since(start).Milliseconds()
+
+		return target
+	}
+
+	eval, err := rn.refresher.Evaluate(ctx, svc, false)
+	if err != nil {
+		target.Result = resultFailed
+		target.Detail = err.Error()
+		target.DurationMS = time.Since(start).Milliseconds()
+
+		return target
+	}
+
+	switch eval.Class {
+	case ClassEligible:
+		target.NewDigest = eval.Check.RemoteDigest
+
+		if dryRun {
+			target.Result = resultWouldRefresh
+			target.Detail = "would refresh to new digest"
+		} else {
+			rn.applyEligibleTarget(ctx, svc, &eval, actor, &target)
+		}
+	case ClassNoRemoteDigest:
+		target.Result = resultFailed
+		target.Detail = "registry unreachable; cannot resolve remote digest"
+	case ClassRegistryFailure:
+		target.Result = resultFailed
+		target.Detail = registryFailureDetail(eval.Check.UpdateState)
+	case ClassPolicyBlocked:
+		target.Result = resultSkipped
+		target.Detail = "skipped: " + policyBlockedDetail(eval.Check.UpdateState)
+	case ClassDigestOnlyPinned:
+		target.Result = resultSkipped
+		target.Detail = "skipped: pinned digest"
+	case ClassNotEligible:
+		target.Result = resultSkipped
+		target.Detail = "up to date"
+	}
+
+	target.DurationMS = time.Since(start).Milliseconds()
+
+	return target
+}
+
+// applyEligibleTarget dispatches the digest refresh for a ClassEligible, non-dry-run target and
+// fills in the outcome. Split out of evaluateTarget to keep that function's classification switch
+// flat (the apply path has its own dispatch-error / action-failure / success branching).
+func (rn *Runner) applyEligibleTarget(
+	ctx context.Context,
+	svc *db.Service,
+	eval *Evaluation,
+	actor string,
+	target *TargetResult,
+) {
+	applyResult, applyErr := rn.refresher.Apply(ctx, svc, eval, actor)
+
+	switch {
+	case applyErr != nil:
+		target.Result = resultFailed
+		target.Detail = applyErr.Error()
+	case applyResult.Outcome == outcomeFailed:
+		target.Result = resultFailed
+
+		if applyResult.Result.Error != nil {
+			target.Detail = applyResult.Result.Error.Message
+		}
+	default:
+		target.Result = resultUpdated
+		target.NewDigest = applyResult.NewDigest
+		target.Detail = "refreshed to new digest"
+	}
+}
+
+func registryFailureDetail(state string) string {
+	switch state {
+	case imagecheck.StateAuthFailed:
+		return "registry auth failed"
+	case imagecheck.StateForbidden:
+		return "registry access forbidden"
+	case imagecheck.StateManifestMismatch:
+		return "manifest mismatch"
+	default:
+		return "registry error"
+	}
+}
+
+func policyBlockedDetail(state string) string {
+	switch state {
+	case imagecheck.StateSemverPinned:
+		return "semver-pinned"
+	case imagecheck.StateMonitor:
+		return "monitor-only"
+	default:
+		return "policy blocked"
+	}
+}

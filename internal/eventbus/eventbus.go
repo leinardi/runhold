@@ -46,6 +46,13 @@ const (
 	EventDigestRefreshFailed    EventType = "digest_refresh.failed"
 	EventDigestRefreshSkipped   EventType = "digest_refresh.skipped"
 	EventRegistryAuthFailed     EventType = "registry.auth_failed"
+
+	// EventJobRunStarted, EventJobRunCompleted, and EventJobRunSkipped are published by the
+	// maintenance Runner (roadmap §16.4a) so the browser stream and command palette can react to
+	// scheduled/manual job runs in real time.
+	EventJobRunStarted   EventType = "job.run_started"
+	EventJobRunCompleted EventType = "job.run_completed"
+	EventJobRunSkipped   EventType = "job.run_skipped"
 )
 
 // Event is a single published message on the bus.

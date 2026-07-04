@@ -212,6 +212,24 @@ type ImageCheck struct {
 	LastSuccessAt sql.NullInt64 // Unix seconds; invalid if never succeeded
 }
 
+// OpsHistory mirrors a row in the ops_history table — a durable maintenance-job run report
+// (roadmap §16.4a, maintenance.md §10.7). Separate from AuditEvent: one row per job run, holding
+// a multi-resource summary/detail, not a single-target audit trail entry.
+type OpsHistory struct {
+	ID          int64
+	RunID       string
+	JobName     string
+	JobType     string
+	Trigger     string
+	Actor       string
+	Status      string
+	DryRun      bool
+	StartedAt   time.Time
+	EndedAt     sql.NullTime
+	SummaryJSON sql.NullString
+	DetailJSON  sql.NullString
+}
+
 type ImageUpdateHistory struct {
 	ID            string
 	ServiceID     string
