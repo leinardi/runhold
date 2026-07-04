@@ -52,10 +52,14 @@ vi.mock('@/composables/useTimeFormat', () => ({
 vi.mock('vue-router', () => ({
   RouterLink: { template: '<a><slot/></a>', props: ['to'] },
 }))
-vi.mock('@lucide/vue', () => ({
-  ArrowRight: { template: '<span/>' },
-  TriangleAlert: { template: '<span/>' },
-}))
+vi.mock('@lucide/vue', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@lucide/vue')>()
+  return {
+    ...actual,
+    ArrowRight: { template: '<span/>' },
+    TriangleAlert: { template: '<span/>' },
+  }
+})
 
 const stubs = {
   Sidebar: true,

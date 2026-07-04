@@ -53,9 +53,17 @@
       "searchAriaLabel": "Search commands",
       "destructiveNote": "Destructive commands open a confirmation — they never run on Enter.",
       "noMatches": "No matches for \"{query}\"",
+      "confirm": "confirm",
+      "confirmBadge": "Opens a confirmation before running",
       "group": {
         "goto": "Go to",
-        "actions": "Actions"
+        "workloads": "Workloads",
+        "containers": "Containers",
+        "nodes": "Nodes",
+        "resources": "Resources",
+        "actions": "Actions",
+        "events": "Recent events",
+        "maintenance": "Maintenance"
       },
       "goto": {
         "dashboard": "Go to Dashboard",
@@ -67,8 +75,11 @@
         "activity": "Go to Activity",
         "settings": "Go to Settings"
       },
-      "action": {
-        "refreshDigests": "Refresh image digests (re-check all)"
+      "maintenanceJob": {
+        "runNow": "Run {name} now",
+        "dryRun": "Dry run {name}",
+        "refreshOpportunity": "Refresh digest — {name}",
+        "allAgentsOffline": "All agents are offline — action unavailable"
       },
       "footer": {
         "navigate": "navigate",

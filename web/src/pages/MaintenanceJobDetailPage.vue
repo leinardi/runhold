@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
@@ -154,6 +154,34 @@ type RunPhase = 'idle' | 'running' | 'done'
 const runPhase = ref<RunPhase>('idle')
 const showRunConfirm = ref(false)
 const showDryRun = ref(false)
+
+// Command palette deep link (?confirm=run|dryrun) — opens the same confirmation
+// surface as the action bar buttons, never executes directly (command-search.md).
+function confirmDeepLinkAction(confirm: unknown, jobType: Job['type']): 'run' | 'dryrun' | null {
+  if (confirm === 'run') return 'run'
+  if (confirm === 'dryrun' && jobType !== 'scan') return 'dryrun'
+  return null
+}
+
+function clearConfirmQuery() {
+  const { confirm: _drop, ...rest } = route.query
+  void router.replace({ query: rest })
+}
+
+function openConfirmDialog(action: 'run' | 'dryrun' | null) {
+  if (action === 'run') showRunConfirm.value = true
+  if (action === 'dryrun') showDryRun.value = true
+}
+
+// fallow-ignore-next-line complexity
+watch(job, (current) => {
+  if (!current) return
+  if (!isAdmin.value) return
+  const confirm = route.query?.['confirm']
+  if (!confirm) return
+  openConfirmDialog(confirmDeepLinkAction(confirm, current.type))
+  clearConfirmQuery()
+}, { immediate: true })
 
 function requestRun() {
   showRunConfirm.value = true

@@ -18,24 +18,13 @@
   -->
 
 <script setup lang="ts">
-import type { Component } from 'vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import {
-  LayoutDashboard,
-  Boxes,
-  Box,
-  Server,
-  Layers,
-  Wrench,
-  History,
-  Settings,
-  RefreshCw,
-  Search,
-} from '@lucide/vue'
+import { Search, ShieldAlert } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot } from 'reka-ui'
 import { useCommandPalette } from '@/composables/useCommandPalette'
+import { useCommandRegistry, type CommandCandidate, type CommandGroup } from '@/composables/useCommandRegistry'
 
 const { t } = useI18n()
 const { isOpen, close } = useCommandPalette()
@@ -44,31 +33,9 @@ const query = ref('')
 const selectedIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
-type GroupKey = 'goto' | 'actions'
+const { candidates } = useCommandRegistry(isOpen)
 
-type CommandEntry = {
-  group: GroupKey
-  label: string
-  icon: Component
-  route?: string
-  danger?: boolean
-  action?: () => void
-}
-
-const GO_TO_CMDS = computed<CommandEntry[]>(() => [
-  { group: 'goto', label: t('shell.commandPalette.goto.dashboard'), icon: LayoutDashboard, route: '/' },
-  { group: 'goto', label: t('shell.commandPalette.goto.workloads'), icon: Boxes, route: '/workloads' },
-  { group: 'goto', label: t('shell.commandPalette.goto.containers'), icon: Box, route: '/containers' },
-  { group: 'goto', label: t('shell.commandPalette.goto.nodes'), icon: Server, route: '/nodes' },
-  { group: 'goto', label: t('shell.commandPalette.goto.resources'), icon: Layers, route: '/resources' },
-  { group: 'goto', label: t('shell.commandPalette.goto.maintenance'), icon: Wrench, route: '/maintenance' },
-  { group: 'goto', label: t('shell.commandPalette.goto.activity'), icon: History, route: '/activity' },
-  { group: 'goto', label: t('shell.commandPalette.goto.settings'), icon: Settings, route: '/settings' },
-])
-
-const ACTION_CMDS = computed<CommandEntry[]>(() => [
-  { group: 'actions', label: t('shell.commandPalette.action.refreshDigests'), icon: RefreshCw, danger: false, action: () => {} },
-])
+const GROUP_ORDER: CommandGroup[] = ['goto', 'workloads', 'containers', 'nodes', 'resources', 'maintenance', 'events', 'actions']
 
 watch(isOpen, (val) => {
   if (!val) return
@@ -81,47 +48,37 @@ watch(query, () => {
   selectedIndex.value = 0
 })
 
-const commands = computed<CommandEntry[]>(() => [...GO_TO_CMDS.value, ...ACTION_CMDS.value])
-
 const filteredCommands = computed(() => {
   const normalizedQuery = query.value.trim().toLowerCase()
-  return commands.value
-    .filter((cmd) => !normalizedQuery || cmd.label.toLowerCase().includes(normalizedQuery))
+  return candidates.value
+    .filter((cmd) => {
+      if (!normalizedQuery) return true
+      if (cmd.label.toLowerCase().includes(normalizedQuery)) return true
+      if (cmd.hint?.toLowerCase().includes(normalizedQuery)) return true
+      return cmd.keywords?.some((keyword) => keyword.toLowerCase().includes(normalizedQuery)) ?? false
+    })
     .slice(0, 9)
 })
 
 const groupedCommands = computed(() => {
-  const groups: Array<{ key: GroupKey; name: string; items: CommandEntry[] }> = []
-  for (const [key, name] of [
-    ['goto', t('shell.commandPalette.group.goto')],
-    ['actions', t('shell.commandPalette.group.actions')],
-  ] as [GroupKey, string][]) {
+  const groups: Array<{ key: CommandGroup; name: string; items: CommandCandidate[] }> = []
+  for (const key of GROUP_ORDER) {
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    const name = t(`shell.commandPalette.group.${key}`)
     const items = filteredCommands.value.filter((cmd) => cmd.group === key)
     if (items.length > 0) groups.push({ key, name, items })
   }
   return groups
 })
 
-function navigate(route: string) {
-  void router.push(route)
+function runCommand(cmd: CommandCandidate) {
+  if (cmd.blockedReason) return
   close()
-}
-
-function runAction(action: () => void, danger: boolean) {
-  if (danger) {
-    close()
-    return
-  }
-  action()
-  close()
-}
-
-function runCommand(cmd: CommandEntry) {
   if (cmd.route) {
-    navigate(cmd.route)
+    void router.push(cmd.route)
     return
   }
-  runAction(cmd.action ?? (() => {}), Boolean(cmd.danger))
+  cmd.run?.()
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -201,11 +158,13 @@ function flatIndex(groupIndex: number, itemIndex: number) {
             </div>
             <button
               v-for="(cmd, itemIndex) in group.items"
-              :key="cmd.label"
+              :key="cmd.id"
               class="pal-item"
-              :class="{ active: flatIndex(groupIndex, itemIndex) === selectedIndex }"
+              :class="{ active: flatIndex(groupIndex, itemIndex) === selectedIndex, blocked: !!cmd.blockedReason }"
               role="option"
               :aria-selected="flatIndex(groupIndex, itemIndex) === selectedIndex"
+              :aria-disabled="!!cmd.blockedReason"
+              :title="cmd.blockedReason"
               @focus="selectedIndex = flatIndex(groupIndex, itemIndex)"
               @mouseenter="selectedIndex = flatIndex(groupIndex, itemIndex)"
               @click="runCommand(cmd)"
@@ -218,6 +177,20 @@ function flatIndex(groupIndex: number, itemIndex: number) {
                 aria-hidden="true"
               />
               <span class="pl">{{ cmd.label }}</span>
+              <span
+                v-if="cmd.blockedReason || cmd.hint"
+                class="ph mono"
+              >{{ cmd.blockedReason ?? cmd.hint }}</span>
+              <span
+                v-if="cmd.danger"
+                class="pd"
+                :title="t('shell.commandPalette.confirmBadge')"
+              >
+                <ShieldAlert
+                  :size="13"
+                  aria-hidden="true"
+                />{{ t('shell.commandPalette.confirm') }}
+              </span>
             </button>
           </div>
         </div>
@@ -335,10 +308,32 @@ function flatIndex(groupIndex: number, itemIndex: number) {
   flex: 1;
 }
 
+.pal-item .ph {
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
+}
+
+.pal-item .pd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-micro);
+  color: var(--warn-fg);
+}
+
 .pal-item.active,
-.pal-item:hover {
+.pal-item:not(.blocked):hover {
   background: var(--primary-bg);
   color: var(--primary);
+}
+
+.pal-item.active .ph {
+  color: var(--primary);
+}
+
+.pal-item.blocked {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .pal-foot {

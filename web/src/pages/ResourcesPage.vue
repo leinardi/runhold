@@ -57,8 +57,15 @@ function tabFromRouteParam(value: unknown): ResTab {
   return RES_TABS.some((tab) => tab.id === raw) ? raw as ResTab : 'networks'
 }
 
+// Command palette deep link (?q=) prefills the search box so a resource found
+// in the palette lands pre-filtered on this page (command-search.md).
+function searchQueryFromRoute(): string {
+  const raw = route.query?.['q']
+  return typeof raw === 'string' ? raw : ''
+}
+
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
-const searchQuery = ref('')
+const searchQuery = ref(searchQueryFromRoute())
 const sortKey = ref<string | null>(null)
 const sortDir = ref<SortDir>(null)
 
@@ -66,9 +73,16 @@ watch(
   () => route.params['type'],
   (value) => {
     activeTab.value = tabFromRouteParam(value)
-    searchQuery.value = ''
+    searchQuery.value = searchQueryFromRoute()
     sortKey.value = null
     sortDir.value = null
+  },
+)
+
+watch(
+  () => route.query?.['q'],
+  () => {
+    searchQuery.value = searchQueryFromRoute()
   },
 )
 

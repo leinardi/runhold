@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -90,6 +90,7 @@ const { isAdmin } = useSession()
 
 const serviceId = computed(() => route.params['workloadId'] as string)
 const showRemoveConfirm = ref(false)
+const showRefreshConfirm = ref(false)
 const showForceRefreshConfirm = ref(false)
 const showRuntime = ref(false)
 const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
@@ -401,6 +402,20 @@ const refreshRequiresOverride = computed(() => {
   return !!state && state !== 'update-available' && refreshableStates.has(state)
 })
 
+// Command palette deep link (?confirm=refresh-digest) — opens the same confirmation
+// surface as the action bar button, never executes directly (command-search.md).
+watch(service, (current) => {
+  if (!current || isAdmin.value === false) return
+  const confirm = route.query?.['confirm']
+  if (confirm === 'refresh-digest' && !refreshBlocked.value) {
+    showRefreshConfirm.value = true
+  }
+  if (confirm) {
+    const { confirm: _drop, ...rest } = route.query
+    void router.replace({ query: rest })
+  }
+}, { immediate: true })
+
 // Instances rows from tasks
 const instances = computed(() => tasks.value.map(task => task))
 
@@ -459,7 +474,11 @@ async function handleRemove() {
 
 // fallow-ignore-next-line complexity
 async function handleRefreshDigest(override = false) {
-  if (override) showForceRefreshConfirm.value = false
+  if (override) {
+    showForceRefreshConfirm.value = false
+  } else {
+    showRefreshConfirm.value = false
+  }
   actionPending.value = true
   try {
     await refreshDigest(serviceId.value, override)
@@ -518,7 +537,7 @@ async function handleCopyId() {
           <ActionBtn :icon="ScrollText" :label="t('workloads.detail.action.logs')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('logs')" />
           <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" :disabled="terminalDisabled" :reason="terminalReason" @click="openRuntime('terminal')" />
           <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="isBlocked || inFlight || actionPending" :reason="isBlocked ? t('workloads.detail.actionReason.agentOffline') : t('workloads.detail.actionReason.inFlight')" @click="handleRestart" />
-          <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="handleRefreshDigest" />
+          <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="showRefreshConfirm = true" />
           <ActionBtn :icon="FileJson" :label="t('workloads.detail.action.inspect')" @click="openRuntime('inspect')" />
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -826,6 +845,20 @@ async function handleCopyId() {
       </div>
     </template>
   </div>
+
+  <ConfirmDangerDialog
+    :open="showRefreshConfirm"
+    :danger="false"
+    :title="t('workloads.dialog.refreshTitle', { name: service?.name ?? '' })"
+    :description="t('workloads.dialog.refreshDescription')"
+    :confirm-label="t('workloads.dialog.refreshConfirm')"
+    :what-will-happen="[
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.serviceUpdated') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.auditRecorded') },
+    ]"
+    @confirm="handleRefreshDigest(false)"
+    @cancel="showRefreshConfirm = false"
+  />
 
   <ConfirmDangerDialog
     :open="showForceRefreshConfirm"

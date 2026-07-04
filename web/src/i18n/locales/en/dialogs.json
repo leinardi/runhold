@@ -30,6 +30,10 @@
           "policyBypassed": "Registry digest resolved against declared tag, bypassing the declared policy pin",
           "serviceUpdated": "Swarm service updated to the resolved digest",
           "auditRecorded": "Audit entry recorded"
+        },
+        "serviceRefreshDigest": {
+          "serviceUpdated": "Swarm service updated to the resolved digest for the same declared tag",
+          "auditRecorded": "Audit entry recorded"
         }
       }
     }
