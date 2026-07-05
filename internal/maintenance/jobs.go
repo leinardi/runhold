@@ -49,6 +49,19 @@ const (
 // v0.4b; UI-authored jobs are a later milestone.
 const jobSourceFile = "file"
 
+// NotifyPolicy is the normalized form of a job's `notify:` config keys (notifications.md),
+// carried on RunReport so internal/notify can classify a completed run without holding its own
+// copy of maintenance config. OnChange and OnReclaimedSpaceOver are job-type-specific: OnChange
+// only applies to digest-refresh jobs; OnReclaimedSpaceOver only applies to prune jobs. The scan
+// job has no notify config, so its JobDefinition carries the zero value.
+type NotifyPolicy struct {
+	OnSuccess bool
+	OnChange  bool
+	OnFailure bool
+	// OnReclaimedSpaceOver is a byte-size string (e.g. "5GB"); parsed by internal/notify.
+	OnReclaimedSpaceOver string
+}
+
 // JobDefinition is the normalized, internal form of a configured maintenance job
 // (maintenance.md §10.13: config's dedicated `digest_refresh`/`image_scan`/`prune` keys are
 // normalized to this flat shape at startup). Jobs are file-defined only in v0.4a/b — Source is
@@ -66,6 +79,7 @@ type JobDefinition struct {
 	Jitter       time.Duration             // prune only; scheduler start-delay upper bound
 	PruneTargets config.PruneTargetsConfig // prune only
 	PrunePolicy  config.PrunePolicyConfig  // prune only
+	Notify       NotifyPolicy              // digest_refresh and prune only; zero value for scan
 }
 
 // JobsFromConfig normalizes the maintenance config into the internal job list. All jobs are
@@ -91,6 +105,11 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Concurrency: concurrency,
 			DryRun:      cfg.DigestRefresh.DryRun,
 			Source:      jobSourceFile,
+			Notify: NotifyPolicy{
+				OnSuccess: cfg.DigestRefresh.Notify.OnSuccess,
+				OnChange:  cfg.DigestRefresh.Notify.OnChange,
+				OnFailure: cfg.DigestRefresh.Notify.OnFailure,
+			},
 		},
 		{
 			Name:     JobNameImageScan,
@@ -112,6 +131,11 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Jitter:       cfg.Prune.Jitter,
 			PruneTargets: cfg.Prune.Targets,
 			PrunePolicy:  cfg.Prune.Policy,
+			Notify: NotifyPolicy{
+				OnSuccess:            cfg.Prune.Notify.OnSuccess,
+				OnFailure:            cfg.Prune.Notify.OnFailure,
+				OnReclaimedSpaceOver: cfg.Prune.Notify.OnReclaimedSpaceOver,
+			},
 		},
 	}, nil
 }

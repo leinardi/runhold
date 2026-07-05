@@ -105,6 +105,7 @@ func run() error {
 		cfg.Image,
 		cfg.Terminal,
 		cfg.Maintenance,
+		cfg.Notifications,
 		registryHosts,
 		auditor,
 		queries,
@@ -112,6 +113,7 @@ func run() error {
 	)
 	srv.StartupSweep(ctx)
 	srv.StartMaintenance(ctx)
+	srv.StartNotifications(ctx)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
 
@@ -135,19 +137,31 @@ func run() error {
 		log.Info("shutdown signal received")
 	}
 
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
-	defer shutdownCancel()
-
-	srv.StopMaintenance(shutdownCtx)
-
-	err = srv.Shutdown(shutdownCtx)
+	err = shutdownServer(srv)
 	if err != nil {
-		return fmt.Errorf("server shutdown: %w", err)
+		return err
 	}
 
 	<-errCh
 
 	log.Info("controller stopped")
+
+	return nil
+}
+
+// shutdownServer stops the maintenance scheduler, the notification engine, and the HTTP server in
+// turn, each within shutdownGracePeriod.
+func shutdownServer(srv *server.Server) error {
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
+	defer shutdownCancel()
+
+	srv.StopMaintenance(shutdownCtx)
+	srv.StopNotifications()
+
+	err := srv.Shutdown(shutdownCtx)
+	if err != nil {
+		return fmt.Errorf("server shutdown: %w", err)
+	}
 
 	return nil
 }

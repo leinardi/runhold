@@ -91,6 +91,7 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		maintenanceCfg,
+		config.NotificationsConfig{},
 		nil,
 		auditor,
 		queries,

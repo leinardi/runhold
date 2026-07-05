@@ -34,6 +34,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -289,6 +290,199 @@ func setupHubServerWithQueries(t *testing.T) (*httptest.Server, *hub.Hub, string
 	t.Cleanup(srv.Close)
 
 	return srv, h, agentID, queries
+}
+
+// setupHubServerWithBus is like setupHubServer but wires a real eventbus.Bus so a test can
+// observe published events (e.g. node.status_changed) instead of just persisted rows.
+func setupHubServerWithBus(t *testing.T) (*httptest.Server, string, *eventbus.Bus) {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	ctx := context.Background()
+
+	err = db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	const agentID = "test-agent-hub-bus"
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      "hub-test-host-bus",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent: %v", err)
+	}
+
+	bus := eventbus.New()
+	h := hub.New(queries, bus)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/connect", h.ConnectHandler)
+
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return srv, agentID, bus
+}
+
+// sendNodeSnapshot dials (or reuses an existing) WS connection and sends a one-node inventory
+// snapshot with the given status.
+func sendNodeSnapshot(
+	t *testing.T,
+	ctx context.Context,
+	conn *websocket.Conn,
+	nodeID, status string,
+) {
+	t.Helper()
+
+	snapshot := wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{wire.KindNode},
+		Nodes: []wire.NodeRecord{{
+			NodeID:        nodeID,
+			Hostname:      "node-status-host",
+			Role:          "worker",
+			Availability:  "active",
+			Status:        status,
+			EngineVersion: "27.0.0",
+			OS:            "linux",
+			Arch:          "amd64",
+		}},
+	}
+
+	rawPayload, marshalErr := json.Marshal(snapshot)
+	if marshalErr != nil {
+		t.Fatalf("marshal snapshot: %v", marshalErr)
+	}
+
+	env := wire.Envelope{
+		Type:    wire.TypeInventorySnapshot,
+		ID:      "snapshot-" + status,
+		Payload: rawPayload,
+	}
+
+	writeErr := wsjson.Write(ctx, conn, env)
+	if writeErr != nil {
+		t.Fatalf("write snapshot: %v", writeErr)
+	}
+}
+
+// TestUpsertNode_PublishesNodeStatusChangedOnTransition covers the node.status_changed event
+// added to fix conflating Swarm node health with agent Docker health (notifications.md
+// "node.unhealthy" must come from a node's own Swarm status, not agent.status_changed): no event
+// on a node's first snapshot, an event on a real transition, and no event when status repeats.
+func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
+	srv, agentID, bus := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	// Give the hub time to register the session, and drain the "online" agent.status_changed
+	// event so it doesn't get mistaken for a node.status_changed event below.
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub, 100*time.Millisecond)
+
+	sendNodeSnapshot(t, ctx, conn, "node-status-1", "ready")
+
+	firstSnapshotEvent := nextNodeStatusEvent(sub, 200*time.Millisecond)
+	if firstSnapshotEvent != nil {
+		t.Errorf("expected no node.status_changed on first snapshot, got %+v", firstSnapshotEvent)
+	}
+
+	sendNodeSnapshot(t, ctx, conn, "node-status-1", "down")
+
+	transitionEvent := nextNodeStatusEvent(sub, 2*time.Second)
+	if transitionEvent == nil {
+		t.Fatal("expected a node.status_changed event on ready->down transition, got none")
+	}
+
+	if transitionEvent["status"] != "down" ||
+		transitionEvent["previousStatus"] != "ready" ||
+		transitionEvent["nodeId"] != "node-status-1" {
+		t.Errorf(
+			"node.status_changed payload = %+v, want status=down previousStatus=ready nodeId=node-status-1",
+			transitionEvent,
+		)
+	}
+
+	sendNodeSnapshot(t, ctx, conn, "node-status-1", "down")
+
+	repeatEvent := nextNodeStatusEvent(sub, 200*time.Millisecond)
+	if repeatEvent != nil {
+		t.Errorf("expected no node.status_changed when status repeats, got %+v", repeatEvent)
+	}
+}
+
+// drainEvents discards every event currently buffered (or arriving within timeout) on sub.
+func drainEvents(sub *eventbus.Subscription, timeout time.Duration) {
+	deadline := time.After(timeout)
+
+	for {
+		select {
+		case <-sub.C():
+		case <-deadline:
+			return
+		}
+	}
+}
+
+// nextNodeStatusEvent returns the payload of the next node.status_changed event received within
+// timeout, discarding any other event types (e.g. agent.status_changed), or nil if none arrives.
+func nextNodeStatusEvent(sub *eventbus.Subscription, timeout time.Duration) map[string]string {
+	deadline := time.After(timeout)
+
+	for {
+		select {
+		case evt := <-sub.C():
+			if evt.Type != eventbus.EventNodeStatusChanged {
+				continue
+			}
+
+			payload, ok := evt.Payload.(map[string]string)
+			if !ok {
+				continue
+			}
+
+			return payload
+		case <-deadline:
+			return nil
+		}
+	}
 }
 
 // TestConnect_ScrubsDanglingTaskReferences covers the case where a snapshot's task references a

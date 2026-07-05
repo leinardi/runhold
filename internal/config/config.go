@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -56,6 +57,30 @@ var errSwarmTargetsDisabled = errors.New(
 // maintenance.prune.policy.volume_prune_acknowledgement to enable volume pruning
 // (maintenance.md §10.10). This is a deliberate speed bump, not a secret.
 const pruneVolumeAcknowledgement = "I_UNDERSTAND_THIS_CAN_DELETE_DATA"
+
+// errNotificationsEmailIncomplete is returned when notifications.channels.email.enabled is true
+// without the fields a working SMTP send needs (notifications.md).
+var errNotificationsEmailIncomplete = errors.New(
+	"notifications.channels.email: enabled requires smtp_host, from, and at least one to address",
+)
+
+// errNotificationsWebhookMissingURL is returned when notifications.channels.webhook.enabled is
+// true without a url (notifications.md).
+var errNotificationsWebhookMissingURL = errors.New(
+	"notifications.channels.webhook: enabled requires url",
+)
+
+// errNotificationsGotifyMissingURL is returned when notifications.channels.gotify.enabled is true
+// without a url (notifications.md).
+var errNotificationsGotifyMissingURL = errors.New(
+	"notifications.channels.gotify: enabled requires url",
+)
+
+// errNotificationsAppriseMissingURL is returned when notifications.channels.apprise.enabled is
+// true without a url (notifications.md).
+var errNotificationsAppriseMissingURL = errors.New(
+	"notifications.channels.apprise: enabled requires url",
+)
 
 // errPruneVolumesNeedAcknowledgement is returned when maintenance.prune.policy.volumes is enabled
 // without the matching acknowledgement string (maintenance.md §10.10, edge-cases.md §15.10).
@@ -96,6 +121,10 @@ maintenance:
         enabled: true
       compose_containers:
         enabled: false
+    notify:
+      on_success: false
+      on_change: true
+      on_failure: true
   image_scan:
     enabled: false
     schedule: "30 8 * * *"
@@ -120,6 +149,19 @@ maintenance:
       on_success: false
       on_reclaimed_space_over: 5GB
       on_failure: true
+notifications:
+  routes: []
+  dedup_window: 15m
+  flap_suppression_window: 5m
+  channels:
+    email:
+      enabled: false
+    webhook:
+      enabled: false
+    gotify:
+      enabled: false
+    apprise:
+      enabled: false
 `
 
 // ServerConfig holds HTTP server settings.
@@ -239,14 +281,23 @@ type TargetsConfig struct {
 	ComposeContainers TargetSelectorConfig `koanf:"compose_containers"`
 }
 
+// DigestRefreshNotifyConfig configures digest-refresh run notifications (maintenance.md §10.3,
+// notifications.md). Keys are parsed here and consumed by the notification engine (internal/notify).
+type DigestRefreshNotifyConfig struct {
+	OnSuccess bool `koanf:"on_success"`
+	OnChange  bool `koanf:"on_change"`
+	OnFailure bool `koanf:"on_failure"`
+}
+
 // DigestRefreshJobConfig configures the scheduled same-reference digest refresh job
 // (maintenance.md §10.3).
 type DigestRefreshJobConfig struct {
-	Enabled     bool          `koanf:"enabled"`
-	Schedule    string        `koanf:"schedule"`
-	Targets     TargetsConfig `koanf:"targets"`
-	Concurrency int           `koanf:"concurrency"`
-	DryRun      bool          `koanf:"dry_run"`
+	Enabled     bool                      `koanf:"enabled"`
+	Schedule    string                    `koanf:"schedule"`
+	Targets     TargetsConfig             `koanf:"targets"`
+	Concurrency int                       `koanf:"concurrency"`
+	DryRun      bool                      `koanf:"dry_run"`
+	Notify      DigestRefreshNotifyConfig `koanf:"notify"`
 }
 
 // ImageScanJobConfig configures the scheduled monitor-only image scan job (maintenance.md §10.4).
@@ -322,16 +373,86 @@ type MaintenanceConfig struct {
 	Prune         PruneJobConfig         `koanf:"prune"`
 }
 
+// EmailChannelConfig configures the SMTP notification channel (notifications.md).
+type EmailChannelConfig struct {
+	Enabled      bool     `koanf:"enabled"`
+	SMTPHost     string   `koanf:"smtp_host"`
+	SMTPPort     int      `koanf:"smtp_port"`
+	From         string   `koanf:"from"`
+	To           []string `koanf:"to"`
+	PasswordFile string   `koanf:"password_file"`
+}
+
+// WebhookChannelConfig configures the generic webhook notification channel (notifications.md).
+type WebhookChannelConfig struct {
+	Enabled   bool   `koanf:"enabled"`
+	URL       string `koanf:"url"`
+	TokenFile string `koanf:"token_file"`
+}
+
+// GotifyChannelConfig configures the Gotify notification channel (notifications.md).
+type GotifyChannelConfig struct {
+	Enabled   bool   `koanf:"enabled"`
+	URL       string `koanf:"url"`
+	TokenFile string `koanf:"token_file"`
+}
+
+// AppriseChannelConfig configures the Apprise-API notification channel (notifications.md).
+type AppriseChannelConfig struct {
+	Enabled bool   `koanf:"enabled"`
+	URL     string `koanf:"url"`
+}
+
+// NotificationChannelsConfig groups the notification channel configs (notifications.md
+// "Notification Channels"). Gotify and Apprise are accepted here ahead of their v0.4c phase C3
+// channel implementations, matching digest-refresh/prune landing config ahead of behavior.
+type NotificationChannelsConfig struct {
+	Email   EmailChannelConfig   `koanf:"email"`
+	Webhook WebhookChannelConfig `koanf:"webhook"`
+	Gotify  GotifyChannelConfig  `koanf:"gotify"`
+	Apprise AppriseChannelConfig `koanf:"apprise"`
+}
+
+// NotificationRouteMatch selects which notifications a route applies to. Empty fields are
+// wildcards; Event/Severity/ResourceType are matched against the canonical values documented in
+// notifications.md (roadmap §16.4c).
+type NotificationRouteMatch struct {
+	Event        string `koanf:"event"`
+	Severity     string `koanf:"severity"`
+	ResourceType string `koanf:"resource_type"`
+}
+
+// NotificationRouteConfig routes matching notifications to zero or more channels. SendTo is a
+// list of channel identifiers ("email", "webhook", "gotify", "apprise", or the no-op sentinel
+// "ui-only"); an explicit empty list suppresses delivery for a match (notifications.md
+// "Notification Routing").
+type NotificationRouteConfig struct {
+	Match  NotificationRouteMatch `koanf:"match"`
+	SendTo []string               `koanf:"send_to"`
+}
+
+// NotificationsConfig is the root `notifications:` config section (notifications.md). DedupWindow
+// and FlapSuppressionWindow default to 15m/5m (per notifications.md "Throttling and
+// Deduplication") when zero — the notification engine (internal/notify), not this package, applies
+// those defaults, since a zero value is also a legitimate "disable this window" choice there.
+type NotificationsConfig struct {
+	Channels              NotificationChannelsConfig `koanf:"channels"`
+	Routes                []NotificationRouteConfig  `koanf:"routes"`
+	DedupWindow           time.Duration              `koanf:"dedup_window"`
+	FlapSuppressionWindow time.Duration              `koanf:"flap_suppression_window"`
+}
+
 // Config is the root configuration object for the controller.
 type Config struct {
-	Server      ServerConfig      `koanf:"server"`
-	Log         LogConfig         `koanf:"log"`
-	DB          DBConfig          `koanf:"db"`
-	Auth        AuthConfig        `koanf:"auth"`
-	Image       ImageConfig       `koanf:"image"`
-	Terminal    TerminalConfig    `koanf:"terminal"`
-	Maintenance MaintenanceConfig `koanf:"maintenance"`
-	Registries  []RegistryConfig  `koanf:"registries"`
+	Server        ServerConfig        `koanf:"server"`
+	Log           LogConfig           `koanf:"log"`
+	DB            DBConfig            `koanf:"db"`
+	Auth          AuthConfig          `koanf:"auth"`
+	Image         ImageConfig         `koanf:"image"`
+	Terminal      TerminalConfig      `koanf:"terminal"`
+	Maintenance   MaintenanceConfig   `koanf:"maintenance"`
+	Notifications NotificationsConfig `koanf:"notifications"`
+	Registries    []RegistryConfig    `koanf:"registries"`
 }
 
 // Load builds a Config from defaults, an optional YAML file, and environment variables.
@@ -363,6 +484,11 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	err = validateMaintenance(&cfg.Maintenance)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateNotifications(&cfg.Notifications)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +579,186 @@ func validatePrune(cfg *PruneJobConfig) error {
 		cfg.ConcurrencyPerNode = 1
 	}
 
+	if cfg.Notify.OnReclaimedSpaceOver != "" {
+		_, err := ParseByteSize(cfg.Notify.OnReclaimedSpaceOver)
+		if err != nil {
+			return fmt.Errorf("maintenance.prune.notify.on_reclaimed_space_over %q: %w",
+				cfg.Notify.OnReclaimedSpaceOver, err)
+		}
+	}
+
 	return nil
+}
+
+// validChannelIdentifiers are the notification channel names a route's send_to may reference:
+// the four channel kinds plus "ui-only", a sentinel meaning "no external delivery" (the browser
+// event stream already reflects the underlying job/audit events).
+var validChannelIdentifiers = map[string]bool{
+	"email": true, "webhook": true, "gotify": true, "apprise": true, "ui-only": true,
+}
+
+// validateNotifications checks the notifications config: non-negative windows, required fields
+// for each enabled channel, and that routes only reference known channel identifiers.
+func validateNotifications(cfg *NotificationsConfig) error {
+	if cfg.DedupWindow < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"notifications.dedup_window %q: must not be negative", cfg.DedupWindow,
+		)
+	}
+
+	if cfg.FlapSuppressionWindow < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"notifications.flap_suppression_window %q: must not be negative",
+			cfg.FlapSuppressionWindow,
+		)
+	}
+
+	err := validateNotificationChannels(&cfg.Channels)
+	if err != nil {
+		return err
+	}
+
+	return validateNotificationRoutes(cfg.Routes)
+}
+
+// validateNotificationChannels checks that every enabled channel has the fields it needs to
+// actually deliver (notifications.md "Notification Channels").
+func validateNotificationChannels(cfg *NotificationChannelsConfig) error {
+	email := cfg.Email
+	if email.Enabled && (email.SMTPHost == "" || email.From == "" || len(email.To) == 0) {
+		return errNotificationsEmailIncomplete
+	}
+
+	if cfg.Webhook.Enabled && cfg.Webhook.URL == "" {
+		return errNotificationsWebhookMissingURL
+	}
+
+	if cfg.Gotify.Enabled && cfg.Gotify.URL == "" {
+		return errNotificationsGotifyMissingURL
+	}
+
+	if cfg.Apprise.Enabled && cfg.Apprise.URL == "" {
+		return errNotificationsAppriseMissingURL
+	}
+
+	return nil
+}
+
+// validNotificationEventNames are the 13 canonical event names from notifications.md "Canonical
+// Event Names" — the same set internal/notify.EventNames registers. Duplicated here (rather than
+// importing internal/notify) because internal/notify already imports this package for
+// NotificationsConfig; keep the two lists in sync when notifications.md's registry changes.
+var validNotificationEventNames = map[string]bool{
+	"digest_refresh.applied":        true,
+	"digest_refresh.skipped":        true,
+	"digest_refresh.failed":         true,
+	"image_scan.completed":          true,
+	"release.major_available":       true,
+	"release.minor_patch_available": true,
+	"prune.completed":               true,
+	"prune.threshold_exceeded":      true,
+	"prune.failed":                  true,
+	"service.update_failed":         true,
+	"service.rolled_back":           true,
+	"agent.offline":                 true,
+	"node.unhealthy":                true,
+}
+
+// validNotificationSeverities are the values accepted by `notifications.routes[].match.severity`
+// (internal/notify.Severity).
+var validNotificationSeverities = map[string]bool{"info": true, "warning": true, "critical": true}
+
+// validateNotificationRoutes checks that every route's match.event/match.severity and send_to
+// only reference known values — a typo here (e.g. "digest-refresh.failed" instead of
+// "digest_refresh.failed") would otherwise silently create a route that never matches anything.
+func validateNotificationRoutes(routes []NotificationRouteConfig) error {
+	for idx := range routes {
+		route := routes[idx]
+
+		if route.Match.Event != "" && !validNotificationEventNames[route.Match.Event] {
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"notifications.routes[%d].match.event: unknown event %q", idx, route.Match.Event,
+			)
+		}
+
+		if route.Match.Severity != "" && !validNotificationSeverities[route.Match.Severity] {
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"notifications.routes[%d].match.severity: unknown severity %q",
+				idx,
+				route.Match.Severity,
+			)
+		}
+
+		for _, name := range route.SendTo {
+			if !validChannelIdentifiers[name] {
+				return fmt.Errorf( //nolint:err113 // dynamic value from user config
+					"notifications.routes[%d].send_to: unknown channel %q", idx, name,
+				)
+			}
+		}
+	}
+
+	return nil
+}
+
+// byteSizeUnits are the decimal (1000-based) suffixes accepted by ParseByteSize, longest first so
+// e.g. "GB" is matched before a hypothetical shorter prefix.
+var byteSizeUnits = []struct {
+	suffix     string
+	multiplier float64
+}{
+	{"PB", 1e15},
+	{"TB", 1e12},
+	{"GB", 1e9},
+	{"MB", 1e6},
+	{"KB", 1e3},
+	{"B", 1},
+}
+
+// ParseByteSize parses a decimal-unit byte-size string (e.g. "5GB", "512MB", "1.5TB") as used by
+// maintenance.prune.notify.on_reclaimed_space_over. Suffixes are case-insensitive; a bare number
+// is bytes. Units are decimal (1000-based), matching the human-readable size formatting used
+// elsewhere in maintenance run reports.
+func ParseByteSize(value string) (uint64, error) {
+	trimmed := strings.TrimSpace(value)
+
+	plainAmount, plainErr := strconv.ParseFloat(trimmed, 64)
+	if plainErr == nil {
+		if plainAmount < 0 {
+			return 0, fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"byte size %q: must not be negative", value,
+			)
+		}
+
+		return uint64(plainAmount), nil
+	}
+
+	upper := strings.ToUpper(trimmed)
+
+	for _, unit := range byteSizeUnits {
+		if !strings.HasSuffix(upper, unit.suffix) {
+			continue
+		}
+
+		numPart := strings.TrimSpace(trimmed[:len(trimmed)-len(unit.suffix)])
+
+		unitAmount, unitErr := strconv.ParseFloat(numPart, 64)
+		if unitErr != nil {
+			return 0, fmt.Errorf("parse byte size %q: %w", value, unitErr)
+		}
+
+		if unitAmount < 0 {
+			return 0, fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"byte size %q: must not be negative", value,
+			)
+		}
+
+		return uint64(unitAmount * unit.multiplier), nil
+	}
+
+	return 0, fmt.Errorf( //nolint:err113 // dynamic value from user config
+		"byte size %q: unrecognized unit", value,
+	)
 }
 
 // loadKoanf returns a koanf instance seeded with defaults, then overridden by an optional

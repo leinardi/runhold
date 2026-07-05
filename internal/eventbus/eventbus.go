@@ -38,14 +38,19 @@ const (
 	EventContainerStatusChanged EventType = "container.status_changed"
 	EventServiceStatusChanged   EventType = "service.status_changed"
 	EventAgentStatusChanged     EventType = "agent.status_changed"
-	EventAuditEvent             EventType = "audit.event"
-	EventLogsChunk              EventType = "logs.chunk"
-	EventLogsEnd                EventType = "logs.end"
-	EventImageCheckCompleted    EventType = "image.check_completed"
-	EventDigestRefreshApplied   EventType = "digest_refresh.applied"
-	EventDigestRefreshFailed    EventType = "digest_refresh.failed"
-	EventDigestRefreshSkipped   EventType = "digest_refresh.skipped"
-	EventRegistryAuthFailed     EventType = "registry.auth_failed"
+	// EventNodeStatusChanged is published when a node's Swarm status (ready/down/disconnected
+	// /unknown, from Docker's own NodeState) changes across an inventory snapshot — distinct from
+	// EventAgentStatusChanged, which reports the agent WS connection / local Docker daemon health,
+	// not Swarm's view of node reachability (notifications.md "node.unhealthy").
+	EventNodeStatusChanged    EventType = "node.status_changed"
+	EventAuditEvent           EventType = "audit.event"
+	EventLogsChunk            EventType = "logs.chunk"
+	EventLogsEnd              EventType = "logs.end"
+	EventImageCheckCompleted  EventType = "image.check_completed"
+	EventDigestRefreshApplied EventType = "digest_refresh.applied"
+	EventDigestRefreshFailed  EventType = "digest_refresh.failed"
+	EventDigestRefreshSkipped EventType = "digest_refresh.skipped"
+	EventRegistryAuthFailed   EventType = "registry.auth_failed"
 
 	// EventJobRunStarted, EventJobRunCompleted, and EventJobRunSkipped are published by the
 	// maintenance Runner (roadmap §16.4a) so the browser stream and command palette can react to

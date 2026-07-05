@@ -68,14 +68,13 @@ const (
 	statusSkipped   = "skipped"
 )
 
-// Eventbus payload keys shared by the job.run_* events.
+// Eventbus payload keys for the job.run_started event (job.run_completed/job.run_skipped carry a
+// full *RunReport instead — see RunReport's doc comment).
 const (
 	payloadJobName = "jobName"
 	payloadJobType = "jobType"
 	payloadRunID   = "runId"
-	payloadStatus  = "status"
 	payloadTrigger = "trigger"
-	payloadReason  = "reason"
 )
 
 const auditActionJobRun = "job.run"
@@ -137,25 +136,30 @@ type RunSummary struct {
 	Failed  int `json:"failed"`
 }
 
-// RunReport is the full result of a single job run.
+// RunReport is the full result of a single job run. It is also the payload carried by the
+// job.run_completed/job.run_skipped eventbus events (runner.go's publish sites below) so
+// internal/notify can classify a run without a second query back into the runner or DB.
 type RunReport struct {
-	RunID      string
-	JobName    string
-	JobType    JobType
-	Trigger    audit.Trigger
-	Actor      string
-	Status     string // running / completed / failed / partial / skipped
-	DryRun     bool
-	Started    time.Time
-	Ended      time.Time
-	Summary    RunSummary
-	Targets    []TargetResult
-	SkipReason string
+	RunID      string         `json:"runId"`
+	JobName    string         `json:"jobName"`
+	JobType    JobType        `json:"jobType"`
+	Trigger    audit.Trigger  `json:"trigger"`
+	Actor      string         `json:"actor,omitempty"`
+	Status     string         `json:"status"` // running / completed / failed / partial / skipped
+	DryRun     bool           `json:"dryRun"`
+	Started    time.Time      `json:"started"`
+	Ended      time.Time      `json:"ended"`
+	Summary    RunSummary     `json:"summary"`
+	Targets    []TargetResult `json:"targets,omitempty"`
+	SkipReason string         `json:"skipReason,omitempty"`
 	// PrunePolicy echoes the policy applied by this run — only set for JobTypePrune (maintenance.md
 	// §10.6: label/age filters must be visible in the preview). Not persisted to ops_history (no
 	// migration expected for v0.4b), so this is only populated on the live synchronous report
 	// returned by a manual dry-run trigger, not on GetRun/ListRuns' historical rows.
-	PrunePolicy *PrunePolicySummary
+	PrunePolicy *PrunePolicySummary `json:"prunePolicy,omitempty"`
+	// Notify echoes the job's notify: config so internal/notify can decide whether/how to notify
+	// for this run without holding its own copy of maintenance config.
+	Notify NotifyPolicy `json:"notify"`
 }
 
 // Runner executes maintenance jobs — the shared engine behind the scheduler and manual triggers
@@ -435,16 +439,6 @@ func (rn *Runner) runTargets(
 		rn.recordProtectOverrideAudit(ctx, job.Name, opts, started, ended)
 	}
 
-	if rn.bus != nil {
-		rn.bus.Publish(eventbus.Event{
-			Type: eventbus.EventJobRunCompleted,
-			Payload: map[string]string{
-				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
-				payloadStatus: status, payloadTrigger: string(opts.Trigger),
-			},
-		})
-	}
-
 	report := RunReport{
 		RunID:   runID,
 		JobName: job.Name,
@@ -457,11 +451,16 @@ func (rn *Runner) runTargets(
 		Ended:   ended,
 		Summary: summary,
 		Targets: results,
+		Notify:  job.Notify,
 	}
 
 	if job.Type == JobTypePrune {
 		policy := NewPrunePolicySummary(job.PrunePolicy)
 		report.PrunePolicy = &policy
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: &report})
 	}
 
 	if finishErr != nil {
@@ -510,17 +509,7 @@ func (rn *Runner) failRun(
 		}
 	}
 
-	if rn.bus != nil {
-		rn.bus.Publish(eventbus.Event{
-			Type: eventbus.EventJobRunCompleted,
-			Payload: map[string]string{
-				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
-				payloadStatus: statusFailed, payloadTrigger: string(opts.Trigger),
-			},
-		})
-	}
-
-	return RunReport{
+	report := RunReport{
 		RunID:   runID,
 		JobName: job.Name,
 		JobType: job.Type,
@@ -529,7 +518,18 @@ func (rn *Runner) failRun(
 		Status:  statusFailed,
 		Started: started,
 		Ended:   ended,
-	}, runErr
+		// Discovery failed before any target was evaluated, so Summary has no per-target failure to
+		// report; Failed: 1 signals "the run itself failed" to internal/notify's classifier, which
+		// keys off Summary.Failed rather than a separately exported Status constant.
+		Summary: RunSummary{Failed: 1},
+		Notify:  job.Notify,
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: &report})
+	}
+
+	return report, runErr
 }
 
 func runStatus(summary RunSummary) string {
@@ -611,17 +611,7 @@ func (rn *Runner) recordSkippedRun(
 
 	rn.recordSkipAudit(ctx, job.Name, opts, started, ended, reason)
 
-	if rn.bus != nil {
-		rn.bus.Publish(eventbus.Event{
-			Type: eventbus.EventJobRunSkipped,
-			Payload: map[string]string{
-				payloadJobName: job.Name, payloadJobType: string(job.Type), payloadRunID: runID,
-				payloadReason: reason,
-			},
-		})
-	}
-
-	return RunReport{
+	report := RunReport{
 		RunID:      runID,
 		JobName:    job.Name,
 		JobType:    job.Type,
@@ -631,7 +621,14 @@ func (rn *Runner) recordSkippedRun(
 		Started:    started,
 		Ended:      ended,
 		SkipReason: reason,
-	}, ErrJobLocked
+		Notify:     job.Notify,
+	}
+
+	if rn.bus != nil {
+		rn.bus.Publish(eventbus.Event{Type: eventbus.EventJobRunSkipped, Payload: &report})
+	}
+
+	return report, ErrJobLocked
 }
 
 func (rn *Runner) recordRunAudit(

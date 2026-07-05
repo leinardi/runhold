@@ -537,3 +537,287 @@ maintenance:
 		t.Errorf("ExcludeLabels[runhold.prune.protect] = %q, want %q", got, "true")
 	}
 }
+
+func TestLoad_DigestRefreshNotifyDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	notifyCfg := cfg.Maintenance.DigestRefresh.Notify
+	if notifyCfg.OnSuccess {
+		t.Error("default DigestRefresh.Notify.OnSuccess should be false")
+	}
+
+	if !notifyCfg.OnChange {
+		t.Error("default DigestRefresh.Notify.OnChange should be true")
+	}
+
+	if !notifyCfg.OnFailure {
+		t.Error("default DigestRefresh.Notify.OnFailure should be true")
+	}
+}
+
+func TestLoad_PruneNotifyReclaimedSpaceInvalidRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    notify:
+      on_reclaimed_space_over: "not-a-size"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for unparsable on_reclaimed_space_over, got nil")
+	}
+}
+
+func TestLoad_NotificationsDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if len(cfg.Notifications.Routes) != 0 {
+		t.Errorf("default Notifications.Routes = %v, want empty", cfg.Notifications.Routes)
+	}
+
+	if cfg.Notifications.DedupWindow != 15*time.Minute {
+		t.Errorf("default Notifications.DedupWindow = %v, want 15m", cfg.Notifications.DedupWindow)
+	}
+
+	if cfg.Notifications.FlapSuppressionWindow != 5*time.Minute {
+		t.Errorf(
+			"default Notifications.FlapSuppressionWindow = %v, want 5m",
+			cfg.Notifications.FlapSuppressionWindow,
+		)
+	}
+
+	if cfg.Notifications.Channels.Email.Enabled {
+		t.Error("default Notifications.Channels.Email.Enabled should be false")
+	}
+}
+
+func TestLoad_NotificationsEmailEnabledRequiresFields(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  channels:
+    email:
+      enabled: true
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for email enabled without smtp_host/from/to, got nil")
+	}
+}
+
+func TestLoad_NotificationsWebhookEnabledRequiresURL(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  channels:
+    webhook:
+      enabled: true
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for webhook enabled without url, got nil")
+	}
+}
+
+func TestLoad_NotificationsRouteUnknownChannelRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        event: digest_refresh.failed
+      send_to: ["email-admin"]
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for unknown send_to channel, got nil")
+	}
+}
+
+func TestLoad_NotificationsRouteUnknownEventRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        event: digest-refresh.failed
+      send_to: []
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for a match.event typo (hyphen instead of underscore), got nil")
+	}
+}
+
+func TestLoad_NotificationsRouteKnownEventAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        event: digest_refresh.failed
+      send_to: []
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+}
+
+func TestLoad_NotificationsRouteUnknownSeverityRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        severity: urgent
+      send_to: []
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for unknown match.severity, got nil")
+	}
+}
+
+func TestLoad_NotificationsRouteExplicitSuppressionAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        event: digest_refresh.skipped
+      send_to: []
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if len(cfg.Notifications.Routes) != 1 || len(cfg.Notifications.Routes[0].SendTo) != 0 {
+		t.Errorf(
+			"Notifications.Routes = %+v, want one route with empty send_to",
+			cfg.Notifications.Routes,
+		)
+	}
+}
+
+func TestParseByteSize(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		input   string
+		want    uint64
+		wantErr bool
+	}{
+		{input: "5GB", want: 5_000_000_000},
+		{input: "512MB", want: 512_000_000},
+		{input: "1.5GB", want: 1_500_000_000},
+		{input: "100", want: 100},
+		{input: "0", want: 0},
+		{input: "not-a-size", wantErr: true},
+		{input: "-5GB", wantErr: true},
+	}
+
+	for _, testCase := range cases {
+		got, err := config.ParseByteSize(testCase.input)
+
+		if testCase.wantErr {
+			if err == nil {
+				t.Errorf("ParseByteSize(%q): want error, got nil", testCase.input)
+			}
+
+			continue
+		}
+
+		if err != nil {
+			t.Errorf("ParseByteSize(%q): unexpected error: %v", testCase.input, err)
+		}
+
+		if got != testCase.want {
+			t.Errorf("ParseByteSize(%q) = %d, want %d", testCase.input, got, testCase.want)
+		}
+	}
+}

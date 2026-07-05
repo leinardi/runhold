@@ -960,6 +960,11 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 		labelsJSON = sql.NullString{String: string(data), Valid: true}
 	}
 
+	previousStatus, err := hub.nodeStatus(ctx, nodeRec.NodeID)
+	if err != nil {
+		return err
+	}
+
 	now := time.Now().UTC().Format(time.RFC3339)
 
 	params := &db.UpsertNodeParams{
@@ -983,12 +988,48 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 		LastSeenAt:    sql.NullString{String: now, Valid: true},
 	}
 
-	err := hub.queries.UpsertNode(ctx, params)
+	err = hub.queries.UpsertNode(ctx, params)
 	if err != nil {
 		return fmt.Errorf("upsert node %q: %w", nodeRec.NodeID, err)
 	}
 
+	if previousStatus != "" && previousStatus != nodeRec.Status {
+		hub.publishNodeStatus(nodeRec.NodeID, previousStatus, nodeRec.Status)
+	}
+
 	return nil
+}
+
+// nodeStatus returns nodeID's currently persisted Swarm status, or "" if the node has not been
+// seen before (a brand-new node's first snapshot is not a "transition" worth notifying on).
+func (hub *Hub) nodeStatus(ctx context.Context, nodeID string) (string, error) {
+	node, err := hub.queries.GetNodeByID(ctx, nodeID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+
+		return "", fmt.Errorf("get node %q: %w", nodeID, err)
+	}
+
+	return node.Status, nil
+}
+
+// publishNodeStatus announces a Swarm node status transition (ready/down/disconnected/unknown —
+// Docker's own NodeState, collected from inventory) so internal/notify can raise node.unhealthy.
+// This is distinct from publishAgentStatus, which reports the agent WS connection / local Docker
+// daemon health, not Swarm's view of the node (notifications.md "node.unhealthy").
+func (hub *Hub) publishNodeStatus(nodeID, previousStatus, status string) {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{
+		Type: eventbus.EventNodeStatusChanged,
+		Payload: map[string]string{
+			"nodeId": nodeID, "status": status, "previousStatus": previousStatus,
+		},
+	})
 }
 
 // writeLoop drains the session's send channel and writes envelopes to the WebSocket.

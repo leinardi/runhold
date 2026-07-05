@@ -60,6 +60,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/notify"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/scheduler"
 	"github.com/leinardi/runhold/internal/terminal"
@@ -102,6 +103,7 @@ type Server struct {
 	dispatcher         *dispatcher.Dispatcher
 	runner             *maintenance.Runner
 	scheduler          *scheduler.Scheduler
+	notifier           *notify.Notifier
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -129,6 +131,7 @@ func New(
 	imageCfg config.ImageConfig,
 	terminalCfg config.TerminalConfig,
 	maintenanceCfg config.MaintenanceConfig,
+	notificationsCfg config.NotificationsConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
@@ -178,6 +181,11 @@ func New(
 		logger.L().Error("register maintenance jobs", slog.String("err", schedErr.Error()))
 	}
 
+	// Channels (email/webhook/gotify/apprise) ship in v0.4c phase C3; until then the notifier
+	// runs for real — subscribed, classifying, deduping — but any route resolves to channels this
+	// map doesn't have, which dispatch already handles as a logged no-op (internal/notify/notifier.go).
+	notifier := notify.NewNotifier(bus, &notificationsCfg, map[string]notify.Channel{})
+
 	srv := &Server{
 		auditor:            wrappedAuditor,
 		authCfg:            authCfg,
@@ -203,6 +211,7 @@ func New(
 		dispatcher:         agentDispatcher,
 		runner:             runner,
 		scheduler:          sched,
+		notifier:           notifier,
 	}
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
@@ -276,6 +285,17 @@ func (srv *Server) StopMaintenance(ctx context.Context) {
 	if err != nil {
 		logger.L().Error("stop maintenance scheduler", slog.String("err", err.Error()))
 	}
+}
+
+// StartNotifications subscribes the notification engine to the event bus (notifications.md,
+// roadmap §16.4c).
+func (srv *Server) StartNotifications(ctx context.Context) {
+	srv.notifier.Start(ctx)
+}
+
+// StopNotifications unsubscribes the notification engine from the event bus.
+func (srv *Server) StopNotifications() {
+	srv.notifier.Stop()
 }
 
 // Shutdown gracefully drains in-flight requests.

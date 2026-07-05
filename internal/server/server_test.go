@@ -48,6 +48,7 @@ func newTestServer(t *testing.T) http.Handler {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.NotificationsConfig{},
 		nil,
 		noopAuditor{},
 		queries,
@@ -55,6 +56,31 @@ func newTestServer(t *testing.T) http.Handler {
 	)
 
 	return srv.Handler()
+}
+
+// TestStartStopNotifications proves the notification engine is actually wired into the server
+// (constructed in server.New, subscribed via StartNotifications, cleanly unsubscribed via
+// StopNotifications) rather than only exercised by internal/notify's own unit tests.
+func TestStartStopNotifications(t *testing.T) {
+	cfg := config.ServerConfig{Addr: ":0"}
+	queries := db.New(&sql.DB{})
+	srv := server.New(
+		cfg,
+		config.AuthConfig{},
+		config.ImageConfig{},
+		config.TerminalConfig{},
+		config.MaintenanceConfig{},
+		config.NotificationsConfig{},
+		nil,
+		noopAuditor{},
+		queries,
+		registry.New(nil, 0),
+	)
+
+	ctx := t.Context()
+
+	srv.StartNotifications(ctx)
+	srv.StopNotifications()
 }
 
 func TestHealthz(t *testing.T) {
