@@ -162,11 +162,13 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
   shared action-bar actions, audit/event targets, digest-refresh opportunities, and maintenance jobs.
   See [UI — Command palette and search](ui/command-search.md).
 
-**v0.4b — Prune:**
+**v0.4b — Prune:** ✅ **Done**
 
 - Scheduled node prune.
 - Per-node prune results.
-- Prune plan preview (dry run). CLI: `runhold prune plan <node>`.
+- Prune plan preview (dry run), both as the prune job's own dry run and a node-scoped
+  `POST /api/nodes/{id}/prune/plan`. CLI (`runhold prune plan <node>`) deferred to the broader admin
+  CLI; the API it would call ships now.
 - `runhold.prune.protect` label enforcement — protected resources blocked from scheduled prune;
   manual override requires admin role + dangerous-action preflight; produces `prune.protect_override`
   audit event. See [Labels](labels.md).

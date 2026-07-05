@@ -44,6 +44,50 @@ import (
 	"github.com/leinardi/runhold/internal/server"
 )
 
+// prunePolicyPayload mirrors maintenance.PrunePolicySummary — the echoed prune policy on a job
+// listing or run report (see internal/maintenance/prune.go).
+type prunePolicyPayload struct {
+	Until      string `json:"until,omitempty"`
+	Containers bool   `json:"containers"`
+	Networks   bool   `json:"networks"`
+	Images     bool   `json:"images"`
+	BuildCache bool   `json:"buildCache"`
+	AllImages  bool   `json:"allImages"`
+	Volumes    bool   `json:"volumes"`
+}
+
+// pruneCategoryPayload mirrors dockerclient.PruneCategoryResult.
+type pruneCategoryPayload struct {
+	Count            int    `json:"count"`
+	SpaceReclaimed   uint64 `json:"spaceReclaimed"`
+	ProtectedSkipped int    `json:"protectedSkipped,omitempty"`
+}
+
+// pruneResultPayload mirrors dockerclient.PruneResult — the per-category prune outcome nested in
+// a prune job's TargetResult (see internal/maintenance/runner.go's TargetResult.Prune/PrunePlan).
+type pruneResultPayload struct {
+	Containers *pruneCategoryPayload `json:"containers,omitempty"`
+	Networks   *pruneCategoryPayload `json:"networks,omitempty"`
+	Images     *pruneCategoryPayload `json:"images,omitempty"`
+	BuildCache *pruneCategoryPayload `json:"buildCache,omitempty"`
+	Volumes    *pruneCategoryPayload `json:"volumes,omitempty"`
+}
+
+// maintenanceRunTargetPayload mirrors one entry of maintenance.RunReport.Targets
+// (internal/maintenance/runner.go's TargetResult) closely enough for e2e assertions.
+type maintenanceRunTargetPayload struct {
+	ServiceID string              `json:"serviceId"`
+	Service   string              `json:"service"`
+	Node      string              `json:"node,omitempty"`
+	Image     string              `json:"image"`
+	OldDigest string              `json:"oldDigest,omitempty"`
+	NewDigest string              `json:"newDigest,omitempty"`
+	Result    string              `json:"result"`
+	Detail    string              `json:"detail,omitempty"`
+	Prune     *pruneResultPayload `json:"prune,omitempty"`
+	PrunePlan *pruneResultPayload `json:"prunePlan,omitempty"`
+}
+
 // maintenanceRunPayload mirrors the MaintenanceRun API schema (api/openapi.yaml) closely enough
 // for e2e assertions — see internal/api/jobs/handler.go's maintenanceRunJSON for the source shape.
 type maintenanceRunPayload struct {
@@ -62,15 +106,8 @@ type maintenanceRunPayload struct {
 		Skipped int `json:"skipped"`
 		Failed  int `json:"failed"`
 	} `json:"summary,omitempty"`
-	Targets []struct {
-		ServiceID string `json:"serviceId"`
-		Service   string `json:"service"`
-		Image     string `json:"image"`
-		OldDigest string `json:"oldDigest,omitempty"`
-		NewDigest string `json:"newDigest,omitempty"`
-		Result    string `json:"result"`
-		Detail    string `json:"detail,omitempty"`
-	} `json:"targets,omitempty"`
+	Targets     []maintenanceRunTargetPayload `json:"targets,omitempty"`
+	PrunePolicy *prunePolicyPayload           `json:"prunePolicy,omitempty"`
 }
 
 // newMaintenanceController spins up an in-process controller like newController, but with a
@@ -193,7 +230,12 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 		}
 		status := fix.get(subT, "/api/jobs", &list)
 		require.Equal(subT, http.StatusOK, status)
-		require.Len(subT, list.Items, 2, "both digest_refresh and scan jobs must always be listed")
+		require.Len(
+			subT,
+			list.Items,
+			3,
+			"digest_refresh, scan, and prune jobs must always be listed, even when disabled",
+		)
 
 		byName := make(map[string]int, len(list.Items))
 		for i, job := range list.Items {
@@ -213,6 +255,15 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 		require.True(subT, ok, "image-scan job must be listed")
 		assert.True(subT, list.Items[scanIdx].Enabled)
 		assert.NotNil(subT, list.Items[scanIdx].NextRun)
+
+		pruneIdx, ok := byName["prune"]
+		require.True(subT, ok, "prune job must always be listed, even when unconfigured/disabled")
+		assert.False(subT, list.Items[pruneIdx].Enabled)
+		assert.Nil(
+			subT,
+			list.Items[pruneIdx].NextRun,
+			"a disabled job must not report a nextRun",
+		)
 	})
 
 	var digest2 string
@@ -353,15 +404,7 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 
 		assert.True(subT, report.DryRun)
 
-		var target *struct {
-			ServiceID string `json:"serviceId"`
-			Service   string `json:"service"`
-			Image     string `json:"image"`
-			OldDigest string `json:"oldDigest,omitempty"`
-			NewDigest string `json:"newDigest,omitempty"`
-			Result    string `json:"result"`
-			Detail    string `json:"detail,omitempty"`
-		}
+		var target *maintenanceRunTargetPayload
 		for i := range report.Targets {
 			if report.Targets[i].ServiceID == dryRunSvcID {
 				target = &report.Targets[i]
@@ -435,15 +478,7 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 		// pushed a newer digest, never refreshed — so proving the scan run leaves it untouched
 		// actually exercises "never mutates an eligible target", unlike asserting against svcID,
 		// which was already pinned to digest2 by the earlier real run and is no longer eligible.
-		var scanTarget *struct {
-			ServiceID string `json:"serviceId"`
-			Service   string `json:"service"`
-			Image     string `json:"image"`
-			OldDigest string `json:"oldDigest,omitempty"`
-			NewDigest string `json:"newDigest,omitempty"`
-			Result    string `json:"result"`
-			Detail    string `json:"detail,omitempty"`
-		}
+		var scanTarget *maintenanceRunTargetPayload
 		for i := range report.Targets {
 			if report.Targets[i].ServiceID == dryRunSvcID {
 				scanTarget = &report.Targets[i]
