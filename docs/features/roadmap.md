@@ -175,17 +175,20 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
 - Volume-prune opt-in: disabled by default; requires explicit acknowledgement string. See
   [Maintenance](maintenance.md) and [Edge cases](edge-cases.md).
 
-**v0.4c — Scoped policies + notifications:**
+**v0.4c — Scoped policies + notifications:** ✅ **Done**
 
-- Scoped maintenance policies (`runhold.scope` label).
+- Scoped maintenance policies (`runhold.scope` label) for digest refresh and prune (node-scope).
 - Initial notification channels: Email, Webhook, Gotify, Apprise. See [Notifications](notifications.md).
-- Canonical event names: `digest_refresh.applied/skipped/failed`, `image_scan.completed`,
+- Canonical event names registered: `digest_refresh.applied/skipped/failed`, `image_scan.completed`,
   `release.major_available`, `release.minor_patch_available`,
   `prune.completed/threshold_exceeded/failed`, `service.update_failed`, `service.rolled_back`,
-  `agent.offline`, `node.unhealthy`. See [Notifications](notifications.md).
+  `agent.offline`, `node.unhealthy`. Emitters ship only for events with an existing runtime signal
+  (`digest_refresh.*`, `image_scan.completed`, `prune.*`, `agent.offline`, `node.unhealthy`);
+  `service.update_failed`/`service.rolled_back` emitters land with v0.5 drift detection, `release.*`
+  with v0.7. See [Notifications](notifications.md).
 - Notification deduplication + throttling: default 15-minute dedup window; `agent.offline`
   flap-suppression window (default 5 min). See [Notifications](notifications.md).
-- Notification routing config.
+- Notification routing config, including explicit suppression (`send_to: []`).
 
 ### 16.5 Version 0.5: Runtime Truth and Forensics
 

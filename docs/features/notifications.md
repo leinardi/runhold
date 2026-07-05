@@ -24,6 +24,12 @@ node.unhealthy                — node reported degraded status
 
 Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
+All 13 names above are registered (valid in `notifications.routes[].match.event`) as of v0.4c, but
+emitters exist only for events with a runtime signal today: `digest_refresh.*`, `image_scan.completed`,
+`prune.*`, `agent.offline`, `node.unhealthy`. `service.update_failed`/`service.rolled_back` have no
+emitter until v0.5 drift detection lands; `release.*` have no emitter until v0.7. Routes referencing
+the unemitted events are accepted but will simply never fire in the meantime.
+
 ## Notification Channels
 
 Initial:
@@ -41,8 +47,8 @@ Future:
 - Telegram.
 - ntfy.
 
-`configuration.md` shows the configuration keys for email and webhook. Gotify and Apprise are planned — add their config blocks once the channel
-interface is stable.
+All four channels ship as of v0.4c; `configuration.md` shows the configuration keys for email,
+webhook, Gotify, and Apprise.
 
 ## Notification Philosophy
 
@@ -74,7 +80,7 @@ notifications:
   routes:
     - match:
         event: digest_refresh.failed
-      send_to: ["email-admin", "gotify"]
+      send_to: ["email", "gotify"]
     - match:
         event: release.major_available
       send_to: ["ui-only"]

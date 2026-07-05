@@ -121,6 +121,22 @@ func newMaintenanceController(
 ) (*ctrlFixture, *server.Server) {
 	t.Helper()
 
+	return newMaintenanceControllerWithNotifications(
+		t, bootstrapTok, maintCfg, config.NotificationsConfig{},
+	)
+}
+
+// newMaintenanceControllerWithNotifications is newMaintenanceController plus a caller-supplied
+// NotificationsConfig, so a test can also exercise the v0.4c notifier (routes + channels) wired
+// into the same real server.New + StartMaintenance path.
+func newMaintenanceControllerWithNotifications(
+	t *testing.T,
+	bootstrapTok string,
+	maintCfg config.MaintenanceConfig,
+	notifCfg config.NotificationsConfig,
+) (*ctrlFixture, *server.Server) {
+	t.Helper()
+
 	sqlDB, err := db.Open(t.Context(), ":memory:")
 	require.NoError(t, err, "open in-memory DB")
 	t.Cleanup(func() { _ = sqlDB.Close() })
@@ -138,6 +154,7 @@ func newMaintenanceController(
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		maintCfg,
+		notifCfg,
 		nil,
 		auditor,
 		queries,
@@ -153,6 +170,9 @@ func newMaintenanceController(
 		defer cancel()
 		srv.StopMaintenance(ctx)
 	})
+
+	srv.StartNotifications(context.Background())
+	t.Cleanup(srv.StopNotifications)
 
 	return &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}, srv
 }

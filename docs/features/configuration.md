@@ -54,21 +54,25 @@ audit:
 
 notifications:
   routes: []
-  email:
-    enabled: false
-    # smtp_host: smtp.example.com
-    # smtp_port: 587
-    # from: runhold@example.com
-    # to: [admin@example.com]
-    # password_file: /run/secrets/runhold_smtp_password
-  webhook:
-    enabled: false
-    # url: https://example.local/hooks/runhold
-    # token_file: /run/secrets/runhold_webhook_token
-  # gotify:             # planned channel
-  #   enabled: false
-  # apprise:            # planned channel
-  #   enabled: false
+  channels:
+    email:
+      enabled: false
+      # smtp_host: smtp.example.com
+      # smtp_port: 587
+      # from: runhold@example.com
+      # to: [admin@example.com]
+      # password_file: /run/secrets/runhold_smtp_password
+    webhook:
+      enabled: false
+      # url: https://example.local/hooks/runhold
+      # token_file: /run/secrets/runhold_webhook_token
+    gotify:
+      enabled: false
+      # url: https://gotify.example.local
+      # token_file: /run/secrets/runhold_gotify_token
+    apprise:
+      enabled: false
+      # url: https://apprise.example.local
 
 terminal:
   enabled: true
