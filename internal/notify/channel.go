@@ -19,7 +19,11 @@
 
 package notify
 
-import "context"
+import (
+	"context"
+	"errors"
+	"time"
+)
 
 // Channel delivers a Notification to one external system. Concrete channels (email, webhook,
 // gotify, apprise) ship in v0.4c phase C3; this interface is the seam that lets the Notifier and
@@ -34,3 +38,33 @@ type Channel interface {
 // event stream already reflects the underlying job/audit events, so this is a documented no-op
 // rather than an unknown-channel warning (notifications.md routing example).
 const channelUIOnly = "ui-only"
+
+// defaultChannelTimeout bounds a single Send call for channels that don't receive an explicit
+// timeout (notifications.md: "per-channel timeout" so one slow/unreachable channel never blocks
+// the notifier or the others).
+const defaultChannelTimeout = 10 * time.Second
+
+// errChannelNonSuccess reports an HTTP-based channel's server responding outside the success
+// range. Wrapped with the channel name and status code by each caller.
+var errChannelNonSuccess = errors.New("channel endpoint returned non-success status")
+
+// channelTimeout returns timeout if positive, else defaultChannelTimeout — every HTTP/SMTP channel
+// constructor applies this so a zero-value config.*ChannelConfig timeout still behaves sanely.
+func channelTimeout(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return defaultChannelTimeout
+	}
+
+	return timeout
+}
+
+// notificationBody renders a Notification as a plain-text message body (summary, then the deep
+// link on its own line when present) — shared by channels whose transport has no structured field
+// for the link (email, Gotify, Apprise). Webhook instead sends Link as its own JSON field.
+func notificationBody(note *Notification) string {
+	if note.Link == "" {
+		return note.Summary
+	}
+
+	return note.Summary + "\n\n" + note.Link
+}

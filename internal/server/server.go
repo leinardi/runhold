@@ -181,9 +181,12 @@ func New(
 		logger.L().Error("register maintenance jobs", slog.String("err", schedErr.Error()))
 	}
 
-	// Channels (email/webhook/gotify/apprise) ship in v0.4c phase C3; until then the notifier
-	// runs for real — subscribed, classifying, deduping — but any route resolves to channels this
-	// map doesn't have, which dispatch already handles as a logged no-op (internal/notify/notifier.go).
+	// Channel implementations (email/webhook/gotify/apprise) landed in v0.4c phase C3
+	// (internal/notify/{email,webhook,gotify,apprise}.go); constructing them from
+	// notificationsCfg.Channels and populating this map is phase C4's wiring task. Until then the
+	// notifier runs for real — subscribed, classifying, deduping — but any route resolves to
+	// channels this map doesn't have, which dispatch already handles as a logged no-op
+	// (internal/notify/notifier.go).
 	notifier := notify.NewNotifier(bus, &notificationsCfg, map[string]notify.Channel{})
 
 	srv := &Server{
