@@ -157,10 +157,15 @@ async function confirmRun() {
 
   <ConfirmDangerDialog
     :open="showRunConfirm"
-    :danger="false"
+    :danger="job.type === 'prune'"
     :title="t('maintenance.dialog.runTitle', { name: job.name })"
-    :description="t('maintenance.dialog.runDescription', { name: job.name })"
+    :description="job.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: job.name })"
     :confirm-label="t('maintenance.action.runNow')"
+    :what-will-happen="job.type === 'prune' ? [
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
+    ] : null"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

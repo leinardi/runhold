@@ -128,13 +128,52 @@ const signals = computed(() => {
 
 const scheduleLine = computed(() => (job.value ? describeCron(job.value.schedule) : ''))
 
+// Policy keys shown in the config file's own spelling (snake_case), not the camelCase JSON
+// field name — operators read these against maintenance.yaml, not the API response.
+const POLICY_BOOL_KEYS = [
+  ['containers', 'containers'],
+  ['networks', 'networks'],
+  ['images', 'images'],
+  ['buildCache', 'build_cache'],
+  ['allImages', 'all_images'],
+  ['volumes', 'volumes'],
+] as const
+
+// fallow-ignore-next-line complexity
+function prunePolicyRows(policy: Job['prunePolicy']) {
+  if (!policy) return []
+  const rows: { k: string; v: string; mono: boolean }[] = [
+    {
+      k: t('maintenance.detail.policy.until.label'),
+      v: policy.until
+        ? `until=${policy.until} — ${t('maintenance.detail.policy.until.onGloss', { value: policy.until })}`
+        : `until=— — ${t('maintenance.detail.policy.until.offGloss')}`,
+      mono: true,
+    },
+  ]
+  for (const [field, configKey] of POLICY_BOOL_KEYS) {
+    const value = policy[field]
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    const label = t(`maintenance.detail.policy.${field}.label`)
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    const gloss = t(`maintenance.detail.policy.${field}.${value ? 'onGloss' : 'offGloss'}`)
+    rows.push({ k: label, v: `${configKey}=${value} — ${gloss}`, mono: true })
+  }
+  return rows
+}
+
 const scopeRows = computed(() => {
   if (!job.value) return []
-  return [
+  const rows = [
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
     { k: t('maintenance.detail.fields.type'), v: t(`maintenance.type.${job.value.type}`) },
     { k: t('maintenance.detail.fields.source'), v: t('maintenance.detail.fields.sourceFile'), mono: true },
   ]
+  if (job.value.type === 'prune') {
+    rows.push(...prunePolicyRows(job.value.prunePolicy))
+    rows.push({ k: t('maintenance.detail.fields.neverTouched'), v: t('maintenance.detail.fields.neverTouchedValue'), mono: false })
+  }
+  return rows
 })
 
 const scheduleRows = computed(() => {
@@ -378,10 +417,15 @@ function goBack() {
   <ConfirmDangerDialog
     v-if="job"
     :open="showRunConfirm"
-    :danger="false"
+    :danger="job.type === 'prune'"
     :title="t('maintenance.dialog.runTitle', { name: job.name })"
-    :description="t('maintenance.dialog.runDescription', { name: job.name })"
+    :description="job.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: job.name })"
     :confirm-label="t('maintenance.action.runNow')"
+    :what-will-happen="job.type === 'prune' ? [
+      { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
+    ] : null"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

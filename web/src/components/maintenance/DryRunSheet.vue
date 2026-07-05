@@ -26,12 +26,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X, Loader2, GitCompare } from '@lucide/vue'
+import { X, Loader2, GitCompare, Trash2 } from '@lucide/vue'
 import type { Job } from '@/api/maintenance'
 import { runJob } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import type { MaintenanceRun } from '@/api/maintenance'
+import { pruneBlastHeadline, prunePolicyNote, aggregatePruneResult } from '@/lib/pruneFormat'
 import TargetResultsTable from './TargetResultsTable.vue'
+import PrunePlanCategories from './PrunePlanCategories.vue'
 
 const props = defineProps<{
   open: boolean
@@ -75,11 +77,22 @@ watch(
   },
 )
 
+const isPrune = computed(() => props.job?.type === 'prune')
+
 const blastHeadline = computed(() => {
-  const summary = report.value?.summary
+  if (!report.value) return ''
+  if (isPrune.value) return pruneBlastHeadline(report.value)
+  const summary = report.value.summary
   if (!summary) return ''
   return t('maintenance.dryRun.blast', { would: summary.updated, scanned: summary.scanned })
 })
+
+const policyNote = computed(() => {
+  const policy = report.value?.prunePolicy
+  return policy ? prunePolicyNote(policy) : null
+})
+
+const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets ?? []))
 </script>
 
 <template>
@@ -95,7 +108,10 @@ const blastHeadline = computed(() => {
       :aria-label="t('maintenance.dryRun.title', { name: job?.name ?? '' })"
     >
       <div class="dr-head">
-        <span class="dr-ic"><GitCompare :size="17" :stroke-width="1.75" /></span>
+        <span class="dr-ic">
+          <Trash2 v-if="isPrune" :size="17" :stroke-width="1.75" />
+          <GitCompare v-else :size="17" :stroke-width="1.75" />
+        </span>
         <div class="dr-sub">
           <div class="dr-title">{{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}</div>
           <div class="dr-schedule mono">{{ job?.schedule }}</div>
@@ -117,9 +133,14 @@ const blastHeadline = computed(() => {
           <div class="dr-blast">
             <span class="dr-blast-t">{{ blastHeadline }}</span>
           </div>
+          <div v-if="policyNote" class="dr-policy">
+            {{ policyNote }}
+          </div>
+          <PrunePlanCategories v-if="isPrune" :result="pruneAggregate" />
           <TargetResultsTable :rows="report.targets ?? []" />
           <ul class="dr-notes">
             <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
+            <li v-if="isPrune">{{ t('maintenance.dryRun.noteNeverTouched') }}</li>
             <li>{{ t('dialogs.confirm.iacNote') }}</li>
           </ul>
         </template>
@@ -130,7 +151,8 @@ const blastHeadline = computed(() => {
           {{ t('common.close') }}
         </button>
         <button
-          class="dl-btn dl-btn-primary"
+          class="dl-btn"
+          :class="isPrune ? 'dl-btn-danger-solid' : 'dl-btn-primary'"
           :disabled="phase !== 'done' || !job"
           @click="job && emit('runNow', job)"
         >
@@ -227,6 +249,11 @@ const blastHeadline = computed(() => {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   color: var(--info-fg);
+}
+
+.dr-policy {
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .dr-notes {

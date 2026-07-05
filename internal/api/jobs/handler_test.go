@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/auth/rbac"
+	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
@@ -180,6 +181,68 @@ func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 	assert.Equal(t, "image-scan", scan.Name)
 	assert.Nil(t, scan.NextRun)
 	assert.Nil(t, scan.LastRun)
+}
+
+func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	rnr := &fakeRunner{jobs: []maintenance.JobDefinition{
+		{
+			Name:     "digest-refresh",
+			Type:     maintenance.JobTypeDigestRefresh,
+			Enabled:  true,
+			Schedule: "0 4 * * *",
+			Source:   "file",
+		},
+		{
+			Name:     "prune",
+			Type:     maintenance.JobTypePrune,
+			Enabled:  true,
+			Schedule: "30 4 * * 0",
+			Source:   "file",
+			PrunePolicy: config.PrunePolicyConfig{
+				Until:      168 * time.Hour,
+				Containers: true,
+				Networks:   true,
+				Images:     true,
+				BuildCache: true,
+			},
+		},
+	}}
+	sched := &fakeScheduler{}
+
+	hdl := apiJobs.New(rnr, sched, queries)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/jobs", http.NoBody)
+	rec := httptest.NewRecorder()
+
+	hdl.List(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body struct {
+		Items []struct {
+			Name        string `json:"name"`
+			PrunePolicy *struct {
+				Until      string `json:"until"`
+				Containers bool   `json:"containers"`
+				Volumes    bool   `json:"volumes"`
+			} `json:"prunePolicy"`
+		} `json:"items"`
+	}
+
+	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	require.Len(t, body.Items, 2)
+
+	assert.Nil(t, body.Items[0].PrunePolicy, "digest-refresh must not echo a prune policy")
+
+	prune := body.Items[1]
+	require.NotNil(t, prune.PrunePolicy, "the prune job must always echo its configured policy")
+	assert.Equal(t, "168h0m0s", prune.PrunePolicy.Until)
+	assert.True(t, prune.PrunePolicy.Containers)
+	assert.False(t, prune.PrunePolicy.Volumes)
 }
 
 func TestRun_DryRun_Returns200WithReport(t *testing.T) {

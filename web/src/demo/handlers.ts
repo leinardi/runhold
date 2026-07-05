@@ -58,6 +58,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   // Nodes
   ['GET', /^\/api\/nodes$/, () => adapter.listNodesData()],
   ['GET', /^\/api\/nodes\/([^/]+)\/inspect$/, m => req(adapter.inspectNodeData(m[1]), 'node', m[1])],
+  ['POST', /^\/api\/nodes\/([^/]+)\/prune\/plan$/, m => req(adapter.nodePrunePlanData(m[1]), 'node', m[1])],
   ['GET', /^\/api\/nodes\/([^/]+)$/, m => req(adapter.getNodeData(m[1]), 'node', m[1])],
   // Services
   ['GET', /^\/api\/services$/, (_, p) => adapter.listServicesData(p)],

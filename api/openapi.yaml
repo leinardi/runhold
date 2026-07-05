@@ -948,6 +948,13 @@ components:
             - $ref: "#/components/schemas/MaintenanceRun"
           nullable: true
           description: Most recent run for this job, if any; never includes targets.
+        prunePolicy:
+          allOf:
+            - $ref: "#/components/schemas/PrunePolicy"
+          description: >
+            The job's configured policy (maintenance.md §10.6). Only set when type is prune;
+            always present for a prune job regardless of whether it has ever run, unlike
+            MaintenanceRun.prunePolicy which only appears on a live dry-run report.
 
     JobList:
       type: object

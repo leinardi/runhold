@@ -66,6 +66,14 @@ const scanJob = {
   schedule: '30 8 * * *', nextRun: '2026-07-05T08:30:00Z', lastRun: null,
 } as unknown as Job
 
+const pruneJob = {
+  name: 'prune', type: 'prune', source: 'file', enabled: true,
+  schedule: '30 4 * * 0', nextRun: '2026-07-06T04:30:00Z', lastRun: null,
+  prunePolicy: {
+    until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false,
+  },
+} as unknown as Job
+
 const failedLastRun = {
   runId: 'run-1', status: 'failed' as const, startedAt: '2026-07-04T04:00:00Z',
 } as unknown as NonNullable<Job['lastRun']>
@@ -222,6 +230,27 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh')
+  })
+
+  it('opens the dangerous-action preflight for a prune job, with the never-touched scope row', async () => {
+    routeMocks.params = { jobName: 'prune' }
+    jobsFixture = [pruneJob]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Never touched')
+    expect(wrapper.text()).toContain('until=168h — only objects unused for 168h+ are eligible')
+    expect(wrapper.text()).toContain('volumes=false — named volumes are never pruned')
+    expect(wrapper.text()).toContain('all_images=false — dangling images only; tagged images are kept')
+
+    await wrapper.findComponent(ActionBtn).trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('danger')).toBe(true)
+    expect(dialog.props('whatWillHappen')).not.toBeNull()
+
+    await dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune')
   })
 
   it('wires the run-history Pager to page forward and back', async () => {

@@ -101,7 +101,7 @@ describe('MaintenancePage', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].props('job')).toEqual(digestJob)
 
-    expect(wrapper.text()).toContain('Prune jobs are not available yet — arriving in a later release.')
+    expect(wrapper.text()).toContain('No prune jobs configured.')
   })
 
   it('renders both digest-refresh and scan jobs in their respective groups', async () => {

@@ -27,9 +27,11 @@ import type { Job, MaintenanceRun } from '@/api/maintenance'
 vi.mock('@/api/mutations', () => ({ runJob: vi.fn() }))
 vi.mock('@/api/client', () => ({ errorMessage: (_err: unknown, fallback: string) => fallback }))
 
-const globalStubs = { TargetResultsTable: true }
+const globalStubs = { TargetResultsTable: true, PrunePlanCategories: true }
 
 const job = { name: 'digest-refresh', type: 'digest_refresh', source: 'file', enabled: true, schedule: '0 4 * * *', nextRun: null, lastRun: null } as unknown as Job
+
+const pruneJob = { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', nextRun: null, lastRun: null } as unknown as Job
 
 const runReport = {
   runId: 'run-1',
@@ -121,6 +123,40 @@ describe('DryRunSheet', () => {
     const closeBtn = wrapper.findAll('button').find((b) => b.text() === 'Close')!
     await closeBtn.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('renders the prune-specific blast headline, policy note, and a danger Run now button', async () => {
+    const pruneReport = {
+      runId: 'run-2',
+      jobName: 'prune',
+      jobType: 'prune',
+      dryRun: true,
+      summary: { scanned: 2, updated: 1, skipped: 1, failed: 0 },
+      prunePolicy: { until: '168h', containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false },
+      targets: [
+        {
+          serviceId: 'n1', service: 'castor', node: 'n1', image: '', result: 'would_prune', durationMs: 100,
+          prune: { containers: { count: 3, spaceReclaimed: 400_000_000 }, images: { count: 5, spaceReclaimed: 4_700_000_000 } },
+        },
+        { serviceId: 'n2', service: 'helios', node: 'n2', image: '', result: 'failed', detail: 'agent offline', durationMs: 50 },
+      ],
+    } as unknown as MaintenanceRun
+    vi.mocked(runJob).mockResolvedValue(pruneReport)
+
+    const wrapper = mount(DryRunSheet, {
+      props: { open: false, job: null },
+      global: { stubs: globalStubs, plugins: [makeTestI18n()] },
+    })
+    await wrapper.setProps({ open: true, job: pruneJob })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Would delete 3 stopped containers, 5 unused images across castor')
+    expect(wrapper.text()).toContain('helios skipped: agent offline')
+    expect(wrapper.text()).toContain('Policy: only objects unused ≥ 168h · named volumes excluded · dangling images only')
+    expect(wrapper.text()).toContain('Running containers, named volumes (unless enabled), and tagged images are never touched.')
+
+    const runNowBtn = wrapper.findAll('button').find((b) => b.text().includes('Run now'))!
+    expect(runNowBtn.classes()).toContain('dl-btn-danger-solid')
   })
 
   it('ignores a stale in-flight response from a job that is no longer showing', async () => {

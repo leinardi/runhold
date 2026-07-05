@@ -367,7 +367,7 @@ func (rn *Runner) PlanNodePrune(ctx context.Context, nodeID string) (NodePrunePl
 
 	return NodePrunePlan{
 		TargetResult: target,
-		PrunePolicy:  newPrunePolicySummary(job.PrunePolicy),
+		PrunePolicy:  NewPrunePolicySummary(job.PrunePolicy),
 	}, nil
 }
 
@@ -460,7 +460,7 @@ func (rn *Runner) runTargets(
 	}
 
 	if job.Type == JobTypePrune {
-		policy := newPrunePolicySummary(job.PrunePolicy)
+		policy := NewPrunePolicySummary(job.PrunePolicy)
 		report.PrunePolicy = &policy
 	}
 

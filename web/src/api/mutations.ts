@@ -19,7 +19,7 @@
 
 import { apiFetch } from './client'
 import type { components } from './types.gen'
-import type { MaintenanceRun } from './maintenance'
+import type { MaintenanceRun, NodePrunePlan } from './maintenance'
 
 export type ActionAccepted = components['schemas']['ActionAccepted']
 export type ImageCheckResult = components['schemas']['ImageCheckResult']
@@ -71,4 +71,12 @@ export function runJob(jobName: string, dryRun = false): Promise<MaintenanceRun 
     method: 'POST',
     body: JSON.stringify({ dryRun }),
   })
+}
+
+/**
+ * Node-scoped prune preview (dry run only, never mutates) — the node detail page's "Prune
+ * preview" section. Runs even if the prune job is disabled; never accepts a protect override.
+ */
+export function prunePlanForNode(nodeId: string): Promise<NodePrunePlan> {
+  return apiFetch<NodePrunePlan>(`/api/nodes/${nodeId}/prune/plan`, { method: 'POST' })
 }

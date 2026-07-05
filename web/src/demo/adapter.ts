@@ -23,8 +23,9 @@
 import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
-import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget } from './dataset'
+import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget, DLNodePrune } from './dataset'
 import { DL } from './dataset'
+import { formatPruneResultDetail } from '@/lib/pruneFormat'
 
 type Agent = components['schemas']['Agent']
 type Node = components['schemas']['Node']
@@ -47,6 +48,10 @@ type MaintenanceRun = components['schemas']['MaintenanceRun']
 type TargetResult = components['schemas']['TargetResult']
 type RunSummary = components['schemas']['RunSummary']
 type JobRunAccepted = components['schemas']['JobRunAccepted']
+type PrunePolicy = components['schemas']['PrunePolicy']
+type PruneResult = components['schemas']['PruneResult']
+type PruneCategoryResult = components['schemas']['PruneCategoryResult']
+type NodePrunePlan = components['schemas']['NodePrunePlan']
 
 // ─── Build indexed lookups at module init ──────────────────────────────────
 
@@ -331,16 +336,17 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
   }
 }
 
-// v0.4a jobs are file-defined only — canonical names/types come from JobsFromConfig, not the
-// design-system fixture's human id/category. Prune is out of scope (not yet a real job type
-// the controller ever schedules), so it's excluded from the demo /api/jobs response entirely.
+// Jobs are file-defined only — canonical names/types come from JobsFromConfig, not the
+// design-system fixture's human id/category.
 const JOB_NAME_BY_FIXTURE_ID: Record<string, string> = {
   'image-check': 'digest-refresh',
   'image-scan': 'image-scan',
+  prune: 'prune',
 }
 const JOB_TYPE_BY_FIXTURE_ID: Record<string, Job['type']> = {
   'image-check': 'digest_refresh',
   'image-scan': 'scan',
+  prune: 'prune',
 }
 
 function mapTargetOutcome(result: string): TargetResult['result'] {
@@ -349,6 +355,17 @@ function mapTargetOutcome(result: string): TargetResult['result'] {
     case 'would': return 'would_refresh'
     case 'fail': return 'failed'
     default: return 'skipped' // 'skip' | 'warn' (offline/unreachable) — no direct equivalent
+  }
+}
+
+// Prune targets use a disjoint result vocabulary (pruned/would_prune, and an offline agent is
+// `failed` rather than `skipped` — internal/maintenance/runner.go evaluatePruneTarget never
+// pretends an unreachable node "succeeded").
+function mapPruneTargetOutcome(result: string): TargetResult['result'] {
+  switch (result) {
+    case 'ok': return 'pruned'
+    case 'would': return 'would_prune'
+    default: return 'failed' // 'fail' | 'warn' (offline/unreachable)
   }
 }
 
@@ -372,7 +389,47 @@ function parseMoreCount(more?: string): number {
   return match ? Number(match[1]) : 0
 }
 
-function toTargetResult(t: DLMaintenanceTarget, index: number): TargetResult {
+function parseSizeToBytes(size: string): number {
+  const match = /^([\d.]+)\s*(B|KB|MB|GB|TB)$/i.exec(size)
+  if (!match) return 0
+  const unitBytes: Record<string, number> = { B: 1, KB: 1000, MB: 1000 ** 2, GB: 1000 ** 3, TB: 1000 ** 4 }
+  return Math.round(parseFloat(match[1]!) * unitBytes[match[2]!.toUpperCase()]!)
+}
+
+function toPruneCategory([count, size]: DLNodePrune['containers']): PruneCategoryResult {
+  return { count, spaceReclaimed: parseSizeToBytes(size) }
+}
+
+// The prune job's targets don't carry their own structured per-category breakdown in the
+// design-system fixture (only a human `detail` string) — the matching node's own `prune` fixture
+// (DL.nodes[i].prune) already has it, and is exactly the data a real prune outcome would report
+// for that node.
+function pruneResultForNode(nodeSlug: string): PruneResult | undefined {
+  const dl = DL.nodes.find(n => n.id === nodeSlug)?.prune
+  if (!dl) return undefined
+  return {
+    containers: toPruneCategory(dl.containers),
+    images: toPruneCategory(dl.images),
+    networks: toPruneCategory(dl.networks),
+    volumes: toPruneCategory(dl.volumes),
+    buildCache: toPruneCategory(dl.buildcache),
+  }
+}
+
+function toTargetResult(t: DLMaintenanceTarget, index: number, jobType: Job['type'] = 'digest_refresh'): TargetResult {
+  if (jobType === 'prune') {
+    const result = mapPruneTargetOutcome(t.result)
+    return {
+      serviceId: nodeId(t.target),
+      service: t.target,
+      node: nodeId(t.node),
+      image: '',
+      result,
+      detail: t.detail,
+      durationMs: 400 + index * 50,
+      prune: result === 'pruned' || result === 'would_prune' ? pruneResultForNode(t.node) : undefined,
+    }
+  }
   return {
     serviceId: serviceId(t.target),
     service: t.target,
@@ -384,6 +441,10 @@ function toTargetResult(t: DLMaintenanceTarget, index: number): TargetResult {
   }
 }
 
+function isCountedAsChanged(result: TargetResult['result']): boolean {
+  return result === 'updated' || result === 'would_refresh' || result === 'pruned' || result === 'would_prune'
+}
+
 function toMaintenanceRun(
   fx: DLMaintenanceJob,
   entry: DLMaintenanceJob['history'][number],
@@ -393,12 +454,12 @@ function toMaintenanceRun(
 ): MaintenanceRun {
   const startedAt = relativeToISO(entry.at)
   const endedAt = new Date(new Date(startedAt).getTime() + parseDurationMs(entry.duration)).toISOString()
-  const targets = entry.targets.map((t, i) => toTargetResult(t, i))
+  const targets = entry.targets.map((t, i) => toTargetResult(t, i, jobType))
   const extra = parseMoreCount(entry.more)
   const isManual = entry.trigger.startsWith('manual')
   const summary: RunSummary = {
     scanned: targets.length + extra,
-    updated: targets.filter(t => t.result === 'updated' || t.result === 'would_refresh').length,
+    updated: targets.filter(t => isCountedAsChanged(t.result)).length,
     skipped: targets.filter(t => t.result === 'skipped').length + extra,
     failed: targets.filter(t => t.result === 'failed').length,
   }
@@ -432,16 +493,29 @@ function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
     schedule: fx.cron,
     nextRun: fx.enabled ? relativeToISO(fx.nextAt.replace(' UTC', '')) : null,
     lastRun: runs[0] ? stripTargets(runs[0]) : null,
+    prunePolicy: fx.category === 'prune' && fx.policy ? toPrunePolicy(fx.policy) : undefined,
+  }
+}
+
+function toPrunePolicy(policy: NonNullable<DLMaintenanceJob['policy']>): PrunePolicy {
+  return {
+    until: policy.until,
+    containers: true,
+    networks: true,
+    images: true,
+    buildCache: true,
+    allImages: policy.allImages,
+    volumes: policy.volumes,
   }
 }
 
 function buildDryRunReport(job: Job, fx: DLMaintenanceJob | undefined): MaintenanceRun {
   const rows = fx?.dryRun?.rows ?? []
-  const targets = rows.map((t, i) => toTargetResult(t, i))
+  const targets = rows.map((t, i) => toTargetResult(t, i, job.type))
   const extra = parseMoreCount(fx?.dryRun?.more)
   const summary: RunSummary = {
     scanned: targets.length + extra,
-    updated: targets.filter(t => t.result === 'updated' || t.result === 'would_refresh').length,
+    updated: targets.filter(t => isCountedAsChanged(t.result)).length,
     skipped: targets.filter(t => t.result === 'skipped').length + extra,
     failed: targets.filter(t => t.result === 'failed').length,
   }
@@ -457,6 +531,7 @@ function buildDryRunReport(job: Job, fx: DLMaintenanceJob | undefined): Maintena
     endedAt: DEMO_NOW,
     summary,
     targets,
+    prunePolicy: job.type === 'prune' && fx?.policy ? toPrunePolicy(fx.policy) : undefined,
   }
 }
 
@@ -479,7 +554,7 @@ const ALL_CONFIGS: SwarmConfig[] = DL.resources.configs.map(toConfig)
 const ALL_SECRETS: SwarmSecret[] = DL.resources.secrets.map(toSecret)
 const ALL_AUDIT: AuditEvent[] = DL.activity.map((a, i) => toAudit(a, i))
 
-const MAINTENANCE_JOBS_FX = DL.maintenance.filter(m => m.category !== 'prune')
+const MAINTENANCE_JOBS_FX = DL.maintenance
 
 const RUNS_BY_FIXTURE_ID = new Map(
   MAINTENANCE_JOBS_FX.map(fx => [
@@ -545,6 +620,35 @@ export function inspectNodeData(id: string): Record<string, unknown> | undefined
     ManagerStatus: n.role === 'manager'
       ? { Leader: src?.leader ?? false, Reachability: 'reachable' }
       : null,
+  }
+}
+
+// Node-scoped prune preview (POST /api/nodes/{id}/prune/plan) — the node detail page's "Prune
+// preview" section. Reuses the prune job's fixture policy and the node's own `prune` fixture
+// data, mirroring what internal/maintenance.Runner.PlanNodePrune computes for real.
+export function nodePrunePlanData(id: string): NodePrunePlan | undefined {
+  const src = DL.nodes.find(n => nodeId(n.id) === id)
+  if (!src) return undefined
+
+  const pruneFx = JOB_FIXTURE_BY_NAME.get('prune')
+  const prunePolicy: PrunePolicy = pruneFx?.policy
+    ? toPrunePolicy(pruneFx.policy)
+    : { containers: true, networks: true, images: true, buildCache: true, allImages: false, volumes: false }
+
+  if (src.agent === 'offline') {
+    return {
+      serviceId: id, service: src.id, node: id, image: '',
+      result: 'failed', detail: 'agent offline', durationMs: 120,
+      prunePolicy,
+    }
+  }
+
+  const prune = pruneResultForNode(src.id)
+  return {
+    serviceId: id, service: src.id, node: id, image: '',
+    result: 'would_prune', detail: formatPruneResultDetail(prune), durationMs: 180,
+    prune,
+    prunePolicy,
   }
 }
 

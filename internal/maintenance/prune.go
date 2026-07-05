@@ -234,8 +234,8 @@ type PrunePolicySummary struct {
 	Volumes    bool   `json:"volumes"`
 }
 
-// newPrunePolicySummary converts a resolved config.PrunePolicyConfig into its JSON-friendly echo.
-func newPrunePolicySummary(policy config.PrunePolicyConfig) PrunePolicySummary {
+// NewPrunePolicySummary converts a resolved config.PrunePolicyConfig into its JSON-friendly echo.
+func NewPrunePolicySummary(policy config.PrunePolicyConfig) PrunePolicySummary {
 	summary := PrunePolicySummary{
 		Containers: policy.Containers,
 		Networks:   policy.Networks,

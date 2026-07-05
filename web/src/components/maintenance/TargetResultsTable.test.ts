@@ -1,0 +1,66 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import TargetResultsTable from './TargetResultsTable.vue'
+import { makeTestI18n } from '@/test/i18n'
+import type { TargetResult } from '@/api/maintenance'
+
+function mountTable(rows: TargetResult[]) {
+  return mount(TargetResultsTable, {
+    props: { rows },
+    global: { stubs: { NodeChip: true }, plugins: [makeTestI18n()] },
+  })
+}
+
+describe('TargetResultsTable', () => {
+  it('falls back to the free-text detail for a non-prune row', () => {
+    const wrapper = mountTable([
+      { serviceId: 's1', service: 'traefik', node: 'n1', image: 'traefik:v3', result: 'updated', detail: 'updated to new digest', durationMs: 100 },
+    ] as TargetResult[])
+
+    expect(wrapper.text()).toContain('updated to new digest')
+  })
+
+  it('renders the structured per-category breakdown for a prune row instead of the raw detail string', () => {
+    const wrapper = mountTable([
+      {
+        serviceId: 'n1', service: 'castor', node: 'n1', image: '', result: 'would_prune', durationMs: 100,
+        detail: 'stale raw string that should not be shown verbatim',
+        prune: {
+          containers: { count: 3, spaceReclaimed: 400_000_000 },
+          images: { count: 5, spaceReclaimed: 4_700_000_000, protectedSkipped: 2 },
+        },
+      },
+    ] as TargetResult[])
+
+    expect(wrapper.text()).toContain('containers: 3 (400.0 MB); images: 5 (4.7 GB), 2 protected skipped')
+    expect(wrapper.text()).not.toContain('stale raw string')
+    expect(wrapper.text()).toContain('Would delete')
+  })
+
+  it('falls back to the detail string for a prune row with no structured data (e.g. a failed dispatch)', () => {
+    const wrapper = mountTable([
+      { serviceId: 'n2', service: 'helios', node: 'n2', image: '', result: 'failed', detail: 'agent offline', durationMs: 50 },
+    ] as TargetResult[])
+
+    expect(wrapper.text()).toContain('agent offline')
+  })
+})

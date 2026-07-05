@@ -46,6 +46,14 @@ export function targetResultToOutcome(result: TargetResult['result']): Outcome {
   }
 }
 
+// "Would refresh" vs "Would delete" — the dry-run prediction kind is a per-target property
+// (result), not a per-job one, since offline/skipped targets sit alongside "would" targets in
+// the same table (design_system/ui_kits/console/Maintenance.jsx `wouldLabel`).
+export function wouldLabelKey(result: TargetResult['result']): string | undefined {
+  if (result === 'would_prune') return 'maintenance.outcome.wouldPrune'
+  return undefined
+}
+
 export function triggerLabel(run: Pick<MaintenanceRun, 'trigger' | 'actor'>): string {
   switch (run.trigger) {
     case 'schedule': return 'Scheduled'
@@ -68,8 +76,11 @@ export function durationLabel(run: Pick<MaintenanceRun, 'startedAt' | 'endedAt'>
 export function runSummaryLine(run: MaintenanceRun): string | null {
   const summary = run.summary
   if (!summary) return null
+  const verb = run.jobType === 'prune'
+    ? (run.dryRun ? 'would prune' : 'pruned')
+    : (run.dryRun ? 'would refresh' : 'refreshed')
   const parts: string[] = []
-  if (summary.updated > 0) parts.push(run.dryRun ? `${summary.updated} would refresh` : `${summary.updated} refreshed`)
+  if (summary.updated > 0) parts.push(`${summary.updated} ${verb}`)
   if (summary.failed > 0) parts.push(`${summary.failed} failed`)
   if (summary.skipped > 0 && parts.length === 0) parts.push(`${summary.skipped} skipped`)
   return parts.length ? parts.join(' · ') : null

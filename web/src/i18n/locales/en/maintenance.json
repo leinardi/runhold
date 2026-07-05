@@ -2,7 +2,7 @@
   "maintenance": {
     "page": {
       "heading": "Maintenance",
-      "sub": "Scheduled image digest refresh and image scans · runtime-only, auditable jobs",
+      "sub": "Scheduled image digest refresh, image scans, and prune · runtime-only, auditable jobs",
       "recentRuns": "Recent runs",
       "newJobBlocked": "Configured by file — UI editing disabled",
       "tableHeaders": {
@@ -21,7 +21,7 @@
       "empty": {
         "digest_refresh": "No digest refresh jobs configured.",
         "scan": "No scan jobs configured.",
-        "prune": "Prune jobs are not available yet — arriving in a later release."
+        "prune": "No prune jobs configured. Create one to reclaim disk from stopped containers, dangling images, and build cache. Running resources are never touched."
       }
     },
     "type": {
@@ -35,6 +35,7 @@
       "skip": "Skipped",
       "fail": "Failed",
       "would": "Would refresh",
+      "wouldPrune": "Would delete",
       "running": "Running…"
     },
     "row": {
@@ -55,7 +56,8 @@
     },
     "dialog": {
       "runTitle": "Run {name} now?",
-      "runDescription": "Triggers an immediate run outside its schedule. The run is recorded in Activity and on this job's run history."
+      "runDescription": "Triggers an immediate run outside its schedule. The run is recorded in Activity and on this job's run history.",
+      "runPruneDescription": "Deletes unused runtime objects on the targeted nodes right now, outside the schedule. Run a dry run first to see exactly what would be removed."
     },
     "toast": {
       "runStarted": "{name} run started",
@@ -85,7 +87,8 @@
       "computing": "Computing preview…",
       "error": "Failed to compute dry-run preview.",
       "blast": "Would refresh {would} of {scanned} scanned services",
-      "noteNoMutation": "Nothing is mutated by a dry run — it evaluates the same policy gates a real run would use."
+      "noteNoMutation": "Nothing is mutated by a dry run — it evaluates the same policy gates a real run would use.",
+      "noteNeverTouched": "Running containers, named volumes (unless enabled), and tagged images are never touched."
     },
     "detail": {
       "back": "Maintenance",
@@ -119,12 +122,51 @@
         "nextRun": "Next run",
         "overlap": "Overlap",
         "overlapValue": "Skip if the previous run is still active",
-        "configSource": "Config source"
+        "configSource": "Config source",
+        "neverTouched": "Never touched",
+        "neverTouchedValue": "Running containers, named volumes (unless enabled), tagged images"
+      },
+      "policy": {
+        "until": {
+          "label": "Age filter",
+          "onGloss": "only objects unused for {value}+ are eligible",
+          "offGloss": "no age filter — all unused objects are eligible"
+        },
+        "containers": {
+          "label": "Containers",
+          "onGloss": "stopped containers are eligible",
+          "offGloss": "stopped containers are skipped"
+        },
+        "networks": {
+          "label": "Networks",
+          "onGloss": "unused networks are eligible",
+          "offGloss": "unused networks are skipped"
+        },
+        "images": {
+          "label": "Images",
+          "onGloss": "unused images are eligible",
+          "offGloss": "unused images are skipped"
+        },
+        "buildCache": {
+          "label": "Build cache",
+          "onGloss": "build cache is eligible",
+          "offGloss": "build cache is skipped"
+        },
+        "allImages": {
+          "label": "Images scope",
+          "onGloss": "all unused images, not just dangling ones",
+          "offGloss": "dangling images only; tagged images are kept"
+        },
+        "volumes": {
+          "label": "Volumes",
+          "onGloss": "named volumes are included — deletes data permanently",
+          "offGloss": "named volumes are never pruned"
+        }
       },
       "scopeNote": {
         "digest_refresh": "Resolves the latest image digest for the declared tag and applies it without changing the declared reference — observability, not deployment authoring.",
         "scan": "Monitor-only — every scan run evaluates image state without mutating anything.",
-        "prune": "Prune jobs are not available yet — arriving in a later release."
+        "prune": "Deletes stopped containers, dangling images, unused networks, and build cache on the targeted nodes per this job's policy. Running resources, named volumes (unless enabled), and tagged images are never touched."
       },
       "signals": {
         "lastRunFailed": {
@@ -143,6 +185,17 @@
           "title": "Job disabled",
           "body": "Scheduled runs are paused. Manual runs still work."
         }
+      }
+    },
+    "prune": {
+      "category": {
+        "containers": "Containers",
+        "images": "Images",
+        "networks": "Networks",
+        "volumes": "Volumes",
+        "buildCache": "Build cache",
+        "excluded": "Excluded by policy",
+        "protectedSkipped": "{n} protected skipped"
       }
     }
   }

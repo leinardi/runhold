@@ -21,7 +21,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TargetResult } from '@/api/maintenance'
-import { targetResultToOutcome } from '@/lib/maintenanceOutcome'
+import { targetResultToOutcome, wouldLabelKey } from '@/lib/maintenanceOutcome'
+import { formatPruneResultDetail } from '@/lib/pruneFormat'
 import RunOutcome from './RunOutcome.vue'
 import NodeChip from '@/components/NodeChip.vue'
 
@@ -36,6 +37,20 @@ const { t } = useI18n()
 
 const visibleRows = computed(() => (props.maxRows ? props.rows.slice(0, props.maxRows) : props.rows))
 const hiddenCount = computed(() => props.rows.length - visibleRows.value.length)
+
+function wouldLabel(row: TargetResult): string | undefined {
+  const key = wouldLabelKey(row.result)
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return key ? t(key) : undefined
+}
+
+// Prune rows carry a structured per-category breakdown (reclaimed space, categories,
+// protect-skips) on `.prune` — render it from that structured data rather than only the
+// free-text `.detail` string, so a consumer of TargetResult never has to parse prose to get the
+// numbers (maintenance.md §10.6).
+function detailText(row: TargetResult): string {
+  return row.prune ? formatPruneResultDetail(row.prune) : (row.detail ?? '—')
+}
 </script>
 
 <template>
@@ -61,10 +76,13 @@ const hiddenCount = computed(() => props.rows.length - visibleRows.value.length)
             <NodeChip :node-id="row.node" />
           </td>
           <td>
-            <RunOutcome :outcome="targetResultToOutcome(row.result)" />
+            <RunOutcome
+              :outcome="targetResultToOutcome(row.result)"
+              :label="wouldLabel(row)"
+            />
           </td>
           <td class="subtle">
-            {{ row.detail ?? '—' }}
+            {{ detailText(row) }}
           </td>
         </tr>
         <tr v-if="!rows.length">

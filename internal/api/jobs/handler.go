@@ -86,6 +86,10 @@ type jobJSON struct {
 	Schedule string              `json:"schedule"`
 	NextRun  *string             `json:"nextRun,omitempty"`
 	LastRun  *maintenanceRunJSON `json:"lastRun,omitempty"`
+	// PrunePolicy echoes the configured policy for the prune job (maintenance.md §10.6: policy
+	// keys must be visible on the job's own page, not only in a run/preview report). Only set for
+	// JobTypePrune; unlike MaintenanceRun.PrunePolicy this is the static config, always present.
+	PrunePolicy *maintenance.PrunePolicySummary `json:"prunePolicy,omitempty"`
 }
 
 type jobListJSON struct {
@@ -170,14 +174,22 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			lastRun = &converted
 		}
 
+		var prunePolicy *maintenance.PrunePolicySummary
+
+		if def.Type == maintenance.JobTypePrune {
+			policy := maintenance.NewPrunePolicySummary(def.PrunePolicy)
+			prunePolicy = &policy
+		}
+
 		items = append(items, jobJSON{
-			Name:     def.Name,
-			Type:     string(def.Type),
-			Source:   def.Source,
-			Enabled:  def.Enabled,
-			Schedule: def.Schedule,
-			NextRun:  nextRun,
-			LastRun:  lastRun,
+			Name:        def.Name,
+			Type:        string(def.Type),
+			Source:      def.Source,
+			Enabled:     def.Enabled,
+			Schedule:    def.Schedule,
+			NextRun:     nextRun,
+			LastRun:     lastRun,
+			PrunePolicy: prunePolicy,
 		})
 	}
 

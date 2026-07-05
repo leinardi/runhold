@@ -34,6 +34,11 @@
         "serviceRefreshDigest": {
           "serviceUpdated": "Swarm service updated to the resolved digest for the same declared tag",
           "auditRecorded": "Audit entry recorded"
+        },
+        "jobRunPrune": {
+          "objectsDeleted": "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed",
+          "neverTouches": "Running containers, named volumes (unless enabled), and tagged images are never touched",
+          "auditRecorded": "Audit entry recorded with per-node results"
         }
       }
     }

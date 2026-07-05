@@ -2537,6 +2537,8 @@ export interface components {
             nextRun?: string | null;
             /** @description Most recent run for this job, if any; never includes targets. */
             lastRun?: components["schemas"]["MaintenanceRun"] | null;
+            /** @description The job's configured policy (maintenance.md §10.6). Only set when type is prune; always present for a prune job regardless of whether it has ever run, unlike MaintenanceRun.prunePolicy which only appears on a live dry-run report. */
+            prunePolicy?: components["schemas"]["PrunePolicy"];
         };
         JobList: {
             items: components["schemas"]["Job"][];

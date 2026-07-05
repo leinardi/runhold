@@ -34,6 +34,7 @@ import {
   Boxes,
   History,
   WifiOff,
+  RotateCw,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { nodeKeys, getNode, inspectNode } from '@/api/nodes'
@@ -41,10 +42,16 @@ import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { serviceKeys, listServices } from '@/api/services'
 import { imageKeys, listImages } from '@/api/images'
+import { prunePlanForNode } from '@/api/mutations'
+import { maintenanceKeys } from '@/api/maintenance'
+import { prunePolicyNote } from '@/lib/pruneFormat'
+import { targetResultToOutcome } from '@/lib/maintenanceOutcome'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
 import InspectDrawer from '@/components/InspectDrawer.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
+import RunOutcome from '@/components/maintenance/RunOutcome.vue'
+import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 
@@ -98,6 +105,27 @@ const platformByImageRef = computed<Map<string, string>>(() => {
 const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
 const isLeader = computed(() => node.value?.managerStatus === 'leader')
 const auditEvents = computed(() => auditData.value?.events ?? [])
+
+// Node-scoped prune preview — the single-node sibling of the prune job's own dry run
+// (ui/maintenance.md "Node detail's Prune preview"). Read-only: it loads as soon as the card is
+// visible rather than waiting for an explicit action click. `staleTime: Infinity` means toggling
+// the card's Show/Hide only re-renders cached data — it never re-dispatches the underlying
+// (audited) agent action just from the user re-opening the same page view.
+const {
+  data: prunePlan,
+  isPending: prunePending,
+  isError: prunePlanErrored,
+  error: prunePlanError,
+  refetch: refetchPrunePlan,
+} = useQuery({
+  queryKey: computed(() => maintenanceKeys.nodePrunePlan(nodeId.value)),
+  queryFn: () => prunePlanForNode(nodeId.value),
+  enabled: computed(() => showPrune.value && !isOffline.value && !!node.value),
+  staleTime: Infinity,
+  retry: false,
+})
+
+const pruneErrorMsg = computed(() => errorMessage(prunePlanError.value, t('nodes.detail.pruneError')))
 
 type AgentStatus = 'online' | 'degraded' | 'offline'
 function toAgentStatus(s: string | null | undefined): AgentStatus {
@@ -225,12 +253,12 @@ async function handleInspect() {
           @click="showPrune = !showPrune"
         />
 
-        <!-- Run prune -->
+        <!-- Run prune — a per-node trigger isn't available yet; use the Maintenance prune job. -->
         <ActionBtn
           :icon="Trash2"
           :label="t('nodes.detail.action.runPrune')"
-          :disabled="isOffline"
-          :reason="t('nodes.detail.action.actionsOfflineTitle')"
+          disabled
+          :reason="isOffline ? t('nodes.detail.action.actionsOfflineTitle') : t('nodes.detail.action.runPruneUnavailable')"
         />
 
         <!-- View containers -->
@@ -428,9 +456,48 @@ async function handleInspect() {
                 <div class="subtle prune-note">
                   {{ t('nodes.detail.pruneDryRun', { hostname: node.hostname }) }}
                 </div>
-                <div class="prune-empty">
-                  {{ t('nodes.detail.pruneRequiresAgent') }}
+
+                <div
+                  v-if="prunePending"
+                  class="prune-empty"
+                >
+                  {{ t('nodes.detail.prunePending') }}
                 </div>
+                <div
+                  v-else-if="prunePlanErrored"
+                  class="prune-error"
+                >
+                  <span>{{ pruneErrorMsg }}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    @click="() => refetchPrunePlan()"
+                  >
+                    <RotateCw :size="13" />
+                    {{ t('nodes.detail.action.pruneRetry') }}
+                  </Button>
+                </div>
+                <template v-else-if="prunePlan">
+                  <div
+                    v-if="prunePlan.result === 'failed'"
+                    class="prune-error"
+                  >
+                    {{ prunePlan.detail ?? t('nodes.detail.pruneError') }}
+                  </div>
+                  <template v-else>
+                    <div class="subtle prune-policy">
+                      {{ prunePolicyNote(prunePlan.prunePolicy) }}
+                    </div>
+                    <PrunePlanCategories :result="prunePlan.prune" />
+                    <div class="prune-foot">
+                      <RunOutcome
+                        :outcome="targetResultToOutcome(prunePlan.result)"
+                        :label="t('maintenance.outcome.wouldPrune')"
+                      />
+                      <span class="subtle">{{ t('nodes.detail.pruneNeverTouched') }}</span>
+                    </div>
+                  </template>
+                </template>
               </template>
             </div>
           </div>
@@ -797,6 +864,26 @@ async function handleInspect() {
   gap: var(--space-2);
   align-items: center;
   margin-bottom: 0;
+}
+
+.prune-policy {
+  font-size: var(--text-caption);
+  margin-bottom: var(--space-2-5);
+}
+
+.prune-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--danger-fg);
+}
+
+.prune-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2-5);
 }
 
 .timeline {

@@ -91,7 +91,9 @@ At ≤ 1024 px the grid collapses to single column.
   before `Run prune`.
 - **Run prune** — executes a prune on the node. Requires the dangerous-action preflight (see
   [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)) and is also runnable on a schedule via
-  [Maintenance](maintenance.md).
+  [Maintenance](maintenance.md). **Deferred (v0.4b):** only the job-level run (all nodes, or the job's configured node
+  list) and this page's node-scoped *preview* shipped in v0.4b — there is no node-scoped real-run endpoint yet, so the
+  button stays disabled with a pointer to the Maintenance prune job.
 - **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
 - **View agent logs** — opens the agent log stream in a contextual panel (see
   [Panels and overlays](panels-and-overlays.md#progressive-panel-states)).

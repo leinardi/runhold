@@ -23,6 +23,9 @@ import type { components } from './types.gen'
 export type Job = components['schemas']['Job']
 export type MaintenanceRun = components['schemas']['MaintenanceRun']
 export type TargetResult = components['schemas']['TargetResult']
+export type PrunePolicy = components['schemas']['PrunePolicy']
+export type PruneResult = components['schemas']['PruneResult']
+export type NodePrunePlan = components['schemas']['NodePrunePlan']
 
 export interface JobListResponse {
   items: Job[]
@@ -47,6 +50,10 @@ export const maintenanceKeys = {
   jobs: () => [...maintenanceKeys.all, 'jobs'] as const,
   runs: (params?: ListMaintenanceRunsParams) => [...maintenanceKeys.all, 'runs', params ?? {}] as const,
   run: (id: string) => [...maintenanceKeys.all, 'run', id] as const,
+  // prunePlanForNode (api/mutations.ts) is the POST call — kept there, matching runJob, since it
+  // dispatches a live agent action rather than just reading persisted state. The query key lives
+  // here so callers can wrap it in useQuery like every other maintenance read.
+  nodePrunePlan: (nodeId: string) => [...maintenanceKeys.all, 'nodePrunePlan', nodeId] as const,
 }
 
 export function listJobs(signal?: AbortSignal): Promise<JobListResponse> {

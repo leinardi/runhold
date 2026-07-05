@@ -134,4 +134,23 @@ describe('MaintJobRow', () => {
     expect(dialog.props('open')).toBe(false)
     expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
   })
+
+  it('opens the dangerous-action preflight for a prune job, with what-will-happen bullets', async () => {
+    const job = digestJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' })
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('danger')).toBe(true)
+    expect(dialog.props('whatWillHappen')).toEqual([
+      { kind: 'destructive', text: "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed" },
+      { kind: 'info', text: 'Running containers, named volumes (unless enabled), and tagged images are never touched' },
+      { kind: 'info', text: 'Audit entry recorded with per-node results' },
+    ])
+
+    await dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune')
+  })
 })

@@ -24,6 +24,19 @@
 
 import rawDataJs from 'virtual:demo-data'
 
+// [count, human-readable size] — the design-system prototype's compact tuple form for a single
+// prune category (docs/design_system/ui_kits/console/data.js).
+export type DLPruneCategory = [count: number, size: string]
+
+export interface DLNodePrune {
+  containers: DLPruneCategory
+  images: DLPruneCategory
+  buildcache: DLPruneCategory
+  networks: DLPruneCategory
+  volumes: DLPruneCategory
+  total: string
+}
+
 export interface DLNode {
   id: string
   role: string
@@ -38,7 +51,7 @@ export interface DLNode {
   addr: string
   engine: string
   disk: { total: string; used: string; reclaimable: string }
-  prune: Record<string, unknown> | null
+  prune: DLNodePrune | null
   note?: string
 }
 
