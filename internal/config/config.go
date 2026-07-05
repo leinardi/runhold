@@ -263,8 +263,13 @@ const pruneTargetAll = "all"
 // PruneTargetsConfig selects which nodes a prune job runs against. Nodes is either the
 // single-element ["all"] (from the YAML scalar `nodes: all`) or an explicit list of node IDs;
 // WeaklyTypedInput (see loadKoanf) auto-wraps a bare YAML scalar into a one-element slice.
+// IncludeLabels/ExcludeLabels further scope the Nodes resolution by node label (`runhold.scope`
+// and others, maintenance.md §10.8) — e.g. different node classes pruning on different cadences
+// via separate prune job entries. Empty maps match every node.
 type PruneTargetsConfig struct {
-	Nodes []string `koanf:"nodes"`
+	Nodes         []string          `koanf:"nodes"`
+	IncludeLabels map[string]string `koanf:"include_labels"`
+	ExcludeLabels map[string]string `koanf:"exclude_labels"`
 }
 
 // IsAll reports whether the target selector resolves to every node rather than an explicit list.

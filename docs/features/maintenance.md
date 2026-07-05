@@ -254,6 +254,22 @@ maintenance:
       swarm_services:
         include_labels:
           runhold.scope: "core"
+        exclude_labels:
+          runhold.scope: "batch"
+```
+
+Prune targets a node set rather than a service set, so the same `runhold.scope` label applies to
+node labels instead. `include_labels`/`exclude_labels` further filter the resolved `nodes` list
+(`all` or an explicit ID list) so, for example, only edge nodes are pruned:
+
+```yaml
+maintenance:
+  prune:
+    schedule: "30 4 * * 0"
+    targets:
+      nodes: all
+      include_labels:
+        runhold.scope: "edge"
 ```
 
 See [Labels](labels.md) for the canonical label catalog including `runhold.managed`, `runhold.scope`, `runhold.update`, and

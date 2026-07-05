@@ -498,3 +498,42 @@ maintenance:
 		}
 	}
 }
+
+func TestLoad_PruneTargetsNodeLabelScope(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  prune:
+    targets:
+      nodes: all
+      include_labels:
+        runhold.scope: edge
+      exclude_labels:
+        runhold.prune.protect: "true"
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if !cfg.Maintenance.Prune.Targets.IsAll() {
+		t.Error("expected the all sentinel alongside the label selector")
+	}
+
+	if got := cfg.Maintenance.Prune.Targets.IncludeLabels["runhold.scope"]; got != "edge" {
+		t.Errorf("IncludeLabels[runhold.scope] = %q, want %q", got, "edge")
+	}
+
+	if got := cfg.Maintenance.Prune.Targets.ExcludeLabels["runhold.prune.protect"]; got != "true" {
+		t.Errorf("ExcludeLabels[runhold.prune.protect] = %q, want %q", got, "true")
+	}
+}

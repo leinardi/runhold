@@ -36,8 +36,14 @@ import (
 )
 
 // insertTestNode enrolls an agent (with the given status) and a node row pointing at it. An empty
-// agentID inserts a node with no associated agent.
-func insertTestNode(t *testing.T, queries *db.Queries, nodeID, agentID, agentStatus string) {
+// agentID inserts a node with no associated agent. An optional labels map sets the node's
+// runhold labels (e.g. runhold.scope) for prune node-scope tests.
+func insertTestNode(
+	t *testing.T,
+	queries *db.Queries,
+	nodeID, agentID, agentStatus string,
+	labels ...map[string]string,
+) {
 	t.Helper()
 
 	agentIDCol := sql.NullString{}
@@ -69,6 +75,17 @@ func insertTestNode(t *testing.T, queries *db.Queries, nodeID, agentID, agentSta
 		agentIDCol = sql.NullString{String: agentID, Valid: true}
 	}
 
+	labelsCol := sql.NullString{}
+
+	if len(labels) > 0 {
+		raw, marshalErr := json.Marshal(labels[0])
+		if marshalErr != nil {
+			t.Fatalf("marshal labels for node %q: %v", nodeID, marshalErr)
+		}
+
+		labelsCol = sql.NullString{String: string(raw), Valid: true}
+	}
+
 	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
 		NodeID:        nodeID,
 		AgentID:       agentIDCol,
@@ -79,6 +96,7 @@ func insertTestNode(t *testing.T, queries *db.Queries, nodeID, agentID, agentSta
 		EngineVersion: "27.0.0",
 		OS:            "linux",
 		Arch:          "amd64",
+		Labels:        labelsCol,
 	})
 	if err != nil {
 		t.Fatalf("upsert node %q: %v", nodeID, err)
@@ -275,6 +293,112 @@ func TestRunner_Run_Prune_ExplicitNodeListFiltersTargets(t *testing.T) {
 
 	if len(report.Targets) != 1 || report.Targets[0].ServiceID != "node-included" {
 		t.Errorf("targets = %+v, want only node-included", report.Targets)
+	}
+}
+
+func TestRunner_Run_Prune_NodeLabelIncludeFiltersTargets(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(
+		t,
+		queries,
+		"node-edge",
+		"agent-1",
+		"online",
+		map[string]string{"runhold.scope": "edge"},
+	)
+	insertTestNode(
+		t,
+		queries,
+		"node-core",
+		"agent-2",
+		"online",
+		map[string]string{"runhold.scope": "core"},
+	)
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets: config.PruneTargetsConfig{
+			Nodes:         []string{"all"},
+			IncludeLabels: map[string]string{"runhold.scope": "edge"},
+		},
+		Policy: config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(report.Targets) != 1 || report.Targets[0].ServiceID != "node-edge" {
+		t.Errorf("targets = %+v, want only node-edge", report.Targets)
+	}
+}
+
+func TestRunner_Run_Prune_NodeLabelExcludeFiltersTargets(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(
+		t,
+		queries,
+		"node-edge",
+		"agent-1",
+		"online",
+		map[string]string{"runhold.scope": "edge"},
+	)
+	insertTestNode(
+		t,
+		queries,
+		"node-core",
+		"agent-2",
+		"online",
+		map[string]string{"runhold.scope": "core"},
+	)
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets: config.PruneTargetsConfig{
+			Nodes:         []string{"all"},
+			ExcludeLabels: map[string]string{"runhold.scope": "edge"},
+		},
+		Policy: config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(report.Targets) != 1 || report.Targets[0].ServiceID != "node-core" {
+		t.Errorf("targets = %+v, want only node-core", report.Targets)
 	}
 }
 

@@ -607,6 +607,76 @@ func TestRunner_Run_LabelFiltering(t *testing.T) {
 	}
 }
 
+func TestRunner_Run_LabelFiltering_Exclude(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(
+		t,
+		queries,
+		"svc-kept",
+		"agent-1",
+		map[string]string{"runhold.scope": "core"},
+	)
+	insertTestService(
+		t,
+		queries,
+		"svc-batch",
+		"agent-2",
+		map[string]string{"runhold.scope": "batch"},
+	)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-kept":  {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+		"svc-batch": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+	}}
+	disp := &fakeDispatcher{}
+	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		DigestRefresh: config.DigestRefreshJobConfig{
+			Enabled:     true,
+			Schedule:    "0 4 * * *",
+			Concurrency: 4,
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{
+					Enabled:       true,
+					ExcludeLabels: map[string]string{"runhold.scope": "batch"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerSchedule, Actor: "scheduler",
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(report.Targets) != 1 || report.Targets[0].ServiceID != "svc-kept" {
+		t.Errorf("targets = %+v, want only svc-kept", report.Targets)
+	}
+}
+
 func TestRunner_Run_PartialStatusOnMixedOutcome(t *testing.T) {
 	t.Parallel()
 

@@ -776,27 +776,44 @@ func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db
 
 // discoverPruneTargets lists the nodes a prune job should evaluate: every node when
 // job.PruneTargets resolves to "all" (the default), otherwise only the explicitly configured node
-// IDs (maintenance.md §10.5). Node-label scoping is deferred to v0.4c (roadmap §16.4c).
+// IDs (maintenance.md §10.5). The resolved set is further narrowed by IncludeLabels/ExcludeLabels
+// node-label matching (maintenance.md §10.8) so different node classes can be targeted
+// independently of the explicit ID list.
 func (rn *Runner) discoverPruneTargets(ctx context.Context, job *JobDefinition) ([]db.Node, error) {
 	all, err := rn.queries.ListNodes(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list nodes: %w", err)
 	}
 
-	if job.PruneTargets.IsAll() {
-		return all, nil
+	byID := all
+
+	if !job.PruneTargets.IsAll() {
+		selected := make(map[string]bool, len(job.PruneTargets.Nodes))
+		for _, nodeID := range job.PruneTargets.Nodes {
+			selected[nodeID] = true
+		}
+
+		byID = make([]db.Node, 0, len(all))
+
+		for idx := range all {
+			if selected[all[idx].NodeID] {
+				byID = append(byID, all[idx])
+			}
+		}
 	}
 
-	selected := make(map[string]bool, len(job.PruneTargets.Nodes))
-	for _, nodeID := range job.PruneTargets.Nodes {
-		selected[nodeID] = true
+	include := job.PruneTargets.IncludeLabels
+
+	exclude := job.PruneTargets.ExcludeLabels
+	if len(include) == 0 && len(exclude) == 0 {
+		return byID, nil
 	}
 
-	filtered := make([]db.Node, 0, len(all))
+	filtered := make([]db.Node, 0, len(byID))
 
-	for idx := range all {
-		if selected[all[idx].NodeID] {
-			filtered = append(filtered, all[idx])
+	for idx := range byID {
+		if matchesLabels(parseNodeLabels(&byID[idx]), include, exclude) {
+			filtered = append(filtered, byID[idx])
 		}
 	}
 
@@ -929,6 +946,18 @@ func parseServiceLabels(svc *db.Service) map[string]string {
 	var lbls map[string]string
 
 	_ = json.Unmarshal([]byte(svc.Labels.String), &lbls)
+
+	return lbls
+}
+
+func parseNodeLabels(node *db.Node) map[string]string {
+	if !node.Labels.Valid || node.Labels.String == "" {
+		return nil
+	}
+
+	var lbls map[string]string
+
+	_ = json.Unmarshal([]byte(node.Labels.String), &lbls)
 
 	return lbls
 }
