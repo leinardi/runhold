@@ -205,6 +205,74 @@ describe('MaintenanceJobDetailPage', () => {
     expect(wrapper.findAllComponents(Signal)).toHaveLength(0)
   })
 
+  it('shows a live targeted-node-unreachable signal naming the hostname, with a View node CTA', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const signal = wrapper.findAllComponents(Signal).find((s) => s.props('variant') === 'warn')
+    expect(signal).toBeDefined()
+    expect(wrapper.text()).toContain('pollux.local')
+    expect(wrapper.text()).toContain('View node')
+  })
+
+  it('omits the View node CTA when more than one target is unreachable', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [
+        { nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' },
+        { nodeId: 'node-2', hostname: 'castor.local', agentState: 'degraded' },
+      ],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('pollux.local')
+    expect(wrapper.text()).toContain('castor.local')
+    expect(wrapper.text()).not.toContain('View node')
+  })
+
+  it('shows no unreachable-target signal when every target is online', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'online' }],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(Signal)).toHaveLength(0)
+  })
+
+  it('blocks Run now and Dry run with an all-offline reason when every target is unreachable', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const reasons = wrapper.findAllComponents(BlockedBtn).map((b) => b.props('reason'))
+    expect(reasons.filter((r) => r === 'All targeted nodes are unreachable')).toHaveLength(2)
+  })
+
+  it('does not block Run now when only some targets are unreachable', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [
+        { nodeId: 'node-1', hostname: 'pollux.local', agentState: 'online' },
+        { nodeId: 'node-2', hostname: 'castor.local', agentState: 'offline' },
+      ],
+    }]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const reasons = wrapper.findAllComponents(BlockedBtn).map((b) => b.props('reason'))
+    expect(reasons).not.toContain('All targeted nodes are unreachable')
+  })
+
   it('?confirm=run opens the same non-danger confirmation as the action bar and clears the query param', async () => {
     routeMocks.query = { confirm: 'run' }
     const wrapper = mountPage()
@@ -241,6 +309,31 @@ describe('MaintenanceJobDetailPage', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+  })
+
+  it('?confirm=run is never honored when every target is unreachable, and never runs the job', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }],
+    }]
+    routeMocks.query = { confirm: 'run' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(false)
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+  })
+
+  it('?confirm=dryrun is never honored when every target is unreachable', async () => {
+    jobsFixture = [{
+      ...digestJob,
+      targetNodes: [{ nodeId: 'node-1', hostname: 'pollux.local', agentState: 'offline' }],
+    }]
+    routeMocks.query = { confirm: 'dryrun' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(DryRunSheet).props('open')).toBe(false)
   })
 
   it('confirming the Run now dialog triggers runJobNow for this job', async () => {

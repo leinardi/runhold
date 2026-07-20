@@ -2546,6 +2546,17 @@ export interface components {
             lastRun?: components["schemas"]["MaintenanceRun"] | null;
             /** @description The job's configured policy (maintenance.md §10.6). Only set when type is prune; always present for a prune job regardless of whether it has ever run, unlike MaintenanceRun.prunePolicy which only appears on a live dry-run report. */
             prunePolicy?: components["schemas"]["PrunePolicy"];
+            /** @description The node set this job would currently target, with live agent reachability. prune: the resolved node list itself. digest_refresh: nodes hosting the label-filtered service set. scan: always empty — scan is controller-side and read-only, it never dispatches to a node. */
+            targetNodes: components["schemas"]["JobTargetNode"][];
+        };
+        JobTargetNode: {
+            nodeId: string;
+            hostname: string;
+            /**
+             * @description Mirrors agents.status; "none" means no agent is enrolled for the node.
+             * @enum {string}
+             */
+            agentState: "online" | "degraded" | "offline" | "none";
         };
         JobList: {
             items: components["schemas"]["Job"][];

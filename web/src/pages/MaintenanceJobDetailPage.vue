@@ -43,7 +43,13 @@ import { useToast } from '@/composables/useToast'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
-import { runStatusToOutcome, hasOfflineTarget, hasRegistryAuthFailure } from '@/lib/maintenanceOutcome'
+import {
+  runStatusToOutcome,
+  hasOfflineTarget,
+  hasRegistryAuthFailure,
+  unreachableTargetNodes,
+  allTargetNodesUnreachable,
+} from '@/lib/maintenanceOutcome'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
@@ -133,13 +139,32 @@ const displayRuns = computed(() => (pinnedRun.value ? [pinnedRun.value, ...histo
 // Signals — most urgent first.
 // fallow-ignore-next-line complexity
 const signals = computed(() => {
-  const list: Array<{ variant: 'danger' | 'warn' | 'info'; title: string; body: string }> = []
+  const list: Array<{
+    variant: 'danger' | 'warn' | 'info'
+    title: string
+    body: string
+    actionTo?: string
+    actionLabel?: string
+  }> = []
   if (!job.value) return list
   if (lastRunFull.value?.status === 'failed') {
     list.push({ variant: 'danger', title: t('maintenance.detail.signals.lastRunFailed.title'), body: t('maintenance.detail.signals.lastRunFailed.body') })
   }
   if (hasRegistryAuthFailure(lastRunFull.value?.targets)) {
     list.push({ variant: 'danger', title: t('maintenance.detail.signals.registryAuthFailing.title'), body: t('maintenance.detail.signals.registryAuthFailing.body') })
+  }
+  // Live signal, distinct from the retrospective one below: this reads the job's *current*
+  // target set (job.targetNodes), not the last run's per-target detail strings, so it reflects
+  // an agent that went offline since the last run too.
+  if (offlineJobTargets.value.length) {
+    const hostnames = offlineJobTargets.value.map(n => n.hostname).join(', ')
+    list.push({
+      variant: 'warn',
+      title: t('maintenance.detail.signals.targetNodeUnreachable.title'),
+      body: t('maintenance.detail.signals.targetNodeUnreachable.body', { hosts: hostnames }),
+      actionTo: offlineJobTargets.value.length === 1 ? `/nodes/${offlineJobTargets.value[0]!.nodeId}` : undefined,
+      actionLabel: t('maintenance.detail.signals.targetNodeUnreachable.viewNode'),
+    })
   }
   if (hasOfflineTarget(lastRunFull.value?.targets)) {
     list.push({ variant: 'warn', title: t('maintenance.detail.signals.nodeUnreachable.title'), body: t('maintenance.detail.signals.nodeUnreachable.body') })
@@ -213,6 +238,12 @@ const scheduleRows = computed(() => {
 
 // Run now / dry run / admin gating
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
+const offlineJobTargets = computed(() => unreachableTargetNodes(job.value?.targetNodes))
+const allJobTargetsOffline = computed(() => allTargetNodesUnreachable(job.value?.targetNodes))
+const offlineBlockedReason = computed(() =>
+  allJobTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
+)
+const runBlockedReason = computed(() => runReason.value ?? offlineBlockedReason.value)
 type RunPhase = 'idle' | 'running' | 'done'
 const runPhase = ref<RunPhase>('idle')
 const showRunConfirm = ref(false)
@@ -232,6 +263,9 @@ function clearConfirmQuery() {
 }
 
 function openConfirmDialog(action: 'run' | 'dryrun' | null) {
+  // Mirrors the action bar's own gating (runBlockedReason) — a deep link must never open a
+  // confirmation the bar itself would show as BlockedBtn (admin-only or all-targets-offline).
+  if (runBlockedReason.value) return
   if (action === 'run') showRunConfirm.value = true
   if (action === 'dryrun') showDryRun.value = true
 }
@@ -315,7 +349,7 @@ function goBack() {
         <div v-else-if="jobsPending" class="title-skel" />
 
         <DetailActionBar v-if="job" :label="t('maintenance.detail.actionsAriaLabel', { name: job.name })">
-          <BlockedBtn v-if="!isAdmin" :reason="runReason ?? ''">
+          <BlockedBtn v-if="runBlockedReason" :reason="runBlockedReason">
             <ActionBtn :icon="Play" :label="t('maintenance.action.runNow')" primary disabled />
           </BlockedBtn>
           <ActionBtn
@@ -330,7 +364,7 @@ function goBack() {
           <BlockedBtn v-if="job.type === 'scan'" :reason="t('maintenance.row.scanDryRunBlocked')">
             <ActionBtn :icon="Search" :label="t('maintenance.action.dryRun')" disabled />
           </BlockedBtn>
-          <BlockedBtn v-else-if="!isAdmin" :reason="runReason ?? ''">
+          <BlockedBtn v-else-if="runBlockedReason" :reason="runBlockedReason">
             <ActionBtn :icon="Search" :label="t('maintenance.action.dryRun')" disabled />
           </BlockedBtn>
           <ActionBtn v-else :icon="Search" :label="t('maintenance.action.dryRun')" @click="showDryRun = true" />
@@ -370,6 +404,11 @@ function goBack() {
       <div v-if="signals.length" class="signal-stack">
         <Signal v-for="(sig, i) in signals" :key="i" :variant="sig.variant" :title="sig.title">
           {{ sig.body }}
+          <template v-if="sig.actionTo" #action>
+            <router-link :to="sig.actionTo" class="view-audit-link">
+              {{ sig.actionLabel }}
+            </router-link>
+          </template>
         </Signal>
       </div>
 

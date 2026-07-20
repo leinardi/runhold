@@ -926,7 +926,7 @@ components:
 
     Job:
       type: object
-      required: [name, type, source, enabled, schedule]
+      required: [name, type, source, enabled, schedule, targetNodes]
       properties:
         name:
           type: string
@@ -962,6 +962,28 @@ components:
             The job's configured policy (maintenance.md §10.6). Only set when type is prune;
             always present for a prune job regardless of whether it has ever run, unlike
             MaintenanceRun.prunePolicy which only appears on a live dry-run report.
+        targetNodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobTargetNode"
+          description: >
+            The node set this job would currently target, with live agent reachability.
+            prune: the resolved node list itself. digest_refresh: nodes hosting the
+            label-filtered service set. scan: always empty — scan is controller-side and
+            read-only, it never dispatches to a node.
+
+    JobTargetNode:
+      type: object
+      required: [nodeId, hostname, agentState]
+      properties:
+        nodeId:
+          type: string
+        hostname:
+          type: string
+        agentState:
+          type: string
+          enum: [online, degraded, offline, none]
+          description: Mirrors agents.status; "none" means no agent is enrolled for the node.
 
     JobList:
       type: object

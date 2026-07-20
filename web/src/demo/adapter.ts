@@ -44,6 +44,7 @@ type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 type ServerInfo = components['schemas']['ServerInfo']
 type Job = components['schemas']['Job']
+type JobTargetNode = components['schemas']['JobTargetNode']
 type MaintenanceRun = components['schemas']['MaintenanceRun']
 type TargetResult = components['schemas']['TargetResult']
 type RunSummary = components['schemas']['RunSummary']
@@ -511,6 +512,18 @@ function stripTargets(run: MaintenanceRun): MaintenanceRun {
   return rest
 }
 
+// Demo has no per-job label-filtered target resolution (unlike the real backend's
+// ResolveJobTargets) — every prune/digest_refresh job targets every demo node, which still
+// exercises the offline/degraded pill against the fixture's mixed-reachability nodes.
+function jobTargetNodes(fx: DLMaintenanceJob): JobTargetNode[] {
+  if (fx.category === 'scan') return []
+  return ALL_NODES.map(n => ({
+    nodeId: n.nodeId,
+    hostname: n.hostname,
+    agentState: n.agentStatus ?? 'none',
+  }))
+}
+
 function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
   return {
     name: JOB_NAME_BY_FIXTURE_ID[fx.id]!,
@@ -521,6 +534,7 @@ function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
     nextRun: fx.enabled ? relativeToISO(fx.nextAt.replace(' UTC', '')) : null,
     lastRun: runs[0] ? stripTargets(runs[0]) : null,
     prunePolicy: fx.category === 'prune' && fx.policy ? toPrunePolicy(fx.policy) : undefined,
+    targetNodes: jobTargetNodes(fx),
   }
 }
 

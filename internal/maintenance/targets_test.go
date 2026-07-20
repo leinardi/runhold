@@ -1,0 +1,267 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package maintenance_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/maintenance"
+)
+
+// upsertServiceForAgent inserts a service pointing at an already-enrolled agent (e.g. one created
+// by insertTestNode) without re-inserting the agent, which would violate its primary key.
+func upsertServiceForAgent(
+	t *testing.T,
+	queries *db.Queries,
+	serviceID, agentID string,
+) {
+	t.Helper()
+
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID:   serviceID,
+		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
+		Name:        serviceID,
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		ImageDigest: sql.NullString{String: "sha256:old", Valid: true},
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert service %q: %v", serviceID, err)
+	}
+}
+
+func TestResolveJobTargets_Scan_AlwaysEmpty(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	upsertServiceForAgent(t, queries, "svc-1", "agent-1")
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, noopAuditor{}, nil, maintenance.NewLockManager(), newTestJobs(t),
+	)
+
+	targets, err := runner.ResolveJobTargets(context.Background())
+	if err != nil {
+		t.Fatalf("ResolveJobTargets: %v", err)
+	}
+
+	scanTargets, ok := targets[maintenance.JobNameImageScan]
+	if !ok {
+		t.Fatal("expected an entry for the scan job")
+	}
+
+	if len(scanTargets) != 0 {
+		t.Errorf("scan targetNodes = %+v, want empty — scan never dispatches", scanTargets)
+	}
+}
+
+func TestResolveJobTargets_Prune_LabelFiltered(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(
+		t,
+		queries,
+		"edge-1",
+		"agent-edge",
+		"online",
+		map[string]string{"runhold.scope": "edge"},
+	)
+	insertTestNode(
+		t,
+		queries,
+		"core-1",
+		"agent-core",
+		"offline",
+		map[string]string{"runhold.scope": "core"},
+	)
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune: config.PruneJobConfig{
+			Enabled:  true,
+			Schedule: "30 4 * * 0",
+			Targets: config.PruneTargetsConfig{
+				Nodes:         []string{"all"},
+				IncludeLabels: map[string]string{"runhold.scope": "edge"},
+			},
+			Policy: config.PrunePolicyConfig{Containers: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	targets, err := runner.ResolveJobTargets(context.Background())
+	if err != nil {
+		t.Fatalf("ResolveJobTargets: %v", err)
+	}
+
+	pruneTargets := targets[maintenance.JobNamePrune]
+	if len(pruneTargets) != 1 {
+		t.Fatalf("prune targetNodes = %+v, want exactly the edge-labeled node", pruneTargets)
+	}
+
+	if pruneTargets[0].NodeID != "edge-1" {
+		t.Errorf("NodeID = %q, want edge-1", pruneTargets[0].NodeID)
+	}
+
+	if pruneTargets[0].AgentState != "online" {
+		t.Errorf("AgentState = %q, want online", pruneTargets[0].AgentState)
+	}
+}
+
+func TestResolveJobTargets_Prune_NoAgentEnrolled_IsAgentStateNone(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "orphan-1", "", "")
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune: config.PruneJobConfig{
+			Enabled:  true,
+			Schedule: "30 4 * * 0",
+			Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+			Policy:   config.PrunePolicyConfig{Containers: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	targets, err := runner.ResolveJobTargets(context.Background())
+	if err != nil {
+		t.Fatalf("ResolveJobTargets: %v", err)
+	}
+
+	pruneTargets := targets[maintenance.JobNamePrune]
+	if len(pruneTargets) != 1 {
+		t.Fatalf("prune targetNodes = %+v, want exactly one node", pruneTargets)
+	}
+
+	if pruneTargets[0].AgentState != maintenance.AgentStateNone {
+		t.Errorf("AgentState = %q, want %q", pruneTargets[0].AgentState, maintenance.AgentStateNone)
+	}
+}
+
+func TestResolveJobTargets_DigestRefresh_NodesHostingFilteredServices(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-included", "agent-included", "online")
+	insertTestNode(t, queries, "node-excluded", "agent-excluded", "online")
+	upsertServiceForAgent(t, queries, "svc-included", "agent-included")
+	upsertServiceForAgent(t, queries, "svc-excluded", "agent-excluded")
+
+	// Give each service the label the digest-refresh job filters on — upsertServiceForAgent
+	// doesn't set labels, so set them directly via a second targeted upsert.
+	setServiceLabels(t, queries, "svc-included", map[string]string{"runhold.scope": "core"})
+	setServiceLabels(t, queries, "svc-excluded", map[string]string{"runhold.scope": "other"})
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		DigestRefresh: config.DigestRefreshJobConfig{
+			Enabled:     true,
+			Schedule:    "0 4 * * *",
+			Concurrency: 4,
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{
+					Enabled:       true,
+					IncludeLabels: map[string]string{"runhold.scope": "core"},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	targets, err := runner.ResolveJobTargets(context.Background())
+	if err != nil {
+		t.Fatalf("ResolveJobTargets: %v", err)
+	}
+
+	digestTargets := targets[maintenance.JobNameDigestRefresh]
+	if len(digestTargets) != 1 {
+		t.Fatalf("digest-refresh targetNodes = %+v, want exactly node-included", digestTargets)
+	}
+
+	if digestTargets[0].NodeID != "node-included" {
+		t.Errorf("NodeID = %q, want node-included", digestTargets[0].NodeID)
+	}
+}
+
+func setServiceLabels(
+	t *testing.T,
+	queries *db.Queries,
+	serviceID string,
+	labels map[string]string,
+) {
+	t.Helper()
+
+	svc, err := queries.GetServiceByID(context.Background(), serviceID)
+	if err != nil {
+		t.Fatalf("get service %q: %v", serviceID, err)
+	}
+
+	raw, marshalErr := json.Marshal(labels)
+	if marshalErr != nil {
+		t.Fatalf("marshal labels: %v", marshalErr)
+	}
+
+	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID:   svc.ServiceID,
+		AgentID:     svc.AgentID,
+		Name:        svc.Name,
+		Mode:        svc.Mode,
+		ImageRef:    svc.ImageRef,
+		ImageDigest: svc.ImageDigest,
+		Labels:      sql.NullString{String: string(raw), Valid: true},
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert service %q: %v", serviceID, err)
+	}
+}

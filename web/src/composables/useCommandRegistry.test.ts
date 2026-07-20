@@ -155,16 +155,35 @@ describe('useCommandRegistry', () => {
     expect(dryRun).toMatchObject({ danger: true, route: '/maintenance/digest-refresh?confirm=dryrun' })
   })
 
-  it('blocks run/dry-run candidates with a reason when every agent is offline, never executing on Enter', () => {
+  it('blocks run/dry-run candidates with a reason when every one of the job\'s own targets is unreachable', () => {
     sessionMocks.isAdmin.value = true
-    dataByKey.jobs = { items: [jobFixture] }
-    dataByKey.nodes = [{ ...nodeFixture, agentStatus: 'offline' }]
+    dataByKey.jobs = {
+      items: [{ ...jobFixture, targetNodes: [{ nodeId: 'node-1', hostname: 'node-1.local', agentState: 'offline' }] }],
+    }
     const { candidates } = mountRegistry(ref(true))
     const run = candidates.find((c) => c.id === 'job-run-digest-refresh')
 
     expect(run!.blockedReason).toBe('All agents are offline — action unavailable')
     expect(run!.route).toBeUndefined()
     expect(run!.danger).toBeUndefined()
+  })
+
+  it('does not block run/dry-run candidates when some, but not all, of the job\'s targets are unreachable', () => {
+    sessionMocks.isAdmin.value = true
+    dataByKey.jobs = {
+      items: [{
+        ...jobFixture,
+        targetNodes: [
+          { nodeId: 'node-1', hostname: 'node-1.local', agentState: 'online' },
+          { nodeId: 'node-2', hostname: 'node-2.local', agentState: 'offline' },
+        ],
+      }],
+    }
+    const { candidates } = mountRegistry(ref(true))
+    const run = candidates.find((c) => c.id === 'job-run-digest-refresh')
+
+    expect(run!.blockedReason).toBeUndefined()
+    expect(run!.route).toBe('/maintenance/digest-refresh?confirm=run')
   })
 
   it('blocks the scan job dry-run candidate as monitor-only regardless of agent health', () => {

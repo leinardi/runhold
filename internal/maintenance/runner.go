@@ -761,13 +761,20 @@ func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db
 		return nil, fmt.Errorf("list services: %w", err)
 	}
 
+	return filterDigestRefreshTargets(all, job), nil
+}
+
+// filterDigestRefreshTargets is discoverTargets' filtering step, factored out so
+// ResolveJobTargets (targets.go) can reuse it against a services snapshot it already fetched
+// once for every job, instead of each job re-querying ListServices.
+func filterDigestRefreshTargets(all []db.Service, job *JobDefinition) []db.Service {
 	if job.Type != JobTypeDigestRefresh {
-		return all, nil
+		return all
 	}
 
 	sel := job.Targets.SwarmServices
 	if len(sel.IncludeLabels) == 0 && len(sel.ExcludeLabels) == 0 {
-		return all, nil
+		return all
 	}
 
 	filtered := make([]db.Service, 0, len(all))
@@ -778,7 +785,7 @@ func (rn *Runner) discoverTargets(ctx context.Context, job *JobDefinition) ([]db
 		}
 	}
 
-	return filtered, nil
+	return filtered
 }
 
 // discoverPruneTargets lists the nodes a prune job should evaluate: every node when
@@ -792,6 +799,12 @@ func (rn *Runner) discoverPruneTargets(ctx context.Context, job *JobDefinition) 
 		return nil, fmt.Errorf("list nodes: %w", err)
 	}
 
+	return filterPruneTargets(all, job), nil
+}
+
+// filterPruneTargets is discoverPruneTargets' filtering step, factored out so ResolveJobTargets
+// (targets.go) can reuse it against a nodes snapshot it already fetched once for every job.
+func filterPruneTargets(all []db.Node, job *JobDefinition) []db.Node {
 	byID := all
 
 	if !job.PruneTargets.IsAll() {
@@ -813,7 +826,7 @@ func (rn *Runner) discoverPruneTargets(ctx context.Context, job *JobDefinition) 
 
 	exclude := job.PruneTargets.ExcludeLabels
 	if len(include) == 0 && len(exclude) == 0 {
-		return byID, nil
+		return byID
 	}
 
 	filtered := make([]db.Node, 0, len(byID))
@@ -824,7 +837,7 @@ func (rn *Runner) discoverPruneTargets(ctx context.Context, job *JobDefinition) 
 		}
 	}
 
-	return filtered, nil
+	return filtered
 }
 
 // agentStatusByNodeAgentID returns a map of agentID → status, used to skip prune targets whose

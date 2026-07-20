@@ -49,6 +49,7 @@ import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages, type Image } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
+import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import { useSession } from './useSession'
 
 export type CommandGroup =
@@ -360,9 +361,11 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
 
   const eventCandidates = computed<CommandCandidate[]>(() => (auditData.value?.events ?? []).map(eventCandidate))
 
-  // All-agents-offline is the coarse signal already used for banner-level messaging
-  // (shell.banner.agentMultiOffline) — no per-job/per-service target list exists to
-  // check narrower than that, so job run/dry-run and refresh opportunities share it.
+  // All-agents-offline is still the coarse signal for refresh opportunities — those are
+  // per-service, not per-job, and don't carry their own target-node list. Job candidates use
+  // their own job.targetNodes instead (populated by the backend's ResolveJobTargets), which is
+  // narrower: a job whose targets are a subset of nodes blocks independently of unrelated nodes
+  // being offline elsewhere.
   const allAgentsOffline = computed(() => {
     const nodes = nodesData.value ?? []
     return nodes.length > 0 && nodes.every((n) => n.agentStatus === 'offline')
@@ -370,7 +373,12 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
 
   const maintenanceCandidates = computed<CommandCandidate[]>(() => {
     const offlineReason = allAgentsOffline.value ? t('shell.commandPalette.maintenanceJob.allAgentsOffline') : undefined
-    const jobItems = itemsOrEmpty(jobsData.value).flatMap((job) => jobCandidates(job, offlineReason, isAdmin.value, t))
+    const jobItems = itemsOrEmpty(jobsData.value).flatMap((job) => {
+      const jobOfflineReason = allTargetNodesUnreachable(job.targetNodes)
+        ? t('shell.commandPalette.maintenanceJob.allAgentsOffline')
+        : undefined
+      return jobCandidates(job, jobOfflineReason, isAdmin.value, t)
+    })
     if (!isAdmin.value) return jobItems
 
     const serviceNames = new Map(itemsOrEmpty(servicesData.value).map((s) => [s.serviceId, s.name]))

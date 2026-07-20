@@ -21,12 +21,12 @@
 import { ref, computed, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, Search, Play, Loader2, CheckCircle } from '@lucide/vue'
+import { ChevronRight, Search, Play, Loader2, CheckCircle, WifiOff } from '@lucide/vue'
 import type { Job } from '@/api/maintenance'
 import { useSession } from '@/composables/useSession'
 import { useJobRun } from '@/composables/useJobRun'
 import { describeCron } from '@/lib/cron'
-import { runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
+import { runStatusToOutcome, runSummaryLine, unreachableTargetNodes, allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import RelTime from '@/components/RelTime.vue'
@@ -56,6 +56,14 @@ const nextRunLabel = computed(() => {
 })
 
 const runReason = computed(() => (isAdmin.value ? undefined : t('maintenance.row.adminOnly')))
+
+const offlineTargets = computed(() => unreachableTargetNodes(props.job.targetNodes))
+const allTargetsOffline = computed(() => allTargetNodesUnreachable(props.job.targetNodes))
+const offlineTargetsTooltip = computed(() => offlineTargets.value.map(n => n.hostname).join(', '))
+const offlineBlockedReason = computed(() =>
+  allTargetsOffline.value ? t('maintenance.row.allTargetsOfflineReason') : undefined,
+)
+const runBlockedReason = computed(() => runReason.value ?? offlineBlockedReason.value)
 
 function openDetail() {
   void router.push(`/maintenance/${props.job.name}`)
@@ -97,6 +105,14 @@ async function confirmRun(optIn: boolean) {
     <span class="pill" :class="job.enabled ? 'ok' : 'neutral'">
       {{ job.enabled ? t('maintenance.row.enabled') : t('maintenance.row.disabled') }}
     </span>
+    <span
+      v-if="offlineTargets.length"
+      class="pill warn"
+      :title="t('maintenance.row.targetsOfflineTooltip', { hosts: offlineTargetsTooltip })"
+    >
+      <WifiOff :size="11" aria-hidden="true" />
+      {{ t('maintenance.row.targetsOffline', { count: offlineTargets.length }) }}
+    </span>
     <div class="res">
       <template v-if="job.lastRun">
         <RunOutcome v-if="job.lastRun.status !== 'running'" :outcome="runStatusToOutcome(job.lastRun.status)" />
@@ -111,7 +127,7 @@ async function confirmRun(optIn: boolean) {
       <template v-else>—</template>
     </div>
     <div class="qa" role="toolbar" :aria-label="t('maintenance.row.actionsAriaLabel', { name: job.name })" @click.stop @keydown.enter.stop>
-      <BlockedBtn v-if="!isAdmin" :reason="runReason ?? ''">
+      <BlockedBtn v-if="runBlockedReason" :reason="runBlockedReason">
         <button class="dl-btn dl-btn-primary dl-btn-sm" aria-disabled="true">
           <Play :size="14" aria-hidden="true" />
           {{ t('maintenance.action.runNow') }}
@@ -137,7 +153,7 @@ async function confirmRun(optIn: boolean) {
           <Search :size="15" />
         </button>
       </BlockedBtn>
-      <BlockedBtn v-else-if="!isAdmin" :reason="runReason ?? ''">
+      <BlockedBtn v-else-if="runBlockedReason" :reason="runBlockedReason">
         <button class="iconact" aria-disabled="true">
           <Search :size="15" />
         </button>

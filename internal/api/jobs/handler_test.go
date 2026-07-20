@@ -48,9 +48,17 @@ type fakeRunner struct {
 	runErr      error
 	asyncReport maintenance.RunReport
 	asyncErr    error
+	targetNodes map[string][]maintenance.JobTargetNode
+	targetsErr  error
 }
 
 func (f *fakeRunner) Jobs() []maintenance.JobDefinition { return f.jobs }
+
+func (f *fakeRunner) ResolveJobTargets(
+	_ context.Context,
+) (map[string][]maintenance.JobTargetNode, error) {
+	return f.targetNodes, f.targetsErr
+}
 
 func (f *fakeRunner) Run(
 	_ context.Context,
@@ -181,6 +189,85 @@ func TestList_ReturnsJobsWithNextRunAndLastRun(t *testing.T) {
 	assert.Equal(t, "image-scan", scan.Name)
 	assert.Nil(t, scan.NextRun)
 	assert.Nil(t, scan.LastRun)
+}
+
+func TestList_ReturnsTargetNodesPerJob(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	rnr := &fakeRunner{
+		jobs: []maintenance.JobDefinition{
+			{
+				Name:     "digest-refresh",
+				Type:     maintenance.JobTypeDigestRefresh,
+				Enabled:  true,
+				Schedule: "0 4 * * *",
+				Source:   "file",
+			},
+			{
+				Name:     "image-scan",
+				Type:     maintenance.JobTypeScan,
+				Enabled:  true,
+				Schedule: "30 8 * * *",
+				Source:   "file",
+			},
+			{
+				Name:     "prune",
+				Type:     maintenance.JobTypePrune,
+				Enabled:  true,
+				Schedule: "30 4 * * 0",
+				Source:   "file",
+			},
+		},
+		targetNodes: map[string][]maintenance.JobTargetNode{
+			"digest-refresh": {{NodeID: "node-1", Hostname: "node-1.local", AgentState: "online"}},
+			"image-scan":     {},
+			"prune":          {{NodeID: "node-2", Hostname: "node-2.local", AgentState: "offline"}},
+		},
+	}
+	sched := &fakeScheduler{}
+
+	hdl := apiJobs.New(rnr, sched, queries)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/jobs", http.NoBody)
+	rec := httptest.NewRecorder()
+
+	hdl.List(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body struct {
+		Items []struct {
+			Name        string `json:"name"`
+			TargetNodes []struct {
+				NodeID     string `json:"nodeId"`
+				Hostname   string `json:"hostname"`
+				AgentState string `json:"agentState"`
+			} `json:"targetNodes"`
+		} `json:"items"`
+	}
+
+	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	require.Len(t, body.Items, 3)
+
+	byName := make(map[string]int, len(body.Items))
+	for idx, item := range body.Items {
+		byName[item.Name] = idx
+	}
+
+	digest := body.Items[byName["digest-refresh"]]
+	require.Len(t, digest.TargetNodes, 1)
+	assert.Equal(t, "node-1", digest.TargetNodes[0].NodeID)
+	assert.Equal(t, "online", digest.TargetNodes[0].AgentState)
+
+	scan := body.Items[byName["image-scan"]]
+	assert.Empty(t, scan.TargetNodes)
+
+	prune := body.Items[byName["prune"]]
+	require.Len(t, prune.TargetNodes, 1)
+	assert.Equal(t, "node-2", prune.TargetNodes[0].NodeID)
+	assert.Equal(t, "offline", prune.TargetNodes[0].AgentState)
 }
 
 func TestList_ReturnsPrunePolicyOnlyForThePruneJob(t *testing.T) {

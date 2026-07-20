@@ -21,6 +21,7 @@ import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Job = components['schemas']['Job']
+export type JobTargetNode = components['schemas']['JobTargetNode']
 export type MaintenanceRun = components['schemas']['MaintenanceRun']
 export type TargetResult = components['schemas']['TargetResult']
 export type PrunePolicy = components['schemas']['PrunePolicy']

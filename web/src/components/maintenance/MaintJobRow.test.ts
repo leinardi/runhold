@@ -190,4 +190,42 @@ describe('MaintJobRow', () => {
     expect(wrapper.find('button[aria-disabled="true"]').exists()).toBe(true)
     expect(wrapper.findComponent(ConfirmDangerDialog).props('optInLabel')).toBeUndefined()
   })
+
+  it('shows an amber offline pill naming unreachable target hostnames when some, not all, targets are down', () => {
+    const job = digestJob({
+      targetNodes: [
+        { nodeId: 'node-1', hostname: 'castor.local', agentState: 'online' },
+        { nodeId: 'node-2', hostname: 'pollux.local', agentState: 'offline' },
+      ],
+    })
+    const wrapper = mountRow(job)
+
+    const pill = wrapper.find('.pill.warn')
+    expect(pill.exists()).toBe(true)
+    expect(pill.text()).toContain('1 offline')
+    expect(pill.attributes('title')).toContain('pollux.local')
+
+    // Not all offline — Run now/Dry run must still work.
+    expect(wrapper.find('button.dl-btn-primary[aria-disabled]').exists()).toBe(false)
+  })
+
+  it('renders no offline pill when every target is reachable', () => {
+    const job = digestJob({
+      targetNodes: [{ nodeId: 'node-1', hostname: 'castor.local', agentState: 'online' }],
+    })
+    const wrapper = mountRow(job)
+
+    expect(wrapper.find('.pill.warn').exists()).toBe(false)
+  })
+
+  it('blocks Run now and Dry run with an all-offline reason when every target is unreachable', () => {
+    const job = digestJob({
+      targetNodes: [{ nodeId: 'node-1', hostname: 'castor.local', agentState: 'offline' }],
+    })
+    const wrapper = mountRow(job)
+
+    const blocked = wrapper.findAllComponents(BlockedBtn)
+    const reasons = blocked.map((b) => b.props('reason'))
+    expect(reasons.filter((r) => r === 'All targeted nodes are unreachable')).toHaveLength(2)
+  })
 })

@@ -46,7 +46,10 @@
       "adminOnly": "Admin role required to trigger maintenance jobs",
       "scanDryRunBlocked": "Monitor-only — every scan run is already non-mutating",
       "openAriaLabel": "Open {name}",
-      "actionsAriaLabel": "Actions for {name}"
+      "actionsAriaLabel": "Actions for {name}",
+      "targetsOffline": "{count} offline",
+      "targetsOfflineTooltip": "Unreachable: {hosts}",
+      "allTargetsOfflineReason": "All targeted nodes are unreachable"
     },
     "action": {
       "newJob": "New job",
@@ -183,6 +186,11 @@
         "nodeUnreachable": {
           "title": "Node unreachable",
           "body": "At least one target's agent was offline during the last run and was skipped."
+        },
+        "targetNodeUnreachable": {
+          "title": "Targeted node unreachable",
+          "body": "Unreachable right now: {hosts}. A run would fail or skip these until they reconnect.",
+          "viewNode": "View node"
         },
         "jobDisabled": {
           "title": "Job disabled",

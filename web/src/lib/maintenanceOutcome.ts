@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { MaintenanceRun, TargetResult } from '@/api/maintenance'
+import type { JobTargetNode, MaintenanceRun, TargetResult } from '@/api/maintenance'
 
 // Shared RUN_OUTCOME vocabulary across the maintenance list, detail, and dry-run views —
 // icon+label always, never color alone (design_system/ui_kits/console/Maintenance.jsx).
@@ -95,4 +95,22 @@ export function hasOfflineTarget(targets: TargetResult[] | undefined): boolean {
 
 export function hasRegistryAuthFailure(targets: TargetResult[] | undefined): boolean {
   return !!targets?.some(target => target.detail === REGISTRY_AUTH_FAILED_DETAIL)
+}
+
+// A target node's agent must be online to actually run anything on it (mirrors
+// internal/maintenance's evaluatePruneTarget/evaluateTarget, which fail — not skip — a target
+// whose agent isn't online). 'degraded' (Docker unreachable) and 'none' (no agent) are both
+// as unreachable as 'offline' from a "will this job actually do anything" standpoint.
+function isTargetNodeReachable(node: Pick<JobTargetNode, 'agentState'>): boolean {
+  return node.agentState === 'online'
+}
+
+export function unreachableTargetNodes(targetNodes: JobTargetNode[] | undefined): JobTargetNode[] {
+  return (targetNodes ?? []).filter(node => !isTargetNodeReachable(node))
+}
+
+// True only when the job has at least one target and every one of them is unreachable — an
+// empty target list (e.g. scan, or a job with no matching nodes/services yet) is not "blocked".
+export function allTargetNodesUnreachable(targetNodes: JobTargetNode[] | undefined): boolean {
+  return !!targetNodes?.length && targetNodes.every(node => !isTargetNodeReachable(node))
 }

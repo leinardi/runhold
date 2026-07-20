@@ -67,6 +67,7 @@ type runner interface {
 		jobName string,
 		opts maintenance.RunOptions,
 	) (maintenance.RunReport, error)
+	ResolveJobTargets(ctx context.Context) (map[string][]maintenance.JobTargetNode, error)
 }
 
 type jobRunRequestJSON struct {
@@ -90,6 +91,15 @@ type jobJSON struct {
 	// keys must be visible on the job's own page, not only in a run/preview report). Only set for
 	// JobTypePrune; unlike MaintenanceRun.PrunePolicy this is the static config, always present.
 	PrunePolicy *maintenance.PrunePolicySummary `json:"prunePolicy,omitempty"`
+	// TargetNodes is the node set this job would currently target, with live agent
+	// reachability — always [] for scan (never dispatches).
+	TargetNodes []jobTargetNodeJSON `json:"targetNodes"`
+}
+
+type jobTargetNodeJSON struct {
+	NodeID     string `json:"nodeId"`
+	Hostname   string `json:"hostname"`
+	AgentState string `json:"agentState"`
 }
 
 type jobListJSON struct {
@@ -149,6 +159,13 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		latestByJob[latest[idx].JobName] = latest[idx]
 	}
 
+	targetsByJob, err := hdl.runner.ResolveJobTargets(ctx)
+	if err != nil {
+		apierr.WriteInternal(resp, "resolve job targets", err)
+
+		return
+	}
+
 	items := make([]jobJSON, 0, len(defs))
 
 	for idx := range defs {
@@ -181,6 +198,15 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			prunePolicy = &policy
 		}
 
+		targetNodes := make([]jobTargetNodeJSON, 0, len(targetsByJob[def.Name]))
+		for _, node := range targetsByJob[def.Name] {
+			targetNodes = append(targetNodes, jobTargetNodeJSON{
+				NodeID:     node.NodeID,
+				Hostname:   node.Hostname,
+				AgentState: node.AgentState,
+			})
+		}
+
 		items = append(items, jobJSON{
 			Name:        def.Name,
 			Type:        string(def.Type),
@@ -190,6 +216,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			NextRun:     nextRun,
 			LastRun:     lastRun,
 			PrunePolicy: prunePolicy,
+			TargetNodes: targetNodes,
 		})
 	}
 
