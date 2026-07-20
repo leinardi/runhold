@@ -22,8 +22,8 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ScrollText, SquareTerminal, RotateCcw, FileJson } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 import type { Container } from '@/api/containers'
 import { containerKeys } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -157,10 +157,39 @@ const staleTooltip = 'Agent offline — action unavailable'
 const actionDisabledTooltip = computed(() => (props.stale === true ? staleTooltip : 'Action pending'))
 
 const isRunning = computed(() => containerStatus.value === 'running')
-const terminalDisabled = computed(() => actionsDisabled.value || !isAdmin.value || !isRunning.value)
+
+// Icons + gating sourced from the shared action def catalog (actions/actionDefs.ts) — the same
+// defs the command palette's Actions group renders from.
+const logsIcon = containerActions.find((def) => def.id === 'logs')!.icon
+const inspectIcon = containerActions.find((def) => def.id === 'inspect')!.icon
+
+function actionCtx(): ContainerActionCtx {
+  return { isBlocked: actionsDisabled.value, isAdmin: isAdmin.value, isRunning: isRunning.value }
+}
+
+function actionTarget(): ContainerActionTarget {
+  return { containerId: props.container.containerId, name: props.container.name }
+}
+
+// Restart dispatches to an admin-only endpoint (server.go's adminRouter group) — gating sourced
+// from the shared action def so the card and the command palette never drift.
+const restartActionDef = containerActions.find((def) => def.id === 'restart')!
+const restartIcon = restartActionDef.icon
+const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
+const restartDisabled = computed(() => !!restartReasonCode.value)
+const restartDisabledReason = computed(() => {
+  if (restartReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
+  if (restartReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnlyAction')
+  return undefined
+})
+
+const terminalActionDef = containerActions.find((def) => def.id === 'terminal')!
+const terminalIcon = terminalActionDef.icon
+const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
+const terminalDisabled = computed(() => !!terminalReasonCode.value)
 const terminalDisabledReason = computed(() => {
-  if (actionsDisabled.value) return actionDisabledTooltip.value
-  if (!isAdmin.value) return t('containers.card.actionReason.adminOnly')
+  if (terminalReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
+  if (terminalReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnly')
   return t('containers.card.actionReason.notRunning')
 })
 </script>
@@ -255,7 +284,7 @@ const terminalDisabledReason = computed(() => {
             disabled
             aria-label="Logs"
           >
-            <ScrollText :size="16" />
+            <component :is="logsIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -265,7 +294,7 @@ const terminalDisabledReason = computed(() => {
           title="Logs"
           @click.stop="openRuntime('logs')"
         >
-          <ScrollText :size="16" />
+          <component :is="logsIcon" :size="16" />
         </Button>
 
         <!-- Terminal -->
@@ -278,7 +307,7 @@ const terminalDisabledReason = computed(() => {
             disabled
             aria-label="Terminal"
           >
-            <SquareTerminal :size="16" />
+            <component :is="terminalIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -288,20 +317,20 @@ const terminalDisabledReason = computed(() => {
           title="Terminal"
           @click.stop="openRuntime('terminal')"
         >
-          <SquareTerminal :size="16" />
+          <component :is="terminalIcon" :size="16" />
         </Button>
 
         <!-- Restart -->
         <span
-          v-if="actionsDisabled"
-          :title="actionDisabledTooltip"
+          v-if="restartDisabled"
+          :title="restartDisabledReason"
         >
           <Button
             variant="card-action"
             disabled
             aria-label="Restart"
           >
-            <RotateCcw :size="16" />
+            <component :is="restartIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -311,7 +340,7 @@ const terminalDisabledReason = computed(() => {
           title="Restart"
           @click.stop="showRestartConfirm = true"
         >
-          <RotateCcw :size="16" />
+          <component :is="restartIcon" :size="16" />
         </Button>
 
         <!-- Inspect -->
@@ -324,7 +353,7 @@ const terminalDisabledReason = computed(() => {
             disabled
             aria-label="Inspect"
           >
-            <FileJson :size="16" />
+            <component :is="inspectIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -334,7 +363,7 @@ const terminalDisabledReason = computed(() => {
           title="Inspect"
           @click.stop="openRuntime('inspect')"
         >
-          <FileJson :size="16" />
+          <component :is="inspectIcon" :size="16" />
         </Button>
       </div>
     </div>

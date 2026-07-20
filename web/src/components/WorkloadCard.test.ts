@@ -107,6 +107,14 @@ function terminalItem(wrapper: ReturnType<typeof mount>) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Terminal'))!
 }
 
+function restartButton(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')!
+}
+
+function removeItem(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Remove'))!
+}
+
 describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item for a viewer', () => {
     mocks.isAdmin.value = false
@@ -144,5 +152,59 @@ describe('WorkloadCard terminal action gating', () => {
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
     expect(item.text()).toContain('Agent offline')
+  })
+})
+
+// Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — a viewer
+// must never see an enabled button whose click would just 403.
+describe('WorkloadCard restart/remove admin gating', () => {
+  it('disables Restart for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+  })
+
+  it('enables Restart for an admin when the agent is online', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables the Remove menu item for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = removeItem(wrapper)
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('Admin role required')
+  })
+
+  it('enables the Remove menu item for an admin on an unprotected, online service', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = removeItem(wrapper)
+    expect(item.attributes('disabled')).toBeUndefined()
   })
 })

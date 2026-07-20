@@ -1,0 +1,119 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+import { actionRoute, workloadActions, containerActions, nodeActions } from './actionDefs'
+
+function findDef<T extends { id: string }>(defs: T[], id: string): T {
+  const def = defs.find((d) => d.id === id)
+  if (!def) throw new Error(`no action def with id ${id}`)
+  return def
+}
+
+describe('actionRoute', () => {
+  it('builds a ?confirm= route for confirm-kind defs', () => {
+    const def = findDef(workloadActions, 'restart')
+    expect(actionRoute('/workloads/svc-1', def)).toBe('/workloads/svc-1?confirm=restart')
+  })
+
+  it('builds a ?runtime= route for runtime-kind defs by default', () => {
+    const def = findDef(workloadActions, 'logs')
+    expect(actionRoute('/workloads/svc-1', def)).toBe('/workloads/svc-1?runtime=logs')
+  })
+
+  it('honors a custom queryParam for runtime-kind defs', () => {
+    const def = findDef(nodeActions, 'prune-preview')
+    expect(actionRoute('/nodes/node-1', def)).toBe('/nodes/node-1?preview=prune')
+  })
+})
+
+describe('workloadActions', () => {
+  const target = { serviceId: 'svc-1', name: 'api' }
+
+  it('blocks restart and remove for a non-admin — both dispatch to an admin-only endpoint', () => {
+    const restart = findDef(workloadActions, 'restart')
+    const remove = findDef(workloadActions, 'remove')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false })).toBe('adminOnly')
+    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false })).toBe('adminOnly')
+  })
+
+  it('blocks restart and remove on offline before admin, and allows an online admin', () => {
+    const restart = findDef(workloadActions, 'restart')
+    const remove = findDef(workloadActions, 'remove')
+    expect(restart.blockedReason(target, { isBlocked: true, isAdmin: false })).toBe('agentOffline')
+    expect(remove.blockedReason(target, { isBlocked: true, isAdmin: true })).toBe('agentOffline')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: true })).toBeUndefined()
+  })
+
+  it('never blocks inspect', () => {
+    const inspect = findDef(workloadActions, 'inspect')
+    expect(inspect.blockedReason(target, { isBlocked: true, isAdmin: false })).toBeUndefined()
+  })
+
+  it('blocks terminal on offline before admin', () => {
+    const terminal = findDef(workloadActions, 'terminal')
+    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: true })).toBe('agentOffline')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false })).toBe('adminOnly')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true })).toBeUndefined()
+  })
+})
+
+describe('containerActions', () => {
+  const target = { containerId: 'c-1', name: 'api.1.xyz' }
+
+  it('blocks restart/stop/remove for a non-admin — all three dispatch to admin-only endpoints', () => {
+    const restart = findDef(containerActions, 'restart')
+    const stop = findDef(containerActions, 'stop')
+    const remove = findDef(containerActions, 'remove')
+    expect(restart.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true })).toBe('adminOnly')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true })).toBe('adminOnly')
+    expect(remove.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true })).toBe('adminOnly')
+  })
+
+  it('blocks stop in priority order: offline, admin, running', () => {
+    const stop = findDef(containerActions, 'stop')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true })).toBeUndefined()
+    expect(stop.blockedReason(target, { isBlocked: true, isAdmin: true, isRunning: true })).toBe('agentOffline')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true })).toBe('adminOnly')
+    expect(stop.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false })).toBe('notRunning')
+  })
+
+  it('blocks terminal in priority order: offline, admin, running', () => {
+    const terminal = findDef(containerActions, 'terminal')
+    expect(terminal.blockedReason(target, { isBlocked: true, isAdmin: false, isRunning: false })).toBe('agentOffline')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: false, isRunning: true })).toBe('adminOnly')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: false })).toBe('notRunning')
+    expect(terminal.blockedReason(target, { isBlocked: false, isAdmin: true, isRunning: true })).toBeUndefined()
+  })
+})
+
+describe('nodeActions', () => {
+  it('blocks prune-preview for a non-admin — dispatches to POST /nodes/{id}/prune/plan', () => {
+    const preview = findDef(nodeActions, 'prune-preview')
+    const target = { nodeId: 'node-1', hostname: 'castor' }
+    expect(preview.blockedReason(target, { isOffline: false, isAdmin: false })).toBe('adminOnly')
+  })
+
+  it('blocks prune-preview on offline before admin, and allows an online admin', () => {
+    const preview = findDef(nodeActions, 'prune-preview')
+    const target = { nodeId: 'node-1', hostname: 'castor' }
+    expect(preview.blockedReason(target, { isOffline: true, isAdmin: false })).toBe('agentOffline')
+    expect(preview.blockedReason(target, { isOffline: false, isAdmin: true })).toBeUndefined()
+  })
+})

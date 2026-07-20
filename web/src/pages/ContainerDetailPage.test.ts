@@ -17,24 +17,28 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ContainerDetailPage from './ContainerDetailPage.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
 import type { Agent } from '@/api/agents'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
+const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
 vi.mock('@/composables/useSession', () => ({
   useSession: () => ({ isAdmin: sessionMocks.isAdmin }),
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { containerId: 'ctr-1' } }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: { containerId: 'ctr-1' }, query: routeMocks.query }),
+  useRouter: () => routerMocks,
 }))
 
 // fallow-ignore-next-line code-duplication
@@ -106,14 +110,18 @@ vi.mock('@/api/services', () => ({
   getService: vi.fn().mockResolvedValue(null),
 }))
 
+const passThrough = { template: '<div><slot /></div>' }
+
 const globalStubs = {
   RuntimeDrawer: true,
   ConfirmDangerDialog: true,
   LogsSupport: true,
   SiblingList: true,
-  DropdownMenu: true,
-  DropdownMenuTrigger: true,
-  DropdownMenuContent: true,
+  // Pass-through so DropdownMenuItem (a leaf stub, inspected via findAllComponents/props below)
+  // actually mounts — an opaque `true` stub on DropdownMenu wouldn't render its slot at all.
+  DropdownMenu: passThrough,
+  DropdownMenuTrigger: passThrough,
+  DropdownMenuContent: passThrough,
   DropdownMenuItem: true,
   DropdownMenuSeparator: true,
 }
@@ -129,6 +137,12 @@ function mountPage() {
 }
 
 describe('ContainerDetailPage terminal action gating', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routerMocks.push.mockClear()
+    routerMocks.replace.mockClear()
+  })
+
   it('disables the Terminal action for a viewer', async () => {
     sessionMocks.isAdmin.value = false
     const wrapper = mountPage()
@@ -154,5 +168,127 @@ describe('ContainerDetailPage terminal action gating', () => {
     await flushPromises()
 
     expectActionDisabled(wrapper, 'Terminal', 'Container is not running')
+  })
+})
+
+describe('ContainerDetailPage command palette deep links', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routerMocks.push.mockClear()
+    routerMocks.replace.mockClear()
+  })
+
+  it('opens the restart confirmation for an admin visiting ?confirm=restart and strips the query param', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    expect(dialogs[0]!.props('open')).toBe(true)
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('opens the stop confirmation for an admin visiting ?confirm=stop on a running container', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'stop' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    expect(dialogs[1]!.props('open')).toBe(true)
+  })
+
+  it('does not open the restart confirmation when the container agent is offline', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const { listAgents } = await import('@/api/agents')
+    vi.mocked(listAgents).mockResolvedValueOnce([{ ...onlineAgentFixture[0]!, status: 'offline' }])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+      expect(dialog.props('open')).toBe(false)
+    }
+  })
+
+  it('never executes restart directly from a deep link — it only opens the confirmation', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+    const { restartContainer } = await import('@/api/mutations')
+    mountPage()
+    await flushPromises()
+
+    expect(restartContainer).not.toHaveBeenCalled()
+  })
+
+  // restart/stop/remove all dispatch to admin-only endpoints — a pasted/bookmarked link must
+  // not open a confirmation a viewer's Confirm click would just 403 on.
+  it('does not open the restart confirmation for a viewer, even with ?confirm=restart', async () => {
+    sessionMocks.isAdmin.value = false
+    routeMocks.query = { confirm: 'restart' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+      expect(dialog.props('open')).toBe(false)
+    }
+    expect(routerMocks.replace).not.toHaveBeenCalled()
+  })
+
+  it('does not open the stop confirmation for a viewer, even with ?confirm=stop', async () => {
+    sessionMocks.isAdmin.value = false
+    routeMocks.query = { confirm: 'stop' }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+      expect(dialog.props('open')).toBe(false)
+    }
+  })
+})
+
+// Restart/stop/remove dispatch to admin-only endpoints (server.go's adminRouter group) — the
+// bar must never show a viewer an enabled button whose click would just 403.
+describe('ContainerDetailPage restart/stop/remove admin gating', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+  })
+
+  it('disables Restart and Stop for a viewer on a running container with an online agent', async () => {
+    sessionMocks.isAdmin.value = false
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Restart', 'Admin role required')
+    expectActionDisabled(wrapper, 'Stop', 'Admin role required')
+  })
+
+  it('enables Restart and Stop for an admin on a running container with an online agent', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionEnabled(wrapper, 'Restart')
+    expectActionEnabled(wrapper, 'Stop')
+  })
+
+  it('disables the Remove menu item for a viewer', async () => {
+    sessionMocks.isAdmin.value = false
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const items = wrapper.findAllComponents(DropdownMenuItem)
+    expect(items[items.length - 1]!.props('disabled')).toBe(true)
+  })
+
+  it('enables the Remove menu item for an admin on an unprotected container', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const items = wrapper.findAllComponents(DropdownMenuItem)
+    expect(items[items.length - 1]!.props('disabled')).toBe(false)
   })
 })

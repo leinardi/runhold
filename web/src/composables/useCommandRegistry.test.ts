@@ -24,6 +24,7 @@ import { mount } from '@vue/test-utils'
 import { useCommandRegistry, type CommandCandidate } from '@/composables/useCommandRegistry'
 import { makeTestI18n } from '@/test/i18n'
 import type { Service } from '@/api/services'
+import type { Container } from '@/api/containers'
 import type { Node } from '@/api/nodes'
 import type { Image } from '@/api/images'
 import type { Job } from '@/api/maintenance'
@@ -82,6 +83,10 @@ const nodeFixture = {
 
 const jobFixture = { name: 'digest-refresh', type: 'digest_refresh', enabled: true, schedule: '0 4 * * *' } as unknown as Job
 const scanJobFixture = { name: 'image-scan', type: 'scan', enabled: true, schedule: '30 8 * * *' } as unknown as Job
+
+const containerFixture = {
+  containerId: 'c-1', name: 'api.1.xyz', nodeId: 'node-1', status: 'running',
+} as unknown as Container
 
 const imageFixture = {
   imageRef: 'registry/api:latest', updateState: 'update-available', runningDigest: 'sha256:old', remoteDigest: 'sha256:new',
@@ -226,5 +231,144 @@ describe('useCommandRegistry', () => {
     const { candidates } = mountRegistry(ref(true))
 
     expect(candidates.find((c) => c.id.startsWith('refresh-opportunity-'))).toBeUndefined()
+  })
+
+  describe('actions group', () => {
+    it('emits a workload restart candidate routed through the same confirmation as the card, for an admin', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.services = { items: [serviceFixture] }
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-workload-restart-svc-1')
+
+      expect(restart).toMatchObject({ group: 'actions', danger: true, route: '/workloads/svc-1?confirm=restart' })
+      expect(restart!.label).toContain('api')
+      expect(restart!.blockedReason).toBeUndefined()
+    })
+
+    // Restart/remove/refresh-digest all dispatch to admin-only endpoints (server.go's
+    // adminRouter group) — a viewer must get the same blocked-reason treatment as terminal,
+    // never an enabled route whose Confirm click would just 403.
+    it('blocks workload restart/remove for a viewer with the admin-only reason and no route', () => {
+      sessionMocks.isAdmin.value = false
+      dataByKey.services = { items: [serviceFixture] }
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-workload-restart-svc-1')
+      const remove = candidates.find((c) => c.id === 'action-workload-remove-svc-1')
+
+      expect(restart!.blockedReason).toBe('Admin role required')
+      expect(restart!.route).toBeUndefined()
+      expect(remove!.blockedReason).toBe('Admin role required')
+      expect(remove!.route).toBeUndefined()
+    })
+
+    it('blocks workload mutating actions with the agent-offline reason when every node is offline, regardless of role', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.services = { items: [serviceFixture] }
+      dataByKey.nodes = [{ ...nodeFixture, agentStatus: 'offline' }]
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-workload-restart-svc-1')
+      const inspect = candidates.find((c) => c.id === 'action-workload-inspect-svc-1')
+
+      expect(restart!.blockedReason).toBe('Agent offline — action unavailable')
+      expect(restart!.route).toBeUndefined()
+      // Inspect is read-only and is never blocked by agent reachability or role.
+      expect(inspect!.blockedReason).toBeUndefined()
+      expect(inspect!.route).toBe('/workloads/svc-1?runtime=inspect')
+    })
+
+    it('never executes a mutating workload candidate directly — it only carries a route', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.services = { items: [serviceFixture] }
+      const { candidates } = mountRegistry(ref(true))
+      const remove = candidates.find((c) => c.id === 'action-workload-remove-svc-1')
+
+      expect(remove!.run).toBeUndefined()
+      expect(remove!.route).toBe('/workloads/svc-1?confirm=remove')
+    })
+
+    it('gates the workload terminal candidate on admin, independent of agent health', () => {
+      sessionMocks.isAdmin.value = false
+      dataByKey.services = { items: [serviceFixture] }
+      const { candidates } = mountRegistry(ref(true))
+      const terminal = candidates.find((c) => c.id === 'action-workload-terminal-svc-1')
+
+      expect(terminal!.blockedReason).toBe('Admin role required')
+      expect(terminal!.route).toBeUndefined()
+    })
+
+    it('blocks container restart/stop/remove for a viewer — all three dispatch to admin-only endpoints', () => {
+      sessionMocks.isAdmin.value = false
+      dataByKey.containers = { items: [containerFixture] }
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-container-restart-c-1')
+      const stop = candidates.find((c) => c.id === 'action-container-stop-c-1')
+      const remove = candidates.find((c) => c.id === 'action-container-remove-c-1')
+
+      for (const candidate of [restart, stop, remove]) {
+        expect(candidate!.blockedReason).toBe('Admin role required')
+        expect(candidate!.route).toBeUndefined()
+      }
+    })
+
+    it('gates a container action on that container\'s own node reachability, not the fleet-wide signal', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.containers = { items: [containerFixture] }
+      dataByKey.nodes = [{ ...nodeFixture, nodeId: 'node-1', agentStatus: 'offline' }, { ...nodeFixture, nodeId: 'node-2', agentStatus: 'online' }]
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-container-restart-c-1')
+
+      expect(restart!.blockedReason).toBe('Agent offline — action unavailable')
+    })
+
+    it('emits an enabled container restart candidate for an admin when its node agent is online', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.containers = { items: [containerFixture] }
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const restart = candidates.find((c) => c.id === 'action-container-restart-c-1')
+
+      expect(restart).toMatchObject({ danger: true, route: '/containers/c-1?confirm=restart' })
+    })
+
+    it('blocks the container stop candidate for an admin when the container is not running', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.containers = { items: [{ ...containerFixture, status: 'exited' }] }
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const stop = candidates.find((c) => c.id === 'action-container-stop-c-1')
+
+      expect(stop!.blockedReason).toBe('Container is not running')
+    })
+
+    it('emits a node prune-preview candidate for an admin that deep-links to the node detail page', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const preview = candidates.find((c) => c.id === 'action-node-prune-preview-node-1')
+
+      expect(preview).toMatchObject({ group: 'actions', route: '/nodes/node-1?preview=prune' })
+    })
+
+    // Node-scoped prune preview dispatches to POST /nodes/{id}/prune/plan — admin-only.
+    it('blocks the node prune-preview candidate for a viewer with the admin-only reason and no route', () => {
+      sessionMocks.isAdmin.value = false
+      dataByKey.nodes = [nodeFixture]
+      const { candidates } = mountRegistry(ref(true))
+      const preview = candidates.find((c) => c.id === 'action-node-prune-preview-node-1')
+
+      expect(preview!.blockedReason).toBe('Admin role required')
+      expect(preview!.route).toBeUndefined()
+    })
+
+    it('blocks the node prune-preview candidate when the node agent is unreachable, regardless of role', () => {
+      sessionMocks.isAdmin.value = true
+      dataByKey.nodes = [{ ...nodeFixture, agentStatus: 'offline' }]
+      const { candidates } = mountRegistry(ref(true))
+      const preview = candidates.find((c) => c.id === 'action-node-prune-preview-node-1')
+
+      expect(preview!.blockedReason).toBe('Agent offline — action unavailable')
+      expect(preview!.route).toBeUndefined()
+    })
   })
 })

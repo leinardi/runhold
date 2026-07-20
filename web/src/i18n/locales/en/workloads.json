@@ -109,6 +109,7 @@
       },
       "actionReason": {
         "adminOnly": "Admin role required for terminal access",
+        "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
         "inFlight": "Update in progress — wait for completion",
         "noCheckYet": "No image check has run for this service yet",
@@ -175,6 +176,9 @@
       }
     },
     "dialog": {
+      "restartTitle": "Restart service",
+      "restartDescription": "Restart {name}? All running replicas are recreated.",
+      "restartConfirm": "Restart",
       "removeTitle": "Remove service",
       "removeDescription": "Remove {name}? The service is removed and its tasks stop. Swarm will not recreate a removed service — but your IaC may recreate it on the next apply.",
       "removeConfirm": "Remove",

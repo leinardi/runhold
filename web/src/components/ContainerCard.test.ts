@@ -115,6 +115,7 @@ describe('ContainerCard', () => {
 
   it('calls toast.error when restart mutation fails', async () => {
     const { flushPromises } = await import('@vue/test-utils')
+    mocks.isAdmin.value = true
     mocks.restartContainer.mockRejectedValueOnce(new Error('network error'))
     mocks.toastError.mockClear()
 
@@ -185,5 +186,38 @@ describe('ContainerCard terminal action gating', () => {
     const btn = terminalButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
     expect(btn.element.parentElement?.getAttribute('title')).toBe('Container is not running')
+  })
+})
+
+// Restart dispatches to an admin-only endpoint (server.go's adminRouter group) — a viewer must
+// never see an enabled button whose click would just 403.
+describe('ContainerCard restart admin gating', () => {
+  function restartButton(wrapper: ReturnType<typeof mount>) {
+    return wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'Restart')!
+  }
+
+  it('disables Restart for a viewer on a running container', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+  })
+
+  it('enables Restart for an admin on a running container', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeUndefined()
   })
 })

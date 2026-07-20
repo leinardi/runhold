@@ -81,6 +81,20 @@
         "refreshOpportunity": "Refresh digest — {name}",
         "allAgentsOffline": "All agents are offline — action unavailable"
       },
+      "action": {
+        "restart": "Restart {name}",
+        "remove": "Remove {name}",
+        "stop": "Stop {name}",
+        "logs": "Logs — {name}",
+        "inspect": "Inspect — {name}",
+        "terminal": "Terminal — {name}",
+        "prunePreview": "Prune preview {name}"
+      },
+      "actionReason": {
+        "agentOffline": "Agent offline — action unavailable",
+        "adminOnly": "Admin role required",
+        "notRunning": "Container is not running"
+      },
       "footer": {
         "navigate": "navigate",
         "select": "select"

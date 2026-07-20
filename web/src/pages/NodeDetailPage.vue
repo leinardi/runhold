@@ -54,11 +54,15 @@ import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
+import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { useSession } from '@/composables/useSession'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toast = useToast()
+const { watchQueryAction } = useConfirmDeepLink()
+const { isAdmin } = useSession()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
 const showPrune = ref(true)
@@ -106,6 +110,21 @@ const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
 const isLeader = computed(() => node.value?.managerStatus === 'leader')
 const auditEvents = computed(() => auditData.value?.events ?? [])
 
+// Node-scoped prune preview dispatches to an admin-only endpoint (server.go's adminRouter
+// group) — the toggle/note computeds below, not a raw `isAdmin` read in the template.
+const pruneNotAdmin = computed(() => !isAdmin.value)
+const pruneToggleVisible = computed(() => !isOffline.value && isAdmin.value)
+
+// Command palette deep link (?preview=prune) — opens the same prune preview card the node's
+// own "Prune preview" action toggles (command-search.md's "prune preview castor" example).
+// Node-scoped prune preview dispatches to an admin-only endpoint (server.go's adminRouter
+// group), so the deep link is gated on isAdmin too — a pasted/bookmarked link must not trigger
+// it for a viewer.
+watchQueryAction('preview', (raw) => (raw === 'prune' ? 'prune' : null), () => !!node.value && isAdmin.value, () => {
+  if (isOffline.value) return
+  showPrune.value = true
+})
+
 // Node-scoped prune preview — the single-node sibling of the prune job's own dry run
 // (ui/maintenance.md "Node detail's Prune preview"). Read-only: it loads as soon as the card is
 // visible rather than waiting for an explicit action click. `staleTime: Infinity` means toggling
@@ -120,7 +139,9 @@ const {
 } = useQuery({
   queryKey: computed(() => maintenanceKeys.nodePrunePlan(nodeId.value)),
   queryFn: () => prunePlanForNode(nodeId.value),
-  enabled: computed(() => showPrune.value && !isOffline.value && !!node.value),
+  // Dispatches to the admin-only POST /nodes/{id}/prune/plan (server.go's adminRouter group) —
+  // must never fire for a viewer, regardless of showPrune's default-open state.
+  enabled: computed(() => showPrune.value && !isOffline.value && !!node.value && isAdmin.value),
   staleTime: Infinity,
   retry: false,
 })
@@ -248,8 +269,8 @@ async function handleInspect() {
         <ActionBtn
           :icon="Search"
           :label="t('nodes.detail.action.prunePreview')"
-          :disabled="isOffline"
-          :reason="t('nodes.detail.action.inspectOfflineTitle')"
+          :disabled="isOffline || pruneNotAdmin"
+          :reason="isOffline ? t('nodes.detail.action.inspectOfflineTitle') : t('nodes.detail.pruneAdminOnly')"
           @click="showPrune = !showPrune"
         />
 
@@ -425,7 +446,7 @@ async function handleInspect() {
               </span>
               <span class="t">{{ t('nodes.detail.card.prunePreview') }}</span>
               <span
-                v-if="!isOffline"
+                v-if="pruneToggleVisible"
                 class="right"
               >
                 <Button
@@ -439,11 +460,17 @@ async function handleInspect() {
               </span>
             </div>
             <div
-              v-if="showPrune || isOffline"
+              v-if="showPrune || isOffline || pruneNotAdmin"
               class="card-b"
             >
               <div
-                v-if="isOffline"
+                v-if="pruneNotAdmin"
+                class="subtle prune-note prune-note--inline"
+              >
+                {{ t('nodes.detail.pruneAdminOnly') }}
+              </div>
+              <div
+                v-else-if="isOffline"
                 class="subtle prune-note prune-note--inline"
               >
                 <WifiOff

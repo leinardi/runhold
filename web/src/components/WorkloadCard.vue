@@ -22,19 +22,8 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
-import {
-  Box,
-  Boxes,
-  Copy,
-  FileJson,
-  MoreHorizontal,
-  RefreshCw,
-  RotateCcw,
-  ScrollText,
-  SquareTerminal,
-  Square,
-  Trash2,
-} from '@lucide/vue'
+import { Box, Boxes, Copy, MoreHorizontal, RefreshCw, Square } from '@lucide/vue'
+import { workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
 import {
   DropdownMenuRoot as RootDropdownMenu,
   DropdownMenuTrigger as RootDropdownMenuTrigger,
@@ -207,10 +196,51 @@ async function handleForceRefresh(e: Event) {
 }
 
 const staleTooltip = 'Agent offline — action unavailable'
-const terminalDisabled = computed(() => props.stale === true || !isAdmin.value)
+
+// Icons sourced from the shared action def catalog (actions/actionDefs.ts) — the same defs
+// the command palette's Actions group renders from.
+const logsIcon = workloadActions.find((def) => def.id === 'logs')!.icon
+const inspectIcon = workloadActions.find((def) => def.id === 'inspect')!.icon
+
+function actionCtx(): WorkloadActionCtx {
+  return { isBlocked: props.stale === true, isAdmin: isAdmin.value }
+}
+
+function actionTarget(): WorkloadActionTarget {
+  return { serviceId: props.service.serviceId, name: props.service.name }
+}
+
+// Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
+// sourced from the shared action def so the card and the command palette never drift.
+const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
+const restartIcon = restartActionDef.icon
+const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
+const restartDisabled = computed(() => !!restartReasonCode.value)
+const restartHint = computed(() => {
+  if (restartReasonCode.value === 'agentOffline') return staleTooltip
+  if (restartReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  return undefined
+})
+
+const removeActionDef = workloadActions.find((def) => def.id === 'remove')!
+const removeIcon = removeActionDef.icon
+const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
+const removeBlocked = computed(() => !!removeReasonCode.value || isProtected.value)
+const removeHint = computed(() => {
+  if (removeReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (removeReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  return null
+})
+
+// Terminal gating sourced from the shared action def (actions/actionDefs.ts) so the card and
+// the command palette never drift on when terminal access is blocked.
+const terminalActionDef = workloadActions.find((def) => def.id === 'terminal')!
+const terminalIcon = terminalActionDef.icon
+const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
+const terminalDisabled = computed(() => !!terminalReasonCode.value)
 const terminalHint = computed(() => {
-  if (props.stale) return t('workloads.card.hint.agentOffline')
-  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+  if (terminalReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
+  if (terminalReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
   return null
 })
 </script>
@@ -305,7 +335,7 @@ const terminalHint = computed(() => {
             disabled
             aria-label="Logs"
           >
-            <ScrollText :size="16" />
+            <component :is="logsIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -315,20 +345,20 @@ const terminalHint = computed(() => {
           title="Logs"
           @click="openRuntime($event, 'logs')"
         >
-          <ScrollText :size="16" />
+          <component :is="logsIcon" :size="16" />
         </Button>
 
         <!-- Restart -->
         <span
-          v-if="stale"
-          :title="staleTooltip"
+          v-if="restartDisabled"
+          :title="restartHint"
         >
           <Button
             variant="card-action"
             disabled
             aria-label="Restart"
           >
-            <RotateCcw :size="16" />
+            <component :is="restartIcon" :size="16" />
           </Button>
         </span>
         <Button
@@ -338,7 +368,7 @@ const terminalHint = computed(() => {
           title="Restart"
           @click="handleRestart"
         >
-          <RotateCcw :size="16" />
+          <component :is="restartIcon" :size="16" />
         </Button>
 
         <!-- Overflow ⋯ -->
@@ -371,7 +401,7 @@ const terminalHint = computed(() => {
                   class="ovf-item"
                   @click="openRuntime($event, 'inspect')"
                 >
-                  <FileJson :size="15" />
+                  <component :is="inspectIcon" :size="15" />
                   {{ t('workloads.card.action.inspect') }}
                 </button>
               </RootDropdownMenuItem>
@@ -387,7 +417,7 @@ const terminalHint = computed(() => {
                   :disabled="terminalDisabled || undefined"
                   @click="openRuntime($event, 'terminal')"
                 >
-                  <SquareTerminal :size="15" />
+                  <component :is="terminalIcon" :size="15" />
                   {{ t('workloads.card.action.terminal') }}
                   <span
                     v-if="terminalHint"
@@ -456,20 +486,20 @@ const terminalHint = computed(() => {
               <!-- Remove — danger -->
               <RootDropdownMenuItem
                 as-child
-                :disabled="stale || isProtected"
+                :disabled="removeBlocked"
                 @select.prevent
               >
                 <button
                   class="ovf-item danger"
-                  :disabled="stale || isProtected || undefined"
+                  :disabled="removeBlocked || undefined"
                   @click="showConfirm = true"
                 >
-                  <Trash2 :size="15" />
+                  <component :is="removeIcon" :size="15" />
                   {{ t('workloads.card.action.remove') }}
                   <span
-                    v-if="stale"
+                    v-if="removeHint"
                     class="ovf-hint"
-                  >{{ t('workloads.card.hint.agentOffline') }}</span>
+                  >{{ removeHint }}</span>
                 </button>
               </RootDropdownMenuItem>
             </RootDropdownMenuContent>

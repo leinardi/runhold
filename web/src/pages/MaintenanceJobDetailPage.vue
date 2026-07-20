@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
@@ -67,6 +67,7 @@ import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigg
 import DropdownMenuContent from '@/components/ui/dropdown-menu/DropdownMenuContent.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 
 const HISTORY_PAGE_SIZE = 3
 
@@ -76,6 +77,7 @@ const { t } = useI18n()
 const toast = useToast()
 const { isAdmin } = useSession()
 const { runJobNow } = useJobRun()
+const { watchQueryAction } = useConfirmDeepLink()
 
 const jobName = computed(() => route.params['jobName'] as string)
 
@@ -251,34 +253,19 @@ const showDryRun = ref(false)
 
 // Command palette deep link (?confirm=run|dryrun) — opens the same confirmation
 // surface as the action bar buttons, never executes directly (command-search.md).
-function confirmDeepLinkAction(confirm: unknown, jobType: Job['type']): 'run' | 'dryrun' | null {
-  if (confirm === 'run') return 'run'
-  if (confirm === 'dryrun' && jobType !== 'scan') return 'dryrun'
+function parseConfirmAction(raw: string): 'run' | 'dryrun' | null {
+  if (raw === 'run') return 'run'
+  if (raw === 'dryrun' && job.value?.type !== 'scan') return 'dryrun'
   return null
 }
 
-function clearConfirmQuery() {
-  const { confirm: _drop, ...rest } = route.query
-  void router.replace({ query: rest })
-}
-
-function openConfirmDialog(action: 'run' | 'dryrun' | null) {
+watchQueryAction('confirm', parseConfirmAction, () => !!job.value && isAdmin.value, (action) => {
   // Mirrors the action bar's own gating (runBlockedReason) — a deep link must never open a
   // confirmation the bar itself would show as BlockedBtn (admin-only or all-targets-offline).
   if (runBlockedReason.value) return
   if (action === 'run') showRunConfirm.value = true
   if (action === 'dryrun') showDryRun.value = true
-}
-
-// fallow-ignore-next-line complexity
-watch(job, (current) => {
-  if (!current) return
-  if (!isAdmin.value) return
-  const confirm = route.query?.['confirm']
-  if (!confirm) return
-  openConfirmDialog(confirmDeepLinkAction(confirm, current.type))
-  clearConfirmQuery()
-}, { immediate: true })
+})
 
 function requestRun() {
   showRunConfirm.value = true

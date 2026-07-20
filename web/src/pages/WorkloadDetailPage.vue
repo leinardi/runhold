@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -80,6 +80,8 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
+import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { workloadActions } from '@/actions/actionDefs'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,8 +89,10 @@ const { t } = useI18n()
 const queryClient = useQueryClient()
 const toast = useToast()
 const { isAdmin } = useSession()
+const { watchQueryAction } = useConfirmDeepLink()
 
 const serviceId = computed(() => route.params['workloadId'] as string)
+const showRestartConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showRefreshConfirm = ref(false)
 const showForceRefreshConfirm = ref(false)
@@ -183,6 +187,33 @@ const terminalReason = computed(() => {
   if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
   return ''
 })
+
+// Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
+// sourced from the shared action def (actions/actionDefs.ts) so the bar and the command
+// palette never drift on when a viewer is blocked.
+const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
+const restartReasonCode = computed(() =>
+  restartActionDef.blockedReason(
+    { serviceId: serviceId.value, name: service.value?.name ?? '' },
+    { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
+  ),
+)
+const restartBlocked = computed(() => !!restartReasonCode.value || inFlight.value || actionPending.value)
+const restartReason = computed(() => {
+  if (restartReasonCode.value === 'agentOffline') return t('workloads.detail.actionReason.agentOffline')
+  if (restartReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+  if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
+  return undefined
+})
+
+const removeActionDef = workloadActions.find((def) => def.id === 'remove')!
+const removeReasonCode = computed(() =>
+  removeActionDef.blockedReason(
+    { serviceId: serviceId.value, name: service.value?.name ?? '' },
+    { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
+  ),
+)
+const removeBlocked = computed(() => !!removeReasonCode.value)
 
 // Replica display text
 // fallow-ignore-next-line complexity
@@ -402,19 +433,37 @@ const refreshRequiresOverride = computed(() => {
   return !!state && state !== 'update-available' && refreshableStates.has(state)
 })
 
-// Command palette deep link (?confirm=refresh-digest) — opens the same confirmation
-// surface as the action bar button, never executes directly (command-search.md).
-watch(service, (current) => {
-  if (!current || isAdmin.value === false) return
-  const confirm = route.query?.['confirm']
-  if (confirm === 'refresh-digest' && !refreshBlocked.value) {
-    showRefreshConfirm.value = true
-  }
-  if (confirm) {
-    const { confirm: _drop, ...rest } = route.query
-    void router.replace({ query: rest })
-  }
-}, { immediate: true })
+type ConfirmAction = 'refresh-digest' | 'restart' | 'remove'
+
+function parseConfirmAction(raw: string): ConfirmAction | null {
+  if (raw === 'refresh-digest' || raw === 'restart' || raw === 'remove') return raw
+  return null
+}
+
+// Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as
+// the action bar buttons, never execute directly (command-search.md). Every confirm action on
+// this page (restart/remove/refresh-digest) dispatches to an admin-only endpoint (server.go's
+// adminRouter group), so the whole watch is gated on isAdmin — a pasted/bookmarked link must
+// not open a confirmation a viewer's Confirm click would just 403 on.
+watchQueryAction('confirm', parseConfirmAction, () => !!service.value && isAdmin.value, (action) => {
+  if (action === 'refresh-digest' && !refreshBlocked.value) showRefreshConfirm.value = true
+  if (action === 'restart' && !isBlocked.value) showRestartConfirm.value = true
+  if (action === 'remove') showRemoveConfirm.value = true
+})
+
+type RuntimeParam = 'logs' | 'terminal' | 'inspect'
+
+function parseRuntimeParam(raw: string): RuntimeParam | null {
+  if (raw === 'logs' || raw === 'terminal' || raw === 'inspect') return raw
+  return null
+}
+
+// Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
+watchQueryAction('runtime', parseRuntimeParam, () => !!service.value, (tab) => {
+  if (tab === 'terminal' && terminalDisabled.value) return
+  if (tab === 'logs' && isBlocked.value) return
+  openRuntime(tab)
+})
 
 // Instances rows from tasks
 const instances = computed(() => tasks.value.map(task => task))
@@ -454,6 +503,11 @@ async function handleRestart() {
   } finally {
     actionPending.value = false
   }
+}
+
+async function confirmRestart() {
+  showRestartConfirm.value = false
+  await handleRestart()
 }
 
 // fallow-ignore-next-line complexity
@@ -536,7 +590,7 @@ async function handleCopyId() {
         <DetailActionBar v-if="service" :label="t('workloads.detail.actionsAriaLabel', { name: service.name })">
           <ActionBtn :icon="ScrollText" :label="t('workloads.detail.action.logs')" :disabled="isBlocked" :reason="t('workloads.detail.actionReason.agentOffline')" @click="openRuntime('logs')" />
           <ActionBtn :icon="SquareTerminal" :label="t('workloads.detail.action.terminal')" :disabled="terminalDisabled" :reason="terminalReason" @click="openRuntime('terminal')" />
-          <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="isBlocked || inFlight || actionPending" :reason="isBlocked ? t('workloads.detail.actionReason.agentOffline') : t('workloads.detail.actionReason.inFlight')" @click="handleRestart" />
+          <ActionBtn :icon="RotateCcw" :label="t('workloads.detail.action.restart')" :disabled="restartBlocked" :reason="restartReason" @click="handleRestart" />
           <ActionBtn :icon="RefreshCw" :label="t('workloads.detail.action.refreshDigest')" primary :disabled="!!refreshBlocked || isBlocked || actionPending" :reason="refreshBlocked ?? undefined" @click="showRefreshConfirm = true" />
           <ActionBtn :icon="FileJson" :label="t('workloads.detail.action.inspect')" @click="openRuntime('inspect')" />
           <DropdownMenu>
@@ -554,7 +608,7 @@ async function handleCopyId() {
                 <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem class="item-danger" @click="showRemoveConfirm = true">
+              <DropdownMenuItem class="item-danger" :disabled="removeBlocked" @click="showRemoveConfirm = true">
                 <Trash2 :size="15" /> {{ t('workloads.detail.action.remove') }}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -845,6 +899,19 @@ async function handleCopyId() {
       </div>
     </template>
   </div>
+
+  <ConfirmDangerDialog
+    :open="showRestartConfirm"
+    :title="t('workloads.dialog.restartTitle')"
+    :description="t('workloads.dialog.restartDescription', { name: service?.name ?? '' })"
+    :confirm-label="t('workloads.dialog.restartConfirm')"
+    :what-will-happen="[
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.serviceRestart.tasksRecreated') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRestart.auditRecorded') },
+    ]"
+    @confirm="confirmRestart"
+    @cancel="showRestartConfirm = false"
+  />
 
   <ConfirmDangerDialog
     :open="showRefreshConfirm"

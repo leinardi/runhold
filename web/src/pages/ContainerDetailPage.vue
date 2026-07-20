@@ -85,6 +85,8 @@ import { useToast } from '@/composables/useToast'
 import { formatRelative } from '@/composables/useTimeFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
+import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
+import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -92,8 +94,10 @@ const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
 const { isAdmin } = useSession()
+const { watchQueryAction } = useConfirmDeepLink()
 
 const containerId = computed(() => route.params['containerId'] as string)
+const showRestartConfirm = ref(false)
 const showStopConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showRuntime = ref(false)
@@ -188,6 +192,39 @@ const terminalReason = computed(() => {
   if (!isAdmin.value) return t('containers.detail.actionReason.adminOnly')
   return t('containers.detail.actionReason.notRunning')
 })
+
+function actionCtx(): ContainerActionCtx {
+  return { isBlocked: isOffline.value, isAdmin: isAdmin.value, isRunning: isRunning.value }
+}
+
+function actionTarget(): ContainerActionTarget {
+  return { containerId: containerId.value, name: container.value?.name ?? '' }
+}
+
+// Restart/stop/remove dispatch to admin-only endpoints (server.go's adminRouter group) —
+// gating sourced from the shared action def (actions/actionDefs.ts) so the bar and the command
+// palette never drift on when a viewer is blocked.
+const restartActionDef = containerActions.find((def) => def.id === 'restart')!
+const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
+const restartBlocked = computed(() => !!restartReasonCode.value || actionPending.value)
+const restartReason = computed(() => {
+  if (restartReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (restartReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
+  return undefined
+})
+
+const stopActionDef = containerActions.find((def) => def.id === 'stop')!
+const stopReasonCode = computed(() => stopActionDef.blockedReason(actionTarget(), actionCtx()))
+const stopBlocked = computed(() => !!stopReasonCode.value || actionPending.value)
+const stopReason = computed(() => {
+  if (stopReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (stopReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
+  return ''
+})
+
+const removeActionDef = containerActions.find((def) => def.id === 'remove')!
+const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
+const removeBlocked = computed(() => !!removeReasonCode.value || isProtected.value)
 
 // fallow-ignore-next-line complexity
 const swarmTask = computed(() =>
@@ -426,6 +463,43 @@ function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
   showRuntime.value = true
 }
 
+async function confirmRestart() {
+  showRestartConfirm.value = false
+  await handleRestart()
+}
+
+type ConfirmAction = 'restart' | 'stop' | 'remove'
+
+function parseConfirmAction(raw: string): ConfirmAction | null {
+  if (raw === 'restart' || raw === 'stop' || raw === 'remove') return raw
+  return null
+}
+
+// Command palette / notifier deep links (?confirm=…) — open the same confirmation surface as
+// the action bar buttons, never execute directly (command-search.md). Every confirm action on
+// this page (restart/stop/remove) dispatches to an admin-only endpoint (server.go's adminRouter
+// group), so the whole watch is gated on isAdmin — a pasted/bookmarked link must not open a
+// confirmation a viewer's Confirm click would just 403 on.
+watchQueryAction('confirm', parseConfirmAction, () => !!container.value && isAdmin.value, (action) => {
+  if (action === 'restart' && !isOffline.value) showRestartConfirm.value = true
+  if (action === 'stop' && !isOffline.value && isRunning.value) showStopConfirm.value = true
+  if (action === 'remove') showRemoveConfirm.value = true
+})
+
+type RuntimeParam = 'logs' | 'terminal' | 'inspect'
+
+function parseRuntimeParam(raw: string): RuntimeParam | null {
+  if (raw === 'logs' || raw === 'terminal' || raw === 'inspect') return raw
+  return null
+}
+
+// Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
+watchQueryAction('runtime', parseRuntimeParam, () => !!container.value, (tab) => {
+  if (tab === 'terminal' && terminalDisabled.value) return
+  if (tab === 'logs' && isOffline.value) return
+  openRuntime(tab)
+})
+
 async function handleCopyId() {
   if (!container.value) return
   await navigator.clipboard.writeText(container.value.containerId)
@@ -536,15 +610,15 @@ const runtimeRows = computed((): KVRow[] => {
           <ActionBtn
             :icon="RotateCcw"
             :label="t('containers.detail.action.restart')"
-            :disabled="isOffline || actionPending"
-            :reason="t('containers.detail.actionReason.agentOffline')"
+            :disabled="restartBlocked"
+            :reason="restartReason"
             @click="handleRestart"
           />
           <ActionBtn
             :icon="Square"
             :label="t('containers.detail.action.stop')"
-            :disabled="isOffline || !isRunning || actionPending"
-            :reason="isOffline ? t('containers.detail.actionReason.agentOffline') : ''"
+            :disabled="stopBlocked"
+            :reason="stopReason"
             @click="showStopConfirm = true"
           />
           <ActionBtn
@@ -581,7 +655,7 @@ const runtimeRows = computed((): KVRow[] => {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 class="item-danger"
-                :disabled="isProtected"
+                :disabled="removeBlocked"
                 @click="showRemoveConfirm = true"
               >
                 <Trash2 :size="15" />
@@ -841,6 +915,20 @@ const runtimeRows = computed((): KVRow[] => {
       </div>
     </template>
   </div>
+
+  <ConfirmDangerDialog
+    :open="showRestartConfirm"
+    :title="t('containers.dialog.restartTitle')"
+    :description="t('containers.dialog.restartDescription', { name: container?.name ?? '' })"
+    :confirm-label="t('containers.dialog.restartConfirm')"
+    :protected="false"
+    :what-will-happen="[
+      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.containerRestart.processRestarted') },
+      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.containerRestart.auditRecorded') },
+    ]"
+    @confirm="confirmRestart"
+    @cancel="showRestartConfirm = false"
+  />
 
   <ConfirmDangerDialog
     :open="showStopConfirm"

@@ -1,0 +1,232 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import type { Component } from 'vue'
+import { ScrollText, SquareTerminal, FileJson, RotateCcw, Trash2, Square, Search } from '@lucide/vue'
+
+export type ActionKind = 'confirm' | 'runtime'
+
+export type ActionReasonCode = 'agentOffline' | 'adminOnly' | 'notRunning'
+
+// Shared catalog backing row/card action bars, detail-page action bars, and the command
+// palette's Actions group (docs/design_system/features/ui/command-search.md). Each surface
+// renders/gates itself from the same def instead of duplicating icon/label/blocking literals.
+export interface ActionDef<TTarget, TCtx> {
+  id: string
+  // Suffixed onto each surface's own i18n namespace, e.g. `workloads.card.action.${labelKey}`
+  // or `shell.commandPalette.action.${labelKey}` — surfaces keep their own copy, not a single
+  // global string, since bar and palette phrasing differ ("Restart" vs "Restart {name}").
+  labelKey: string
+  icon: Component
+  kind: ActionKind
+  // kind: 'confirm' — deep-links to `?confirm=<confirmKey>`, opening the same confirmation
+  // dialog the bar button opens; never executes directly (command-search.md Palette Safety).
+  confirmKey?: string
+  // kind: 'runtime' — deep-links to `?<queryParam>=<queryValue>` (default queryParam: 'runtime').
+  queryParam?: string
+  queryValue?: string
+  danger?: boolean
+  adminOnly?: boolean
+  blockedReason: (target: TTarget, ctx: TCtx) => ActionReasonCode | undefined
+}
+
+export function actionRoute<TTarget, TCtx>(basePath: string, def: ActionDef<TTarget, TCtx>): string {
+  if (def.kind === 'confirm') return `${basePath}?confirm=${encodeURIComponent(def.confirmKey!)}`
+  const param = def.queryParam ?? 'runtime'
+  return `${basePath}?${param}=${encodeURIComponent(def.queryValue!)}`
+}
+
+export interface WorkloadActionTarget {
+  serviceId: string
+  name: string
+}
+
+export interface WorkloadActionCtx {
+  isBlocked: boolean
+  isAdmin: boolean
+}
+
+// Restart/remove/refresh-digest all dispatch to admin-only endpoints (server.go's adminRouter
+// group) — blockedReason must check isAdmin, or a viewer's candidate/deep link would open a
+// confirmation whose Confirm click 403s.
+function adminGatedOfflineReason(ctx: { isBlocked: boolean; isAdmin: boolean }): ActionReasonCode | undefined {
+  if (ctx.isBlocked) return 'agentOffline'
+  if (!ctx.isAdmin) return 'adminOnly'
+  return undefined
+}
+
+export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>[] = [
+  {
+    id: 'restart',
+    labelKey: 'restart',
+    icon: RotateCcw,
+    kind: 'confirm',
+    confirmKey: 'restart',
+    danger: true,
+    adminOnly: true,
+    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx),
+  },
+  {
+    id: 'remove',
+    labelKey: 'remove',
+    icon: Trash2,
+    kind: 'confirm',
+    confirmKey: 'remove',
+    danger: true,
+    adminOnly: true,
+    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx),
+  },
+  {
+    id: 'logs',
+    labelKey: 'logs',
+    icon: ScrollText,
+    kind: 'runtime',
+    queryValue: 'logs',
+    blockedReason: (_target, ctx) => (ctx.isBlocked ? 'agentOffline' : undefined),
+  },
+  {
+    id: 'inspect',
+    labelKey: 'inspect',
+    icon: FileJson,
+    kind: 'runtime',
+    queryValue: 'inspect',
+    blockedReason: () => undefined,
+  },
+  {
+    id: 'terminal',
+    labelKey: 'terminal',
+    icon: SquareTerminal,
+    kind: 'runtime',
+    queryValue: 'terminal',
+    adminOnly: true,
+    blockedReason: (_target, ctx) => {
+      if (ctx.isBlocked) return 'agentOffline'
+      if (!ctx.isAdmin) return 'adminOnly'
+      return undefined
+    },
+  },
+]
+
+export interface ContainerActionTarget {
+  containerId: string
+  name: string
+}
+
+export interface ContainerActionCtx {
+  isBlocked: boolean
+  isAdmin: boolean
+  isRunning: boolean
+}
+
+export const containerActions: ActionDef<ContainerActionTarget, ContainerActionCtx>[] = [
+  {
+    id: 'restart',
+    labelKey: 'restart',
+    icon: RotateCcw,
+    kind: 'confirm',
+    confirmKey: 'restart',
+    danger: true,
+    adminOnly: true,
+    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx),
+  },
+  {
+    id: 'stop',
+    labelKey: 'stop',
+    icon: Square,
+    kind: 'confirm',
+    confirmKey: 'stop',
+    danger: true,
+    adminOnly: true,
+    blockedReason: (_target, ctx) => {
+      const reason = adminGatedOfflineReason(ctx)
+      if (reason) return reason
+      if (!ctx.isRunning) return 'notRunning'
+      return undefined
+    },
+  },
+  {
+    id: 'remove',
+    labelKey: 'remove',
+    icon: Trash2,
+    kind: 'confirm',
+    confirmKey: 'remove',
+    danger: true,
+    adminOnly: true,
+    blockedReason: (_target, ctx) => adminGatedOfflineReason(ctx),
+  },
+  {
+    id: 'logs',
+    labelKey: 'logs',
+    icon: ScrollText,
+    kind: 'runtime',
+    queryValue: 'logs',
+    blockedReason: (_target, ctx) => (ctx.isBlocked ? 'agentOffline' : undefined),
+  },
+  {
+    id: 'inspect',
+    labelKey: 'inspect',
+    icon: FileJson,
+    kind: 'runtime',
+    queryValue: 'inspect',
+    blockedReason: () => undefined,
+  },
+  {
+    id: 'terminal',
+    labelKey: 'terminal',
+    icon: SquareTerminal,
+    kind: 'runtime',
+    queryValue: 'terminal',
+    adminOnly: true,
+    blockedReason: (_target, ctx) => {
+      if (ctx.isBlocked) return 'agentOffline'
+      if (!ctx.isAdmin) return 'adminOnly'
+      if (!ctx.isRunning) return 'notRunning'
+      return undefined
+    },
+  },
+]
+
+export interface NodeActionTarget {
+  nodeId: string
+  hostname: string
+}
+
+export interface NodeActionCtx {
+  isOffline: boolean
+  isAdmin: boolean
+}
+
+export const nodeActions: ActionDef<NodeActionTarget, NodeActionCtx>[] = [
+  {
+    id: 'prune-preview',
+    labelKey: 'prunePreview',
+    icon: Search,
+    kind: 'runtime',
+    queryParam: 'preview',
+    queryValue: 'prune',
+    // Node-scoped prune preview dispatches to POST /nodes/{id}/prune/plan — admin-only
+    // (server.go's adminRouter group).
+    adminOnly: true,
+    blockedReason: (_target, ctx) => {
+      if (ctx.isOffline) return 'agentOffline'
+      if (!ctx.isAdmin) return 'adminOnly'
+      return undefined
+    },
+  },
+]

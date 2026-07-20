@@ -42,14 +42,26 @@ import {
   Activity,
 } from '@lucide/vue'
 import { serviceKeys, listServices, type Service } from '@/api/services'
-import { containerKeys, listContainers } from '@/api/containers'
-import { nodeKeys, listNodes } from '@/api/nodes'
+import { containerKeys, listContainers, type Container } from '@/api/containers'
+import { nodeKeys, listNodes, type Node } from '@/api/nodes'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages, type Image } from '@/api/images'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { maintenanceKeys, listJobs, type Job } from '@/api/maintenance'
 import { allTargetNodesUnreachable } from '@/lib/maintenanceOutcome'
+import { isAgentUnreachable } from './useAgentReachability'
+import {
+  actionRoute,
+  workloadActions,
+  containerActions,
+  nodeActions,
+  type ActionDef,
+  type ActionReasonCode,
+  type WorkloadActionCtx,
+  type ContainerActionCtx,
+  type NodeActionCtx,
+} from '@/actions/actionDefs'
 import { useSession } from './useSession'
 
 export type CommandGroup =
@@ -271,6 +283,56 @@ function refreshOpportunityCandidate(serviceId: string, name: string, img: Image
     : { ...base, danger: true, route: `/workloads/${serviceId}?confirm=refresh-digest` }
 }
 
+// Translates an ActionDef's reason code into the same copy the action bar would show
+// (shell.commandPalette.actionReason.*), keeping the palette's blocked state legible without
+// duplicating strings.
+function actionReasonText(code: ActionReasonCode | undefined, t: Translate): string | undefined {
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return code ? t(`shell.commandPalette.actionReason.${code}`) : undefined
+}
+
+function actionCandidate<TTarget, TCtx>(
+  id: string,
+  basePath: string,
+  name: string,
+  def: ActionDef<TTarget, TCtx>,
+  target: TTarget,
+  ctx: TCtx,
+  t: Translate,
+): CommandCandidate {
+  const reason = actionReasonText(def.blockedReason(target, ctx), t)
+  const base = {
+    id,
+    group: 'actions' as const,
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    label: t(`shell.commandPalette.action.${def.labelKey}`, { name }),
+    icon: def.icon,
+  }
+  return reason
+    ? { ...base, blockedReason: reason }
+    : { ...base, danger: def.danger, route: actionRoute(basePath, def) }
+}
+
+// Workload/container action candidates use the same defs (and thus the same blocked-reason
+// vocabulary) as WorkloadCard/ContainerCard's own action bars — see actions/actionDefs.ts.
+function workloadActionCandidates(svc: Service, ctx: WorkloadActionCtx, t: Translate): CommandCandidate[] {
+  return workloadActions.map((def) =>
+    actionCandidate(`action-workload-${def.id}-${svc.serviceId}`, `/workloads/${svc.serviceId}`, svc.name, def, { serviceId: svc.serviceId, name: svc.name }, ctx, t),
+  )
+}
+
+function containerActionCandidates(c: { containerId: string; name: string }, ctx: ContainerActionCtx, t: Translate): CommandCandidate[] {
+  return containerActions.map((def) =>
+    actionCandidate(`action-container-${def.id}-${c.containerId}`, `/containers/${c.containerId}`, c.name, def, { containerId: c.containerId, name: c.name }, ctx, t),
+  )
+}
+
+function nodeActionCandidates(n: { nodeId: string; hostname: string }, ctx: NodeActionCtx, t: Translate): CommandCandidate[] {
+  return nodeActions.map((def) =>
+    actionCandidate(`action-node-${def.id}-${n.nodeId}`, `/nodes/${n.nodeId}`, n.hostname, def, { nodeId: n.nodeId, hostname: n.hostname }, ctx, t),
+  )
+}
+
 // One candidate per (eligible image, service using it) — a service can appear more than
 // once if it shares an update-available image tag with another service.
 function refreshOpportunityCandidates(
@@ -371,6 +433,31 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     return nodes.length > 0 && nodes.every((n) => n.agentStatus === 'offline')
   })
 
+  // containerCandidate's own gating (registry has no per-workload task→node mapping, so
+  // workload actions reuse the same coarse allAgentsOffline signal as refresh opportunities).
+  const agentStatusByNodeId = computed(() => new Map((nodesData.value ?? []).map((n) => [n.nodeId, n.agentStatus])))
+
+  const actionCandidates = computed<CommandCandidate[]>(() => {
+    const workloadCtx: WorkloadActionCtx = { isBlocked: allAgentsOffline.value, isAdmin: isAdmin.value }
+    const workloadItems = itemsOrEmpty(servicesData.value).flatMap((svc) => workloadActionCandidates(svc, workloadCtx, t))
+
+    const containerItems = itemsOrEmpty(containersData.value).flatMap((c: Container) => {
+      const ctx: ContainerActionCtx = {
+        isBlocked: isAgentUnreachable(c.nodeId ? agentStatusByNodeId.value.get(c.nodeId) : undefined),
+        isAdmin: isAdmin.value,
+        isRunning: c.status === 'running',
+      }
+      return containerActionCandidates({ containerId: c.containerId, name: c.name }, ctx, t)
+    })
+
+    const nodeItems = (nodesData.value ?? []).flatMap((n: Node) => {
+      const ctx: NodeActionCtx = { isOffline: isAgentUnreachable(n.agentStatus), isAdmin: isAdmin.value }
+      return nodeActionCandidates({ nodeId: n.nodeId, hostname: n.hostname }, ctx, t)
+    })
+
+    return [...workloadItems, ...containerItems, ...nodeItems]
+  })
+
   const maintenanceCandidates = computed<CommandCandidate[]>(() => {
     const offlineReason = allAgentsOffline.value ? t('shell.commandPalette.maintenanceJob.allAgentsOffline') : undefined
     const jobItems = itemsOrEmpty(jobsData.value).flatMap((job) => {
@@ -394,6 +481,7 @@ export function useCommandRegistry(active: Ref<boolean>): { candidates: Computed
     ...resourceCandidates.value,
     ...maintenanceCandidates.value,
     ...eventCandidates.value,
+    ...actionCandidates.value,
   ])
 
   return { candidates }
