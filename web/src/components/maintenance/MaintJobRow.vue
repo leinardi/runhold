@@ -65,11 +65,11 @@ function requestRun() {
   showRunConfirm.value = true
 }
 
-async function confirmRun() {
+async function confirmRun(optIn: boolean) {
   showRunConfirm.value = false
   runPhase.value = 'running'
   try {
-    await runJobNow(props.job.name)
+    await runJobNow(props.job.name, { override: optIn })
     runPhase.value = 'done'
     setTimeout(() => { runPhase.value = 'idle' }, 3000)
   } catch {
@@ -166,6 +166,8 @@ async function confirmRun() {
       { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
       { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
     ] : null"
+    :opt-in-label="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
+    :opt-in-description="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

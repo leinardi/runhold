@@ -18,26 +18,36 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import MaintenancePage from './MaintenancePage.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DryRunSheet from '@/components/maintenance/DryRunSheet.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import { makeTestI18n } from '@/test/i18n'
 import type { Job, MaintenanceRun } from '@/api/maintenance'
 
 const routerPush = vi.fn()
+const sessionMocks = vi.hoisted(() => ({ isAdmin: true }))
+const jobRunMocks = vi.hoisted(() => ({ runJobNow: vi.fn().mockResolvedValue(undefined) }))
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPush }),
 }))
 
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: ref(sessionMocks.isAdmin) }),
+}))
+
 vi.mock('@/composables/useJobRun', () => ({
-  useJobRun: () => ({ runJobNow: vi.fn() }),
+  useJobRun: () => ({ runJobNow: jobRunMocks.runJobNow }),
 }))
 
 const digestJob = { name: 'digest-refresh', type: 'digest_refresh', source: 'file', enabled: true, schedule: '0 4 * * *', nextRun: null, lastRun: null } as unknown as Job
 const scanJob = { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', nextRun: null, lastRun: null } as unknown as Job
+const pruneJob = { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', nextRun: null, lastRun: null } as unknown as Job
 
 const completedRun = {
   runId: 'run-1',
@@ -64,7 +74,7 @@ vi.mock('@/api/maintenance', () => ({
   listMaintenanceRuns: vi.fn(() => Promise.resolve({ items: runsFixture, total: runsFixture.length })),
 }))
 
-const globalStubs = { DryRunSheet: true }
+const globalStubs = { DryRunSheet: true, ConfirmDangerDialog: true }
 
 function mountPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -79,6 +89,7 @@ function mountPage() {
 describe('MaintenancePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionMocks.isAdmin = true
   })
 
   it('renders the three maintenance group cards in order: digest refresh, scan, prune', async () => {
@@ -148,5 +159,87 @@ describe('MaintenancePage', () => {
 
     await row.trigger('click')
     expect(routerPush).toHaveBeenCalledWith('/maintenance/digest-refresh')
+  })
+
+  // MaintJobRow renders its own (always-open-false) ConfirmDangerDialog per row; the page-level
+  // one for the DryRunSheet path is declared last in the template, so it's always the last match.
+  function pageDialog(wrapper: ReturnType<typeof mountPage>) {
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    return dialogs[dialogs.length - 1]!
+  }
+
+  it("DryRunSheet's Run now routes through the confirm dialog, not a direct run", async () => {
+    jobsFixture = [digestJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', digestJob)
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+    const dialog = pageDialog(wrapper)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('title')).toBe('Run digest-refresh now?')
+  })
+
+  it('confirming after a sheet-triggered run calls runJobNow for that job', async () => {
+    jobsFixture = [digestJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', digestJob)
+    await flushPromises()
+
+    await pageDialog(wrapper).vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh', { override: false })
+  })
+
+  it('exposes the protect-override opt-in for a sheet-triggered prune run, admin only', async () => {
+    jobsFixture = [pruneJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', pruneJob)
+    await flushPromises()
+
+    const dialog = pageDialog(wrapper)
+    expect(dialog.props('optInLabel')).toBe('Override protect label')
+    expect(dialog.props('danger')).toBe(true)
+
+    await dialog.vm.$emit('confirm', true)
+    await flushPromises()
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune', { override: true })
+  })
+
+  it('never exposes the protect-override opt-in for a sheet-triggered non-prune run', async () => {
+    jobsFixture = [digestJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', digestJob)
+    await flushPromises()
+
+    expect(pageDialog(wrapper).props('optInLabel')).toBeUndefined()
+  })
+
+  it('cancelling the sheet-triggered confirmation never runs the job', async () => {
+    jobsFixture = [digestJob]
+    runsFixture = []
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(DryRunSheet).vm.$emit('run-now', digestJob)
+    await flushPromises()
+
+    await pageDialog(wrapper).vm.$emit('cancel')
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
   })
 })

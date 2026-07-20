@@ -250,10 +250,10 @@ function requestRun() {
   showRunConfirm.value = true
 }
 
-async function performRun(target: Job) {
+async function performRun(target: Job, override: boolean) {
   runPhase.value = 'running'
   try {
-    await runJobNow(target.name)
+    await runJobNow(target.name, { override })
     runPhase.value = 'done'
     setTimeout(() => { runPhase.value = 'idle' }, 3000)
   } catch {
@@ -261,14 +261,17 @@ async function performRun(target: Job) {
   }
 }
 
-async function confirmRun() {
+async function confirmRun(optIn: boolean) {
   showRunConfirm.value = false
-  if (job.value) await performRun(job.value)
+  if (job.value) await performRun(job.value, optIn)
 }
 
-async function runNowFromSheet(target: Job) {
+// DryRunSheet's "Run now…" must land on the same confirmation as the action bar's Run now
+// button, not execute directly — it previews are not a substitute for confirming a real run
+// (and this is what makes the override toggle reachable from the sheet too).
+function runNowFromSheet() {
   showDryRun.value = false
-  await performRun(target)
+  showRunConfirm.value = true
 }
 
 async function handleCopyId() {
@@ -464,6 +467,8 @@ function goBack() {
       { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
       { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
     ] : null"
+    :opt-in-label="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
+    :opt-in-description="job.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
     @confirm="confirmRun"
     @cancel="showRunConfirm = false"
   />

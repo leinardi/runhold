@@ -57,7 +57,9 @@
     "dialog": {
       "runTitle": "Run {name} now?",
       "runDescription": "Triggers an immediate run outside its schedule. The run is recorded in Activity and on this job's run history.",
-      "runPruneDescription": "Deletes unused runtime objects on the targeted nodes right now, outside the schedule. Run a dry run first to see exactly what would be removed."
+      "runPruneDescription": "Deletes unused runtime objects on the targeted nodes right now, outside the schedule. Run a dry run first to see exactly what would be removed.",
+      "protectOverrideOptInLabel": "Override protect label",
+      "protectOverrideOptInDescription": "Also deletes resources labeled runhold.prune.protect=true that this run targets. Recorded as a separate prune.protect_override entry in Activity."
     },
     "toast": {
       "runStarted": "{name} run started",

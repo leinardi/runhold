@@ -25,7 +25,9 @@ import { useI18n } from 'vue-i18n'
 import { Trash2, ScanSearch, GitCompare, History, Plus, ArrowUpRight } from '@lucide/vue'
 import { maintenanceKeys, listJobs, listMaintenanceRuns, type Job } from '@/api/maintenance'
 import { useJobRun } from '@/composables/useJobRun'
+import { useSession } from '@/composables/useSession'
 import BlockedBtn from '@/components/BlockedBtn.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import RelTime from '@/components/RelTime.vue'
 import MaintJobRow from '@/components/maintenance/MaintJobRow.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
@@ -34,6 +36,7 @@ import { runStatusToOutcome, runSummaryLine } from '@/lib/maintenanceOutcome'
 
 const { t } = useI18n()
 const router = useRouter()
+const { isAdmin } = useSession()
 const { runJobNow } = useJobRun()
 
 const { data: jobsData, isPending: jobsPending } = useQuery({
@@ -69,9 +72,28 @@ function closeDryRun() {
   dryRunJob.value = null
 }
 
-async function runNowFromSheet(job: Job) {
+// DryRunSheet's "Run now…" must land on the same confirmation as the row's own Run now button
+// (MaintJobRow), not execute directly — mirrors MaintenanceJobDetailPage's fix for the same
+// bypass, and is what makes the protect-override opt-in reachable from the sheet too.
+const pendingRunJob = ref<Job | null>(null)
+const showRunConfirm = ref(false)
+
+function runNowFromSheet(job: Job) {
   closeDryRun()
-  await runJobNow(job.name)
+  pendingRunJob.value = job
+  showRunConfirm.value = true
+}
+
+async function confirmRun(optIn: boolean) {
+  showRunConfirm.value = false
+  if (!pendingRunJob.value) return
+  await runJobNow(pendingRunJob.value.name, { override: optIn })
+  pendingRunJob.value = null
+}
+
+function cancelRunConfirm() {
+  showRunConfirm.value = false
+  pendingRunJob.value = null
 }
 
 function openJob(jobName: string) {
@@ -217,6 +239,24 @@ function openJob(jobName: string) {
       :job="dryRunJob"
       @close="closeDryRun"
       @run-now="runNowFromSheet"
+    />
+
+    <ConfirmDangerDialog
+      v-if="pendingRunJob"
+      :open="showRunConfirm"
+      :danger="pendingRunJob.type === 'prune'"
+      :title="t('maintenance.dialog.runTitle', { name: pendingRunJob.name })"
+      :description="pendingRunJob.type === 'prune' ? t('maintenance.dialog.runPruneDescription') : t('maintenance.dialog.runDescription', { name: pendingRunJob.name })"
+      :confirm-label="t('maintenance.action.runNow')"
+      :what-will-happen="pendingRunJob.type === 'prune' ? [
+        { kind: 'destructive', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.objectsDeleted') },
+        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.neverTouches') },
+        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.jobRunPrune.auditRecorded') },
+      ] : null"
+      :opt-in-label="pendingRunJob.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
+      :opt-in-description="pendingRunJob.type === 'prune' && isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+      @confirm="confirmRun"
+      @cancel="cancelRunConfirm"
     />
   </div>
 </template>

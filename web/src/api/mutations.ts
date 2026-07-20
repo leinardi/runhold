@@ -65,10 +65,18 @@ export function checkImage(imageRef: string): Promise<ImageCheckResult[]> {
 /**
  * Response is polymorphic: 200 = synchronous unpersisted MaintenanceRun (dryRun:true),
  * 202 = JobRunAccepted (async run started — poll getMaintenanceRun for the final status).
+ * override drops runhold.prune.protect enforcement for this run (prune only, admin-only,
+ * scheduled triggers never send it) — same X-Runhold-Override header as refresh-digest.
  */
-export function runJob(jobName: string, dryRun = false): Promise<MaintenanceRun | JobRunAccepted> {
+export function runJob(
+  jobName: string,
+  dryRun = false,
+  override = false,
+): Promise<MaintenanceRun | JobRunAccepted> {
+  const headers: Record<string, string> = override ? { 'X-Runhold-Override': 'true' } : {}
   return apiFetch<MaintenanceRun | JobRunAccepted>(`/api/jobs/${jobName}/run`, {
     method: 'POST',
+    headers,
     body: JSON.stringify({ dryRun }),
   })
 }

@@ -31,9 +31,9 @@ export function useJobRun() {
   const toast = useToast()
   const { t } = useI18n()
 
-  async function runJobNow(jobName: string): Promise<void> {
+  async function runJobNow(jobName: string, opts: { override?: boolean } = {}): Promise<void> {
     try {
-      const result = await runJob(jobName, false)
+      const result = await runJob(jobName, false, opts.override ?? false)
       toast.success(t('maintenance.toast.runStarted', { name: jobName }), {
         actionLabel: t('common.action.viewInActivity'),
         actionTo: `/activity?runId=${encodeURIComponent(result.runId)}`,

@@ -110,10 +110,10 @@ describe('MaintJobRow', () => {
     expect(dialog.props('open')).toBe(true)
     expect(dialog.props('danger')).toBe(false)
 
-    await dialog.vm.$emit('confirm')
+    await dialog.vm.$emit('confirm', false)
     await flushPromises()
 
-    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh')
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh', { override: false })
     expect(wrapper.text()).toContain('Done')
 
     await vi.advanceTimersByTimeAsync(3000)
@@ -149,8 +149,45 @@ describe('MaintJobRow', () => {
       { kind: 'info', text: 'Audit entry recorded with per-node results' },
     ])
 
-    await dialog.vm.$emit('confirm')
+    await dialog.vm.$emit('confirm', false)
     await flushPromises()
-    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune')
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune', { override: false })
+  })
+
+  it('exposes the protect-override opt-in for a prune job, off by default, admin only', async () => {
+    const job = digestJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' })
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+
+    expect(dialog.props('optInLabel')).toBe('Override protect label')
+    expect(dialog.props('optInDescription')).toBeTruthy()
+
+    await dialog.vm.$emit('confirm', true)
+    await flushPromises()
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune', { override: true })
+  })
+
+  it('never exposes the protect-override opt-in for a non-prune job', async () => {
+    const job = digestJob()
+    const wrapper = mountRow(job)
+
+    await wrapper.find('button.dl-btn-primary').trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+
+    expect(dialog.props('optInLabel')).toBeUndefined()
+    expect(dialog.props('optInDescription')).toBeUndefined()
+  })
+
+  it('never exposes the protect-override opt-in to a non-admin, even for a prune job', async () => {
+    sessionMocks.isAdmin = false
+    const job = digestJob({ name: 'prune', type: 'prune', schedule: '30 4 * * 0' })
+    const wrapper = mountRow(job)
+
+    // Non-admins never see the primary Run now button (BlockedBtn stands in), so the dialog
+    // never opens — this asserts the row renders no live path to the opt-in at all.
+    expect(wrapper.find('button[aria-disabled="true"]').exists()).toBe(true)
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('optInLabel')).toBeUndefined()
   })
 })

@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ShieldAlert, AlertTriangle, Info } from '@lucide/vue'
 import {
@@ -31,6 +31,7 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from '@/components/ui/alert-dialog'
+import { Switch } from '@/components/ui/switch'
 
 const props = defineProps<{
   open: boolean
@@ -44,16 +45,26 @@ const props = defineProps<{
   usedBy?: Array<{ id: string; label: string; href?: string }> | null
   lastSeenUsed?: { timestamp: string; relative: string } | null
   whatWillHappen?: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> | null
+  /** Presence of both renders an off-by-default opt-in switch (e.g. prune's protect override). */
+  optInLabel?: string
+  optInDescription?: string
 }>()
 
 const emit = defineEmits<{
-  confirm: []
+  confirm: [optIn: boolean]
   cancel: []
 }>()
 
 const { t } = useI18n()
 const isBlocked = computed(() => props.protected === true)
 const isDanger = computed(() => props.danger !== false)
+const showOptIn = computed(() => !!props.optInLabel && !!props.optInDescription)
+const optIn = ref(false)
+
+// The opt-in must never survive a close — the next open (even for the same action) starts unset.
+watch(() => props.open, (isOpen) => {
+  if (isOpen) optIn.value = false
+})
 </script>
 
 <template>
@@ -130,6 +141,23 @@ const isDanger = computed(() => props.danger !== false)
       </div>
 
       <div
+        v-if="showOptIn"
+        class="opt-in-row"
+      >
+        <Switch
+          id="confirm-opt-in"
+          v-model="optIn"
+        />
+        <label
+          for="confirm-opt-in"
+          class="opt-in-copy"
+        >
+          <span class="opt-in-label">{{ optInLabel }}</span>
+          <span class="opt-in-desc">{{ optInDescription }}</span>
+        </label>
+      </div>
+
+      <div
         v-if="isBlocked"
         class="block-notice"
       >
@@ -163,7 +191,7 @@ const isDanger = computed(() => props.danger !== false)
         <AlertDialogAction
           :disabled="isBlocked"
           :variant="isDanger ? 'danger-solid' : 'default'"
-          @click="!isBlocked && emit('confirm')"
+          @click="!isBlocked && emit('confirm', optIn)"
         >
           {{ confirmLabel ?? t('dialogs.confirm.confirm') }}
         </AlertDialogAction>
@@ -246,6 +274,34 @@ const isDanger = computed(() => props.danger !== false)
 
 .pf-consequence--destructive {
   color: var(--danger);
+}
+
+.opt-in-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.opt-in-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  cursor: pointer;
+}
+
+.opt-in-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+}
+
+.opt-in-desc {
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
 }
 
 .block-notice {

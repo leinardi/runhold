@@ -249,10 +249,10 @@ describe('MaintenanceJobDetailPage', () => {
 
     await wrapper.findComponent(ActionBtn).trigger('click')
     const dialog = wrapper.findComponent(ConfirmDangerDialog)
-    await dialog.vm.$emit('confirm')
+    await dialog.vm.$emit('confirm', false)
     await flushPromises()
 
-    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh')
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('digest-refresh', { override: false })
   })
 
   it('opens the dangerous-action preflight for a prune job, with the never-touched scope row', async () => {
@@ -271,9 +271,45 @@ describe('MaintenanceJobDetailPage', () => {
     expect(dialog.props('danger')).toBe(true)
     expect(dialog.props('whatWillHappen')).not.toBeNull()
 
-    await dialog.vm.$emit('confirm')
+    await dialog.vm.$emit('confirm', false)
     await flushPromises()
-    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune')
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune', { override: false })
+  })
+
+  it('exposes the protect-override opt-in for a prune job, admin only, off by default', async () => {
+    routeMocks.params = { jobName: 'prune' }
+    jobsFixture = [pruneJob]
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(ActionBtn).trigger('click')
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('optInLabel')).toBe('Override protect label')
+
+    await dialog.vm.$emit('confirm', true)
+    await flushPromises()
+    expect(jobRunMocks.runJobNow).toHaveBeenCalledWith('prune', { override: true })
+  })
+
+  it('never exposes the protect-override opt-in for a non-prune job', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await wrapper.findComponent(ActionBtn).trigger('click')
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('optInLabel')).toBeUndefined()
+  })
+
+  it("DryRunSheet's Run now routes through the same confirm dialog, not a direct run", async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const sheet = wrapper.findComponent(DryRunSheet)
+    await sheet.vm.$emit('run-now', digestJob)
+    await flushPromises()
+
+    expect(jobRunMocks.runJobNow).not.toHaveBeenCalled()
+    expect(wrapper.findComponent(ConfirmDangerDialog).props('open')).toBe(true)
+    expect(sheet.props('open')).toBe(false)
   })
 
   it('wires the run-history Pager to page forward and back', async () => {
