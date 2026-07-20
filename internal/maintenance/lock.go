@@ -33,7 +33,8 @@ type HolderInfo struct {
 }
 
 // LockManager enforces the maintenance job-locking rules (maintenance.md §10.11): a job type
-// never runs concurrently with itself, and scheduled/manual triggers arbitrate through the same
+// never runs concurrently with itself — except scan, which is read-only and never conflicts with
+// anything, including another scan — and scheduled/manual triggers arbitrate through the same
 // lock so the loser is skipped and recorded rather than queued.
 //
 // scan is read-only and never conflicts with anything. prune and digest_refresh conflict with
@@ -61,6 +62,10 @@ var jobTypesMutuallyExclusive = map[JobType]bool{
 
 // conflictsWith reports whether jobType conflicts with an in-flight run of otherType.
 func conflictsWith(jobType, otherType JobType) bool {
+	if jobType == JobTypeScan || otherType == JobTypeScan {
+		return false
+	}
+
 	if jobType == otherType {
 		return true
 	}

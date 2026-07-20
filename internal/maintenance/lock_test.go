@@ -59,6 +59,31 @@ func TestLockManager_TryAcquire_SelfConflict(t *testing.T) {
 	}
 }
 
+// TestLockManager_TryAcquire_ScanNeverSelfConflicts locks in maintenance.md §10.11: scan is
+// read-only and never conflicts with anything, including another scan.
+func TestLockManager_TryAcquire_ScanNeverSelfConflicts(t *testing.T) {
+	t.Parallel()
+
+	lm := maintenance.NewLockManager()
+
+	release1, _, ok := lm.TryAcquire(maintenance.JobTypeScan, maintenance.HolderInfo{
+		RunID: "run-1", JobName: "scan", Trigger: "schedule", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected first scan acquire to succeed")
+	}
+
+	release2, _, ok := lm.TryAcquire(maintenance.JobTypeScan, maintenance.HolderInfo{
+		RunID: "run-2", JobName: "scan", Trigger: "manual", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected concurrent scan acquire to succeed")
+	}
+
+	release1()
+	release2()
+}
+
 func TestLockManager_TryAcquire_DifferentTypesDoNotConflict(t *testing.T) {
 	t.Parallel()
 
