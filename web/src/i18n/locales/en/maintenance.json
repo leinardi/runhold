@@ -96,6 +96,7 @@
       "fileManagedReason": "Configured by file — UI editing disabled",
       "notFound": "Job not found.",
       "viewAuditEntries": "View audit entries →",
+      "runNotFound": "The linked run ({runId}) could not be found for this job.",
       "action": {
         "enable": "Enable",
         "disable": "Disable",

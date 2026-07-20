@@ -188,7 +188,13 @@ function openJob(jobName: string) {
                 {{ run.endedAt ? Math.round((new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) / 1000) + 's' : '—' }}
               </td>
               <td class="col-jump">
-                <router-link :to="'/activity'" class="iconact" :aria-label="t('common.action.viewInActivity')" @click.stop @keydown.enter.stop>
+                <router-link
+                  :to="{ path: '/activity', query: { runId: run.runId } }"
+                  class="iconact"
+                  :aria-label="t('common.action.viewInActivity')"
+                  @click.stop
+                  @keydown.enter.stop
+                >
                   <ArrowUpRight :size="14" />
                 </router-link>
               </td>

@@ -19,6 +19,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { Download, History } from '@lucide/vue'
@@ -26,21 +27,35 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import FilterChip from '@/components/FilterChip.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 
 const PAGE_SIZE = 100
 
-const searchQuery = ref('')
+function routeParam(key: string): string {
+  const raw = route.query[key]
+  return typeof raw === 'string' ? raw : ''
+}
+
+const searchQuery = ref(routeParam('q'))
 const limit = ref(PAGE_SIZE)
 
+// ?runId= is a first-class filter (deep-linked from a run's "View in activity" jump), applied
+// server-side rather than folded into the free-text search — see maintenance.md §10.7. Derived
+// straight from the route (not a seeded ref) so navigating between two ?runId= links re-scopes
+// the query instead of getting stuck on the first one.
+const runIdFilter = computed(() => routeParam('runId'))
+
 const { data, isPending, isFetching } = useQuery({
-  queryKey: computed(() => auditKeys.list({ limit: limit.value })),
-  queryFn: ({ signal }) => listAuditEvents({ limit: limit.value }, signal),
+  queryKey: computed(() => auditKeys.list({ limit: limit.value, runId: runIdFilter.value || undefined })),
+  queryFn: ({ signal }) => listAuditEvents({ limit: limit.value, runId: runIdFilter.value || undefined }, signal),
 })
 
 const events = computed(() => data.value?.events ?? [])
@@ -48,6 +63,11 @@ const hasMore = computed(() => events.value.length >= limit.value)
 
 function loadOlder() {
   limit.value += PAGE_SIZE
+}
+
+function clearRunIdFilter() {
+  const { runId: _drop, ...rest } = route.query
+  void router.replace({ query: rest })
 }
 
 // fallow-ignore-next-line complexity
@@ -60,12 +80,15 @@ const filtered = computed(() => {
       e.actor.toLowerCase().includes(q) ||
       e.action.toLowerCase().includes(q) ||
       (e.targetName ?? '').toLowerCase().includes(q) ||
-      e.targetType.toLowerCase().includes(q),
+      e.targetType.toLowerCase().includes(q) ||
+      e.operationId.toLowerCase().includes(q) ||
+      (e.runId ?? '').toLowerCase().includes(q),
   )
 })
 
 function clearFilters() {
   searchQuery.value = ''
+  clearRunIdFilter()
 }
 </script>
 
@@ -101,6 +124,14 @@ function clearFilters() {
         :placeholder="t('activity.page.searchPlaceholder')"
         :max-width="260"
       />
+      <FilterChip
+        v-if="runIdFilter"
+        active
+        :title="t('activity.page.runIdFilterClear')"
+        @click="clearRunIdFilter"
+      >
+        {{ t('activity.page.runIdFilter', { id: runIdFilter.slice(0, 8) }) }}
+      </FilterChip>
       <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ events.length }}</span>
     </div>
 

@@ -74,6 +74,21 @@ const detail = computed(() => {
   const parts = [props.event.targetType, props.event.trigger].filter(Boolean)
   return parts.join(' · ')
 })
+
+// A job-targeted event carrying a runId can jump straight to its run report (maintenance.md
+// §10.7); everything else falls back to the general activity view.
+const jumpTarget = computed(() => {
+  if (props.event.targetType === 'job' && props.event.runId) {
+    return { path: `/maintenance/${props.event.targetId}`, query: { runId: props.event.runId } }
+  }
+  return '/activity'
+})
+
+const jumpLabel = computed(() =>
+  props.event.targetType === 'job' && props.event.runId
+    ? t('activity.list.viewRunReport')
+    : t('activity.list.viewInActivity'),
+)
 </script>
 
 <template>
@@ -96,10 +111,10 @@ const detail = computed(() => {
     <span class="act-detail">{{ detail }}</span>
     <RouterLink
       v-if="!compact"
-      to="/activity"
+      :to="jumpTarget"
       class="act-jump"
-      :title="t('activity.list.viewInActivity')"
-      :aria-label="t('activity.list.viewInActivity')"
+      :title="jumpLabel"
+      :aria-label="jumpLabel"
     >
       <ArrowUpRight
         :size="13"

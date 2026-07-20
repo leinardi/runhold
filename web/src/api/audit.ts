@@ -29,6 +29,7 @@ export interface ListAuditParams {
   targetId?: string
   action?: string
   result?: 'success' | 'failure' | 'partial'
+  runId?: string
   since?: string
   until?: string
   limit?: number
@@ -52,6 +53,7 @@ export function listAuditEvents(params: ListAuditParams = {}, signal?: AbortSign
   if (params.targetId) q.set('target_id', params.targetId)
   if (params.action) q.set('action', params.action)
   if (params.result) q.set('result', params.result)
+  if (params.runId) q.set('run_id', params.runId)
   if (params.since) q.set('since', params.since)
   if (params.until) q.set('until', params.until)
   appendListParams(q, params)

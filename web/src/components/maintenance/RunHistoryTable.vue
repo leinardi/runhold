@@ -18,10 +18,10 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import { ChevronDown, Loader2 } from '@lucide/vue'
+import { ArrowUpRight, ChevronDown, Loader2 } from '@lucide/vue'
 import { maintenanceKeys, getMaintenanceRun, type MaintenanceRun } from '@/api/maintenance'
 import { runStatusToOutcome, triggerLabel, durationLabel } from '@/lib/maintenanceOutcome'
 import RunOutcome from './RunOutcome.vue'
@@ -30,15 +30,32 @@ import TargetResultsTable from './TargetResultsTable.vue'
 
 const props = defineProps<{
   runs: MaintenanceRun[]
+  // A run to auto-expand on mount (e.g. deep-linked via ?runId=) and, if pinnedRunId matches it,
+  // scroll into view — the run may not be on the caller's current history page.
+  focusRunId?: string | null
+  pinnedRunId?: string | null
 }>()
 
 const { t } = useI18n()
 
-const expandedRunId = ref<string | null>(null)
+const expandedRunId = ref<string | null>(props.focusRunId ?? null)
 
 function toggle(runId: string) {
   expandedRunId.value = expandedRunId.value === runId ? null : runId
 }
+
+// The route may reuse this component across two different ?runId= deep links (e.g. a notifier
+// link clicked while an earlier run report is still open), so focusRunId/pinnedRunId must stay
+// reactive rather than only applying once at mount.
+watch(() => props.focusRunId, (id) => {
+  if (id) expandedRunId.value = id
+})
+
+watch(() => props.pinnedRunId, async (id) => {
+  if (!id) return
+  await nextTick()
+  document.querySelector(`[data-run-id="${id}"]`)?.scrollIntoView({ block: 'center' })
+}, { immediate: true })
 
 const { data: detailRun, isPending: detailPending } = useQuery({
   queryKey: computed(() => maintenanceKeys.run(expandedRunId.value ?? '')),
@@ -60,14 +77,17 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
           {{ t('maintenance.history.col.duration') }}
         </th>
         <th aria-hidden="true" />
+        <th aria-hidden="true" />
       </tr>
     </thead>
     <tbody>
       <template v-for="run in props.runs" :key="run.runId">
         <tr
           class="rowlink"
+          :class="{ 'rh-pinned': run.runId === pinnedRunId }"
           tabindex="0"
           role="button"
+          :data-run-id="run.runId"
           :aria-expanded="expandedRunId === run.runId"
           @click="toggle(run.runId)"
           @keydown.enter="toggle(run.runId)"
@@ -86,12 +106,23 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
           <td class="num mono">
             {{ durationLabel(run) }}
           </td>
+          <td class="col-jump">
+            <router-link
+              :to="{ path: '/activity', query: { runId: run.runId } }"
+              class="iconact"
+              :aria-label="t('common.action.viewInActivity')"
+              @click.stop
+              @keydown.enter.stop
+            >
+              <ArrowUpRight :size="14" />
+            </router-link>
+          </td>
           <td class="rh-chev">
             <ChevronDown :size="14" :class="{ rotated: expandedRunId === run.runId }" aria-hidden="true" />
           </td>
         </tr>
         <tr v-if="expandedRunId === run.runId" class="rh-expand">
-          <td colspan="5">
+          <td colspan="6">
             <div v-if="detailPending" class="rh-loading">
               <Loader2 :size="14" class="spin" aria-hidden="true" />
               {{ t('common.loading') }}
@@ -101,7 +132,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
         </tr>
       </template>
       <tr v-if="!props.runs.length">
-        <td colspan="5" class="empty-cell">
+        <td colspan="6" class="empty-cell">
           {{ t('maintenance.history.empty') }}
         </td>
       </tr>
@@ -110,6 +141,10 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
 </template>
 
 <style scoped>
+.rh-pinned {
+  background: color-mix(in oklch, var(--primary) 6%, transparent);
+}
+
 .mono {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
@@ -118,6 +153,10 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.col-jump {
+  width: 32px;
 }
 
 .rh-chev {

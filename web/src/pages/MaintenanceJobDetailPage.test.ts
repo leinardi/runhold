@@ -18,7 +18,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import MaintenanceJobDetailPage from './MaintenanceJobDetailPage.vue'
@@ -82,10 +82,15 @@ let jobsFixture: Job[] = []
 let runsFixture: MaintenanceRun[] = []
 let runsTotalFixture = 0
 let lastRunFullFixture: MaintenanceRun | null = null
+// Keyed lookups for a specific run — used by the ?runId= deep-link tests, where the fetched run
+// must differ from job.lastRun and from the history page's own rows.
+let runByIdFixture: Record<string, MaintenanceRun> = {}
 
 const listJobsMock = vi.fn(() => Promise.resolve({ items: jobsFixture }))
 const listMaintenanceRunsMock = vi.fn((_params?: unknown) => Promise.resolve({ items: runsFixture, total: runsTotalFixture }))
-const getMaintenanceRunMock = vi.fn((_id?: string) => Promise.resolve(lastRunFullFixture))
+const getMaintenanceRunMock = vi.fn((id?: string) =>
+  Promise.resolve(id && runByIdFixture[id] ? runByIdFixture[id] : lastRunFullFixture),
+)
 
 vi.mock('@/api/maintenance', () => ({
   maintenanceKeys: {
@@ -98,6 +103,22 @@ vi.mock('@/api/maintenance', () => ({
   getMaintenanceRun: (id: string) => getMaintenanceRunMock(id),
 }))
 
+// A real RouterLink isn't installed in this test (vue-router is mocked wholesale for
+// useRoute/useRouter), so router-link tags resolve to nothing without a stub — this renders
+// `to` as an inspectable href for the "View audit entries" scoping test.
+function toHref(to: string | { path: string; query?: Record<string, string> }): string {
+  if (typeof to === 'string') return to
+  const qs = Object.entries(to.query ?? {}).map(([k, v]) => `${k}=${v}`).join('&')
+  return qs ? `${to.path}?${qs}` : to.path
+}
+
+const RouterLinkStub = defineComponent({
+  props: { to: { type: [String, Object], required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { href: toHref(props.to as never) }, slots.default?.())
+  },
+})
+
 const globalStubs = {
   ConfirmDangerDialog: true,
   DryRunSheet: true,
@@ -105,6 +126,7 @@ const globalStubs = {
   DropdownMenuTrigger: true,
   DropdownMenuContent: true,
   DropdownMenuItem: true,
+  RouterLink: RouterLinkStub,
 }
 
 function mountPage() {
@@ -127,6 +149,7 @@ describe('MaintenanceJobDetailPage', () => {
     runsFixture = []
     runsTotalFixture = 0
     lastRunFullFixture = null
+    runByIdFixture = {}
   })
 
   it('shows the not-found state when no job matches the route param', async () => {
@@ -268,5 +291,63 @@ describe('MaintenanceJobDetailPage', () => {
     expect(listMaintenanceRunsMock).toHaveBeenCalledWith(
       expect.objectContaining({ jobName: 'digest-refresh', offset: 3 }),
     )
+  })
+
+  it('?runId= for a run outside the current history page pins and expands it', async () => {
+    routeMocks.query = { runId: 'run-pinned' }
+    runsFixture = [{ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' } as unknown as MaintenanceRun]
+    runByIdFixture = {
+      'run-pinned': {
+        runId: 'run-pinned', jobName: 'digest-refresh', startedAt: '2026-07-01T04:00:00Z', targets: [],
+      } as unknown as MaintenanceRun,
+    }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAll('[data-run-id]')
+    expect(rows[0]?.attributes('data-run-id')).toBe('run-pinned')
+    expect(rows[0]?.classes()).toContain('rh-pinned')
+    expect(rows[0]?.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('?runId= for a run already on the current history page is not duplicated or pinned', async () => {
+    routeMocks.query = { runId: 'run-on-page' }
+    runsFixture = [{ runId: 'run-on-page', startedAt: '2026-07-04T04:00:00Z' } as unknown as MaintenanceRun]
+    runByIdFixture = {
+      'run-on-page': {
+        runId: 'run-on-page', jobName: 'digest-refresh', startedAt: '2026-07-04T04:00:00Z', targets: [],
+      } as unknown as MaintenanceRun,
+    }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAll('[data-run-id]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.classes()).not.toContain('rh-pinned')
+    expect(rows[0]?.attributes('aria-expanded')).toBe('true')
+  })
+
+  it('?runId= for a run belonging to a different job shows an inline not-found note', async () => {
+    routeMocks.query = { runId: 'run-other-job' }
+    runByIdFixture = {
+      'run-other-job': {
+        runId: 'run-other-job', jobName: 'prune', startedAt: '2026-07-01T04:00:00Z', targets: [],
+      } as unknown as MaintenanceRun,
+    }
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('run-other-job')
+    expect(wrapper.findAll('[data-run-id="run-other-job"]')).toHaveLength(0)
+  })
+
+  it('"View audit entries" scopes to the last run when one exists', async () => {
+    jobsFixture = [{ ...digestJob, lastRun: failedLastRun }]
+    lastRunFullFixture = { ...failedLastRun, targets: [] } as unknown as MaintenanceRun
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const link = wrapper.find('.view-audit-link')
+    expect(link.attributes('href')).toContain('runId=run-1')
   })
 })

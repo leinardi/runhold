@@ -33,10 +33,10 @@ export function useJobRun() {
 
   async function runJobNow(jobName: string): Promise<void> {
     try {
-      await runJob(jobName, false)
+      const result = await runJob(jobName, false)
       toast.success(t('maintenance.toast.runStarted', { name: jobName }), {
         actionLabel: t('common.action.viewInActivity'),
-        actionTo: '/activity',
+        actionTo: `/activity?runId=${encodeURIComponent(result.runId)}`,
       })
       void queryClient.invalidateQueries({ queryKey: maintenanceKeys.jobs() })
       void queryClient.invalidateQueries({ queryKey: maintenanceKeys.runs() })

@@ -8,13 +8,16 @@
         "target": "Target",
         "detail": "Detail"
       },
-      "viewInActivity": "View in activity"
+      "viewInActivity": "View in activity",
+      "viewRunReport": "View run report"
     },
     "page": {
       "heading": "Activity",
       "sub": "The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here.",
       "filterAriaLabel": "Filter activity",
       "searchPlaceholder": "Filter by actor, action, target…",
+      "runIdFilter": "Run {id}…",
+      "runIdFilterClear": "Clear run filter",
       "export": "Export",
       "exportBlocked": "Export available in v0.4",
       "empty": {

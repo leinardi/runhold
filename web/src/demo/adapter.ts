@@ -336,6 +336,33 @@ function toAudit(a: (typeof DL.activity)[number], index: number): AuditEvent {
   }
 }
 
+function runStatusToAuditResult(status: MaintenanceRun['status']): AuditEvent['result'] {
+  if (status === 'failed') return 'failure'
+  if (status === 'partial') return 'partial'
+  return 'success'
+}
+
+// One job.run/job.dry_run audit event per maintenance run, carrying its runId — mirrors
+// internal/maintenance/runner.go's recordRunAudit so Activity ↔ run-report linking has
+// something to demo (maintenance.md §10.7).
+function toJobRunAudit(run: MaintenanceRun): AuditEvent {
+  return {
+    operationId: slugToId('audit:job-run:' + run.runId),
+    runId: run.runId,
+    trigger: run.trigger,
+    actor: run.actor ?? 'scheduler',
+    targetType: 'job',
+    targetId: run.jobName,
+    targetName: run.jobName,
+    nodeId: null,
+    action: run.dryRun ? 'job.dry_run' : 'job.run',
+    result: runStatusToAuditResult(run.status),
+    errorDetails: null,
+    startedAt: run.startedAt,
+    endedAt: run.endedAt ?? null,
+  }
+}
+
 // Jobs are file-defined only — canonical names/types come from JobsFromConfig, not the
 // design-system fixture's human id/category.
 const JOB_NAME_BY_FIXTURE_ID: Record<string, string> = {
@@ -552,7 +579,6 @@ const ALL_NETWORKS: Network[] = DL.resources.networks.map(toNetwork)
 const ALL_VOLUMES: Volume[] = DL.resources.volumes.map(toVolume)
 const ALL_CONFIGS: SwarmConfig[] = DL.resources.configs.map(toConfig)
 const ALL_SECRETS: SwarmSecret[] = DL.resources.secrets.map(toSecret)
-const ALL_AUDIT: AuditEvent[] = DL.activity.map((a, i) => toAudit(a, i))
 
 const MAINTENANCE_JOBS_FX = DL.maintenance
 
@@ -565,6 +591,13 @@ const RUNS_BY_FIXTURE_ID = new Map(
 
 const ALL_JOBS: Job[] = MAINTENANCE_JOBS_FX.map(fx => toJob(fx, RUNS_BY_FIXTURE_ID.get(fx.id) ?? []))
 const ALL_MAINT_RUNS: MaintenanceRun[] = MAINTENANCE_JOBS_FX.flatMap(fx => RUNS_BY_FIXTURE_ID.get(fx.id) ?? [])
+
+// Merge free-form activity fixtures with one synthetic job.run event per maintenance run so
+// Activity ↔ run-report deep links (?runId=) have real data on both sides in demo mode.
+const ALL_AUDIT: AuditEvent[] = [
+  ...DL.activity.map((a, i) => toAudit(a, i)),
+  ...ALL_MAINT_RUNS.map(toJobRunAudit),
+].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
 // ID-keyed maps for single-item lookups
 const AGENT_BY_ID = new Map(ALL_AGENTS.map(a => [a.agentId, a]))
@@ -953,12 +986,14 @@ export function getSecretData(id: string): SwarmSecret | undefined {
 export function listAuditData(params: URLSearchParams): { events: AuditEvent[]; meta: PaginationMeta } {
   const targetId = params.get('target_id') ?? params.get('targetId')
   const actor = params.get('actor')
+  const runId = params.get('run_id') ?? params.get('runId')
   const limit = params.has('limit') ? Math.max(1, parseInt(params.get('limit')!, 10)) : 100
   const offset = params.has('offset') ? Math.max(0, parseInt(params.get('offset')!, 10)) : 0
 
   let base = ALL_AUDIT
   if (targetId) base = base.filter(e => e.targetId === targetId)
   if (actor) base = base.filter(e => e.actor === actor)
+  if (runId) base = base.filter(e => e.runId === runId)
 
   return {
     events: base.slice(offset, offset + limit),

@@ -106,6 +106,30 @@ function historyNext() {
   if (historyOffset.value + HISTORY_PAGE_SIZE < historyTotal.value) historyOffset.value += HISTORY_PAGE_SIZE
 }
 
+// ?runId= deep-links a specific run (e.g. from a notifier link or an Activity row jump —
+// maintenance.md §10.7). It may not be on the history table's current page, so it's fetched on
+// its own and pinned into the table if missing.
+const focusRunId = computed(() => {
+  const raw = route.query['runId']
+  return typeof raw === 'string' ? raw : undefined
+})
+
+const { data: focusRun, isPending: focusRunPending, isError: focusRunError } = useQuery({
+  queryKey: computed(() => maintenanceKeys.run(focusRunId.value ?? '')),
+  queryFn: ({ signal }) => getMaintenanceRun(focusRunId.value!, signal),
+  enabled: computed(() => !!focusRunId.value),
+})
+
+const focusRunMismatch = computed(() => !!focusRun.value && focusRun.value.jobName !== jobName.value)
+const focusRunNotFound = computed(() => !!focusRunId.value && (focusRunError.value || focusRunMismatch.value))
+
+const pinnedRun = computed(() => {
+  if (!focusRun.value || focusRunMismatch.value) return null
+  return historyRuns.value.some(r => r.runId === focusRun.value!.runId) ? null : focusRun.value
+})
+
+const displayRuns = computed(() => (pinnedRun.value ? [pinnedRun.value, ...historyRuns.value] : historyRuns.value))
+
 // Signals — most urgent first.
 // fallow-ignore-next-line complexity
 const signals = computed(() => {
@@ -369,7 +393,14 @@ function goBack() {
           <Section :title="t('maintenance.detail.sections.lastRunOutcome')">
             <template #icon><component :is="TYPE_ICON[job.type]" :size="16" /></template>
             <template #right>
-              <router-link to="/activity" class="view-audit-link">
+              <router-link
+                :to="
+                  (lastRunFull ?? job.lastRun)
+                    ? { path: '/activity', query: { runId: (lastRunFull ?? job.lastRun)!.runId } }
+                    : '/activity'
+                "
+                class="view-audit-link"
+              >
                 {{ t('maintenance.detail.viewAuditEntries') }}
               </router-link>
             </template>
@@ -386,7 +417,14 @@ function goBack() {
         <div class="col-12">
           <Section :title="t('maintenance.detail.sections.runHistory')" :count="historyTotal" :pad="false">
             <template #icon><History :size="16" /></template>
-            <RunHistoryTable :runs="historyRuns" />
+            <p v-if="focusRunNotFound && !focusRunPending" class="run-not-found-note">
+              {{ t('maintenance.detail.runNotFound', { runId: focusRunId }) }}
+            </p>
+            <RunHistoryTable
+              :runs="displayRuns"
+              :focus-run-id="focusRunId"
+              :pinned-run-id="pinnedRun?.runId"
+            />
             <Pager
               mode="table"
               :from="historyTotal ? historyOffset + 1 : 0"
@@ -528,6 +566,14 @@ function goBack() {
 
 .view-audit-link:hover {
   text-decoration: underline;
+}
+
+.run-not-found-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .run-outcome.would {
