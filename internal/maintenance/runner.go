@@ -586,12 +586,13 @@ func (rn *Runner) recordSkippedRun(
 		job.Type, holder.RunID, holder.Trigger,
 	)
 	ended := time.Now().UTC()
+	effectiveDryRun := opts.DryRun || job.DryRun || job.Type == JobTypeScan
 
 	if opts.Persist {
 		err := rn.queries.InsertOpsRun(ctx, &db.InsertOpsRunParams{
 			RunID: runID, JobName: job.Name, JobType: string(job.Type),
 			Trigger: string(opts.Trigger), Actor: opts.Actor,
-			Status: statusSkipped, DryRun: opts.DryRun, StartedAt: started,
+			Status: statusSkipped, DryRun: effectiveDryRun, StartedAt: started,
 		})
 		if err != nil {
 			logger.L().
@@ -618,6 +619,7 @@ func (rn *Runner) recordSkippedRun(
 		Trigger:    opts.Trigger,
 		Actor:      opts.Actor,
 		Status:     statusSkipped,
+		DryRun:     effectiveDryRun,
 		Started:    started,
 		Ended:      ended,
 		SkipReason: reason,

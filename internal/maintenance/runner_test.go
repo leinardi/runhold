@@ -537,6 +537,65 @@ func TestRunner_Run_LockedJobIsSkippedAndRecorded(t *testing.T) {
 	}
 }
 
+// TestRunner_Run_LockedJobIsSkippedAndRecorded_EffectiveDryRun locks in that a skipped run
+// persists the job's *effective* dry-run flag (its own config, not just the trigger's opts),
+// since recordSkippedRun never reaches the code path that would otherwise compute it.
+func TestRunner_Run_LockedJobIsSkippedAndRecorded_EffectiveDryRun(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	locks := maintenance.NewLockManager()
+
+	jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+		Timezone: "UTC",
+		DigestRefresh: config.DigestRefreshJobConfig{
+			Enabled:     true,
+			Schedule:    "0 4 * * *",
+			Concurrency: 4,
+			DryRun:      true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	runner := maintenance.NewRunner(queries, refresher, nil, noopAuditor{}, nil, locks, jobs)
+
+	release, _, ok := locks.TryAcquire(maintenance.JobTypeDigestRefresh, maintenance.HolderInfo{
+		RunID: "already-running", Trigger: "schedule", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected initial lock acquire to succeed")
+	}
+
+	defer release()
+
+	report, runErr := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerManual, Actor: "admin", Persist: true, DryRun: false,
+		},
+	)
+	if !errors.Is(runErr, maintenance.ErrJobLocked) {
+		t.Fatalf("expected ErrJobLocked, got %v", runErr)
+	}
+
+	if !report.DryRun {
+		t.Error("report.DryRun = false, want true — the job is configured dry_run: true")
+	}
+
+	run, getErr := queries.GetOpsRunByRunID(context.Background(), report.RunID)
+	if getErr != nil {
+		t.Fatalf("get ops run: %v", getErr)
+	}
+
+	if !run.DryRun {
+		t.Error("persisted dry_run = false, want true — the job is configured dry_run: true")
+	}
+}
+
 func TestRunner_Run_LabelFiltering(t *testing.T) {
 	t.Parallel()
 
