@@ -35,13 +35,14 @@ import (
 // LIMIT/OFFSET placeholders, causing "missing argument with index 10" at runtime.
 const auditListFilteredSQL = `SELECT id, operation_id, trigger, actor,
        target_type, target_id, target_name, node_id, action, prev_state,
-       result, error_details, started_at, ended_at
+       result, error_details, started_at, ended_at, run_id
 FROM audit_events
 WHERE (? IS NULL OR actor = ?)
   AND (? IS NULL OR target_type = ?)
   AND (? IS NULL OR target_id = ?)
   AND (? IS NULL OR action = ?)
   AND (? IS NULL OR result = ?)
+  AND (? IS NULL OR run_id = ?)
   AND (? IS NULL OR started_at >= ?)
   AND (? IS NULL OR started_at <= ?)
 ORDER BY started_at DESC
@@ -66,6 +67,7 @@ func New(database *sql.DB) *Queries {
 // InsertAuditEventParams holds the parameters for InsertAuditEvent.
 type InsertAuditEventParams struct {
 	OperationID  string
+	RunID        sql.NullString
 	Trigger      string
 	Actor        string
 	TargetType   string
@@ -84,6 +86,7 @@ type InsertAuditEventParams struct {
 func (qrs *Queries) InsertAuditEvent(ctx context.Context, params *InsertAuditEventParams) error {
 	err := qrs.generated.InsertAuditEvent(ctx, sqlcgen.InsertAuditEventParams{
 		OperationID:  params.OperationID,
+		RunID:        params.RunID,
 		Trigger:      params.Trigger,
 		Actor:        params.Actor,
 		TargetType:   params.TargetType,
@@ -146,6 +149,7 @@ type AuditFilterParams struct {
 	TargetID   string
 	Action     string
 	Result     string
+	RunID      string
 	Since      time.Time
 	Until      time.Time
 	Limit      int64
@@ -164,6 +168,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 	targetID := toNullString(params.TargetID)
 	action := toNullString(params.Action)
 	result := toNullString(params.Result)
+	runID := toNullString(params.RunID)
 	since := nullTimeString(params.Since)
 	until := nullTimeString(params.Until)
 
@@ -173,6 +178,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 		targetID, targetID,
 		action, action,
 		result, result,
+		runID, runID,
 		since, since,
 		until, until,
 		params.Limit,
@@ -194,6 +200,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 			&row.TargetType, &row.TargetID, &row.TargetName,
 			&row.NodeID, &row.Action, &row.PrevState,
 			&row.Result, &row.ErrorDetails, &row.StartedAt, &row.EndedAt,
+			&row.RunID,
 		)
 		if scanErr != nil {
 			return nil, fmt.Errorf("scan audit event: %w", scanErr)
@@ -230,6 +237,7 @@ func (qrs *Queries) CountAuditEventsFiltered(
 			TargetID:   toNullString(params.TargetID),
 			Action:     toNullString(params.Action),
 			Result:     toNullString(params.Result),
+			RunID:      toNullString(params.RunID),
 			Since:      nullTimeString(params.Since),
 			Until:      nullTimeString(params.Until),
 		},
@@ -275,6 +283,7 @@ func auditEventFromRow(row *sqlcgen.AuditEvent) (AuditEvent, error) {
 	evt := AuditEvent{
 		ID:           row.ID,
 		OperationID:  row.OperationID,
+		RunID:        row.RunID,
 		Trigger:      row.Trigger,
 		Actor:        row.Actor,
 		TargetType:   row.TargetType,

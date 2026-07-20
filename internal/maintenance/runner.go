@@ -391,6 +391,11 @@ func (rn *Runner) runTargets(
 		summary RunSummary
 	)
 
+	// Dispatches triggered by this run (per-node prune, in-run digest-refresh) read the run id
+	// back out of ctx in dispatcher.Run so their audit events link to this run without threading
+	// runID through every discover/evaluate call.
+	ctx = audit.ContextWithRunID(ctx, runID)
+
 	// Scheduled prune never overrides runhold.prune.protect (labels.md); only a manual trigger of
 	// the prune job itself may request it.
 	effectiveOverride := opts.Override && job.Type == JobTypePrune &&
@@ -433,10 +438,10 @@ func (rn *Runner) runTargets(
 		}
 	}
 
-	rn.recordRunAudit(ctx, job.Name, opts, started, ended, status, effectiveDryRun, summary)
+	rn.recordRunAudit(ctx, runID, job.Name, opts, started, ended, status, effectiveDryRun, summary)
 
 	if effectiveOverride {
-		rn.recordProtectOverrideAudit(ctx, job.Name, opts, started, ended)
+		rn.recordProtectOverrideAudit(ctx, runID, job.Name, opts, started, ended)
 	}
 
 	report := RunReport{
@@ -498,7 +503,7 @@ func (rn *Runner) failRun(
 
 	if rn.auditor != nil {
 		auditErr := rn.auditor.Record(ctx, &audit.Event{
-			Trigger: opts.Trigger, Actor: opts.Actor, TargetType: audit.TargetJob,
+			RunID: runID, Trigger: opts.Trigger, Actor: opts.Actor, TargetType: audit.TargetJob,
 			TargetID: job.Name, TargetName: job.Name, Action: auditActionJobRun,
 			Result: audit.ResultFailure, ErrorDetails: runErr.Error(),
 			StartedAt: started, EndedAt: ended,
@@ -610,7 +615,7 @@ func (rn *Runner) recordSkippedRun(
 		}
 	}
 
-	rn.recordSkipAudit(ctx, job.Name, opts, started, ended, reason)
+	rn.recordSkipAudit(ctx, runID, job.Name, opts, started, ended, reason)
 
 	report := RunReport{
 		RunID:      runID,
@@ -635,7 +640,7 @@ func (rn *Runner) recordSkippedRun(
 
 func (rn *Runner) recordRunAudit(
 	ctx context.Context,
-	jobName string,
+	runID, jobName string,
 	opts RunOptions,
 	started, ended time.Time,
 	status string,
@@ -667,6 +672,7 @@ func (rn *Runner) recordRunAudit(
 	}
 
 	err := rn.auditor.Record(ctx, &audit.Event{
+		RunID:      runID,
 		Trigger:    opts.Trigger,
 		Actor:      opts.Actor,
 		TargetType: audit.TargetJob,
@@ -689,7 +695,7 @@ func (rn *Runner) recordRunAudit(
 // job.run/job.dry_run event from recordRunAudit.
 func (rn *Runner) recordProtectOverrideAudit(
 	ctx context.Context,
-	jobName string,
+	runID, jobName string,
 	opts RunOptions,
 	started, ended time.Time,
 ) {
@@ -698,6 +704,7 @@ func (rn *Runner) recordProtectOverrideAudit(
 	}
 
 	err := rn.auditor.Record(ctx, &audit.Event{
+		RunID:      runID,
 		Trigger:    opts.Trigger,
 		Actor:      opts.Actor,
 		TargetType: audit.TargetJob,
@@ -716,7 +723,7 @@ func (rn *Runner) recordProtectOverrideAudit(
 
 func (rn *Runner) recordSkipAudit(
 	ctx context.Context,
-	jobName string,
+	runID, jobName string,
 	opts RunOptions,
 	started, ended time.Time,
 	reason string,
@@ -726,6 +733,7 @@ func (rn *Runner) recordSkipAudit(
 	}
 
 	err := rn.auditor.Record(ctx, &audit.Event{
+		RunID:        runID,
 		Trigger:      opts.Trigger,
 		Actor:        opts.Actor,
 		TargetType:   audit.TargetJob,

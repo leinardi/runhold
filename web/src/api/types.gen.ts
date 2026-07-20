@@ -1782,6 +1782,8 @@ export interface paths {
                     targetId?: string;
                     action?: string;
                     result?: "success" | "failure" | "partial";
+                    /** @description Filter to events belonging to a single maintenance run. */
+                    run_id?: string;
                     since?: string;
                     until?: string;
                     limit?: number;
@@ -2314,6 +2316,11 @@ export interface components {
         AuditEvent: {
             /** Format: uuid */
             operationId: string;
+            /**
+             * Format: uuid
+             * @description Maintenance run this event belongs to, if any (job.run and any per-node dispatch audits it triggered share one runId across their distinct operationIds).
+             */
+            runId?: string | null;
             /** @enum {string} */
             trigger: "manual" | "schedule" | "api_token";
             actor: string;

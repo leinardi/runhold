@@ -187,6 +187,72 @@ func TestList_FilterByActor(t *testing.T) {
 	}
 }
 
+func TestList_FilterByRunID(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	aud := audit.New(queries)
+
+	now := time.Now().UTC()
+
+	err := aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-1",
+		RunID:       "run-abc",
+		Trigger:     audit.TriggerManual,
+		Actor:       "scheduler",
+		TargetType:  audit.TargetJob,
+		TargetID:    "digest-refresh",
+		Action:      "job.run",
+		Result:      audit.ResultSuccess,
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("record run-abc event: %v", err)
+	}
+
+	insertEvent(t, aud, "op-2", "bob", "container", "ctr-1", "container.stop", "failure", now)
+
+	hdl := apiAudit.New(queries)
+
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/api/audit?run_id=run-abc",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d, want 200", rec.Code)
+	}
+
+	var body struct {
+		Events []map[string]any `json:"events"`
+		Meta   struct {
+			Total int `json:"total"`
+		} `json:"meta"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&body)
+	if err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+
+	if body.Meta.Total != 1 {
+		t.Errorf("total: got %d, want 1", body.Meta.Total)
+	}
+
+	if len(body.Events) != 1 {
+		t.Fatalf("events count: got %d, want 1", len(body.Events))
+	}
+
+	if body.Events[0]["runId"] != "run-abc" {
+		t.Errorf("runId: got %v, want run-abc", body.Events[0]["runId"])
+	}
+}
+
 func TestList_FilterBySince(t *testing.T) {
 	t.Parallel()
 

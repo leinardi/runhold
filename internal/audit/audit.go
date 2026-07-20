@@ -64,7 +64,11 @@ const (
 type Event struct {
 	// OperationID is the externally generated UUID for this operation.
 	// When empty, Record generates a new UUID automatically.
-	OperationID  string
+	OperationID string
+	// RunID links this event to a maintenance run (job.run and any per-node dispatch audits
+	// it triggered share one RunID across their distinct OperationIDs). Empty for events not
+	// tied to a maintenance run.
+	RunID        string
 	Trigger      Trigger
 	Actor        string
 	TargetType   TargetType
@@ -105,6 +109,7 @@ func (aud *dbAuditor) Record(ctx context.Context, evt *Event) error {
 
 	params := &db.InsertAuditEventParams{
 		OperationID:  opID,
+		RunID:        toNullString(evt.RunID),
 		Trigger:      string(evt.Trigger),
 		Actor:        evt.Actor,
 		TargetType:   string(evt.TargetType),

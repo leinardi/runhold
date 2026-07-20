@@ -192,6 +192,28 @@ type noopAuditor struct{}
 
 func (noopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
 
+// recordingAuditor captures every recorded event for RunID-linking assertions.
+type recordingAuditor struct {
+	mu     sync.Mutex
+	events []*audit.Event
+}
+
+func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.events = append(a.events, evt)
+
+	return nil
+}
+
+func (a *recordingAuditor) recorded() []*audit.Event {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return append([]*audit.Event(nil), a.events...)
+}
+
 func newTestJobs(t *testing.T) []maintenance.JobDefinition {
 	t.Helper()
 
@@ -593,6 +615,198 @@ func TestRunner_Run_LockedJobIsSkippedAndRecorded_EffectiveDryRun(t *testing.T) 
 
 	if !run.DryRun {
 		t.Error("persisted dry_run = false, want true — the job is configured dry_run: true")
+	}
+}
+
+// TestRunner_Run_Success_AuditEventCarriesRunID locks in that recordRunAudit's job.run event
+// carries the run's RunID, so Activity can link back to the run report (maintenance.md §10.7).
+func TestRunner_Run_Success_AuditEventCarriesRunID(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	auditor := &recordingAuditor{}
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, auditor, nil, maintenance.NewLockManager(), newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "roberto", Persist: true},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	events := auditor.recorded()
+	if len(events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(events))
+	}
+
+	if events[0].Action != "job.run" {
+		t.Errorf("Action = %q, want job.run", events[0].Action)
+	}
+
+	if events[0].RunID != report.RunID {
+		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+}
+
+// TestRunner_Run_Skipped_AuditEventCarriesRunID locks in that recordSkipAudit's job.skip event
+// carries the skipped attempt's own RunID.
+func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	locks := maintenance.NewLockManager()
+	auditor := &recordingAuditor{}
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, auditor, nil, locks, newTestJobs(t),
+	)
+
+	release, _, ok := locks.TryAcquire(maintenance.JobTypeDigestRefresh, maintenance.HolderInfo{
+		RunID: "already-running", Trigger: "schedule", Since: time.Now(),
+	})
+	if !ok {
+		t.Fatal("expected initial lock acquire to succeed")
+	}
+
+	defer release()
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "roberto", Persist: true},
+	)
+	if !errors.Is(err, maintenance.ErrJobLocked) {
+		t.Fatalf("expected ErrJobLocked, got %v", err)
+	}
+
+	events := auditor.recorded()
+	if len(events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(events))
+	}
+
+	if events[0].Action != "job.skip" {
+		t.Errorf("Action = %q, want job.skip", events[0].Action)
+	}
+
+	if events[0].RunID != report.RunID {
+		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+}
+
+// TestRunner_Run_Failed_AuditEventCarriesRunID locks in that failRun's job.run failure event
+// carries the run's RunID even though the run never reached target evaluation.
+func TestRunner_Run_Failed_AuditEventCarriesRunID(t *testing.T) {
+	t.Parallel()
+
+	sqlDB, queries := newTestQueriesAndDB(t)
+
+	_, err := sqlDB.ExecContext(context.Background(), "DROP TABLE services")
+	if err != nil {
+		t.Fatalf("drop services table: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	auditor := &recordingAuditor{}
+	runner := maintenance.NewRunner(
+		queries, refresher, nil, auditor, nil, maintenance.NewLockManager(), newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true},
+	)
+	if err == nil {
+		t.Fatal("expected an error when target discovery fails")
+	}
+
+	events := auditor.recorded()
+	if len(events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(events))
+	}
+
+	if events[0].Result != audit.ResultFailure {
+		t.Errorf("Result = %q, want failure", events[0].Result)
+	}
+
+	if events[0].RunID != report.RunID {
+		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+}
+
+// TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID locks in that a manual override
+// prune run records two audit events — job.run and prune.protect_override — that share one RunID
+// across their distinct (auto-generated) OperationIDs, since a single run emits >=2 audit events
+// (see data-model.md: audit_events.operation_id is NOT NULL UNIQUE).
+func TestRunner_Run_Prune_ProtectOverride_AuditEventsShareRunID(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	// A real db-backed auditor, not recordingAuditor: this test checks OperationID
+	// auto-generation (audit.dbAuditor.Record), which a bare recorder never exercises.
+	auditor := audit.New(queries)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, auditor, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNamePrune,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerManual, Actor: "roberto", Persist: true, Override: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	events, err := queries.ListAuditEventsFiltered(context.Background(), &db.AuditFilterParams{
+		RunID: report.RunID, Limit: 10,
+	})
+	if err != nil {
+		t.Fatalf("list audit events: %v", err)
+	}
+
+	if len(events) != 2 {
+		t.Fatalf("recorded events: got %d, want 2 (job.run + prune.protect_override)", len(events))
+	}
+
+	if events[0].OperationID == "" || events[1].OperationID == "" {
+		t.Fatal("expected both events to have an OperationID")
+	}
+
+	if events[0].OperationID == events[1].OperationID {
+		t.Error("expected distinct OperationIDs for the two events of one run")
+	}
+
+	for _, evt := range events {
+		if !evt.RunID.Valid || evt.RunID.String != report.RunID {
+			t.Errorf(
+				"event %q RunID = %+v, want %q (shared run id)",
+				evt.Action,
+				evt.RunID,
+				report.RunID,
+			)
+		}
 	}
 }
 

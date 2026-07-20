@@ -33,13 +33,13 @@
 
 -- name: InsertAuditEvent :exec
 INSERT INTO audit_events (
-    operation_id, trigger, actor, target_type, target_id, target_name,
+    operation_id, run_id, trigger, actor, target_type, target_id, target_name,
     node_id, action, prev_state, result, error_details, started_at, ended_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListAuditEvents :many
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
 FROM audit_events
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?;
@@ -51,12 +51,13 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('target_id') IS NULL OR target_id = sqlc.narg('target_id'))
   AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
   AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
+  AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'));
 
 -- name: GetAuditEventByOperationID :one
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
 FROM audit_events
 WHERE operation_id = ?
 LIMIT 1;

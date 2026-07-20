@@ -17,8 +17,9 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?3 IS NULL OR target_id = ?3)
   AND (?4 IS NULL OR action = ?4)
   AND (?5 IS NULL OR result = ?5)
-  AND (?6 IS NULL OR started_at >= ?6)
-  AND (?7 IS NULL OR started_at <= ?7)
+  AND (?6 IS NULL OR run_id = ?6)
+  AND (?7 IS NULL OR started_at >= ?7)
+  AND (?8 IS NULL OR started_at <= ?8)
 `
 
 type CountAuditEventsFilteredParams struct {
@@ -27,6 +28,7 @@ type CountAuditEventsFilteredParams struct {
 	TargetID   interface{}
 	Action     interface{}
 	Result     interface{}
+	RunID      interface{}
 	Since      interface{}
 	Until      interface{}
 }
@@ -38,6 +40,7 @@ func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEv
 		arg.TargetID,
 		arg.Action,
 		arg.Result,
+		arg.RunID,
 		arg.Since,
 		arg.Until,
 	)
@@ -48,7 +51,7 @@ func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEv
 
 const getAuditEventByOperationID = `-- name: GetAuditEventByOperationID :one
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
 FROM audit_events
 WHERE operation_id = ?
 LIMIT 1
@@ -72,6 +75,7 @@ func (q *Queries) GetAuditEventByOperationID(ctx context.Context, operationID st
 		&i.ErrorDetails,
 		&i.StartedAt,
 		&i.EndedAt,
+		&i.RunID,
 	)
 	return i, err
 }
@@ -80,13 +84,14 @@ const insertAuditEvent = `-- name: InsertAuditEvent :exec
 
 
 INSERT INTO audit_events (
-    operation_id, trigger, actor, target_type, target_id, target_name,
+    operation_id, run_id, trigger, actor, target_type, target_id, target_name,
     node_id, action, prev_state, result, error_details, started_at, ended_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAuditEventParams struct {
 	OperationID  string
+	RunID        sql.NullString
 	Trigger      string
 	Actor        string
 	TargetType   string
@@ -134,6 +139,7 @@ type InsertAuditEventParams struct {
 func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) error {
 	_, err := q.db.ExecContext(ctx, insertAuditEvent,
 		arg.OperationID,
+		arg.RunID,
 		arg.Trigger,
 		arg.Actor,
 		arg.TargetType,
@@ -152,7 +158,7 @@ func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventPara
 
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT id, operation_id, trigger, actor, target_type, target_id, target_name,
-       node_id, action, prev_state, result, error_details, started_at, ended_at
+       node_id, action, prev_state, result, error_details, started_at, ended_at, run_id
 FROM audit_events
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?
@@ -187,6 +193,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.ErrorDetails,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.RunID,
 		); err != nil {
 			return nil, err
 		}

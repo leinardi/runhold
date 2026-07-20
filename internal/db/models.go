@@ -66,6 +66,7 @@ type Node struct {
 type AuditEvent struct {
 	ID           int64
 	OperationID  string
+	RunID        sql.NullString
 	Trigger      string
 	Actor        string
 	TargetType   string

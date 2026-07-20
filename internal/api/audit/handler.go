@@ -35,6 +35,7 @@ const contentTypeJSON = "application/json"
 
 type auditEventJSON struct {
 	OperationID  string  `json:"operationId"`
+	RunID        *string `json:"runId,omitempty"`
 	Trigger      string  `json:"trigger"`
 	Actor        string  `json:"actor"`
 	TargetType   string  `json:"targetType"`
@@ -82,6 +83,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		TargetID:   queryParams.Get("target_id"),
 		Action:     queryParams.Get("action"),
 		Result:     queryParams.Get("result"),
+		RunID:      queryParams.Get("run_id"),
 		Limit:      int64(limit),
 		Offset:     int64(offset),
 	}
@@ -193,6 +195,10 @@ func auditEventToJSON(row *db.AuditEvent) auditEventJSON {
 		Action:      row.Action,
 		Result:      row.Result,
 		StartedAt:   row.StartedAt.UTC().Format(time.RFC3339),
+	}
+
+	if row.RunID.Valid {
+		evt.RunID = &row.RunID.String
 	}
 
 	if row.TargetName.Valid {

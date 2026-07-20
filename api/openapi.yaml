@@ -495,6 +495,13 @@ components:
         operationId:
           type: string
           format: uuid
+        runId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            Maintenance run this event belongs to, if any (job.run and any per-node dispatch
+            audits it triggered share one runId across their distinct operationIds).
         trigger:
           type: string
           enum: [manual, schedule, api_token]
@@ -2281,6 +2288,12 @@ paths:
           schema:
             type: string
             enum: [success, failure, partial]
+        - name: run_id
+          in: query
+          description: Filter to events belonging to a single maintenance run.
+          schema:
+            type: string
+            format: uuid
         - name: since
           in: query
           schema:

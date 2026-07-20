@@ -37,6 +37,7 @@ type AuditEvent struct {
 	ErrorDetails sql.NullString
 	StartedAt    string
 	EndedAt      sql.NullString
+	RunID        sql.NullString
 }
 
 type Config struct {

@@ -305,6 +305,71 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 	}
 }
 
+// TestDispatcher_RunID_PropagatesFromContext locks in that Run reads a run id stashed on ctx by
+// the maintenance runner (audit.ContextWithRunID) and stamps it onto the recorded audit event, so
+// per-node dispatch audits can be linked back to the run that triggered them.
+func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID := setupHub(t)
+	conn := dialAgent(t, srv, agentID)
+
+	auditor := &recordingAuditor{}
+	disp := dispatcher.New(agentHub, auditor)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		resultEnv := wire.Envelope{
+			Type: wire.TypeActionResult,
+			ID:   reqEnv.ID,
+		}
+
+		payload, marshalErr := encodePayload(wire.ActionResultPayload{
+			OperationID: "will-be-overwritten",
+			Status:      wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		resultEnv.Payload = payload
+
+		_ = wsjson.Write(ctx, conn, resultEnv)
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	ctx = audit.ContextWithRunID(ctx, "run-xyz")
+
+	_, err := disp.Run(ctx, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionServiceDigestRefresh,
+		TargetID:   "svc1",
+		TargetType: audit.TargetService,
+		Timeout:    3 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if len(auditor.events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(auditor.events))
+	}
+
+	if got := auditor.events[0].RunID; got != "run-xyz" {
+		t.Errorf("RunID: got %q, want run-xyz", got)
+	}
+}
+
 func encodePayload(payload any) ([]byte, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {

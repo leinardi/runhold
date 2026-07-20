@@ -232,8 +232,11 @@ func triggerFromSource(source string) audit.Trigger {
 }
 
 func (disp *Dispatcher) recordAudit(ctx context.Context, params *auditParams) error {
+	runID, _ := audit.RunIDFromContext(ctx)
+
 	evt := &audit.Event{
 		OperationID:  params.operationID,
+		RunID:        runID,
 		Trigger:      params.trigger,
 		Actor:        params.actor,
 		TargetType:   params.targetType,
