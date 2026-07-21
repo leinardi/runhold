@@ -77,9 +77,19 @@ type ServiceRecord struct {
 	Ports               []string          `json:"ports"`
 	Labels              map[string]string `json:"labels"`
 	CollectedAt         string            `json:"collectedAt"`                // RFC 3339 UTC
-	UpdateState         string            `json:"updateState"`                // controller-populated; "" until first check
 	ImagePlatformDigest string            `json:"imagePlatformDigest"`        // agent-populated platform-specific digest
 	DeclaredImageRef    string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
+
+	// Update/rollback forensics (§7.3.1) — agent-populated from Docker's own
+	// swarm.Service.UpdateStatus / PreviousSpec, distinct from the image-freshness
+	// UpdateState computed by the controller from registry checks. UpdateState is one of
+	// updating/paused/completed/rollback_started/rollback_paused/rollback_completed, or ""
+	// when no update is in progress.
+	UpdateState       string `json:"updateState"`
+	UpdateMessage     string `json:"updateMessage,omitempty"`     // Docker's own update-status message
+	UpdateStartedAt   string `json:"updateStartedAt,omitempty"`   // RFC 3339 UTC
+	UpdateCompletedAt string `json:"updateCompletedAt,omitempty"` // RFC 3339 UTC
+	PreviousImageRef  string `json:"previousImageRef,omitempty"`  // declared image of the previous service spec
 }
 
 // TaskRecord carries Swarm task state for inventory messages.

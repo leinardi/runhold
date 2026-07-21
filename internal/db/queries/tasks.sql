@@ -57,5 +57,8 @@ SELECT * FROM tasks WHERE node_id = ? ORDER BY collected_at DESC;
 -- name: ListTasksByState :many
 SELECT * FROM tasks WHERE current_state = ? ORDER BY collected_at DESC;
 
+-- name: ListFailedTasks :many
+SELECT * FROM tasks WHERE current_state IN ('failed', 'rejected') ORDER BY collected_at DESC;
+
 -- name: DeleteStaleTasks :exec
 DELETE FROM tasks WHERE collected_at < ?;

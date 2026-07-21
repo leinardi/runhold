@@ -837,6 +837,23 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		Ports:       portsJSON,
 		Labels:      labelsJSON,
 		CollectedAt: collectedAt,
+		UpdateState: sql.NullString{String: rec.UpdateState, Valid: rec.UpdateState != ""},
+		UpdateMsg: sql.NullString{
+			String: rec.UpdateMessage,
+			Valid:  rec.UpdateMessage != "",
+		},
+		UpdateStartedAt: sql.NullString{
+			String: rec.UpdateStartedAt,
+			Valid:  rec.UpdateStartedAt != "",
+		},
+		UpdateCompletedAt: sql.NullString{
+			String: rec.UpdateCompletedAt,
+			Valid:  rec.UpdateCompletedAt != "",
+		},
+		PreviousImage: sql.NullString{
+			String: rec.PreviousImageRef,
+			Valid:  rec.PreviousImageRef != "",
+		},
 	}
 
 	err := hub.queries.UpsertService(ctx, params)

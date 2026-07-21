@@ -21,6 +21,7 @@ package services_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -178,6 +179,114 @@ func TestServicesList_SemverPinnedState(t *testing.T) {
 	src, _ := resp.Items[0]["policySource"].(string)
 	if src != "inferred" {
 		t.Errorf("policySource: got %q want %q", src, "inferred")
+	}
+}
+
+func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+		NodeID:        "node-1",
+		Hostname:      "pollux",
+		Role:          "worker",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.4.0",
+		OS:            "linux",
+		Arch:          "amd64",
+	})
+	if err != nil {
+		t.Fatalf("upsert node: %v", err)
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:       "svc-rollback",
+		Name:            "web",
+		Mode:            "replicated",
+		ImageRef:        "nginx:1.27",
+		UpdateState:     sql.NullString{String: "rollback_started", Valid: true},
+		UpdateMsg:       sql.NullString{String: "update failed: task rejected", Valid: true},
+		UpdateStartedAt: sql.NullString{String: "2026-01-02T15:04:05Z", Valid: true},
+		PreviousImage:   sql.NullString{String: "nginx:1.26", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-1",
+		ServiceID:    sql.NullString{String: "svc-rollback", Valid: true},
+		NodeID:       sql.NullString{String: "node-1", Valid: true},
+		ImageRef:     "nginx:1.27",
+		CurrentState: "rejected",
+		DesiredState: "running",
+		Error:        sql.NullString{String: "task rejected: healthcheck failed", Valid: true},
+		CollectedAt:  "2026-01-02T15:04:10Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert task: %v", err)
+	}
+
+	hdl := services.New(queries, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services/svc-rollback",
+		http.NoBody,
+	)
+	req = withChi(req, "id", "svc-rollback")
+	rec := httptest.NewRecorder()
+	hdl.Get(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp map[string]any
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	forensics, ok := resp["forensics"].(map[string]any)
+	if !ok {
+		t.Fatalf("forensics: missing or wrong type, got %#v", resp["forensics"])
+	}
+
+	if got, _ := forensics["rollback"].(bool); !got {
+		t.Errorf("rollback: got %v want true", forensics["rollback"])
+	}
+
+	if got, _ := forensics["rollbackPhase"].(string); got != "started" {
+		t.Errorf("rollbackPhase: got %q want %q", got, "started")
+	}
+
+	if got, _ := forensics["updateState"].(string); got != "rollback_started" {
+		t.Errorf("updateState: got %q want %q", got, "rollback_started")
+	}
+
+	if got, _ := forensics["previousImage"].(string); got != "nginx:1.26" {
+		t.Errorf("previousImage: got %q want %q", got, "nginx:1.26")
+	}
+
+	failures, ok := forensics["failures"].([]any)
+	if !ok || len(failures) != 1 {
+		t.Fatalf("failures: got %#v, want 1 entry", forensics["failures"])
+	}
+
+	failure, _ := failures[0].(map[string]any)
+	if failure["node"] != "pollux" {
+		t.Errorf(
+			"failures[0].node: got %v want %q (hostname, not raw node ID)",
+			failure["node"],
+			"pollux",
+		)
+	}
+
+	if failure["task"] != "task-1" {
+		t.Errorf("failures[0].task: got %v want %q", failure["task"], "task-1")
 	}
 }
 

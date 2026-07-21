@@ -163,21 +163,26 @@ type Secret struct {
 }
 
 type Service struct {
-	ID               int64
-	ServiceID        string
-	AgentID          sql.NullString
-	Name             string
-	Mode             string
-	ReplicasDesired  sql.NullInt64
-	ReplicasRunning  sql.NullInt64
-	ImageRef         string
-	ImageDigest      sql.NullString
-	Stack            sql.NullString
-	Ports            sql.NullString
-	Labels           sql.NullString
-	SpecJson         sql.NullString
-	CollectedAt      string
-	DeclaredImageRef sql.NullString
+	ID                int64
+	ServiceID         string
+	AgentID           sql.NullString
+	Name              string
+	Mode              string
+	ReplicasDesired   sql.NullInt64
+	ReplicasRunning   sql.NullInt64
+	ImageRef          string
+	ImageDigest       sql.NullString
+	Stack             sql.NullString
+	Ports             sql.NullString
+	Labels            sql.NullString
+	SpecJson          sql.NullString
+	CollectedAt       string
+	DeclaredImageRef  sql.NullString
+	UpdateState       sql.NullString
+	UpdateMsg         sql.NullString
+	UpdateStartedAt   sql.NullString
+	UpdateCompletedAt sql.NullString
+	PreviousImage     sql.NullString
 }
 
 type Task struct {

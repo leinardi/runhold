@@ -578,18 +578,23 @@ func containerInfoToRecord(
 
 func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
 	return wire.ServiceRecord{
-		ServiceID:        svc.ServiceID,
-		Name:             svc.Name,
-		Mode:             svc.Mode,
-		ReplicasDesired:  svc.ReplicasDesired,
-		ReplicasRunning:  svc.ReplicasRunning,
-		ImageRef:         svc.ImageRef,
-		ImageDigest:      svc.ImageDigest,
-		DeclaredImageRef: svc.DeclaredImageRef,
-		Stack:            svc.Stack,
-		Ports:            svc.Ports,
-		Labels:           svc.Labels,
-		CollectedAt:      svc.CollectedAt,
+		ServiceID:         svc.ServiceID,
+		Name:              svc.Name,
+		Mode:              svc.Mode,
+		ReplicasDesired:   svc.ReplicasDesired,
+		ReplicasRunning:   svc.ReplicasRunning,
+		ImageRef:          svc.ImageRef,
+		ImageDigest:       svc.ImageDigest,
+		DeclaredImageRef:  svc.DeclaredImageRef,
+		Stack:             svc.Stack,
+		Ports:             svc.Ports,
+		Labels:            svc.Labels,
+		CollectedAt:       svc.CollectedAt,
+		UpdateState:       svc.UpdateState,
+		UpdateMessage:     svc.UpdateMessage,
+		UpdateStartedAt:   svc.UpdateStartedAt,
+		UpdateCompletedAt: svc.UpdateCompletedAt,
+		PreviousImageRef:  svc.PreviousImageRef,
 	}
 }
 

@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -42,6 +43,14 @@ import (
 )
 
 const contentTypeJSON = "application/json"
+
+// rollbackStatePrefix marks the swarm.UpdateState values that indicate an in-progress or
+// completed rollback (rollback_started, rollback_paused, rollback_completed).
+const rollbackStatePrefix = "rollback_"
+
+// maxForensicFailures bounds the per-service failed-task list surfaced in the forensic panel
+// to the most recent entries; older failures remain visible in the Instances table.
+const maxForensicFailures = 5
 
 type serviceJSON struct {
 	ServiceID       string           `json:"serviceId"`
@@ -171,12 +180,22 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	lookups, lookupsErr := hdl.loadForensicLookups(req.Context())
+	if lookupsErr != nil {
+		apierr.WriteInternal(resp, "list service forensics lookups", lookupsErr)
+
+		return
+	}
+
 	total := len(rows)
 	page := apierr.Paginate(rows, offset, limit)
 
 	items := make([]serviceJSON, 0, len(page))
 	for idx := range page {
-		items = append(items, serviceToJSON(&page[idx], checksByRef, hdl.checkerDefaults()))
+		items = append(
+			items,
+			serviceToJSON(&page[idx], checksByRef, lookups, hdl.checkerDefaults()),
+		)
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -211,9 +230,17 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	lookups, lookupsErr := hdl.loadForensicLookups(req.Context())
+	if lookupsErr != nil {
+		apierr.WriteInternal(resp, "get service forensics lookups", lookupsErr)
+
+		return
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(serviceToJSON(row, checksByRef, hdl.checkerDefaults()))
+	encErr := json.NewEncoder(resp).
+		Encode(serviceToJSON(row, checksByRef, lookups, hdl.checkerDefaults()))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode service", encErr)
 	}
@@ -240,6 +267,55 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string]db.ImageChe
 	}
 
 	return result, nil
+}
+
+// forensicLookups bundles the cross-service data needed to populate ServiceForensics.Failures
+// (§7.3.1): failed/rejected tasks grouped by service, and node hostnames so failure rows read
+// "task rejected on node pollux" rather than a raw Swarm node ID.
+type forensicLookups struct {
+	failedTasksByService map[string][]db.Task
+	nodeHostnames        map[string]string
+}
+
+// loadForensicLookups loads the failed-task and node-hostname tables once per request, the
+// same "load everything, index in Go" pattern loadChecksByRef uses for image checks. Both
+// tables are small and bounded (task retention window; node count), so a single query each is
+// cheaper than an N+1 lookup per service.
+//
+//nolint:funcorder // helper immediately precedes the exported methods it serves
+func (hdl *Handler) loadForensicLookups(ctx context.Context) (forensicLookups, error) {
+	failedTasks, err := hdl.queries.ListFailedTasks(ctx)
+	if err != nil {
+		return forensicLookups{}, fmt.Errorf("list failed tasks: %w", err)
+	}
+
+	failedByService := make(map[string][]db.Task, len(failedTasks))
+
+	for idx := range failedTasks {
+		task := failedTasks[idx]
+		if !task.ServiceID.Valid || task.ServiceID.String == "" {
+			continue
+		}
+
+		svcID := task.ServiceID.String
+		if len(failedByService[svcID]) >= maxForensicFailures {
+			continue
+		}
+
+		failedByService[svcID] = append(failedByService[svcID], task)
+	}
+
+	nodes, err := hdl.queries.ListNodes(ctx)
+	if err != nil {
+		return forensicLookups{}, fmt.Errorf("list nodes: %w", err)
+	}
+
+	hostnames := make(map[string]string, len(nodes))
+	for idx := range nodes {
+		hostnames[nodes[idx].NodeID] = nodes[idx].Hostname
+	}
+
+	return forensicLookups{failedTasksByService: failedByService, nodeHostnames: hostnames}, nil
 }
 
 // RefreshHistory returns the digest-refresh operation history for a service.
@@ -280,6 +356,7 @@ func (hdl *Handler) checkerDefaults() labels.Defaults {
 func serviceToJSON(
 	row *db.Service,
 	checksByRef map[string]db.ImageCheck,
+	lookups forensicLookups,
 	defaults labels.Defaults,
 ) serviceJSON {
 	rec := serviceJSON{
@@ -344,7 +421,7 @@ func serviceToJSON(
 		rec.Reason = &rsn
 	}
 
-	rec.Forensics = serviceForensics(row, chkPtr, state)
+	rec.Forensics = serviceForensics(row, chkPtr, state, taskFailures(row.ServiceID, lookups))
 
 	return rec
 }
@@ -420,9 +497,20 @@ func serviceImageState(
 	return "", polSrc, ""
 }
 
-func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *forensicsJSON {
+// serviceForensics builds the update/rollback forensic panel (§7.3.1). Decision is derived
+// from the image-freshness updateState (registry digest checks, same as the top-level
+// serviceJSON.Decision); UpdateState/UpdateMsg/LastStart/LastEnd/Rollback/RollbackPhase are
+// Docker's own Swarm rollout state, agent-collected into svc.UpdateState etc. — a distinct
+// signal from image freshness.
+func serviceForensics(
+	svc *db.Service,
+	chk *db.ImageCheck,
+	updateState string,
+	failures []failureJSON,
+) *forensicsJSON {
 	foren := &forensicsJSON{
 		DeclaredRef: svc.ImageRef,
+		Failures:    failures,
 	}
 
 	if svc.ImageDigest.Valid {
@@ -430,8 +518,6 @@ func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *
 	}
 
 	if updateState != "" {
-		foren.UpdateState = &updateState
-
 		rsn := ""
 		if chk != nil && chk.FailureDetail.Valid {
 			rsn = chk.FailureDetail.String
@@ -441,12 +527,82 @@ func serviceForensics(svc *db.Service, chk *db.ImageCheck, updateState string) *
 		foren.Decision = &dec
 	}
 
-	if chk != nil && chk.FailureDetail.Valid && chk.FailureDetail.String != "" {
-		detail := chk.FailureDetail.String
-		foren.UpdateMsg = &detail
-	}
+	applySwarmUpdateStatus(foren, svc)
 
 	return foren
+}
+
+// applySwarmUpdateStatus fills the Docker-native rollout fields of a forensic panel —
+// UpdateState/UpdateMsg/LastStart/LastEnd/Rollback/RollbackPhase/PreviousImage — from the
+// agent-collected swarm.Service.UpdateStatus / PreviousSpec columns. Split out of
+// serviceForensics to keep that function's complexity within the project's gocyclo budget.
+func applySwarmUpdateStatus(foren *forensicsJSON, svc *db.Service) {
+	if svc.PreviousImage.Valid && svc.PreviousImage.String != "" {
+		prev := svc.PreviousImage.String
+		foren.PreviousImage = &prev
+	}
+
+	if svc.UpdateState.Valid && svc.UpdateState.String != "" {
+		swarmState := svc.UpdateState.String
+		foren.UpdateState = &swarmState
+		foren.Rollback = strings.HasPrefix(swarmState, rollbackStatePrefix)
+
+		if foren.Rollback {
+			phase := strings.TrimPrefix(swarmState, rollbackStatePrefix)
+			foren.RollbackPhase = &phase
+		}
+	}
+
+	if svc.UpdateMsg.Valid && svc.UpdateMsg.String != "" {
+		msg := svc.UpdateMsg.String
+		foren.UpdateMsg = &msg
+	}
+
+	if svc.UpdateStartedAt.Valid && svc.UpdateStartedAt.String != "" {
+		start := svc.UpdateStartedAt.String
+		foren.LastStart = &start
+	}
+
+	if svc.UpdateCompletedAt.Valid && svc.UpdateCompletedAt.String != "" {
+		end := svc.UpdateCompletedAt.String
+		foren.LastEnd = &end
+	}
+}
+
+// taskFailures returns the most recent failed/rejected tasks for a service, with node IDs
+// resolved to hostnames where known.
+func taskFailures(serviceID string, lookups forensicLookups) []failureJSON {
+	tasks := lookups.failedTasksByService[serviceID]
+	if len(tasks) == 0 {
+		return nil
+	}
+
+	failures := make([]failureJSON, 0, len(tasks))
+
+	for idx := range tasks {
+		task := &tasks[idx]
+
+		node := ""
+		if task.NodeID.Valid {
+			node = task.NodeID.String
+			if hostname, known := lookups.nodeHostnames[node]; known {
+				node = hostname
+			}
+		}
+
+		reason := ""
+		if task.Error.Valid {
+			reason = task.Error.String
+		}
+
+		failures = append(failures, failureJSON{
+			Task:   task.TaskID,
+			Node:   node,
+			Reason: reason,
+		})
+	}
+
+	return failures
 }
 
 func refreshRunDecision(outcome string) string {

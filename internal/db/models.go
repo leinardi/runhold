@@ -98,6 +98,14 @@ type Service struct {
 	Labels           sql.NullString // JSON object
 	SpecJSON         sql.NullString // JSON object
 	CollectedAt      string         // RFC 3339 UTC
+
+	// Update/rollback forensics (§7.3.1) — Docker's own swarm.Service.UpdateStatus /
+	// PreviousSpec, agent-collected. See wire.ServiceRecord for field semantics.
+	UpdateState       sql.NullString
+	UpdateMsg         sql.NullString
+	UpdateStartedAt   sql.NullString
+	UpdateCompletedAt sql.NullString
+	PreviousImage     sql.NullString
 }
 
 // Task mirrors a row in the tasks table.

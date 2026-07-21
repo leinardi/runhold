@@ -155,6 +155,24 @@ func (qrs *Queries) ListTasksByState(ctx context.Context, currentState string) (
 	return tasks, nil
 }
 
+// ListFailedTasks returns all failed/rejected tasks ordered by collected_at DESC. Feeds the
+// update/rollback forensic panel's per-task failure timeline (§7.3.1); bounded by the same
+// retention window as the rest of the tasks table.
+func (qrs *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
+	rows, err := qrs.generated.ListFailedTasks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list failed tasks: %w", err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
 // DeleteStaleTasks removes task rows collected before the given RFC 3339 timestamp.
 func (qrs *Queries) DeleteStaleTasks(ctx context.Context, before string) error {
 	err := qrs.generated.DeleteStaleTasks(ctx, before)

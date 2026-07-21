@@ -44,6 +44,16 @@ type ServiceInfo struct {
 	Ports            []string
 	Labels           map[string]string
 	CollectedAt      string // RFC 3339 UTC
+
+	// Update/rollback forensics (§7.3.1). UpdateState mirrors Docker's own
+	// swarm.UpdateStatus.State — "" when no update is in progress or has ever run;
+	// otherwise one of updating/paused/completed/rollback_started/rollback_paused/
+	// rollback_completed.
+	UpdateState       string
+	UpdateMessage     string
+	UpdateStartedAt   string // RFC 3339 UTC; "" = unknown/not started
+	UpdateCompletedAt string // RFC 3339 UTC; "" = unknown/not completed
+	PreviousImageRef  string // svc.PreviousSpec's declared image, "" if there was no prior spec
 }
 
 // ListServices returns all Swarm services. Manager-only.
@@ -80,20 +90,61 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 		declaredImageRef = svc.Spec.TaskTemplate.ContainerSpec.Image
 	}
 
+	updateState, updateMsg, updateStarted, updateCompleted := resolveServiceUpdateStatus(svc)
+
 	return ServiceInfo{
-		ServiceID:        svc.ID,
-		Name:             svc.Spec.Name,
-		Mode:             mode,
-		ReplicasDesired:  desired,
-		ReplicasRunning:  running,
-		ImageRef:         imageRef,
-		ImageDigest:      imageDigest,
-		DeclaredImageRef: declaredImageRef,
-		Stack:            svc.Spec.Labels[labelStackNamespace],
-		Ports:            formatServicePorts(svc.Endpoint.Ports),
-		Labels:           svc.Spec.Labels,
-		CollectedAt:      collectedAt,
+		ServiceID:         svc.ID,
+		Name:              svc.Spec.Name,
+		Mode:              mode,
+		ReplicasDesired:   desired,
+		ReplicasRunning:   running,
+		ImageRef:          imageRef,
+		ImageDigest:       imageDigest,
+		DeclaredImageRef:  declaredImageRef,
+		Stack:             svc.Spec.Labels[labelStackNamespace],
+		Ports:             formatServicePorts(svc.Endpoint.Ports),
+		Labels:            svc.Spec.Labels,
+		CollectedAt:       collectedAt,
+		UpdateState:       updateState,
+		UpdateMessage:     updateMsg,
+		UpdateStartedAt:   updateStarted,
+		UpdateCompletedAt: updateCompleted,
+		PreviousImageRef:  resolveServicePreviousImage(svc),
 	}
+}
+
+// resolveServiceUpdateStatus extracts Docker's own rollout state for the update/rollback
+// forensic panel (§7.3.1). Returns all-empty when the service has never been updated
+// (UpdateStatus is nil until the first `docker service update`).
+func resolveServiceUpdateStatus(
+	svc *swarm.Service,
+) (state, message, startedAt, completedAt string) {
+	if svc.UpdateStatus == nil {
+		return "", "", "", ""
+	}
+
+	return string(svc.UpdateStatus.State),
+		svc.UpdateStatus.Message,
+		formatSwarmTime(svc.UpdateStatus.StartedAt),
+		formatSwarmTime(svc.UpdateStatus.CompletedAt)
+}
+
+// resolveServicePreviousImage returns the image declared by the service's previous spec, if
+// any — explains what was running before the most recent update/rollback.
+func resolveServicePreviousImage(svc *swarm.Service) string {
+	if svc.PreviousSpec == nil || svc.PreviousSpec.TaskTemplate.ContainerSpec == nil {
+		return ""
+	}
+
+	return svc.PreviousSpec.TaskTemplate.ContainerSpec.Image
+}
+
+func formatSwarmTime(t *time.Time) string {
+	if t == nil || t.IsZero() {
+		return ""
+	}
+
+	return t.UTC().Format(time.RFC3339)
 }
 
 func resolveServiceMode(svc *swarm.Service) (mode string, desired int64) {
