@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":3,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"899921e19ba9","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"507a67f1daa3","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -9288,7 +9288,12 @@
       /* Settings — "boring and not used daily" (activity-settings.md). Sections:
    Authentication / RBAC / Agents / Registries / Notifications / Maintenance
    config source / Terminal policy / Audit sinks / Appearance. Appearance owns
-   the theme selector (theming-and-i18n.md → "lives under Settings → Appearance"). */
+   the theme selector (theming-and-i18n.md → "lives under Settings → Appearance").
+
+   The panel height is content-driven: sections carry different amounts of
+   configuration, so each renders at its own natural height. Registries and
+   Terminal policy are fully wired to show content-rich surfaces; Audit sinks
+   demonstrates the in-panel empty state; the remainder are honest placeholders. */
       const SETTINGS_SECTIONS = [{
         id: "authentication",
         label: "Authentication",
@@ -9327,6 +9332,330 @@
         icon: "palette"
       }];
 
+      /* Section header: title + description on the left, optional action on the right. */
+      function SecHead({
+                         title,
+                         desc,
+                         action
+                       }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "set-sechead"
+        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "h"
+        }, title), desc && /*#__PURE__*/React.createElement("div", {
+          className: "d"
+        }, desc)), action && /*#__PURE__*/React.createElement("div", {
+          className: "right"
+        }, action));
+      }
+
+      /* A single labelled control row (label + help on the left, control on the right). */
+      function SetRow({
+                        label,
+                        help,
+                        children
+                      }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "set-row"
+        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+          className: "set-label"
+        }, label), help && /*#__PURE__*/React.createElement("div", {
+          className: "set-help"
+        }, help)), children);
+      }
+
+      function Seg({
+                     options,
+                     value,
+                     onChange,
+                     ariaLabel
+                   }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "seg",
+          role: "radiogroup",
+          "aria-label": ariaLabel
+        }, options.map(([v, lbl, ic]) => /*#__PURE__*/React.createElement("button", {
+          key: v,
+          role: "radio",
+          "aria-checked": value === v,
+          className: "seg-btn" + (value === v ? " on" : ""),
+          onClick: () => onChange(v)
+        }, ic && /*#__PURE__*/React.createElement(Icon, {
+          name: ic,
+          size: 14
+        }), lbl)));
+      }
+
+      function Switch({
+                        checked,
+                        onChange,
+                        label
+                      }) {
+        return /*#__PURE__*/React.createElement("button", {
+          role: "switch",
+          "aria-checked": checked,
+          "aria-label": label,
+          className: "switch" + (checked ? " on" : ""),
+          onClick: () => onChange(!checked)
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "knob"
+        }));
+      }
+
+      /* ---- Appearance ---------------------------------------------------------- */
+      function AppearanceSection({
+                                   theme,
+                                   onTheme,
+                                   reducedMotion,
+                                   onReducedMotion,
+                                   density,
+                                   onDensity
+                                 }) {
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+          title: "Appearance",
+          desc: "Personal display preferences, stored per browser \u2014 they never change cluster configuration."
+        }), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Theme",
+          help: "System follows your device appearance; Light and Dark override it."
+        }, /*#__PURE__*/React.createElement(Seg, {
+          ariaLabel: "Theme",
+          value: theme,
+          onChange: onTheme,
+          options: [["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Reduce motion",
+          help: "Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "Reduce motion",
+          checked: reducedMotion,
+          onChange: onReducedMotion
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Density",
+          help: "Comfortable spacing suits most operators; compact fits more rows on screen."
+        }, /*#__PURE__*/React.createElement(Seg, {
+          ariaLabel: "Density",
+          value: density,
+          onChange: onDensity,
+          options: [["comfortable", "Comfortable"], ["compact", "Compact"]]
+        })));
+      }
+
+      /* ---- Registries — content-rich table surface ----------------------------- */
+      const REGISTRIES = [{
+        host: "docker.io",
+        auth: "Anonymous",
+        scope: "Library + public",
+        images: 3,
+        status: "ok"
+      }, {
+        host: "dhi.io",
+        auth: "Token",
+        scope: "Hardened base images",
+        images: 1,
+        status: "ok"
+      }, {
+        host: "ghcr.io/acme",
+        auth: "PAT",
+        scope: "acme private",
+        images: 1,
+        status: "danger",
+        note: "401 — token expired"
+      }];
+
+      function RegistriesSection() {
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+          title: "Registries",
+          desc: "Credentials Runhold uses to pull images and check for digest updates. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret.",
+          action: /*#__PURE__*/React.createElement("button", {
+            className: "btn primary sm"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "plus",
+            size: 14
+          }), "Add registry")
+        }), /*#__PURE__*/React.createElement("div", {
+          className: "tbl-wrap",
+          style: {
+            marginTop: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement("table", {
+          className: "tbl"
+        }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Registry"), /*#__PURE__*/React.createElement("th", null, "Auth"), /*#__PURE__*/React.createElement("th", null, "Scope"), /*#__PURE__*/React.createElement("th", {
+          className: "num"
+        }, "Images"), /*#__PURE__*/React.createElement("th", null, "Status"))), /*#__PURE__*/React.createElement("tbody", null, REGISTRIES.map(r => /*#__PURE__*/React.createElement("tr", {
+          key: r.host
+        }, /*#__PURE__*/React.createElement("th", {
+          scope: "row",
+          className: "rowhead"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mono",
+          style: {
+            fontFamily: "var(--font-mono)"
+          }
+        }, r.host)), /*#__PURE__*/React.createElement("td", null, r.auth), /*#__PURE__*/React.createElement("td", {
+          style: {
+            color: "var(--fg-muted)"
+          }
+        }, r.scope), /*#__PURE__*/React.createElement("td", {
+          className: "num"
+        }, r.images), /*#__PURE__*/React.createElement("td", null, r.status === "danger" ? /*#__PURE__*/React.createElement(Pill, {
+          variant: "danger"
+        }, r.note) : /*#__PURE__*/React.createElement(Pill, {
+          variant: "ok"
+        }, "Connected"))))))), /*#__PURE__*/React.createElement("div", {
+          className: "card-b scope",
+          style: {
+            marginTop: "var(--space-3-5)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 14
+        }), /*#__PURE__*/React.createElement("span", null, "Tokens are stored as cluster secrets and never displayed after saving. A failing registry only blocks update checks for its own images.")));
+      }
+
+      /* ---- Terminal policy — several toggles + a chip row ----------------------- */
+      function TerminalSection() {
+        const [webTerm, setWebTerm] = React.useState(true);
+        const [requireReason, setRequireReason] = React.useState(true);
+        const [recording, setRecording] = React.useState("metadata");
+        const [idle, setIdle] = React.useState("15m");
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+          title: "Terminal policy",
+          desc: "Governs in-browser shell access to containers. These are cluster-wide guardrails; per-workload RBAC still applies on top."
+        }), /*#__PURE__*/React.createElement(SetRow, {
+          label: "In-browser terminal",
+          help: "Allow operators to open an interactive shell into a running container from the console."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "In-browser terminal",
+          checked: webTerm,
+          onChange: setWebTerm
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Require a reason",
+          help: "Prompt for a short justification before a session opens. The reason is written to the audit log."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "Require a reason",
+          checked: requireReason,
+          onChange: setRequireReason
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Session recording",
+          help: "Metadata records who, what and when; Full also captures the terminal transcript."
+        }, /*#__PURE__*/React.createElement(Seg, {
+          ariaLabel: "Session recording",
+          value: recording,
+          onChange: setRecording,
+          options: [["off", "Off"], ["metadata", "Metadata"], ["full", "Full"]]
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Idle timeout",
+          help: "Sessions with no input are closed automatically after this interval."
+        }, /*#__PURE__*/React.createElement(Seg, {
+          ariaLabel: "Idle timeout",
+          value: idle,
+          onChange: setIdle,
+          options: [["5m", "5 min"], ["15m", "15 min"], ["30m", "30 min"]]
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Roles allowed",
+          help: "RBAC roles permitted to open terminal sessions. Manage membership under RBAC."
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "set-chips"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "set-chip"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "shield",
+          size: 12
+        }), "Owner"), /*#__PURE__*/React.createElement("span", {
+          className: "set-chip"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "wrench",
+          size: 12
+        }), "Operator"))));
+      }
+
+      /* ---- Notifications — a couple of channels -------------------------------- */
+      function NotificationsSection() {
+        const [failures, setFailures] = React.useState(true);
+        const [updates, setUpdates] = React.useState(true);
+        const [digest, setDigest] = React.useState(false);
+        return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+          title: "Notifications",
+          desc: "Where Runhold sends operational alerts. Channels are shared across the cluster.",
+          action: /*#__PURE__*/React.createElement("button", {
+            className: "btn secondary sm"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "plus",
+            size: 14
+          }), "Add channel")
+        }), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Slack \u2014 #ops-alerts",
+          help: "Connected via webhook \xB7 verified 12d ago"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "set-chips"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "set-chip"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-check",
+          size: 12
+        }), "Active"))), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Email \u2014 ops@acme.io",
+          help: "Digest and critical failures"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "set-chips"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "set-chip"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "circle-check",
+          size: 12
+        }), "Active"))), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Workload failures",
+          help: "Notify the moment a task fails or a rollback is triggered."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "Workload failures",
+          checked: failures,
+          onChange: setFailures
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Update available",
+          help: "Notify when a new image digest or major version is detected."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "Update available",
+          checked: updates,
+          onChange: setUpdates
+        })), /*#__PURE__*/React.createElement(SetRow, {
+          label: "Weekly digest",
+          help: "A Monday summary of maintenance runs and drift."
+        }, /*#__PURE__*/React.createElement(Switch, {
+          label: "Weekly digest",
+          checked: digest,
+          onChange: setDigest
+        })));
+      }
+
+      /* ---- In-panel empty state ------------------------------------------------- */
+      function SetEmpty({
+                          icon,
+                          title,
+                          body,
+                          cta
+                        }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "set-empty"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "eg"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: icon,
+          size: 20
+        })), /*#__PURE__*/React.createElement("div", {
+          className: "et"
+        }, title), body && /*#__PURE__*/React.createElement("div", {
+          className: "em"
+        }, body), cta && /*#__PURE__*/React.createElement("button", {
+          className: "btn secondary sm",
+          style: {
+            marginTop: "var(--space-1)"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "plus",
+          size: 14
+        }), cta));
+      }
+
       function Settings({
                           theme,
                           onTheme,
@@ -9336,6 +9665,47 @@
                           onDensity
                         }) {
         const [section, setSection] = React.useState("appearance");
+        const meta = SETTINGS_SECTIONS.find(s => s.id === section);
+
+        function renderSection() {
+          switch (section) {
+            case "appearance":
+              return /*#__PURE__*/React.createElement(AppearanceSection, {
+                theme,
+                onTheme,
+                reducedMotion,
+                onReducedMotion,
+                density,
+                onDensity
+              });
+            case "registries":
+              return /*#__PURE__*/React.createElement(RegistriesSection, null);
+            case "terminal":
+              return /*#__PURE__*/React.createElement(TerminalSection, null);
+            case "notifications":
+              return /*#__PURE__*/React.createElement(NotificationsSection, null);
+            case "audit":
+              return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+                title: "Audit sinks",
+                desc: "Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks."
+              }), /*#__PURE__*/React.createElement(SetEmpty, {
+                icon: "archive",
+                title: "No audit sinks configured",
+                body: "Every privileged action is still recorded in the console audit log. Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint.",
+                cta: "Add sink"
+              }));
+            default:
+              return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SecHead, {
+                title: meta.label,
+                desc: "Part of the settings information architecture from the spec."
+              }), /*#__PURE__*/React.createElement(SetEmpty, {
+                icon: meta.icon,
+                title: meta.label,
+                body: "Appearance, Registries, Terminal policy and Notifications are wired up in this kit; this surface is a placeholder for the real configuration screen."
+              }));
+          }
+        }
+
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Settings"), /*#__PURE__*/React.createElement("div", {
@@ -9355,63 +9725,9 @@
           size: 16
         }), s.label))), /*#__PURE__*/React.createElement("div", {
           className: "card settings-panel"
-        }, section === "appearance" ? /*#__PURE__*/React.createElement("div", {
-          className: "card-b"
         }, /*#__PURE__*/React.createElement("div", {
-          className: "set-row"
-        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "set-label"
-        }, "Theme"), /*#__PURE__*/React.createElement("div", {
-          className: "set-help"
-        }, "System follows your device appearance; Light and Dark override it.")), /*#__PURE__*/React.createElement("div", {
-          className: "seg",
-          role: "radiogroup",
-          "aria-label": "Theme"
-        }, [["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]].map(([v, lbl, ic]) => /*#__PURE__*/React.createElement("button", {
-          key: v,
-          role: "radio",
-          "aria-checked": theme === v,
-          className: "seg-btn" + (theme === v ? " on" : ""),
-          onClick: () => onTheme(v)
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: ic,
-          size: 14
-        }), lbl)))), /*#__PURE__*/React.createElement("div", {
-          className: "set-row"
-        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "set-label"
-        }, "Reduce motion"), /*#__PURE__*/React.createElement("div", {
-          className: "set-help"
-        }, "Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference.")), /*#__PURE__*/React.createElement("button", {
-          role: "switch",
-          "aria-checked": reducedMotion,
-          className: "switch" + (reducedMotion ? " on" : ""),
-          onClick: () => onReducedMotion(!reducedMotion)
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "knob"
-        }))), /*#__PURE__*/React.createElement("div", {
-          className: "set-row"
-        }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-          className: "set-label"
-        }, "Density"), /*#__PURE__*/React.createElement("div", {
-          className: "set-help"
-        }, "Comfortable spacing suits most operators; compact fits more rows on screen.")), /*#__PURE__*/React.createElement("div", {
-          className: "seg",
-          role: "radiogroup",
-          "aria-label": "Density"
-        }, [["comfortable", "Comfortable"], ["compact", "Compact"]].map(([v, lbl]) => /*#__PURE__*/React.createElement("button", {
-          key: v,
-          role: "radio",
-          "aria-checked": density === v,
-          className: "seg-btn" + (density === v ? " on" : ""),
-          onClick: () => onDensity(v)
-        }, lbl))))) : /*#__PURE__*/React.createElement("div", {
           className: "card-b"
-        }, /*#__PURE__*/React.createElement(Empty, {
-          icon: SETTINGS_SECTIONS.find(s => s.id === section).icon,
-          title: SETTINGS_SECTIONS.find(s => s.id === section).label,
-          body: "This section is part of the settings information architecture from the spec. Appearance is wired up in this kit; the rest are placeholders for the real configuration surfaces."
-        })))));
+        }, renderSection()))));
       }
 
       Object.assign(window, {

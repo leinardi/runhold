@@ -151,6 +151,16 @@ function toggleReducedMotion() {
         <!-- Appearance section -->
         <template v-if="activeSection === 'appearance'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.appearance') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.appearance.desc') }}
+                </div>
+              </div>
+            </div>
             <!-- Theme -->
             <div class="set-row">
               <div>
@@ -265,6 +275,16 @@ function toggleReducedMotion() {
               {{ t('settings.page.loadError') }}
             </div>
             <template v-else>
+              <div class="set-sechead">
+                <div>
+                  <div class="h">
+                    {{ t('settings.page.sections.authentication') }}
+                  </div>
+                  <div class="d">
+                    {{ t('settings.authentication.desc') }}
+                  </div>
+                </div>
+              </div>
               <div class="set-row">
                 <div>
                   <div class="set-label">
@@ -307,8 +327,15 @@ function toggleReducedMotion() {
               {{ t('settings.page.loadError') }}
             </div>
             <template v-else>
-              <div class="set-section-head">
-                {{ t('settings.rbac.heading') }}
+              <div class="set-sechead">
+                <div>
+                  <div class="h">
+                    {{ t('settings.page.sections.rbac') }}
+                  </div>
+                  <div class="d">
+                    {{ t('settings.rbac.desc') }}
+                  </div>
+                </div>
               </div>
               <!-- api_tokens: show token name + role -->
               <template v-if="serverInfo?.authMode === 'api_tokens' && serverInfo.apiTokens?.length">
@@ -370,6 +397,16 @@ function toggleReducedMotion() {
         <!-- Agents section -->
         <template v-else-if="activeSection === 'agents'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.agents') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.agents.desc') }}
+                </div>
+              </div>
+            </div>
             <template v-if="agentsData?.length">
               <table class="set-tbl">
                 <thead>
@@ -422,12 +459,16 @@ function toggleReducedMotion() {
               {{ t('settings.page.loadError') }}
             </div>
             <template v-else>
-              <div class="set-section-head">
-                {{ t('settings.registries.heading') }}
+              <div class="set-sechead">
+                <div>
+                  <div class="h">
+                    {{ t('settings.page.sections.registries') }}
+                  </div>
+                  <div class="d">
+                    {{ t('settings.registries.desc') }}
+                  </div>
+                </div>
               </div>
-              <p class="set-note">
-                {{ t('settings.registries.credNote') }}
-              </p>
               <template v-if="serverInfo?.registryHosts?.length">
                 <table class="set-tbl">
                   <thead>
@@ -463,6 +504,16 @@ function toggleReducedMotion() {
         <!-- Audit section -->
         <template v-else-if="activeSection === 'audit'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.audit') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.audit.desc') }}
+                </div>
+              </div>
+            </div>
             <div class="set-row">
               <div>
                 <div class="set-label">
@@ -483,35 +534,51 @@ function toggleReducedMotion() {
           </div>
         </template>
 
-        <!-- Notifications (future v0.4c) -->
+        <!-- Notifications (file-defined config, no UI editor — see notify docs) -->
         <template v-else-if="activeSection === 'notifications'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.notifications') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.notifications.desc') }}
+                </div>
+              </div>
+            </div>
             <EmptyState
               variant="plain"
-              :heading="t('settings.page.sections.notifications')"
+              :heading="t('settings.notifications.emptyHeading')"
+              :body="t('settings.notifications.futureNote')"
             >
               <template #icon>
                 <Bell :size="20" />
-              </template>
-              <template #body>
-                <span><FutureBadge version="v0.4" style="margin-right: var(--space-1)" /> {{ t('settings.notifications.futureNote') }}</span>
               </template>
             </EmptyState>
           </div>
         </template>
 
-        <!-- Maintenance config source (future v0.4) -->
+        <!-- Maintenance config source (file-defined config, no UI job editor) -->
         <template v-else-if="activeSection === 'maintenance'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.maintenance') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.maintenance.desc') }}
+                </div>
+              </div>
+            </div>
             <EmptyState
               variant="plain"
-              :heading="t('settings.page.sections.maintenance')"
+              :heading="t('settings.maintenance.emptyHeading')"
+              :body="t('settings.maintenance.futureNote')"
             >
               <template #icon>
                 <GitBranch :size="20" />
-              </template>
-              <template #body>
-                <span><FutureBadge version="v0.4" style="margin-right: var(--space-1)" /> {{ t('settings.maintenance.futureNote') }}</span>
               </template>
             </EmptyState>
           </div>
@@ -520,9 +587,19 @@ function toggleReducedMotion() {
         <!-- Terminal policy (session controls deferred to v0.8) -->
         <template v-else-if="activeSection === 'terminal'">
           <div class="card-b">
+            <div class="set-sechead">
+              <div>
+                <div class="h">
+                  {{ t('settings.page.sections.terminal') }}
+                </div>
+                <div class="d">
+                  {{ t('settings.terminal.desc') }}
+                </div>
+              </div>
+            </div>
             <EmptyState
               variant="plain"
-              :heading="t('settings.page.sections.terminal')"
+              :heading="t('settings.terminal.emptyHeading')"
             >
               <template #icon>
                 <SquareTerminal :size="20" />
@@ -636,12 +713,43 @@ function toggleReducedMotion() {
   overflow: hidden;
 }
 
+/* Panel height is content-driven — it grows and shrinks with the active
+   section. Empty states supply their own vertical rhythm via .card-b padding. */
 .settings-panel {
-  min-height: 280px;
+  align-self: start;
 }
 
 .card-b {
   padding: var(--space-4);
+}
+
+/* Section header — every section opens with a title + description, so
+   sections read consistently no matter how much content follows. */
+.set-sechead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3-5);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-sechead .h {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.set-sechead .d {
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  margin-top: var(--space-1);
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.set-sechead .right {
+  margin-left: auto;
+  flex: none;
 }
 
 .set-row {
@@ -653,7 +761,7 @@ function toggleReducedMotion() {
 }
 
 .set-row:first-child {
-  padding-top: var(--space-1);
+  padding-top: var(--space-3-5);
 }
 
 .set-row:last-child {
@@ -768,22 +876,6 @@ function toggleReducedMotion() {
   color: var(--danger);
   font-size: var(--text-sm);
   padding: var(--space-4);
-}
-
-.set-section-head {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--fg-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: var(--text-caption);
-  margin-bottom: var(--space-3);
-}
-
-.set-note {
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  margin: 0 0 var(--space-3);
 }
 
 .set-tbl {

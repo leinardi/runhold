@@ -2014,8 +2014,99 @@ button {
     border-color: var(--border-subtle);
 }
 
+/* Panel height is content-driven — it grows and shrinks with the active
+   section. Empty states supply their own vertical rhythm via .empty padding. */
 .settings-panel {
-    min-height: 280px;
+    align-self: start;
+}
+
+/* Section header — every section body opens with a title + description and an
+   optional right-aligned primary action, so sections read consistently no
+   matter how much (or how little) content follows. */
+.set-sechead {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3-5);
+    margin-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-sechead .h {
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+}
+
+.set-sechead .d {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    margin-top: var(--space-1);
+    line-height: 1.5;
+    max-width: 60ch;
+}
+
+.set-sechead .right {
+    margin-left: auto;
+    flex: none;
+}
+
+/* Read-only chip row (e.g. roles allowed to open terminals). */
+.set-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+}
+
+.set-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 26px;
+    padding: 0 var(--space-2-5);
+    border-radius: var(--radius-sm);
+    background: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+}
+
+.set-chip .mono {
+    font-family: var(--font-mono);
+}
+
+/* In-panel empty state — sits INSIDE the settings card, never a nested card. */
+.set-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-2-5);
+    padding: var(--space-10) var(--space-6);
+}
+
+.set-empty .eg {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--radius-lg);
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fg-subtle);
+}
+
+.set-empty .et {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    color: var(--fg);
+}
+
+.set-empty .em {
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+    max-width: 420px;
+    line-height: 1.55;
 }
 
 .set-row {
@@ -2027,7 +2118,7 @@ button {
 }
 
 .set-row:first-child {
-    padding-top: var(--space-1);
+    padding-top: var(--space-3-5);
 }
 
 .set-row:last-child {

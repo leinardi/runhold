@@ -224,7 +224,7 @@
     }
   ],
   "templates": [],
-  "hasThumbnailHtml": false,
+  "hasThumbnailHtml": true,
   "globalCssPaths": [
     "colors_and_type.css",
     "ui_kits/console/buttons.css",

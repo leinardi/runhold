@@ -20,7 +20,14 @@
 /* Settings — "boring and not used daily" (activity-settings.md). Sections:
    Authentication / RBAC / Agents / Registries / Notifications / Maintenance
    config source / Terminal policy / Audit sinks / Appearance. Appearance owns
-   the theme selector (theming-and-i18n.md → "lives under Settings → Appearance"). */
+   the theme selector (theming-and-i18n.md → "lives under Settings → Appearance").
+
+   The panel height is content-driven: sections carry different amounts of
+   configuration, so each renders at its own natural height. Appearance is
+   fully interactive; Registries shows a real-shaped read-only surface (no
+   in-console editor — config is file-defined). Notifications, Terminal
+   policy, and Audit sinks demonstrate the in-panel empty state for
+   file-defined or deferred config; the remainder are honest placeholders. */
 const SETTINGS_SECTIONS = [
   { id: "authentication", label: "Authentication", icon: "shield" },
   { id: "rbac", label: "RBAC", icon: "users" },
@@ -33,8 +40,192 @@ const SETTINGS_SECTIONS = [
   { id: "appearance", label: "Appearance", icon: "palette" }
 ];
 
+/* Section header: title + description on the left, optional action on the right. */
+function SecHead({ title, desc, action }) {
+  return (
+      <div className="set-sechead">
+        <div>
+          <div className="h">{title}</div>
+          {desc && <div className="d">{desc}</div>}</div>
+        {action && <div className="right">{action}</div>}
+      </div>
+  );
+}
+
+/* A single labelled control row (label + help on the left, control on the right). */
+function SetRow({ label, help, children }) {
+  return (
+      <div className="set-row">
+        <div>
+          <div className="set-label">{label}</div>
+          {help && <div className="set-help">{help}</div>}</div>
+        {children}
+      </div>
+  );
+}
+
+function Seg({ options, value, onChange, ariaLabel }) {
+  return (
+      <div className="seg" role="radiogroup" aria-label={ariaLabel}>
+        {options.map(([v, lbl, ic]) => (
+            <button key={v} role="radio" aria-checked={value === v} className={"seg-btn" + (value === v ? " on" : "")} onClick={() => onChange(v)}>
+              {ic && <Icon name={ic} size={14} />}{lbl}
+            </button>
+        ))}
+      </div>
+  );
+}
+
+function Switch({ checked, onChange, label }) {
+  return (
+      <button role="switch" aria-checked={checked} aria-label={label} className={"switch" + (checked ? " on" : "")}
+              onClick={() => onChange(!checked)}>
+        <span className="knob" />
+      </button>
+  );
+}
+
+/* ---- Appearance ---------------------------------------------------------- */
+function AppearanceSection({ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
+  return (
+      <div>
+        <SecHead title="Appearance" desc="Personal display preferences, stored per browser — they never change cluster configuration." />
+        <SetRow label="Theme" help="System follows your device appearance; Light and Dark override it.">
+          <Seg ariaLabel="Theme" value={theme} onChange={onTheme}
+               options={[["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]]} />
+        </SetRow>
+        <SetRow label="Reduce motion"
+                help="Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system preference.">
+          <Switch label="Reduce motion" checked={reducedMotion} onChange={onReducedMotion} />
+        </SetRow>
+        <SetRow label="Density" help="Comfortable spacing suits most operators; compact fits more rows on screen.">
+          <Seg ariaLabel="Density" value={density} onChange={onDensity}
+               options={[["comfortable", "Comfortable"], ["compact", "Compact"]]} />
+        </SetRow>
+      </div>
+  );
+}
+
+/* ---- Registries — content-rich table surface ----------------------------- */
+const REGISTRIES = [
+  { host: "docker.io", auth: "Anonymous", scope: "Library + public", images: 3, status: "ok" },
+  { host: "dhi.io", auth: "Token", scope: "Hardened base images", images: 1, status: "ok" },
+  { host: "ghcr.io/acme", auth: "PAT", scope: "acme private", images: 1, status: "danger", note: "401 — token expired" }
+];
+
+function RegistriesSection() {
+  return (
+      <div>
+        <SecHead title="Registries"
+                 desc="Registries Runhold pulls from to check for digest updates, configured via the controller's config file — there is no in-console editor. Anonymous registries need no secret; private ones authenticate with a token or PAT stored as a cluster secret." />
+        <div className="tbl-wrap" style={{ marginTop: "var(--space-3)" }}>
+          <table className="tbl">
+            <thead>
+            <tr>
+              <th>Registry</th>
+              <th>Auth</th>
+              <th>Scope</th>
+              <th className="num">Images</th>
+              <th>Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            {REGISTRIES.map((r) => (
+                <tr key={r.host}>
+                  <th scope="row" className="rowhead"><span className="mono" style={{ fontFamily: "var(--font-mono)" }}>{r.host}</span></th>
+                  <td>{r.auth}</td>
+                  <td style={{ color: "var(--fg-muted)" }}>{r.scope}</td>
+                  <td className="num">{r.images}</td>
+                  <td>{r.status === "danger"
+                      ? <Pill variant="danger">{r.note}</Pill>
+                      : <Pill variant="ok">Connected</Pill>}</td>
+                </tr>
+            ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
+          <Icon name="info" size={14} />
+          <span>Tokens are stored as cluster secrets and never displayed. A failing registry only blocks update checks for its own images.</span>
+        </div>
+      </div>
+  );
+}
+
+/* ---- Terminal policy — deferred to v0.8; session contents are never
+   recorded, permanently, not just "not yet implemented" — see AGENTS.md
+   "Never log/store/export ... terminal session contents." No recording-level
+   control is ever offered here. */
+function TerminalSection() {
+  return (
+      <div>
+        <SecHead title="Terminal policy"
+                 desc="Governs in-browser shell access to containers. Admin-only today; per-session policy controls are deferred." />
+        <SetEmpty icon="terminal-square" title="Session-policy controls deferred to v0.8"
+                  body="Terminal exec is available from the container and workload action bars. Every session is audited (start and end) — session contents are never recorded. Idle-timeout, resumable sessions, and session-ownership controls arrive in v0.8." />
+      </div>
+  );
+}
+
+/* ---- Notifications — file-defined config, no in-console editor ----------- */
+function NotificationsSection() {
+  return (
+      <div>
+        <SecHead title="Notifications"
+                 desc="Where Runhold sends operational alerts. Channels and routing are file-defined configuration — there is no in-console editor." />
+        <SetEmpty icon="bell" title="File-defined configuration"
+                  body="Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels, with dedup and per-job routing." />
+      </div>
+  );
+}
+
+/* ---- In-panel empty state ------------------------------------------------- */
+function SetEmpty({ icon, title, body, cta }) {
+  return (
+      <div className="set-empty">
+        <div className="eg"><Icon name={icon} size={20} /></div>
+        <div className="et">{title}</div>
+        {body && <div className="em">{body}</div>}
+        {cta && <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }}><Icon name="plus" size={14} />{cta}</button>}
+      </div>
+  );
+}
+
 function Settings({ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }) {
   const [section, setSection] = React.useState("appearance");
+  const meta = SETTINGS_SECTIONS.find((s) => s.id === section);
+
+  function renderSection() {
+    switch (section) {
+      case "appearance":
+        return <AppearanceSection {...{ theme, onTheme, reducedMotion, onReducedMotion, density, onDensity }} />;
+      case "registries":
+        return <RegistriesSection />;
+      case "terminal":
+        return <TerminalSection />;
+      case "notifications":
+        return <NotificationsSection />;
+      case "audit":
+        return (
+            <div>
+              <SecHead title="Audit sinks"
+                       desc="Forward the audit log to an external system for retention and compliance. The in-console log is always available regardless of sinks." />
+              <SetEmpty icon="archive" title="No audit sinks configured"
+                        body="Every privileged action is still recorded in the console audit log. Add a sink to stream those events to syslog, an S3 bucket, or an HTTP endpoint."
+                        cta="Add sink" />
+            </div>
+        );
+      default:
+        return (
+            <div>
+              <SecHead title={meta.label}
+                       desc="Part of the settings information architecture from the spec." />
+              <SetEmpty icon={meta.icon} title={meta.label}
+                        body="Part of the settings information architecture from the spec — a placeholder for the real configuration surface." />
+            </div>
+        );
+    }
+  }
 
   return (
       <div>
@@ -55,54 +246,7 @@ function Settings({ theme, onTheme, reducedMotion, onReducedMotion, density, onD
           </nav>
 
           <div className="card settings-panel">
-            {section === "appearance" ? (
-                <div className="card-b">
-                  <div className="set-row">
-                    <div>
-                      <div className="set-label">Theme</div>
-                      <div className="set-help">System follows your device appearance; Light and Dark override it.</div>
-                    </div>
-                    <div className="seg" role="radiogroup" aria-label="Theme">
-                      {[["system", "System", "monitor"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]].map(([v, lbl, ic]) => (
-                          <button key={v} role="radio" aria-checked={theme === v} className={"seg-btn" + (theme === v ? " on" : "")}
-                                  onClick={() => onTheme(v)}>
-                            <Icon name={ic} size={14} />{lbl}
-                          </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="set-row">
-                    <div>
-                      <div className="set-label">Reduce motion</div>
-                      <div className="set-help">Skeleton shimmer and transitions degrade to fades; drawers appear instantly. Defaults to your system
-                        preference.
-                      </div>
-                    </div>
-                    <button role="switch" aria-checked={reducedMotion} className={"switch" + (reducedMotion ? " on" : "")}
-                            onClick={() => onReducedMotion(!reducedMotion)}>
-                      <span className="knob" />
-                    </button>
-                  </div>
-                  <div className="set-row">
-                    <div>
-                      <div className="set-label">Density</div>
-                      <div className="set-help">Comfortable spacing suits most operators; compact fits more rows on screen.</div>
-                    </div>
-                    <div className="seg" role="radiogroup" aria-label="Density">
-                      {[["comfortable", "Comfortable"], ["compact", "Compact"]].map(([v, lbl]) => (
-                          <button key={v} role="radio" aria-checked={density === v} className={"seg-btn" + (density === v ? " on" : "")}
-                                  onClick={() => onDensity(v)}>{lbl}</button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-            ) : (
-                <div className="card-b">
-                  <Empty icon={SETTINGS_SECTIONS.find((s) => s.id === section).icon}
-                         title={SETTINGS_SECTIONS.find((s) => s.id === section).label}
-                         body="This section is part of the settings information architecture from the spec. Appearance is wired up in this kit; the rest are placeholders for the real configuration surfaces." />
-                </div>
-            )}
+            <div className="card-b">{renderSection()}</div>
           </div>
         </div>
       </div>

@@ -15,10 +15,11 @@
         "audit": "Audit sinks",
         "appearance": "Appearance"
       },
-      "placeholderBody": "This section is part of the settings information architecture from the spec. Appearance is wired up; the rest are placeholders for the real configuration surfaces.",
+      "placeholderBody": "This section is part of the settings information architecture from the spec — a placeholder for the real configuration surface.",
       "loadError": "Failed to load server configuration."
     },
     "authentication": {
+      "desc": "How the controller authenticates incoming requests.",
       "modeLabel": "Auth mode",
       "modeHelp": "How the controller authenticates incoming requests.",
       "modes": {
@@ -34,7 +35,7 @@
       "headerUserValue": "X-Forwarded-User"
     },
     "rbac": {
-      "heading": "Roles",
+      "desc": "Role assignments derived from the configured auth mode.",
       "tableActor": "Actor / token name",
       "tableRole": "Role",
       "empty": "No role assignments configured.",
@@ -42,6 +43,7 @@
       "roleViewer": "Viewer"
     },
     "agents": {
+      "desc": "Docker nodes enrolled with this controller and their connection status.",
       "tableHostname": "Hostname",
       "tableStatus": "Status",
       "tableEnrolled": "Enrolled",
@@ -49,26 +51,33 @@
       "empty": "No agents enrolled yet."
     },
     "registries": {
-      "heading": "Configured registries",
+      "desc": "Registries Runhold pulls from to check for digest updates. Credentials are stored as cluster secrets and never shown — only hostnames.",
       "tableHost": "Host",
-      "empty": "No private registries configured.",
-      "credNote": "Credentials are never shown — only hostnames."
+      "empty": "No private registries configured."
     },
     "audit": {
+      "desc": "Every mutating action is written to the audit log.",
       "heading": "Audit log",
       "body": "All mutating actions are written to the audit log. View the full history on the Activity page.",
       "activityLink": "Go to Activity"
     },
     "notifications": {
-      "futureNote": "Notification sinks arrive in v0.4."
+      "desc": "Notification channels and routing are file-defined configuration — there is no in-console editor.",
+      "emptyHeading": "File-defined configuration",
+      "futureNote": "Configured via the controller's notifications: YAML — Email, Webhook, Gotify, and Apprise channels. No in-console editor yet."
     },
     "maintenance": {
-      "futureNote": "Maintenance scheduling config arrives in v0.4."
+      "desc": "Where scheduled maintenance jobs are defined.",
+      "emptyHeading": "File-defined configuration",
+      "futureNote": "Maintenance jobs are file-defined configuration. A UI job editor arrives in a future release."
     },
     "terminal": {
+      "desc": "Governs in-browser shell access to containers.",
+      "emptyHeading": "Session-policy controls deferred",
       "futureNote": "Terminal exec is available from the container and workload action bars. Idle-timeout, resumable sessions, and session-ownership policy controls arrive in v0.8."
     },
     "appearance": {
+      "desc": "Personal display preferences, stored per browser — they never change cluster configuration.",
       "theme": {
         "label": "Theme",
         "help": "System follows your device appearance; Light and Dark override it.",

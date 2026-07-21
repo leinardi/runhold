@@ -66,8 +66,8 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
 ```
 
 - Back button, H1 with node name + agent pill + optional leader pill + optional disk pressure badge.
-- Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. All actions are disabled with explanatory tooltips when the
-  agent is offline.
+- Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. Actions are disabled with explanatory tooltips when the
+  agent is offline; `Run prune` is disabled permanently (see [Operational Actions](#operational-actions)).
 
 **Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. Collapses to 2 columns at
 ≤ 1024 px.
@@ -87,13 +87,11 @@ At ≤ 1024 px the grid collapses to single column.
 ## Operational Actions
 
 - **Inspect** — read-only engine info, labels, and Docker version data.
-- **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache). Always runs
-  before `Run prune`.
-- **Run prune** — executes a prune on the node. Requires the dangerous-action preflight (see
-  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)) and is also runnable on a schedule via
-  [Maintenance](maintenance.md). **Deferred (v0.4b):** only the job-level run (all nodes, or the job's configured node
-  list) and this page's node-scoped *preview* shipped in v0.4b — there is no node-scoped real-run endpoint yet, so the
-  button stays disabled with a pointer to the Maintenance prune job.
+- **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache).
+- **Run prune** — present in the action bar but permanently disabled: "Not available as a per-node action yet — run this node's prune from the
+  Maintenance page's prune job." A real per-node trigger, with its own dangerous-action preflight (see
+  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)), is deferred; today pruning runs via the prune job on
+  [Maintenance](maintenance.md) (manual trigger or schedule).
 - **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
 - **View agent logs** — opens the agent log stream in a contextual panel (see
   [Panels and overlays](panels-and-overlays.md#progressive-panel-states)).
@@ -119,9 +117,9 @@ Offline nodes are also surfaced cluster-wide via a banner (see
 
 ## Mobile and Responsive
 
-The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to single column at ≤ 1024 px. The `Run prune`
-action remains accessible behind a bottom-sheet action menu so an operator can clear disk space from a phone. Prune preview opens as a full-screen
-sheet. See [Viewports](viewports.md#dense-surface-notes).
+The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to single column at ≤ 1024 px. The action bar,
+including the disabled `Run prune` placeholder, remains accessible behind a bottom-sheet action menu. Prune preview opens as a full-screen sheet.
+See [Viewports](viewports.md#dense-surface-notes).
 
 ## Related
 
