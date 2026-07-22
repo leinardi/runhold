@@ -820,6 +820,11 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
+	previousUpdateState, err := hub.serviceUpdateState(ctx, rec.ServiceID)
+	if err != nil {
+		return err
+	}
+
 	params := &db.UpsertServiceParams{
 		ServiceID:       rec.ServiceID,
 		AgentID:         sql.NullString{String: agentID, Valid: true},
@@ -856,12 +861,50 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		},
 	}
 
-	err := hub.queries.UpsertService(ctx, params)
+	err = hub.queries.UpsertService(ctx, params)
 	if err != nil {
 		return fmt.Errorf("upsert service %q: %w", rec.ServiceID, err)
 	}
 
+	if previousUpdateState != "" && previousUpdateState != rec.UpdateState {
+		hub.publishServiceUpdateStatus(rec, previousUpdateState)
+	}
+
 	return nil
+}
+
+// serviceUpdateState returns the previously collected swarm.UpdateStatus.State for a service, or
+// "" if the service is new or has never had an update in progress — mirrors nodeStatus.
+func (hub *Hub) serviceUpdateState(ctx context.Context, serviceID string) (string, error) {
+	svc, err := hub.queries.GetServiceByID(ctx, serviceID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+
+		return "", fmt.Errorf("get service %q: %w", serviceID, err)
+	}
+
+	return svc.UpdateState.String, nil
+}
+
+// publishServiceUpdateStatus reports a service's swarm.UpdateStatus.State transition so the
+// notifier can detect update.failed/rolled_back (notifications.md); mirrors publishNodeStatus.
+func (hub *Hub) publishServiceUpdateStatus(rec *wire.ServiceRecord, previousState string) {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId":     rec.ServiceID,
+			"name":          rec.Name,
+			"state":         rec.UpdateState,
+			"previousState": previousState,
+			"message":       rec.UpdateMessage,
+		},
+	})
 }
 
 func (hub *Hub) upsertTask(ctx context.Context, agentID string, rec *wire.TaskRecord) error {

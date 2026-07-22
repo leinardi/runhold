@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,14 +38,25 @@ import (
 // there is no separate node lookup here (the Notifier is deliberately DB-free; see Notifier's
 // doc comment).
 const (
-	resourceTypeAgent = "agent"
-	resourceTypeNode  = "node"
+	resourceTypeAgent   = "agent"
+	resourceTypeNode    = "node"
+	resourceTypeService = "service"
 )
 
 // swarmNodeStateReady is Docker's NodeState value for a healthy node (github.com/docker/docker
 // api/types/swarm.NodeStateReady); any other value ("down", "disconnected", "unknown") is
 // node.unhealthy.
 const swarmNodeStateReady = "ready"
+
+// swarmUpdateStatePaused and swarmUpdateStateRollbackPrefix are Docker's own swarm.UpdateStatus.State
+// values (github.com/docker/docker api/types/swarm): "paused" is how Swarm reports an update that
+// stopped due to failure or breach of its update config; "rollback_*" covers the three rollback
+// phases (rollback_started/paused/completed). Mirrors internal/api/services/handler.go's
+// rollbackStatePrefix.
+const (
+	swarmUpdateStatePaused         = "paused"
+	swarmUpdateStateRollbackPrefix = "rollback_"
+)
 
 // defaultDedupWindow and defaultFlapSuppressionWindow apply when NotificationsConfig leaves the
 // corresponding duration at zero (notifications.md "Throttling and Deduplication" defaults).
@@ -168,6 +180,11 @@ func (notifier *Notifier) handle(ctx context.Context, evt eventbus.Event) {
 		if ok {
 			notifier.handleNodeStatus(ctx, payload["nodeId"], payload["status"])
 		}
+	case eventbus.EventServiceUpdateStatusChanged:
+		payload, ok := evt.Payload.(map[string]string)
+		if ok {
+			notifier.handleServiceUpdateStatus(ctx, payload)
+		}
 	default:
 	}
 }
@@ -239,6 +256,46 @@ func (notifier *Notifier) handleNodeStatus(ctx context.Context, nodeID, status s
 	})
 }
 
+// handleServiceUpdateStatus turns a swarm.UpdateStatus.State transition (published by
+// hub.publishServiceUpdateStatus on inventory ingest) into service.update_failed /
+// service.rolled_back — firing only on entry into the failed/rollback state, not on every
+// snapshot while it persists (dedup also catches repeats via (event_type, resource_id)).
+func (notifier *Notifier) handleServiceUpdateStatus(
+	ctx context.Context,
+	payload map[string]string,
+) {
+	serviceID, name := payload["serviceId"], payload["name"]
+	state, previousState := payload["state"], payload["previousState"]
+
+	if serviceID == "" {
+		return
+	}
+
+	switch {
+	case state == swarmUpdateStatePaused && previousState != swarmUpdateStatePaused:
+		notifier.dispatch(ctx, &Notification{
+			Event:        EventServiceUpdateFailed,
+			Severity:     EventServiceUpdateFailed.DefaultSeverity(),
+			ResourceType: resourceTypeService,
+			ResourceID:   serviceID,
+			Summary:      fmt.Sprintf("service %s update failed: %s", name, payload["message"]),
+			Link:         serviceLink(serviceID),
+			OccurredAt:   time.Now(),
+		})
+	case strings.HasPrefix(state, swarmUpdateStateRollbackPrefix) &&
+		!strings.HasPrefix(previousState, swarmUpdateStateRollbackPrefix):
+		notifier.dispatch(ctx, &Notification{
+			Event:        EventServiceRolledBack,
+			Severity:     EventServiceRolledBack.DefaultSeverity(),
+			ResourceType: resourceTypeService,
+			ResourceID:   serviceID,
+			Summary:      fmt.Sprintf("service %s rolled back automatically (%s)", name, state),
+			Link:         serviceLink(serviceID),
+			OccurredAt:   time.Now(),
+		})
+	}
+}
+
 // dispatch applies routing, then dedup, then delivers to every resolved channel. Route matching
 // runs first so an unrouted notification never consumes a dedup slot.
 func (notifier *Notifier) dispatch(ctx context.Context, note *Notification) {
@@ -277,4 +334,8 @@ func (notifier *Notifier) dispatch(ctx context.Context, note *Notification) {
 // (notifications.md "Notification Routing": "Include maintenance run-report links").
 func runLink(jobName, runID string) string {
 	return fmt.Sprintf("/maintenance/%s?runId=%s", jobName, runID)
+}
+
+func serviceLink(serviceID string) string {
+	return "/workloads/" + serviceID
 }

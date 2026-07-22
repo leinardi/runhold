@@ -45,9 +45,9 @@ const (
 	EventPruneThresholdExceeded EventName = "prune.threshold_exceeded"
 	EventPruneFailed            EventName = "prune.failed"
 
-	// EventServiceUpdateFailed and EventServiceRolledBack are registered here so routing config
-	// can reference them today, but nothing emits them yet — they ship with v0.5 drift detection
-	// (roadmap deferral, see Emitted).
+	// EventServiceUpdateFailed and EventServiceRolledBack are derived from Docker's own
+	// swarm.UpdateStatus.State on inventory ingest (hub.publishServiceUpdateStatus,
+	// notify.handleServiceUpdateStatus) — v0.5 drift detection.
 	EventServiceUpdateFailed EventName = "service.update_failed"
 	EventServiceRolledBack   EventName = "service.rolled_back"
 
@@ -73,13 +73,10 @@ var EventNames = []EventName{
 }
 
 // unemittedEvents have no runtime emitter yet in this release — they exist only so operators can
-// pre-configure routing. service.update_failed/service.rolled_back ship with v0.5 drift detection;
-// release.* ship with v0.7 (plan decision, roadmap §16.4c).
+// pre-configure routing. release.* ship with v0.7 (plan decision, roadmap §16.4c).
 var unemittedEvents = map[EventName]bool{
 	EventReleaseMajorAvailable:      true,
 	EventReleaseMinorPatchAvailable: true,
-	EventServiceUpdateFailed:        true,
-	EventServiceRolledBack:          true,
 }
 
 // Emitted reports whether this event has a runtime emitter wired in the current release.

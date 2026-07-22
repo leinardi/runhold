@@ -448,6 +448,133 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 	}
 }
 
+func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
+	srv, agentID, bus := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub, 100*time.Millisecond)
+
+	sendServiceSnapshot(t, ctx, conn, "svc-status-1", "updating")
+
+	firstSnapshotEvent := nextServiceUpdateStatusEvent(sub, 200*time.Millisecond)
+	if firstSnapshotEvent != nil {
+		t.Errorf(
+			"expected no service.update_status_changed on first snapshot, got %+v",
+			firstSnapshotEvent,
+		)
+	}
+
+	sendServiceSnapshot(t, ctx, conn, "svc-status-1", "paused")
+
+	transitionEvent := nextServiceUpdateStatusEvent(sub, 2*time.Second)
+	if transitionEvent == nil {
+		t.Fatal(
+			"expected a service.update_status_changed event on updating->paused transition, got none",
+		)
+	}
+
+	if transitionEvent["state"] != "paused" ||
+		transitionEvent["previousState"] != "updating" ||
+		transitionEvent["serviceId"] != "svc-status-1" {
+		t.Errorf(
+			"service.update_status_changed payload = %+v, want state=paused previousState=updating serviceId=svc-status-1",
+			transitionEvent,
+		)
+	}
+
+	sendServiceSnapshot(t, ctx, conn, "svc-status-1", "paused")
+
+	repeatEvent := nextServiceUpdateStatusEvent(sub, 200*time.Millisecond)
+	if repeatEvent != nil {
+		t.Errorf(
+			"expected no service.update_status_changed when state repeats, got %+v",
+			repeatEvent,
+		)
+	}
+}
+
+func sendServiceSnapshot(
+	t *testing.T,
+	ctx context.Context,
+	conn *websocket.Conn,
+	serviceID, updateState string,
+) {
+	t.Helper()
+
+	snapshot := wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{wire.KindService},
+		Services: []wire.ServiceRecord{{
+			ServiceID:   serviceID,
+			Name:        "svc-status-name",
+			Mode:        "replicated",
+			ImageRef:    "nginx:1.27",
+			UpdateState: updateState,
+		}},
+	}
+
+	rawPayload, marshalErr := json.Marshal(snapshot)
+	if marshalErr != nil {
+		t.Fatalf("marshal snapshot: %v", marshalErr)
+	}
+
+	env := wire.Envelope{
+		Type:    wire.TypeInventorySnapshot,
+		ID:      "snapshot-" + updateState,
+		Payload: rawPayload,
+	}
+
+	writeErr := wsjson.Write(ctx, conn, env)
+	if writeErr != nil {
+		t.Fatalf("write snapshot: %v", writeErr)
+	}
+}
+
+func nextServiceUpdateStatusEvent(
+	sub *eventbus.Subscription,
+	timeout time.Duration,
+) map[string]string {
+	deadline := time.After(timeout)
+
+	for {
+		select {
+		case evt := <-sub.C():
+			if evt.Type != eventbus.EventServiceUpdateStatusChanged {
+				continue
+			}
+
+			payload, ok := evt.Payload.(map[string]string)
+			if !ok {
+				continue
+			}
+
+			return payload
+		case <-deadline:
+			return nil
+		}
+	}
+}
+
 // drainEvents discards every event currently buffered (or arriving within timeout) on sub.
 func drainEvents(sub *eventbus.Subscription, timeout time.Duration) {
 	deadline := time.After(timeout)

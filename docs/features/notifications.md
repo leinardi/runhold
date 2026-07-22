@@ -24,11 +24,11 @@ node.unhealthy                — node reported degraded status
 
 Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
-All 13 names above are registered (valid in `notifications.routes[].match.event`) as of v0.4c, but
-emitters exist only for events with a runtime signal today: `digest_refresh.*`, `image_scan.completed`,
-`prune.*`, `agent.offline`, `node.unhealthy`. `service.update_failed`/`service.rolled_back` have no
-emitter until v0.5 drift detection lands; `release.*` have no emitter until v0.7. Routes referencing
-the unemitted events are accepted but will simply never fire in the meantime.
+All 13 names above are registered (valid in `notifications.routes[].match.event`). Emitters exist
+for every event with a runtime signal today: `digest_refresh.*`, `image_scan.completed`, `prune.*`,
+`agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back` (v0.5). `release.*`
+have no emitter until v0.7. Routes referencing the unemitted events are accepted but will simply
+never fire in the meantime.
 
 ## Notification Channels
 

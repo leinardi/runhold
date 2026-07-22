@@ -1,0 +1,134 @@
+//go:build integration
+
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package integration_test
+
+import (
+	"testing"
+
+	"github.com/docker/docker/api/types/swarm"
+	dockerclient "github.com/docker/docker/client"
+	"github.com/stretchr/testify/require"
+
+	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/testenv"
+)
+
+// forceServiceUpdateFailure updates a running service's image to a tag that cannot be pulled,
+// letting Swarm's own update supervisor (default FailureAction "pause" — no UpdateConfig is set
+// on the service spec) drive UpdateStatus.State from "updating" into "paused". This simulates an
+// operator/CI-triggered `docker service update` outside Runhold — exactly the runtime drift
+// service.update_failed detects (notifications.md, roadmap §16.5).
+func forceServiceUpdateFailure(t *testing.T, cl *testenv.Cluster, svcID string) {
+	t.Helper()
+
+	cli, err := dockerclient.NewClientWithOpts(
+		dockerclient.WithHost(cl.Manager.DockerHost),
+		dockerclient.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
+	t.Cleanup(func() { _ = cli.Close() })
+
+	svc, _, err := cli.ServiceInspectWithRaw(t.Context(), svcID, swarm.ServiceInspectOptions{})
+	require.NoError(t, err, "inspect service %s", svcID)
+
+	svc.Spec.TaskTemplate.ContainerSpec.Image = "alpine:runhold-notify-test-missing-tag"
+
+	_, err = cli.ServiceUpdate(
+		t.Context(),
+		svcID,
+		svc.Version,
+		svc.Spec,
+		swarm.ServiceUpdateOptions{},
+	)
+	require.NoError(t, err, "update service %s to unpullable image", svcID)
+}
+
+// TestE2E_V0_5_ServiceUpdateFailedNotification covers the v0.5 update/rollback forensics
+// notification path end-to-end (roadmap §16.5): the hub diffs each inventory snapshot's
+// swarm.UpdateStatus.State against the previously stored value (internal/transport/hub.
+// upsertService) and, on a genuine transition into Swarm's own "paused" failure state, publishes
+// service.update_failed to a configured webhook route.
+func TestE2E_V0_5_ServiceUpdateFailedNotification(t *testing.T) {
+	requireCluster(t)
+
+	sink := newWebhookSink(t)
+
+	notifCfg := config.NotificationsConfig{
+		Channels: config.NotificationChannelsConfig{
+			Webhook: config.WebhookChannelConfig{Enabled: true, URL: sink.srv.URL},
+		},
+		Routes: []config.NotificationRouteConfig{
+			{
+				Match:  config.NotificationRouteMatch{Event: "service.update_failed"},
+				SendTo: []string{"webhook"},
+			},
+		},
+	}
+
+	fix, _ := newMaintenanceControllerWithNotifications(
+		t, testBootstrapToken, config.MaintenanceConfig{}, notifCfg,
+	)
+
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	nodesUp := poll(t, inventoryWait, func() bool {
+		var result []map[string]any
+
+		fix.get(t, "/api/nodes", &result)
+
+		return len(result) > 0
+	})
+	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+
+	svcID := deployService(
+		t, cluster, "wi2-update-failed", v3AlpineImage, []string{"sleep", "3600"}, "",
+	)
+
+	servicesUp := poll(t, containerRegisterWait, func() bool {
+		var result struct {
+			Items []struct {
+				ServiceID string `json:"serviceId"`
+			} `json:"items"`
+		}
+
+		fix.get(t, "/api/services", &result)
+
+		return len(result.Items) > 0
+	})
+	require.True(
+		t, servicesUp, "service must appear in /api/services within %s", containerRegisterWait,
+	)
+
+	forceServiceUpdateFailure(t, cluster, svcID)
+
+	delivered := poll(t, containerRegisterWait, func() bool { return sink.count() >= 1 })
+	require.True(
+		t, delivered,
+		"webhook route must receive service.update_failed within %s", containerRegisterWait,
+	)
+
+	note := sink.last()
+	require.Equal(t, "service.update_failed", note.Event)
+	require.Equal(t, "service", note.ResourceType)
+	require.Equal(t, svcID, note.ResourceID)
+}

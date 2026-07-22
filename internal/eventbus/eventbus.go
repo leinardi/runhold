@@ -37,7 +37,13 @@ const (
 	EventInventoryUpdated       EventType = "inventory.updated"
 	EventContainerStatusChanged EventType = "container.status_changed"
 	EventServiceStatusChanged   EventType = "service.status_changed"
-	EventAgentStatusChanged     EventType = "agent.status_changed"
+	// EventServiceUpdateStatusChanged is published when a service's swarm.UpdateStatus.State
+	// (update/rollback forensics, §7.3.1) changes across an inventory snapshot — distinct from
+	// EventServiceStatusChanged, which reports desired/running replica drift, not Docker's own
+	// rollout state. Consumed by the notifier to detect service.update_failed/service.rolled_back
+	// (notifications.md).
+	EventServiceUpdateStatusChanged EventType = "service.update_status_changed"
+	EventAgentStatusChanged         EventType = "agent.status_changed"
 	// EventNodeStatusChanged is published when a node's Swarm status (ready/down/disconnected
 	// /unknown, from Docker's own NodeState) changes across an inventory snapshot — distinct from
 	// EventAgentStatusChanged, which reports the agent WS connection / local Docker daemon health,

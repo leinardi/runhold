@@ -510,14 +510,118 @@ func TestNotifier_AgentDegradedNeverNotifiesNodeUnhealthy(t *testing.T) {
 	}
 }
 
+func TestNotifier_ServiceUpdateFailedFiresOnPause(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId": "svc-1", "name": "web", "state": "paused", "previousState": "updating",
+			"message": "update paused due to failure",
+		},
+	})
+
+	note := waitForOneCall(t, webhook)
+	if note.Event != notify.EventServiceUpdateFailed {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceUpdateFailed)
+	}
+
+	if note.ResourceID != "svc-1" {
+		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-1")
+	}
+}
+
+func TestNotifier_ServiceRolledBackFiresOnRollbackEntry(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId":     "svc-2",
+			"name":          "api",
+			"state":         "rollback_started",
+			"previousState": "paused",
+		},
+	})
+
+	note := waitForOneCall(t, webhook)
+	if note.Event != notify.EventServiceRolledBack {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceRolledBack)
+	}
+
+	if note.ResourceID != "svc-2" {
+		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-2")
+	}
+}
+
+// TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires guards against re-firing
+// service.rolled_back on every rollback phase transition (rollback_started -> rollback_paused ->
+// rollback_completed) — it must fire once, on entry into the rollback_* family.
+func TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId": "svc-3", "name": "api", "state": "rollback_completed",
+			"previousState": "rollback_started",
+		},
+	})
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf("expected an in-family rollback phase advance to never re-notify, got %+v", calls)
+	}
+}
+
+func TestNotifier_ServiceUpdateCompletedNeverNotifies(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId": "svc-4", "name": "web", "state": "completed", "previousState": "updating",
+		},
+	})
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf("expected a successful update completion to never notify, got %+v", calls)
+	}
+}
+
 func TestEventName_Emitted(t *testing.T) {
 	t.Parallel()
 
 	deferred := []notify.EventName{
 		notify.EventReleaseMajorAvailable,
 		notify.EventReleaseMinorPatchAvailable,
-		notify.EventServiceUpdateFailed,
-		notify.EventServiceRolledBack,
 	}
 
 	for _, event := range deferred {
@@ -534,6 +638,8 @@ func TestEventName_Emitted(t *testing.T) {
 		notify.EventPruneCompleted,
 		notify.EventPruneThresholdExceeded,
 		notify.EventPruneFailed,
+		notify.EventServiceUpdateFailed,
+		notify.EventServiceRolledBack,
 		notify.EventAgentOffline,
 		notify.EventNodeUnhealthy,
 	}
