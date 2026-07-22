@@ -149,6 +149,9 @@ maintenance:
       on_success: false
       on_reclaimed_space_over: 5GB
       on_failure: true
+events:
+  retention: 168h
+  prune_interval: 1h
 notifications:
   routes: []
   dedup_window: 15m
@@ -163,6 +166,17 @@ notifications:
     apprise:
       enabled: false
 `
+
+// EventsConfig controls retention of the Docker daemon events forwarded by agents and
+// persisted for the service event timeline (roadmap §16.5). Unbounded retention is not
+// offered: a busy daemon emits events continuously, so the table must be pruned.
+type EventsConfig struct {
+	// Retention is how long a persisted Docker event is kept, measured from its
+	// daemon-reported time.
+	Retention time.Duration `koanf:"retention"`
+	// PruneInterval is how often the retention sweep runs.
+	PruneInterval time.Duration `koanf:"prune_interval"`
+}
 
 // ServerConfig holds HTTP server settings.
 type ServerConfig struct {
@@ -451,6 +465,7 @@ type Config struct {
 	Image         ImageConfig         `koanf:"image"`
 	Terminal      TerminalConfig      `koanf:"terminal"`
 	Maintenance   MaintenanceConfig   `koanf:"maintenance"`
+	Events        EventsConfig        `koanf:"events"`
 	Notifications NotificationsConfig `koanf:"notifications"`
 	Registries    []RegistryConfig    `koanf:"registries"`
 }
@@ -493,7 +508,32 @@ func Load(configPath string) (*Config, error) {
 		return nil, err
 	}
 
+	err = validateEvents(&cfg.Events)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+// validateEvents rejects a non-positive Docker-event retention window rather than silently
+// treating it as "keep forever", which would let the docker_events table grow without bound.
+func validateEvents(cfg *EventsConfig) error {
+	if cfg.Retention <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"events.retention %q: must be a positive duration",
+			cfg.Retention,
+		)
+	}
+
+	if cfg.PruneInterval <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"events.prune_interval %q: must be a positive duration",
+			cfg.PruneInterval,
+		)
+	}
+
+	return nil
 }
 
 // validateMaintenance checks the scheduled-maintenance config: timezone, cron expressions, and

@@ -195,6 +195,10 @@ func (coll *Collector) sendSnapshot(ctx context.Context, sendFn SendFn) error {
 func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sendFn SendFn) {
 	log := logger.L()
 
+	// Forward the raw event first: the inventory refresh below reports current state, which
+	// cannot reconstruct the individual transition the timeline needs.
+	forwardDockerEvent(msg, sendFn)
+
 	isRemove := msg.Action == events.ActionDestroy || msg.Action == events.ActionRemove
 
 	switch msg.Type {

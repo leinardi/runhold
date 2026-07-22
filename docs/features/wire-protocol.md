@@ -272,6 +272,48 @@ Contains only the changed or removed resources.
 
 The controller applies upserts first, then removes.
 
+#### `docker.event`
+
+A single raw Docker daemon event, forwarded alongside — not instead of — the `inventory.delta`
+the same daemon event triggers. The delta reports *current state*; this message preserves the
+individual *transition*, which is what the persisted service event timeline is built from.
+
+```json
+{
+  "type": "docker.event",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "type": "container",
+    "action": "die",
+    "actorId": "9f3c...",
+    "actorName": "web.1.abc123",
+    "serviceId": "svc-abc",
+    "containerId": "9f3c...",
+    "scope": "local",
+    "attributes": {
+      "image": "nginx:1.27",
+      "exitCode": "137"
+    },
+    "occurredAt": "2026-01-01T12:00:00Z"
+  }
+}
+```
+
+`type` is one of `container`, `service`, `network`, `volume` — the same set the agent's event
+subscription filters on. `serviceId` is populated for service events and for Swarm task
+containers; `containerId` only for container events.
+
+`attributes` is **not** the daemon's full actor attribute map: Docker puts every label of the
+object in there, so the agent forwards only an allow-list of identity and outcome keys
+(`name`, `image`, `exitCode`, `signal`, `driver`, `type`, `container`, `replicas.*`,
+`updatestate.*`, and the Swarm/Compose correlation labels). Operator-authored labels and
+environment values are never forwarded or persisted.
+
+The controller persists each event to `docker_events` (pruned per `events.retention`) and
+republishes it to browsers on `/api/stream/events` as `docker.event`, with the observing
+`agentId` added.
+
 #### `action.result`
 
 Reply to a controller `action.request`. Uses the same `id` as the request.
@@ -478,6 +520,7 @@ Agent                                 Controller
   |<-- action.request --------------------|  (e.g. container.restart)
   |-- action.result ------------------->  |
   |                                       |
+  |-- docker.event (on Docker event) --> |
   |-- inventory.delta (on Docker event)-> |
   |                                       |
   |   (network partition)                 |

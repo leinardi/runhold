@@ -239,6 +239,25 @@ type OpsHistory struct {
 	DetailJSON  sql.NullString
 }
 
+// DockerEvent mirrors a row in the docker_events table — a single raw Docker daemon event
+// forwarded by an agent (roadmap §16.5). Append-only history feeding the combined service
+// event timeline, pruned after the configured retention window. Attributes hold only the
+// allow-listed actor keys the agent forwards; operator labels are never stored.
+type DockerEvent struct {
+	ID          int64
+	AgentID     string
+	Type        string // container / service / network / volume
+	Action      string // start, die, update, ...
+	ActorID     string
+	ActorName   string
+	ServiceID   sql.NullString // correlation only; the service row may already be gone
+	ContainerID sql.NullString // correlation only; the container row may already be gone
+	Scope       string
+	Attributes  map[string]string
+	OccurredAt  time.Time // daemon-reported event time
+	ReceivedAt  time.Time // controller ingest time
+}
+
 type ImageUpdateHistory struct {
 	ID            string
 	ServiceID     string

@@ -2580,6 +2580,7 @@ paths:
         - `service.status_changed` — a service changed state
         - `agent.status_changed` — an agent went online/offline/degraded
         - `audit.event` — a mutating action completed
+        - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`
 
         No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
         `Authorization` header or as a `?token=` query parameter (for browser WebSocket

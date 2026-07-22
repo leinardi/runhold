@@ -64,6 +64,11 @@ const (
 	EventJobRunStarted   EventType = "job.run_started"
 	EventJobRunCompleted EventType = "job.run_completed"
 	EventJobRunSkipped   EventType = "job.run_skipped"
+
+	// EventDockerEvent republishes a raw Docker daemon event forwarded by an agent
+	// (roadmap §16.5). Distinct from EventInventoryUpdated, which only reports that current
+	// state changed: this carries the individual transition the service timeline is built from.
+	EventDockerEvent EventType = "docker.event"
 )
 
 // Event is a single published message on the bus.

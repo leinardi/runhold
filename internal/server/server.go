@@ -83,6 +83,7 @@ type Server struct {
 	authCfg            config.AuthConfig
 	imagePolicyDefault string
 	registryHosts      []string
+	queries            *db.Queries
 	agentsHdl          *agents.Handler
 	nodesHdl           *nodes.Handler
 	servicesHdl        *services.Handler
@@ -192,6 +193,7 @@ func New(
 		authCfg:            authCfg,
 		imagePolicyDefault: imageCfg.UpdatePolicy,
 		registryHosts:      registryHosts,
+		queries:            queries,
 		agentsHdl:          agentsHdl,
 		nodesHdl:           nodesHdl,
 		servicesHdl:        servicesHdl,
@@ -267,6 +269,28 @@ func (srv *Server) StartupSweep(ctx context.Context) {
 	}()
 }
 
+// StartEventRetention starts the background sweep that prunes persisted Docker daemon events
+// older than the configured retention window (roadmap §16.5). The docker_events table is
+// append-only and fed by every daemon event on every node, so it must be bounded. The first
+// sweep runs immediately: a controller restarted after a long downtime should not carry the
+// whole backlog until the first tick.
+func (srv *Server) StartEventRetention(ctx context.Context, cfg config.EventsConfig) {
+	go func() {
+		ticker := time.NewTicker(cfg.PruneInterval)
+		defer ticker.Stop()
+
+		for {
+			srv.pruneDockerEvents(ctx, cfg.Retention)
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
 // StartMaintenance recovers any run left in "running" status by a previous crash — this must
 // happen before the scheduler starts dispatching, so a crash never leaves a stale row masking a
 // real in-flight run (maintenance.md §10.11) — then starts the maintenance scheduler.
@@ -307,6 +331,13 @@ func (srv *Server) Shutdown(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+func (srv *Server) pruneDockerEvents(ctx context.Context, retention time.Duration) {
+	err := srv.queries.DeleteStaleDockerEvents(ctx, time.Now().UTC().Add(-retention))
+	if err != nil {
+		logger.L().Warn("prune docker events", slog.String("err", err.Error()))
+	}
 }
 
 func (srv *Server) buildRouter() *chi.Mux {

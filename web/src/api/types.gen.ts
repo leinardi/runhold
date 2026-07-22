@@ -2010,7 +2010,7 @@ export interface paths {
          * Real-time event stream (WebSocket)
          * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
-         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed
+         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`
          *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
          */
         get: {

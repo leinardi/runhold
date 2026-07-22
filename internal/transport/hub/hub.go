@@ -539,6 +539,11 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		}
 	case wire.TypeInventoryDelta:
 		// wired in WP 4: agent-side delta collectors
+	case wire.TypeDockerEvent:
+		err := hub.handleDockerEvent(ctx, sess, env)
+		if err != nil {
+			return fmt.Errorf("handle docker event: %w", err)
+		}
 	case wire.TypeActionRequest:
 		// controller→agent only; ignore if agent sends it
 	case wire.TypeActionResult:

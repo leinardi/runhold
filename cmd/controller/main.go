@@ -112,6 +112,7 @@ func run() error {
 		regClient,
 	)
 	srv.StartupSweep(ctx)
+	srv.StartEventRetention(ctx, cfg.Events)
 	srv.StartMaintenance(ctx)
 	srv.StartNotifications(ctx)
 

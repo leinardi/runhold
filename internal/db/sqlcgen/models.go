@@ -75,6 +75,21 @@ type Container struct {
 	ImageDigest    sql.NullString
 }
 
+type DockerEvent struct {
+	ID             int64
+	AgentID        string
+	Type           string
+	Action         string
+	ActorID        string
+	ActorName      string
+	ServiceID      sql.NullString
+	ContainerID    sql.NullString
+	Scope          string
+	AttributesJson sql.NullString
+	OccurredAt     string
+	ReceivedAt     string
+}
+
 type ImageCheck struct {
 	ImageRef      string
 	Platform      string

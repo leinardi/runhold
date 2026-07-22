@@ -38,6 +38,7 @@ const (
 	TypeHeartbeat         MessageType = "heartbeat"
 	TypeInventorySnapshot MessageType = "inventory.snapshot"
 	TypeInventoryDelta    MessageType = "inventory.delta"
+	TypeDockerEvent       MessageType = "docker.event"
 	TypeActionRequest     MessageType = "action.request"
 	TypeActionResult      MessageType = "action.result"
 	TypeLogsChunk         MessageType = "logs.chunk"

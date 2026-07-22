@@ -294,7 +294,9 @@ func setupHubServerWithQueries(t *testing.T) (*httptest.Server, *hub.Hub, string
 
 // setupHubServerWithBus is like setupHubServer but wires a real eventbus.Bus so a test can
 // observe published events (e.g. node.status_changed) instead of just persisted rows.
-func setupHubServerWithBus(t *testing.T) (*httptest.Server, string, *eventbus.Bus) {
+func setupHubServerWithBus(
+	t *testing.T,
+) (*httptest.Server, string, *eventbus.Bus, *db.Queries) {
 	t.Helper()
 
 	sqlDB, err := db.Open(context.Background(), ":memory:")
@@ -340,7 +342,7 @@ func setupHubServerWithBus(t *testing.T) (*httptest.Server, string, *eventbus.Bu
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return srv, agentID, bus
+	return srv, agentID, bus, queries
 }
 
 // sendNodeSnapshot dials (or reuses an existing) WS connection and sends a one-node inventory
@@ -389,7 +391,7 @@ func sendNodeSnapshot(
 // "node.unhealthy" must come from a node's own Swarm status, not agent.status_changed): no event
 // on a node's first snapshot, an event on a real transition, and no event when status repeats.
 func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
-	srv, agentID, bus := setupHubServerWithBus(t)
+	srv, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -449,7 +451,7 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 }
 
 func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
-	srv, agentID, bus := setupHubServerWithBus(t)
+	srv, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -1195,5 +1197,117 @@ func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
 	_, ok := h.TerminalSessionAgentID(sessionID)
 	if ok {
 		t.Error("terminal sink should be removed after agent disconnect")
+	}
+}
+
+func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
+	srv, agentID, bus, queries := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub, 100*time.Millisecond)
+
+	occurred := time.Now().UTC().Truncate(time.Second)
+
+	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
+		Type:        "container",
+		Action:      "die",
+		ActorID:     "cnt-evt-1",
+		ActorName:   "web.1.abc",
+		ServiceID:   "svc-evt-1",
+		ContainerID: "cnt-evt-1",
+		Scope:       "local",
+		Attributes:  map[string]string{"exitCode": "137"},
+		OccurredAt:  occurred,
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal docker event: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeDockerEvent,
+		ID:      "docker-event-1",
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write docker event: %v", writeErr)
+	}
+
+	published := nextDockerEvent(sub, 2*time.Second)
+	if published == nil {
+		t.Fatal("expected a docker.event on the bus, got none")
+	}
+
+	if published.AgentID != agentID || published.Action != "die" {
+		t.Errorf("published event: got agent %q action %q, want %q/die",
+			published.AgentID, published.Action, agentID)
+	}
+
+	stored, err := queries.ListDockerEventsByService(ctx, "svc-evt-1", 10)
+	if err != nil {
+		t.Fatalf("list stored docker events: %v", err)
+	}
+
+	if len(stored) != 1 {
+		t.Fatalf("stored events: got %d, want 1", len(stored))
+	}
+
+	if stored[0].AgentID != agentID {
+		t.Errorf("stored agent id: got %q, want %q", stored[0].AgentID, agentID)
+	}
+
+	if stored[0].Attributes["exitCode"] != "137" {
+		t.Errorf("stored exitCode: got %q, want 137", stored[0].Attributes["exitCode"])
+	}
+
+	if !stored[0].OccurredAt.Equal(occurred) {
+		t.Errorf("stored occurred_at: got %v, want %v", stored[0].OccurredAt, occurred)
+	}
+}
+
+// nextDockerEvent returns the payload of the next docker.event received within timeout,
+// discarding other event types, or nil if none arrives.
+func nextDockerEvent(
+	sub *eventbus.Subscription,
+	timeout time.Duration,
+) *hub.DockerEventBusPayload {
+	deadline := time.After(timeout)
+
+	for {
+		select {
+		case evt := <-sub.C():
+			if evt.Type != eventbus.EventDockerEvent {
+				continue
+			}
+
+			payload, ok := evt.Payload.(hub.DockerEventBusPayload)
+			if !ok {
+				return nil
+			}
+
+			return &payload
+		case <-deadline:
+			return nil
+		}
 	}
 }

@@ -22,6 +22,7 @@ package db_test
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
@@ -733,5 +734,155 @@ func TestMarkOrphanedOpsRuns(t *testing.T) {
 
 	if run.Status != "failed" {
 		t.Errorf("status after orphan recovery: got %q, want failed", run.Status)
+	}
+}
+
+func TestDockerEvents_InsertListAndPrune(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC().Truncate(time.Second)
+
+	recent := &db.InsertDockerEventParams{
+		AgentID:     "agent-1",
+		Type:        "container",
+		Action:      "die",
+		ActorID:     "cnt-1",
+		ActorName:   "web.1.abc",
+		ServiceID:   "svc-1",
+		ContainerID: "cnt-1",
+		Scope:       "local",
+		Attributes:  map[string]string{"exitCode": "137", "image": "nginx:1.27"},
+		OccurredAt:  now,
+		ReceivedAt:  now,
+	}
+
+	err := queries.InsertDockerEvent(ctx, recent)
+	if err != nil {
+		t.Fatalf("insert recent docker event: %v", err)
+	}
+
+	stale := *recent
+	stale.Action = "start"
+	stale.OccurredAt = now.Add(-48 * time.Hour)
+
+	err = queries.InsertDockerEvent(ctx, &stale)
+	if err != nil {
+		t.Fatalf("insert stale docker event: %v", err)
+	}
+
+	byService, err := queries.ListDockerEventsByService(ctx, "svc-1", 10)
+	if err != nil {
+		t.Fatalf("list docker events by service: %v", err)
+	}
+
+	if len(byService) != 2 {
+		t.Fatalf("events for svc-1: got %d, want 2", len(byService))
+	}
+
+	// Newest first, and the allow-listed attributes survive the JSON round-trip.
+	if byService[0].Action != "die" {
+		t.Errorf("first event action: got %q, want die", byService[0].Action)
+	}
+
+	if byService[0].Attributes["exitCode"] != "137" {
+		t.Errorf("exitCode attribute: got %q, want 137", byService[0].Attributes["exitCode"])
+	}
+
+	if !byService[0].OccurredAt.Equal(now) {
+		t.Errorf("occurred_at: got %v, want %v", byService[0].OccurredAt, now)
+	}
+
+	byContainer, err := queries.ListDockerEventsByContainer(ctx, "cnt-1", 1)
+	if err != nil {
+		t.Fatalf("list docker events by container: %v", err)
+	}
+
+	if len(byContainer) != 1 {
+		t.Fatalf("limited container events: got %d, want 1", len(byContainer))
+	}
+
+	err = queries.DeleteStaleDockerEvents(ctx, now.Add(-24*time.Hour))
+	if err != nil {
+		t.Fatalf("delete stale docker events: %v", err)
+	}
+
+	remaining, err := queries.ListDockerEventsByService(ctx, "svc-1", 10)
+	if err != nil {
+		t.Fatalf("list after prune: %v", err)
+	}
+
+	if len(remaining) != 1 || remaining[0].Action != "die" {
+		t.Fatalf("after prune: got %d events, want only the recent one", len(remaining))
+	}
+}
+
+// TestDockerEvents_SubSecondOrderingAndCutoff pins the storage format against lexical-compare
+// bugs. SQLite compares TEXT byte-wise, so a variable-width timestamp (Go's RFC3339Nano trims
+// trailing zeros) makes "…:05.1Z" sort *before* "…:05Z": the retention cutoff would then
+// delete events newer than it, and ORDER BY would put whole-second events ahead of later
+// fractional ones.
+func TestDockerEvents_SubSecondOrderingAndCutoff(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	cutoff := time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)
+
+	insert := func(action string, occurredAt time.Time) {
+		t.Helper()
+
+		err := queries.InsertDockerEvent(ctx, &db.InsertDockerEventParams{
+			AgentID:    "agent-1",
+			Type:       "container",
+			Action:     action,
+			ActorID:    "cnt-1",
+			ServiceID:  "svc-order",
+			OccurredAt: occurredAt,
+			ReceivedAt: occurredAt,
+		})
+		if err != nil {
+			t.Fatalf("insert %s: %v", action, err)
+		}
+	}
+
+	// Exactly at the cutoff second, and 100 ms after it — the fractional one is NEWER.
+	insert("at-cutoff", cutoff)
+	insert("after-cutoff", cutoff.Add(100*time.Millisecond))
+	insert("before-cutoff", cutoff.Add(-time.Second))
+
+	listed, err := queries.ListDockerEventsByService(ctx, "svc-order", 10)
+	if err != nil {
+		t.Fatalf("list docker events: %v", err)
+	}
+
+	gotOrder := make([]string, 0, len(listed))
+	for _, evt := range listed {
+		gotOrder = append(gotOrder, evt.Action)
+	}
+
+	wantOrder := []string{"after-cutoff", "at-cutoff", "before-cutoff"}
+	if !slices.Equal(gotOrder, wantOrder) {
+		t.Errorf("newest-first order: got %v, want %v", gotOrder, wantOrder)
+	}
+
+	err = queries.DeleteStaleDockerEvents(ctx, cutoff)
+	if err != nil {
+		t.Fatalf("delete stale docker events: %v", err)
+	}
+
+	remaining, err := queries.ListDockerEventsByService(ctx, "svc-order", 10)
+	if err != nil {
+		t.Fatalf("list after prune: %v", err)
+	}
+
+	gotRemaining := make([]string, 0, len(remaining))
+	for _, evt := range remaining {
+		gotRemaining = append(gotRemaining, evt.Action)
+	}
+
+	// Only the strictly-older event is stale; the one 100 ms past the cutoff must survive.
+	wantRemaining := []string{"after-cutoff", "at-cutoff"}
+	if !slices.Equal(gotRemaining, wantRemaining) {
+		t.Errorf("after prune at cutoff: got %v, want %v", gotRemaining, wantRemaining)
 	}
 }

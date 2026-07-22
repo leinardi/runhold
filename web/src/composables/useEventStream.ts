@@ -48,6 +48,16 @@ interface JobRunPayload {
   reason?: string
 }
 
+interface DockerEventPayload {
+  agentId?: string
+  type?: string
+  action?: string
+  actorId?: string
+  serviceId?: string
+  containerId?: string
+  occurredAt?: string
+}
+
 interface LogsChunkPayload {
   streamId: string
   lines: LogLine[]
@@ -94,6 +104,13 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
     },
     'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
+    // A raw Docker daemon event forwarded by an agent. The controller has already persisted it
+    // before publishing, so invalidating here re-reads a timeline that includes this event.
+    'docker.event': (payload) => {
+      const p = payload as DockerEventPayload | undefined
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
+    },
     'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),
     'digest_refresh.applied': (payload) => {
       const p = payload as GenericPayload | undefined

@@ -22,8 +22,12 @@
 package integration_test
 
 import (
+	"context"
+	"strings"
 	"testing"
 
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 	"github.com/docker/docker/api/types/swarm"
 	dockerclient "github.com/docker/docker/client"
 	"github.com/stretchr/testify/require"
@@ -131,4 +135,71 @@ func TestE2E_V0_5_ServiceUpdateFailedNotification(t *testing.T) {
 	require.Equal(t, "service.update_failed", note.Event)
 	require.Equal(t, "service", note.ResourceType)
 	require.Equal(t, svcID, note.ResourceID)
+}
+
+// TestE2E_V0_5_DockerEventStream covers the live Docker event stream end-to-end (roadmap
+// §16.5): the agent forwards each raw daemon event as a docker.event wire message, the hub
+// persists it to docker_events and republishes it to browsers on /api/stream/events. The
+// assertion deliberately reads the browser stream rather than the DB, since that is the
+// contract the UI consumes.
+func TestE2E_V0_5_DockerEventStream(t *testing.T) {
+	requireCluster(t)
+
+	fix := newController(t, testBootstrapToken)
+
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	nodesUp := poll(t, inventoryWait, func() bool {
+		var result []map[string]any
+
+		fix.get(t, "/api/nodes", &result)
+
+		return len(result) > 0
+	})
+	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+
+	wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
+
+	wsCtx, wsCancel := context.WithTimeout(t.Context(), containerRegisterWait)
+	defer wsCancel()
+
+	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
+	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
+	require.NoError(t, dialErr, "dial WS event stream")
+
+	defer conn.CloseNow()
+
+	// Deploying after the stream is open guarantees the resulting daemon events are observed
+	// live rather than raced against the subscription.
+	_ = deployService(
+		t, cluster, "wi4-docker-events", v3AlpineImage, []string{"sleep", "3600"}, "",
+	)
+
+	var observed struct {
+		Type    string `json:"type"`
+		Payload struct {
+			AgentID string `json:"agentId"`
+			Type    string `json:"type"`
+			Action  string `json:"action"`
+			ActorID string `json:"actorId"`
+		} `json:"payload"`
+	}
+
+	found := false
+
+	for !found {
+		readErr := wsjson.Read(wsCtx, conn, &observed)
+		if readErr != nil {
+			break
+		}
+
+		found = observed.Type == "docker.event"
+	}
+
+	require.True(t, found, "expected a docker.event on the WS stream within %s",
+		containerRegisterWait)
+	require.Equal(t, agentID, observed.Payload.AgentID, "event must name the observing agent")
+	require.NotEmpty(t, observed.Payload.Action, "event must carry a daemon action")
+	require.NotEmpty(t, observed.Payload.ActorID, "event must carry an actor id")
 }

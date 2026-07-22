@@ -289,6 +289,48 @@ Index: `CREATE INDEX ON ops_history(job_type)`.
 
 ---
 
+## docker_events
+
+Raw Docker daemon events forwarded by agents (§16.5). Append-only history — unlike the
+inventory tables, which hold current state only — feeding the combined service event
+timeline. Introduced in v0.5.
+
+Rows are pruned by a controller-side sweep after `events.retention` (default 7 days), run
+every `events.prune_interval` (default 1 h). A busy daemon emits events continuously, so an
+unbounded table is not an option and "keep forever" is rejected at config load.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | INTEGER | PK |  |
+| `agent_id` | TEXT | NOT NULL | Agent that observed the event. |
+| `type` | TEXT | NOT NULL | `container`, `service`, `network`, `volume`. |
+| `action` | TEXT | NOT NULL | `start`, `die`, `update`, … |
+| `actor_id` | TEXT | NOT NULL | ID of the object the event is about. |
+| `actor_name` | TEXT | NOT NULL | Daemon-reported name; `''` when absent. |
+| `service_id` | TEXT |  | Correlation only — no FK; events outlive inventory rows. |
+| `container_id` | TEXT |  | Correlation only — no FK. |
+| `scope` | TEXT | NOT NULL | `local` or `swarm`. |
+| `attributes_json` | TEXT |  | JSON: allow-listed actor attributes only. |
+| `occurred_at` | TEXT | NOT NULL | Daemon-reported event time; fixed-width UTC RFC3339 with a 9-digit fraction. |
+| `received_at` | TEXT | NOT NULL | Controller ingest time; same format. |
+
+Index: `CREATE INDEX ON docker_events(occurred_at)`.
+Index: `CREATE INDEX ON docker_events(service_id, occurred_at DESC)`.
+Index: `CREATE INDEX ON docker_events(container_id, occurred_at DESC)`.
+
+**Timestamps must stay fixed-width.** SQLite compares TEXT byte-wise, so a variable-width
+format (Go's `RFC3339Nano`, which trims trailing zeros) sorts `…:05.1Z` *before* `…:05Z` —
+inverting `ORDER BY occurred_at` and making the retention sweep delete events newer than the
+cutoff. The stored form always carries all nine fraction digits.
+
+**Attributes are allow-listed, not stored raw.** Docker copies every label of the object into
+the event's actor attributes. The agent forwards only identity/outcome keys (`name`, `image`,
+`exitCode`, `signal`, `driver`, `type`, `container`, `replicas.*`, `updatestate.*`, and the
+Swarm/Compose correlation labels); operator-authored labels and environment values never
+reach the controller or this table.
+
+---
+
 ## Migration file list (v0.1)
 
 ```
@@ -305,6 +347,7 @@ Index: `CREATE INDEX ON ops_history(job_type)`.
 ```
 
 `ops_history` is added in a v0.4a migration (`018_ops_history.sql`, single-file goose).
+`docker_events` is added in a v0.5 migration (`021_docker_events.sql`).
 
 ---
 
