@@ -2218,6 +2218,8 @@ export interface components {
             labels?: {
                 [key: string]: string;
             };
+            /** @description Runtime drift condition badges (v0.5). Services never carry orphaned-compose-container. */
+            flags?: ("image-digest-drift" | "rollback-detected" | "unmanaged-resource" | "agent-offline")[];
             /** Format: date-time */
             collectedAt: string;
         };
@@ -2267,6 +2269,8 @@ export interface components {
             collectedAt: string;
             /** @description Running image digest (populated when agent reports RepoDigests, v0.2+). */
             imageDigest?: string | null;
+            /** @description Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns). */
+            flags?: ("unmanaged-resource" | "orphaned-compose-container" | "agent-offline")[];
         };
         Network: {
             networkId: string;

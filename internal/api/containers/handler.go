@@ -21,6 +21,7 @@
 package containers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -30,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/labels"
 )
 
 const contentTypeJSON = "application/json"
@@ -55,6 +57,7 @@ type containerJSON struct {
 	StartedAt      *string          `json:"startedAt"`
 	FinishedAt     *string          `json:"finishedAt"`
 	CollectedAt    string           `json:"collectedAt"`
+	Flags          []string         `json:"flags,omitempty"`
 }
 
 type containerListResponse struct {
@@ -89,12 +92,19 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	lookups, lookupsErr := hdl.loadContainerLookups(req.Context())
+	if lookupsErr != nil {
+		apierr.WriteInternal(resp, "list container flag lookups", lookupsErr)
+
+		return
+	}
+
 	total := len(rows)
 	page := apierr.Paginate(rows, offset, limit)
 
 	items := make([]containerJSON, 0, len(page))
 	for idx := range page {
-		items = append(items, containerToJSON(&page[idx]))
+		items = append(items, containerToJSON(&page[idx], lookups))
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -122,9 +132,16 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	lookups, lookupsErr := hdl.loadContainerLookups(req.Context())
+	if lookupsErr != nil {
+		apierr.WriteInternal(resp, "get container flag lookups", lookupsErr)
+
+		return
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(containerToJSON(row))
+	encErr := json.NewEncoder(resp).Encode(containerToJSON(row, lookups))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode container", encErr)
 	}
@@ -161,7 +178,7 @@ func (hdl *Handler) fetchContainers(
 	return rows, nil
 }
 
-func containerToJSON(row *db.Container) containerJSON {
+func containerToJSON(row *db.Container, lookups containerLookups) containerJSON {
 	rec := containerJSON{
 		ContainerID:  row.ContainerID,
 		Name:         row.Name,
@@ -229,5 +246,80 @@ func containerToJSON(row *db.Container) containerJSON {
 		rec.FinishedAt = &row.FinishedAt.String
 	}
 
+	rec.Flags = containerFlags(row, lookups)
+
 	return rec
+}
+
+// containerLookups holds cross-container/agent state used to compute drift condition flags.
+type containerLookups struct {
+	agentStatusByID      map[string]string
+	composeProjectActive map[string]bool
+}
+
+// loadContainerLookups builds the lookups needed by containerFlags. It always scans the full
+// container inventory (not the filtered/paginated result set) so orphaned-compose-container is
+// judged against every container sharing a Compose project, not just the current page.
+func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups, error) {
+	agents, err := hdl.queries.ListAgents(ctx)
+	if err != nil {
+		return containerLookups{}, fmt.Errorf("list agents: %w", err)
+	}
+
+	agentStatusByID := make(map[string]string, len(agents))
+	for idx := range agents {
+		agentStatusByID[agents[idx].AgentID] = agents[idx].Status
+	}
+
+	allContainers, err := hdl.queries.ListContainers(ctx)
+	if err != nil {
+		return containerLookups{}, fmt.Errorf("list containers: %w", err)
+	}
+
+	projectActive := make(map[string]bool)
+
+	for idx := range allContainers {
+		cont := &allContainers[idx]
+		if !cont.ComposeProject.Valid || cont.ComposeProject.String == "" {
+			continue
+		}
+
+		if cont.Status == "running" {
+			projectActive[cont.ComposeProject.String] = true
+		}
+	}
+
+	return containerLookups{
+		agentStatusByID:      agentStatusByID,
+		composeProjectActive: projectActive,
+	}, nil
+}
+
+// containerFlags computes the runtime drift condition badges for a container (see
+// docs/design_system/components/badges.md — the fixed five-key vocabulary).
+// image-digest-drift and rollback-detected never apply here: per-container update tracking
+// belongs to the owning Swarm service, not the container record.
+func containerFlags(row *db.Container, lookups containerLookups) []string {
+	var flags []string
+
+	var lblMap map[string]string
+
+	if row.Labels.Valid {
+		_ = json.Unmarshal([]byte(row.Labels.String), &lblMap)
+	}
+
+	if !labels.Read(lblMap, labels.Defaults{}).Managed {
+		flags = append(flags, "unmanaged-resource")
+	}
+
+	if row.ComposeProject.Valid && row.ComposeProject.String != "" &&
+		!lookups.composeProjectActive[row.ComposeProject.String] {
+		flags = append(flags, "orphaned-compose-container")
+	}
+
+	if row.AgentID.Valid && lookups.agentStatusByID[row.AgentID.String] == "offline" {
+		flags = append(flags, "agent-offline")
+	}
+
+	return flags
 }

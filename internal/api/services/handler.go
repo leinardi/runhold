@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,6 +70,7 @@ type serviceJSON struct {
 	Stack           *string          `json:"stack"`
 	Ports           *json.RawMessage `json:"ports"`
 	Labels          *json.RawMessage `json:"labels"`
+	Flags           []string         `json:"flags,omitempty"`
 	CollectedAt     string           `json:"collectedAt"`
 }
 
@@ -275,6 +277,9 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string]db.ImageChe
 type forensicLookups struct {
 	failedTasksByService map[string][]db.Task
 	nodeHostnames        map[string]string
+	agentStatusByID      map[string]string
+	nodeAgentByID        map[string]string
+	serviceNodeIDs       map[string][]string
 }
 
 // loadForensicLookups loads the failed-task and node-hostname tables once per request, the
@@ -289,6 +294,57 @@ func (hdl *Handler) loadForensicLookups(ctx context.Context) (forensicLookups, e
 		return forensicLookups{}, fmt.Errorf("list failed tasks: %w", err)
 	}
 
+	nodes, err := hdl.queries.ListNodes(ctx)
+	if err != nil {
+		return forensicLookups{}, fmt.Errorf("list nodes: %w", err)
+	}
+
+	hostnames := make(map[string]string, len(nodes))
+	for idx := range nodes {
+		hostnames[nodes[idx].NodeID] = nodes[idx].Hostname
+	}
+
+	agents, err := hdl.queries.ListAgents(ctx)
+	if err != nil {
+		return forensicLookups{}, fmt.Errorf("list agents: %w", err)
+	}
+
+	agentStatusByID := make(map[string]string, len(agents))
+	agentIDByHostname := make(map[string]string, len(agents))
+
+	for idx := range agents {
+		agentStatusByID[agents[idx].AgentID] = agents[idx].Status
+		agentIDByHostname[agents[idx].Hostname] = agents[idx].AgentID
+	}
+
+	// nodes.agent_id is the inventory-reporting collector (typically a manager doing the
+	// cluster-wide `docker node ls`), not the node's own local agent — resolve each node's
+	// real agent by matching hostnames, which is how agents self-enroll (GetAgentByHostname).
+	nodeAgentByID := make(map[string]string, len(nodes))
+
+	for idx := range nodes {
+		if agentID, ok := agentIDByHostname[nodes[idx].Hostname]; ok {
+			nodeAgentByID[nodes[idx].NodeID] = agentID
+		}
+	}
+
+	allTasks, err := hdl.queries.ListTasks(ctx)
+	if err != nil {
+		return forensicLookups{}, fmt.Errorf("list tasks: %w", err)
+	}
+
+	return forensicLookups{
+		failedTasksByService: groupFailedTasksByService(failedTasks),
+		nodeHostnames:        hostnames,
+		agentStatusByID:      agentStatusByID,
+		nodeAgentByID:        nodeAgentByID,
+		serviceNodeIDs:       groupServiceNodeIDs(allTasks),
+	}, nil
+}
+
+// groupFailedTasksByService buckets failed/rejected tasks by service, keeping at most
+// maxForensicFailures entries per service for the forensics panel's failure timeline.
+func groupFailedTasksByService(failedTasks []db.Task) map[string][]db.Task {
 	failedByService := make(map[string][]db.Task, len(failedTasks))
 
 	for idx := range failedTasks {
@@ -305,17 +361,44 @@ func (hdl *Handler) loadForensicLookups(ctx context.Context) (forensicLookups, e
 		failedByService[svcID] = append(failedByService[svcID], task)
 	}
 
-	nodes, err := hdl.queries.ListNodes(ctx)
-	if err != nil {
-		return forensicLookups{}, fmt.Errorf("list nodes: %w", err)
+	return failedByService
+}
+
+// groupServiceNodeIDs maps each service to the distinct set of node IDs currently running (or
+// having run) one of its tasks — used to resolve agent-offline via each node's own agent, since
+// a service's own AgentID is only the inventory-reporting collector, not a task's host node.
+func groupServiceNodeIDs(tasks []db.Task) map[string][]string {
+	serviceNodeIDs := make(map[string][]string)
+
+	for idx := range tasks {
+		task := &tasks[idx]
+		if !task.ServiceID.Valid || task.ServiceID.String == "" {
+			continue
+		}
+
+		if !task.NodeID.Valid || task.NodeID.String == "" {
+			continue
+		}
+
+		// Swarm retains shutdown/replaced task history in the same table; only a task whose
+		// desired state is still "running" reflects the service's current node allocation.
+		// Without this, a service rescheduled off a since-recovered-or-removed offline node
+		// would keep tripping agent-offline off its old, no-longer-live task history.
+		if task.DesiredState != "running" {
+			continue
+		}
+
+		svcID := task.ServiceID.String
+		nodeID := task.NodeID.String
+
+		if slices.Contains(serviceNodeIDs[svcID], nodeID) {
+			continue
+		}
+
+		serviceNodeIDs[svcID] = append(serviceNodeIDs[svcID], nodeID)
 	}
 
-	hostnames := make(map[string]string, len(nodes))
-	for idx := range nodes {
-		hostnames[nodes[idx].NodeID] = nodes[idx].Hostname
-	}
-
-	return forensicLookups{failedTasksByService: failedByService, nodeHostnames: hostnames}, nil
+	return serviceNodeIDs
 }
 
 // RefreshHistory returns the digest-refresh operation history for a service.
@@ -422,6 +505,7 @@ func serviceToJSON(
 	}
 
 	rec.Forensics = serviceForensics(row, chkPtr, state, taskFailures(row.ServiceID, lookups))
+	rec.Flags = serviceFlags(row, rec.Forensics, state, lookups)
 
 	return rec
 }
@@ -567,6 +651,62 @@ func applySwarmUpdateStatus(foren *forensicsJSON, svc *db.Service) {
 		end := svc.UpdateCompletedAt.String
 		foren.LastEnd = &end
 	}
+}
+
+// serviceFlags computes the runtime drift condition badges for a service (see
+// docs/design_system/components/badges.md — the fixed five-key vocabulary).
+// orphaned-compose-container never applies here: the services table holds Swarm
+// services only, which never carry Compose project labels.
+func serviceFlags(
+	row *db.Service,
+	foren *forensicsJSON,
+	updateState string,
+	lookups forensicLookups,
+) []string {
+	var flags []string
+
+	if updateState == imagecheck.StateUpdateAvailable {
+		flags = append(flags, "image-digest-drift")
+	}
+
+	if foren.Rollback {
+		flags = append(flags, "rollback-detected")
+	}
+
+	var lblMap map[string]string
+
+	if row.Labels.Valid {
+		_ = json.Unmarshal([]byte(row.Labels.String), &lblMap)
+	}
+
+	if !labels.Read(lblMap, labels.Defaults{}).Managed {
+		flags = append(flags, "unmanaged-resource")
+	}
+
+	if serviceAgentOffline(row, lookups) {
+		flags = append(flags, "agent-offline")
+	}
+
+	return flags
+}
+
+// serviceAgentOffline reports whether any node currently running a task for this service has
+// an offline agent. row.AgentID is the collector/reporting agent for the inventory snapshot —
+// often a manager node — not the node(s) actually executing the service's tasks, so it cannot
+// be used directly here.
+func serviceAgentOffline(row *db.Service, lookups forensicLookups) bool {
+	for _, nodeID := range lookups.serviceNodeIDs[row.ServiceID] {
+		agentID, ok := lookups.nodeAgentByID[nodeID]
+		if !ok {
+			continue
+		}
+
+		if lookups.agentStatusByID[agentID] == "offline" {
+			return true
+		}
+	}
+
+	return false
 }
 
 // taskFailures returns the most recent failed/rejected tasks for a service, with node IDs

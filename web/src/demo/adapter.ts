@@ -133,7 +133,7 @@ function getServiceUpdateState(_status: string, update: string): UpdateState {
   return validUpdateStates.has(update) ? (update as NonNullable<UpdateState>) : null
 }
 
-function toService(w: (typeof DL.workloads)[number]): Service & { flags?: string[]; forensics?: DLWorkloadForensics } {
+function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DLWorkloadForensics } {
   return {
     serviceId: serviceId(w.id),
     name: w.id,
@@ -146,7 +146,7 @@ function toService(w: (typeof DL.workloads)[number]): Service & { flags?: string
     stackName: w.stack ?? w.compose ?? null,
     labels: w.labels ?? {},
     collectedAt: DEMO_NOW,
-    flags: w.flags,
+    flags: w.flags as Service['flags'],
     forensics: w.forensics,
   }
 }

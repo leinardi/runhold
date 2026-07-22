@@ -281,6 +281,12 @@ components:
           type: object
           additionalProperties:
             type: string
+        flags:
+          type: array
+          items:
+            type: string
+            enum: [image-digest-drift, rollback-detected, unmanaged-resource, agent-offline]
+          description: Runtime drift condition badges (v0.5). Services never carry orphaned-compose-container.
         collectedAt:
           type: string
           format: date-time
@@ -393,6 +399,12 @@ components:
           type: string
           nullable: true
           description: Running image digest (populated when agent reports RepoDigests, v0.2+).
+        flags:
+          type: array
+          items:
+            type: string
+            enum: [unmanaged-resource, orphaned-compose-container, agent-offline]
+          description: Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns).
 
     # --- Network ---
 

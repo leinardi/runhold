@@ -86,7 +86,7 @@ const UPDATE_STATES_AVAILABLE = new Set(['update-available'])
 const tallies = computed(() => ({
   all: services.value.length,
   attention: services.value.filter(
-    (s) => serviceStatus(s) === 'failed' || (s as { flags?: string[] }).flags?.includes('rollback-detected'),
+    (s) => serviceStatus(s) === 'failed' || s.flags?.includes('rollback-detected'),
   ).length,
   updates: services.value.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? '')).length,
 }))
@@ -108,7 +108,7 @@ const filtered = computed(() => {
 
   if (activeFilter.value === 'attention') {
     list = list.filter(
-      (s) => serviceStatus(s) === 'failed' || (s as { flags?: string[] }).flags?.includes('rollback-detected'),
+      (s) => serviceStatus(s) === 'failed' || s.flags?.includes('rollback-detected'),
     )
   } else if (activeFilter.value === 'updates') {
     list = list.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? ''))

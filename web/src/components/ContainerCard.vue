@@ -156,6 +156,12 @@ const actionsDisabled = computed(() => props.stale === true || actionPending.val
 const staleTooltip = 'Agent offline — action unavailable'
 const actionDisabledTooltip = computed(() => (props.stale === true ? staleTooltip : 'Action pending'))
 
+const driftFlags = computed(() => {
+  const flags = props.container.flags ?? []
+  if (props.stale && !flags.includes('agent-offline')) return [...flags, 'agent-offline']
+  return flags
+})
+
 const isRunning = computed(() => containerStatus.value === 'running')
 
 // Icons + gating sourced from the shared action def catalog (actions/actionDefs.ts) — the same
@@ -226,8 +232,9 @@ const terminalDisabledReason = computed(() => {
     <div class="ccard-status">
       <StatusBadge :status="containerStatus" />
       <ConditionBadge
-        v-if="stale"
-        type="agent-offline"
+        v-for="flag in driftFlags"
+        :key="flag"
+        :type="flag"
       />
     </div>
 

@@ -99,11 +99,7 @@ const subLine = computed(() => {
 
 const computedStatus = computed(() => serviceStatus(props.service))
 
-const driftFlags = computed(() => {
-  const flags: string[] = []
-  if (props.stale) flags.push('agent-offline')
-  return flags
-})
+const driftFlags = computed(() => props.service.flags ?? [])
 
 const overridableStates = ['semver-pinned', 'monitor']
 
