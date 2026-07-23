@@ -869,6 +869,69 @@ html {
   color: var(--fg-muted);
 }
 
+/* ---- Event timeline (lane-marked stream) ---- */
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-row {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2-5) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tl-row:last-child {
+  border-bottom: none;
+}
+
+.tl-row .tm {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
+  width: 64px;
+  flex: none;
+}
+
+.tl-row .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: var(--space-1);
+  flex: none;
+  background: var(--fg-faint);
+}
+
+.tl-row.ok .dot { background: var(--ok); }
+.tl-row.info .dot { background: var(--info); }
+.tl-row.warn .dot { background: var(--warn); }
+.tl-row.danger .dot { background: var(--danger); }
+
+.tl-row .tx {
+  font-size: var(--text-sm);
+  color: var(--fg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Lane marker: which source the entry came from (audit / task / event / swarm). */
+.tl-row .src {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  color: var(--fg-faint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-1-5);
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-2);
+  flex: none;
+}
+
 /* ---- Future milestone badge ---- */
 .future-badge {
   display: inline-flex;

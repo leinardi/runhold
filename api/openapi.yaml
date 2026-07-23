@@ -812,6 +812,61 @@ components:
         total:
           type: integer
 
+    ServiceTimelineEntry:
+      type: object
+      description: >
+        One entry of the combined service event timeline (observability/services.md §7.3.2).
+        Answers what happened (action/summary), when (at), where (node) and from which lane
+        the fact came (source).
+      required:
+        - id
+        - at
+        - source
+        - kind
+        - action
+      properties:
+        id:
+          type: string
+          description: Stable per-entry identifier, unique within one response.
+        at:
+          type: string
+          format: date-time
+          description: When the event occurred, RFC 3339 UTC.
+        source:
+          type: string
+          enum: [audit, task, docker, swarm]
+          description: >
+            Lane the entry came from — a Runhold audit entry, a task state transition, a raw
+            Docker daemon event, or a Swarm rollout milestone.
+        kind:
+          type: string
+          enum: [ok, info, warn, danger]
+          description: Severity used for the timeline dot.
+        action:
+          type: string
+          description: >
+            Machine token for what happened, e.g. service_restart, failed, die,
+            rollback_started.
+        summary:
+          type: string
+          description: Short human-readable detail, e.g. a task error or the acting user.
+        node:
+          type: string
+          description: Hostname the event happened on, when known.
+
+    ServiceTimelineList:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceTimelineEntry"
+        total:
+          type: integer
+
     # --- Maintenance (v0.4a) ---
 
     RunSummary:
@@ -1645,6 +1700,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefreshHistoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/services/{serviceId}/timeline:
+    get:
+      tags: [services]
+      summary: Combined event timeline for a service
+      description: >
+        Merges, newest first, the Runhold audit entries recorded against the service, its task
+        state transitions, the persisted raw Docker daemon events correlated to it, and its
+        Swarm rollout milestones (update started/finished, rollback). Read-only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of merged entries to return.
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: Service timeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceTimelineList"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2578,6 +2671,7 @@ paths:
         - `inventory.updated` — inventory collection cycle completed
         - `container.status_changed` — a container changed state
         - `service.status_changed` — a service changed state
+        - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane
         - `agent.status_changed` — an agent went online/offline/degraded
         - `audit.event` — a mutating action completed
         - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`

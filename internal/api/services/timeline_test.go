@@ -1,0 +1,322 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package services_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/leinardi/runhold/internal/api/services"
+	"github.com/leinardi/runhold/internal/db"
+)
+
+type timelineEntry struct {
+	ID      string `json:"id"`
+	At      string `json:"at"`
+	Source  string `json:"source"`
+	Kind    string `json:"kind"`
+	Action  string `json:"action"`
+	Summary string `json:"summary"`
+	Node    string `json:"node"`
+}
+
+type timelineResponse struct {
+	Items []timelineEntry `json:"items"`
+	Total int             `json:"total"`
+}
+
+func TestServicesTimeline_NotFound(t *testing.T) {
+	queries := openTestDB(t)
+	hdl := services.New(queries, nil, nil, nil)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services/nonexistent/timeline",
+		http.NoBody,
+	)
+	req = withChi(req, "nonexistent")
+	rec := httptest.NewRecorder()
+	hdl.Timeline(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestServicesTimeline_MergesAllLanes(t *testing.T) {
+	queries := openTestDB(t)
+	seedTimelineFixture(t, queries)
+
+	resp := getTimeline(t, queries, "svc-1", "")
+
+	if resp.Total != len(resp.Items) {
+		t.Errorf("total: got %d want %d", resp.Total, len(resp.Items))
+	}
+
+	bySource := map[string]timelineEntry{}
+	for _, item := range resp.Items {
+		if _, seen := bySource[item.Source]; !seen {
+			bySource[item.Source] = item
+		}
+	}
+
+	for _, source := range []string{"audit", "task", "docker", "swarm"} {
+		if _, ok := bySource[source]; !ok {
+			t.Errorf("source %q missing from timeline: %#v", source, resp.Items)
+		}
+	}
+
+	// Newest first.
+	for idx := 1; idx < len(resp.Items); idx++ {
+		prev := parseAt(t, resp.Items[idx-1].At)
+
+		cur := parseAt(t, resp.Items[idx].At)
+		if cur.After(prev) {
+			t.Fatalf(
+				"entries out of order: %s (%s) before %s (%s)",
+				resp.Items[idx-1].ID, resp.Items[idx-1].At,
+				resp.Items[idx].ID, resp.Items[idx].At,
+			)
+		}
+	}
+
+	if got := bySource["task"]; got.Node != "pollux" {
+		t.Errorf("task node: got %q want %q (hostname, not node ID)", got.Node, "pollux")
+	}
+
+	if got := bySource["docker"]; got.Node != "pollux" {
+		t.Errorf("docker node: got %q want %q (hostname, not agent ID)", got.Node, "pollux")
+	}
+
+	if got := bySource["swarm"]; got.Kind != "danger" {
+		t.Errorf("swarm rollback_started kind: got %q want %q", got.Kind, "danger")
+	}
+}
+
+func TestServicesTimeline_LimitApplies(t *testing.T) {
+	queries := openTestDB(t)
+	seedTimelineFixture(t, queries)
+
+	resp := getTimeline(t, queries, "svc-1", "?limit=1")
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	// The newest fixture entry is the task failure at 15:04:30Z.
+	if resp.Items[0].Source != "task" || resp.Items[0].Action != "failed" {
+		t.Errorf(
+			"newest entry: got %s/%s want task/failed",
+			resp.Items[0].Source,
+			resp.Items[0].Action,
+		)
+	}
+}
+
+// The task lane is bounded in SQL, so the tasks it keeps must be the most recently
+// transitioned ones — not an arbitrary slice of a long history. A wrong ORDER BY would drop
+// exactly the entries the operator came to look at.
+func TestServicesTimeline_TaskLaneKeepsNewestTransitions(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "web",
+		Mode:      "replicated",
+		ImageRef:  "nginx:1.27",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	// Same collected_at for every task — a snapshot timestamp says nothing about ordering.
+	for idx, finished := range []string{
+		"2026-01-02T15:00:00Z",
+		"2026-01-02T15:10:00Z",
+		"2026-01-02T15:20:00Z",
+	} {
+		err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+			TaskID:       "task-" + strconv.Itoa(idx),
+			ServiceID:    sql.NullString{String: "svc-1", Valid: true},
+			ImageRef:     "nginx:1.27",
+			CurrentState: "shutdown",
+			DesiredState: "shutdown",
+			CollectedAt:  "2026-01-02T15:30:00Z",
+			FinishedAt:   sql.NullString{String: finished, Valid: true},
+		})
+		if err != nil {
+			t.Fatalf("upsert task %d: %v", idx, err)
+		}
+	}
+
+	resp := getTimeline(t, queries, "svc-1", "?limit=1")
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if resp.Items[0].At != "2026-01-02T15:20:00Z" {
+		t.Errorf("newest entry: got %q want the latest task transition", resp.Items[0].At)
+	}
+}
+
+func getTimeline(t *testing.T, queries *db.Queries, serviceID, query string) timelineResponse {
+	t.Helper()
+
+	hdl := services.New(queries, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services/"+serviceID+"/timeline"+query,
+		http.NoBody,
+	)
+	req = withChi(req, serviceID)
+	rec := httptest.NewRecorder()
+	hdl.Timeline(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp timelineResponse
+
+	err := json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	return resp
+}
+
+// seedTimelineFixture writes one row into every lane the timeline merges: a node/agent pair for
+// hostname resolution, a rolling-back service, a failed task, an audit entry and a raw Docker
+// event.
+func seedTimelineFixture(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+		NodeID:        "node-1",
+		Hostname:      "pollux",
+		Role:          "worker",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.4.0",
+		OS:            "linux",
+		Arch:          "amd64",
+	})
+	if err != nil {
+		t.Fatalf("upsert node: %v", err)
+	}
+
+	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:   "agent-1",
+		TokenHash: "hash",
+		Hostname:  "pollux",
+		OS:        "linux",
+		Arch:      "amd64",
+		SwarmRole: "worker",
+	})
+	if err != nil {
+		t.Fatalf("insert agent: %v", err)
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:       "svc-1",
+		Name:            "web",
+		Mode:            "replicated",
+		ImageRef:        "nginx:1.27",
+		UpdateState:     sql.NullString{String: "rollback_started", Valid: true},
+		UpdateMsg:       sql.NullString{String: "update paused: task failed", Valid: true},
+		UpdateStartedAt: sql.NullString{String: "2026-01-02T15:04:00Z", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-1",
+		ServiceID:    sql.NullString{String: "svc-1", Valid: true},
+		NodeID:       sql.NullString{String: "node-1", Valid: true},
+		Slot:         sql.NullInt64{Int64: 2, Valid: true},
+		ImageRef:     "nginx:1.27",
+		CurrentState: "failed",
+		DesiredState: "shutdown",
+		Error:        sql.NullString{String: "healthcheck failed", Valid: true},
+		CollectedAt:  "2026-01-02T15:04:35Z",
+		StartedAt:    sql.NullString{String: "2026-01-02T15:04:10Z", Valid: true},
+		FinishedAt:   sql.NullString{String: "2026-01-02T15:04:30Z", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert task: %v", err)
+	}
+
+	err = queries.InsertAuditEvent(ctx, &db.InsertAuditEventParams{
+		OperationID: "op-1",
+		Trigger:     "manual",
+		Actor:       "roberto",
+		TargetType:  "service",
+		TargetID:    "svc-1",
+		NodeID:      sql.NullString{String: "node-1", Valid: true},
+		Action:      "service_restart",
+		Result:      "success",
+		StartedAt:   time.Date(2026, time.January, 2, 15, 3, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("insert audit event: %v", err)
+	}
+
+	err = queries.InsertDockerEvent(ctx, &db.InsertDockerEventParams{
+		AgentID:     "agent-1",
+		Type:        "container",
+		Action:      "die",
+		ActorID:     "cnt-1",
+		ActorName:   "web.2.abc",
+		ServiceID:   "svc-1",
+		ContainerID: "cnt-1",
+		Scope:       "swarm",
+		Attributes:  map[string]string{"exitCode": "137"},
+		OccurredAt:  time.Date(2026, time.January, 2, 15, 4, 20, 0, time.UTC),
+		ReceivedAt:  time.Date(2026, time.January, 2, 15, 4, 21, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("insert docker event: %v", err)
+	}
+}
+
+func parseAt(t *testing.T, value string) time.Time {
+	t.Helper()
+
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		t.Fatalf("parse %q: %v", value, err)
+	}
+
+	return parsed
+}

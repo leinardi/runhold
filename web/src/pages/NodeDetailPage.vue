@@ -913,48 +913,7 @@ async function handleInspect() {
   margin-top: var(--space-2-5);
 }
 
-.timeline {
-  display: flex;
-  flex-direction: column;
-}
-
-.tl-row {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-2-5) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tl-row:last-child {
-  border-bottom: none;
-}
-
-.tl-row .tm {
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  width: 64px;
-  flex: none;
-}
-
-.tl-row .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-top: var(--space-1);
-  flex: none;
-  background: var(--fg-faint);
-}
-
-.tl-row.ok .dot { background: var(--ok); }
-.tl-row.info .dot { background: var(--info); }
-.tl-row.warn .dot { background: var(--warn); }
-.tl-row.danger .dot { background: var(--danger); }
-
-.tl-row .tx {
-  font-size: var(--text-sm);
-  color: var(--fg);
-}
+/* .timeline / .tl-row live in styles/main.css — one source for the shared stream. */
 
 .toggle-btn {
   height: 24px !important;

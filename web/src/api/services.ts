@@ -23,6 +23,7 @@ import type { components } from './types.gen'
 export type Service = components['schemas']['Service']
 export type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
+type ServiceTimelineList = components['schemas']['ServiceTimelineList']
 
 export interface ListServicesParams {
   stack?: string
@@ -40,6 +41,10 @@ export const serviceKeys = {
   list: (params?: ListServicesParams) => [...serviceKeys.all, 'list', params ?? {}] as const,
   detail: (id: string) => [...serviceKeys.all, 'detail', id] as const,
   refreshHistory: (id: string) => [...serviceKeys.all, 'refresh-history', id] as const,
+  // Prefix key: invalidating it refreshes every open service timeline. Used for events that
+  // land on a timeline lane without naming the service they belong to (audit entries).
+  timelines: () => [...serviceKeys.all, 'timeline'] as const,
+  timeline: (id: string) => [...serviceKeys.all, 'timeline', id] as const,
 }
 
 export function listServices(params: ListServicesParams = {}, signal?: AbortSignal): Promise<ListServicesResponse> {
@@ -59,4 +64,8 @@ export function inspectService(serviceId: string, signal?: AbortSignal): Promise
 
 export function listServiceRefreshHistory(serviceId: string, signal?: AbortSignal): Promise<RefreshHistoryList> {
   return apiFetch<RefreshHistoryList>(`/api/services/${serviceId}/refresh-history`, { signal })
+}
+
+export function listServiceTimeline(serviceId: string, signal?: AbortSignal): Promise<ServiceTimelineList> {
+  return apiFetch<ServiceTimelineList>(`/api/services/${serviceId}/timeline`, { signal })
 }

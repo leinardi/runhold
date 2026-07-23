@@ -42,6 +42,8 @@ type ActionAccepted = components['schemas']['ActionAccepted']
 type Image = components['schemas']['Image']
 type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
+type ServiceTimelineEntry = components['schemas']['ServiceTimelineEntry']
+type ServiceTimelineList = components['schemas']['ServiceTimelineList']
 type ServerInfo = components['schemas']['ServerInfo']
 type Job = components['schemas']['Job']
 type JobTargetNode = components['schemas']['JobTargetNode']
@@ -1102,6 +1104,33 @@ function demoRefreshRuns(id: string): RefreshRun[] {
 export function listServiceRefreshHistoryData(serviceId: string): RefreshHistoryList {
   const runs = demoRefreshRuns(serviceId)
   return { items: runs, total: runs.length }
+}
+
+// data.js timeline lanes → the API's source enum. The prototype splits Runhold's own records
+// into "op" (the action) and "audit" (its record) and has a "notify" lane; the API models all
+// three as the single audit lane it can actually serve from persisted data.
+const TIMELINE_SOURCE: Record<string, ServiceTimelineEntry['source']> = {
+  task: 'task',
+  event: 'docker',
+  op: 'audit',
+  audit: 'audit',
+  notify: 'audit',
+}
+
+export function listServiceTimelineData(id: string): ServiceTimelineList {
+  const workload = DL.workloads.find(w => serviceId(w.id) === id)
+  const rows = (workload ? DL.timeline[workload.id] : undefined) ?? []
+  const items = rows.map((row, idx) => {
+    const entry = row as { t: string; kind: string; src: string; text: string }
+    return {
+      id: `${id}-tl-${idx}`,
+      at: relativeToISO(entry.t),
+      source: TIMELINE_SOURCE[entry.src] ?? 'docker',
+      kind: (entry.kind as ServiceTimelineEntry['kind']) ?? 'info',
+      action: entry.text,
+    }
+  })
+  return { items, total: items.length }
 }
 
 export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryList {

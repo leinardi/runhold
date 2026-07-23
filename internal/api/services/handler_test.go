@@ -75,7 +75,7 @@ func TestServicesGet_NotFound(t *testing.T) {
 		"/api/services/nonexistent",
 		http.NoBody,
 	)
-	req = withChi(req, "id", "nonexistent")
+	req = withChi(req, "nonexistent")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
@@ -235,7 +235,7 @@ func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
 		"/api/services/svc-rollback",
 		http.NoBody,
 	)
-	req = withChi(req, "id", "svc-rollback")
+	req = withChi(req, "svc-rollback")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
@@ -309,10 +309,10 @@ func openTestDB(t *testing.T) *db.Queries {
 	return db.New(sqlDB)
 }
 
-// withChi injects a chi URL param into the request context.
-func withChi(req *http.Request, key, value string) *http.Request {
+// withChi injects the chi "id" URL param into the request context.
+func withChi(req *http.Request, value string) *http.Request {
 	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, value)
+	rctx.URLParams.Add("id", value)
 
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }

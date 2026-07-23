@@ -93,6 +93,62 @@ func (q *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
 	return items, nil
 }
 
+const listRecentTasksByService = `-- name: ListRecentTasksByService :many
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks
+WHERE service_id = ?
+ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
+LIMIT ?
+`
+
+type ListRecentTasksByServiceParams struct {
+	ServiceID sql.NullString
+	Limit     int64
+}
+
+// Most recently transitioned tasks first. Ordering on collected_at would be useless here:
+// every task in a snapshot shares one collection timestamp, so it says nothing about which
+// task changed last. The COALESCE walks the task lifecycle backwards instead.
+func (q *Queries) ListRecentTasksByService(ctx context.Context, arg ListRecentTasksByServiceParams) ([]Task, error) {
+	rows, err := q.db.QueryContext(ctx, listRecentTasksByService, arg.ServiceID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Task{}
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.ServiceID,
+			&i.NodeID,
+			&i.AgentID,
+			&i.Slot,
+			&i.ImageRef,
+			&i.ImageDigest,
+			&i.CurrentState,
+			&i.DesiredState,
+			&i.Error,
+			&i.ExitCode,
+			&i.ContainerID,
+			&i.CollectedAt,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTasks = `-- name: ListTasks :many
 SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks ORDER BY collected_at DESC
 `

@@ -48,6 +48,13 @@
       "actionsAriaLabel": "Actions for {name}",
       "noTasks": "No tasks found.",
       "noChanges": "No changes recorded in this window.",
+      "noTimeline": "No Docker events, task changes, or Runhold operations in this window.",
+      "timelineSource": {
+        "audit": "audit",
+        "task": "task",
+        "docker": "event",
+        "swarm": "swarm"
+      },
       "sections": {
         "imageUpdate": "Image & update",
         "identity": "Identity & ownership",

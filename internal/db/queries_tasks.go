@@ -123,6 +123,34 @@ func (qrs *Queries) ListTasksByService(ctx context.Context, serviceID string) ([
 	return tasks, nil
 }
 
+// ListRecentTasksByService returns at most limit tasks for the given service, most recently
+// transitioned first. Used by the service event timeline, which only ever renders the head of
+// the feed and must not read a whole retention window of task history to do it.
+func (qrs *Queries) ListRecentTasksByService(
+	ctx context.Context,
+	serviceID string,
+	limit int64,
+) ([]Task, error) {
+	rows, err := qrs.generated.ListRecentTasksByService(
+		ctx,
+		sqlcgen.ListRecentTasksByServiceParams{
+			ServiceID: sql.NullString{String: serviceID, Valid: true},
+			Limit:     limit,
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list recent tasks by service %q: %w", serviceID, err)
+	}
+
+	tasks := make([]Task, 0, len(rows))
+
+	for idx := range rows {
+		tasks = append(tasks, taskFromRow(&rows[idx]))
+	}
+
+	return tasks, nil
+}
+
 // ListTasksByNode returns tasks for the given node_id ordered by collected_at DESC.
 func (qrs *Queries) ListTasksByNode(ctx context.Context, nodeID string) ([]Task, error) {
 	rows, err := qrs.generated.ListTasksByNode(ctx, sql.NullString{String: nodeID, Valid: true})

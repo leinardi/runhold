@@ -404,6 +404,7 @@ func (srv *Server) buildRouter() *chi.Mux {
 				srv.imagesHdl.RefreshHistoryByParam,
 			)
 			protectedRouter.Get("/services/{id}/refresh-history", srv.servicesHdl.RefreshHistory)
+			protectedRouter.Get("/services/{id}/timeline", srv.servicesHdl.Timeline)
 			protectedRouter.Get(
 				"/images/refresh-history/failed",
 				srv.imagesHdl.RefreshHistoryFailed,

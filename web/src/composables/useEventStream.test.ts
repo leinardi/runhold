@@ -48,7 +48,12 @@ vi.mock('@/composables/useConnectionState', () => ({
   resetRetry: vi.fn(),
 }))
 vi.mock('@/api/services', () => ({
-  serviceKeys: { all: ['services'], detail: (id: string) => ['services', 'detail', id] },
+  serviceKeys: {
+    all: ['services'],
+    detail: (id: string) => ['services', 'detail', id],
+    timelines: () => ['services', 'timeline'],
+    timeline: (id: string) => ['services', 'timeline', id],
+  },
 }))
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { all: ['nodes'] },
@@ -167,6 +172,13 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
   })
 
+  it('service.update_status_changed invalidates the service detail, its timeline and the list', () => {
+    fireMessage({ type: 'service.update_status_changed', payload: { serviceId: 'svc-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline', 'svc-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+  })
+
   it('container.status_changed with containerId invalidates specific container + list', () => {
     fireMessage({ type: 'container.status_changed', payload: { containerId: 'ctr-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'ctr-1'] })
@@ -185,9 +197,22 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
   })
 
-  it('audit.event invalidates audit', () => {
+  it('audit.event invalidates audit and every open service timeline', () => {
     fireMessage({ type: 'audit.event' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline'] })
+  })
+
+  it('docker.event with serviceId invalidates that service detail and its timeline', () => {
+    fireMessage({ type: 'docker.event', payload: { serviceId: 'svc-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'detail', 'svc-1'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services', 'timeline', 'svc-1'] })
+  })
+
+  it('docker.event with only a containerId leaves service timelines alone', () => {
+    fireMessage({ type: 'docker.event', payload: { containerId: 'cnt-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers', 'detail', 'cnt-1'] })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['services', 'timeline'] })
   })
 
   it('job.run_started invalidates maintenance', () => {

@@ -94,6 +94,17 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     },
+    // A Swarm rollout transition (updating → paused → rollback_*). It feeds both the forensics
+    // panel and the timeline's swarm lane, neither of which is refreshed by any other event.
+    'service.update_status_changed': (payload) => {
+      const p = payload as GenericPayload | undefined
+      if (p?.serviceId) {
+        void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+        void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+      }
+      // The rollback-detected condition badge is derived server-side, so the grid is stale too.
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    },
     'container.status_changed': (payload) => {
       const p = payload as GenericPayload | undefined
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
@@ -103,12 +114,20 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: agentKeys.all })
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
     },
-    'audit.event': () => void queryClient.invalidateQueries({ queryKey: auditKeys.all }),
+    // Audit entries are one of the service timeline's lanes. The payload does not name the
+    // service in a stable shape, so every open timeline is refreshed rather than one.
+    'audit.event': () => {
+      void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.timelines() })
+    },
     // A raw Docker daemon event forwarded by an agent. The controller has already persisted it
     // before publishing, so invalidating here re-reads a timeline that includes this event.
     'docker.event': (payload) => {
       const p = payload as DockerEventPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+      if (p?.serviceId) {
+        void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
+        void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+      }
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
     },
     'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),

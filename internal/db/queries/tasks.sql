@@ -51,6 +51,15 @@ SELECT * FROM tasks ORDER BY collected_at DESC;
 -- name: ListTasksByService :many
 SELECT * FROM tasks WHERE service_id = ? ORDER BY collected_at DESC;
 
+-- name: ListRecentTasksByService :many
+-- Most recently transitioned tasks first. Ordering on collected_at would be useless here:
+-- every task in a snapshot shares one collection timestamp, so it says nothing about which
+-- task changed last. The COALESCE walks the task lifecycle backwards instead.
+SELECT * FROM tasks
+WHERE service_id = ?
+ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
+LIMIT ?;
+
 -- name: ListTasksByNode :many
 SELECT * FROM tasks WHERE node_id = ? ORDER BY collected_at DESC;
 

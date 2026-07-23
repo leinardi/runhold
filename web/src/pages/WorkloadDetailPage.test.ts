@@ -69,10 +69,12 @@ vi.mock('@/api/services', () => ({
   serviceKeys: {
     detail: (id: string) => ['services', 'detail', id],
     refreshHistory: (id: string) => ['services', 'refresh-history', id],
+    timeline: (id: string) => ['services', 'timeline', id],
   },
   getService: vi.fn().mockResolvedValue(serviceFixture),
   inspectService: vi.fn().mockResolvedValue({}),
   listServiceRefreshHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  listServiceTimeline: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
 vi.mock('@/api/tasks', () => ({
@@ -260,5 +262,56 @@ describe('WorkloadDetailPage restart/remove admin gating', () => {
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(false)
+  })
+})
+
+describe('WorkloadDetailPage event timeline', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    sessionMocks.isAdmin.value = true
+  })
+
+  it('renders merged timeline entries with their lane marker, not the audit feed', async () => {
+    const { listServiceTimeline } = await import('@/api/services')
+    vi.mocked(listServiceTimeline).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'task:task-1:failed',
+          at: '2026-01-02T15:04:30Z',
+          source: 'task',
+          kind: 'danger',
+          action: 'failed',
+          summary: 'my-service.2 · healthcheck failed',
+          node: 'pollux',
+        },
+        {
+          id: 'docker:1',
+          at: '2026-01-02T15:04:20Z',
+          source: 'docker',
+          kind: 'danger',
+          action: 'container die',
+          node: 'pollux',
+        },
+      ],
+      total: 2,
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const rows = wrapper.findAll('.tl-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.classes()).toContain('danger')
+    expect(rows[0]!.text()).toContain('healthcheck failed')
+    expect(rows[0]!.find('.src').text()).toBe('task')
+    expect(rows[1]!.find('.src').text()).toBe('event')
+  })
+
+  it('shows the timeline-specific empty state when no lane has anything', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('.tl-row')).toHaveLength(0)
+    expect(wrapper.text()).toContain('No Docker events, task changes, or Runhold operations')
   })
 })

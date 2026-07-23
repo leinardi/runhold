@@ -23,6 +23,7 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -884,5 +885,67 @@ func TestDockerEvents_SubSecondOrderingAndCutoff(t *testing.T) {
 	wantRemaining := []string{"after-cutoff", "at-cutoff"}
 	if !slices.Equal(gotRemaining, wantRemaining) {
 		t.Errorf("after prune at cutoff: got %v, want %v", gotRemaining, wantRemaining)
+	}
+}
+
+// The task-lane query in the service event timeline orders by an expression, and SQLite only
+// uses an expression index when the query spells the expression the same way the index does.
+// A silent divergence would still return correct rows, just after sorting the service's whole
+// task history — so assert the plan, not the output.
+func TestListRecentTasksByService_UsesTransitionIndex(t *testing.T) {
+	database := openTestDB(t)
+	ctx := context.Background()
+
+	err := db.Migrate(ctx, database)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	// Column list mirrors what sqlc expands ListRecentTasksByService's SELECT * into.
+	rows, err := database.QueryContext(ctx,
+		`EXPLAIN QUERY PLAN
+		 SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
+		        current_state, desired_state, error, exit_code, container_id, collected_at,
+		        created_at, started_at, finished_at
+		 FROM tasks
+		 WHERE service_id = ?
+		 ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
+		 LIMIT ?`,
+		"svc-1", 1,
+	)
+	if err != nil {
+		t.Fatalf("explain query plan: %v", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	var plan []string
+
+	for rows.Next() {
+		var (
+			id, parent, notUsed int
+			detail              string
+		)
+
+		scanErr := rows.Scan(&id, &parent, &notUsed, &detail)
+		if scanErr != nil {
+			t.Fatalf("scan plan row: %v", scanErr)
+		}
+
+		plan = append(plan, detail)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		t.Fatalf("iterate plan: %v", err)
+	}
+
+	joined := strings.Join(plan, " | ")
+	if !strings.Contains(joined, "idx_tasks_service_transition") {
+		t.Errorf("plan does not use idx_tasks_service_transition: %s", joined)
+	}
+
+	if strings.Contains(joined, "TEMP B-TREE") {
+		t.Errorf("plan still sorts in a temp b-tree, index unused for ORDER BY: %s", joined)
 	}
 }

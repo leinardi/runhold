@@ -1,0 +1,531 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/db"
+)
+
+// Timeline lanes (observability/services.md §7.3.2). The lane tells the operator where a fact
+// came from, which is what makes a merged feed trustworthy: a Runhold audit entry is our own
+// record, a Docker event is the daemon's.
+const (
+	sourceAudit  = "audit"
+	sourceTask   = "task"
+	sourceDocker = "docker"
+	sourceSwarm  = "swarm"
+)
+
+// Severity of a timeline dot.
+const (
+	kindOK     = "ok"
+	kindInfo   = "info"
+	kindWarn   = "warn"
+	kindDanger = "danger"
+)
+
+const (
+	// defaultTimelineLimit is the number of merged entries returned when ?limit is absent.
+	defaultTimelineLimit = 50
+	// maxTimelineLimit caps ?limit: the merge loads each lane fully before sorting, so an
+	// unbounded limit would pull the whole retained Docker event history into memory.
+	maxTimelineLimit = 200
+	// maxTimelineSummary truncates free-form detail (task errors, Swarm update messages),
+	// which Docker can report as multi-line text.
+	maxTimelineSummary = 200
+)
+
+// timelineEntryJSON is one row of the combined service event timeline.
+type timelineEntryJSON struct {
+	ID      string `json:"id"`
+	At      string `json:"at"`
+	Source  string `json:"source"`
+	Kind    string `json:"kind"`
+	Action  string `json:"action"`
+	Summary string `json:"summary,omitempty"`
+	Node    string `json:"node,omitempty"`
+}
+
+type timelineListResponse struct {
+	Items []timelineEntryJSON `json:"items"`
+	Total int                 `json:"total"`
+}
+
+// timelineEntry is the internal form carrying a parsed timestamp so the lanes can be merged
+// into one time-ordered feed before being serialized.
+type timelineEntry struct {
+	at      time.Time
+	id      string
+	source  string
+	kind    string
+	action  string
+	summary string
+	node    string
+}
+
+// Timeline handles GET /api/services/{id}/timeline: the combined event feed described in
+// observability/services.md §7.3.2. It merges four lanes — Runhold audit entries, task state
+// transitions, persisted raw Docker daemon events and Swarm rollout milestones — newest first.
+//
+// Notifications are not a lane yet: they are dispatched but never persisted, so there is no
+// "notification sent" history to merge in.
+func (hdl *Handler) Timeline(resp http.ResponseWriter, req *http.Request) {
+	ctx := req.Context()
+	serviceID := chi.URLParam(req, "id")
+	limit := parseTimelineLimit(req)
+
+	svc, err := hdl.queries.GetServiceByID(ctx, serviceID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get service", err)
+
+		return
+	}
+
+	entries, err := hdl.collectTimeline(ctx, svc, limit)
+	if err != nil {
+		apierr.WriteInternal(resp, "build service timeline", err)
+
+		return
+	}
+
+	// Newest first; ties broken on the entry ID so the order is stable across requests.
+	slices.SortFunc(entries, func(lhs, rhs timelineEntry) int {
+		if !lhs.at.Equal(rhs.at) {
+			return rhs.at.Compare(lhs.at)
+		}
+
+		return strings.Compare(rhs.id, lhs.id)
+	})
+
+	if len(entries) > limit {
+		entries = entries[:limit]
+	}
+
+	items := make([]timelineEntryJSON, 0, len(entries))
+	for idx := range entries {
+		items = append(items, timelineEntryToJSON(&entries[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(timelineListResponse{Items: items, Total: len(items)})
+	if encErr != nil {
+		apierr.WriteInternal(resp, "encode service timeline", encErr)
+	}
+}
+
+// collectTimeline gathers every lane for one service. Each lane is capped at limit in the
+// query, so a chatty lane (Docker events, a service with a long task history) neither starves a
+// quiet one out of the merged head nor makes a small request read a whole retention window.
+//
+
+func (hdl *Handler) collectTimeline(
+	ctx context.Context,
+	svc *db.Service,
+	limit int,
+) ([]timelineEntry, error) {
+	hostnames, err := hdl.timelineHostnames(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	auditRows, err := hdl.queries.ListAuditEventsFiltered(ctx, &db.AuditFilterParams{
+		TargetID: svc.ServiceID,
+		Limit:    int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list audit events: %w", err)
+	}
+
+	tasks, err := hdl.queries.ListRecentTasksByService(ctx, svc.ServiceID, int64(limit))
+	if err != nil {
+		return nil, fmt.Errorf("list tasks: %w", err)
+	}
+
+	dockerEvents, err := hdl.queries.ListDockerEventsByService(ctx, svc.ServiceID, int64(limit))
+	if err != nil {
+		return nil, fmt.Errorf("list docker events: %w", err)
+	}
+
+	entries := auditTimelineEntries(auditRows, hostnames.nodes)
+	entries = append(entries, taskTimelineEntries(svc, tasks, hostnames.nodes)...)
+	entries = append(entries, dockerTimelineEntries(dockerEvents, hostnames.agents)...)
+	entries = append(entries, swarmTimelineEntries(svc)...)
+
+	return entries, nil
+}
+
+// timelineHostnames holds the ID → hostname lookups used to answer the "where" question:
+// audit entries and tasks carry a Swarm node ID, Docker events carry the forwarding agent ID.
+type timelineHostnames struct {
+	nodes  map[string]string
+	agents map[string]string
+}
+
+func (hdl *Handler) timelineHostnames(ctx context.Context) (timelineHostnames, error) {
+	nodes, err := hdl.queries.ListNodes(ctx)
+	if err != nil {
+		return timelineHostnames{}, fmt.Errorf("list nodes: %w", err)
+	}
+
+	agents, err := hdl.queries.ListAgents(ctx)
+	if err != nil {
+		return timelineHostnames{}, fmt.Errorf("list agents: %w", err)
+	}
+
+	lookups := timelineHostnames{
+		nodes:  make(map[string]string, len(nodes)),
+		agents: make(map[string]string, len(agents)),
+	}
+
+	for idx := range nodes {
+		lookups.nodes[nodes[idx].NodeID] = nodes[idx].Hostname
+	}
+
+	for idx := range agents {
+		lookups.agents[agents[idx].AgentID] = agents[idx].Hostname
+	}
+
+	return lookups, nil
+}
+
+// auditTimelineEntries turns Runhold's own operation records into timeline rows. The summary
+// is the actor, so the feed reads "service_restart · roberto".
+func auditTimelineEntries(rows []db.AuditEvent, nodeHostnames map[string]string) []timelineEntry {
+	entries := make([]timelineEntry, 0, len(rows))
+
+	for idx := range rows {
+		row := &rows[idx]
+
+		node := ""
+		if row.NodeID.Valid {
+			node = hostnameOr(nodeHostnames, row.NodeID.String)
+		}
+
+		summary := row.Actor
+		if row.ErrorDetails.Valid && row.ErrorDetails.String != "" {
+			summary = joinSummary(summary, row.ErrorDetails.String)
+		}
+
+		entries = append(entries, timelineEntry{
+			at:      row.StartedAt,
+			id:      sourceAudit + ":" + row.OperationID,
+			source:  sourceAudit,
+			kind:    auditKind(row.Result),
+			action:  row.Action,
+			summary: summary,
+			node:    node,
+		})
+	}
+
+	return entries
+}
+
+// taskTimelineEntries emits up to two rows per task: when it started running, and when it
+// reached a terminal state. Together those answer "which task failed, on which node, when".
+func taskTimelineEntries(
+	svc *db.Service,
+	tasks []db.Task,
+	nodeHostnames map[string]string,
+) []timelineEntry {
+	var entries []timelineEntry
+
+	for idx := range tasks {
+		task := &tasks[idx]
+
+		node := ""
+		if task.NodeID.Valid {
+			node = hostnameOr(nodeHostnames, task.NodeID.String)
+		}
+
+		name := taskDisplayName(svc, task)
+
+		startedAt, hasStart := parseTimelineTime(task.StartedAt.String, task.StartedAt.Valid)
+		if hasStart {
+			entries = append(entries, timelineEntry{
+				at:      startedAt,
+				id:      sourceTask + ":" + task.TaskID + ":started",
+				source:  sourceTask,
+				kind:    kindOK,
+				action:  "started",
+				summary: name,
+				node:    node,
+			})
+		}
+
+		finishedAt, hasFinish := parseTimelineTime(task.FinishedAt.String, task.FinishedAt.Valid)
+		if !hasFinish {
+			continue
+		}
+
+		summary := name
+		if task.Error.Valid && task.Error.String != "" {
+			summary = joinSummary(summary, task.Error.String)
+		}
+
+		entries = append(entries, timelineEntry{
+			at:      finishedAt,
+			id:      sourceTask + ":" + task.TaskID + ":" + task.CurrentState,
+			source:  sourceTask,
+			kind:    taskStateKind(task.CurrentState),
+			action:  task.CurrentState,
+			summary: summary,
+			node:    node,
+		})
+	}
+
+	return entries
+}
+
+// dockerTimelineEntries turns persisted raw daemon events into timeline rows. Only the
+// allow-listed attributes the agent forwarded are available here, so the summary is limited to
+// the actor name plus an exit code when the daemon reported one.
+func dockerTimelineEntries(
+	events []db.DockerEvent,
+	agentHostnames map[string]string,
+) []timelineEntry {
+	entries := make([]timelineEntry, 0, len(events))
+
+	for idx := range events {
+		evt := &events[idx]
+
+		summary := evt.ActorName
+		if code, ok := evt.Attributes["exitCode"]; ok && code != "" {
+			summary = joinSummary(summary, "exit "+code)
+		}
+
+		entries = append(entries, timelineEntry{
+			at:      evt.OccurredAt,
+			id:      sourceDocker + ":" + strconv.FormatInt(evt.ID, 10),
+			source:  sourceDocker,
+			kind:    dockerActionKind(evt.Action),
+			action:  evt.Type + " " + evt.Action,
+			summary: summary,
+			node:    hostnameOr(agentHostnames, evt.AgentID),
+		})
+	}
+
+	return entries
+}
+
+// swarmTimelineEntries turns the collected swarm.Service UpdateStatus into rollout milestones.
+// The terminal-state row is anchored on the completion time when Docker reports one, and on
+// the start time while the rollout is still in flight — that is what makes an in-progress
+// "rollback_started" visible on the feed at all.
+func swarmTimelineEntries(svc *db.Service) []timelineEntry {
+	startedAt, hasStart := parseTimelineTime(svc.UpdateStartedAt.String, svc.UpdateStartedAt.Valid)
+	completedAt, hasEnd := parseTimelineTime(
+		svc.UpdateCompletedAt.String,
+		svc.UpdateCompletedAt.Valid,
+	)
+
+	var entries []timelineEntry
+
+	// Only emit the "started" row when a distinct terminal row follows it; otherwise the
+	// state row below already sits on the start timestamp and the two would collide.
+	if hasStart && hasEnd {
+		entries = append(entries, timelineEntry{
+			at:     startedAt,
+			id:     sourceSwarm + ":update_started",
+			source: sourceSwarm,
+			kind:   kindInfo,
+			action: "update_started",
+		})
+	}
+
+	state := ""
+	if svc.UpdateState.Valid {
+		state = svc.UpdateState.String
+	}
+
+	if state == "" || (!hasStart && !hasEnd) {
+		return entries
+	}
+
+	stateAt := startedAt
+	if hasEnd {
+		stateAt = completedAt
+	}
+
+	summary := ""
+	if svc.UpdateMsg.Valid {
+		summary = svc.UpdateMsg.String
+	}
+
+	return append(entries, timelineEntry{
+		at:      stateAt,
+		id:      sourceSwarm + ":" + state,
+		source:  sourceSwarm,
+		kind:    updateStateKind(state),
+		action:  state,
+		summary: summary,
+	})
+}
+
+func timelineEntryToJSON(entry *timelineEntry) timelineEntryJSON {
+	return timelineEntryJSON{
+		ID:      entry.id,
+		At:      entry.at.UTC().Format(time.RFC3339),
+		Source:  entry.source,
+		Kind:    entry.kind,
+		Action:  entry.action,
+		Summary: truncateSummary(entry.summary),
+		Node:    entry.node,
+	}
+}
+
+// taskDisplayName renders a task as "service.slot" the way Swarm names it, falling back to the
+// raw task ID for global-mode tasks, which carry no slot.
+func taskDisplayName(svc *db.Service, task *db.Task) string {
+	if task.Slot.Valid && task.Slot.Int64 > 0 {
+		return fmt.Sprintf("%s.%d", svc.Name, task.Slot.Int64)
+	}
+
+	return task.TaskID
+}
+
+func auditKind(result string) string {
+	switch result {
+	case "success":
+		return kindOK
+	case "failure":
+		return kindDanger
+	default: // partial
+		return kindWarn
+	}
+}
+
+func taskStateKind(state string) string {
+	switch state {
+	case "failed", "rejected", "orphaned":
+		return kindDanger
+	case "running":
+		return kindOK
+	default:
+		return kindInfo
+	}
+}
+
+// dockerActionKind maps a daemon action to a dot severity. Health-status actions arrive as
+// "health_status: unhealthy", so they are matched by prefix rather than by equality.
+func dockerActionKind(action string) string {
+	if strings.HasPrefix(action, "health_status") {
+		if strings.HasSuffix(action, "unhealthy") {
+			return kindDanger
+		}
+
+		return kindOK
+	}
+
+	switch action {
+	case "die", "oom", "kill":
+		return kindDanger
+	case "start", "create", "restart":
+		return kindOK
+	default:
+		return kindInfo
+	}
+}
+
+func updateStateKind(state string) string {
+	switch state {
+	case "completed", "rollback_completed":
+		return kindOK
+	case "paused", "rollback_paused":
+		return kindWarn
+	case "rollback_started":
+		return kindDanger
+	default: // updating
+		return kindInfo
+	}
+}
+
+func hostnameOr(hostnames map[string]string, id string) string {
+	if hostname, known := hostnames[id]; known && hostname != "" {
+		return hostname
+	}
+
+	return id
+}
+
+func joinSummary(head, tail string) string {
+	if head == "" {
+		return tail
+	}
+
+	return head + " · " + tail
+}
+
+func truncateSummary(summary string) string {
+	runes := []rune(summary)
+	if len(runes) <= maxTimelineSummary {
+		return summary
+	}
+
+	return string(runes[:maxTimelineSummary]) + "…"
+}
+
+// parseTimelineTime parses one of the RFC 3339 timestamp columns. Invalid or absent values are
+// reported as unusable rather than defaulting to the zero time, which would sort an entry to
+// the bottom of the feed and claim it happened in year 1.
+func parseTimelineTime(value string, valid bool) (time.Time, bool) {
+	if !valid || value == "" {
+		return time.Time{}, false
+	}
+
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return time.Time{}, false
+	}
+
+	return parsed, true
+}
+
+func parseTimelineLimit(req *http.Request) int {
+	raw := req.URL.Query().Get("limit")
+	if raw == "" {
+		return defaultTimelineLimit
+	}
+
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit < 1 {
+		return defaultTimelineLimit
+	}
+
+	return min(limit, maxTimelineLimit)
+}

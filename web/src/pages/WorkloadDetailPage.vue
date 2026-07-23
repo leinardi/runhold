@@ -42,7 +42,13 @@ import {
   IdCard,
   Info,
 } from '@lucide/vue'
-import { serviceKeys, getService, inspectService, listServiceRefreshHistory } from '@/api/services'
+import {
+  serviceKeys,
+  getService,
+  inspectService,
+  listServiceRefreshHistory,
+  listServiceTimeline,
+} from '@/api/services'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -121,10 +127,17 @@ const { data: tasksData } = useQuery({
   queryFn: ({ signal }) => listTasks({ serviceId: serviceId.value, limit: 50 }, signal),
 })
 
-// Audit events (single query, used for both activity and timeline)
+// Audit events — "Recent activity" only; the event timeline has its own merged endpoint.
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: serviceId.value, limit: 20 })),
   queryFn: ({ signal }) => listAuditEvents({ targetId: serviceId.value, limit: 20 }, signal),
+})
+
+// Combined event timeline: audit + task transitions + Docker events + Swarm rollout milestones.
+const { data: timelineData } = useQuery({
+  queryKey: computed(() => serviceKeys.timeline(serviceId.value)),
+  queryFn: ({ signal }) => listServiceTimeline(serviceId.value, signal),
+  enabled: computed(() => !!serviceId.value),
 })
 
 // Agents for offline detection — data unused here; query kept for background cache warming
@@ -147,6 +160,18 @@ const { data: nodesData } = useQuery({
 
 const tasks = computed(() => tasksData.value?.items ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
+const timelineEntries = computed(() => timelineData.value?.items ?? [])
+
+// Lane label per entry source. Spelled out rather than interpolated: the i18n lint rule
+// rejects dynamic message keys, since they cannot be checked for missing translations.
+function timelineSourceLabel(source: string): string {
+  switch (source) {
+    case 'audit': return t('workloads.detail.timelineSource.audit')
+    case 'task': return t('workloads.detail.timelineSource.task')
+    case 'swarm': return t('workloads.detail.timelineSource.swarm')
+    default: return t('workloads.detail.timelineSource.docker')
+  }
+}
 const nodes = computed(() => nodesData.value ?? [])
 const refreshRuns = computed(() => refreshHistoryData.value?.items ?? [])
 
@@ -497,6 +522,7 @@ async function handleRestart() {
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, t('toast.workload.restartError', { name: service.value?.name ?? serviceId.value })))
@@ -541,6 +567,7 @@ async function handleRefreshDigest(override = false) {
       actionTo: '/activity',
     })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: service.value?.name ?? serviceId.value })))
@@ -886,14 +913,19 @@ async function handleCopyId() {
         <div class="col-6">
           <Section :title="t('workloads.detail.sections.timeline')">
             <template #icon><GitCommitHorizontal :size="16" /></template>
-            <div v-if="auditEvents.length" class="act-mini">
-              <div v-for="event in auditEvents" :key="event.operationId" class="am-row">
-                <span class="am-dot" :class="eventKind(event.result)" />
-                <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
-                <span class="am-action">{{ event.action }}</span>
+            <div v-if="timelineEntries.length" class="timeline">
+              <div v-for="entry in timelineEntries" :key="entry.id" class="tl-row" :class="entry.kind">
+                <span class="tm">{{ fmtEventTime(entry.at) }}</span>
+                <span class="dot" />
+                <span class="tx">
+                  {{ entry.action }}
+                  <template v-if="entry.summary"> · {{ entry.summary }}</template>
+                  <template v-if="entry.node"> · {{ entry.node }}</template>
+                  <span class="src">{{ timelineSourceLabel(entry.source) }}</span>
+                </span>
               </div>
             </div>
-            <p v-else class="spec-empty">{{ t('workloads.detail.noChanges') }}</p>
+            <p v-else class="spec-empty">{{ t('workloads.detail.noTimeline') }}</p>
           </Section>
         </div>
       </div>

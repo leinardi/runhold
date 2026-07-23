@@ -69,6 +69,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/services\/([^/]+)\/refresh-digest$/, () => adapter.demoActionData()],
   ['POST', /^\/api\/services\/([^/]+)\/check$/, () => adapter.demoActionData()],
   ['GET', /^\/api\/services\/([^/]+)\/refresh-history$/, m => adapter.listServiceRefreshHistoryData(m[1])],
+  ['GET', /^\/api\/services\/([^/]+)\/timeline$/, m => adapter.listServiceTimelineData(m[1])],
   ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
   // Tasks
   ['GET', /^\/api\/tasks$/, (_, p) => adapter.listTasksData(p)],
