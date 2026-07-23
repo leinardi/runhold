@@ -31,6 +31,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
@@ -466,4 +467,115 @@ func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 	if len(auditor.events) != 0 {
 		t.Errorf("audit events: got %d want 0", len(auditor.events))
 	}
+}
+
+// counterValue reads the current value of the named unlabeled counter from the default
+// Prometheus registry, or 0 when it has no series yet.
+func counterValue(t *testing.T, name string) float64 {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatalf("gather: %v", err)
+	}
+
+	for _, family := range families {
+		if family.GetName() != name || len(family.GetMetric()) == 0 {
+			continue
+		}
+
+		return family.GetMetric()[0].GetCounter().GetValue()
+	}
+
+	return 0
+}
+
+// TestDispatcher_ServiceRestart_CountsMetric proves the canonical service action counters are
+// wired to real dispatches (metrics.md §7.8) and that a restart is not miscounted as a removal.
+// Not parallel: it asserts on a process-global counter.
+func TestDispatcher_ServiceRestart_CountsMetric(t *testing.T) {
+	srv, agentHub, agentID := setupHub(t)
+	conn := dialAgent(t, srv, agentID)
+
+	disp := dispatcher.New(agentHub, noopAuditor{})
+
+	go replySuccess(t, conn)
+
+	restartsBefore := counterValue(t, "runhold_service_restarts_total")
+	removalsBefore := counterValue(t, "runhold_service_removals_total")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := disp.Run(ctx, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionServiceRestart,
+		TargetID:   "svc-1",
+		TargetType: audit.TargetService,
+		Timeout:    3 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	restarts := counterValue(t, "runhold_service_restarts_total") - restartsBefore
+	if restarts != 1 {
+		t.Errorf("runhold_service_restarts_total delta = %v, want 1", restarts)
+	}
+
+	removals := counterValue(t, "runhold_service_removals_total") - removalsBefore
+	if removals != 0 {
+		t.Errorf("runhold_service_removals_total delta = %v, want 0", removals)
+	}
+}
+
+// TestDispatcher_FailedServiceRestart_CountsNothing pins the counter to actual effect: a
+// restart that never reached an agent restarted nothing.
+func TestDispatcher_FailedServiceRestart_CountsNothing(t *testing.T) {
+	_, agentHub, _ := setupHub(t)
+
+	disp := dispatcher.New(agentHub, noopAuditor{})
+
+	before := counterValue(t, "runhold_service_restarts_total")
+
+	_, err := disp.Run(context.Background(), &dispatcher.Options{
+		AgentID:    "not-connected-agent",
+		Action:     wire.ActionServiceRestart,
+		TargetID:   "svc-1",
+		TargetType: audit.TargetService,
+	})
+	if err == nil {
+		t.Fatal("expected error for disconnected agent")
+	}
+
+	if got := counterValue(t, "runhold_service_restarts_total") - before; got != 0 {
+		t.Errorf("runhold_service_restarts_total delta = %v, want 0", got)
+	}
+}
+
+// replySuccess plays the agent side of one action exchange: read the request, answer success.
+func replySuccess(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	var reqEnv wire.Envelope
+
+	readErr := wsjson.Read(ctx, conn, &reqEnv)
+	if readErr != nil {
+		return
+	}
+
+	payload, marshalErr := encodePayload(wire.ActionResultPayload{
+		Status: wire.ActionStatusSuccess,
+	})
+	if marshalErr != nil {
+		return
+	}
+
+	_ = wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeActionResult,
+		ID:      reqEnv.ID,
+		Payload: payload,
+	})
 }

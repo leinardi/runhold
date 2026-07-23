@@ -106,7 +106,7 @@ export interface paths {
         };
         /**
          * Prometheus metrics
-         * @description Prometheus text-format metrics. No auth required (restrict at network level if needed).
+         * @description Prometheus text-format metrics. Disabled by default: mounted only when `metrics.prometheus.enabled` is set, and at `metrics.prometheus.path` if that is moved off `/metrics`. No auth required once enabled (restrict at network level if needed).
          */
         get: {
             parameters: {

@@ -119,19 +119,15 @@ func (hdl *Handler) StartContainerLogs(resp http.ResponseWriter, req *http.Reque
 	agentID := cont.AgentID.String
 	streamID := uuid.New().String()
 
-	hdl.agentHub.RegisterStream(streamID, agentID)
-
 	env, buildErr := buildLogsStartEnvelope(streamID, containerID, opts)
 	if buildErr != nil {
-		hdl.agentHub.UnregisterStream(streamID)
 		apierr.WriteInternalError(resp, buildErr)
 
 		return
 	}
 
-	sendErr := hdl.agentHub.Send(agentID, &env)
+	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, &env)
 	if sendErr != nil {
-		hdl.agentHub.UnregisterStream(streamID)
 		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
 
 		return
@@ -172,19 +168,15 @@ func (hdl *Handler) StartServiceLogs(resp http.ResponseWriter, req *http.Request
 
 	streamID := uuid.New().String()
 
-	hdl.agentHub.RegisterStream(streamID, agentID)
-
 	env, buildErr := buildLogsStartEnvelope(streamID, serviceID, opts)
 	if buildErr != nil {
-		hdl.agentHub.UnregisterStream(streamID)
 		apierr.WriteInternalError(resp, buildErr)
 
 		return
 	}
 
-	sendErr := hdl.agentHub.Send(agentID, &env)
+	sendErr := hdl.agentHub.SendAndRegisterStream(streamID, agentID, &env)
 	if sendErr != nil {
-		hdl.agentHub.UnregisterStream(streamID)
 		apierr.WriteError(resp, http.StatusBadGateway, "agent_unavailable", "agent not connected")
 
 		return

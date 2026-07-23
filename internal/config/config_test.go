@@ -821,3 +821,129 @@ func TestParseByteSize(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_MetricsDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Metrics.Prometheus.Enabled {
+		t.Error("metrics.prometheus.enabled: want false by default")
+	}
+
+	if cfg.Metrics.Prometheus.Path != "/metrics" {
+		t.Errorf("metrics.prometheus.path = %q, want /metrics", cfg.Metrics.Prometheus.Path)
+	}
+}
+
+func TestLoad_MetricsEnabledWithCustomPath(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+metrics:
+  prometheus:
+    enabled: true
+    path: /internal/metrics
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if !cfg.Metrics.Prometheus.Enabled {
+		t.Error("metrics.prometheus.enabled: want true")
+	}
+
+	if cfg.Metrics.Prometheus.Path != "/internal/metrics" {
+		t.Errorf(
+			"metrics.prometheus.path = %q, want /internal/metrics",
+			cfg.Metrics.Prometheus.Path,
+		)
+	}
+}
+
+func TestLoad_MetricsRelativePathRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+metrics:
+  prometheus:
+    enabled: true
+    path: metrics
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for a metrics path without a leading slash, got nil")
+	}
+}
+
+// TestLoad_MetricsReservedPathRejected covers paths that would collide with an existing
+// controller route — chi panics on a duplicate pattern, so this must fail at config load.
+func TestLoad_MetricsReservedPathRejected(t *testing.T) {
+	t.Parallel()
+
+	for _, path := range []string{"/healthz", "/readyz", "/api", "/api/services"} {
+		yamlCfg := `
+metrics:
+  prometheus:
+    enabled: true
+    path: ` + path + `
+`
+
+		tmp := t.TempDir() + "/runhold.yaml"
+
+		err := writeFile(tmp, yamlCfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = config.Load(tmp)
+		if err == nil {
+			t.Errorf("Load: want error for reserved metrics path %q, got nil", path)
+		}
+	}
+}
+
+// TestLoad_MetricsPathNotValidatedWhenDisabled documents that a disabled endpoint is never
+// mounted, so its path is not a startup concern.
+func TestLoad_MetricsPathNotValidatedWhenDisabled(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+metrics:
+  prometheus:
+    enabled: false
+    path: /healthz
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+}

@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -114,12 +115,29 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 	}
 
 	_ = disp.recordAudit(ctx, params)
+	recordActionMetric(opts.Action, params.result)
 
 	if err != nil {
 		return wire.ActionResultPayload{}, wrapExchangeErr(opts.AgentID, err)
 	}
 
 	return result, nil
+}
+
+// recordActionMetric counts the dispatched actions that have a canonical metric
+// (metrics.md §7.8). Only successful dispatches are counted — a failed restart did not restart
+// anything, and the audit event already carries the failure.
+func recordActionMetric(action wire.ActionType, result audit.Result) {
+	if result != audit.ResultSuccess {
+		return
+	}
+
+	switch action { //nolint:exhaustive // only the actions with a canonical metric are counted
+	case wire.ActionServiceRestart:
+		metrics.RecordServiceRestart()
+	case wire.ActionServiceRemove:
+		metrics.RecordServiceRemoval()
+	}
 }
 
 // CallOptions carries the parameters for a read-only agent RPC.

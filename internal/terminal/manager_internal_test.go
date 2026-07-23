@@ -45,16 +45,17 @@ func newInternalFakeHub() *internalFakeHub {
 	return &internalFakeHub{sinks: make(map[string]chan wire.Envelope)}
 }
 
-func (f *internalFakeHub) RegisterTerminalSink(
+func (f *internalFakeHub) SendAndRegisterTerminalSink(
 	sessionID, _ string,
 	ch chan wire.Envelope,
-) <-chan struct{} {
+	_ *wire.Envelope,
+) (<-chan struct{}, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.sinks[sessionID] = ch
 
-	return make(chan struct{})
+	return make(chan struct{}), nil
 }
 
 func (f *internalFakeHub) UnregisterTerminalSink(sessionID string) {

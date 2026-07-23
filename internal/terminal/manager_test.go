@@ -61,19 +61,26 @@ func newFakeHub() *fakeHub {
 	}
 }
 
-func (f *fakeHub) RegisterTerminalSink(
+func (f *fakeHub) SendAndRegisterTerminalSink(
 	sessionID, agentID string,
 	ch chan wire.Envelope,
-) <-chan struct{} {
+	env *wire.Envelope,
+) (<-chan struct{}, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
+	if f.sendErr != nil {
+		return nil, f.sendErr
+	}
+
+	f.sent = append(f.sent, *env)
 
 	disconnect := make(chan struct{})
 	f.sinks[sessionID] = ch
 	f.sinkAgent[sessionID] = agentID
 	f.disconnects[sessionID] = disconnect
 
-	return disconnect
+	return disconnect, nil
 }
 
 func (f *fakeHub) UnregisterTerminalSink(sessionID string) {

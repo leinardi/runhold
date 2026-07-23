@@ -90,6 +90,7 @@ func TestE2E_V0_3_DockerUnavailableAtStartup(t *testing.T) {
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
 		config.NotificationsConfig{},
+		config.MetricsConfig{},
 		nil,
 		auditor,
 		queries,

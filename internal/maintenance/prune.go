@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -111,7 +112,32 @@ func (pr *Pruner) Prune(
 
 	target.DurationMS = time.Since(start).Milliseconds()
 
+	metrics.RecordPruneRun(target.Result == resultFailed)
+
+	// Only a real run reclaims anything: for a dry run target.Prune is the estimate.
+	if target.Result == pruneResultPruned && target.Prune != nil {
+		metrics.AddPruneReclaimedBytes(reclaimedBytes(target.Prune))
+	}
+
 	return target
+}
+
+// reclaimedBytes totals SpaceReclaimed across the categories a prune result reports. Categories
+// the policy left disabled are nil and contribute nothing.
+func reclaimedBytes(result *dockerclient.PruneResult) uint64 {
+	var total uint64
+
+	categories := []*dockerclient.PruneCategoryResult{
+		result.Containers, result.Networks, result.Images, result.BuildCache, result.Volumes,
+	}
+
+	for _, category := range categories {
+		if category != nil {
+			total += category.SpaceReclaimed
+		}
+	}
+
+	return total
 }
 
 // pruneDispatchEnvelope mirrors internal/agent/executor's prunePlanEnvelope — the node.prune wire

@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -68,9 +69,18 @@ type Hub struct {
 	pendingMu sync.Mutex
 	pending   map[string]chan wire.ActionResultPayload
 	streamsMu sync.RWMutex
-	streams   map[string]string // streamID → agentID; tracks active log streams
+	streams   map[string]*streamEntry // streamID → routing entry for active log streams
 	termMu    sync.RWMutex
 	termSinks map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+}
+
+// streamEntry records which agent serves a log stream and, so cleanup can be scoped to the
+// socket that owns it, which session that agent was on when the stream started. A reconnect
+// registers a replacement session; the dead session must reap only its own streams, never the
+// replacement's (mirrors terminalSink.owner).
+type streamEntry struct {
+	agentID string
+	owner   *session
 }
 
 // terminalSink routes agent-origin terminal.output/started/end envelopes for one session to
@@ -81,6 +91,9 @@ type Hub struct {
 type terminalSink struct {
 	agentID string
 	ch      chan wire.Envelope
+	// owner is the session the agent was on when the sink was registered, so a superseded
+	// session reaps only its own terminal sessions and never the replacement's (see streamEntry).
+	owner *session
 	// disconnect is closed (never sent on) by cleanupAgentTerminalSessions so agent-disconnect
 	// notification can never be dropped for lack of buffer room on ch — close() always
 	// succeeds regardless of whether the terminal manager's pump is currently draining ch.
@@ -103,7 +116,7 @@ func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 		bus:       bus,
 		sessions:  make(map[string]*session),
 		pending:   make(map[string]chan wire.ActionResultPayload),
-		streams:   make(map[string]string),
+		streams:   make(map[string]*streamEntry),
 		termSinks: make(map[string]*terminalSink),
 	}
 }
@@ -111,10 +124,12 @@ func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 // RegisterStream records that streamID is served by agentID.
 // Called by the logs API handler before sending a logs.start action.
 func (hub *Hub) RegisterStream(streamID, agentID string) {
+	owner := hub.currentSession(agentID)
+
 	hub.streamsMu.Lock()
 	defer hub.streamsMu.Unlock()
 
-	hub.streams[streamID] = agentID
+	hub.streams[streamID] = &streamEntry{agentID: agentID, owner: owner}
 }
 
 // UnregisterStream removes the stream registry entry for streamID.
@@ -125,14 +140,46 @@ func (hub *Hub) UnregisterStream(streamID string) {
 	delete(hub.streams, streamID)
 }
 
+// SendAndRegisterStream atomically registers a log stream and dispatches its logs.start action
+// on the agent's current session, binding the entry's owner to that exact session. Holding
+// hub.mu across both steps closes the reconnect race: registering the owner and picking the
+// send session separately would let an agent reconnect in between, delivering the action to the
+// replacement session while the stream is attributed to the old one — whose teardown would then
+// reap a live stream. On any send failure the entry is removed rather than left dangling.
+func (hub *Hub) SendAndRegisterStream(streamID, agentID string, env *wire.Envelope) error {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	sess, ok := hub.sessions[agentID]
+	if !ok {
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+	}
+
+	hub.streamsMu.Lock()
+	hub.streams[streamID] = &streamEntry{agentID: agentID, owner: sess}
+	hub.streamsMu.Unlock()
+
+	err := enqueue(sess, env)
+	if err != nil {
+		hub.UnregisterStream(streamID)
+
+		return err
+	}
+
+	return nil
+}
+
 // StreamAgentID returns the agentID associated with streamID, if registered.
 func (hub *Hub) StreamAgentID(streamID string) (string, bool) {
 	hub.streamsMu.RLock()
 	defer hub.streamsMu.RUnlock()
 
-	agentID, ok := hub.streams[streamID]
+	entry, ok := hub.streams[streamID]
+	if !ok {
+		return "", false
+	}
 
-	return agentID, ok
+	return entry.agentID, true
 }
 
 // AnyConnectedAgentID returns the ID of any currently connected agent.
@@ -208,11 +255,10 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 
 	hub.register(sess)
 
+	// Session bookkeeping (unregister, stream/terminal cleanup, offline transition) happens in
+	// runSession's teardown, which is the only place that knows whether this session is still
+	// the agent's current one.
 	hub.runSession(req.Context(), sess)
-
-	hub.unregister(agentID)
-	hub.cleanupAgentStreams(agentID)
-	hub.cleanupAgentTerminalSessions(agentID)
 
 	conn.CloseNow() //nolint:errcheck // best-effort close on session end
 }
@@ -230,13 +276,30 @@ func (hub *Hub) Send(agentID string, env *wire.Envelope) error {
 		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
 	}
 
+	return enqueue(sess, env)
+}
+
+// enqueue performs Send's non-blocking hand-off to a specific session's write loop. Taking the
+// session explicitly (rather than resolving it from agentID) lets the register-and-send helpers
+// bind an entry's owner to the exact session they dispatch on.
+func enqueue(sess *session, env *wire.Envelope) error {
+	// A closed session must never report a successful send: once the write loop has exited, a
+	// frame accepted into the buffered sendCh is one nothing will ever flush. Testing done in
+	// its own select first makes "session closed" win deterministically over the buffered-send
+	// path, which a combined select would otherwise pick at random when both are ready.
+	select {
+	case <-sess.done:
+		return fmt.Errorf("send to agent %q: %w", sess.agentID, ErrAgentSessionClosed)
+	default:
+	}
+
 	select {
 	case sess.sendCh <- *env:
 		return nil
 	case <-sess.done:
-		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSessionClosed)
+		return fmt.Errorf("send to agent %q: %w", sess.agentID, ErrAgentSessionClosed)
 	default:
-		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSendBufferFull)
+		return fmt.Errorf("send to agent %q: %w", sess.agentID, ErrAgentSendBufferFull)
 	}
 }
 
@@ -270,11 +333,18 @@ func (hub *Hub) RegisterTerminalSink(
 	sessionID, agentID string,
 	sinkCh chan wire.Envelope,
 ) <-chan struct{} {
+	owner := hub.currentSession(agentID)
+
 	hub.termMu.Lock()
 	defer hub.termMu.Unlock()
 
 	disconnect := make(chan struct{})
-	hub.termSinks[sessionID] = &terminalSink{agentID: agentID, ch: sinkCh, disconnect: disconnect}
+	hub.termSinks[sessionID] = &terminalSink{
+		agentID:    agentID,
+		ch:         sinkCh,
+		owner:      owner,
+		disconnect: disconnect,
+	}
 
 	return disconnect
 }
@@ -289,6 +359,45 @@ func (hub *Hub) UnregisterTerminalSink(sessionID string) {
 	delete(hub.termSinks, sessionID)
 }
 
+// SendAndRegisterTerminalSink atomically registers a terminal sink and dispatches its
+// terminal.start action on the agent's current session, binding the sink's owner to that exact
+// session. It is the terminal counterpart of SendAndRegisterStream and closes the same reconnect
+// race (see that method). On send failure the sink is removed and no disconnect channel is
+// returned.
+func (hub *Hub) SendAndRegisterTerminalSink(
+	sessionID, agentID string,
+	sinkCh chan wire.Envelope,
+	env *wire.Envelope,
+) (<-chan struct{}, error) {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	sess, ok := hub.sessions[agentID]
+	if !ok {
+		return nil, fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+	}
+
+	disconnect := make(chan struct{})
+
+	hub.termMu.Lock()
+	hub.termSinks[sessionID] = &terminalSink{
+		agentID:    agentID,
+		ch:         sinkCh,
+		owner:      sess,
+		disconnect: disconnect,
+	}
+	hub.termMu.Unlock()
+
+	err := enqueue(sess, env)
+	if err != nil {
+		hub.UnregisterTerminalSink(sessionID)
+
+		return nil, err
+	}
+
+	return disconnect, nil
+}
+
 // TerminalSessionAgentID returns the agentID associated with sessionID, if registered.
 func (hub *Hub) TerminalSessionAgentID(sessionID string) (string, bool) {
 	hub.termMu.RLock()
@@ -300,6 +409,15 @@ func (hub *Hub) TerminalSessionAgentID(sessionID string) (string, bool) {
 	}
 
 	return sink.agentID, true
+}
+
+// currentSession returns the agent's current session, or nil when it is not connected. Read
+// under hub.mu before taking a registry lock so the two locks are never nested.
+func (hub *Hub) currentSession(agentID string) *session {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	return hub.sessions[agentID]
 }
 
 // routeTerminalFrame forwards an agent-origin terminal.output/started/end envelope to the
@@ -330,18 +448,20 @@ func (hub *Hub) routeTerminalFrame(ctx context.Context, env *wire.Envelope) {
 	}
 }
 
-// cleanupAgentTerminalSessions ends every terminal session routed to agentID when that agent
-// disconnects, mirroring cleanupAgentStreams for log streams. Each affected sink's disconnect
-// channel is closed (never sent on, so it can never be dropped for lack of buffer room) so the
-// terminal manager's pump goroutine runs its normal end-of-session bookkeeping (audit record,
-// gauge, sink cleanup) exactly as it would for an agent-reported end.
-func (hub *Hub) cleanupAgentTerminalSessions(agentID string) {
+// cleanupAgentTerminalSessions ends every terminal session owned by sess when its socket goes
+// away, mirroring cleanupAgentStreams for log streams. Scoping by owning session (not just
+// agentID) means a session superseded by a reconnect reaps only the terminals it opened, never
+// the replacement session's. Each affected sink's disconnect channel is closed (never sent on,
+// so it can never be dropped for lack of buffer room) so the terminal manager's pump goroutine
+// runs its normal end-of-session bookkeeping (audit record, gauge, sink cleanup) exactly as it
+// would for an agent-reported end.
+func (hub *Hub) cleanupAgentTerminalSessions(sess *session) {
 	hub.termMu.Lock()
 
 	var orphaned []*terminalSink
 
 	for sessionID, sink := range hub.termSinks {
-		if sink.agentID != agentID {
+		if sink.owner != sess {
 			continue
 		}
 
@@ -389,13 +509,16 @@ func (hub *Hub) handleLogsEnd(payload json.RawMessage) {
 	hub.bus.Publish(eventbus.Event{Type: eventbus.EventLogsEnd, Payload: endPayload})
 }
 
-func (hub *Hub) cleanupAgentStreams(agentID string) {
+// cleanupAgentStreams ends every log stream owned by sess when its socket goes away. Like
+// cleanupAgentTerminalSessions it is scoped by owning session, so a session superseded by a
+// reconnect reaps only its own streams and never the replacement session's.
+func (hub *Hub) cleanupAgentStreams(sess *session) {
 	hub.streamsMu.Lock()
 
 	var orphaned []string
 
-	for streamID, aid := range hub.streams {
-		if aid == agentID {
+	for streamID, entry := range hub.streams {
+		if entry.owner == sess {
 			orphaned = append(orphaned, streamID)
 		}
 	}
@@ -451,11 +574,22 @@ func (hub *Hub) register(sess *session) {
 	hub.sessions[sess.agentID] = sess
 }
 
-func (hub *Hub) unregister(agentID string) {
+// unregisterIfCurrent drops sess from the session map only while it is still the agent's
+// current session, reporting whether it was. An agent that redials before its previous socket's
+// read loop notices the disconnect registers a replacement session first; without this check the
+// dead session's teardown would delete the live one, mark a connected agent offline, and tear
+// down the replacement's log/terminal streams.
+func (hub *Hub) unregisterIfCurrent(sess *session) bool {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 
-	delete(hub.sessions, agentID)
+	if hub.sessions[sess.agentID] != sess {
+		return false
+	}
+
+	delete(hub.sessions, sess.agentID)
+
+	return true
 }
 
 func (hub *Hub) runSession(ctx context.Context, sess *session) {
@@ -473,8 +607,31 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	}
 
 	hub.publishAgentStatus(sess.agentID, "online")
+	metrics.SetAgentConnected(sess.agentID, true)
 
 	defer func() {
+		// Evict the session from the map BEFORE the scoped cleanup. SendAndRegister* binds an
+		// entry's owner under hub.mu (write-locked here by unregisterIfCurrent), so once this
+		// returns, no in-flight helper can still be holding this closing session: any that ran
+		// earlier is reaped by the sweep below, and any that runs later fails to find it. Sweep
+		// before eviction would leave that window open — a helper could register an entry owned
+		// by this session after the sweep had already passed, leaking it until a manual stop.
+		//
+		// isCurrent is false for a session already superseded by a reconnect (the replacement
+		// owns the map entry); its own streams/terminals still belong to this dead socket and
+		// are swept regardless, but the agent-level offline transition is not — the agent is
+		// still connected on the replacement session.
+		isCurrent := hub.unregisterIfCurrent(sess)
+
+		hub.cleanupAgentStreams(sess)
+		hub.cleanupAgentTerminalSessions(sess)
+
+		if !isCurrent {
+			log.Info("session superseded by a newer connection; skipping offline transition")
+
+			return
+		}
+
 		statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
 			AgentID: sess.agentID,
 			Status:  "offline",
@@ -484,6 +641,7 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 		}
 
 		hub.publishAgentStatus(sess.agentID, "offline")
+		metrics.SetAgentConnected(sess.agentID, false)
 	}()
 
 	go writeLoop(ctx, sess)
@@ -518,13 +676,17 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Envelope) error {
 	switch env.Type {
 	case wire.TypeHeartbeat:
+		seenAt := time.Now().UTC()
+
 		err := hub.queries.UpdateAgentLastSeen(ctx, db.UpdateAgentLastSeenParams{
 			AgentID:    sess.agentID,
-			LastSeenAt: time.Now().UTC(),
+			LastSeenAt: seenAt,
 		})
 		if err != nil {
 			return fmt.Errorf("update last_seen_at: %w", err)
 		}
+
+		metrics.SetAgentLastSeen(sess.agentID, seenAt)
 
 		var hb wire.HeartbeatPayload
 

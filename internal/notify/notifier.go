@@ -31,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/metrics"
 )
 
 // resourceTypeAgent and resourceTypeNode are the notification resource types for agent-derived
@@ -284,6 +285,11 @@ func (notifier *Notifier) handleServiceUpdateStatus(
 		})
 	case strings.HasPrefix(state, swarmUpdateStateRollbackPrefix) &&
 		!strings.HasPrefix(previousState, swarmUpdateStateRollbackPrefix):
+		// Counted here rather than at the hub because this is where entering a rollback (as
+		// opposed to staying in one) is detected; the counter is independent of whether a
+		// route ends up delivering the notification below.
+		metrics.RecordRollbackDetected()
+
 		notifier.dispatch(ctx, &Notification{
 			Event:        EventServiceRolledBack,
 			Severity:     EventServiceRolledBack.DefaultSeverity(),

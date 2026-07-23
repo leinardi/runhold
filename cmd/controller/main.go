@@ -106,6 +106,7 @@ func run() error {
 		cfg.Terminal,
 		cfg.Maintenance,
 		cfg.Notifications,
+		cfg.Metrics,
 		registryHosts,
 		auditor,
 		queries,

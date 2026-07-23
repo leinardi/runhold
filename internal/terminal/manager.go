@@ -34,14 +34,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -64,15 +63,14 @@ var ErrContainerNotFound = errors.New("container not found")
 // ErrNoAgent is returned by Start when the target container has no owning agent.
 var ErrNoAgent = errors.New("no agent is managing this container")
 
-var sessionsActive = promauto.NewGauge(prometheus.GaugeOpts{
-	Name: "runhold_terminal_sessions_active",
-	Help: "Number of currently active browser terminal sessions.",
-})
-
 // agentHub is the hub.Hub subset used by Manager. Defined here (rather than depending on
 // *hub.Hub directly) so unit tests can exercise Manager against a fake.
 type agentHub interface {
-	RegisterTerminalSink(sessionID, agentID string, ch chan wire.Envelope) <-chan struct{}
+	SendAndRegisterTerminalSink(
+		sessionID, agentID string,
+		ch chan wire.Envelope,
+		env *wire.Envelope,
+	) (<-chan struct{}, error)
 	UnregisterTerminalSink(sessionID string)
 	Send(agentID string, env *wire.Envelope) error
 	SendWait(ctx context.Context, agentID string, env *wire.Envelope) error
@@ -181,11 +179,9 @@ func (mgr *Manager) Start(
 	}
 
 	rawCh := make(chan wire.Envelope, sessionFrameBufSize)
-	disconnectCh := mgr.hub.RegisterTerminalSink(sessionID, agentID, rawCh)
 
-	sendErr := mgr.hub.Send(agentID, &env)
+	disconnectCh, sendErr := mgr.hub.SendAndRegisterTerminalSink(sessionID, agentID, rawCh, &env)
 	if sendErr != nil {
-		mgr.hub.UnregisterTerminalSink(sessionID)
 		mgr.recordStartFailureAudit(
 			ctx,
 			ident,
@@ -217,7 +213,7 @@ func (mgr *Manager) Start(
 	mgr.sessions[sessionID] = tracked
 	mgr.mu.Unlock()
 
-	sessionsActive.Inc()
+	metrics.IncTerminalSessions()
 	mgr.recordStartAudit(ctx, tracked, sessionID, params)
 
 	outCh := make(chan wire.Envelope, sessionFrameBufSize)
@@ -327,7 +323,7 @@ func (mgr *Manager) finish(sessionID, reason string, exitCode *int) {
 	}
 
 	mgr.hub.UnregisterTerminalSink(sessionID)
-	sessionsActive.Dec()
+	metrics.DecTerminalSessions()
 	mgr.recordEndAudit(tracked, reason, exitCode)
 }
 

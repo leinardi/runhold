@@ -74,6 +74,9 @@ const (
 	startupSweepDelay = 30 * time.Second
 	idleTimeout       = 2 * time.Minute
 	contentTypeJSON   = "application/json"
+	// defaultMetricsPath is where the Prometheus endpoint mounts when metrics.prometheus.path
+	// is left empty (it also matches the config default).
+	defaultMetricsPath = "/metrics"
 )
 
 // Server wraps an http.Server with chi routing.
@@ -81,6 +84,7 @@ type Server struct {
 	httpSrv            *http.Server
 	auditor            audit.Auditor
 	authCfg            config.AuthConfig
+	metricsCfg         config.MetricsConfig
 	imagePolicyDefault string
 	registryHosts      []string
 	queries            *db.Queries
@@ -133,6 +137,7 @@ func New(
 	terminalCfg config.TerminalConfig,
 	maintenanceCfg config.MaintenanceConfig,
 	notificationsCfg config.NotificationsConfig,
+	metricsCfg config.MetricsConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
@@ -191,6 +196,7 @@ func New(
 	srv := &Server{
 		auditor:            wrappedAuditor,
 		authCfg:            authCfg,
+		metricsCfg:         metricsCfg,
 		imagePolicyDefault: imageCfg.UpdatePolicy,
 		registryHosts:      registryHosts,
 		queries:            queries,
@@ -349,7 +355,18 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 	router.Get("/healthz", srv.handleHealthz)
 	router.Get("/readyz", srv.handleReadyz)
-	router.Get("/metrics", promhttp.Handler().ServeHTTP)
+
+	// The Prometheus endpoint is unauthenticated, so it is mounted only when an operator
+	// explicitly enables it (metrics.md §7.8). Collectors are always registered; not serving
+	// them is what keeps them private.
+	if srv.metricsCfg.Prometheus.Enabled {
+		metricsPath := srv.metricsCfg.Prometheus.Path
+		if metricsPath == "" {
+			metricsPath = defaultMetricsPath
+		}
+
+		router.Get(metricsPath, promhttp.Handler().ServeHTTP)
+	}
 
 	router.Route("/api", func(apiRouter chi.Router) {
 		// Public endpoints — no auth.

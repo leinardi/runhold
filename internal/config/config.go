@@ -152,6 +152,10 @@ maintenance:
 events:
   retention: 168h
   prune_interval: 1h
+metrics:
+  prometheus:
+    enabled: false
+    path: /metrics
 notifications:
   routes: []
   dedup_window: 15m
@@ -176,6 +180,22 @@ type EventsConfig struct {
 	Retention time.Duration `koanf:"retention"`
 	// PruneInterval is how often the retention sweep runs.
 	PruneInterval time.Duration `koanf:"prune_interval"`
+}
+
+// MetricsConfig groups the observability endpoints Runhold can expose about itself
+// (metrics.md §7.8).
+type MetricsConfig struct {
+	Prometheus PrometheusConfig `koanf:"prometheus"`
+}
+
+// PrometheusConfig gates the Prometheus scrape endpoint. It is disabled by default: the
+// endpoint is unauthenticated once enabled, so exposing it is an explicit operator decision
+// (metrics.md §7.8 "disabled or protected unless explicitly configured") — put it behind the
+// reverse proxy or bind Runhold to a private interface before turning it on.
+type PrometheusConfig struct {
+	Enabled bool `koanf:"enabled"`
+	// Path is where the endpoint is mounted. Defaults to /metrics.
+	Path string `koanf:"path"`
 }
 
 // ServerConfig holds HTTP server settings.
@@ -466,6 +486,7 @@ type Config struct {
 	Terminal      TerminalConfig      `koanf:"terminal"`
 	Maintenance   MaintenanceConfig   `koanf:"maintenance"`
 	Events        EventsConfig        `koanf:"events"`
+	Metrics       MetricsConfig       `koanf:"metrics"`
 	Notifications NotificationsConfig `koanf:"notifications"`
 	Registries    []RegistryConfig    `koanf:"registries"`
 }
@@ -513,7 +534,41 @@ func Load(configPath string) (*Config, error) {
 		return nil, err
 	}
 
+	err = validateMetrics(&cfg.Metrics)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+// reservedMetricsPaths are controller routes a metrics endpoint may not shadow. Registering a
+// duplicate pattern makes chi panic at startup, so this is caught at config load instead.
+var reservedMetricsPaths = map[string]bool{"/healthz": true, "/readyz": true}
+
+// validateMetrics checks the Prometheus endpoint path when the endpoint is enabled. A disabled
+// endpoint is never mounted, so its path is not validated.
+func validateMetrics(cfg *MetricsConfig) error {
+	if !cfg.Prometheus.Enabled {
+		return nil
+	}
+
+	path := cfg.Prometheus.Path
+	if !strings.HasPrefix(path, "/") {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"metrics.prometheus.path %q: must be an absolute path starting with /",
+			path,
+		)
+	}
+
+	if reservedMetricsPaths[path] || path == "/api" || strings.HasPrefix(path, "/api/") {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"metrics.prometheus.path %q: must not shadow a controller route (/healthz, /readyz, /api/*)",
+			path,
+		)
+	}
+
+	return nil
 }
 
 // validateEvents rejects a non-positive Docker-event retention window rather than silently

@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/audit"
@@ -49,6 +50,7 @@ func newTestServer(t *testing.T) http.Handler {
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
 		config.NotificationsConfig{},
+		config.MetricsConfig{},
 		nil,
 		noopAuditor{},
 		queries,
@@ -71,6 +73,7 @@ func TestStartStopNotifications(t *testing.T) {
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
 		config.NotificationsConfig{},
+		config.MetricsConfig{},
 		nil,
 		noopAuditor{},
 		queries,
@@ -131,18 +134,104 @@ func TestDebugAudit(t *testing.T) {
 	}
 }
 
-func TestMetrics(t *testing.T) {
-	handler := newTestServer(t)
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/metrics",
-		http.NoBody,
+// newTestServerWithMetrics builds a server whose only non-zero config is the metrics section.
+func newTestServerWithMetrics(t *testing.T, metricsCfg config.MetricsConfig) http.Handler {
+	t.Helper()
+
+	queries := db.New(&sql.DB{})
+	srv := server.New(
+		config.ServerConfig{Addr: ":0"},
+		config.AuthConfig{},
+		config.ImageConfig{},
+		config.TerminalConfig{},
+		config.MaintenanceConfig{},
+		config.NotificationsConfig{},
+		metricsCfg,
+		nil,
+		noopAuditor{},
+		queries,
+		registry.New(nil, 0),
 	)
+
+	return srv.Handler()
+}
+
+func getBody(t *testing.T, handler http.Handler, path string) (status int, body string) {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, http.NoBody)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Errorf("got %d, want %d", rec.Code, http.StatusOK)
+	return rec.Code, rec.Body.String()
+}
+
+// TestMetricsDisabledByDefault proves the endpoint is not mounted unless explicitly enabled
+// (metrics.md §7.8): /metrics falls through to the SPA handler, so whatever it returns, it is
+// not the Prometheus exposition.
+func TestMetricsDisabledByDefault(t *testing.T) {
+	handler := newTestServerWithMetrics(t, config.MetricsConfig{})
+
+	_, body := getBody(t, handler, "/metrics")
+
+	if strings.Contains(body, "runhold_terminal_sessions_active") {
+		t.Error("metrics exposition served while metrics.prometheus.enabled is false")
+	}
+}
+
+func TestMetricsEnabled(t *testing.T) {
+	handler := newTestServerWithMetrics(t, config.MetricsConfig{
+		Prometheus: config.PrometheusConfig{Enabled: true, Path: "/metrics"},
+	})
+
+	code, body := getBody(t, handler, "/metrics")
+
+	if code != http.StatusOK {
+		t.Errorf("got %d, want %d", code, http.StatusOK)
+	}
+
+	if !strings.Contains(body, "runhold_terminal_sessions_active") {
+		t.Error("metrics exposition missing runhold_terminal_sessions_active")
+	}
+}
+
+// TestMetricsCustomPath covers an operator moving the endpoint off /metrics — the default path
+// must then serve nothing.
+func TestMetricsCustomPath(t *testing.T) {
+	handler := newTestServerWithMetrics(t, config.MetricsConfig{
+		Prometheus: config.PrometheusConfig{Enabled: true, Path: "/internal/metrics"},
+	})
+
+	code, body := getBody(t, handler, "/internal/metrics")
+
+	if code != http.StatusOK {
+		t.Errorf("got %d, want %d", code, http.StatusOK)
+	}
+
+	if !strings.Contains(body, "runhold_terminal_sessions_active") {
+		t.Error("metrics exposition missing runhold_terminal_sessions_active")
+	}
+
+	_, defaultBody := getBody(t, handler, "/metrics")
+	if strings.Contains(defaultBody, "runhold_terminal_sessions_active") {
+		t.Error("metrics exposition served on /metrics after the path was moved")
+	}
+}
+
+// TestMetricsEmptyPathFallsBackToDefault covers metrics.prometheus.enabled set without a path
+// (possible via env override, which bypasses the YAML default).
+func TestMetricsEmptyPathFallsBackToDefault(t *testing.T) {
+	handler := newTestServerWithMetrics(t, config.MetricsConfig{
+		Prometheus: config.PrometheusConfig{Enabled: true},
+	})
+
+	code, body := getBody(t, handler, "/metrics")
+
+	if code != http.StatusOK {
+		t.Errorf("got %d, want %d", code, http.StatusOK)
+	}
+
+	if !strings.Contains(body, "runhold_terminal_sessions_active") {
+		t.Error("metrics exposition missing runhold_terminal_sessions_active")
 	}
 }

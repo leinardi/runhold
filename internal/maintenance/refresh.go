@@ -38,6 +38,7 @@ import (
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -222,6 +223,8 @@ func (ref *Refresher) Apply(
 
 		newDigest = sql.NullString{}
 	}
+
+	metrics.RecordDigestRefresh(outcome == outcomeFailed)
 
 	histFailureClass := sql.NullString{}
 

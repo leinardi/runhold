@@ -27,11 +27,13 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
@@ -1308,6 +1310,407 @@ func nextDockerEvent(
 			return &payload
 		case <-deadline:
 			return nil
+		}
+	}
+}
+
+// agentConnectedValue reads runhold_agent_connected for agentID, or -1 when the series does
+// not exist.
+func agentConnectedValue(t *testing.T, agentID string) float64 {
+	t.Helper()
+
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatalf("gather: %v", err)
+	}
+
+	for _, family := range families {
+		if family.GetName() != "runhold_agent_connected" {
+			continue
+		}
+
+		for _, metric := range family.GetMetric() {
+			for _, label := range metric.GetLabel() {
+				if label.GetName() == "agent_id" && label.GetValue() == agentID {
+					return metric.GetGauge().GetValue()
+				}
+			}
+		}
+	}
+
+	return -1
+}
+
+func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Conn {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	conn, wsResp, err := websocket.Dial(ctx, "ws"+srv.URL[4:]+"/connect", &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	return conn
+}
+
+// TestConnect_SupersededSessionDoesNotReportAgentOffline covers a reconnect that registers a
+// replacement session before the previous socket's read loop notices the disconnect. The dead
+// session's teardown must not evict the live session, mark the agent offline, or zero its
+// connected gauge — the agent is connected.
+func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+
+	stale := dialHubAgent(t, srv, agentID)
+	current := dialHubAgent(t, srv, agentID)
+
+	defer current.CloseNow()
+
+	// Drop the older connection; its teardown runs while the newer session is registered.
+	stale.CloseNow()
+	time.Sleep(200 * time.Millisecond)
+
+	err := agentHub.Send(
+		agentID,
+		&wire.Envelope{Type: wire.TypeActionRequest, ID: "post-reconnect"},
+	)
+	if err != nil {
+		t.Errorf(
+			"Send after reconnect: %v, want the replacement session to still be registered",
+			err,
+		)
+	}
+
+	agentRec, err := queries.GetAgentByID(context.Background(), agentID)
+	if err != nil {
+		t.Fatalf("get agent: %v", err)
+	}
+
+	if agentRec.Status != "online" {
+		t.Errorf("agent status = %q, want online", agentRec.Status)
+	}
+
+	if got := agentConnectedValue(t, agentID); got != 1 {
+		t.Errorf("runhold_agent_connected = %v, want 1", got)
+	}
+}
+
+// TestConnect_CurrentSessionReportsAgentOffline is the counterpart: the last session standing
+// still owns the offline transition, so the guard above cannot silence it entirely.
+func TestConnect_CurrentSessionReportsAgentOffline(t *testing.T) {
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+
+	conn.CloseNow()
+	time.Sleep(200 * time.Millisecond)
+
+	err := agentHub.Send(agentID, &wire.Envelope{Type: wire.TypeActionRequest, ID: "post-close"})
+	if err == nil {
+		t.Error("Send after disconnect: got nil error, want the session to be unregistered")
+	}
+
+	agentRec, err := queries.GetAgentByID(context.Background(), agentID)
+	if err != nil {
+		t.Fatalf("get agent: %v", err)
+	}
+
+	if agentRec.Status != "offline" {
+		t.Errorf("agent status = %q, want offline", agentRec.Status)
+	}
+
+	if got := agentConnectedValue(t, agentID); got != 0 {
+		t.Errorf("runhold_agent_connected = %v, want 0", got)
+	}
+}
+
+// TestConnect_SupersededSessionReapsOnlyItsOwnStreams pins the ownership scoping: when a
+// superseded session tears down, it must reap the log/terminal streams it opened (so the dead
+// socket's browser stream unblocks and the terminal session ends with its bookkeeping) while
+// leaving the replacement session's freshly-opened streams untouched.
+func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
+	srv, agentHub, agentID, _ := setupHubServerWithQueries(t)
+
+	stale := dialHubAgent(t, srv, agentID)
+
+	// Streams opened while the stale session is current are owned by it.
+	const staleStreamID, staleTermID = "stream-stale", "term-stale"
+
+	staleSink := make(chan wire.Envelope, 1)
+
+	agentHub.RegisterStream(staleStreamID, agentID)
+	staleDisconnect := agentHub.RegisterTerminalSink(staleTermID, agentID, staleSink)
+
+	// The reconnect becomes the current session for the agent.
+	current := dialHubAgent(t, srv, agentID)
+	defer current.CloseNow()
+
+	const freshStreamID, freshTermID = "stream-fresh", "term-fresh"
+
+	agentHub.RegisterStream(freshStreamID, agentID)
+	agentHub.RegisterTerminalSink(freshTermID, agentID, make(chan wire.Envelope, 1))
+
+	// Tear down the superseded session.
+	stale.CloseNow()
+
+	// Its own terminal must end (disconnect channel closed by cleanup).
+	select {
+	case <-staleDisconnect:
+	case <-time.After(3 * time.Second):
+		t.Fatal("superseded session did not reap its own terminal session")
+	}
+
+	time.Sleep(100 * time.Millisecond)
+
+	// Stale-owned entries are gone.
+	if _, ok := agentHub.StreamAgentID(staleStreamID); ok {
+		t.Error("superseded session did not reap its own log stream")
+	}
+
+	if _, ok := agentHub.TerminalSessionAgentID(staleTermID); ok {
+		t.Error("superseded session did not reap its own terminal registry entry")
+	}
+
+	// Replacement-owned entries survive: the dead socket must not tear them down.
+	if _, ok := agentHub.StreamAgentID(freshStreamID); !ok {
+		t.Error("superseded session tore down the replacement session's log stream")
+	}
+
+	if _, ok := agentHub.TerminalSessionAgentID(freshTermID); !ok {
+		t.Error("superseded session tore down the replacement session's terminal session")
+	}
+}
+
+// TestSendAndRegisterStream_BindsOwnerToDeliverySession pins the atomicity guarantee: the stream
+// entry is owned by the exact session the logs.start action was delivered to. The frame is read
+// off that session's socket, then the session is closed and its teardown reaps the entry — which
+// only happens if owner is that session.
+func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
+	srv, agentHub, agentID := setupHubServer(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+
+	const streamID = "stream-atomic"
+
+	err := agentHub.SendAndRegisterStream(streamID, agentID, &wire.Envelope{
+		Type: wire.TypeActionRequest,
+		ID:   "logs-start",
+	})
+	if err != nil {
+		t.Fatalf("SendAndRegisterStream: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var got wire.Envelope
+
+	readErr := wsjson.Read(ctx, conn, &got)
+	if readErr != nil {
+		t.Fatalf("read logs.start off owning session: %v", readErr)
+	}
+
+	if got.ID != "logs-start" {
+		t.Errorf("delivered envelope id = %q, want logs-start", got.ID)
+	}
+
+	if _, ok := agentHub.StreamAgentID(streamID); !ok {
+		t.Fatal("stream was not registered")
+	}
+
+	// Closing the delivery session must reap the entry: proves owner == delivery session.
+	conn.CloseNow()
+	time.Sleep(150 * time.Millisecond)
+
+	if _, ok := agentHub.StreamAgentID(streamID); ok {
+		t.Error("stream entry survived its owning session's teardown")
+	}
+}
+
+// TestSendAndRegisterStream_NoAgentRegistersNothing proves a failed dispatch leaves no dangling
+// entry.
+func TestSendAndRegisterStream_NoAgentRegistersNothing(t *testing.T) {
+	_, agentHub, agentID := setupHubServer(t)
+
+	err := agentHub.SendAndRegisterStream("stream-orphan", agentID, &wire.Envelope{
+		Type: wire.TypeActionRequest,
+		ID:   "logs-start",
+	})
+	if err == nil {
+		t.Fatal("SendAndRegisterStream: want error for disconnected agent, got nil")
+	}
+
+	if _, ok := agentHub.StreamAgentID("stream-orphan"); ok {
+		t.Error("stream entry registered despite send failure")
+	}
+}
+
+// TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession is the terminal counterpart of
+// TestSendAndRegisterStream_BindsOwnerToDeliverySession.
+func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
+	srv, agentHub, agentID := setupHubServer(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+
+	const sessionID = "term-atomic"
+
+	disconnect, err := agentHub.SendAndRegisterTerminalSink(
+		sessionID,
+		agentID,
+		make(chan wire.Envelope, 1),
+		&wire.Envelope{Type: wire.TypeActionRequest, ID: "term-start"},
+	)
+	if err != nil {
+		t.Fatalf("SendAndRegisterTerminalSink: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var got wire.Envelope
+
+	readErr := wsjson.Read(ctx, conn, &got)
+	if readErr != nil {
+		t.Fatalf("read terminal.start off owning session: %v", readErr)
+	}
+
+	if got.ID != "term-start" {
+		t.Errorf("delivered envelope id = %q, want term-start", got.ID)
+	}
+
+	// Closing the delivery session must end the terminal (disconnect closed by its teardown).
+	conn.CloseNow()
+
+	select {
+	case <-disconnect:
+	case <-time.After(3 * time.Second):
+		t.Fatal("terminal disconnect not signaled by owning session teardown")
+	}
+
+	if _, ok := agentHub.TerminalSessionAgentID(sessionID); ok {
+		t.Error("terminal entry survived its owning session's teardown")
+	}
+}
+
+// TestSendAndRegisterTerminalSink_NoAgentRegistersNothing proves a failed dispatch leaves no sink
+// and returns no disconnect channel.
+func TestSendAndRegisterTerminalSink_NoAgentRegistersNothing(t *testing.T) {
+	_, agentHub, agentID := setupHubServer(t)
+
+	disconnect, err := agentHub.SendAndRegisterTerminalSink(
+		"term-orphan",
+		agentID,
+		make(chan wire.Envelope, 1),
+		&wire.Envelope{Type: wire.TypeActionRequest, ID: "term-start"},
+	)
+	if err == nil {
+		t.Fatal("SendAndRegisterTerminalSink: want error for disconnected agent, got nil")
+	}
+
+	if disconnect != nil {
+		t.Error("disconnect channel returned despite send failure")
+	}
+
+	if _, ok := agentHub.TerminalSessionAgentID("term-orphan"); ok {
+		t.Error("terminal sink registered despite send failure")
+	}
+}
+
+// TestSendAndRegisterStream_ConcurrentReconnects is a race-detector smoke test: repeatedly
+// reconnecting the agent while streams are registered must never split an entry from its
+// delivery session, deadlock, or race the registries.
+func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
+	srv, agentHub, agentID := setupHubServer(t)
+
+	conns := make([]*websocket.Conn, 0, 6)
+
+	conns = append(conns, dialHubAgent(t, srv, agentID))
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		for i := range 20 {
+			_ = agentHub.SendAndRegisterStream(
+				"stream-"+strconv.Itoa(i),
+				agentID,
+				&wire.Envelope{Type: wire.TypeActionRequest, ID: strconv.Itoa(i)},
+			)
+
+			time.Sleep(2 * time.Millisecond)
+		}
+	}()
+
+	for range 5 {
+		conns = append(conns, dialHubAgent(t, srv, agentID))
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	<-done
+
+	for _, conn := range conns {
+		conn.CloseNow()
+	}
+}
+
+// TestSendAndRegisterStream_NoLeakRacingDisconnect drives the register-and-send helper into the
+// exact window the teardown ordering closes: a stream registration racing its owning session's
+// disconnect. Whichever way each race resolves — helper binds then the sweep reaps it, or the
+// session is gone and the helper registers nothing — no entry may survive once every session has
+// torn down. A registration that landed after a sweep-before-eviction would leak here.
+func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
+	srv, agentHub, agentID, _ := setupHubServerWithQueries(t)
+
+	const iterations = 30
+
+	for i := range iterations {
+		conn := dialHubAgent(t, srv, agentID)
+		streamID := "leak-" + strconv.Itoa(i)
+
+		var wg sync.WaitGroup
+
+		wg.Add(2)
+
+		go func() {
+			defer wg.Done()
+
+			_ = agentHub.SendAndRegisterStream(
+				streamID,
+				agentID,
+				&wire.Envelope{Type: wire.TypeActionRequest, ID: streamID},
+			)
+		}()
+
+		go func() {
+			defer wg.Done()
+
+			conn.CloseNow()
+		}()
+
+		wg.Wait()
+	}
+
+	// Let the last session's teardown settle before asserting the registry is empty.
+	time.Sleep(300 * time.Millisecond)
+
+	for i := range iterations {
+		streamID := "leak-" + strconv.Itoa(i)
+		if _, ok := agentHub.StreamAgentID(streamID); ok {
+			t.Errorf("stream %q leaked after racing its owning session's disconnect", streamID)
 		}
 	}
 }

@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/metrics"
 	"github.com/leinardi/runhold/internal/registry"
 )
 
@@ -265,6 +266,8 @@ func (eng *Engine) CheckByRef(ctx context.Context, imageRef string) ([]Result, e
 // Registry errors are recorded in Result.FailureClass; the returned error covers
 // infrastructure failures (e.g., DB unavailable, unparseable image ref).
 func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
+	metrics.RecordImageScan()
+
 	result := Result{
 		ServiceID:   svc.ServiceID,
 		ServiceName: svc.Name,
@@ -349,6 +352,8 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 // (StatePinned or StateMonitor) after resolution so the caller knows which gate was
 // bypassed; per-platform image_checks rows record the live registry comparison result.
 func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, error) {
+	metrics.RecordImageScan()
+
 	result := Result{
 		ServiceID:   svc.ServiceID,
 		ServiceName: svc.Name,
