@@ -46,7 +46,7 @@ import {
   Tags,
   History,
 } from '@lucide/vue'
-import { containerKeys, getContainer, inspectContainer, listContainers } from '@/api/containers'
+import { containerKeys, getContainer, getContainerStats, inspectContainer, listContainers } from '@/api/containers'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
@@ -56,6 +56,7 @@ import { restartContainer, stopContainer, deleteContainer } from '@/api/mutation
 import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
 import { ownerType } from '@/components/detail/ownerType'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
@@ -116,6 +117,25 @@ const { data: containerInspect } = useQuery({
   queryKey: computed(() => [...containerKeys.detail(containerId.value), 'inspect']),
   queryFn: ({ signal }) => inspectContainer(containerId.value, signal),
 })
+
+// Gates the terminal action and the CPU/Mem sampling below. For stats it gates the query and the
+// rendered readings alike: disabling a query does not evict its cache, so a container that stops
+// mid-visit would otherwise keep showing the last live sample as if it were still burning CPU.
+const isRunning = computed(() => container.value?.status === 'running')
+
+// On-demand CPU/Mem (v0.5): the agent samples this container per request, so the reading exists
+// only while the page is open. A stopped container is not polled — there is nothing to sample.
+const STATS_POLL_MS = 5000
+const { data: statsData, isPending: statsPending } = useQuery({
+  queryKey: computed(() => containerKeys.stats(containerId.value)),
+  queryFn: ({ signal }) => getContainerStats(containerId.value, signal),
+  enabled: isRunning,
+  refetchInterval: STATS_POLL_MS,
+})
+
+// The single gate every stats-derived field reads from: a sample counts as live only while the
+// container is running and the first fetch has landed.
+const liveStats = computed(() => (isRunning.value && !statsPending.value ? statsData.value : undefined))
 
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: containerId.value, limit: 10 })),
@@ -185,7 +205,6 @@ const containerNode = computed(() =>
 
 const owner = computed(() => container.value ? ownerType(container.value) : 'Standalone')
 const isProtected = computed(() => container.value?.labels?.['runhold.protect'] === 'true')
-const isRunning = computed(() => container.value?.status === 'running')
 const terminalDisabled = computed(() => isOffline.value || !isAdmin.value || !isRunning.value)
 const terminalReason = computed(() => {
   if (isOffline.value) return t('containers.detail.actionReason.agentOffline')
@@ -531,6 +550,14 @@ const ownershipRows = computed((): KVRow[] => {
   return rows
 })
 
+// A stopped container reads "—" without ever making a request.
+const cpuText = computed(() => formatCpuPercent(liveStats.value?.cpuPercent))
+const memText = computed(() => formatMemory(liveStats.value?.memoryBytes, liveStats.value?.memoryLimitBytes))
+
+// Explains an em dash on a container that is running: the agent reached the engine but could not
+// sample it. A stopped container needs no note — the state badge above already says why.
+const statsNote = computed(() => (liveStats.value?.error ? t('containers.detail.stats.unavailable') : null))
+
 // fallow-ignore-next-line complexity
 const runtimeRows = computed((): KVRow[] => {
   const c = container.value
@@ -544,6 +571,10 @@ const runtimeRows = computed((): KVRow[] => {
   if (owner.value === 'Swarm' && st) rows.push({ k: t('containers.detail.fields.desiredState'), v: st.desiredState, mono: true })
   if (st?.exitCode != null) rows.push({ k: t('containers.detail.fields.exitCode'), v: String(st.exitCode), mono: true })
   if (st?.error) rows.push({ k: t('containers.detail.fields.taskError'), v: st.error })
+  rows.push(
+    { k: t('containers.detail.fields.cpuPct'), v: cpuText.value, mono: true },
+    { k: t('containers.detail.fields.memUsage'), v: memText.value, mono: true },
+  )
   return rows
 })
 </script>
@@ -744,6 +775,10 @@ const runtimeRows = computed((): KVRow[] => {
           <Section :title="t('containers.detail.sections.runtime')">
             <template #icon><Activity :size="16" /></template>
             <KV :rows="runtimeRows" />
+            <div v-if="statsNote" class="spec-note">
+              <Info :size="13" />
+              <span>{{ statsNote }}</span>
+            </div>
           </Section>
         </div>
 
@@ -843,10 +878,6 @@ const runtimeRows = computed((): KVRow[] => {
                 { k: t('containers.detail.fields.memLimit'), v: memLimit, mono: true },
               ]"
             />
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge version="v0.5" style="margin-right: var(--space-1)" /> {{ t('containers.detail.futureNote.metricsV05') }}</span>
-            </div>
           </Section>
         </div>
 

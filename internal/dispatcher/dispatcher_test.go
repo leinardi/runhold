@@ -378,3 +378,92 @@ func encodePayload(payload any) ([]byte, error) {
 
 	return data, nil
 }
+
+// Reads are not audited (data-model.md §audit_events). Call exists so a polling read — the v0.5
+// on-demand stats sampler — cannot bury the audit log under one row per sample.
+func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID := setupHub(t)
+	conn := dialAgent(t, srv, agentID)
+
+	auditor := &recordingAuditor{}
+	disp := dispatcher.New(agentHub, auditor)
+
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(ctx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		payload, marshalErr := encodePayload(wire.ActionResultPayload{
+			Status:    wire.ActionStatusSuccess,
+			OutputRef: &wire.OutputRef{Inline: []byte(`[]`)},
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	ctx = identity.NewContext(ctx, identity.Identity{
+		Actor: "viewer",
+		Role:  identity.RoleViewer,
+	})
+
+	result, err := disp.Call(ctx, &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionStatsContainers,
+		TargetID: "svc1",
+		Params:   map[string]string{"container_ids": "c1"},
+		Timeout:  3 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+
+	if result.Status != wire.ActionStatusSuccess {
+		t.Errorf("status: got %q want success", result.Status)
+	}
+
+	if len(auditor.events) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.events))
+	}
+}
+
+// A read that cannot reach its agent must still stay out of the audit log — the failure belongs
+// in the HTTP response, not in the operator's record of actions taken.
+func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
+	t.Parallel()
+
+	_, agentHub, agentID := setupHub(t)
+
+	auditor := &recordingAuditor{}
+	disp := dispatcher.New(agentHub, auditor)
+
+	_, err := disp.Call(context.Background(), &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionStatsContainers,
+		TargetID: "svc1",
+		Timeout:  time.Second,
+	})
+	if err == nil {
+		t.Fatal("expected an error when the agent is not connected")
+	}
+
+	if len(auditor.events) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.events))
+	}
+}

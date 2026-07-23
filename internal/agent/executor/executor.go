@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +37,8 @@ const inspectSizeCap = 256 * 1024 // 256 KiB
 
 // Operations abstracts the Docker actions the executor can perform.
 // Implementations are *dockerclient.Client in production and mock structs in tests.
+//
+//nolint:interfacebloat // one method per dispatchable action; splitting it would only scatter the same surface
 type Operations interface {
 	RestartContainer(ctx context.Context, containerID string) error
 	StopContainer(ctx context.Context, containerID string) error
@@ -46,6 +49,10 @@ type Operations interface {
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
 	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
+	ContainerStats(
+		ctx context.Context,
+		containerIDs []string,
+	) ([]dockerclient.ContainerStats, error)
 	PruneNode(
 		ctx context.Context,
 		policy dockerclient.PrunePolicy,
@@ -78,8 +85,10 @@ func (ex *Executor) Execute(
 	ctx context.Context,
 	req *wire.ActionRequestPayload,
 ) wire.ActionResultPayload {
-	ex.mu.Lock()
-	defer ex.mu.Unlock()
+	if serializedAction(req.Action) {
+		ex.mu.Lock()
+		defer ex.mu.Unlock()
+	}
 
 	result, err := ex.dispatch(ctx, req)
 	if err != nil {
@@ -98,7 +107,7 @@ func (ex *Executor) Execute(
 	return result
 }
 
-//nolint:cyclop,gocyclo // dispatch is an exhaustive action-type switch; complexity is inherent
+//nolint:cyclop,gocyclo,funlen // exhaustive action-type switch: size scales with the action list, not with logic
 func (ex *Executor) dispatch(
 	ctx context.Context,
 	req *wire.ActionRequestPayload,
@@ -171,6 +180,9 @@ func (ex *Executor) dispatch(
 	case wire.ActionInspectNode:
 		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNodeJSON)
 
+	case wire.ActionStatsContainers:
+		return ex.dispatchContainerStats(ctx, req)
+
 	case wire.ActionLogsStart, wire.ActionLogsStop:
 		// Log streaming is implemented in WP 9; return not-implemented failure.
 		return wire.ActionResultPayload{
@@ -198,6 +210,48 @@ func (ex *Executor) dispatch(
 			req.Action,
 		)
 	}
+}
+
+// serializedAction reports whether the action must hold the executor mutex.
+//
+// Everything that touches engine state does, so the Docker engine sees at most one action per
+// agent at a time. Container stats sampling is the exception: it is read-only and deliberately
+// slow (the Docker stats endpoint returns the second of two collection cycles, ~1 s), so holding
+// the mutex for it would park restarts and removals behind a detail page's polling.
+func serializedAction(action wire.ActionType) bool {
+	return action != wire.ActionStatsContainers
+}
+
+// statsParamContainerIDs is the stats.containers wire action's Params key: a comma-separated
+// container ID list. The action carries a list rather than reusing TargetID so a service
+// aggregate costs one round trip per agent instead of one per replica.
+const statsParamContainerIDs = "container_ids"
+
+func (ex *Executor) dispatchContainerStats(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+) (wire.ActionResultPayload, error) {
+	raw := req.Params[statsParamContainerIDs]
+
+	containerIDs := []string{}
+	if raw != "" {
+		containerIDs = strings.Split(raw, ",")
+	}
+
+	samples, err := ex.ops.ContainerStats(ctx, containerIDs)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("container stats: %w", err)
+	}
+
+	encoded, err := json.Marshal(samples)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("marshal container stats: %w", err)
+	}
+
+	return wire.ActionResultPayload{
+		Status:    wire.ActionStatusSuccess,
+		OutputRef: &wire.OutputRef{Inline: encoded},
+	}, nil
 }
 
 // prunePolicyParams enumerates the node.prune wire action's Params keys.

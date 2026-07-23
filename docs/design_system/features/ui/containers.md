@@ -160,7 +160,7 @@ Fourteen section cards in `.wd-grid` (12-column, responsive):
 | Identity | col-4 | Container name, short ID (copyable), full ID (copyable) | — |
 | Ownership | col-4 | `ownerType(container)` → Swarm/Compose/Standalone; parent service link, task ID, slot (Swarm); compose project/service (Compose) | — |
 | Node context | col-4 | Node name + link, agent pill, last contact, Docker engine version | — |
-| Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | Live CPU% / Mem → **v0.5** |
+| Runtime status | col-6 | State badge, health badge, restart count, exit code, desired vs current state (Swarm task) | — (live CPU% / Mem landed in v0.5) |
 | Timing | col-6 | Created, started, finished times; uptime / finished age | — |
 | Image | col-6 | Image ref, image ID, platform, repo digests (from `inspectContainer`) | — |
 | Network | col-6 | Ports table + Networks table (from `inspectContainer`) | — |
@@ -178,7 +178,10 @@ Registry-update markers and condition badges for containers are deferred to v0.2
 
 #### Available in v0.5
 
-The **Runtime status** section renders live CPU% and memory rows with `—` and a `[v0.5]` future-badge until the metrics endpoint ships.
+The **Runtime status** section renders live CPU% and memory rows from `GET /api/containers/{id}/stats`, sampled through the owning agent while the
+page is open (polled every 5 s, paused when the tab is backgrounded). Nothing is collected on a timer and nothing is stored. A container that is not
+running is never polled and reads `—`; a running container the agent could not sample reads `—` with a note saying so. The **Resource limits**
+section keeps showing the declared CPU/memory limits from `inspectContainer.HostConfig` — those are configuration, not usage.
 
 #### Available in v0.6
 

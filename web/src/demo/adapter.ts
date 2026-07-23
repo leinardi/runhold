@@ -44,6 +44,8 @@ type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 type ServiceTimelineEntry = components['schemas']['ServiceTimelineEntry']
 type ServiceTimelineList = components['schemas']['ServiceTimelineList']
+type ServiceStats = components['schemas']['ServiceStats']
+type ContainerStats = components['schemas']['ContainerStats']
 type ServerInfo = components['schemas']['ServerInfo']
 type Job = components['schemas']['Job']
 type JobTargetNode = components['schemas']['JobTargetNode']
@@ -1131,6 +1133,67 @@ export function listServiceTimelineData(id: string): ServiceTimelineList {
     }
   })
   return { items, total: items.length }
+}
+
+// data.js carries CPU as a fraction of one core and memory as a display string ("98 MiB"). The
+// API speaks percent-of-host and bytes, so the demo converts rather than inventing new numbers —
+// the fixtures stay the single source for what the console shows.
+const MEM_UNIT_BYTES: Record<string, number> = {
+  B: 1,
+  KIB: 1024,
+  MIB: 1024 ** 2,
+  GIB: 1024 ** 3,
+  KB: 1000,
+  MB: 1000 ** 2,
+  GB: 1000 ** 3,
+}
+
+function parseDemoMem(mem: string): number | null {
+  const match = /^([\d.]+)\s*([A-Za-z]+)$/.exec(mem.trim())
+  if (!match) return null
+  const unit = MEM_UNIT_BYTES[match[2].toUpperCase()]
+  if (!unit) return null
+  return Math.round(Number(match[1]) * unit)
+}
+
+const CPU_FRACTION_TO_PERCENT = 100
+// Demo containers have no limit in the fixtures; a fixed ceiling keeps the "used / limit" tile
+// exercised without pretending the fixtures know each workload's real cgroup limit.
+const DEMO_MEM_LIMIT_BYTES = 2 * 1024 ** 3
+
+export function getServiceStatsData(id: string): ServiceStats {
+  const workload = DL.workloads.find(w => serviceId(w.id) === id)
+  const running = workload?.replicas?.[0] ?? 0
+  const memoryBytes = workload ? parseDemoMem(workload.mem) : null
+
+  return {
+    serviceId: id,
+    cpuPercent: workload ? workload.cpu * CPU_FRACTION_TO_PERCENT : null,
+    memoryBytes,
+    memoryLimitBytes: memoryBytes == null ? null : DEMO_MEM_LIMIT_BYTES * Math.max(running, 1),
+    containers: running,
+    sampled: memoryBytes == null ? 0 : running,
+    sampledAt: new Date().toISOString(),
+  }
+}
+
+export function getContainerStatsData(id: string): ContainerStats {
+  const source = DL.containers.find(c => containerId(c.id) === id)
+  const workload = DL.workloads.find(w => w.id === source?.workload)
+  const replicas = Math.max(workload?.replicas?.[0] ?? 1, 1)
+  const serviceMem = workload ? parseDemoMem(workload.mem) : null
+  const sampled = source?.state === 'running' && workload !== undefined
+
+  return {
+    containerId: id,
+    name: source ? getContainerName(source) : undefined,
+    // The fixtures only describe the workload, so a replica gets an even share of it.
+    cpuPercent: sampled ? (workload.cpu * CPU_FRACTION_TO_PERCENT) / replicas : null,
+    memoryBytes: sampled && serviceMem != null ? Math.round(serviceMem / replicas) : null,
+    memoryLimitBytes: sampled && serviceMem != null ? DEMO_MEM_LIMIT_BYTES : null,
+    sampledAt: new Date().toISOString(),
+    error: sampled ? undefined : 'container is not running',
+  }
 }
 
 export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryList {

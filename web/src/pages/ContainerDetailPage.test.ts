@@ -79,10 +79,18 @@ vi.mock('@/api/containers', () => ({
   containerKeys: {
     detail: (id: string) => ['containers', 'detail', id],
     list: (params?: unknown) => ['containers', 'list', params ?? {}],
+    stats: (id: string) => ['containers', 'stats', id],
   },
   getContainer: vi.fn().mockResolvedValue(containerFixture),
   inspectContainer: vi.fn().mockResolvedValue({}),
   listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  getContainerStats: vi.fn().mockResolvedValue({
+    containerId: 'ctr-1',
+    cpuPercent: null,
+    memoryBytes: null,
+    memoryLimitBytes: null,
+    sampledAt: '2026-01-01T00:00:00Z',
+  }),
 }))
 
 vi.mock('@/api/tasks', () => ({
@@ -126,14 +134,24 @@ const globalStubs = {
   DropdownMenuSeparator: true,
 }
 
-function mountPage() {
+function mountPage(seedCache?: (queryClient: QueryClient) => void) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  seedCache?.(queryClient)
   return mount(ContainerDetailPage, {
     global: {
       stubs: globalStubs,
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
     },
   })
+}
+
+// Reads the value rendered next to a KV label in the Runtime status section.
+function kvValue(wrapper: ReturnType<typeof mountPage>, label: string): string {
+  const keys = wrapper.findAll('.kv .k')
+  const values = wrapper.findAll('.kv .v')
+  const idx = keys.findIndex(k => k.text() === label)
+  expect(idx, `no KV row labelled ${label}`).toBeGreaterThanOrEqual(0)
+  return values[idx].text()
 }
 
 describe('ContainerDetailPage terminal action gating', () => {
@@ -290,5 +308,42 @@ describe('ContainerDetailPage restart/stop/remove admin gating', () => {
 
     const items = wrapper.findAllComponents(DropdownMenuItem)
     expect(items[items.length - 1]!.props('disabled')).toBe(false)
+  })
+})
+
+describe('ContainerDetailPage on-demand CPU/Mem', () => {
+  const liveSample = {
+    containerId: 'ctr-1',
+    cpuPercent: 12.5,
+    memoryBytes: 500_000_000,
+    memoryLimitBytes: 2_000_000_000,
+    sampledAt: '2026-01-01T00:00:00Z',
+  }
+
+  it('renders the sampled CPU and memory for a running container', async () => {
+    const { getContainerStats } = await import('@/api/containers')
+    vi.mocked(getContainerStats).mockResolvedValueOnce(liveSample)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(kvValue(wrapper, 'CPU')).toBe('12.5%')
+    expect(kvValue(wrapper, 'Memory')).toBe('500.0 MB / 2.0 GB')
+  })
+
+  // Disabling the query does not evict its cache, so a container that stops mid-visit still has
+  // its last live sample sitting in the query cache. Rendering it would show a stopped container
+  // burning CPU — the readings must follow the container's state, not the cache's contents.
+  it('drops a cached sample once the container is no longer running', async () => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValueOnce({ ...containerFixture, status: 'exited' })
+
+    const wrapper = mountPage(queryClient => {
+      queryClient.setQueryData(['containers', 'stats', 'ctr-1'], liveSample)
+    })
+    await flushPromises()
+
+    expect(kvValue(wrapper, 'CPU')).toBe('—')
+    expect(kvValue(wrapper, 'Memory')).toBe('—')
   })
 })

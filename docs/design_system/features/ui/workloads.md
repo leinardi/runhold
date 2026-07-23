@@ -58,7 +58,7 @@ underlying signals, the following placeholders are used:
 
 | Field / pill | v0.1 behaviour | Ships in |
 | --- | --- | --- |
-| Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | v0.5 (metrics endpoint) |
+| Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | Not planned — CPU/Mem is sampled on demand from the open detail page (v0.5), and a card grid cannot fan out a sample per workload on every render. The figure is live on Workload Detail, not on the card. |
 | Update pill | Defaults to `Current` when `updateState` is absent | v0.2 (image digest intelligence) |
 | Update available, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
 | Major available pill | Rendered only when `updateState === 'major-available'` — requires tag listing and semver detection | v0.7 |
@@ -178,7 +178,7 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 | Identity & ownership | col-4 | Service ID, name, stack/compose label, created timestamp | — |
 | Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | Live wiring to image-digest intelligence → v0.2 |
 | Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
-| Runtime resources | col-8 | `inspectService` → ports, networks, mounts | CPU% / Mem metrics → **v0.5** |
+| Runtime resources | col-8 | `inspectService` → ports, networks, mounts | — (CPU% / Mem landed in v0.5) |
 | Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |
 | Logs support | col-6 | `inspectService` → `LogDriver.Name`, availability | — |
 | Instances | col-12 | `listTasks({serviceId})` — slot, node, state, health/error, age, digest; row click → Container Detail | — |
@@ -195,8 +195,11 @@ whenever
 
 #### Available in v0.5
 
-The **Runtime resources** section already shows ports, networks, and mounts from `inspectService`. CPU% and memory usage rows render with `—` and a
-`[v0.5]` future-badge until the metrics endpoint ships.
+The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live CPU% and memory from
+`GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open
+(polled every 5 s, paused when the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no history behind these
+tiles. When some replicas cannot be sampled the section says so rather than silently reporting a low figure; a service with no running replica reads
+`—`.
 
 ### Required Information
 

@@ -67,6 +67,7 @@ const (
 	ActionInspectContainer     ActionType = "inspect.container"
 	ActionInspectService       ActionType = "inspect.service"
 	ActionInspectNode          ActionType = "inspect.node"
+	ActionStatsContainers      ActionType = "stats.containers"
 	ActionServiceDigestRefresh ActionType = "service.image_digest_refresh"
 	ActionTerminalStart        ActionType = "terminal.start"
 	ActionTerminalStop         ActionType = "terminal.stop"

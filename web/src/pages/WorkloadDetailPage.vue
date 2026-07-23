@@ -48,6 +48,7 @@ import {
   inspectService,
   listServiceRefreshHistory,
   listServiceTimeline,
+  getServiceStats,
 } from '@/api/services'
 import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
@@ -57,6 +58,7 @@ import { restartService, deleteService, refreshDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
+import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
 import { useToast } from '@/composables/useToast'
 import { formatRelative } from '@/composables/useTimeFormat'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
@@ -140,6 +142,17 @@ const { data: timelineData } = useQuery({
   enabled: computed(() => !!serviceId.value),
 })
 
+// On-demand CPU/Mem (v0.5): the agents sample the running replicas per request, so this exists
+// only while the page is open. refetchIntervalInBackground stays off by default, which is what
+// keeps a backgrounded tab from sampling the cluster forever.
+const STATS_POLL_MS = 5000
+const { data: statsData, isPending: statsPending } = useQuery({
+  queryKey: computed(() => serviceKeys.stats(serviceId.value)),
+  queryFn: ({ signal }) => getServiceStats(serviceId.value, signal),
+  enabled: computed(() => !!serviceId.value),
+  refetchInterval: STATS_POLL_MS,
+})
+
 // Agents for offline detection — data unused here; query kept for background cache warming
 useQuery({
   queryKey: agentKeys.list(),
@@ -156,6 +169,20 @@ const { data: refreshHistoryData } = useQuery({
 const { data: nodesData } = useQuery({
   queryKey: nodeKeys.list(),
   queryFn: ({ signal }) => listNodes({}, signal),
+})
+
+const cpuText = computed(() => (statsPending.value ? NO_VALUE : formatCpuPercent(statsData.value?.cpuPercent)))
+const memText = computed(() =>
+  statsPending.value ? NO_VALUE : formatMemory(statsData.value?.memoryBytes, statsData.value?.memoryLimitBytes),
+)
+
+// Explains an em dash instead of hiding it: no running replica to sample, or replicas we could
+// not reach. A fully sampled service needs no note.
+const statsNote = computed(() => {
+  const stats = statsData.value
+  if (!stats || stats.sampled >= stats.containers) return null
+  if (stats.containers === 0) return t('workloads.detail.stats.noRunning')
+  return t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers })
 })
 
 const tasks = computed(() => tasksData.value?.items ?? [])
@@ -746,15 +773,15 @@ async function handleCopyId() {
         <div class="col-8">
           <Section :title="t('workloads.detail.sections.runtime')">
             <template #icon><Cpu :size="16" /></template>
-            <!-- CPU/Mem: future v0.5 -->
+            <!-- CPU/Mem: sampled on demand while this page is open (v0.5) -->
             <div class="rt-summary">
               <div class="rt-stat">
                 <div class="rk">{{ t('workloads.detail.fields.cpuPct') }}</div>
-                <div class="rv mono faint">—</div>
+                <div class="rv mono" :class="{ faint: cpuText === '—' }">{{ cpuText }}</div>
               </div>
               <div class="rt-stat">
                 <div class="rk">{{ t('workloads.detail.fields.memUsage') }}</div>
-                <div class="rv mono faint">—</div>
+                <div class="rv mono" :class="{ faint: memText === '—' }">{{ memText }}</div>
               </div>
               <div class="rt-stat">
                 <div class="rk">{{ t('workloads.detail.fields.ports') }}</div>
@@ -765,9 +792,9 @@ async function handleCopyId() {
                 <div class="rv mono">{{ mounts.length || '—' }}</div>
               </div>
             </div>
-            <div class="spec-note" style="margin-bottom: var(--space-3)">
+            <div v-if="statsNote" class="spec-note" style="margin-bottom: var(--space-3)">
               <Info :size="13" />
-              <span><FutureBadge version="v0.5" style="margin-right: var(--space-1)" /> {{ t('workloads.detail.metricsV05') }}</span>
+              <span>{{ statsNote }}</span>
             </div>
             <div class="rt-grid">
               <div>

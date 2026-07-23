@@ -21,6 +21,7 @@ import { apiFetch, appendListParams, listUrl } from './client'
 import type { components } from './types.gen'
 
 export type Container = components['schemas']['Container']
+export type ContainerStats = components['schemas']['ContainerStats']
 
 export interface ListContainersParams {
   agentId?: string
@@ -40,6 +41,7 @@ export const containerKeys = {
   all: ['containers'] as const,
   list: (params?: ListContainersParams) => [...containerKeys.all, 'list', params ?? {}] as const,
   detail: (id: string) => [...containerKeys.all, 'detail', id] as const,
+  stats: (id: string) => [...containerKeys.all, 'stats', id] as const,
 }
 
 export function listContainers(params: ListContainersParams = {}, signal?: AbortSignal): Promise<ListContainersResponse> {
@@ -58,4 +60,10 @@ export function getContainer(containerId: string, signal?: AbortSignal): Promise
 
 export function inspectContainer(containerId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   return apiFetch<Record<string, unknown>>(`/api/containers/${containerId}/inspect`, { signal })
+}
+
+// On-demand: the agent samples the container while this request is in flight, so the call takes
+// roughly a second. Nothing is collected unless a detail page asks for it.
+export function getContainerStats(containerId: string, signal?: AbortSignal): Promise<ContainerStats> {
+  return apiFetch<ContainerStats>(`/api/containers/${containerId}/stats`, { signal })
 }

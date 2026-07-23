@@ -70,6 +70,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/services\/([^/]+)\/check$/, () => adapter.demoActionData()],
   ['GET', /^\/api\/services\/([^/]+)\/refresh-history$/, m => adapter.listServiceRefreshHistoryData(m[1])],
   ['GET', /^\/api\/services\/([^/]+)\/timeline$/, m => adapter.listServiceTimelineData(m[1])],
+  ['GET', /^\/api\/services\/([^/]+)\/stats$/, m => adapter.getServiceStatsData(m[1])],
   ['DELETE', /^\/api\/services\/([^/]+)$/, () => adapter.demoActionData()],
   // Tasks
   ['GET', /^\/api\/tasks$/, (_, p) => adapter.listTasksData(p)],
@@ -77,6 +78,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   // Containers
   ['GET', /^\/api\/containers$/, (_, p) => adapter.listContainersData(p)],
   ['GET', /^\/api\/containers\/([^/]+)\/inspect$/, m => req(adapter.inspectContainerData(m[1]), 'container', m[1])],
+  ['GET', /^\/api\/containers\/([^/]+)\/stats$/, m => adapter.getContainerStatsData(m[1])],
   ['GET', /^\/api\/containers\/([^/]+)$/, m => req(adapter.getContainerData(m[1]), 'container', m[1])],
   ['POST', /^\/api\/containers\/([^/]+)\/logs$/, () => startLogs()],
   ['POST', /^\/api\/containers\/([^/]+)\/restart$/, () => adapter.demoActionData()],

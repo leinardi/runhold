@@ -95,6 +95,8 @@
         "desiredState": "Desired state",
         "exitCode": "Exit code",
         "taskError": "Task error",
+        "cpuPct": "CPU",
+        "memUsage": "Memory",
         "created": "Created",
         "started": "Started",
         "finished": "Finished",
@@ -136,8 +138,10 @@
         "agentOffline": "Agent offline — action unavailable"
       },
       "futureNote": {
-        "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
         "composeV06": "Compose service grouping arrives in v0.6"
+      },
+      "stats": {
+        "unavailable": "CPU and memory could not be sampled from this container."
       },
       "signals": {
         "agentOffline": {

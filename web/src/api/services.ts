@@ -24,6 +24,7 @@ export type Service = components['schemas']['Service']
 export type RefreshRun = components['schemas']['RefreshRun']
 type RefreshHistoryList = components['schemas']['RefreshHistoryList']
 type ServiceTimelineList = components['schemas']['ServiceTimelineList']
+export type ServiceStats = components['schemas']['ServiceStats']
 
 export interface ListServicesParams {
   stack?: string
@@ -45,6 +46,7 @@ export const serviceKeys = {
   // land on a timeline lane without naming the service they belong to (audit entries).
   timelines: () => [...serviceKeys.all, 'timeline'] as const,
   timeline: (id: string) => [...serviceKeys.all, 'timeline', id] as const,
+  stats: (id: string) => [...serviceKeys.all, 'stats', id] as const,
 }
 
 export function listServices(params: ListServicesParams = {}, signal?: AbortSignal): Promise<ListServicesResponse> {
@@ -68,4 +70,10 @@ export function listServiceRefreshHistory(serviceId: string, signal?: AbortSigna
 
 export function listServiceTimeline(serviceId: string, signal?: AbortSignal): Promise<ServiceTimelineList> {
   return apiFetch<ServiceTimelineList>(`/api/services/${serviceId}/timeline`, { signal })
+}
+
+// On-demand: the owning agents sample the service's running containers while this request is in
+// flight, so the call takes roughly a second. Nothing is collected unless a detail page asks.
+export function getServiceStats(serviceId: string, signal?: AbortSignal): Promise<ServiceStats> {
+  return apiFetch<ServiceStats>(`/api/services/${serviceId}/stats`, { signal })
 }

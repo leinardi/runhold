@@ -45,6 +45,7 @@ type mockOps struct {
 	inspectServiceFn   func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectNodeFn      func(ctx context.Context, id string) (json.RawMessage, error)
 	pruneNodeFn        func(ctx context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error)
+	statsFn            func(ctx context.Context, ids []string) ([]dockerclient.ContainerStats, error)
 }
 
 func (m *mockOps) RestartContainer(ctx context.Context, id string) error {
@@ -124,6 +125,17 @@ func (m *mockOps) PruneNode(
 	}
 
 	return &dockerclient.PruneResult{}, nil
+}
+
+func (m *mockOps) ContainerStats(
+	ctx context.Context,
+	ids []string,
+) ([]dockerclient.ContainerStats, error) {
+	if m.statsFn != nil {
+		return m.statsFn(ctx, ids)
+	}
+
+	return nil, nil
 }
 
 func makeReq(action wire.ActionType, targetID string) *wire.ActionRequestPayload {
@@ -494,4 +506,98 @@ func TestExecute_NodePrune_DockerFailure_ReturnsFailure(t *testing.T) {
 	if result.Status != wire.ActionStatusFailure {
 		t.Errorf("status: got %q, want failure", result.Status)
 	}
+}
+
+func TestExecute_ContainerStats_ParsesIDListAndReturnsSamples(t *testing.T) {
+	t.Parallel()
+
+	var got []string
+
+	ops := &mockOps{
+		statsFn: func(_ context.Context, ids []string) ([]dockerclient.ContainerStats, error) {
+			got = ids
+
+			return []dockerclient.ContainerStats{
+				{ContainerID: "c1", CPUPercent: 12.5, MemoryBytes: 100},
+				{ContainerID: "c2", Err: "no such container"},
+			}, nil
+		},
+	}
+	ex := executor.New(ops, func() {})
+
+	req := makeReq(wire.ActionStatsContainers, "svc1")
+	req.Params = map[string]string{"container_ids": "c1,c2"}
+
+	result := ex.Execute(context.Background(), req)
+
+	if result.Status != wire.ActionStatusSuccess {
+		t.Fatalf("status: got %q, want success", result.Status)
+	}
+
+	if len(got) != 2 || got[0] != "c1" || got[1] != "c2" {
+		t.Errorf("container IDs: got %v, want [c1 c2]", got)
+	}
+
+	if result.OutputRef == nil {
+		t.Fatal("expected output ref, got nil")
+	}
+
+	var samples []dockerclient.ContainerStats
+
+	err := json.Unmarshal(result.OutputRef.Inline, &samples)
+	if err != nil {
+		t.Fatalf("unmarshal samples: %v", err)
+	}
+
+	if len(samples) != 2 {
+		t.Fatalf("samples: got %d, want 2", len(samples))
+	}
+
+	// A per-container failure must survive the round trip rather than being dropped, so the
+	// controller can report a partial aggregate instead of a silently low one.
+	if samples[1].Err != "no such container" {
+		t.Errorf("second sample err: got %q, want %q", samples[1].Err, "no such container")
+	}
+}
+
+// Stats sampling holds a Docker request open for a full collection cycle, so it must not take the
+// executor's action mutex — otherwise a polling detail page parks every restart behind it.
+func TestExecute_ContainerStats_DoesNotBlockOtherActions(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	sampling := make(chan struct{})
+	restarted := make(chan struct{})
+
+	ops := &mockOps{
+		statsFn: func(_ context.Context, _ []string) ([]dockerclient.ContainerStats, error) {
+			close(sampling)
+			<-release
+
+			return nil, nil
+		},
+		restartContainerFn: func(_ context.Context, _ string) error {
+			close(restarted)
+
+			return nil
+		},
+	}
+	ex := executor.New(ops, func() {})
+
+	statsReq := makeReq(wire.ActionStatsContainers, "svc1")
+	statsReq.Params = map[string]string{"container_ids": "c1"}
+
+	go ex.Execute(context.Background(), statsReq)
+
+	<-sampling
+
+	go ex.Execute(context.Background(), makeReq(wire.ActionContainerRestart, "c1"))
+
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("restart blocked behind an in-flight stats sample")
+	}
+
+	close(release)
 }

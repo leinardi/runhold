@@ -154,7 +154,10 @@
           "body": "Driver \"{driver}\" does not support streaming. Switch to json-file, journald, or local."
         }
       },
-      "metricsV05": "Live CPU/Mem metrics arrive in v0.5",
+      "stats": {
+        "noRunning": "No running replica to sample CPU and memory from.",
+        "partial": "CPU and memory cover {sampled} of {total} running replicas — the rest could not be sampled."
+      },
       "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {

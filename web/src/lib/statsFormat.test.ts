@@ -1,0 +1,52 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+
+import { formatCpuPercent, formatMemory, NO_VALUE } from './statsFormat'
+
+describe('formatCpuPercent', () => {
+  it('distinguishes a genuinely idle container from one that could not be sampled', () => {
+    expect(formatCpuPercent(0)).toBe('0.0%')
+    expect(formatCpuPercent(null)).toBe(NO_VALUE)
+    expect(formatCpuPercent(undefined)).toBe(NO_VALUE)
+  })
+
+  it('keeps one decimal and allows values above 100 on a multi-core host', () => {
+    expect(formatCpuPercent(14.26)).toBe('14.3%')
+    expect(formatCpuPercent(230)).toBe('230.0%')
+  })
+})
+
+describe('formatMemory', () => {
+  it('renders used / limit when the limit is a real ceiling', () => {
+    expect(formatMemory(500_000_000, 2_000_000_000)).toBe('500.0 MB / 2.0 GB')
+  })
+
+  it('drops a limit that is not above usage — Docker reports host memory for unlimited containers', () => {
+    expect(formatMemory(500_000_000, 500_000_000)).toBe('500.0 MB')
+    expect(formatMemory(500_000_000, null)).toBe('500.0 MB')
+    expect(formatMemory(500_000_000)).toBe('500.0 MB')
+  })
+
+  it('renders an em dash only when usage itself is missing', () => {
+    expect(formatMemory(0)).toBe('0 B')
+    expect(formatMemory(null)).toBe(NO_VALUE)
+  })
+})

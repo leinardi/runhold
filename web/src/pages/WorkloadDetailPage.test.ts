@@ -70,11 +70,21 @@ vi.mock('@/api/services', () => ({
     detail: (id: string) => ['services', 'detail', id],
     refreshHistory: (id: string) => ['services', 'refresh-history', id],
     timeline: (id: string) => ['services', 'timeline', id],
+    stats: (id: string) => ['services', 'stats', id],
   },
   getService: vi.fn().mockResolvedValue(serviceFixture),
   inspectService: vi.fn().mockResolvedValue({}),
   listServiceRefreshHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
   listServiceTimeline: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  getServiceStats: vi.fn().mockResolvedValue({
+    serviceId: 'svc-1',
+    cpuPercent: null,
+    memoryBytes: null,
+    memoryLimitBytes: null,
+    containers: 0,
+    sampled: 0,
+    sampledAt: '2026-01-01T00:00:00Z',
+  }),
 }))
 
 vi.mock('@/api/tasks', () => ({

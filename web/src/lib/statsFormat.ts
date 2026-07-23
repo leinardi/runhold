@@ -1,0 +1,43 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { formatBytes } from './pruneFormat'
+
+export const NO_VALUE = '—'
+
+// The API sends null when a reading could not be taken, and 0 when the container really was idle.
+// Only null becomes an em dash — collapsing the two would let an unreachable replica masquerade
+// as a quiet one.
+export function formatCpuPercent(cpuPercent: number | null | undefined): string {
+  if (cpuPercent == null) return NO_VALUE
+  return `${cpuPercent.toFixed(1)}%`
+}
+
+// Renders "used / limit" when the limit is meaningful. Docker reports the host's total memory as
+// the limit for an unconstrained container, so a limit at or below the usage tells us nothing and
+// is dropped rather than shown as a misleading ceiling.
+export function formatMemory(
+  memoryBytes: number | null | undefined,
+  memoryLimitBytes?: number | null,
+): string {
+  if (memoryBytes == null) return NO_VALUE
+  const used = formatBytes(memoryBytes)
+  if (memoryLimitBytes == null || memoryLimitBytes <= memoryBytes) return used
+  return `${used} / ${formatBytes(memoryLimitBytes)}`
+}

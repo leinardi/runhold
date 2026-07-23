@@ -845,6 +845,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/services/{serviceId}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * On-demand CPU/memory for a service
+         * @description Samples every running task container of the service through its owning agent and returns the summed CPU/memory. Read-only and not audited; nothing is collected unless this endpoint is called, so the figure is only as fresh as the request. Each sample costs roughly a second on the agent because the Docker stats endpoint reports the second of two collection cycles.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Service CPU/memory aggregate */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceStats"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images": {
         parameters: {
             query?: never;
@@ -1339,6 +1383,49 @@ export interface paths {
                     };
                     content: {
                         "application/json": Record<string, never>;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/containers/{containerId}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * On-demand CPU/memory for a container
+         * @description Samples the container through its owning agent and returns a single CPU/memory reading, the equivalent of `docker stats --no-stream`. Read-only and not audited; nothing is collected unless this endpoint is called. The call costs roughly a second on the agent because the Docker stats endpoint reports the second of two collection cycles.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    containerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Container CPU/memory sample */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContainerStats"];
                     };
                 };
                 401: components["responses"]["Unauthorized"];
@@ -2551,6 +2638,58 @@ export interface components {
         ServiceTimelineList: {
             items: components["schemas"]["ServiceTimelineEntry"][];
             total: number;
+        };
+        /** @description One on-demand CPU/memory sample for a single container, taken when the request is made (the equivalent of `docker stats --no-stream`). Nothing is stored or scraped on a timer, so there is no history and no Prometheus series behind this. */
+        ContainerStats: {
+            containerId: string;
+            name?: string;
+            /**
+             * Format: double
+             * @description Share of total host CPU capacity, as `docker stats` reports it: 100 means one full core, so the value can exceed 100 on a multi-core host. Null when the sample failed or the container is not running.
+             */
+            cpuPercent?: number | null;
+            /**
+             * Format: int64
+             * @description Resident memory excluding page cache, matching `docker stats`.
+             */
+            memoryBytes?: number | null;
+            /**
+             * Format: int64
+             * @description Memory limit in bytes; the host's total memory when the container is unlimited.
+             */
+            memoryLimitBytes?: number | null;
+            /**
+             * Format: date-time
+             * @description When the sample was taken, RFC 3339 UTC.
+             */
+            sampledAt: string;
+            /** @description Why this container could not be sampled (stopped, removed between listing and sampling, engine error). Present only on failure. */
+            error?: string;
+        };
+        /** @description On-demand CPU/memory for a Swarm service, summed over its running task containers. `sampled` versus `containers` tells the operator how much of the service the aggregate actually covers — replicas on a disconnected agent are counted but not sampled. */
+        ServiceStats: {
+            serviceId: string;
+            /**
+             * Format: double
+             * @description Sum of the sampled containers' CPU percentages. Null when nothing could be sampled.
+             */
+            cpuPercent?: number | null;
+            /**
+             * Format: int64
+             * @description Sum of the sampled containers' memory usage.
+             */
+            memoryBytes?: number | null;
+            /**
+             * Format: int64
+             * @description Sum of the sampled containers' memory limits.
+             */
+            memoryLimitBytes?: number | null;
+            /** @description Running task containers considered for the aggregate. */
+            containers: number;
+            /** @description Containers actually sampled; less than `containers` when an agent is offline or errored. */
+            sampled: number;
+            /** Format: date-time */
+            sampledAt: string;
         };
         RunSummary: {
             scanned: number;

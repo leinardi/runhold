@@ -385,6 +385,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/services/{id}/inspect", srv.servicesHdl.Inspect)
 			protectedRouter.Get("/nodes/{id}/inspect", srv.nodesHdl.Inspect)
 
+			// On-demand CPU/Mem (v0.5) — read-only sampling, viewer role sufficient.
+			protectedRouter.Get("/containers/{id}/stats", srv.containersHdl.Stats)
+			protectedRouter.Get("/services/{id}/stats", srv.servicesHdl.Stats)
+
 			// Log stream and browser event stream — viewer role sufficient.
 			protectedRouter.Post("/containers/{id}/logs", srv.logsHdl.StartContainerLogs)
 			protectedRouter.Post("/services/{id}/logs", srv.logsHdl.StartServiceLogs)

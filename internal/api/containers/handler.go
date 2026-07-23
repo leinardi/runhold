@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/runtimestats"
 )
 
 const contentTypeJSON = "application/json"
@@ -69,11 +70,16 @@ type containerListResponse struct {
 type Handler struct {
 	dispatcher *dispatcher.Dispatcher
 	queries    *db.Queries
+	sampler    *runtimestats.Sampler
 }
 
 // New returns a Handler.
 func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
-	return &Handler{queries: queries, dispatcher: disp}
+	return &Handler{
+		queries:    queries,
+		dispatcher: disp,
+		sampler:    runtimestats.New(disp),
+	}
 }
 
 // List handles GET /api/containers.

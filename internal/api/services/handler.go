@@ -41,6 +41,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/runtimestats"
 )
 
 const contentTypeJSON = "application/json"
@@ -132,6 +133,7 @@ type Handler struct {
 	checker    imageChecker
 	bus        *eventbus.Bus
 	refresher  *maintenance.Refresher
+	sampler    *runtimestats.Sampler
 }
 
 // New returns a Handler. RefreshDigest delegates its eligibility check and dispatch to a
@@ -149,6 +151,7 @@ func New(
 		checker:    checker,
 		bus:        bus,
 		refresher:  maintenance.NewRefresher(queries, checker, disp, bus),
+		sampler:    runtimestats.New(disp),
 	}
 }
 
