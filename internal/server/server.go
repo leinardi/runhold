@@ -109,6 +109,7 @@ type Server struct {
 	runner             *maintenance.Runner
 	scheduler          *scheduler.Scheduler
 	notifier           *notify.Notifier
+	sinkStatus         audit.SinkStatusProvider
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -222,6 +223,10 @@ func New(
 		scheduler:          sched,
 		notifier:           notifier,
 	}
+	if provider, ok := auditor.(audit.SinkStatusProvider); ok {
+		srv.sinkStatus = provider
+	}
+
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           srv.buildRouter(),
@@ -515,10 +520,47 @@ func (*Server) handleHealthz(resp http.ResponseWriter, _ *http.Request) {
 	_, _ = resp.Write([]byte(`{"status":"ok"}`))
 }
 
-func (*Server) handleReadyz(resp http.ResponseWriter, _ *http.Request) {
+func (srv *Server) handleReadyz(resp http.ResponseWriter, _ *http.Request) {
+	type auditSinkJSON struct {
+		Type        string     `json:"type"`
+		Target      string     `json:"target"`
+		Healthy     bool       `json:"healthy"`
+		LastError   string     `json:"lastError,omitempty"`
+		LastAttempt *time.Time `json:"lastAttempt,omitempty"`
+		Dropped     int64      `json:"dropped,omitempty"`
+	}
+
+	type readyJSON struct {
+		Status     string          `json:"status"`
+		AuditSinks []auditSinkJSON `json:"auditSinks,omitempty"`
+	}
+
+	out := readyJSON{Status: "ready"}
+
+	if srv.sinkStatus != nil {
+		for _, status := range srv.sinkStatus.SinkStatus() {
+			sink := auditSinkJSON{
+				Type:      status.Type,
+				Target:    status.Target,
+				Healthy:   status.Healthy,
+				LastError: status.LastError,
+				Dropped:   status.Dropped,
+			}
+			if !status.LastAttempt.IsZero() {
+				attempt := status.LastAttempt
+				sink.LastAttempt = &attempt
+			}
+
+			out.AuditSinks = append(out.AuditSinks, sink)
+		}
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
-	resp.WriteHeader(http.StatusOK)
-	_, _ = resp.Write([]byte(`{"status":"ready"}`))
+
+	encErr := json.NewEncoder(resp).Encode(out)
+	if encErr != nil {
+		logger.L().Error("encode readyz response", slog.String("err", encErr.Error()))
+	}
 }
 
 func (*Server) handleMe(resp http.ResponseWriter, req *http.Request) {

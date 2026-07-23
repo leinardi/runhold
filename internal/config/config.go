@@ -22,6 +22,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -80,6 +81,29 @@ var errNotificationsGotifyMissingURL = errors.New(
 // true without a url (notifications.md).
 var errNotificationsAppriseMissingURL = errors.New(
 	"notifications.channels.apprise: enabled requires url",
+)
+
+// errAuditSinkInlineToken is returned when an audit sink carries an inline token instead of
+// referencing a token_file — secrets must never be inlined in config (security.md §5.7).
+var errAuditSinkInlineToken = errors.New(
+	"audit.sinks: inline token is not allowed — use token_file (Docker secret)",
+)
+
+// errAuditSinkWebhookMissingURL is returned when a webhook audit sink has no url.
+var errAuditSinkWebhookMissingURL = errors.New(
+	"audit.sinks: webhook sink requires url",
+)
+
+// errAuditSinkURLUserinfo is returned when a webhook audit sink url embeds credentials in its
+// userinfo — those would leak through the unauthenticated /readyz status and logs (security.md §5.7).
+var errAuditSinkURLUserinfo = errors.New(
+	"audit.sinks: webhook url must not embed credentials — use token_file",
+)
+
+// errAuditSinkSyslogMissingAddress is returned when a syslog audit sink has no address — a remote
+// udp:// or tcp:// endpoint is required (the local daemon is not supported).
+var errAuditSinkSyslogMissingAddress = errors.New(
+	"audit.sinks: syslog sink requires address (udp://host:port or tcp://host:port)",
 )
 
 // errPruneVolumesNeedAcknowledgement is returned when maintenance.prune.policy.volumes is enabled
@@ -169,6 +193,8 @@ notifications:
       enabled: false
     apprise:
       enabled: false
+audit:
+  sinks: []
 `
 
 // EventsConfig controls retention of the Docker daemon events forwarded by agents and
@@ -274,6 +300,21 @@ type RegistryAuthConfig struct {
 type RegistryConfig struct {
 	Host string             `koanf:"host"`
 	Auth RegistryAuthConfig `koanf:"auth"`
+}
+
+// AuditConfig configures export of audit events to external systems (security.md §5.7).
+type AuditConfig struct {
+	Sinks []AuditSinkConfig `koanf:"sinks"`
+}
+
+// AuditSinkConfig describes a single external audit sink. Secrets are supplied via token_file
+// (Docker secrets), never inline — an inline Token is always rejected (security.md §5.7).
+type AuditSinkConfig struct {
+	Type      string `koanf:"type"`       // "webhook" or "syslog"
+	URL       string `koanf:"url"`        // endpoint (type=webhook)
+	Address   string `koanf:"address"`    // e.g. udp://syslog.local:514 or tcp://host:601 (type=syslog)
+	TokenFile string `koanf:"token_file"` // path to a bearer token file (type=webhook)
+	Token     string `koanf:"token"`      // always rejected — use token_file instead
 }
 
 // ImageConfig controls image-intelligence defaults.
@@ -488,6 +529,7 @@ type Config struct {
 	Events        EventsConfig        `koanf:"events"`
 	Metrics       MetricsConfig       `koanf:"metrics"`
 	Notifications NotificationsConfig `koanf:"notifications"`
+	Audit         AuditConfig         `koanf:"audit"`
 	Registries    []RegistryConfig    `koanf:"registries"`
 }
 
@@ -539,6 +581,11 @@ func Load(configPath string) (*Config, error) {
 		return nil, err
 	}
 
+	err = validateAudit(&cfg.Audit)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
 }
 
@@ -566,6 +613,49 @@ func validateMetrics(cfg *MetricsConfig) error {
 			"metrics.prometheus.path %q: must not shadow a controller route (/healthz, /readyz, /api/*)",
 			path,
 		)
+	}
+
+	return nil
+}
+
+// validateAudit rejects malformed audit sink definitions: unknown types, webhook sinks without a
+// url, and any sink carrying an inline secret instead of a token_file (security.md §5.7).
+func validateAudit(cfg *AuditConfig) error {
+	for i := range cfg.Sinks {
+		sink := &cfg.Sinks[i]
+
+		if sink.Token != "" {
+			return errAuditSinkInlineToken
+		}
+
+		switch sink.Type {
+		case "webhook":
+			if sink.URL == "" {
+				return errAuditSinkWebhookMissingURL
+			}
+
+			parsed, parseErr := url.Parse(sink.URL)
+			if parseErr != nil {
+				return fmt.Errorf(
+					"audit.sinks: webhook url %q: %w",
+					sink.URL,
+					parseErr,
+				)
+			}
+
+			if parsed.User != nil {
+				return errAuditSinkURLUserinfo
+			}
+		case "syslog":
+			if sink.Address == "" {
+				return errAuditSinkSyslogMissingAddress
+			}
+		default:
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"audit.sinks: type %q: must be webhook or syslog",
+				sink.Type,
+			)
+		}
 	}
 
 	return nil

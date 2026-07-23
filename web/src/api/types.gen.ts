@@ -75,6 +75,19 @@ export interface paths {
                         "application/json": {
                             /** @example ready */
                             status?: string;
+                            /** @description Delivery health of each configured external audit sink (security.md §5.7). Present only when audit sinks are configured. A sink is never allowed to fail readiness — its outage is reported here, not by a 503. */
+                            auditSinks?: {
+                                /** @example webhook */
+                                type: string;
+                                /** @example https://example.local/audit */
+                                target: string;
+                                healthy: boolean;
+                                lastError?: string;
+                                /** Format: date-time */
+                                lastAttempt?: string;
+                                /** Format: int64 */
+                                dropped?: number;
+                            }[];
                         };
                     };
                 };

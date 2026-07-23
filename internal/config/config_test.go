@@ -947,3 +947,156 @@ metrics:
 		t.Fatalf("Load: %v", err)
 	}
 }
+
+func TestLoad_AuditSinksValid(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: webhook
+      url: https://example.local/audit
+      token_file: /run/secrets/audit_token
+    - type: syslog
+      address: udp://syslog.local:514
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if len(cfg.Audit.Sinks) != 2 {
+		t.Fatalf("Audit.Sinks length = %d, want 2", len(cfg.Audit.Sinks))
+	}
+
+	if cfg.Audit.Sinks[0].Type != "webhook" ||
+		cfg.Audit.Sinks[0].URL != "https://example.local/audit" {
+		t.Errorf("webhook sink = %+v", cfg.Audit.Sinks[0])
+	}
+
+	if cfg.Audit.Sinks[1].Type != "syslog" ||
+		cfg.Audit.Sinks[1].Address != "udp://syslog.local:514" {
+		t.Errorf("syslog sink = %+v", cfg.Audit.Sinks[1])
+	}
+}
+
+func TestLoad_AuditSinkInlineTokenRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: webhook
+      url: https://example.local/audit
+      token: super-secret
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject an inline audit sink token")
+	}
+}
+
+func TestLoad_AuditSinkWebhookMissingURLRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: webhook
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a webhook sink without a url")
+	}
+}
+
+func TestLoad_AuditSinkUnknownTypeRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: kafka
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject an unknown audit sink type")
+	}
+}
+
+func TestLoad_AuditSinkWebhookURLCredentialsRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: webhook
+      url: https://user:pass@example.local/audit
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a webhook url with embedded credentials")
+	}
+}
+
+func TestLoad_AuditSinkSyslogMissingAddressRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+audit:
+  sinks:
+    - type: syslog
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a syslog sink without an address")
+	}
+}

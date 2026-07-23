@@ -1360,6 +1360,32 @@ paths:
                   status:
                     type: string
                     example: ready
+                  auditSinks:
+                    type: array
+                    description: >-
+                      Delivery health of each configured external audit sink (security.md §5.7).
+                      Present only when audit sinks are configured. A sink is never allowed to fail
+                      readiness — its outage is reported here, not by a 503.
+                    items:
+                      type: object
+                      required: [type, target, healthy]
+                      properties:
+                        type:
+                          type: string
+                          example: webhook
+                        target:
+                          type: string
+                          example: https://example.local/audit
+                        healthy:
+                          type: boolean
+                        lastError:
+                          type: string
+                        lastAttempt:
+                          type: string
+                          format: date-time
+                        dropped:
+                          type: integer
+                          format: int64
         "503":
           description: Not ready yet
           content:

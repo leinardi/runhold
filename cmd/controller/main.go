@@ -85,18 +85,17 @@ func run() error {
 	}
 
 	queries := db.New(database)
-	auditor := audit.New(queries)
 
-	credStore, credErr := registry.NewCredentialStore(cfg.Registries)
-	if credErr != nil {
-		return fmt.Errorf("build credential store: %w", credErr)
+	auditor, closeAuditor, auditErr := buildAuditor(queries, cfg.Audit)
+	if auditErr != nil {
+		return auditErr
 	}
 
-	regClient := registry.New(credStore, 0)
+	defer closeAuditor()
 
-	registryHosts := make([]string, len(cfg.Registries))
-	for i, r := range cfg.Registries {
-		registryHosts[i] = r.Host
+	regClient, registryHosts, regErr := buildRegistry(cfg.Registries)
+	if regErr != nil {
+		return regErr
 	}
 
 	srv := server.New(
@@ -149,6 +148,48 @@ func run() error {
 	log.Info("controller stopped")
 
 	return nil
+}
+
+// buildRegistry constructs the registry client from the configured registries and returns the
+// client alongside the host list the server advertises.
+//
+//nolint:ireturn // registry.Client interface returned for dependency injection into the server
+func buildRegistry(registries []config.RegistryConfig) (registry.Client, []string, error) {
+	credStore, err := registry.NewCredentialStore(registries)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build credential store: %w", err)
+	}
+
+	regClient := registry.New(credStore, 0)
+
+	registryHosts := make([]string, len(registries))
+	for i, reg := range registries {
+		registryHosts[i] = reg.Host
+	}
+
+	return regClient, registryHosts, nil
+}
+
+// buildAuditor returns the DB-backed auditor, wrapped with external sink fan-out when any audit
+// sink is configured. The returned cleanup drains the sink workers on shutdown; it is a no-op when
+// no sinks are configured.
+//
+//nolint:ireturn // Auditor interface returned for dependency injection into the server
+func buildAuditor(queries *db.Queries, auditCfg config.AuditConfig) (audit.Auditor, func(), error) {
+	auditor := audit.New(queries)
+
+	sinks, err := audit.SinksFromConfig(auditCfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build audit sinks: %w", err)
+	}
+
+	if len(sinks) == 0 {
+		return auditor, func() {}, nil
+	}
+
+	sinkAuditor := audit.NewSinkAuditor(auditor, sinks)
+
+	return sinkAuditor, sinkAuditor.Close, nil
 }
 
 // shutdownServer stops the maintenance scheduler, the notification engine, and the HTTP server in

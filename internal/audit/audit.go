@@ -105,6 +105,9 @@ func (aud *dbAuditor) Record(ctx context.Context, evt *Event) error {
 	opID := evt.OperationID
 	if opID == "" {
 		opID = uuid.New().String()
+		// Write the generated ID back so downstream consumers (event bus, external sinks) export
+		// the same operation ID that was persisted — correlation depends on it (security.md §5.7).
+		evt.OperationID = opID
 	}
 
 	params := &db.InsertAuditEventParams{
