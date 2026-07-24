@@ -9,26 +9,7 @@
     "loading": "Loading…",
     "close": "Close",
     "action": {
-      "inspect": "Inspect",
-      "restart": "Restart",
-      "logs": "Logs",
-      "terminal": "Terminal",
-      "remove": "Remove",
-      "stop": "Stop",
-      "copyId": "Copy workload ID",
-      "refreshDigest": "Refresh digest",
-      "forceRefresh": "Force refresh against policy",
-      "clearFilters": "Clear filters",
-      "confirm": "Confirm",
-      "cancel": "Cancel",
-      "moreActions": "More actions",
-      "viewInActivity": "View in activity",
-      "returnToDashboard": "Return to Dashboard"
-    },
-    "hint": {
-      "agentOffline": "Agent offline — action unavailable",
-      "actionPending": "Action pending",
-      "adminOnly": "Admin role required for terminal access"
+      "viewInActivity": "View in activity"
     },
     "field": {
       "image": "Image",

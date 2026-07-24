@@ -25,6 +25,7 @@ withDefaults(defineProps<{
   count?: number
   pad?: boolean
 }>(), {
+  count: undefined,
   pad: true,
 })
 
@@ -35,10 +36,16 @@ const { t } = useI18n()
   <div class="card">
     <div class="card-h">
       <span class="ico"><slot name="icon" /></span>
-      <span class="t">{{ title }}<span v-if="count !== undefined" class="ct"> {{ t('detail.count', { n: count }) }}</span></span>
+      <span class="t">{{ title }}<span
+        v-if="count !== undefined"
+        class="ct"
+      > {{ t('detail.count', { n: count }) }}</span></span>
       <span class="right"><slot name="right" /></span>
     </div>
-    <div class="card-b" :class="{ 'card-b--nopad': !pad }">
+    <div
+      class="card-b"
+      :class="{ 'card-b--nopad': !pad }"
+    >
       <slot />
     </div>
   </div>

@@ -38,14 +38,24 @@ const { t } = useI18n()
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(n, i) in networks" :key="i">
+        <tr
+          v-for="(n, i) in networks"
+          :key="i"
+        >
           <td>{{ n.name }}</td>
-          <td class="mono">{{ n.ip ?? '—' }}</td>
+          <td class="mono">
+            {{ n.ip ?? '—' }}
+          </td>
         </tr>
       </tbody>
     </table>
   </template>
-  <p v-else class="spec-empty">{{ empty ?? t('detail.empty.noNetworks') }}</p>
+  <p
+    v-else
+    class="spec-empty"
+  >
+    {{ empty ?? t('detail.empty.noNetworks') }}
+  </p>
 </template>
 
 <style scoped>

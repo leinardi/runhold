@@ -98,7 +98,6 @@ const isDemoMode = import.meta.env.VITE_DEMO === '1'
     >
       <ul
         class="sidebar__nav"
-        role="list"
       >
         <li
           v-for="item in navItems"

@@ -121,7 +121,6 @@ function cycleTheme() {
 <template>
   <header
     class="topbar"
-    role="banner"
   >
     <button
       class="topbar__hamburger"

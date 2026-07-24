@@ -76,7 +76,6 @@
         "composeService": "Compose service",
         "composeProject": "Compose project",
         "stack": "Stack",
-        "source": "Source",
         "created": "Created",
         "replicas": "Replicas",
         "mode": "Mode",
@@ -85,10 +84,6 @@
         "constraints": "Constraints",
         "updateState": "Update state",
         "policySource": "Policy source",
-        "policySourceLabel": "Label",
-        "policySourceInferred": "Inferred",
-        "policySourceConfig": "Config",
-        "policySourceDefault": "Default",
         "reason": "Policy reason",
         "cpuPct": "CPU%",
         "memUsage": "Mem",
@@ -112,7 +107,6 @@
         "inspect": "Inspect",
         "moreActions": "More actions",
         "copyId": "Copy service ID",
-        "stop": "Stop",
         "remove": "Remove"
       },
       "actionReason": {
@@ -128,23 +122,14 @@
         "notOverrideEligible": "Registry error state — resolve the registry issue to enable refresh"
       },
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
-      "digestRefreshNote": "Refresh digest will pull the latest image resolving to the declared tag without changing the declared reference.",
       "signals": {
         "agentOffline": {
           "title": "Agent offline",
           "body": "Node {node} is unreachable. State may be stale."
         },
-        "agentDegraded": {
-          "title": "Agent degraded",
-          "body": "Node {node} agent is reporting errors."
-        },
         "failed": {
           "title": "Workload failed",
           "body": "{running}/{desired} replicas running."
-        },
-        "jobComplete": {
-          "title": "Job complete",
-          "body": "All tasks completed successfully."
         },
         "updating": {
           "title": "Update in progress",
@@ -198,12 +183,7 @@
       "refreshConfirm": "Refresh digest",
       "forceRefreshTitle": "Force refresh digest for {name}?",
       "forceRefreshDescription": "This will resolve the latest digest for the declared tag and apply it, ignoring the declared policy pin.",
-      "forceRefreshConfirm": "Force refresh",
-      "stopStandaloneTitle": "Stop {name}?",
-      "stopStandaloneDescription": "The standalone container is stopped. It is not removed and can be started again.",
-      "stopComposeTitle": "Stop {name}?",
-      "stopComposeDescription": "The backing container(s) are stopped. Compose / IaC may recreate them on the next apply.",
-      "stopConfirm": "Stop"
+      "forceRefreshConfirm": "Force refresh"
     },
     "refreshHistory": {
       "sectionTitle": "Refresh history",

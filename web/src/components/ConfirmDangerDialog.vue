@@ -107,36 +107,62 @@ watch(() => props.open, (isOpen) => {
       >
         <div class="digline">
           <span class="hash diff">{{ diff.from }}</span>
-          <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
-          <span class="arrow" aria-hidden="true">→</span>
+          <span
+            class="arrow"
+            aria-hidden="true"
+          >→</span>
           <span class="hash declared">{{ diff.to }}</span>
         </div>
         <span class="pf-diff-ref">{{ diff.ref }}</span>
       </div>
 
-      <div v-if="usedBy?.length" class="pf-meta-section">
-        <p class="pf-meta-title">{{ t('dialogs.confirm.usedBy.title') }}</p>
+      <div
+        v-if="usedBy?.length"
+        class="pf-meta-section"
+      >
+        <p class="pf-meta-title">
+          {{ t('dialogs.confirm.usedBy.title') }}
+        </p>
         <ul class="pf-used-by">
-          <li v-for="item in usedBy" :key="item.id">
-            <a v-if="item.href" :href="item.href" class="pf-link">{{ item.label }}</a>
+          <li
+            v-for="item in usedBy"
+            :key="item.id"
+          >
+            <a
+              v-if="item.href"
+              :href="item.href"
+              class="pf-link"
+            >{{ item.label }}</a>
             <span v-else>{{ item.label }}</span>
           </li>
         </ul>
       </div>
 
-      <div v-if="lastSeenUsed" class="pf-meta-section">
-        <p class="pf-meta-title">{{ t('dialogs.confirm.lastSeen.title') }}</p>
+      <div
+        v-if="lastSeenUsed"
+        class="pf-meta-section"
+      >
+        <p class="pf-meta-title">
+          {{ t('dialogs.confirm.lastSeen.title') }}
+        </p>
         <span class="pf-meta-value">{{ lastSeenUsed.relative }}</span>
       </div>
 
-      <div v-if="whatWillHappen?.length" class="pf-meta-section">
-        <p class="pf-meta-title">{{ t('dialogs.confirm.whatWillHappen.title') }}</p>
+      <div
+        v-if="whatWillHappen?.length"
+        class="pf-meta-section"
+      >
+        <p class="pf-meta-title">
+          {{ t('dialogs.confirm.whatWillHappen.title') }}
+        </p>
         <ul class="pf-consequences">
           <li
             v-for="(item, idx) in whatWillHappen"
             :key="idx"
             :class="['pf-consequence', `pf-consequence--${item.kind}`]"
-          >{{ item.text }}</li>
+          >
+            {{ item.text }}
+          </li>
         </ul>
       </div>
 

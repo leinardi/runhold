@@ -48,10 +48,21 @@ const { t } = useI18n()
       @click="s.hasContainer ? emit('open-container', s.id) : emit('open-task', s.id)"
     >
       <span class="sib-id mono">{{ s.label }}</span>
-      <span v-if="s.isCurrent" class="sib-tag">{{ t('detail.siblings.current') }}</span>
-      <span v-else-if="!s.hasContainer" class="sib-go mono">{{ t('detail.siblings.taskOnly') }}</span>
+      <span
+        v-if="s.isCurrent"
+        class="sib-tag"
+      >{{ t('detail.siblings.current') }}</span>
+      <span
+        v-else-if="!s.hasContainer"
+        class="sib-go mono"
+      >{{ t('detail.siblings.taskOnly') }}</span>
     </button>
-    <p v-if="!siblings.length" class="spec-empty">{{ t('detail.siblings.empty') }}</p>
+    <p
+      v-if="!siblings.length"
+      class="spec-empty"
+    >
+      {{ t('detail.siblings.empty') }}
+    </p>
   </div>
 </template>
 

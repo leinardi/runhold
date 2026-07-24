@@ -2,10 +2,6 @@
   "detail": {
     "copy": "Copy",
     "copied": "Copied {what}",
-    "nodeOpen": "Open node",
-    "workloadOpen": "Open parent workload",
-    "valueRedacted": "(redacted)",
-    "futureVersionTip": "Available in {version}",
     "ports": {
       "published": "Published",
       "target": "Target",
@@ -42,8 +38,7 @@
       "noMounts": "No mounts.",
       "noItems": "None.",
       "noLabels": "No labels.",
-      "noEnv": "No environment variables.",
-      "noConfigs": "None."
+      "noEnv": "No environment variables."
     },
     "count": "({n})",
     "overflow": "+{n} more"

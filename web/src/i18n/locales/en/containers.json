@@ -106,10 +106,6 @@
         "workdir": "Working dir",
         "cpuLimit": "CPU limit",
         "memLimit": "Mem limit",
-        "cpuReservation": "CPU reservation",
-        "memReservation": "Mem reservation",
-        "service": "Service",
-        "stack": "Stack",
         "labels": "Labels",
         "envVars": "Environment variables",
         "envRedacted": "· values redacted"
@@ -120,7 +116,6 @@
       },
       "action": {
         "logs": "Logs",
-        "logsTitle": "Better Logs arrive in v0.3",
         "terminal": "Terminal",
         "restart": "Restart",
         "stop": "Stop",

@@ -45,7 +45,10 @@ const props = withDefaults(defineProps<{
   <TooltipProvider :delay-duration="150">
     <Tooltip>
       <TooltipTrigger as-child>
-        <span class="blocked-btn-wrap" tabindex="-1">
+        <span
+          class="blocked-btn-wrap"
+          tabindex="-1"
+        >
           <slot />
         </span>
       </TooltipTrigger>

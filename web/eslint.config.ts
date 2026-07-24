@@ -62,12 +62,26 @@ export default [
       '@intlify/vue-i18n/no-dynamic-keys': 'error',
       '@intlify/vue-i18n/no-raw-text': ['error', {
         ignoreNodes: ['code', 'pre', 'kbd', 'script', 'style'],
-        ignorePattern: '^[·—…/:?#]$',
+        ignorePattern: '^[·—…/:?#→]$',
       }],
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-unused-keys': ['warn', {
         src: './src',
         extensions: ['.ts', '.vue'],
+        ignores: [
+          '/^maintenance\\.group\\./',
+          '/^maintenance\\.type\\./',
+          '/^maintenance\\.outcome\\.(?:ok|warn|skip|fail|would)$/',
+          '/^maintenance\\.detail\\.policy\\.(?:containers|networks|images|buildCache|allImages|volumes)\\.(?:label|onGloss|offGloss)$/',
+          '/^maintenance\\.detail\\.scopeNote\\./',
+          '/^pickers\\.range\\.presets\\./',
+          '/^resources\\.page\\.tabs\\./',
+          '/^settings\\.authentication\\.modes/',
+          '/^shell\\.commandPalette\\.(?:group|goto|action|actionReason)\\./',
+        ],
+      }],
+      'vuejs-accessibility/label-has-for': ['warn', {
+        required: { some: ['nesting', 'id'] },
       }],
     },
   },

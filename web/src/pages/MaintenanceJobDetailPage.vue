@@ -309,35 +309,64 @@ function goBack() {
 <template>
   <div class="detail-page">
     <div class="detail-band">
-      <button class="back-btn" @click="goBack">
+      <button
+        class="back-btn"
+        @click="goBack"
+      >
         <ChevronLeft :size="15" /> {{ t('maintenance.detail.back') }}
       </button>
       <div class="detail-head">
-        <div v-if="job" class="dh-main">
+        <div
+          v-if="job"
+          class="dh-main"
+        >
           <h1>
             {{ job.name }}
             <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
             <span class="typechip lg">{{ t(`maintenance.type.${job.type}`) }}</span>
           </h1>
           <div class="wl-substatus">
-            <span class="pill" :class="job.enabled ? 'ok' : 'neutral'">
+            <span
+              class="pill"
+              :class="job.enabled ? 'ok' : 'neutral'"
+            >
               {{ job.enabled ? t('maintenance.row.enabled') : t('maintenance.row.disabled') }}
             </span>
             <span class="sep">·</span>
             <span class="mono">{{ job.schedule }}</span>
             <template v-if="job.lastRun">
               <span class="sep">·</span>
-              <RunOutcome v-if="job.lastRun.status !== 'running'" :outcome="runStatusToOutcome(job.lastRun.status)" />
-              <span v-else class="run-outcome would">{{ t('maintenance.outcome.running') }}</span>
+              <RunOutcome
+                v-if="job.lastRun.status !== 'running'"
+                :outcome="runStatusToOutcome(job.lastRun.status)"
+              />
+              <span
+                v-else
+                class="run-outcome would"
+              >{{ t('maintenance.outcome.running') }}</span>
               <RelTime :value="job.lastRun.startedAt" />
             </template>
           </div>
         </div>
-        <div v-else-if="jobsPending" class="title-skel" />
+        <div
+          v-else-if="jobsPending"
+          class="title-skel"
+        />
 
-        <DetailActionBar v-if="job" :label="t('maintenance.detail.actionsAriaLabel', { name: job.name })">
-          <BlockedBtn v-if="runBlockedReason" :reason="runBlockedReason">
-            <ActionBtn :icon="Play" :label="t('maintenance.action.runNow')" primary disabled />
+        <DetailActionBar
+          v-if="job"
+          :label="t('maintenance.detail.actionsAriaLabel', { name: job.name })"
+        >
+          <BlockedBtn
+            v-if="runBlockedReason"
+            :reason="runBlockedReason"
+          >
+            <ActionBtn
+              :icon="Play"
+              :label="t('maintenance.action.runNow')"
+              primary
+              disabled
+            />
           </BlockedBtn>
           <ActionBtn
             v-else
@@ -348,24 +377,54 @@ function goBack() {
             @click="requestRun"
           />
 
-          <BlockedBtn v-if="job.type === 'scan'" :reason="t('maintenance.row.scanDryRunBlocked')">
-            <ActionBtn :icon="Search" :label="t('maintenance.action.dryRun')" disabled />
+          <BlockedBtn
+            v-if="job.type === 'scan'"
+            :reason="t('maintenance.row.scanDryRunBlocked')"
+          >
+            <ActionBtn
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
+            />
           </BlockedBtn>
-          <BlockedBtn v-else-if="runBlockedReason" :reason="runBlockedReason">
-            <ActionBtn :icon="Search" :label="t('maintenance.action.dryRun')" disabled />
+          <BlockedBtn
+            v-else-if="runBlockedReason"
+            :reason="runBlockedReason"
+          >
+            <ActionBtn
+              :icon="Search"
+              :label="t('maintenance.action.dryRun')"
+              disabled
+            />
           </BlockedBtn>
-          <ActionBtn v-else :icon="Search" :label="t('maintenance.action.dryRun')" @click="showDryRun = true" />
+          <ActionBtn
+            v-else
+            :icon="Search"
+            :label="t('maintenance.action.dryRun')"
+            @click="showDryRun = true"
+          />
 
           <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')">
-            <ActionBtn :icon="Power" :label="job.enabled ? t('maintenance.detail.action.disable') : t('maintenance.detail.action.enable')" disabled />
+            <ActionBtn
+              :icon="Power"
+              :label="job.enabled ? t('maintenance.detail.action.disable') : t('maintenance.detail.action.enable')"
+              disabled
+            />
           </BlockedBtn>
           <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')">
-            <ActionBtn :icon="PenLine" :label="t('maintenance.detail.action.editSchedule')" disabled />
+            <ActionBtn
+              :icon="PenLine"
+              :label="t('maintenance.detail.action.editSchedule')"
+              disabled
+            />
           </BlockedBtn>
 
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <button class="btn secondary icon" :aria-label="t('maintenance.detail.action.moreActions')">
+              <button
+                class="btn secondary icon"
+                :aria-label="t('maintenance.detail.action.moreActions')"
+              >
                 <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 <span class="more-glyph">···</span>
               </button>
@@ -374,8 +433,14 @@ function goBack() {
               <DropdownMenuItem @click="handleCopyId">
                 <Copy :size="15" /> {{ t('maintenance.detail.action.copyId') }}
               </DropdownMenuItem>
-              <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')" tip-end>
-                <DropdownMenuItem class="item-danger" disabled>
+              <BlockedBtn
+                :reason="t('maintenance.detail.fileManagedReason')"
+                tip-end
+              >
+                <DropdownMenuItem
+                  class="item-danger"
+                  disabled
+                >
                   <Trash2 :size="15" /> {{ t('maintenance.detail.action.delete') }}
                 </DropdownMenuItem>
               </BlockedBtn>
@@ -385,14 +450,31 @@ function goBack() {
       </div>
     </div>
 
-    <div v-if="jobsPending" class="skel-page" />
+    <div
+      v-if="jobsPending"
+      class="skel-page"
+    />
 
     <template v-else-if="job">
-      <div v-if="signals.length" class="signal-stack">
-        <Signal v-for="(sig, i) in signals" :key="i" :variant="sig.variant" :title="sig.title">
+      <div
+        v-if="signals.length"
+        class="signal-stack"
+      >
+        <Signal
+          v-for="(sig, i) in signals"
+          :key="i"
+          :variant="sig.variant"
+          :title="sig.title"
+        >
           {{ sig.body }}
-          <template v-if="sig.actionTo" #action>
-            <router-link :to="sig.actionTo" class="view-audit-link">
+          <template
+            v-if="sig.actionTo"
+            #action
+          >
+            <router-link
+              :to="sig.actionTo"
+              class="view-audit-link"
+            >
               {{ sig.actionLabel }}
             </router-link>
           </template>
@@ -402,7 +484,9 @@ function goBack() {
       <div class="wd-grid">
         <div class="col-8">
           <Section :title="t('maintenance.detail.sections.scope')">
-            <template #icon><Layers :size="16" /></template>
+            <template #icon>
+              <Layers :size="16" />
+            </template>
             <KV :rows="scopeRows" />
             <p class="scope-note">
               <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
@@ -413,14 +497,21 @@ function goBack() {
 
         <div class="col-4">
           <Section :title="t('maintenance.detail.sections.schedule')">
-            <template #icon><Clock :size="16" /></template>
+            <template #icon>
+              <Clock :size="16" />
+            </template>
             <KV :rows="scheduleRows" />
           </Section>
         </div>
 
         <div class="col-12">
           <Section :title="t('maintenance.detail.sections.lastRunOutcome')">
-            <template #icon><component :is="TYPE_ICON[job.type]" :size="16" /></template>
+            <template #icon>
+              <component
+                :is="TYPE_ICON[job.type]"
+                :size="16"
+              />
+            </template>
             <template #right>
               <router-link
                 :to="
@@ -433,20 +524,38 @@ function goBack() {
                 {{ t('maintenance.detail.viewAuditEntries') }}
               </router-link>
             </template>
-            <div v-if="lastRunPending" class="section-loading">
+            <div
+              v-if="lastRunPending"
+              class="section-loading"
+            >
               {{ t('common.loading') }}
             </div>
-            <TargetResultsTable v-else-if="lastRunFull" :rows="lastRunFull.targets ?? []" />
-            <p v-else class="scope-note">
+            <TargetResultsTable
+              v-else-if="lastRunFull"
+              :rows="lastRunFull.targets ?? []"
+            />
+            <p
+              v-else
+              class="scope-note"
+            >
               {{ t('maintenance.row.noRunsYet') }}
             </p>
           </Section>
         </div>
 
         <div class="col-12">
-          <Section :title="t('maintenance.detail.sections.runHistory')" :count="historyTotal" :pad="false">
-            <template #icon><History :size="16" /></template>
-            <p v-if="focusRunNotFound && !focusRunPending" class="run-not-found-note">
+          <Section
+            :title="t('maintenance.detail.sections.runHistory')"
+            :count="historyTotal"
+            :pad="false"
+          >
+            <template #icon>
+              <History :size="16" />
+            </template>
+            <p
+              v-if="focusRunNotFound && !focusRunPending"
+              class="run-not-found-note"
+            >
               {{ t('maintenance.detail.runNotFound', { runId: focusRunId }) }}
             </p>
             <RunHistoryTable
@@ -469,7 +578,10 @@ function goBack() {
       </div>
     </template>
 
-    <div v-else class="not-found">
+    <div
+      v-else
+      class="not-found"
+    >
       {{ t('maintenance.detail.notFound') }}
     </div>
   </div>

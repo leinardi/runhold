@@ -76,7 +76,10 @@ const { t } = useI18n()
           :aria-label="t('pager.prev')"
           @click="emit('prev')"
         >
-          <ChevronLeft :size="16" aria-hidden="true" />
+          <ChevronLeft
+            :size="16"
+            aria-hidden="true"
+          />
         </button>
         <button
           class="iconact"
@@ -84,14 +87,20 @@ const { t } = useI18n()
           :aria-label="t('pager.next')"
           @click="emit('next')"
         >
-          <ChevronRight :size="16" aria-hidden="true" />
+          <ChevronRight
+            :size="16"
+            aria-hidden="true"
+          />
         </button>
       </div>
     </template>
 
     <!-- Stream variant -->
     <template v-else>
-      <div class="progress-top" :style="{ display: props.loading ? 'block' : 'none' }">
+      <div
+        class="progress-top"
+        :style="{ display: props.loading ? 'block' : 'none' }"
+      >
         <i />
       </div>
       <button

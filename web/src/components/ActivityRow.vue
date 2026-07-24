@@ -93,7 +93,10 @@ const jumpLabel = computed(() =>
 
 <template>
   <div class="act-row">
-    <RelTime class="act-t" :value="event.startedAt" />
+    <RelTime
+      class="act-t"
+      :value="event.startedAt"
+    />
     <span
       class="act-ic"
       :class="iconClass"

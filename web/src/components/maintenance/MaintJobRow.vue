@@ -96,13 +96,24 @@ async function confirmRun(optIn: boolean) {
     @keydown.enter="openDetail"
   >
     <div class="mic">
-      <component :is="icon" :size="17" :stroke-width="1.75" />
+      <component
+        :is="icon"
+        :size="17"
+        :stroke-width="1.75"
+      />
     </div>
     <div class="m-id">
-      <div class="nm">{{ job.name }}</div>
-      <div class="sc mono">{{ scheduleLine }}</div>
+      <div class="nm">
+        {{ job.name }}
+      </div>
+      <div class="sc mono">
+        {{ scheduleLine }}
+      </div>
     </div>
-    <span class="pill" :class="job.enabled ? 'ok' : 'neutral'">
+    <span
+      class="pill"
+      :class="job.enabled ? 'ok' : 'neutral'"
+    >
       {{ job.enabled ? t('maintenance.row.enabled') : t('maintenance.row.disabled') }}
     </span>
     <span
@@ -110,26 +121,62 @@ async function confirmRun(optIn: boolean) {
       class="pill warn"
       :title="t('maintenance.row.targetsOfflineTooltip', { hosts: offlineTargetsTooltip })"
     >
-      <WifiOff :size="11" aria-hidden="true" />
+      <WifiOff
+        :size="11"
+        aria-hidden="true"
+      />
       {{ t('maintenance.row.targetsOffline', { count: offlineTargets.length }) }}
     </span>
     <div class="res">
       <template v-if="job.lastRun">
-        <RunOutcome v-if="job.lastRun.status !== 'running'" :outcome="runStatusToOutcome(job.lastRun.status)" />
-        <span v-else class="run-outcome would">{{ t('maintenance.outcome.running') }}</span>
-        <span v-if="runSummaryLine(job.lastRun)" class="faint"> · {{ runSummaryLine(job.lastRun) }}</span>
+        <RunOutcome
+          v-if="job.lastRun.status !== 'running'"
+          :outcome="runStatusToOutcome(job.lastRun.status)"
+        />
+        <span
+          v-else
+          class="run-outcome would"
+        >{{ t('maintenance.outcome.running') }}</span>
+        <span
+          v-if="runSummaryLine(job.lastRun)"
+          class="faint"
+        > · {{ runSummaryLine(job.lastRun) }}</span>
       </template>
-      <span v-else class="faint">{{ t('maintenance.row.noRunsYet') }}</span>
+      <span
+        v-else
+        class="faint"
+      >{{ t('maintenance.row.noRunsYet') }}</span>
     </div>
     <div class="next mono">
-      <template v-if="!job.enabled">{{ t('maintenance.row.paused') }}</template>
-      <template v-else-if="nextRunLabel"><RelTime :value="nextRunLabel" /></template>
-      <template v-else>—</template>
+      <template v-if="!job.enabled">
+        {{ t('maintenance.row.paused') }}
+      </template>
+      <template v-else-if="nextRunLabel">
+        <RelTime :value="nextRunLabel" />
+      </template>
+      <template v-else>
+        —
+      </template>
     </div>
-    <div class="qa" role="toolbar" :aria-label="t('maintenance.row.actionsAriaLabel', { name: job.name })" @click.stop @keydown.enter.stop>
-      <BlockedBtn v-if="runBlockedReason" :reason="runBlockedReason">
-        <button class="dl-btn dl-btn-primary dl-btn-sm" aria-disabled="true">
-          <Play :size="14" aria-hidden="true" />
+    <div
+      class="qa"
+      role="toolbar"
+      :aria-label="t('maintenance.row.actionsAriaLabel', { name: job.name })"
+      @click.stop
+      @keydown.enter.stop
+    >
+      <BlockedBtn
+        v-if="runBlockedReason"
+        :reason="runBlockedReason"
+      >
+        <button
+          class="dl-btn dl-btn-primary dl-btn-sm"
+          aria-disabled="true"
+        >
+          <Play
+            :size="14"
+            aria-hidden="true"
+          />
           {{ t('maintenance.action.runNow') }}
         </button>
       </BlockedBtn>
@@ -140,21 +187,46 @@ async function confirmRun(optIn: boolean) {
         :aria-busy="runPhase === 'running'"
         @click="requestRun"
       >
-        <Loader2 v-if="runPhase === 'running'" :size="14" class="spin" aria-hidden="true" />
-        <CheckCircle v-else-if="runPhase === 'done'" :size="14" aria-hidden="true" />
-        <Play v-else :size="14" aria-hidden="true" />
+        <Loader2
+          v-if="runPhase === 'running'"
+          :size="14"
+          class="spin"
+          aria-hidden="true"
+        />
+        <CheckCircle
+          v-else-if="runPhase === 'done'"
+          :size="14"
+          aria-hidden="true"
+        />
+        <Play
+          v-else
+          :size="14"
+          aria-hidden="true"
+        />
         <span v-if="runPhase === 'running'">{{ t('common.running') }}</span>
         <span v-else-if="runPhase === 'done'">{{ t('common.done') }}</span>
         <span v-else>{{ t('maintenance.action.runNow') }}</span>
       </button>
 
-      <BlockedBtn v-if="job.type === 'scan'" :reason="t('maintenance.row.scanDryRunBlocked')">
-        <button class="iconact" aria-disabled="true">
+      <BlockedBtn
+        v-if="job.type === 'scan'"
+        :reason="t('maintenance.row.scanDryRunBlocked')"
+      >
+        <button
+          class="iconact"
+          aria-disabled="true"
+        >
           <Search :size="15" />
         </button>
       </BlockedBtn>
-      <BlockedBtn v-else-if="runBlockedReason" :reason="runBlockedReason">
-        <button class="iconact" aria-disabled="true">
+      <BlockedBtn
+        v-else-if="runBlockedReason"
+        :reason="runBlockedReason"
+      >
+        <button
+          class="iconact"
+          aria-disabled="true"
+        >
           <Search :size="15" />
         </button>
       </BlockedBtn>
@@ -167,7 +239,11 @@ async function confirmRun(optIn: boolean) {
       >
         <Search :size="15" />
       </button>
-      <ChevronRight :size="15" class="m-chev" aria-hidden="true" />
+      <ChevronRight
+        :size="15"
+        class="m-chev"
+        aria-hidden="true"
+      />
     </div>
   </div>
 

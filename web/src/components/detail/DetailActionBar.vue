@@ -22,7 +22,11 @@ defineProps<{ label: string }>()
 </script>
 
 <template>
-  <div class="detail-actionbar" role="toolbar" :aria-label="label">
+  <div
+    class="detail-actionbar"
+    role="toolbar"
+    :aria-label="label"
+  >
     <slot />
   </div>
 </template>

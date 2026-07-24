@@ -40,11 +40,25 @@ const rollbackStatus = computed(() => {
 </script>
 
 <template>
-  <p v-if="!forensics" class="spec-empty">{{ t('workloads.detail.forensicsEmpty') }}</p>
-  <div v-else class="forensics-panel">
-    <div v-if="forensics.rollback" class="badge-row">
+  <p
+    v-if="!forensics"
+    class="spec-empty"
+  >
+    {{ t('workloads.detail.forensicsEmpty') }}
+  </p>
+  <div
+    v-else
+    class="forensics-panel"
+  >
+    <div
+      v-if="forensics.rollback"
+      class="badge-row"
+    >
       <ConditionBadge type="rollback-detected" />
-      <span v-if="forensics.rollbackPhase" class="typechip lg">
+      <span
+        v-if="forensics.rollbackPhase"
+        class="typechip lg"
+      >
         {{ t('workloads.detail.forensics.rollbackPrefix') }} {{ forensics.rollbackPhase }}
       </span>
     </div>
@@ -72,14 +86,23 @@ const rollbackStatus = computed(() => {
       <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics.lastStart, end: forensics.lastEnd }) }}</span>
     </div>
 
-    <div v-if="forensics.failures && forensics.failures.length" class="failures">
-      <div class="section-label">{{ t('workloads.detail.forensics.failuresTitle') }}</div>
+    <div
+      v-if="forensics.failures && forensics.failures.length"
+      class="failures"
+    >
+      <div class="section-label">
+        {{ t('workloads.detail.forensics.failuresTitle') }}
+      </div>
       <div
         v-for="(failure, i) in forensics.failures"
         :key="i"
         class="failure-row"
       >
-        <XCircle :size="15" class="failure-icon" aria-hidden="true" />
+        <XCircle
+          :size="15"
+          class="failure-icon"
+          aria-hidden="true"
+        />
         <span class="mono failure-task">{{ failure.task }}</span>
         <span class="nodechip">{{ failure.node }}</span>
         <span class="faint failure-reason">{{ failure.reason }}</span>

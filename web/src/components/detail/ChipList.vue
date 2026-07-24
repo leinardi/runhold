@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<{
   redacted?: boolean
   empty?: string
 }>(), {
+  empty: undefined,
   kind: 'env',
 })
 
@@ -48,15 +49,31 @@ const overflow = computed(() => Math.max(0, allRows.value.length - MAX))
 </script>
 
 <template>
-  <div v-if="rows.length" class="chiplist">
-    <span v-for="row in rows" :key="row.k" class="speckip" :class="kind">
+  <div
+    v-if="rows.length"
+    class="chiplist"
+  >
+    <span
+      v-for="row in rows"
+      :key="row.k"
+      class="speckip"
+      :class="kind"
+    >
       <span class="ck">{{ row.k }}</span>
       <template v-if="!redacted && row.v">
         <span class="sep">:</span>
         <span class="cv">{{ row.v }}</span>
       </template>
     </span>
-    <span v-if="overflow > 0" class="speckip faint">{{ t('detail.overflow', { n: overflow }) }}</span>
+    <span
+      v-if="overflow > 0"
+      class="speckip faint"
+    >{{ t('detail.overflow', { n: overflow }) }}</span>
   </div>
-  <p v-else class="spec-empty">{{ empty ?? t('detail.empty.noItems') }}</p>
+  <p
+    v-else
+    class="spec-empty"
+  >
+    {{ empty ?? t('detail.empty.noItems') }}
+  </p>
 </template>

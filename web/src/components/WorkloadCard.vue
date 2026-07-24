@@ -246,7 +246,7 @@ const terminalHint = computed(() => {
     class="wcard"
     role="button"
     tabindex="0"
-    :aria-label="`Open ${service.name}`"
+    :aria-label="t('workloads.card.openAriaLabel', { name: service.name })"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >
@@ -319,7 +319,7 @@ const terminalHint = computed(() => {
       <div
         class="qa"
         role="toolbar"
-        :aria-label="`Actions for ${service.name}`"
+        :aria-label="t('workloads.card.actionsAriaLabel', { name: service.name })"
       >
         <!-- Logs -->
         <span
@@ -329,19 +329,25 @@ const terminalHint = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Logs"
+            :aria-label="t('workloads.card.action.logs')"
           >
-            <component :is="logsIcon" :size="16" />
+            <component
+              :is="logsIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Logs"
-          title="Logs"
+          :aria-label="t('workloads.card.action.logs')"
+          :title="t('workloads.card.action.logs')"
           @click="openRuntime($event, 'logs')"
         >
-          <component :is="logsIcon" :size="16" />
+          <component
+            :is="logsIcon"
+            :size="16"
+          />
         </Button>
 
         <!-- Restart -->
@@ -352,19 +358,25 @@ const terminalHint = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Restart"
+            :aria-label="t('workloads.card.action.restart')"
           >
-            <component :is="restartIcon" :size="16" />
+            <component
+              :is="restartIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Restart"
-          title="Restart"
+          :aria-label="t('workloads.card.action.restart')"
+          :title="t('workloads.card.action.restart')"
           @click="handleRestart"
         >
-          <component :is="restartIcon" :size="16" />
+          <component
+            :is="restartIcon"
+            :size="16"
+          />
         </Button>
 
         <!-- Overflow ⋯ -->
@@ -375,8 +387,8 @@ const terminalHint = computed(() => {
           >
             <Button
               variant="card-action"
-              aria-label="More actions"
-              title="More actions"
+              :aria-label="t('workloads.card.action.moreActions')"
+              :title="t('workloads.card.action.moreActions')"
             >
               <MoreHorizontal :size="16" />
             </Button>
@@ -397,7 +409,10 @@ const terminalHint = computed(() => {
                   class="ovf-item"
                   @click="openRuntime($event, 'inspect')"
                 >
-                  <component :is="inspectIcon" :size="15" />
+                  <component
+                    :is="inspectIcon"
+                    :size="15"
+                  />
                   {{ t('workloads.card.action.inspect') }}
                 </button>
               </RootDropdownMenuItem>
@@ -413,7 +428,10 @@ const terminalHint = computed(() => {
                   :disabled="terminalDisabled || undefined"
                   @click="openRuntime($event, 'terminal')"
                 >
-                  <component :is="terminalIcon" :size="15" />
+                  <component
+                    :is="terminalIcon"
+                    :size="15"
+                  />
                   {{ t('workloads.card.action.terminal') }}
                   <span
                     v-if="terminalHint"
@@ -490,7 +508,10 @@ const terminalHint = computed(() => {
                   :disabled="removeBlocked || undefined"
                   @click="showConfirm = true"
                 >
-                  <component :is="removeIcon" :size="15" />
+                  <component
+                    :is="removeIcon"
+                    :size="15"
+                  />
                   {{ t('workloads.card.action.remove') }}
                   <span
                     v-if="removeHint"

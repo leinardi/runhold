@@ -51,10 +51,22 @@ async function copy() {
 </script>
 
 <template>
-  <button class="idline mono" :title="t('detail.copy')" @click="copy">
+  <button
+    class="idline mono"
+    :title="t('detail.copy')"
+    @click="copy"
+  >
     {{ display }}
-    <Check v-if="copied" :size="13" aria-hidden="true" />
-    <Copy v-else :size="13" aria-hidden="true" />
+    <Check
+      v-if="copied"
+      :size="13"
+      aria-hidden="true"
+    />
+    <Copy
+      v-else
+      :size="13"
+      aria-hidden="true"
+    />
   </button>
   <span
     class="sr-only"

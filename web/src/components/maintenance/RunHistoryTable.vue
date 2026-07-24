@@ -81,7 +81,10 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
       </tr>
     </thead>
     <tbody>
-      <template v-for="run in props.runs" :key="run.runId">
+      <template
+        v-for="run in props.runs"
+        :key="run.runId"
+      >
         <tr
           class="rowlink"
           :class="{ 'rh-pinned': run.runId === pinnedRunId }"
@@ -97,11 +100,21 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             {{ triggerLabel(run) }}
           </td>
           <td>
-            <span v-if="run.status === 'running'" class="running-badge">
-              <Loader2 :size="13" class="spin" aria-hidden="true" />
+            <span
+              v-if="run.status === 'running'"
+              class="running-badge"
+            >
+              <Loader2
+                :size="13"
+                class="spin"
+                aria-hidden="true"
+              />
               {{ t('maintenance.outcome.running') }}
             </span>
-            <RunOutcome v-else :outcome="runStatusToOutcome(run.status)" />
+            <RunOutcome
+              v-else
+              :outcome="runStatusToOutcome(run.status)"
+            />
           </td>
           <td class="num mono">
             {{ durationLabel(run) }}
@@ -118,21 +131,41 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
             </router-link>
           </td>
           <td class="rh-chev">
-            <ChevronDown :size="14" :class="{ rotated: expandedRunId === run.runId }" aria-hidden="true" />
+            <ChevronDown
+              :size="14"
+              :class="{ rotated: expandedRunId === run.runId }"
+              aria-hidden="true"
+            />
           </td>
         </tr>
-        <tr v-if="expandedRunId === run.runId" class="rh-expand">
+        <tr
+          v-if="expandedRunId === run.runId"
+          class="rh-expand"
+        >
           <td colspan="6">
-            <div v-if="detailPending" class="rh-loading">
-              <Loader2 :size="14" class="spin" aria-hidden="true" />
+            <div
+              v-if="detailPending"
+              class="rh-loading"
+            >
+              <Loader2
+                :size="14"
+                class="spin"
+                aria-hidden="true"
+              />
               {{ t('common.loading') }}
             </div>
-            <TargetResultsTable v-else :rows="expandedTargets" />
+            <TargetResultsTable
+              v-else
+              :rows="expandedTargets"
+            />
           </td>
         </tr>
       </template>
       <tr v-if="!props.runs.length">
-        <td colspan="6" class="empty-cell">
+        <td
+          colspan="6"
+          class="empty-cell"
+        >
           {{ t('maintenance.history.empty') }}
         </td>
       </tr>

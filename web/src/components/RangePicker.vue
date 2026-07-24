@@ -19,7 +19,7 @@
 
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, CalendarRange, Check, ChevronDown } from '@lucide/vue'
@@ -77,6 +77,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const triggerId = useId()
+const popoverId = useId()
 
 const resolvedPresets = computed(() => props.presets.map(resolvePreset))
 const seedPreset = computed(() => props.defaultPreset ? resolvedPresets.value.find((preset) => preset.key === props.defaultPreset) : undefined)
@@ -238,15 +240,18 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
   <div class="dl-field dl-rangepicker">
     <label
       v-if="label"
+      :for="triggerId"
       class="dl-field-label"
     >{{ label }}</label>
     <div class="dl-pick-anchor">
       <button
+        :id="triggerId"
         ref="trigger"
         class="dl-range-trigger"
         :class="[open && 'is-open', triggerClass]"
         type="button"
         aria-haspopup="dialog"
+        :aria-controls="open ? popoverId : undefined"
         :aria-expanded="open"
         @click="open ? cancel() : openPicker()"
       >
@@ -269,6 +274,7 @@ useEventListener(_winTarget, 'scroll', placePopover, { capture: true })
       <Teleport to="body">
         <div
           v-if="open"
+          :id="popoverId"
           ref="popover"
           class="dl-pop dl-range-pop"
           :style="popoverStyle"

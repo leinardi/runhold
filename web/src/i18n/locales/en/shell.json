@@ -19,7 +19,6 @@
       }
     },
     "sidebar": {
-      "logoText": "Runhold",
       "mainNav": "Main navigation",
       "mainLabel": "Main",
       "attentionTitle": "{count} items need attention",

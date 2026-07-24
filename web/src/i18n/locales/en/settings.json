@@ -28,8 +28,6 @@
         "api_tokens": "API tokens (bearer token files)",
         "": "Unauthenticated (development only)"
       },
-      "roleMapHeading": "Role map",
-      "roleMapEmpty": "No role mappings configured.",
       "headerUser": "Trusted header",
       "headerUserHelp": "Upstream reverse proxy sets this header to the authenticated username.",
       "headerUserValue": "X-Forwarded-User"

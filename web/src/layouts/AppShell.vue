@@ -173,7 +173,6 @@ useEventStream()
       </Transition>
 
       <main
-        role="main"
         class="shell__content"
       >
         <slot />

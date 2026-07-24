@@ -30,11 +30,20 @@ defineProps<{ rows: KVRow[] }>()
 
 <template>
   <div class="kv">
-    <template v-for="row in rows" :key="row.k">
+    <template
+      v-for="row in rows"
+      :key="row.k"
+    >
       <span class="k">{{ row.k }}</span>
-      <span class="v" :class="{ mono: row.mono, muted: row.muted }">
+      <span
+        class="v"
+        :class="{ mono: row.mono, muted: row.muted }"
+      >
         <template v-if="row.v">{{ row.v }}</template>
-        <span v-else class="faint">—</span>
+        <span
+          v-else
+          class="faint"
+        >—</span>
       </span>
     </template>
   </div>

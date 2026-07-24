@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, Clock, X } from '@lucide/vue'
@@ -59,6 +59,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const inputId = useId()
+const popoverId = useId()
 
 const open = ref(false)
 const text = ref('')
@@ -152,6 +154,7 @@ useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
   >
     <label
       v-if="label"
+      :for="inputId"
       class="dl-field-label"
     >{{ label }}</label>
     <div class="dl-pick-anchor">
@@ -162,7 +165,6 @@ useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
           open && 'is-open',
           readonly && 'is-readonly',
         ]"
-        @click="!disabled && !readonly && (open = true)"
       >
         <Clock
           :size="15"
@@ -170,13 +172,16 @@ useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
           aria-hidden="true"
         />
         <input
+          :id="inputId"
           ref="input"
           v-model="text"
           type="text"
           inputmode="numeric"
           autocomplete="off"
           role="combobox"
+          :aria-controls="open ? popoverId : undefined"
           :aria-expanded="open"
+          :aria-label="label || placeholder"
           aria-haspopup="dialog"
           :aria-invalid="effectiveState === 'error'"
           :placeholder="placeholder"
@@ -215,6 +220,7 @@ useEventListener(_mousedownTarget, 'mousedown', closeOnOutside)
 
       <div
         v-if="open"
+        :id="popoverId"
         class="dl-pop dl-time-pop"
         :class="`dl-pop-${align}`"
         role="dialog"

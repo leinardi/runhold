@@ -96,10 +96,13 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
 </script>
 
 <template>
+  <!-- Pointer backdrop is supplemental; Escape from focused dialog content also dismisses. -->
+  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
   <div
     v-if="open"
     class="dryrun-scrim"
     @click.self="emit('close')"
+    @keydown.esc="emit('close')"
   >
     <div
       class="dryrun-modal"
@@ -109,45 +112,82 @@ const pruneAggregate = computed(() => aggregatePruneResult(report.value?.targets
     >
       <div class="dr-head">
         <span class="dr-ic">
-          <Trash2 v-if="isPrune" :size="17" :stroke-width="1.75" />
-          <GitCompare v-else :size="17" :stroke-width="1.75" />
+          <Trash2
+            v-if="isPrune"
+            :size="17"
+            :stroke-width="1.75"
+          />
+          <GitCompare
+            v-else
+            :size="17"
+            :stroke-width="1.75"
+          />
         </span>
         <div class="dr-sub">
-          <div class="dr-title">{{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}</div>
-          <div class="dr-schedule mono">{{ job?.schedule }}</div>
+          <div class="dr-title">
+            {{ t('maintenance.dryRun.title', { name: job?.name ?? '' }) }}
+          </div>
+          <div class="dr-schedule mono">
+            {{ job?.schedule }}
+          </div>
         </div>
-        <button class="iconact" :aria-label="t('common.close')" @click="emit('close')">
+        <button
+          class="iconact"
+          :aria-label="t('common.close')"
+          @click="emit('close')"
+        >
           <X :size="16" />
         </button>
       </div>
 
       <div class="dr-body">
-        <div v-if="phase === 'loading'" class="dr-running">
-          <Loader2 :size="16" class="spin" aria-hidden="true" />
+        <div
+          v-if="phase === 'loading'"
+          class="dr-running"
+        >
+          <Loader2
+            :size="16"
+            class="spin"
+            aria-hidden="true"
+          />
           {{ t('maintenance.dryRun.computing') }}
         </div>
-        <div v-else-if="phase === 'error'" class="dr-error">
+        <div
+          v-else-if="phase === 'error'"
+          class="dr-error"
+        >
           {{ errorMsg }}
         </div>
         <template v-else-if="report">
           <div class="dr-blast">
             <span class="dr-blast-t">{{ blastHeadline }}</span>
           </div>
-          <div v-if="policyNote" class="dr-policy">
+          <div
+            v-if="policyNote"
+            class="dr-policy"
+          >
             {{ policyNote }}
           </div>
-          <PrunePlanCategories v-if="isPrune" :result="pruneAggregate" />
+          <PrunePlanCategories
+            v-if="isPrune"
+            :result="pruneAggregate"
+          />
           <TargetResultsTable :rows="report.targets ?? []" />
           <ul class="dr-notes">
             <li>{{ t('maintenance.dryRun.noteNoMutation') }}</li>
-            <li v-if="isPrune">{{ t('maintenance.dryRun.noteNeverTouched') }}</li>
+            <li v-if="isPrune">
+              {{ t('maintenance.dryRun.noteNeverTouched') }}
+            </li>
             <li>{{ t('dialogs.confirm.iacNote') }}</li>
           </ul>
         </template>
       </div>
 
       <div class="dr-foot">
-        <button class="dl-btn dl-btn-secondary" @click="emit('close')">
+        <button
+          class="dl-btn dl-btn-secondary"
+          @click="emit('close')"
+        >
           {{ t('common.close') }}
         </button>
         <button

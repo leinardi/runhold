@@ -153,8 +153,10 @@ function openRuntime(tab: RuntimeTab) {
 }
 
 const actionsDisabled = computed(() => props.stale === true || actionPending.value)
-const staleTooltip = 'Agent offline — action unavailable'
-const actionDisabledTooltip = computed(() => (props.stale === true ? staleTooltip : 'Action pending'))
+const staleTooltip = computed(() => t('containers.card.actionReason.agentOffline'))
+const actionDisabledTooltip = computed(() => (
+  props.stale === true ? staleTooltip.value : t('containers.card.actionReason.actionPending')
+))
 
 const driftFlags = computed(() => {
   const flags = props.container.flags ?? []
@@ -205,7 +207,7 @@ const terminalDisabledReason = computed(() => {
     class="ccard"
     role="button"
     tabindex="0"
-    :aria-label="`Open ${workload?.id ?? container.name}`"
+    :aria-label="t('containers.card.openAriaLabel', { name: workload?.id ?? container.name })"
     @click="navigateToWorkload"
     @keydown="onCardKeydown"
   >
@@ -277,7 +279,7 @@ const terminalDisabledReason = computed(() => {
     <div
       class="ccard-foot"
       role="toolbar"
-      :aria-label="`Actions for ${container.name}`"
+      :aria-label="t('containers.card.actionsAriaLabel', { name: container.name })"
       @click.stop
     >
       <div class="qa">
@@ -289,19 +291,25 @@ const terminalDisabledReason = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Logs"
+            :aria-label="t('containers.card.action.logs')"
           >
-            <component :is="logsIcon" :size="16" />
+            <component
+              :is="logsIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Logs"
-          title="Logs"
+          :aria-label="t('containers.card.action.logs')"
+          :title="t('containers.card.action.logs')"
           @click.stop="openRuntime('logs')"
         >
-          <component :is="logsIcon" :size="16" />
+          <component
+            :is="logsIcon"
+            :size="16"
+          />
         </Button>
 
         <!-- Terminal -->
@@ -312,19 +320,25 @@ const terminalDisabledReason = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Terminal"
+            :aria-label="t('containers.card.action.terminal')"
           >
-            <component :is="terminalIcon" :size="16" />
+            <component
+              :is="terminalIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Terminal"
-          title="Terminal"
+          :aria-label="t('containers.card.action.terminal')"
+          :title="t('containers.card.action.terminal')"
           @click.stop="openRuntime('terminal')"
         >
-          <component :is="terminalIcon" :size="16" />
+          <component
+            :is="terminalIcon"
+            :size="16"
+          />
         </Button>
 
         <!-- Restart -->
@@ -335,19 +349,25 @@ const terminalDisabledReason = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Restart"
+            :aria-label="t('containers.card.action.restart')"
           >
-            <component :is="restartIcon" :size="16" />
+            <component
+              :is="restartIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Restart"
-          title="Restart"
+          :aria-label="t('containers.card.action.restart')"
+          :title="t('containers.card.action.restart')"
           @click.stop="showRestartConfirm = true"
         >
-          <component :is="restartIcon" :size="16" />
+          <component
+            :is="restartIcon"
+            :size="16"
+          />
         </Button>
 
         <!-- Inspect -->
@@ -358,19 +378,25 @@ const terminalDisabledReason = computed(() => {
           <Button
             variant="card-action"
             disabled
-            aria-label="Inspect"
+            :aria-label="t('containers.card.action.inspect')"
           >
-            <component :is="inspectIcon" :size="16" />
+            <component
+              :is="inspectIcon"
+              :size="16"
+            />
           </Button>
         </span>
         <Button
           v-else
           variant="card-action"
-          aria-label="Inspect"
-          title="Inspect"
+          :aria-label="t('containers.card.action.inspect')"
+          :title="t('containers.card.action.inspect')"
           @click.stop="openRuntime('inspect')"
         >
-          <component :is="inspectIcon" :size="16" />
+          <component
+            :is="inspectIcon"
+            :size="16"
+          />
         </Button>
       </div>
     </div>

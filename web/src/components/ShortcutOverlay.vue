@@ -62,6 +62,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <Teleport to="body">
     <Transition name="overlay">
+      <!-- Pointer backdrop has equivalent Escape-key dismissal via the window handler. -->
+      <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
       <div
         v-if="isOpen"
         class="overlay-backdrop"

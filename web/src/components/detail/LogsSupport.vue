@@ -55,16 +55,34 @@ const logStatus = computed<'available' | 'unsupported' | 'unknown'>(() => {
     </div>
     <div class="ls-row">
       <span class="ls-k">{{ t('detail.logs.available') }}</span>
-      <span v-if="logStatus === 'available'" class="ls-yes">
+      <span
+        v-if="logStatus === 'available'"
+        class="ls-yes"
+      >
         <CheckCircle :size="13" /> {{ t('detail.logs.yes') }}
       </span>
-      <span v-else-if="logStatus === 'unsupported'" class="ls-no">
+      <span
+        v-else-if="logStatus === 'unsupported'"
+        class="ls-no"
+      >
         <AlertCircle :size="13" /> {{ t('detail.logs.no') }}
       </span>
-      <span v-else class="ls-v">—</span>
+      <span
+        v-else
+        class="ls-v"
+      >—</span>
     </div>
-    <p v-if="logStatus === 'unsupported' && driver" class="ls-note">{{ t('detail.logs.unsupportedNote', { driver }) }}</p>
-    <button v-if="logStatus !== 'unsupported' && !blocked" class="link-btn" @click="emit('open-logs')">
+    <p
+      v-if="logStatus === 'unsupported' && driver"
+      class="ls-note"
+    >
+      {{ t('detail.logs.unsupportedNote', { driver }) }}
+    </p>
+    <button
+      v-if="logStatus !== 'unsupported' && !blocked"
+      class="link-btn"
+      @click="emit('open-logs')"
+    >
       {{ t('detail.logs.open') }}
     </button>
   </div>

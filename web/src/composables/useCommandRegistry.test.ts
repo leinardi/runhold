@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* eslint-disable vue/one-component-per-file */
+
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'

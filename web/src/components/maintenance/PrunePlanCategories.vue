@@ -38,15 +38,26 @@ const props = defineProps<{
 const { t } = useI18n()
 
 const CATEGORIES = [
-  { key: 'containers', icon: Box, labelKey: 'maintenance.prune.category.containers' },
-  { key: 'images', icon: Layers, labelKey: 'maintenance.prune.category.images' },
-  { key: 'networks', icon: Network, labelKey: 'maintenance.prune.category.networks' },
-  { key: 'volumes', icon: Database, labelKey: 'maintenance.prune.category.volumes' },
-  { key: 'buildCache', icon: HardDrive, labelKey: 'maintenance.prune.category.buildCache' },
+  { key: 'containers', icon: Box },
+  { key: 'images', icon: Layers },
+  { key: 'networks', icon: Network },
+  { key: 'volumes', icon: Database },
+  { key: 'buildCache', icon: HardDrive },
 ] as const
+
+function categoryLabel(key: (typeof CATEGORIES)[number]['key']): string {
+  switch (key) {
+    case 'containers': return t('maintenance.prune.category.containers')
+    case 'images': return t('maintenance.prune.category.images')
+    case 'networks': return t('maintenance.prune.category.networks')
+    case 'volumes': return t('maintenance.prune.category.volumes')
+    case 'buildCache': return t('maintenance.prune.category.buildCache')
+  }
+}
 
 const tiles = computed(() => CATEGORIES.map(cat => ({
   ...cat,
+  label: categoryLabel(cat.key),
   entry: props.result?.[cat.key],
 })))
 </script>
@@ -59,17 +70,32 @@ const tiles = computed(() => CATEGORIES.map(cat => ({
       class="prune-tile"
       :class="{ 'prune-tile--off': !tile.entry }"
     >
-      <component :is="tile.icon" :size="16" :stroke-width="1.75" class="pt-ic" />
-      <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-      <div class="pt-label">{{ t(tile.labelKey) }}</div>
-      <div v-if="tile.entry" class="pt-value">
+      <component
+        :is="tile.icon"
+        :size="16"
+        :stroke-width="1.75"
+        class="pt-ic"
+      />
+      <div class="pt-label">
+        {{ tile.label }}
+      </div>
+      <div
+        v-if="tile.entry"
+        class="pt-value"
+      >
         <span class="mono">{{ tile.entry.count }}</span>
         <span class="pt-size mono">{{ formatBytes(tile.entry.spaceReclaimed) }}</span>
-        <span v-if="tile.entry.protectedSkipped" class="pt-protected">
+        <span
+          v-if="tile.entry.protectedSkipped"
+          class="pt-protected"
+        >
           {{ t('maintenance.prune.category.protectedSkipped', { n: tile.entry.protectedSkipped }) }}
         </span>
       </div>
-      <div v-else class="pt-value pt-value--off">
+      <div
+        v-else
+        class="pt-value pt-value--off"
+      >
         {{ t('maintenance.prune.category.excluded') }}
       </div>
     </div>

@@ -112,7 +112,10 @@ function openJob(jobName: string) {
       </div>
       <div class="actions">
         <BlockedBtn :reason="t('maintenance.page.newJobBlocked')">
-          <button class="act-btn secondary" aria-disabled="true">
+          <button
+            class="act-btn secondary"
+            aria-disabled="true"
+          >
             <Plus :size="15" />
             {{ t('maintenance.action.newJob') }}
           </button>
@@ -127,12 +130,19 @@ function openJob(jobName: string) {
     >
       <div class="card-h">
         <span class="ico">
-          <component :is="group.icon" :size="16" :stroke-width="1.75" />
+          <component
+            :is="group.icon"
+            :size="16"
+            :stroke-width="1.75"
+          />
         </span>
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
         <span class="t">{{ t(group.titleKey) }}</span>
       </div>
-      <div v-if="jobsPending" class="maint-empty">
+      <div
+        v-if="jobsPending"
+        class="maint-empty"
+      >
         {{ t('common.loading') }}
       </div>
       <template v-else-if="jobsForType(group.type).length">
@@ -144,8 +154,16 @@ function openJob(jobName: string) {
           @dry-run="openDryRun"
         />
       </template>
-      <div v-else class="maint-empty">
-        <component :is="group.icon" :size="20" :stroke-width="1.5" class="me-ic" />
+      <div
+        v-else
+        class="maint-empty"
+      >
+        <component
+          :is="group.icon"
+          :size="20"
+          :stroke-width="1.5"
+          class="me-ic"
+        />
         <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
         <span class="me-msg">{{ t(`maintenance.group.empty.${group.type}`) }}</span>
       </div>
@@ -155,7 +173,10 @@ function openJob(jobName: string) {
     <div class="card card--overflow">
       <div class="card-h">
         <span class="ico">
-          <History :size="16" :stroke-width="1.75" />
+          <History
+            :size="16"
+            :stroke-width="1.75"
+          />
         </span>
         <span class="t">{{ t('maintenance.page.recentRuns') }}</span>
         <span class="tz-badge right">{{ t('common.utc') }}</span>
@@ -194,8 +215,14 @@ function openJob(jobName: string) {
                 {{ run.jobName }}
               </td>
               <td :data-label="t('maintenance.page.tableHeaders.result')">
-                <RunOutcome v-if="run.status !== 'running'" :outcome="runStatusToOutcome(run.status)" />
-                <span v-else class="run-outcome would">{{ t('maintenance.outcome.running') }}</span>
+                <RunOutcome
+                  v-if="run.status !== 'running'"
+                  :outcome="runStatusToOutcome(run.status)"
+                />
+                <span
+                  v-else
+                  class="run-outcome would"
+                >{{ t('maintenance.outcome.running') }}</span>
               </td>
               <td
                 :data-label="t('maintenance.page.tableHeaders.detail')"

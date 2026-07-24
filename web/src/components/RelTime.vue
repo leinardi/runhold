@@ -57,5 +57,8 @@ const absolute = computed(() => {
     :datetime="isoString"
     :title="absolute"
   >{{ relative }}</time>
-  <span v-else class="reltime">—</span>
+  <span
+    v-else
+    class="reltime"
+  >—</span>
 </template>

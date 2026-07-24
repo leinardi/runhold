@@ -209,7 +209,10 @@ const lastChecked = useRelativeTime(() =>
             />
           </RouterLink>
         </div>
-        <div v-if="updatesAvailableCount > 0" class="maint-opp maint-opp--sep">
+        <div
+          v-if="updatesAvailableCount > 0"
+          class="maint-opp maint-opp--sep"
+        >
           <span class="mo-ic mo-ic--update">
             <RefreshCw
               :size="16"

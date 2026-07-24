@@ -50,7 +50,11 @@ const emit = defineEmits<{ click: [] }>()
           :aria-disabled="disabled || undefined"
           @click="!disabled && emit('click')"
         >
-          <component v-if="icon" :is="icon" :size="15" />
+          <component
+            :is="icon"
+            v-if="icon"
+            :size="15"
+          />
           {{ label }}
         </Button>
       </TooltipTrigger>

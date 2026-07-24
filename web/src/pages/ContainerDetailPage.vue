@@ -584,7 +584,10 @@ const runtimeRows = computed((): KVRow[] => {
     <!-- Sticky identity + action band -->
     <div class="detail-band">
       <div class="crumbs">
-        <button class="btn ghost sm" @click="router.push('/containers')">
+        <button
+          class="btn ghost sm"
+          @click="router.push('/containers')"
+        >
           <ChevronLeft :size="15" />
           {{ t('containers.detail.back') }}
         </button>
@@ -600,7 +603,10 @@ const runtimeRows = computed((): KVRow[] => {
         </template>
       </div>
 
-      <div v-if="container" class="detail-head">
+      <div
+        v-if="container"
+        class="detail-head"
+      >
         <div class="dh-main">
           <h1 class="mono ctr-title">
             {{ container.name }}
@@ -616,9 +622,16 @@ const runtimeRows = computed((): KVRow[] => {
               {{ container.healthStatus }}
             </span>
             <span class="sep">·</span>
-            <CopyableId :value="container.containerId" :short="true" @copied="handleIdCopied" />
+            <CopyableId
+              :value="container.containerId"
+              :short="true"
+              @copied="handleIdCopied"
+            />
             <span class="sep">·</span>
-            <NodeChip v-if="container.nodeId" :node-id="container.nodeId" />
+            <NodeChip
+              v-if="container.nodeId"
+              :node-id="container.nodeId"
+            />
             <AgentPill :status="agentStatus" />
           </div>
         </div>
@@ -659,7 +672,10 @@ const runtimeRows = computed((): KVRow[] => {
           />
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <button class="btn secondary icon" :aria-label="t('containers.detail.action.moreActions')">
+              <button
+                class="btn secondary icon"
+                :aria-label="t('containers.detail.action.moreActions')"
+              >
                 <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 <span class="more-glyph">···</span>
               </button>
@@ -697,17 +713,29 @@ const runtimeRows = computed((): KVRow[] => {
         </DetailActionBar>
       </div>
 
-      <div v-else-if="isPending" class="title-skel" />
+      <div
+        v-else-if="isPending"
+        class="title-skel"
+      />
     </div>
 
-    <div v-if="isPending" class="skel-page" />
+    <div
+      v-if="isPending"
+      class="skel-page"
+    />
 
     <template v-else-if="container">
       <!-- Ownership signal (always-on) + state signals -->
       <div class="signal-stack">
-        <Signal :variant="ownerSignal.variant" :title="ownerSignal.title">
+        <Signal
+          :variant="ownerSignal.variant"
+          :title="ownerSignal.title"
+        >
           {{ ownerSignal.body }}
-          <template v-if="owner === 'Swarm' && parentService" #action>
+          <template
+            v-if="owner === 'Swarm' && parentService"
+            #action
+          >
             <ActionBtn
               :icon="Boxes"
               :label="parentService.name"
@@ -722,7 +750,10 @@ const runtimeRows = computed((): KVRow[] => {
           :title="sig.title"
         >
           {{ sig.body }}
-          <template v-if="sig.actionType === 'node' && container.nodeId" #action>
+          <template
+            v-if="sig.actionType === 'node' && container.nodeId"
+            #action
+          >
             <ActionBtn
               :icon="Server"
               :label="t('containers.detail.action.openNode')"
@@ -737,7 +768,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Identity (col-4) -->
         <div class="col-4">
           <Section :title="t('containers.detail.sections.identity')">
-            <template #icon><IdCard :size="16" /></template>
+            <template #icon>
+              <IdCard :size="16" />
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.shortId'), v: container.containerId.slice(0, 12), mono: true },
@@ -750,7 +783,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Ownership / source (col-4) -->
         <div class="col-4">
           <Section :title="t('containers.detail.sections.ownership')">
-            <template #icon><GitBranch :size="16" /></template>
+            <template #icon>
+              <GitBranch :size="16" />
+            </template>
             <KV :rows="ownershipRows" />
           </Section>
         </div>
@@ -758,7 +793,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Node context (col-4) -->
         <div class="col-4">
           <Section :title="t('containers.detail.sections.node')">
-            <template #icon><Server :size="16" /></template>
+            <template #icon>
+              <Server :size="16" />
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.node'), v: containerNode?.hostname ?? container.nodeId ?? '—' },
@@ -773,9 +810,14 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Runtime status (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.runtime')">
-            <template #icon><Activity :size="16" /></template>
+            <template #icon>
+              <Activity :size="16" />
+            </template>
             <KV :rows="runtimeRows" />
-            <div v-if="statsNote" class="spec-note">
+            <div
+              v-if="statsNote"
+              class="spec-note"
+            >
               <Info :size="13" />
               <span>{{ statsNote }}</span>
             </div>
@@ -785,7 +827,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Timing (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.timing')">
-            <template #icon><Clock :size="16" /></template>
+            <template #icon>
+              <Clock :size="16" />
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.created'), v: fmtDate(container.createdAt), mono: true },
@@ -801,7 +845,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Image (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.image')">
-            <template #icon><Layers :size="16" /></template>
+            <template #icon>
+              <Layers :size="16" />
+            </template>
             <template
               v-if="workloadUpdateState || hasDigestDrift"
               #right
@@ -824,10 +870,19 @@ const runtimeRows = computed((): KVRow[] => {
                 { k: t('containers.detail.fields.platform'), v: platform, mono: true },
               ]"
             />
-            <div v-if="repoDigests.length" class="digest-list">
-              <div class="section-label">{{ t('containers.detail.fields.repoDigests') }}</div>
+            <div
+              v-if="repoDigests.length"
+              class="digest-list"
+            >
+              <div class="section-label">
+                {{ t('containers.detail.fields.repoDigests') }}
+              </div>
               <div class="chiplist">
-                <span v-for="d in repoDigests" :key="d" class="speckip">
+                <span
+                  v-for="d in repoDigests"
+                  :key="d"
+                  class="speckip"
+                >
                   <span class="ck mono">{{ d.slice(0, 40) }}…</span>
                 </span>
               </div>
@@ -838,10 +893,16 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Network (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.network')">
-            <template #icon><Network :size="16" /></template>
-            <div class="section-label">{{ t('detail.networks.name') }}</div>
+            <template #icon>
+              <Network :size="16" />
+            </template>
+            <div class="section-label">
+              {{ t('detail.networks.name') }}
+            </div>
             <NetworksTable :networks="networks" />
-            <div class="section-label section-label--gap">{{ t('detail.ports.published') }}</div>
+            <div class="section-label section-label--gap">
+              {{ t('detail.ports.published') }}
+            </div>
             <PortsTable :ports="publishedPorts" />
           </Section>
         </div>
@@ -849,7 +910,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Storage (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.storage')">
-            <template #icon><HardDrive :size="16" /></template>
+            <template #icon>
+              <HardDrive :size="16" />
+            </template>
             <MountsTable :mounts="mounts" />
           </Section>
         </div>
@@ -857,7 +920,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Process (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.process')">
-            <template #icon><Terminal :size="16" /></template>
+            <template #icon>
+              <Terminal :size="16" />
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.entrypoint'), v: entrypoint, mono: true },
@@ -871,7 +936,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Resource limits (col-4) -->
         <div class="col-4">
           <Section :title="t('containers.detail.sections.limits')">
-            <template #icon><Gauge :size="16" /></template>
+            <template #icon>
+              <Gauge :size="16" />
+            </template>
             <KV
               :rows="[
                 { k: t('containers.detail.fields.cpuLimit'), v: cpuLimit, mono: true },
@@ -884,7 +951,9 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Logs support (col-4) -->
         <div class="col-4">
           <Section :title="t('containers.detail.sections.logs')">
-            <template #icon><ScrollText :size="16" /></template>
+            <template #icon>
+              <ScrollText :size="16" />
+            </template>
             <LogsSupport
               :driver="logDriver"
               :blocked="isOffline"
@@ -895,8 +964,13 @@ const runtimeRows = computed((): KVRow[] => {
 
         <!-- Sibling instances (col-4) -->
         <div class="col-4">
-          <Section :title="t('containers.detail.sections.siblings')" :count="siblings.length">
-            <template #icon><Copy :size="16" /></template>
+          <Section
+            :title="t('containers.detail.sections.siblings')"
+            :count="siblings.length"
+          >
+            <template #icon>
+              <Copy :size="16" />
+            </template>
             <SiblingList
               :siblings="siblings"
               @open-container="id => router.push({ name: 'container-detail', params: { containerId: id } })"
@@ -904,7 +978,10 @@ const runtimeRows = computed((): KVRow[] => {
             />
             <div class="spec-note">
               <Info :size="13" />
-              <span><FutureBadge version="v0.6" style="margin-right: var(--space-1)" /> {{ t('containers.detail.futureNote.composeV06') }}</span>
+              <span><FutureBadge
+                version="v0.6"
+                style="margin-right: var(--space-1)"
+              /> {{ t('containers.detail.futureNote.composeV06') }}</span>
             </div>
           </Section>
         </div>
@@ -912,33 +989,57 @@ const runtimeRows = computed((): KVRow[] => {
         <!-- Metadata (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.metadata')">
-            <template #icon><Tags :size="16" /></template>
-            <div class="section-label">{{ t('containers.detail.fields.labels') }}</div>
-            <ChipList :items="container.labels ?? {}" kind="label" :empty="t('detail.empty.noLabels')" />
+            <template #icon>
+              <Tags :size="16" />
+            </template>
+            <div class="section-label">
+              {{ t('containers.detail.fields.labels') }}
+            </div>
+            <ChipList
+              :items="container.labels ?? {}"
+              kind="label"
+              :empty="t('detail.empty.noLabels')"
+            />
             <div class="section-label section-label--gap">
               {{ t('containers.detail.fields.envVars') }}
               <span class="faint">{{ t('containers.detail.fields.envRedacted') }}</span>
             </div>
-            <ChipList :items="envNames" kind="env" :redacted="true" :empty="t('detail.empty.noEnv')" />
+            <ChipList
+              :items="envNames"
+              kind="env"
+              :redacted="true"
+              :empty="t('detail.empty.noEnv')"
+            />
           </Section>
         </div>
 
         <!-- Recent activity (col-6) -->
         <div class="col-6">
           <Section :title="t('containers.detail.sections.activity')">
-            <template #icon><History :size="16" /></template>
-            <div v-if="auditEvents.length" class="act-mini">
+            <template #icon>
+              <History :size="16" />
+            </template>
+            <div
+              v-if="auditEvents.length"
+              class="act-mini"
+            >
               <div
                 v-for="event in auditEvents"
                 :key="event.operationId"
                 class="am-row"
               >
-                <span class="am-dot" :class="eventKind(event.result)" />
+                <span
+                  class="am-dot"
+                  :class="eventKind(event.result)"
+                />
                 <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
                 <span class="am-action">{{ event.action }}</span>
               </div>
             </div>
-            <p v-else class="spec-empty">
+            <p
+              v-else
+              class="spec-empty"
+            >
               {{ t('containers.detail.noActivity') }}
             </p>
           </Section>

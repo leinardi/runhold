@@ -39,15 +39,29 @@ const { t } = useI18n()
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(p, i) in ports" :key="i">
-          <td class="mono">{{ p.published ?? '—' }}</td>
-          <td class="mono">{{ p.target ?? '—' }}</td>
-          <td class="mono">{{ p.proto ?? '—' }}</td>
+        <tr
+          v-for="(p, i) in ports"
+          :key="i"
+        >
+          <td class="mono">
+            {{ p.published ?? '—' }}
+          </td>
+          <td class="mono">
+            {{ p.target ?? '—' }}
+          </td>
+          <td class="mono">
+            {{ p.proto ?? '—' }}
+          </td>
         </tr>
       </tbody>
     </table>
   </template>
-  <p v-else class="spec-empty">{{ empty ?? t('detail.empty.noPorts') }}</p>
+  <p
+    v-else
+    class="spec-empty"
+  >
+    {{ empty ?? t('detail.empty.noPorts') }}
+  </p>
 </template>
 
 <style scoped>

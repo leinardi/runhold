@@ -40,16 +40,33 @@ const { t } = useI18n()
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(m, i) in mounts" :key="i">
+        <tr
+          v-for="(m, i) in mounts"
+          :key="i"
+        >
           <td>{{ m.type ?? '—' }}</td>
-          <td class="mono wrap">{{ m.src ?? '—' }}</td>
-          <td class="mono wrap">{{ m.dest ?? '—' }}</td>
-          <td><span class="rwflag" :class="m.ro ? 'ro' : 'rw'">{{ m.ro ? t('detail.mounts.ro') : t('detail.mounts.rw') }}</span></td>
+          <td class="mono wrap">
+            {{ m.src ?? '—' }}
+          </td>
+          <td class="mono wrap">
+            {{ m.dest ?? '—' }}
+          </td>
+          <td>
+            <span
+              class="rwflag"
+              :class="m.ro ? 'ro' : 'rw'"
+            >{{ m.ro ? t('detail.mounts.ro') : t('detail.mounts.rw') }}</span>
+          </td>
         </tr>
       </tbody>
     </table>
   </template>
-  <p v-else class="spec-empty">{{ empty ?? t('detail.empty.noMounts') }}</p>
+  <p
+    v-else
+    class="spec-empty"
+  >
+    {{ empty ?? t('detail.empty.noMounts') }}
+  </p>
 </template>
 
 <style scoped>

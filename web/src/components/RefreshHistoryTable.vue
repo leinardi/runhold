@@ -78,22 +78,30 @@ const rows = computed(() => props.runs)
           <td
             class="mono"
             :data-label="t('workloads.refreshHistory.col.startedAt')"
-          >{{ fmtDate(run.startedAt) }}</td>
+          >
+            {{ fmtDate(run.startedAt) }}
+          </td>
           <td :data-label="t('workloads.refreshHistory.col.outcome')">
             <span
               class="outcome-chip"
               :class="`outcome--${run.outcome}`"
             >{{ run.outcome }}</span>
           </td>
-          <td :data-label="t('workloads.refreshHistory.col.actor')">{{ run.actor }}</td>
+          <td :data-label="t('workloads.refreshHistory.col.actor')">
+            {{ run.actor }}
+          </td>
           <td
             class="mono dig"
             :data-label="t('workloads.refreshHistory.col.oldDigest')"
-          >{{ fmtDigest(run.oldDigest) }}</td>
+          >
+            {{ fmtDigest(run.oldDigest) }}
+          </td>
           <td
             class="mono dig"
             :data-label="t('workloads.refreshHistory.col.newDigest')"
-          >{{ fmtDigest(run.newDigest) }}</td>
+          >
+            {{ fmtDigest(run.newDigest) }}
+          </td>
           <td :data-label="t('workloads.refreshHistory.col.detail')">
             <span
               class="faint"
