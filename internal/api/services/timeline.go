@@ -43,6 +43,7 @@ const (
 	sourceTask   = "task"
 	sourceDocker = "docker"
 	sourceSwarm  = "swarm"
+	sourceNotify = "notify"
 )
 
 // Severity of a timeline dot.
@@ -52,6 +53,15 @@ const (
 	kindWarn   = "warn"
 	kindDanger = "danger"
 )
+
+// outcomeSuccess is the shared "success" outcome literal for audit results and notification
+// dispatch outcomes.
+const outcomeSuccess = "success"
+
+// notifyTargetTypeService is the notification_dispatches.target_type value the notifier records
+// for service-scoped notifications (internal/notify's resourceTypeService). target_id alone is
+// not unique across resource types, so every lookup must also scope by target_type.
+const notifyTargetTypeService = "service"
 
 const (
 	// defaultTimelineLimit is the number of merged entries returned when ?limit is absent.
@@ -93,11 +103,9 @@ type timelineEntry struct {
 }
 
 // Timeline handles GET /api/services/{id}/timeline: the combined event feed described in
-// observability/services.md §7.3.2. It merges four lanes — Runhold audit entries, task state
-// transitions, persisted raw Docker daemon events and Swarm rollout milestones — newest first.
-//
-// Notifications are not a lane yet: they are dispatched but never persisted, so there is no
-// "notification sent" history to merge in.
+// observability/services.md §7.3.2. It merges five lanes — Runhold audit entries, task state
+// transitions, persisted raw Docker daemon events, Swarm rollout milestones and dispatched
+// notifications — newest first.
 func (hdl *Handler) Timeline(resp http.ResponseWriter, req *http.Request) {
 	ctx := req.Context()
 	serviceID := chi.URLParam(req, "id")
@@ -182,10 +190,21 @@ func (hdl *Handler) collectTimeline(
 		return nil, fmt.Errorf("list docker events: %w", err)
 	}
 
+	dispatches, err := hdl.queries.ListNotificationDispatchesByTarget(
+		ctx,
+		notifyTargetTypeService,
+		svc.ServiceID,
+		int64(limit),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list notification dispatches: %w", err)
+	}
+
 	entries := auditTimelineEntries(auditRows, hostnames.nodes)
 	entries = append(entries, taskTimelineEntries(svc, tasks, hostnames.nodes)...)
 	entries = append(entries, dockerTimelineEntries(dockerEvents, hostnames.agents)...)
 	entries = append(entries, swarmTimelineEntries(svc)...)
+	entries = append(entries, notifyTimelineEntries(dispatches)...)
 
 	return entries, nil
 }
@@ -397,6 +416,59 @@ func swarmTimelineEntries(svc *db.Service) []timelineEntry {
 	})
 }
 
+// notifyTimelineEntries turns persisted notification-dispatch records into timeline rows. The
+// action is the canonical event name (e.g. service.rolled_back); the summary describes the
+// delivery itself — which channel, and whether it landed — since that is what this lane adds over
+// the swarm/audit lanes that already carry the underlying event.
+func notifyTimelineEntries(dispatches []db.NotificationDispatch) []timelineEntry {
+	entries := make([]timelineEntry, 0, len(dispatches))
+
+	for idx := range dispatches {
+		dispatch := &dispatches[idx]
+
+		summary := dispatch.Channel
+		if dispatch.Outcome == outcomeSuccess {
+			summary = joinSummary(summary, "sent")
+		} else {
+			detail := "failed"
+			if dispatch.ErrorClass != "" {
+				detail = "failed: " + dispatch.ErrorClass
+			}
+
+			summary = joinSummary(summary, detail)
+		}
+
+		entries = append(entries, timelineEntry{
+			at:      dispatch.DispatchedAt,
+			id:      sourceNotify + ":" + strconv.FormatInt(dispatch.ID, 10),
+			source:  sourceNotify,
+			kind:    notifyKind(dispatch.Outcome, dispatch.Severity),
+			action:  dispatch.Event,
+			summary: summary,
+		})
+	}
+
+	return entries
+}
+
+// notifyKind maps a dispatch onto a dot severity. A failed delivery is a warning regardless of the
+// underlying event; a successful one inherits the notification's own severity so a delivered
+// critical notification stands out. The severity strings mirror notify.Severity's values.
+func notifyKind(outcome, severity string) string {
+	if outcome != outcomeSuccess {
+		return kindWarn
+	}
+
+	switch severity {
+	case "critical":
+		return kindDanger
+	case "warning":
+		return kindWarn
+	default:
+		return kindInfo
+	}
+}
+
 func timelineEntryToJSON(entry *timelineEntry) timelineEntryJSON {
 	return timelineEntryJSON{
 		ID:      entry.id,
@@ -421,7 +493,7 @@ func taskDisplayName(svc *db.Service, task *db.Task) string {
 
 func auditKind(result string) string {
 	switch result {
-	case "success":
+	case outcomeSuccess:
 		return kindOK
 	case "failure":
 		return kindDanger

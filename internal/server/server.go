@@ -192,6 +192,7 @@ func New(
 		bus,
 		&notificationsCfg,
 		notify.BuildChannels(&notificationsCfg.Channels),
+		notifyDispatchRecorder{queries: queries},
 	)
 
 	srv := &Server{
@@ -329,9 +330,12 @@ func (srv *Server) StartNotifications(ctx context.Context) {
 	srv.notifier.Start(ctx)
 }
 
-// StopNotifications unsubscribes the notification engine from the event bus.
-func (srv *Server) StopNotifications() {
-	srv.notifier.Stop()
+// StopNotifications unsubscribes the notification engine from the event bus. ctx bounds how long
+// it waits for pending flap-timer callbacks and queued dispatch records to finish (Notifier.Stop),
+// so a caller on a shutdown deadline is never held hostage by a wedged notification channel or a
+// stalled DB write.
+func (srv *Server) StopNotifications(ctx context.Context) {
+	srv.notifier.Stop(ctx)
 }
 
 // Shutdown gracefully drains in-flight requests.
@@ -342,6 +346,37 @@ func (srv *Server) Shutdown(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// StartNotificationRetention starts the background sweep that prunes persisted notification
+// dispatch records older than the configured retention window (roadmap §16.5). Like the Docker
+// event history, notification_dispatches is append-only, so it must be bounded. The first sweep
+// runs immediately for the same reason StartEventRetention's does.
+func (srv *Server) StartNotificationRetention(
+	ctx context.Context,
+	cfg *config.NotificationsConfig,
+) {
+	go func() {
+		ticker := time.NewTicker(cfg.HistoryPruneInterval)
+		defer ticker.Stop()
+
+		for {
+			srv.pruneNotificationDispatches(ctx, cfg.HistoryRetention)
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+func (srv *Server) pruneNotificationDispatches(ctx context.Context, retention time.Duration) {
+	err := srv.queries.DeleteStaleNotificationDispatches(ctx, time.Now().UTC().Add(-retention))
+	if err != nil {
+		logger.L().Warn("prune notification dispatches", slog.String("err", err.Error()))
+	}
 }
 
 func (srv *Server) pruneDockerEvents(ctx context.Context, retention time.Duration) {

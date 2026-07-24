@@ -66,6 +66,16 @@ const (
 	defaultFlapSuppressionWindow = 5 * time.Minute
 )
 
+// recordQueueSize bounds the dispatch-record queue between the consume loop and the recorder
+// worker: a burst larger than this drops the oldest-pending records' successors rather than ever
+// blocking the consume loop (roadmap §16.5 "non-blocking"). recordWriteTimeout bounds each
+// individual persistence attempt, so a wedged DB cannot stall the recorder worker (or, at
+// shutdown, Stop's drain) indefinitely.
+const (
+	recordQueueSize    = 128
+	recordWriteTimeout = 5 * time.Second
+)
+
 // Notifier subscribes to the event bus and delivers batched, deduplicated notifications to
 // configured channels (notifications.md). It holds no DB state — dedup and flap-suppression
 // windows are in-memory only, matching the single-controller architecture (notifications.md
@@ -74,6 +84,7 @@ type Notifier struct {
 	bus      *eventbus.Bus
 	routes   []config.NotificationRouteConfig
 	channels map[string]Channel
+	recorder DispatchRecorder
 
 	dedup      *dedupTracker
 	flap       *flapTracker
@@ -82,6 +93,17 @@ type Notifier struct {
 	sub    *eventbus.Subscription
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// teardownOnce/teardownDone make Stop safe to call more than once, concurrently, and with a
+	// caller-supplied deadline that must not gate the teardown itself — see Stop's doc comment.
+	teardownOnce sync.Once
+	teardownDone chan struct{}
+
+	// recordCh decouples persisting a dispatch record from the consume loop that delivers
+	// notifications: writing to notification_dispatches must never add latency to (or be able to
+	// block) event handling. nil when recorder is nil.
+	recordCh chan *DispatchRecord
+	recordWG sync.WaitGroup
 }
 
 // NewNotifier builds a Notifier. channels is keyed by channel identifier ("email", "webhook",
@@ -93,6 +115,7 @@ func NewNotifier(
 	bus *eventbus.Bus,
 	cfg *config.NotificationsConfig,
 	channels map[string]Channel,
+	recorder DispatchRecorder,
 ) *Notifier {
 	dedupWindow := cfg.DedupWindow
 	if dedupWindow <= 0 {
@@ -104,14 +127,22 @@ func NewNotifier(
 		flapWindow = defaultFlapSuppressionWindow
 	}
 
-	return &Notifier{
-		bus:        bus,
-		routes:     cfg.Routes,
-		channels:   channels,
-		dedup:      newDedupTracker(dedupWindow),
-		flap:       newFlapTracker(flapWindow),
-		flapWindow: flapWindow,
+	notifier := &Notifier{
+		bus:          bus,
+		routes:       cfg.Routes,
+		channels:     channels,
+		recorder:     recorder,
+		dedup:        newDedupTracker(dedupWindow),
+		flap:         newFlapTracker(flapWindow),
+		flapWindow:   flapWindow,
+		teardownDone: make(chan struct{}),
 	}
+
+	if recorder != nil {
+		notifier.recordCh = make(chan *DispatchRecord, recordQueueSize)
+	}
+
+	return notifier
 }
 
 // Start subscribes to the bus and begins processing events in a background goroutine. The
@@ -128,10 +159,61 @@ func (notifier *Notifier) Start(ctx context.Context) {
 	notifier.wg.Add(1)
 
 	go notifier.consume(runCtx)
+
+	if notifier.recordCh != nil {
+		notifier.recordWG.Add(1)
+
+		// persistDispatch deliberately does not use runCtx: runCtx is canceled by Stop before
+		// the record queue is drained, and an already-canceled context would fail every write
+		// attempted during shutdown (see Stop and persistDispatch).
+		go notifier.runRecorder() //nolint:contextcheck // see comment above
+	}
 }
 
-// Stop unsubscribes from the bus, cancels the consume loop's context, and waits for it to exit.
-func (notifier *Notifier) Stop() {
+// Stop unsubscribes from the bus, cancels the consume loop's context, and waits for it to exit,
+// then winds down the flap-timer and dispatch-record-recording background work — both bounded by
+// ctx, so a caller on a shutdown deadline (e.g. cmd/controller's shutdownGracePeriod) is never
+// blocked indefinitely by a wedged notification channel or a stalled DB write.
+// Stop unsubscribes from the bus, cancels the consume loop's context, and waits for it to exit,
+// then winds down the flap-timer and dispatch-record-recording background work — all bounded by
+// ctx, so a caller on a shutdown deadline (e.g. cmd/controller's shutdownGracePeriod) is never
+// blocked indefinitely by a wedged Channel implementation or a stalled DB write. Safe to call more
+// than once, or concurrently: only the first call's ctx governs the teardown, and later/concurrent
+// calls block until it completes rather than re-running it (a second run would double-close
+// recordCh and panic).
+// Stop unsubscribes from the bus and tears down the flap-timer and dispatch-record-recording
+// background work exactly once, via a goroutine that is independent of any particular caller's
+// context. That matters because Channel is a plain interface: Stop cannot force an implementation
+// to honor ctx cancellation, so the consume loop it waits on may still be blocked in a Send call
+// when a caller's deadline hits. If teardown itself were bounded by that caller's ctx, hitting the
+// deadline would either abandon teardown permanently (a later Stop call would find the work
+// already "done" and skip it) or force every concurrent caller to share one ctx via sync.Once.Do,
+// ignoring their own deadlines. Instead, teardown always runs to completion in the background, and
+// each Stop(ctx) call independently waits for it up to its own ctx — calling Stop again after an
+// earlier call's deadline expired retries nothing but still observes teardown's eventual
+// completion (or its own new deadline).
+func (notifier *Notifier) Stop(ctx context.Context) {
+	notifier.teardownOnce.Do(func() {
+		go notifier.teardown()
+	})
+
+	select {
+	case <-notifier.teardownDone:
+	case <-ctx.Done():
+		logger.L().Warn("notifier stop: shutdown deadline hit before teardown finished; " +
+			"teardown continues in the background")
+	}
+}
+
+// teardown runs the actual shutdown sequence exactly once, unbounded by any Stop caller's
+// deadline (see Stop's doc comment) — every step here waits for real completion, not a timeout.
+// Ordering matters: flap timers must be fully stopped, including any fire callback already in
+// flight, before recordCh is closed, since a fire callback delivers a notification and could
+// otherwise still be enqueuing onto that channel — closing it first would let that enqueue race
+// the close and panic.
+func (notifier *Notifier) teardown() {
+	defer close(notifier.teardownDone)
+
 	if notifier.sub != nil {
 		notifier.sub.Unsubscribe()
 	}
@@ -141,7 +223,20 @@ func (notifier *Notifier) Stop() {
 	}
 
 	notifier.wg.Wait()
+
+	notifier.flap.stopAll()
+
+	if notifier.recordCh != nil {
+		close(notifier.recordCh)
+		notifier.recordWG.Wait()
+	}
 }
+
+// waitBounded runs wait (expected to block until some background work finishes) on its own
+// goroutine and reports whether it completed before ctx was done. If the deadline wins, that
+// goroutine is left running to finish on its own — safe because everything wait is used for here
+// (flapTracker.stopAll, a WaitGroup.Wait) is self-contained background work, not something that
+// needs joining for correctness.
 
 func (notifier *Notifier) consume(ctx context.Context) {
 	defer notifier.wg.Done()
@@ -333,6 +428,78 @@ func (notifier *Notifier) dispatch(ctx context.Context, note *Notification) {
 				slog.String("channel", name), slog.String("event", string(note.Event)),
 				slog.String("err", err.Error()))
 		}
+
+		notifier.enqueueDispatchRecord(note, name, err)
+	}
+}
+
+// recordDispatch persists one delivery attempt (success or failure) to the notification history,
+// so dispatched notifications are observable after the fact (roadmap §16.5). It is best-effort:
+// a persistence failure is logged but never propagated, so it cannot block the notifier or the
+// runtime operation that triggered the notification.
+func (notifier *Notifier) enqueueDispatchRecord(note *Notification, channel string, sendErr error) {
+	if notifier.recordCh == nil {
+		return
+	}
+
+	outcome := dispatchOutcomeSuccess
+	if sendErr != nil {
+		outcome = dispatchOutcomeFailure
+	}
+
+	rec := &DispatchRecord{
+		Event:      note.Event,
+		Severity:   note.Severity,
+		TargetType: note.ResourceType,
+		TargetID:   note.ResourceID,
+		Channel:    channel,
+		Outcome:    outcome,
+		ErrorClass: classifyDeliveryError(sendErr),
+		Summary:    note.Summary,
+		At:         time.Now(),
+	}
+
+	select {
+	case notifier.recordCh <- rec:
+	default:
+		logger.L().Warn("notification dispatch history queue full; dropping record",
+			slog.String("channel", channel), slog.String("event", string(note.Event)))
+	}
+}
+
+// runRecorder drains recordCh and persists each record, decoupled from the consume loop that
+// enqueues them (enqueueDispatchRecord never blocks). It exits once Stop closes recordCh after
+// the consume loop has already exited, so every record enqueued before shutdown is still attempted.
+func (notifier *Notifier) runRecorder() {
+	defer notifier.recordWG.Done()
+
+	for rec := range notifier.recordCh {
+		notifier.persistDispatch(rec)
+	}
+}
+
+// persistDispatch writes one record using a fresh, independently-timed context rather than the
+// consume loop's context (see Start's comment on why).
+func (notifier *Notifier) persistDispatch(rec *DispatchRecord) {
+	ctx, cancel := context.WithTimeout(context.Background(), recordWriteTimeout)
+	defer cancel()
+
+	err := notifier.recorder.RecordDispatch(ctx, rec)
+	if err != nil {
+		logger.L().Warn("record notification dispatch",
+			slog.String("channel", rec.Channel), slog.String("event", string(rec.Event)),
+			slog.String("err", err.Error()))
+
+		return
+	}
+
+	// The timeline's notify lane can only reflect a dispatch once it is persisted — publishing
+	// before the insert would let a browser refetch race the write and see nothing new.
+	if notifier.bus != nil && rec.TargetType == resourceTypeService {
+		notifier.bus.Publish(eventbus.Event{
+			Type:    eventbus.EventNotificationDispatched,
+			Payload: map[string]string{"serviceId": rec.TargetID},
+		})
 	}
 }
 

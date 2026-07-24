@@ -151,6 +151,19 @@ type Node struct {
 	LastPruneResult sql.NullString
 }
 
+type NotificationDispatch struct {
+	ID           int64
+	Event        string
+	Severity     string
+	TargetType   string
+	TargetID     string
+	Channel      string
+	Outcome      string
+	ErrorClass   string
+	Summary      string
+	DispatchedAt string
+}
+
 type OpsHistory struct {
 	ID          int64
 	RunID       string

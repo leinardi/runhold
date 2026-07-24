@@ -130,6 +130,12 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       }
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
     },
+    // A notification-dispatch attempt was persisted (the timeline's `notify` lane). The
+    // controller only publishes this after the write succeeds, so refetching here is safe.
+    'notification.dispatched': (payload) => {
+      const p = payload as GenericPayload | undefined
+      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
+    },
     'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),
     'digest_refresh.applied': (payload) => {
       const p = payload as GenericPayload | undefined

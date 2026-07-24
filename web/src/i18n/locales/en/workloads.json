@@ -53,7 +53,8 @@
         "audit": "audit",
         "task": "task",
         "docker": "event",
-        "swarm": "swarm"
+        "swarm": "swarm",
+        "notify": "notify"
       },
       "sections": {
         "imageUpdate": "Image & update",

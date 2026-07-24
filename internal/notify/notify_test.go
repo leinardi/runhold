@@ -21,6 +21,7 @@ package notify_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -33,6 +34,9 @@ import (
 )
 
 const testWaitTimeout = 2 * time.Second
+
+// errChannelBoom is a fakeChannel's Send error for tests asserting on failed-dispatch recording.
+var errChannelBoom = errors.New("boom")
 
 // fakeChannel records every Notification it receives, safe for concurrent use by the Notifier's
 // background consume goroutine. Every test in this file registers it under the name "webhook".
@@ -92,6 +96,53 @@ func routeAllTo(names ...string) []config.NotificationRouteConfig {
 	return []config.NotificationRouteConfig{{SendTo: names}}
 }
 
+// fakeRecorder records every DispatchRecord it receives, safe for concurrent use by the
+// Notifier's background consume goroutine.
+type fakeRecorder struct {
+	mu    sync.Mutex
+	calls []notify.DispatchRecord
+}
+
+func (fr *fakeRecorder) RecordDispatch(_ context.Context, rec *notify.DispatchRecord) error {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+
+	fr.calls = append(fr.calls, *rec)
+
+	return nil
+}
+
+func (fr *fakeRecorder) received() []notify.DispatchRecord {
+	fr.mu.Lock()
+	defer fr.mu.Unlock()
+
+	out := make([]notify.DispatchRecord, len(fr.calls))
+	copy(out, fr.calls)
+
+	return out
+}
+
+// waitForOneRecord polls until recorder has recorded exactly one call and returns it, or fails
+// the test once the timeout elapses.
+func waitForOneRecord(t *testing.T, recorder *fakeRecorder) notify.DispatchRecord {
+	t.Helper()
+
+	deadline := time.Now().Add(testWaitTimeout)
+
+	for time.Now().Before(deadline) {
+		calls := recorder.received()
+		if len(calls) >= 1 {
+			return calls[0]
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	t.Fatalf("timed out waiting for a dispatch record, got %d", len(recorder.received()))
+
+	return notify.DispatchRecord{}
+}
+
 // startNotifier builds and starts a Notifier wired to bus/cfg/channels, stopping it automatically
 // at test cleanup.
 func startNotifier(
@@ -101,15 +152,32 @@ func startNotifier(
 	channels map[string]notify.Channel,
 ) {
 	t.Helper()
+	startNotifierWithRecorder(t, bus, cfg, channels, nil)
+}
 
-	notifier := notify.NewNotifier(bus, cfg, channels)
+// startNotifierWithRecorder is startNotifier plus an explicit DispatchRecorder, for tests that
+// assert on the persisted dispatch history.
+func startNotifierWithRecorder(
+	t *testing.T,
+	bus *eventbus.Bus,
+	cfg *config.NotificationsConfig,
+	channels map[string]notify.Channel,
+	recorder notify.DispatchRecorder,
+) {
+	t.Helper()
+
+	notifier := notify.NewNotifier(bus, cfg, channels, recorder)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	notifier.Start(ctx)
 
 	t.Cleanup(func() {
 		cancel()
-		notifier.Stop()
+
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), testWaitTimeout)
+		defer stopCancel()
+
+		notifier.Stop(stopCtx)
 	})
 }
 
@@ -656,5 +724,320 @@ func TestEventName_Emitted(t *testing.T) {
 			len(notify.EventNames),
 			len(deferred)+len(emitted),
 		)
+	}
+}
+
+func TestNotifier_RecordsSuccessfulDispatch(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+	recorder := &fakeRecorder{}
+
+	startNotifierWithRecorder(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook}, recorder)
+
+	report := &maintenance.RunReport{
+		JobName: "digest-refresh",
+		JobType: maintenance.JobTypeDigestRefresh,
+		Summary: maintenance.RunSummary{Scanned: 3, Updated: 2},
+		Notify:  maintenance.NotifyPolicy{OnChange: true},
+		Ended:   time.Now(),
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	rec := waitForOneRecord(t, recorder)
+	if rec.Event != notify.EventDigestRefreshApplied {
+		t.Errorf("Event = %q, want %q", rec.Event, notify.EventDigestRefreshApplied)
+	}
+
+	if rec.Channel != "webhook" {
+		t.Errorf("Channel = %q, want %q", rec.Channel, "webhook")
+	}
+
+	if rec.Outcome != "success" {
+		t.Errorf("Outcome = %q, want %q", rec.Outcome, "success")
+	}
+
+	if rec.ErrorClass != "" {
+		t.Errorf("ErrorClass = %q, want empty", rec.ErrorClass)
+	}
+}
+
+func TestNotifier_RecordsFailedDispatch(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+	webhook.err = errChannelBoom
+	recorder := &fakeRecorder{}
+
+	startNotifierWithRecorder(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook}, recorder)
+
+	report := &maintenance.RunReport{
+		JobName: "digest-refresh",
+		JobType: maintenance.JobTypeDigestRefresh,
+		Summary: maintenance.RunSummary{Scanned: 3, Updated: 2},
+		Notify:  maintenance.NotifyPolicy{OnChange: true},
+		Ended:   time.Now(),
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	rec := waitForOneRecord(t, recorder)
+	if rec.Outcome != "failure" {
+		t.Errorf("Outcome = %q, want %q", rec.Outcome, "failure")
+	}
+
+	if rec.ErrorClass == "" {
+		t.Error("ErrorClass = empty, want a delivery-failure class")
+	}
+}
+
+// TestNotifier_StopDrainsPendingRecords guards against Stop losing a dispatch record that was
+// enqueued but not yet persisted when shutdown begins: the consume loop's context is canceled
+// before Stop drains the record queue, so persistence must use its own context rather than the
+// (by-then-canceled) one the notification was delivered under.
+func TestNotifier_StopDrainsPendingRecords(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+	recorder := &fakeRecorder{}
+
+	notifier := notify.NewNotifier(bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook}, recorder)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	notifier.Start(ctx)
+
+	report := &maintenance.RunReport{
+		JobName: "digest-refresh",
+		JobType: maintenance.JobTypeDigestRefresh,
+		Summary: maintenance.RunSummary{Scanned: 3, Updated: 2},
+		Notify:  maintenance.NotifyPolicy{OnChange: true},
+		Ended:   time.Now(),
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	// Give the consume loop a moment to reach dispatch and enqueue the record, then cancel and
+	// stop right away — before Stop's own cancellation could otherwise race the persistence.
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), testWaitTimeout)
+	defer stopCancel()
+
+	notifier.Stop(stopCtx)
+
+	calls := recorder.received()
+	if len(calls) != 1 {
+		t.Fatalf("dispatch records after Stop: got %d want 1 (record must not be lost on shutdown)",
+			len(calls))
+	}
+}
+
+// TestNotifier_StopDoesNotPanicOnPendingFlapCallback guards against a flap-suppression timer
+// (agent.offline, run on its own time.AfterFunc goroutine, outside the consume loop's WaitGroup)
+// firing concurrently with Stop: its callback calls dispatch → enqueueDispatchRecord, which sends
+// on recordCh — a channel Stop closes. Without ordering the flap-timer shutdown before that
+// close, this send can race the close and panic. A near-zero flap window maximizes the chance the
+// timer is either already firing or about to fire when Stop is called; run with -race.
+func TestNotifier_StopDoesNotPanicOnPendingFlapCallback(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+	recorder := &fakeRecorder{}
+
+	cfg := &config.NotificationsConfig{
+		Routes:                routeAllTo("webhook"),
+		FlapSuppressionWindow: time.Nanosecond,
+	}
+
+	for range 20 {
+		notifier := notify.NewNotifier(
+			bus,
+			cfg,
+			map[string]notify.Channel{"webhook": webhook},
+			recorder,
+		)
+
+		ctx, cancel := context.WithCancel(context.Background())
+		notifier.Start(ctx)
+
+		bus.Publish(eventbus.Event{
+			Type:    eventbus.EventAgentStatusChanged,
+			Payload: map[string]string{"agentId": "agent-1", "status": "offline"},
+		})
+
+		cancel()
+
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), testWaitTimeout)
+		notifier.Stop(stopCtx) // must not panic even if the flap timer fires concurrently
+		stopCancel()
+	}
+}
+
+// blockingChannel never returns from Send until released, ignoring ctx entirely — a Channel is a
+// plain interface, so nothing in Notifier can force an implementation to honor cancellation.
+type blockingChannel struct {
+	release chan struct{}
+}
+
+func (*blockingChannel) Name() string { return "webhook" }
+
+func (bc *blockingChannel) Send(_ context.Context, _ *notify.Notification) error {
+	<-bc.release
+
+	return nil
+}
+
+// TestNotifier_StopReturnsWithinDeadlineWhenChannelIgnoresContext guards against Stop's own wait
+// for the consume loop to exit (notifier.wg.Wait) being unbounded: if a Channel.Send call ignores
+// ctx cancellation and blocks, the consume goroutine never reaches the point where it would check
+// ctx.Done() again, so an unbounded wg.Wait() would hang Stop past its caller's shutdown deadline
+// regardless of anything Stop does afterward.
+func TestNotifier_StopReturnsWithinDeadlineWhenChannelIgnoresContext(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	blocker := &blockingChannel{release: make(chan struct{})}
+	recorder := &fakeRecorder{}
+
+	notifier := notify.NewNotifier(bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": blocker}, recorder)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	notifier.Start(ctx)
+
+	defer close(blocker.release) // let the blocked Send return so its goroutine doesn't leak
+
+	report := &maintenance.RunReport{
+		JobName: "digest-refresh",
+		JobType: maintenance.JobTypeDigestRefresh,
+		Summary: maintenance.RunSummary{Scanned: 1, Updated: 1},
+		Notify:  maintenance.NotifyPolicy{OnChange: true},
+		Ended:   time.Now(),
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	// Give the consume loop a moment to enter the blocking Send before stopping.
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+
+	const shutdownDeadline = 20 * time.Millisecond
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), shutdownDeadline)
+	defer stopCancel()
+
+	start := time.Now()
+
+	notifier.Stop(stopCtx)
+
+	elapsed := time.Since(start)
+
+	if elapsed > time.Second {
+		t.Fatalf(
+			"Stop took %s, want bounded by the %s shutdown deadline",
+			elapsed,
+			shutdownDeadline,
+		)
+	}
+}
+
+// TestNotifier_StopIsIdempotent guards against a second or concurrent Stop call re-running the
+// teardown (in particular, closing recordCh a second time, which panics): only the first call
+// should perform it, and later ones must simply return.
+func TestNotifier_StopIsIdempotent(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+	recorder := &fakeRecorder{}
+
+	notifier := notify.NewNotifier(bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook}, recorder)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	notifier.Start(ctx)
+	cancel()
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), testWaitTimeout)
+	defer stopCancel()
+
+	var wg sync.WaitGroup
+
+	const concurrentStops = 5
+
+	wg.Add(concurrentStops)
+
+	for range concurrentStops {
+		go func() {
+			defer wg.Done()
+
+			notifier.Stop(stopCtx) // concurrent + repeated calls must not panic
+		}()
+	}
+
+	wg.Wait()
+}
+
+// TestNotifier_StopTeardownSurvivesCallerDeadline guards against a Stop call that hits its own
+// deadline permanently marking teardown as done: a later, independently-deadlined Stop call must
+// still genuinely wait for teardown to finish rather than return immediately because some earlier
+// caller already gave up on it.
+func TestNotifier_StopTeardownSurvivesCallerDeadline(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	blocker := &blockingChannel{release: make(chan struct{})}
+	recorder := &fakeRecorder{}
+
+	notifier := notify.NewNotifier(bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": blocker}, recorder)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	notifier.Start(ctx)
+
+	report := &maintenance.RunReport{
+		JobName: "digest-refresh",
+		JobType: maintenance.JobTypeDigestRefresh,
+		Summary: maintenance.RunSummary{Scanned: 1, Updated: 1},
+		Notify:  maintenance.NotifyPolicy{OnChange: true},
+		Ended:   time.Now(),
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	// Give the consume loop a moment to enter the blocking Send before stopping.
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+
+	// First caller gives up almost immediately — the blocked Send has not returned yet. This
+	// must not mark teardown "done" for good.
+	shortCtx, shortCancel := context.WithTimeout(context.Background(), time.Millisecond)
+	notifier.Stop(shortCtx)
+	shortCancel()
+
+	const releaseDelay = 30 * time.Millisecond
+
+	go func() {
+		time.Sleep(releaseDelay)
+		close(blocker.release)
+	}()
+
+	longCtx, longCancel := context.WithTimeout(context.Background(), testWaitTimeout)
+	defer longCancel()
+
+	start := time.Now()
+
+	notifier.Stop(longCtx)
+
+	elapsed := time.Since(start)
+
+	if elapsed < releaseDelay/2 {
+		t.Fatalf("second Stop call returned after %s, want it to have waited (at least roughly) "+
+			"the %s until the blocked Send was released — an early return means it treated "+
+			"teardown as already done instead of actually waiting for it", elapsed, releaseDelay)
 	}
 }

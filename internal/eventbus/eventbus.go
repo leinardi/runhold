@@ -69,6 +69,11 @@ const (
 	// (roadmap §16.5). Distinct from EventInventoryUpdated, which only reports that current
 	// state changed: this carries the individual transition the service timeline is built from.
 	EventDockerEvent EventType = "docker.event"
+
+	// EventNotificationDispatched is published once a notification-dispatch attempt has been
+	// persisted to notification_dispatches (roadmap §16.5, the timeline's `notify` lane), so an
+	// open service timeline can refetch and pick up the new row.
+	EventNotificationDispatched EventType = "notification.dispatched"
 )
 
 // Event is a single published message on the bus.
@@ -146,11 +151,18 @@ func (bus *Bus) Publish(evt Event) {
 	}
 }
 
+// remove drops target from bus.subs. It always allocates a fresh backing array rather than
+// filtering in place (the common bus.subs[:0] idiom): Publish takes its own snapshot of the
+// slice header under RLock and then ranges over it *without* holding the lock, so if remove
+// reused bus.subs's backing array, that in-place compaction could overwrite entries a concurrent
+// Publish is still reading — a real data race (caught by -race), not just a benign one. Building
+// a new array here means the old one, and therefore any in-flight Publish's snapshot of it,
+// stays immutable for as long as that snapshot is referenced.
 func (bus *Bus) remove(target *Subscription) {
 	bus.mu.Lock()
 	defer bus.mu.Unlock()
 
-	filtered := bus.subs[:0]
+	filtered := make([]*Subscription, 0, len(bus.subs))
 
 	for _, sub := range bus.subs {
 		if sub != target {

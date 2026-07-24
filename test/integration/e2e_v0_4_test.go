@@ -173,7 +173,11 @@ func newMaintenanceControllerWithNotifications(
 	})
 
 	srv.StartNotifications(context.Background())
-	t.Cleanup(srv.StopNotifications)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.StopNotifications(ctx)
+	})
 
 	return &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}, srv
 }

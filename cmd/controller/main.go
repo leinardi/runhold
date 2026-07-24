@@ -115,6 +115,7 @@ func run() error {
 	srv.StartEventRetention(ctx, cfg.Events)
 	srv.StartMaintenance(ctx)
 	srv.StartNotifications(ctx)
+	srv.StartNotificationRetention(ctx, &cfg.Notifications)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))
 
@@ -199,7 +200,7 @@ func shutdownServer(srv *server.Server) error {
 	defer shutdownCancel()
 
 	srv.StopMaintenance(shutdownCtx)
-	srv.StopNotifications()
+	srv.StopNotifications(shutdownCtx)
 
 	err := srv.Shutdown(shutdownCtx)
 	if err != nil {

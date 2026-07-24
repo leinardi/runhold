@@ -71,7 +71,7 @@ func TestServicesTimeline_MergesAllLanes(t *testing.T) {
 	queries := openTestDB(t)
 	seedTimelineFixture(t, queries)
 
-	resp := getTimeline(t, queries, "svc-1", "")
+	resp := getTimeline(t, queries, "")
 
 	if resp.Total != len(resp.Items) {
 		t.Errorf("total: got %d want %d", resp.Total, len(resp.Items))
@@ -84,7 +84,7 @@ func TestServicesTimeline_MergesAllLanes(t *testing.T) {
 		}
 	}
 
-	for _, source := range []string{"audit", "task", "docker", "swarm"} {
+	for _, source := range []string{"audit", "task", "docker", "swarm", "notify"} {
 		if _, ok := bySource[source]; !ok {
 			t.Errorf("source %q missing from timeline: %#v", source, resp.Items)
 		}
@@ -117,11 +117,45 @@ func TestServicesTimeline_MergesAllLanes(t *testing.T) {
 	}
 }
 
+// TestServicesTimeline_NotifyLaneScopedByTargetType guards against a dispatch record for a
+// different resource type reusing the same target_id (e.g. an agent ID that happens to collide
+// with a service ID) leaking into the service timeline — target_id alone is not unique across
+// resource types, so the lookup must also scope by target_type.
+func TestServicesTimeline_NotifyLaneScopedByTargetType(t *testing.T) {
+	queries := openTestDB(t)
+	seedTimelineFixture(t, queries)
+
+	err := queries.InsertNotificationDispatch(
+		context.Background(),
+		&db.InsertNotificationDispatchParams{
+			Event:        "agent.offline",
+			Severity:     "warning",
+			TargetType:   "agent",
+			TargetID:     "svc-1",
+			Channel:      "webhook",
+			Outcome:      "success",
+			Summary:      "agent offline",
+			DispatchedAt: time.Date(2026, time.January, 2, 15, 4, 50, 0, time.UTC),
+		},
+	)
+	if err != nil {
+		t.Fatalf("insert colliding notification dispatch: %v", err)
+	}
+
+	resp := getTimeline(t, queries, "")
+
+	for _, item := range resp.Items {
+		if item.Source == "notify" && item.Action == "agent.offline" {
+			t.Errorf("service timeline leaked an agent-scoped notification: %#v", item)
+		}
+	}
+}
+
 func TestServicesTimeline_LimitApplies(t *testing.T) {
 	queries := openTestDB(t)
 	seedTimelineFixture(t, queries)
 
-	resp := getTimeline(t, queries, "svc-1", "?limit=1")
+	resp := getTimeline(t, queries, "?limit=1")
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -174,7 +208,7 @@ func TestServicesTimeline_TaskLaneKeepsNewestTransitions(t *testing.T) {
 		}
 	}
 
-	resp := getTimeline(t, queries, "svc-1", "?limit=1")
+	resp := getTimeline(t, queries, "?limit=1")
 
 	if len(resp.Items) != 1 {
 		t.Fatalf("items: got %d want 1", len(resp.Items))
@@ -185,8 +219,10 @@ func TestServicesTimeline_TaskLaneKeepsNewestTransitions(t *testing.T) {
 	}
 }
 
-func getTimeline(t *testing.T, queries *db.Queries, serviceID, query string) timelineResponse {
+func getTimeline(t *testing.T, queries *db.Queries, query string) timelineResponse {
 	t.Helper()
+
+	const serviceID = "svc-1"
 
 	hdl := services.New(queries, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
@@ -307,6 +343,20 @@ func seedTimelineFixture(t *testing.T, queries *db.Queries) {
 	})
 	if err != nil {
 		t.Fatalf("insert docker event: %v", err)
+	}
+
+	err = queries.InsertNotificationDispatch(ctx, &db.InsertNotificationDispatchParams{
+		Event:        "service.rolled_back",
+		Severity:     "warning",
+		TargetType:   "service",
+		TargetID:     "svc-1",
+		Channel:      "webhook",
+		Outcome:      "success",
+		Summary:      "web rolled back",
+		DispatchedAt: time.Date(2026, time.January, 2, 15, 4, 25, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("insert notification dispatch: %v", err)
 	}
 }
 

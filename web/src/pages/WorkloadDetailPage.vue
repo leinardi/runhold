@@ -196,6 +196,7 @@ function timelineSourceLabel(source: string): string {
     case 'audit': return t('workloads.detail.timelineSource.audit')
     case 'task': return t('workloads.detail.timelineSource.task')
     case 'swarm': return t('workloads.detail.timelineSource.swarm')
+    case 'notify': return t('workloads.detail.timelineSource.notify')
     default: return t('workloads.detail.timelineSource.docker')
   }
 }

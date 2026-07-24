@@ -83,7 +83,7 @@ func TestStartStopNotifications(t *testing.T) {
 	ctx := t.Context()
 
 	srv.StartNotifications(ctx)
-	srv.StopNotifications()
+	srv.StopNotifications(ctx)
 }
 
 func TestHealthz(t *testing.T) {

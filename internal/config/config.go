@@ -184,6 +184,8 @@ notifications:
   routes: []
   dedup_window: 15m
   flap_suppression_window: 5m
+  history_retention: 720h
+  history_prune_interval: 1h
   channels:
     email:
       enabled: false
@@ -515,6 +517,12 @@ type NotificationsConfig struct {
 	Routes                []NotificationRouteConfig  `koanf:"routes"`
 	DedupWindow           time.Duration              `koanf:"dedup_window"`
 	FlapSuppressionWindow time.Duration              `koanf:"flap_suppression_window"`
+	// HistoryRetention is how long a persisted notification-dispatch record is kept, measured
+	// from delivery time (roadmap §16.5). Like the Docker event history, this table is
+	// append-only and must be pruned.
+	HistoryRetention time.Duration `koanf:"history_retention"`
+	// HistoryPruneInterval is how often the notification-history retention sweep runs.
+	HistoryPruneInterval time.Duration `koanf:"history_prune_interval"`
 }
 
 // Config is the root configuration object for the controller.
@@ -795,6 +803,21 @@ func validateNotifications(cfg *NotificationsConfig) error {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config
 			"notifications.flap_suppression_window %q: must not be negative",
 			cfg.FlapSuppressionWindow,
+		)
+	}
+
+	// A non-positive retention window is rejected rather than treated as "keep forever", which
+	// would let the notification_dispatches table grow without bound.
+	if cfg.HistoryRetention <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"notifications.history_retention %q: must be a positive duration", cfg.HistoryRetention,
+		)
+	}
+
+	if cfg.HistoryPruneInterval <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"notifications.history_prune_interval %q: must be a positive duration",
+			cfg.HistoryPruneInterval,
 		)
 	}
 

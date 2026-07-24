@@ -258,6 +258,23 @@ type DockerEvent struct {
 	ReceivedAt  time.Time // controller ingest time
 }
 
+// NotificationDispatch is one persisted external notification delivery attempt (roadmap §16.5).
+// It records what was sent, where, over which channel and whether delivery succeeded, so
+// dispatched notifications are observable after the fact. Only the already-sanitized summary is
+// stored — a Notification never carries secret values, credentials, terminal or raw log content.
+type NotificationDispatch struct {
+	ID           int64
+	Event        string
+	Severity     string
+	TargetType   string
+	TargetID     string
+	Channel      string
+	Outcome      string // success / failure
+	ErrorClass   string // bounded delivery-failure class; empty on success
+	Summary      string
+	DispatchedAt time.Time
+}
+
 type ImageUpdateHistory struct {
 	ID            string
 	ServiceID     string

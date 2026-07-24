@@ -820,7 +820,7 @@ export interface paths {
         };
         /**
          * Combined event timeline for a service
-         * @description Merges, newest first, the Runhold audit entries recorded against the service, its task state transitions, the persisted raw Docker daemon events correlated to it, and its Swarm rollout milestones (update started/finished, rollback). Read-only.
+         * @description Merges, newest first, the Runhold audit entries recorded against the service, its task state transitions, the persisted raw Docker daemon events correlated to it, its Swarm rollout milestones (update started/finished, rollback), and its dispatched notification-delivery attempts. Read-only.
          */
         get: {
             parameters: {
@@ -2157,7 +2157,7 @@ export interface paths {
          * Real-time event stream (WebSocket)
          * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
-         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`
+         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane
          *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
          */
         get: {
@@ -2632,10 +2632,10 @@ export interface components {
              */
             at: string;
             /**
-             * @description Lane the entry came from — a Runhold audit entry, a task state transition, a raw Docker daemon event, or a Swarm rollout milestone.
+             * @description Lane the entry came from — a Runhold audit entry, a task state transition, a raw Docker daemon event, a Swarm rollout milestone, or a dispatched notification.
              * @enum {string}
              */
-            source: "audit" | "task" | "docker" | "swarm";
+            source: "audit" | "task" | "docker" | "swarm" | "notify";
             /**
              * @description Severity used for the timeline dot.
              * @enum {string}

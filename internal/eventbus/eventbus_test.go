@@ -20,6 +20,7 @@
 package eventbus_test
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -108,4 +109,57 @@ func TestBus_UnsubscribeIdempotent(t *testing.T) {
 
 	sub.Unsubscribe()
 	sub.Unsubscribe() // second call must not panic
+}
+
+// TestBus_PublishRacesUnsubscribe guards against remove() compacting bus.subs's backing array
+// in place while a concurrent Publish (which only holds the RLock long enough to snapshot the
+// slice header, not to iterate it) still references that same array — run with -race, which
+// reliably flags the unsynchronized read/write pair when remove mutates in place.
+func TestBus_PublishRacesUnsubscribe(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+
+	const subCount = 50
+
+	subs := make([]*eventbus.Subscription, subCount)
+	for i := range subs {
+		subs[i] = bus.Subscribe()
+	}
+
+	var wg sync.WaitGroup
+
+	wg.Add(2)
+
+	stop := make(chan struct{})
+
+	go func() {
+		defer wg.Done()
+
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+			}
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		defer close(stop)
+
+		for _, sub := range subs {
+			sub.Unsubscribe()
+			// Drain concurrently-delivered events so the publisher goroutine above never blocks
+			// on a full channel while this goroutine is mid-unsubscribe.
+			select {
+			case <-sub.C():
+			default:
+			}
+		}
+	}()
+
+	wg.Wait()
 }
