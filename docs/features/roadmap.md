@@ -190,23 +190,29 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
   flap-suppression window (default 5 min). See [Notifications](notifications.md).
 - Notification routing config, including explicit suppression (`send_to: []`).
 
-### 16.5 Version 0.5: Runtime Truth and Forensics
+### 16.5 Version 0.5: Runtime Truth and Forensics ✅ **Done**
 
 Features:
 
 - Update and rollback forensic panel.
-- Service event timeline (combines Docker events, task state changes, Runhold operations,
-  notifications, audit entries).
+- Service event timeline (combines five lanes: audit entries, task state transitions
+  (started/terminal only — the `tasks` table holds current state, not a transition history, so
+  intermediate assigned/preparing/ready/shutdown states are not shown), Docker events, Swarm
+  rollout milestones (full sequence, backed by `service_update_transitions`), and dispatched
+  notifications).
 - Runtime drift badges: `image-digest-drift`, `rollback-detected`, `unmanaged-resource`,
-  `orphaned-compose-container`, `manual-runtime-action`, `agent-offline`. See
+  `orphaned-compose-container`, `agent-offline`. `manual-runtime-action` is retired per
+  [Badges](../design_system/components/badges.md) — never implemented. See
   [Observability — Services](observability/services.md).
 - Live Docker event stream (`/api/stream/events` WebSocket).
 - Prometheus metrics endpoint.
 - External audit sinks (Webhook, Syslog). See [Security](security.md).
 - Workloads card drift badges (image-digest-drift, rollback-detected, unmanaged-resource,
-  orphaned-compose-container, agent-offline) become live as the runtime drift signals arrive. The header
-  CPU figure (`r/d · X% cpu`) becomes live via the Prometheus metrics endpoint. The "Needs attention"
-  filter chip reaches its full definition (`status === 'failed' || rollback-detected`).
+  orphaned-compose-container, agent-offline) become live as the runtime drift signals arrive. The
+  "Needs attention" filter chip reaches its full definition (`status === 'failed' || rollback-detected`).
+  The header CPU figure stays `r/d · —` by design — CPU/Mem sampling is on-demand only (per-request,
+  detail pages), not a per-service Prometheus gauge, so a card grid cannot fan out one sample per
+  workload per render. See [UI — Workloads](ui/workloads.md).
 
 Note: sections in `observability/services.md` covering rollback forensics, event timeline, and drift
 badges are v0.5 features — do not implement before this milestone.

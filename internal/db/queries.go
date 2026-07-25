@@ -64,6 +64,29 @@ func New(database *sql.DB) *Queries {
 	}
 }
 
+// WithTx returns a Queries bound to tx instead of the shared *sql.DB, so callers that need
+// multiple statements to commit (or roll back) as a unit can run them through it. The caller owns
+// tx and remains responsible for Commit/Rollback.
+func (qrs *Queries) WithTx(tx *sql.Tx) *Queries {
+	return &Queries{
+		generated: qrs.generated.WithTx(tx),
+		sqlDB:     qrs.sqlDB,
+	}
+}
+
+// BeginTx starts a transaction on the underlying database and returns both the *sql.Tx (for the
+// caller to Commit or Rollback) and a Queries bound to it. Since SQLite is configured
+// single-connection (db.Open: maxOpenConns=1), a transaction here also serializes against every
+// other query on this Queries — including one issued by a different goroutine — for its duration.
+func (qrs *Queries) BeginTx(ctx context.Context) (*sql.Tx, *Queries, error) {
+	tx, err := qrs.sqlDB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("begin transaction: %w", err)
+	}
+
+	return tx, qrs.WithTx(tx), nil
+}
+
 // InsertAuditEventParams holds the parameters for InsertAuditEvent.
 type InsertAuditEventParams struct {
 	OperationID  string
@@ -357,6 +380,56 @@ func (qrs *Queries) pruneByAgentNotIn(
 	_, err := qrs.sqlDB.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("prune %s for agent %q: %w", table, agentID, err)
+	}
+
+	return nil
+}
+
+// pruneNotIn deletes rows from table (globally -- not scoped to any agent) whose idColumn is not
+// in keep and whose own collected_at is <= cutoff. Used for resources that are collected
+// identically and completely by every reporting agent (Swarm services/configs/secrets -- every
+// manager lists the whole cluster's set), where pruneByAgentNotIn's agent_id scoping would leave a
+// row behind forever once a different agent last wrote it and then stopped reporting. The cutoff
+// guard is this prune's counterpart to the matching UpsertService/UpsertConfig/UpsertSecret
+// collected_at guard: it stops a delayed, stale snapshot's prune step from deleting a row a
+// fresher, still-authoritative snapshot already wrote after this one was collected. If keep is
+// empty, every row not newer than cutoff is removed. table and idColumn are caller-controlled
+// constants (never user input), so the fmt.Sprintf is safe; gosec G201 is suppressed accordingly.
+func (qrs *Queries) pruneNotIn(
+	ctx context.Context,
+	table, idColumn, cutoff string,
+	keep []string,
+) error {
+	if len(keep) == 0 {
+		//nolint:gosec // table is a code constant
+		query := fmt.Sprintf("DELETE FROM %s WHERE collected_at <= ?", table)
+
+		_, err := qrs.sqlDB.ExecContext(ctx, query, cutoff)
+		if err != nil {
+			return fmt.Errorf("prune %s: %w", table, err)
+		}
+
+		return nil
+	}
+
+	placeholders := strings.Repeat("?,", len(keep)-1) + "?"
+	//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
+	query := fmt.Sprintf(
+		"DELETE FROM %s WHERE %s NOT IN (%s) AND collected_at <= ?",
+		table, idColumn, placeholders,
+	)
+
+	args := make([]any, 0, len(keep)+1)
+
+	for _, id := range keep {
+		args = append(args, id)
+	}
+
+	args = append(args, cutoff)
+
+	_, err := qrs.sqlDB.ExecContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("prune %s: %w", table, err)
 	}
 
 	return nil

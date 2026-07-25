@@ -21,6 +21,7 @@ package logstream_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +31,10 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
+// errSimulatedStreamFailure stands in for a real stream I/O error (connection reset, daemon
+// dropped, etc.) in TestManager_StreamError_SendsErrorEnd.
+var errSimulatedStreamFailure = errors.New("read tcp: connection reset by peer")
+
 // mockLogStreamer blocks until its doneCh is closed or the context is canceled.
 type mockLogStreamer struct {
 	mu       sync.Mutex
@@ -38,6 +43,7 @@ type mockLogStreamer struct {
 	chunkFn  dockerclient.LogChunkFn
 	driver   string
 	readable bool
+	failErr  error // returned by StreamContainerLogs on doneCh close, instead of nil, if set
 }
 
 func newMockLogStreamer() *mockLogStreamer {
@@ -59,7 +65,10 @@ func (mlk *mockLogStreamer) StreamContainerLogs(
 	case <-ctx.Done():
 		return ctx.Err() //nolint:wrapcheck // test mock; returning raw context error is intentional
 	case <-mlk.doneCh:
-		return nil
+		mlk.mu.Lock()
+		defer mlk.mu.Unlock()
+
+		return mlk.failErr
 	}
 }
 
@@ -74,6 +83,15 @@ func (mlk *mockLogStreamer) ContainerLogDriver(
 }
 
 func (mlk *mockLogStreamer) complete() {
+	close(mlk.doneCh)
+}
+
+// fail signals StreamContainerLogs to return err instead of nil — a genuine stream failure, as
+// opposed to complete()'s natural end.
+func (mlk *mockLogStreamer) fail(err error) {
+	mlk.mu.Lock()
+	mlk.failErr = err
+	mlk.mu.Unlock()
 	close(mlk.doneCh)
 }
 
@@ -206,6 +224,76 @@ func TestManager_NaturalEnd_SendsEOFEnd(t *testing.T) {
 
 	if gotReason != "eof" {
 		t.Errorf("end reason: got %q, want %q", gotReason, "eof")
+	}
+}
+
+// TestManager_StreamError_SendsErrorEnd guards against a genuine stream failure (daemon
+// connection dropped, I/O error, ...) being reported as "eof" — that reads as normal completion
+// and gives the browser no signal that the stream ended abnormally rather than the container's
+// log output simply running out.
+func TestManager_StreamError_SendsErrorEnd(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockLogStreamer()
+	mgr := logstream.New(mock)
+
+	var (
+		mu  sync.Mutex
+		end wire.LogsEndPayload
+	)
+
+	sendFn := func(msgType wire.MessageType, payload any) error {
+		if msgType == wire.TypeLogsEnd {
+			got, ok := payload.(wire.LogsEndPayload)
+			if ok {
+				mu.Lock()
+				end = got
+				mu.Unlock()
+			}
+		}
+
+		return nil
+	}
+
+	mgr.Start(
+		context.Background(),
+		"stream-error",
+		"container-error",
+		dockerclient.LogStreamOptions{},
+		sendFn,
+	)
+
+	time.Sleep(10 * time.Millisecond)
+	mock.fail(errSimulatedStreamFailure)
+
+	deadline := time.Now().Add(time.Second)
+
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		reason := end.Reason
+		mu.Unlock()
+
+		if reason != "" {
+			break
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	mu.Lock()
+	got := end
+	mu.Unlock()
+
+	if got.Reason != "error" {
+		t.Errorf("end reason: got %q, want %q", got.Reason, "error")
+	}
+
+	if got.Code != wire.ErrorCodeInternal {
+		t.Errorf("end code: got %q, want %q", got.Code, wire.ErrorCodeInternal)
+	}
+
+	if got.Message == "" {
+		t.Error("end message: got empty, want the underlying stream error")
 	}
 }
 

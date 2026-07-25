@@ -605,7 +605,11 @@ func TestNotifier_ServiceUpdateFailedFiresOnPause(t *testing.T) {
 	}
 }
 
-func TestNotifier_ServiceRolledBackFiresOnRollbackEntry(t *testing.T) {
+// TestNotifier_ServiceRolledBackFiresOnRollbackCompleted covers the canonical meaning of
+// service.rolled_back (notifications.md: "Swarm service rolled back automatically") — it must
+// fire only once the rollback has actually finished, not merely started (a rollback can itself
+// pause or fail after starting).
+func TestNotifier_ServiceRolledBackFiresOnRollbackCompleted(t *testing.T) {
 	t.Parallel()
 
 	bus := eventbus.New()
@@ -619,8 +623,8 @@ func TestNotifier_ServiceRolledBackFiresOnRollbackEntry(t *testing.T) {
 		Payload: map[string]string{
 			"serviceId":     "svc-2",
 			"name":          "api",
-			"state":         "rollback_started",
-			"previousState": "paused",
+			"state":         "rollback_completed",
+			"previousState": "rollback_started",
 		},
 	})
 
@@ -634,9 +638,71 @@ func TestNotifier_ServiceRolledBackFiresOnRollbackEntry(t *testing.T) {
 	}
 }
 
+// TestNotifier_ServiceRolledBackFiresOnFirstObservedCompleted covers a service whose rollback
+// is only ever observed already completed — a freshly enrolled agent or a rebuilt DB never sees
+// the rollback_started/paused phases, so previousState arrives empty rather than a rollback_*
+// value. The metric-increment and notification-dispatch conditions must both still fire from
+// this single transition rather than one starving the other.
+func TestNotifier_ServiceRolledBackFiresOnFirstObservedCompleted(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId":     "svc-2b",
+			"name":          "api",
+			"state":         "rollback_completed",
+			"previousState": "",
+		},
+	})
+
+	note := waitForOneCall(t, webhook)
+	if note.Event != notify.EventServiceRolledBack {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceRolledBack)
+	}
+
+	if note.ResourceID != "svc-2b" {
+		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-2b")
+	}
+}
+
+// TestNotifier_ServiceRollbackEntryDoesNotFireYet guards against firing service.rolled_back
+// prematurely on entry into the rollback_* family (rollback_started/rollback_paused) — the
+// rollback might still pause or fail, so success must wait for rollback_completed.
+func TestNotifier_ServiceRollbackEntryDoesNotFireYet(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceUpdateStatusChanged,
+		Payload: map[string]string{
+			"serviceId": "svc-3", "name": "api", "state": "rollback_started",
+			"previousState": "paused",
+		},
+	})
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf("expected entering rollback_started to never notify yet, got %+v", calls)
+	}
+}
+
 // TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires guards against re-firing
-// service.rolled_back on every rollback phase transition (rollback_started -> rollback_paused ->
-// rollback_completed) — it must fire once, on entry into the rollback_* family.
+// service.rolled_back on every rollback phase transition once it has already fired for
+// rollback_completed — advancing further (there is none past completed) or re-observing the
+// same terminal state must not re-notify.
 func TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires(t *testing.T) {
 	t.Parallel()
 
@@ -649,15 +715,15 @@ func TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires(t *testing.T) {
 	bus.Publish(eventbus.Event{
 		Type: eventbus.EventServiceUpdateStatusChanged,
 		Payload: map[string]string{
-			"serviceId": "svc-3", "name": "api", "state": "rollback_completed",
-			"previousState": "rollback_started",
+			"serviceId": "svc-3b", "name": "api", "state": "rollback_completed",
+			"previousState": "rollback_completed",
 		},
 	})
 
 	time.Sleep(20 * time.Millisecond)
 
 	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf("expected an in-family rollback phase advance to never re-notify, got %+v", calls)
+		t.Errorf("expected re-observing rollback_completed to never re-notify, got %+v", calls)
 	}
 }
 

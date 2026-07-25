@@ -82,21 +82,24 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 		createdAt = task.CreatedAt.UTC().Format(time.RFC3339)
 	}
 
+	// Status.Timestamp is when the task entered its *current* state, not when it started
+	// running — a single Task snapshot carries no state-transition history. Only record
+	// startedAt while the task is actually Running; a task observed straight from
+	// preparing/assigned into a terminal state (e.g. rejected) never ran and must not get a
+	// fabricated start event. The DB upsert (tasks.sql) preserves any real startedAt recorded
+	// from an earlier Running snapshot across later terminal-state upserts.
 	startedAt := ""
 
-	switch task.Status.State {
-	case swarm.TaskStateRunning, swarm.TaskStateComplete, swarm.TaskStateFailed,
-		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
-		if !task.Status.Timestamp.IsZero() {
-			startedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
-		}
+	if task.Status.State == swarm.TaskStateRunning && !task.Status.Timestamp.IsZero() {
+		startedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
 	}
 
 	finishedAt := ""
 
 	switch task.Status.State {
 	case swarm.TaskStateComplete, swarm.TaskStateFailed,
-		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned:
+		swarm.TaskStateShutdown, swarm.TaskStateRejected, swarm.TaskStateOrphaned,
+		swarm.TaskStateRemove:
 		if !task.Status.Timestamp.IsZero() {
 			finishedAt = task.Status.Timestamp.UTC().Format(time.RFC3339)
 		}

@@ -75,10 +75,12 @@ import FutureBadge from '@/components/detail/FutureBadge.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import ConditionBadge from '@/components/ConditionBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import TypeChip from '@/components/TypeChip.vue'
 import NodeChip from '@/components/NodeChip.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
+import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
@@ -124,7 +126,7 @@ const { data: serviceInspect } = useQuery({
 })
 
 // Tasks for this service
-const { data: tasksData } = useQuery({
+const { data: tasksData, isError: tasksErrored } = useQuery({
   queryKey: computed(() => taskKeys.list({ serviceId: serviceId.value })),
   queryFn: ({ signal }) => listTasks({ serviceId: serviceId.value, limit: 50 }, signal),
 })
@@ -136,7 +138,7 @@ const { data: auditData } = useQuery({
 })
 
 // Combined event timeline: audit + task transitions + Docker events + Swarm rollout milestones.
-const { data: timelineData } = useQuery({
+const { data: timelineData, isPending: timelinePending, isError: timelineErrored } = useQuery({
   queryKey: computed(() => serviceKeys.timeline(serviceId.value)),
   queryFn: ({ signal }) => listServiceTimeline(serviceId.value, signal),
   enabled: computed(() => !!serviceId.value),
@@ -146,7 +148,7 @@ const { data: timelineData } = useQuery({
 // only while the page is open. refetchIntervalInBackground stays off by default, which is what
 // keeps a backgrounded tab from sampling the cluster forever.
 const STATS_POLL_MS = 5000
-const { data: statsData, isPending: statsPending } = useQuery({
+const { data: statsData, isPending: statsPending, isError: statsErrored } = useQuery({
   queryKey: computed(() => serviceKeys.stats(serviceId.value)),
   queryFn: ({ signal }) => getServiceStats(serviceId.value, signal),
   enabled: computed(() => !!serviceId.value),
@@ -166,7 +168,7 @@ const { data: refreshHistoryData } = useQuery({
 })
 
 // Nodes for hostname lookup
-const { data: nodesData } = useQuery({
+const { data: nodesData, isError: nodesErrored } = useQuery({
   queryKey: nodeKeys.list(),
   queryFn: ({ signal }) => listNodes({}, signal),
 })
@@ -176,14 +178,23 @@ const memText = computed(() =>
   statsPending.value ? NO_VALUE : formatMemory(statsData.value?.memoryBytes, statsData.value?.memoryLimitBytes),
 )
 
-// Explains an em dash instead of hiding it: no running replica to sample, or replicas we could
-// not reach. A fully sampled service needs no note.
+// Explains an em dash instead of hiding it: a failed sample attempt, no running replica to
+// sample, or replicas we could not reach. A fully sampled service needs no note. Error takes
+// priority over the pending/stale cache TanStack Query keeps around after a failed refetch —
+// otherwise a timeout or HTTP 500 would render identically to "no data yet".
 const statsNote = computed(() => {
+  if (statsErrored.value) return t('workloads.detail.stats.unavailable')
   const stats = statsData.value
-  if (!stats || stats.sampled >= stats.containers) return null
+  if (!stats) return null
   if (stats.containers === 0) return t('workloads.detail.stats.noRunning')
+  if (stats.sampled >= stats.containers) return null
   return t('workloads.detail.stats.partial', { sampled: stats.sampled, total: stats.containers })
 })
+
+// TanStack keeps the last successful sample in cache when a background poll fails, so
+// cpuText/memText keep rendering it — statsNote alone (text-only) doesn't mark those figures as
+// no-longer-live; this drives a visible marker next to them.
+const statsStale = computed(() => statsErrored.value && !!statsData.value)
 
 const tasks = computed(() => tasksData.value?.items ?? [])
 const auditEvents = computed(() => auditData.value?.events ?? [])
@@ -200,6 +211,24 @@ function timelineSourceLabel(source: string): string {
     default: return t('workloads.detail.timelineSource.docker')
   }
 }
+
+// Human-readable label for a timeline entry's raw action token. The swarm lane's fixed set of
+// Docker rollout states gets exact operator-facing phrasing; every other lane (audit action
+// names, notification event names, ad hoc docker "type action" pairs) is open-ended, so those
+// fall back to a generic underscore/dot-to-space humanization rather than printing the machine
+// token verbatim (e.g. "rollback_started" -> "Rollback started", "service_restart" -> "service
+// restart").
+function timelineActionLabel(action: string): string {
+  switch (action) {
+    case 'updating': return t('workloads.detail.timelineAction.updating')
+    case 'paused': return t('workloads.detail.timelineAction.paused')
+    case 'completed': return t('workloads.detail.timelineAction.completed')
+    case 'rollback_started': return t('workloads.detail.timelineAction.rollbackStarted')
+    case 'rollback_paused': return t('workloads.detail.timelineAction.rollbackPaused')
+    case 'rollback_completed': return t('workloads.detail.timelineAction.rollbackCompleted')
+    default: return action.replace(/[_.]/g, ' ')
+  }
+}
 const nodes = computed(() => nodesData.value ?? [])
 const refreshRuns = computed(() => refreshHistoryData.value?.items ?? [])
 
@@ -214,7 +243,8 @@ const policySourceLabel = computed(() => {
   return src ? (policySourceLabels[src] ?? src) : ''
 })
 
-// Unique node IDs from tasks
+// Unique node IDs from tasks, including retained shutdown/completed history — used for
+// placement display, where showing past locations is the point.
 const taskNodeIds = computed(() =>
   [...new Set(tasks.value.map(t => t.nodeId).filter(Boolean) as string[])]
 )
@@ -225,10 +255,30 @@ const taskNodeNames = computed(() => {
   return taskNodeIds.value.map(id => nodeMap.get(id)?.hostname ?? id)
 })
 
-// Is any agent running on a task node offline?
+// Node IDs of the service's current allocation only (desiredState === 'running'). Retention
+// keeps shutdown/replaced tasks in the same list for 7 days; mirrors the backend's agent-offline
+// flag (groupServiceNodeIDs in internal/api/services/handler.go) so a service rescheduled off a
+// since-recovered-or-removed offline node doesn't keep tripping this off its old task history.
+const reachableTaskNodeIds = computed(() =>
+  [...new Set(
+    tasks.value.filter(t => t.desiredState === 'running').map(t => t.nodeId).filter(Boolean) as string[],
+  )]
+)
+
+// Is any agent running on a currently-desired task node offline? The client-side task/node
+// derivation above is empty (and so evaluates to false) while those queries are still pending or
+// have errored — checked first so the gate fails closed on the backend's authoritative flag
+// (groupServiceNodeIDs in internal/api/services/handler.go) instead of briefly opening up during
+// load or staying open after a failed refetch.
 const isBlocked = computed(() => {
+  if (service.value?.flags?.includes('agent-offline')) return true
+  // A genuine fetch failure (as opposed to still loading) leaves tasks/nodes at their default `[]`
+  // fallback below, which would otherwise read as "no offline nodes found" — i.e. reachable. The
+  // backend flag above is authoritative when it loaded, but a failure here means reachability is
+  // simply unknown, and unknown must not silently resolve to "not blocked".
+  if (tasksErrored.value || nodesErrored.value) return true
   const nodeMap = new Map(nodes.value.map(n => [n.nodeId, n]))
-  return taskNodeIds.value.some(id => {
+  return reachableTaskNodeIds.value.some(id => {
     const node = nodeMap.get(id)
     return isAgentUnreachable(node?.agentStatus)
   })
@@ -289,9 +339,16 @@ const serviceStatus = computed(() => {
   return 'pending' as const
 })
 
-// Is an update in flight?
-const inFlight = computed(() => false)
 const serviceForensics = computed(() => service.value?.forensics ?? null)
+
+// Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
+// while an update/rollback is in flight"). completed/rollback_completed are terminal, not
+// in-flight; an absent updateState means the service has no update history at all.
+const inFlightUpdateStates = new Set(['updating', 'paused', 'rollback_started', 'rollback_paused'])
+const inFlight = computed(() => {
+  const state = serviceForensics.value?.updateState
+  return !!state && inFlightUpdateStates.has(state)
+})
 
 // Dig into inspect response safely
 // fallow-ignore-next-line complexity
@@ -471,6 +528,10 @@ const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor
 
 // fallow-ignore-next-line complexity
 const refreshBlocked = computed(() => {
+  // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) — without
+  // this check the button renders enabled for a viewer, who then gets a 403 on click.
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+  if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
   const state = service.value?.updateState
   if (!state) return t('workloads.detail.actionReason.noCheckYet')
   if (state === 'update-available') return null
@@ -500,7 +561,7 @@ function parseConfirmAction(raw: string): ConfirmAction | null {
 // not open a confirmation a viewer's Confirm click would just 403 on.
 watchQueryAction('confirm', parseConfirmAction, () => !!service.value && isAdmin.value, (action) => {
   if (action === 'refresh-digest' && !refreshBlocked.value) showRefreshConfirm.value = true
-  if (action === 'restart' && !isBlocked.value) showRestartConfirm.value = true
+  if (action === 'restart' && !isBlocked.value && !inFlight.value) showRestartConfirm.value = true
   if (action === 'remove') showRemoveConfirm.value = true
 })
 
@@ -542,6 +603,7 @@ const isProtected = computed(() => service.value?.labels?.['runhold.protect'] ==
 
 // fallow-ignore-next-line complexity
 async function handleRestart() {
+  if (inFlight.value) return
   actionPending.value = true
   try {
     await restartService(serviceId.value)
@@ -587,6 +649,7 @@ async function handleRefreshDigest(override = false) {
   } else {
     showRefreshConfirm.value = false
   }
+  if (inFlight.value) return
   actionPending.value = true
   try {
     await refreshDigest(serviceId.value, override)
@@ -648,7 +711,15 @@ async function handleCopyId() {
               :update-status="service.updateState ?? undefined"
               :decision="service.decision ?? undefined"
             />
-            <StaleMarker :last-seen-at="undefined" />
+            <ConditionBadge
+              v-for="flag in service.flags ?? []"
+              :key="flag"
+              :type="flag"
+            />
+            <StaleMarker
+              :last-seen-at="service.collectedAt"
+              :stale="isBlocked"
+            />
           </div>
         </div>
         <div
@@ -711,7 +782,7 @@ async function handleCopyId() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 v-if="refreshRequiresOverride"
-                :disabled="isBlocked || actionPending"
+                :disabled="isBlocked || actionPending || inFlight || !isAdmin"
                 @click="showForceRefreshConfirm = true"
               >
                 <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
@@ -895,6 +966,11 @@ async function handleCopyId() {
               <div class="rt-stat">
                 <div class="rk">
                   {{ t('workloads.detail.fields.cpuPct') }}
+                  <StaleMarker
+                    v-if="statsStale"
+                    :stale="true"
+                    :last-seen-at="statsData?.sampledAt"
+                  />
                 </div>
                 <div
                   class="rv mono"
@@ -906,6 +982,11 @@ async function handleCopyId() {
               <div class="rt-stat">
                 <div class="rk">
                   {{ t('workloads.detail.fields.memUsage') }}
+                  <StaleMarker
+                    v-if="statsStale"
+                    :stale="true"
+                    :last-seen-at="statsData?.sampledAt"
+                  />
                 </div>
                 <div
                   class="rv mono"
@@ -1180,8 +1261,31 @@ async function handleCopyId() {
             <template #icon>
               <GitCommitHorizontal :size="16" />
             </template>
+            <p
+              v-if="timelineErrored"
+              class="spec-empty"
+            >
+              {{ t('workloads.detail.timelineError') }}
+            </p>
             <div
-              v-if="timelineEntries.length"
+              v-else-if="timelinePending"
+              class="timeline"
+              role="status"
+            >
+              <span class="sr-only">{{ t('workloads.detail.timelineLoading') }}</span>
+              <div
+                v-for="n in 4"
+                :key="n"
+                class="tl-row"
+                aria-hidden="true"
+              >
+                <Skeleton class="tl-skel-tm" />
+                <Skeleton class="tl-skel-dot" />
+                <Skeleton class="tl-skel-tx" />
+              </div>
+            </div>
+            <div
+              v-else-if="timelineEntries.length"
               class="timeline"
             >
               <div
@@ -1193,7 +1297,7 @@ async function handleCopyId() {
                 <span class="tm">{{ fmtEventTime(entry.at) }}</span>
                 <span class="dot" />
                 <span class="tx">
-                  {{ entry.action }}
+                  {{ timelineActionLabel(entry.action) }}
                   <template v-if="entry.summary"> · {{ entry.summary }}</template>
                   <template v-if="entry.node"> · {{ entry.node }}</template>
                   <span class="src">{{ timelineSourceLabel(entry.source) }}</span>
@@ -1313,6 +1417,27 @@ async function handleCopyId() {
   width: 240px;
   background: var(--surface-3);
   border-radius: var(--radius-md);
+}
+
+/* Mirrors .tl-row's column widths (.tm/.dot/.tx in main.css) so the loading state doesn't
+   shift layout once real entries render. */
+.tl-skel-tm {
+  width: 64px;
+  height: 12px;
+  flex: none;
+}
+
+.tl-skel-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: var(--space-1);
+  flex: none;
+  border-radius: 50%;
+}
+
+.tl-skel-tx {
+  height: 14px;
+  flex: 1;
 }
 
 .skel-page {

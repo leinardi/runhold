@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +47,25 @@ import (
 const (
 	bearerPrefix       = "Bearer "
 	sessionSendBufSize = 64 // per-agent outbound message buffer
+
+	// swarmUpdateStatePaused and swarmUpdateStateRollbackPrefix mirror the identically named
+	// constants in internal/notify/notifier.go — Docker's own swarm.UpdateStatus.State values,
+	// needed here to decide whether a first-observed service is already in a notable state.
+	// swarmUpdateStateUpdating is the state Swarm reports for the entire duration of a rollout
+	// that hasn't paused or rolled back — without it, a service whose *first* observed snapshot
+	// lands mid-rollout never gets its "service update started" timeline milestone at all.
+	swarmUpdateStatePaused         = "paused"
+	swarmUpdateStateUpdating       = "updating"
+	swarmUpdateStateRollbackPrefix = "rollback_"
+
+	// payloadKeyStatus and payloadKeyPreviousStatus are shared eventbus.Event payload map keys
+	// across the various status_changed publishers (agent/node/container/service).
+	payloadKeyStatus         = "status"
+	payloadKeyPreviousStatus = "previousStatus"
+	// payloadKeyName is the shared eventbus.Event payload map key for a resource's human-readable
+	// name, and doubles as the Docker actor-attribute allow-list key for the same in
+	// docker_events.go.
+	payloadKeyName = "name"
 )
 
 var (
@@ -62,16 +82,22 @@ var (
 
 // Hub manages all connected agent sessions.
 type Hub struct {
-	queries   *db.Queries
-	bus       *eventbus.Bus // may be nil; publishes inventory, log, and status events
-	mu        sync.RWMutex
-	sessions  map[string]*session
-	pendingMu sync.Mutex
-	pending   map[string]chan wire.ActionResultPayload
-	streamsMu sync.RWMutex
-	streams   map[string]*streamEntry // streamID → routing entry for active log streams
-	termMu    sync.RWMutex
-	termSinks map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+	queries      *db.Queries
+	bus          *eventbus.Bus // may be nil; publishes inventory, log, and status events
+	mu           sync.RWMutex
+	sessions     map[string]*session
+	writeLocksMu sync.Mutex
+	// writeLocks serializes handleMessage across a single agent's sessions (see agentWriteLock),
+	// so a stale session's in-flight, multi-statement DB write can never commit after a
+	// replacement session's newer write. Entries are never removed; the key set is bounded by
+	// the number of distinct agents ever seen, mirroring sessions.
+	writeLocks map[string]*sync.Mutex
+	pendingMu  sync.Mutex
+	pending    map[string]chan wire.ActionResultPayload
+	streamsMu  sync.RWMutex
+	streams    map[string]*streamEntry // streamID → routing entry for active log streams
+	termMu     sync.RWMutex
+	termSinks  map[string]*terminalSink // sessionID → routing entry for active terminal sessions
 }
 
 // streamEntry records which agent serves a log stream and, so cleanup can be scoped to the
@@ -112,12 +138,13 @@ type session struct {
 // inventory updates, agent status changes, and log events to it.
 func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 	return &Hub{
-		queries:   queries,
-		bus:       bus,
-		sessions:  make(map[string]*session),
-		pending:   make(map[string]chan wire.ActionResultPayload),
-		streams:   make(map[string]*streamEntry),
-		termSinks: make(map[string]*terminalSink),
+		queries:    queries,
+		bus:        bus,
+		sessions:   make(map[string]*session),
+		writeLocks: make(map[string]*sync.Mutex),
+		pending:    make(map[string]chan wire.ActionResultPayload),
+		streams:    make(map[string]*streamEntry),
+		termSinks:  make(map[string]*terminalSink),
 	}
 }
 
@@ -253,9 +280,9 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 		done:    make(chan struct{}),
 	}
 
-	hub.register(sess)
-
-	// Session bookkeeping (unregister, stream/terminal cleanup, offline transition) happens in
+	// Registration (becomeOnline) happens inside runSession, under the same per-agent write lock
+	// as its teardown counterpart (becomeOfflineIfCurrent) — see agentWriteLock. Session
+	// bookkeeping (unregister, stream/terminal cleanup, offline transition) happens in
 	// runSession's teardown, which is the only place that knows whether this session is still
 	// the agent's current one.
 	hub.runSession(req.Context(), sess)
@@ -548,7 +575,7 @@ func (hub *Hub) publishAgentStatus(agentID, status string) {
 
 	hub.bus.Publish(eventbus.Event{
 		Type:    eventbus.EventAgentStatusChanged,
-		Payload: map[string]string{"agentId": agentID, "status": status},
+		Payload: map[string]string{"agentId": agentID, payloadKeyStatus: status},
 	})
 }
 
@@ -567,11 +594,75 @@ func (hub *Hub) completePending(envelopeID string, result wire.ActionResultPaylo
 	}
 }
 
-func (hub *Hub) register(sess *session) {
-	hub.mu.Lock()
-	defer hub.mu.Unlock()
+// becomeOnline installs sess as the agent's current session and marks the agent online, all
+// under the agent's write lock — see agentWriteLock and becomeOfflineIfCurrent for why the two
+// must never run concurrently for the same agent. If a previous session for the same agent is
+// still on record (a reconnect that raced its own teardown), its socket is force-closed so its
+// read loop exits and stops ingesting — without this, the superseded connection stays live and
+// can keep writing inventory/state to the DB concurrently with the new session, corrupting state
+// or duplicating timeline events.
+func (hub *Hub) becomeOnline(ctx context.Context, sess *session) {
+	log := logger.L().With(slog.String("agent_id", sess.agentID))
 
+	lock := hub.agentWriteLock(sess.agentID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	hub.mu.Lock()
+	previous := hub.sessions[sess.agentID]
 	hub.sessions[sess.agentID] = sess
+	hub.mu.Unlock()
+
+	if previous != nil {
+		_ = previous.conn.CloseNow()
+	}
+
+	statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: sess.agentID,
+		Status:  "online",
+	})
+	if statusErr != nil {
+		log.Warn("set agent online", slog.String("err", statusErr.Error()))
+	}
+
+	hub.publishAgentStatus(sess.agentID, "online")
+	metrics.SetAgentConnected(sess.agentID, true)
+}
+
+// isCurrentSession reports whether sess is still the agent's registered session — false once a
+// reconnect has registered a replacement (register() force-closes sess's socket at that point,
+// but does not retroactively invalidate a message the old read loop already has in hand).
+func (hub *Hub) isCurrentSession(sess *session) bool {
+	hub.mu.RLock()
+	defer hub.mu.RUnlock()
+
+	return hub.sessions[sess.agentID] == sess
+}
+
+// agentWriteLock returns the mutex that serializes, for one agent across its sessions: (a)
+// handleMessage calls, (b) the becomeOnline/becomeOfflineIfCurrent online/offline transitions,
+// creating the mutex on first use. isCurrentSession alone leaves a TOCTOU window: it is checked
+// once before handleMessage runs, but a reconnect can register its replacement and start the
+// replacement's own handleMessage while the superseded session's multi-statement inventory write
+// is still in flight, letting the stale write commit after — and clobber — the newer one. Holding
+// this lock for the duration of handleMessage forces the two writes to run strictly one after the
+// other, so re-checking isCurrentSession once the lock is held (see runSession) is enough to
+// guarantee the older session's write can never land after the newer one's. The same TOCTOU
+// applies to the online/offline agent-status transition: without this lock, an old session's
+// teardown could read isCurrent=true, then a replacement could register and write "online", then
+// the old teardown's own "offline" write would land last and clobber it — see
+// becomeOfflineIfCurrent.
+func (hub *Hub) agentWriteLock(agentID string) *sync.Mutex {
+	hub.writeLocksMu.Lock()
+	defer hub.writeLocksMu.Unlock()
+
+	lock, ok := hub.writeLocks[agentID]
+	if !ok {
+		lock = &sync.Mutex{}
+		hub.writeLocks[agentID] = lock
+	}
+
+	return lock
 }
 
 // unregisterIfCurrent drops sess from the session map only while it is still the agent's
@@ -592,56 +683,69 @@ func (hub *Hub) unregisterIfCurrent(sess *session) bool {
 	return true
 }
 
+// becomeOfflineIfCurrent evicts sess from the session map and, only if it was still the agent's
+// current session (see unregisterIfCurrent), marks the agent offline. Both steps run under the
+// agent's write lock — the same lock becomeOnline holds for the whole of its own registration —
+// so a concurrent reconnect can never register its replacement and write "online" in the gap
+// between this session's eviction and its offline write; that gap is what would let the offline
+// write land after, and clobber, the replacement's online status even though isCurrent was true
+// at eviction time.
+func (hub *Hub) becomeOfflineIfCurrent(ctx context.Context, sess *session) bool {
+	log := logger.L().With(slog.String("agent_id", sess.agentID))
+
+	lock := hub.agentWriteLock(sess.agentID)
+	lock.Lock()
+	defer lock.Unlock()
+
+	isCurrent := hub.unregisterIfCurrent(sess)
+	if !isCurrent {
+		return false
+	}
+
+	statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: sess.agentID,
+		Status:  "offline",
+	})
+	if statusErr != nil {
+		log.Warn("set agent offline", slog.String("err", statusErr.Error()))
+	}
+
+	hub.publishAgentStatus(sess.agentID, "offline")
+	metrics.SetAgentConnected(sess.agentID, false)
+
+	return true
+}
+
 func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	log := logger.L().With(slog.String("agent_id", sess.agentID))
+
+	hub.becomeOnline(ctx, sess)
+
 	log.Info("agent connected")
 
 	defer log.Info("agent disconnected")
 
-	statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
-		AgentID: sess.agentID,
-		Status:  "online",
-	})
-	if statusErr != nil {
-		log.Warn("set agent online", slog.String("err", statusErr.Error()))
-	}
-
-	hub.publishAgentStatus(sess.agentID, "online")
-	metrics.SetAgentConnected(sess.agentID, true)
-
 	defer func() {
 		// Evict the session from the map BEFORE the scoped cleanup. SendAndRegister* binds an
-		// entry's owner under hub.mu (write-locked here by unregisterIfCurrent), so once this
-		// returns, no in-flight helper can still be holding this closing session: any that ran
-		// earlier is reaped by the sweep below, and any that runs later fails to find it. Sweep
-		// before eviction would leave that window open — a helper could register an entry owned
-		// by this session after the sweep had already passed, leaking it until a manual stop.
+		// entry's owner under hub.mu (write-locked here by unregisterIfCurrent, itself called
+		// under the agent's write lock — see becomeOfflineIfCurrent), so once this returns, no
+		// in-flight helper can still be holding this closing session: any that ran earlier is
+		// reaped by the sweep below, and any that runs later fails to find it. Sweep before
+		// eviction would leave that window open — a helper could register an entry owned by this
+		// session after the sweep had already passed, leaking it until a manual stop.
 		//
 		// isCurrent is false for a session already superseded by a reconnect (the replacement
 		// owns the map entry); its own streams/terminals still belong to this dead socket and
 		// are swept regardless, but the agent-level offline transition is not — the agent is
 		// still connected on the replacement session.
-		isCurrent := hub.unregisterIfCurrent(sess)
+		isCurrent := hub.becomeOfflineIfCurrent(ctx, sess)
 
 		hub.cleanupAgentStreams(sess)
 		hub.cleanupAgentTerminalSessions(sess)
 
 		if !isCurrent {
 			log.Info("session superseded by a newer connection; skipping offline transition")
-
-			return
 		}
-
-		statusErr := hub.queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
-			AgentID: sess.agentID,
-			Status:  "offline",
-		})
-		if statusErr != nil {
-			log.Warn("set agent offline", slog.String("err", statusErr.Error()))
-		}
-
-		hub.publishAgentStatus(sess.agentID, "offline")
-		metrics.SetAgentConnected(sess.agentID, false)
 	}()
 
 	go writeLoop(ctx, sess)
@@ -662,7 +766,36 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 			return
 		}
 
+		// A reconnect can register its replacement session and force-close this one between
+		// this read completing and handleMessage running — the read already has the message in
+		// hand, so closing the socket alone does not stop it from being processed. This check
+		// alone is not sufficient (see agentWriteLock): it only proves currency at this instant,
+		// not for the duration of the write handleMessage is about to perform.
+		if !hub.isCurrentSession(sess) {
+			log.Info("dropping message from a session superseded by a newer connection",
+				slog.String("type", string(env.Type)))
+
+			return
+		}
+
+		// Hold the per-agent write lock for the whole of handleMessage, then re-check currency
+		// now that it's held. A replacement session's handleMessage blocks on the same lock, so
+		// it cannot start — and therefore cannot finish and commit — until this one has released
+		// it, which rules out the older write landing after the newer one.
+		writeLock := hub.agentWriteLock(sess.agentID)
+		writeLock.Lock()
+
+		if !hub.isCurrentSession(sess) {
+			writeLock.Unlock()
+			log.Info("dropping message from a session superseded while awaiting the write lock",
+				slog.String("type", string(env.Type)))
+
+			return
+		}
+
 		err = hub.handleMessage(ctx, sess, &env)
+		writeLock.Unlock()
+
 		if err != nil {
 			log.Warn("handle message error",
 				slog.String("type", string(env.Type)),
@@ -700,7 +833,10 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 			return fmt.Errorf("handle inventory snapshot: %w", err)
 		}
 	case wire.TypeInventoryDelta:
-		// wired in WP 4: agent-side delta collectors
+		err := hub.handleInventoryDelta(ctx, sess, env)
+		if err != nil {
+			return fmt.Errorf("handle inventory delta: %w", err)
+		}
 	case wire.TypeDockerEvent:
 		err := hub.handleDockerEvent(ctx, sess, env)
 		if err != nil {
@@ -818,7 +954,100 @@ func (hub *Hub) handleInventorySnapshot(
 		}
 	}
 
+	hub.publishInventoryUpdated()
+
 	return nil
+}
+
+// handleInventoryDelta applies an incremental inventory.delta message: today agents only ever
+// send removals (Upsert is reserved for a future delta-collector path), so this evicts the named
+// rows and reports the resource-specific status_changed event alongside inventory.updated.
+func (hub *Hub) handleInventoryDelta(ctx context.Context, sess *session, env *wire.Envelope) error {
+	var payload wire.InventoryDeltaPayload
+
+	err := json.Unmarshal(env.Payload, &payload)
+	if err != nil {
+		return fmt.Errorf("unmarshal inventory delta: %w", err)
+	}
+
+	for _, item := range payload.Remove {
+		switch item.Kind {
+		case wire.KindContainer:
+			err = hub.queries.DeleteContainerByID(ctx, item.ID)
+			if err == nil {
+				hub.publishContainerStatusChanged(item.ID, "removed", "")
+			}
+		case wire.KindService:
+			err = hub.queries.DeleteServiceByID(ctx, item.ID)
+			if err == nil {
+				hub.publishServiceStatusChanged(item.ID, "", "removed", "")
+			}
+		case wire.KindNetwork:
+			err = hub.queries.DeleteNetworkByID(ctx, item.ID)
+		case wire.KindVolume:
+			err = hub.queries.DeleteVolumeByNameAndAgent(ctx, &db.DeleteVolumeByNameAndAgentParams{
+				VolumeName: item.ID,
+				AgentID:    sess.agentID,
+			})
+		case wire.KindNode, wire.KindTask, wire.KindConfig, wire.KindSecret:
+			// Not sent by the agent's delta path today.
+		}
+
+		if err != nil {
+			return fmt.Errorf("remove %s %q: %w", item.Kind, item.ID, err)
+		}
+	}
+
+	if len(payload.Remove) > 0 {
+		hub.publishInventoryUpdated()
+	}
+
+	return nil
+}
+
+// publishInventoryUpdated reports that an inventory collection cycle (snapshot or delta) has
+// completed, so browser caches for services/nodes/containers can be invalidated.
+func (hub *Hub) publishInventoryUpdated() {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{Type: eventbus.EventInventoryUpdated})
+}
+
+// publishContainerStatusChanged mirrors publishServiceUpdateStatus for plain container status
+// transitions (running/exited/removed/...), which have no dedicated per-field tracking elsewhere.
+func (hub *Hub) publishContainerStatusChanged(containerID, status, previousStatus string) {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{
+		Type: eventbus.EventContainerStatusChanged,
+		Payload: map[string]string{
+			"containerId":            containerID,
+			payloadKeyStatus:         status,
+			payloadKeyPreviousStatus: previousStatus,
+		},
+	})
+}
+
+// publishServiceStatusChanged reports a service's replica-derived status transition, distinct
+// from publishServiceUpdateStatus which tracks the Swarm rollout state machine.
+func (hub *Hub) publishServiceStatusChanged(serviceID, name, status, previousStatus string) {
+	if hub.bus == nil {
+		return
+	}
+
+	hub.bus.Publish(eventbus.Event{
+		Type: eventbus.EventServiceStatusChanged,
+		Payload: map[string]string{
+			"serviceId":              serviceID,
+			payloadKeyName:           name,
+			payloadKeyStatus:         status,
+			payloadKeyPreviousStatus: previousStatus,
+		},
+	})
 }
 
 type snapshotStep func(ctx context.Context, agentID string) error
@@ -845,7 +1074,17 @@ func (hub *Hub) snapshotSteps(
 			payload.Services,
 			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
 			hub.upsertService,
-			hub.queries.PruneServicesNotIn,
+			// Services are cluster-wide (every manager lists the whole set), so pruning must not
+			// scope by the reporting agentID — PruneServicesNotIn instead takes a collected_at
+			// cutoff derived from this batch, ignoring the agentID argument upsertAndPrune passes
+			// every prune func generically. See PruneServicesNotIn and pruneNotIn.
+			func(ctx context.Context, _ string, keep []string) error {
+				cutoff := snapshotCutoff(payload.Services, func(rec wire.ServiceRecord) string {
+					return rec.CollectedAt
+				})
+
+				return hub.queries.PruneServicesNotIn(ctx, cutoff, keep)
+			},
 			"services",
 			kinds[wire.KindService],
 		),
@@ -868,7 +1107,10 @@ func (hub *Hub) snapshotSteps(
 				// there's a TOCTOU gap between listing services and tasks). The FK requires
 				// the parent row to exist, so scrub dangling references rather than aborting
 				// the whole snapshot: losing containers/networks/etc. for one orphan task is
-				// worse than recording that task with an unknown parent.
+				// worse than recording that task with an unknown parent. Any caller sending
+				// Tasks must therefore also send the full current Services/Nodes alongside
+				// them (see collector.go sendTaskUpdate) — otherwise every real reference
+				// looks dangling and gets wiped.
 				if task.ServiceID != "" && !knownServiceIDs[task.ServiceID] {
 					task.ServiceID = ""
 				}
@@ -913,7 +1155,14 @@ func (hub *Hub) snapshotSteps(
 			payload.Configs,
 			func(rec *wire.ConfigRecord) string { return rec.ConfigID },
 			hub.upsertConfig,
-			hub.queries.PruneConfigsNotIn,
+			// Cluster-wide like services above — see PruneConfigsNotIn and pruneNotIn.
+			func(ctx context.Context, _ string, keep []string) error {
+				cutoff := snapshotCutoff(payload.Configs, func(rec wire.ConfigRecord) string {
+					return rec.CollectedAt
+				})
+
+				return hub.queries.PruneConfigsNotIn(ctx, cutoff, keep)
+			},
 			"configs",
 			kinds[wire.KindConfig],
 		),
@@ -921,11 +1170,33 @@ func (hub *Hub) snapshotSteps(
 			payload.Secrets,
 			func(rec *wire.SecretRecord) string { return rec.SecretID },
 			hub.upsertSecret,
-			hub.queries.PruneSecretsNotIn,
+			// Cluster-wide like services above — see PruneSecretsNotIn and pruneNotIn.
+			func(ctx context.Context, _ string, keep []string) error {
+				cutoff := snapshotCutoff(payload.Secrets, func(rec wire.SecretRecord) string {
+					return rec.CollectedAt
+				})
+
+				return hub.queries.PruneSecretsNotIn(ctx, cutoff, keep)
+			},
 			"secrets",
 			kinds[wire.KindSecret],
 		),
 	}
+}
+
+// snapshotCutoff returns the shared collection timestamp for a batch of same-cycle records —
+// dockerclient's List* helpers (e.g. ListServices) stamp every item returned by one call with the
+// same timestamp — falling back to the current time when the batch is empty (e.g. every service
+// in the cluster was removed), since there is no other timestamp to derive a prune cutoff from in
+// that case. Used by PruneServicesNotIn/PruneConfigsNotIn/PruneSecretsNotIn's callers above.
+func snapshotCutoff[T any](items []T, collectedAt func(T) string) string {
+	if len(items) > 0 {
+		if ts := collectedAt(items[0]); ts != "" {
+			return ts
+		}
+	}
+
+	return time.Now().UTC().Format(time.RFC3339)
 }
 
 func upsertAndPrune[T any](
@@ -959,27 +1230,42 @@ func upsertAndPrune[T any](
 	}
 }
 
-func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
-	var labelsJSON sql.NullString
-
+// marshalServiceJSONFields marshals a ServiceRecord's Labels/Ports maps to the JSON strings
+// UpsertServiceParams expects, split out of upsertService to keep its cyclomatic complexity down.
+func marshalServiceJSONFields(
+	rec *wire.ServiceRecord,
+) (labelsJSON, portsJSON sql.NullString, err error) {
 	if len(rec.Labels) > 0 {
 		data, marshalErr := json.Marshal(rec.Labels)
 		if marshalErr != nil {
-			return fmt.Errorf("marshal service labels: %w", marshalErr)
+			return sql.NullString{}, sql.NullString{}, fmt.Errorf(
+				"marshal service labels: %w",
+				marshalErr,
+			)
 		}
 
 		labelsJSON = sql.NullString{String: string(data), Valid: true}
 	}
 
-	var portsJSON sql.NullString
-
 	if len(rec.Ports) > 0 {
 		data, marshalErr := json.Marshal(rec.Ports)
 		if marshalErr != nil {
-			return fmt.Errorf("marshal service ports: %w", marshalErr)
+			return sql.NullString{}, sql.NullString{}, fmt.Errorf(
+				"marshal service ports: %w",
+				marshalErr,
+			)
 		}
 
 		portsJSON = sql.NullString{String: string(data), Valid: true}
+	}
+
+	return labelsJSON, portsJSON, nil
+}
+
+func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
+	labelsJSON, portsJSON, err := marshalServiceJSONFields(rec)
+	if err != nil {
+		return err
 	}
 
 	collectedAt := rec.CollectedAt
@@ -987,7 +1273,25 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
-	previousUpdateState, err := hub.serviceUpdateState(ctx, rec.ServiceID)
+	// Every manager-role agent independently collects and reports this same cluster-wide service,
+	// so the read-modify-write below (previous state → upsert → transition insert) must be atomic
+	// across agents, not just within one: two managers' snapshots processed without this could
+	// both read the same previousUpdateState and both insert a transition, or interleave their
+	// upsert/transition writes into an inconsistent pair. A real DB transaction is required for
+	// crash/error atomicity between the two writes (see recordServiceUpdateTransition); it also
+	// closes the cross-agent race because SQLite is configured single-connection (db.Open), so
+	// holding this transaction blocks any concurrent agent's snapshot processing until it commits.
+	svcTx, qtx, err := hub.queries.BeginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin service upsert transaction %q: %w", rec.ServiceID, err)
+	}
+	defer func() { _ = svcTx.Rollback() }() // no-op once Commit has succeeded
+
+	previousUpdateState, previousReplicasRunning, found, err := previousServiceState(
+		ctx,
+		qtx,
+		rec.ServiceID,
+	)
 	if err != nil {
 		return err
 	}
@@ -1028,31 +1332,84 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		},
 	}
 
-	err = hub.queries.UpsertService(ctx, params)
+	rowsAffected, err := qtx.UpsertServiceRows(ctx, params)
 	if err != nil {
 		return fmt.Errorf("upsert service %q: %w", rec.ServiceID, err)
 	}
 
-	if previousUpdateState != "" && previousUpdateState != rec.UpdateState {
+	if rowsAffected == 0 {
+		// The query's collected_at guard skipped the update: rec is a stale, out-of-order
+		// snapshot from a manager whose write raced a fresher one another manager already
+		// committed (services are cluster-wide — every manager reports the same ones). The row
+		// is untouched, so treating rec's (stale) state as a real transition or replica-count
+		// change would be wrong — commit the no-op and stop here.
+		err = svcTx.Commit()
+		if err != nil {
+			return fmt.Errorf("commit stale service upsert %q: %w", rec.ServiceID, err)
+		}
+
+		return nil
+	}
+
+	transitioned, err := recordServiceUpdateTransition(ctx, qtx, rec, previousUpdateState, found)
+	if err != nil {
+		return err
+	}
+
+	err = svcTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit service upsert %q: %w", rec.ServiceID, err)
+	}
+
+	// Published only after Commit succeeds — publishing off the pre-commit read would report a
+	// transition that a subsequent rollback (e.g. the commit itself failing) never persisted.
+	if transitioned {
 		hub.publishServiceUpdateStatus(rec, previousUpdateState)
+	}
+
+	if found && previousReplicasRunning != rec.ReplicasRunning {
+		hub.publishServiceStatusChanged(
+			rec.ServiceID,
+			rec.Name,
+			strconv.FormatInt(
+				rec.ReplicasRunning,
+				10,
+			)+"/"+strconv.FormatInt(
+				rec.ReplicasDesired,
+				10,
+			),
+			strconv.FormatInt(
+				previousReplicasRunning,
+				10,
+			)+"/"+strconv.FormatInt(
+				rec.ReplicasDesired,
+				10,
+			),
+		)
 	}
 
 	return nil
 }
 
-// serviceUpdateState returns the previously collected swarm.UpdateStatus.State for a service, or
-// "" if the service is new or has never had an update in progress — mirrors nodeStatus.
-func (hub *Hub) serviceUpdateState(ctx context.Context, serviceID string) (string, error) {
-	svc, err := hub.queries.GetServiceByID(ctx, serviceID)
+// previousServiceState returns the previously collected update state and running-replica count
+// for a service, or found=false if the service is new — mirrors containerStatus. Takes qrs
+// explicitly (rather than a hub.queries field) so upsertService can bind it to the transaction
+// that also performs the upsert and transition insert — see upsertService.
+func previousServiceState(
+	ctx context.Context,
+	qrs *db.Queries,
+	serviceID string,
+) (updateState string, replicasRunning int64, found bool, err error) {
+	svc, err := qrs.GetServiceByID(ctx, serviceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
+			return "", 0, false, nil
 		}
 
-		return "", fmt.Errorf("get service %q: %w", serviceID, err)
+		return "", 0, false, fmt.Errorf("get service %q: %w", serviceID, err)
 	}
 
-	return svc.UpdateState.String, nil
+	return svc.UpdateState.String, svc.ReplicasRunning.Int64, true, nil
 }
 
 // publishServiceUpdateStatus reports a service's swarm.UpdateStatus.State transition so the
@@ -1066,7 +1423,7 @@ func (hub *Hub) publishServiceUpdateStatus(rec *wire.ServiceRecord, previousStat
 		Type: eventbus.EventServiceUpdateStatusChanged,
 		Payload: map[string]string{
 			"serviceId":     rec.ServiceID,
-			"name":          rec.Name,
+			payloadKeyName:  rec.Name,
 			"state":         rec.UpdateState,
 			"previousState": previousState,
 			"message":       rec.UpdateMessage,
@@ -1144,6 +1501,11 @@ func (hub *Hub) upsertContainer(
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
+	previousStatus, err := hub.containerStatus(ctx, rec.ContainerID)
+	if err != nil {
+		return err
+	}
+
 	params := &db.UpsertContainerParams{
 		ContainerID:    rec.ContainerID,
 		AgentID:        sql.NullString{String: agentID, Valid: true},
@@ -1167,12 +1529,77 @@ func (hub *Hub) upsertContainer(
 		CollectedAt:    collectedAt,
 	}
 
-	err := hub.queries.UpsertContainer(ctx, params)
+	err = hub.queries.UpsertContainer(ctx, params)
 	if err != nil {
 		return fmt.Errorf("upsert container %q: %w", rec.ContainerID, err)
 	}
 
+	if previousStatus != "" && previousStatus != rec.Status {
+		hub.publishContainerStatusChanged(rec.ContainerID, rec.Status, previousStatus)
+	}
+
 	return nil
+}
+
+// recordServiceUpdateTransition persists a service_update_transitions row when rec's UpdateState
+// is a genuine transition, returning whether it did so the caller can publish
+// service.update_status_changed only once its transaction has actually committed (see
+// upsertService — publishing off an uncommitted read would report a transition a subsequent
+// rollback never persisted). Fire on every change for a service already on record (found=true).
+// For a service seen for the first time (found=false, e.g. a genuinely new service, or one this
+// controller has never persisted a row for), also fire if it's *already* in a notable state —
+// otherwise a service first observed mid-rollout (updating/paused/rollback_*) never produces the
+// required notification, live transition, or timeline "service update started" milestone at all.
+// Takes qrs explicitly so it binds to the same transaction as the upsert it derives
+// previousUpdateState from — see upsertService.
+func recordServiceUpdateTransition(
+	ctx context.Context,
+	qrs *db.Queries,
+	rec *wire.ServiceRecord,
+	previousUpdateState string,
+	found bool,
+) (bool, error) {
+	notableFirstSeen := !found &&
+		(rec.UpdateState == swarmUpdateStatePaused ||
+			rec.UpdateState == swarmUpdateStateUpdating ||
+			strings.HasPrefix(rec.UpdateState, swarmUpdateStateRollbackPrefix))
+
+	if previousUpdateState == rec.UpdateState || (!found && !notableFirstSeen) {
+		return false, nil
+	}
+
+	// Persisted regardless of hub.bus: the services table only ever holds the *current* state,
+	// so without this row the intermediate states of a rollout that pauses or rolls back
+	// (paused, rollback_started, rollback_paused) are gone the moment the next snapshot
+	// overwrites them — the forensics panel and timeline's swarm lane need the full sequence,
+	// not just start+current.
+	err := qrs.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+		ServiceID:     rec.ServiceID,
+		State:         rec.UpdateState,
+		PreviousState: previousUpdateState,
+		Message:       rec.UpdateMessage,
+		OccurredAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		return false, fmt.Errorf("insert service update transition %q: %w", rec.ServiceID, err)
+	}
+
+	return true, nil
+}
+
+// containerStatus returns the previously collected status for a container, or "" if the
+// container is new — mirrors serviceUpdateState.
+func (hub *Hub) containerStatus(ctx context.Context, containerID string) (string, error) {
+	cont, err := hub.queries.GetContainerByID(ctx, containerID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+
+		return "", fmt.Errorf("get container %q: %w", containerID, err)
+	}
+
+	return cont.Status, nil
 }
 
 func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.NodeRecord) error {
@@ -1254,7 +1681,7 @@ func (hub *Hub) publishNodeStatus(nodeID, previousStatus, status string) {
 	hub.bus.Publish(eventbus.Event{
 		Type: eventbus.EventNodeStatusChanged,
 		Payload: map[string]string{
-			"nodeId": nodeID, "status": status, "previousStatus": previousStatus,
+			"nodeId": nodeID, payloadKeyStatus: status, payloadKeyPreviousStatus: previousStatus,
 		},
 	})
 }

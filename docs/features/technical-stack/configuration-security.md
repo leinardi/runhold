@@ -78,7 +78,10 @@ Reverse proxy is configured via the `auth.mode: reverse_proxy` block and trusted
 
 See [Security model — Authorization](../security.md#53-authorization) for the canonical 2-role definitions (`viewer`, `admin`).
 
-Terminal access requires `admin`. Read-only surfaces (dashboard, logs, audit, metrics) require `viewer`.
+Terminal access requires `admin`. Read-only surfaces (dashboard, logs, audit) require `viewer`.
+The Prometheus metrics endpoint is the exception: when enabled it sits outside the role model
+entirely and carries no auth check of its own — see
+[Security model §5.3](../security.md#53-authorization).
 
 ## Secrets Handling
 

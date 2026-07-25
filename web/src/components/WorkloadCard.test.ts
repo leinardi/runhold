@@ -208,3 +208,109 @@ describe('WorkloadCard restart/remove admin gating', () => {
     expect(item.attributes('disabled')).toBeUndefined()
   })
 })
+
+function refreshDigestButton(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('button').find((b) => b.text().includes('Refresh digest'))!
+}
+
+function forceRefreshItem(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Force refresh'))!
+}
+
+const inFlightService = {
+  ...service,
+  forensics: { updateState: 'updating' },
+} as unknown as Service
+
+// Restart, Refresh digest, and Force refresh must all block while an update/rollback is in
+// flight, mirroring WorkloadDetailPage.vue's inFlight gate — without it the card lets an operator
+// fire an overlapping mutation the detail page would have refused.
+describe('WorkloadCard in-flight update gating', () => {
+  it('disables Restart while an update is in flight', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service: inFlightService, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+      'Update in progress — wait for completion',
+    )
+  })
+
+  it('enables Restart when no update is in flight', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = restartButton(wrapper)
+    expect(btn.attributes('disabled')).toBeUndefined()
+  })
+})
+
+// Refresh digest and Force refresh both dispatch to admin-only endpoints (server.go's
+// adminRouter group) — same class of bug as the restart/remove gating above, just missed on
+// these two actions.
+describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
+  it('disables Refresh digest for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service: { ...service, updateState: 'update-available' } as unknown as Service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = refreshDigestButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe('Admin role required')
+  })
+
+  it('disables Refresh digest while an update is in flight', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: {
+        service: { ...inFlightService, updateState: 'update-available' } as unknown as Service,
+        stale: false,
+      },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = refreshDigestButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+      'Update in progress — wait for completion',
+    )
+  })
+
+  it('enables Refresh digest for an admin with no blockers', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service: { ...service, updateState: 'update-available' } as unknown as Service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const btn = refreshDigestButton(wrapper)
+    expect(btn.attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables the Force refresh menu item for a viewer', () => {
+    mocks.isAdmin.value = false
+
+    const wrapper = mount(WorkloadCard, {
+      props: { service: { ...service, updateState: 'semver-pinned' } as unknown as Service, stale: false },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const item = forceRefreshItem(wrapper)
+    expect(item.attributes('disabled')).toBeDefined()
+    expect(item.text()).toContain('Admin role required')
+  })
+})

@@ -124,8 +124,15 @@ func configFromRow(row *sqlcgen.Config) Config {
 	}
 }
 
-// PruneConfigsNotIn removes config rows for the given agent whose config_id
-// is not in the provided set. Empty keep removes all rows for the agent.
-func (qrs *Queries) PruneConfigsNotIn(ctx context.Context, agentID string, keep []string) error {
-	return qrs.pruneByAgentNotIn(ctx, "configs", "config_id", agentID, keep)
+// PruneConfigsNotIn removes config rows whose config_id is not in keep and whose own collected_at
+// is not newer than cutoffCollectedAt. Configs are a cluster-wide Swarm resource every connected
+// manager agent lists in full (not owned by any single agent), so this deliberately does not
+// scope by agent_id — see pruneNotIn. Empty keep removes every row not newer than
+// cutoffCollectedAt.
+func (qrs *Queries) PruneConfigsNotIn(
+	ctx context.Context,
+	cutoffCollectedAt string,
+	keep []string,
+) error {
+	return qrs.pruneNotIn(ctx, "configs", "config_id", cutoffCollectedAt, keep)
 }

@@ -52,11 +52,25 @@ type UpsertServiceParams struct {
 	PreviousImage     sql.NullString
 }
 
-// UpsertService inserts or updates a service row identified by service_id.
-//
-
+// UpsertService inserts or updates a service row identified by service_id. The update branch is a
+// no-op when params.CollectedAt is older than the row's current collected_at (see the guard on
+// the underlying query) — callers that need to detect that no-op, rather than just ignore it, use
+// UpsertServiceRows instead.
 func (qrs *Queries) UpsertService(ctx context.Context, params *UpsertServiceParams) error {
-	err := qrs.generated.UpsertService(ctx, sqlcgen.UpsertServiceParams{
+	_, err := qrs.UpsertServiceRows(ctx, params)
+
+	return err
+}
+
+// UpsertServiceRows is UpsertService's rows-affected variant: the returned count is 0 when the
+// update branch was skipped as stale (see UpsertService), letting the caller — hub.go's
+// upsertService — detect and skip the transition/notification logic that stale write would
+// otherwise have triggered.
+func (qrs *Queries) UpsertServiceRows(
+	ctx context.Context,
+	params *UpsertServiceParams,
+) (int64, error) {
+	rowsAffected, err := qrs.generated.UpsertService(ctx, sqlcgen.UpsertServiceParams{
 		ServiceID:         params.ServiceID,
 		AgentID:           params.AgentID,
 		Name:              params.Name,
@@ -78,10 +92,10 @@ func (qrs *Queries) UpsertService(ctx context.Context, params *UpsertServicePara
 		PreviousImage:     params.PreviousImage,
 	})
 	if err != nil {
-		return fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
+		return 0, fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
 	}
 
-	return nil
+	return rowsAffected, nil
 }
 
 // GetServiceByID returns the service with the given ID, or sql.ErrNoRows if not found.
@@ -148,11 +162,17 @@ func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) err
 	return nil
 }
 
-// PruneServicesNotIn removes service rows for the given agent whose service_id
-// is not in the provided set. If keep is empty, all services for the agent are
-// removed.
-func (qrs *Queries) PruneServicesNotIn(ctx context.Context, agentID string, keep []string) error {
-	return qrs.pruneByAgentNotIn(ctx, "services", "service_id", agentID, keep)
+// PruneServicesNotIn removes service rows whose service_id is not in keep and whose own
+// collected_at is not newer than cutoffCollectedAt. Services are a cluster-wide Swarm resource
+// every connected manager agent lists in full (not owned by any single agent), so this
+// deliberately does not scope by agent_id — see pruneNotIn. If keep is empty, every row not newer
+// than cutoffCollectedAt is removed.
+func (qrs *Queries) PruneServicesNotIn(
+	ctx context.Context,
+	cutoffCollectedAt string,
+	keep []string,
+) error {
+	return qrs.pruneNotIn(ctx, "services", "service_id", cutoffCollectedAt, keep)
 }
 
 func serviceFromRow(row *sqlcgen.Service) Service {

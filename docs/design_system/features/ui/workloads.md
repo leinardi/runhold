@@ -87,7 +87,9 @@ A shared filter bar sits above the grid:
 - **Search** — live substring match against name, image reference, and node name. The `✕` button clears the input.
 - **Chips** — mutually exclusive status filters with live counts:
     - **All** — no filter applied.
-    - **Needs attention** — workloads in a non-running or degraded state.
+    - **Needs attention** — `status === 'failed' || flags includes 'rollback-detected'` (exact
+      formula above; not every non-running or degraded workload — e.g. a `paused`/`pending`
+      service with no rollback flag does not count).
     - **Updates available** — workloads with a same-reference digest available (update-available state). Release/major detection is v0.7.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
@@ -174,32 +176,43 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
-| Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | Declared/running/remote digest comparison → v0.2 |
+| Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | — (declared/running/remote digest comparison landed v0.2) |
 | Identity & ownership | col-4 | Service ID, name, stack/compose label, created timestamp | — |
-| Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | Live wiring to image-digest intelligence → v0.2 |
+| Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | — (live wiring to real Swarm `UpdateStatus` landed v0.5, see below) |
 | Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
 | Runtime resources | col-8 | `inspectService` → ports, networks, mounts | — (CPU% / Mem landed in v0.5) |
 | Configuration | col-6 | Labels, env var **names** (values redacted), config names, secret names from `inspectService` | — |
 | Logs support | col-6 | `inspectService` → `LogDriver.Name`, availability | — |
 | Instances | col-12 | `listTasks({serviceId})` — slot, node, state, health/error, age, digest; row click → Container Detail | — |
 | Recent activity | col-6 | `listAuditEvents({targetId: serviceId, limit: 5})` | — |
-| Event timeline | col-6 | `listAuditEvents({targetId: serviceId, limit: 20})` | — |
-
-#### Available in v0.2
-
-The **Update & rollback forensics** section renders today whenever `service.forensics` is present, showing the declared/requested image ref, resolved
-running digest, previous spec, update state, update/rollback window, rollback-phase badge, and a per-task failure timeline. What remains for v0.2 is
-wiring these values to live image-digest intelligence rather than the supplied runtime record; the **Refresh digest** action is already active
-whenever
-`service.update === 'available'`.
+| Event timeline | col-6 | `GET /api/services/{id}/timeline` — merged audit/task/docker/swarm feed | — (merged endpoint landed v0.5, see below) |
 
 #### Available in v0.5
+
+The **Update & rollback forensics** section is fully wired to real Swarm data: the agent collects
+`swarm.Service.UpdateStatus`/`PreviousSpec` directly, so requested ref, resolved digest, previous
+spec, update state, update/rollback window, rollback-phase badge, and the per-task failure
+timeline all reflect the actual rollout rather than a supplied runtime record. This panel renders
+from the current `ServiceForensics` shape only, so it shows the rollout's latest state — not its
+full history; once the next snapshot advances the service's current-state columns, an
+intermediate phase (e.g. a pause the rollout has since resumed from) drops out of this section. A
+dedicated history table (`service_update_transitions`) does record every state the rollout passes
+through, but it feeds the **Event timeline** section's swarm lane below, not this panel.
 
 The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live CPU% and memory from
 `GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open
 (polled every 5 s, paused when the tab is backgrounded) — nothing is collected on a timer and nothing is stored, so there is no history behind these
 tiles. When some replicas cannot be sampled the section says so rather than silently reporting a low figure; a service with no running replica reads
 `—`.
+
+The **Event timeline** section no longer reads audit events directly: it consumes
+`GET /api/services/{id}/timeline`, which merges five lanes time-ordered — audit (Runhold
+operations), task state transitions (started/terminal only — the `tasks` table holds current
+state, not a transition history, so intermediate assigned/preparing/ready/shutdown states never
+appear here), persisted Docker daemon events, Swarm rollout milestones (updating/paused/rollback_*,
+full sequence, backed by `service_update_transitions`), and dispatched-notification records (one
+row per channel delivery attempt, sanitized summary only). The separate **Recent activity**
+section still reads `listAuditEvents` directly and is unaffected.
 
 ### Required Information
 

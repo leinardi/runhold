@@ -213,6 +213,15 @@ type Service struct {
 	PreviousImage     sql.NullString
 }
 
+type ServiceUpdateTransition struct {
+	ID            int64
+	ServiceID     string
+	State         string
+	PreviousState string
+	Message       string
+	OccurredAt    string
+}
+
 type Task struct {
 	ID           int64
 	TaskID       string

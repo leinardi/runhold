@@ -256,6 +256,36 @@ describe('RuntimeDrawer logs', () => {
     expect(wrapper.text()).toContain('driver "none" is unsupported')
     expect(wrapper.text()).not.toContain('# stream ended')
   })
+
+  // A genuine stream failure (reason: "error") must read differently from a normal "# stream
+  // ended" — otherwise an operator watching a follow tail has no way to tell the difference
+  // between the container simply going quiet and the stream actually breaking.
+  it('shows a stream-error panel when logs.end carries reason "error" and no lines arrived', async () => {
+    const wrapper = await mountLogsDrawer()
+
+    const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+    endHandler({ reason: 'error', code: 'internal', message: 'read tcp: connection reset by peer' })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('read tcp: connection reset by peer')
+    expect(wrapper.text()).not.toContain('# stream ended')
+  })
+
+  it('shows a stream-error footer (not "# stream ended") when logs.end carries reason "error" after lines arrived', async () => {
+    const wrapper = await mountLogsDrawer()
+
+    const linesHandler = logMocks.onLines as unknown as (lines: LogLine[]) => void
+    linesHandler([{ line: 'hello world', stream: 'stdout' }])
+    await wrapper.vm.$nextTick()
+
+    const endHandler = logMocks.onEnd as unknown as (info: LogEndInfo) => void
+    endHandler({ reason: 'error', code: 'internal', message: 'read tcp: connection reset by peer' })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('hello world')
+    expect(wrapper.text()).toContain('read tcp: connection reset by peer')
+    expect(wrapper.text()).not.toContain('# stream ended')
+  })
 })
 
 describe('RuntimeDrawer inspect', () => {

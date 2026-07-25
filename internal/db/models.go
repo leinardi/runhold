@@ -275,6 +275,20 @@ type NotificationDispatch struct {
 	DispatchedAt time.Time
 }
 
+// ServiceUpdateTransition is one persisted swarm.UpdateStatus.State transition for a service
+// (roadmap §16.5). The services table only ever holds the current state; this table keeps every
+// intermediate state a rollout passed through, so the forensics panel and the service timeline's
+// swarm lane can show the full sequence (e.g. updating -> paused -> rollback_started ->
+// rollback_completed) instead of only start+current.
+type ServiceUpdateTransition struct {
+	ID            int64
+	ServiceID     string
+	State         string
+	PreviousState string
+	Message       string
+	OccurredAt    time.Time
+}
+
 type ImageUpdateHistory struct {
 	ID            string
 	ServiceID     string

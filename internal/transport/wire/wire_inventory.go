@@ -66,19 +66,18 @@ type InventoryDeltaPayload struct {
 
 // ServiceRecord carries Swarm service state for inventory messages.
 type ServiceRecord struct {
-	ServiceID           string            `json:"serviceId"`
-	Name                string            `json:"name"`
-	Mode                string            `json:"mode"`
-	ReplicasDesired     int64             `json:"replicasDesired"`
-	ReplicasRunning     int64             `json:"replicasRunning"`
-	ImageRef            string            `json:"imageRef"`
-	ImageDigest         string            `json:"imageDigest"`
-	Stack               string            `json:"stack"`
-	Ports               []string          `json:"ports"`
-	Labels              map[string]string `json:"labels"`
-	CollectedAt         string            `json:"collectedAt"`                // RFC 3339 UTC
-	ImagePlatformDigest string            `json:"imagePlatformDigest"`        // agent-populated platform-specific digest
-	DeclaredImageRef    string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
+	ServiceID        string            `json:"serviceId"`
+	Name             string            `json:"name"`
+	Mode             string            `json:"mode"`
+	ReplicasDesired  int64             `json:"replicasDesired"`
+	ReplicasRunning  int64             `json:"replicasRunning"`
+	ImageRef         string            `json:"imageRef"`
+	ImageDigest      string            `json:"imageDigest"`
+	Stack            string            `json:"stack"`
+	Ports            []string          `json:"ports"`
+	Labels           map[string]string `json:"labels"`
+	CollectedAt      string            `json:"collectedAt"`                // RFC 3339 UTC
+	DeclaredImageRef string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
 
 	// Update/rollback forensics (§7.3.1) — agent-populated from Docker's own
 	// swarm.Service.UpdateStatus / PreviousSpec, distinct from the image-freshness

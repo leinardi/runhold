@@ -359,6 +359,25 @@ func TestWebhookSink_TargetRedactsCredentials(t *testing.T) {
 	}
 }
 
+// TestWebhookSink_TargetRedactsQueryToken pins that a token passed as a query parameter (a
+// common alternative to userinfo/basic-auth, e.g. https://collector/hook?token=secret) is also
+// stripped from the target surfaced on the unauthenticated /readyz endpoint and in logs
+// (security.md §5.7) — redacting userinfo alone is not enough.
+func TestWebhookSink_TargetRedactsQueryToken(t *testing.T) {
+	t.Parallel()
+
+	sink, err := newWebhookSink(
+		&config.AuditSinkConfig{URL: "https://collector.local/hook?token=super-secret"},
+	)
+	if err != nil {
+		t.Fatalf("newWebhookSink: %v", err)
+	}
+
+	if got := sink.Target(); got != "https://collector.local/hook" {
+		t.Errorf("Target() = %q, query token not redacted", got)
+	}
+}
+
 // TestSinkAuditor_CloseAbandonsBacklog pins that Close does not process the whole queue on
 // shutdown: it returns after the single in-flight delivery, abandoning the (already-persisted)
 // backlog, so shutdown time is bounded by one delivery rather than queueSize deliveries.

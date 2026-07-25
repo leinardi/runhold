@@ -100,6 +100,14 @@ var errAuditSinkURLUserinfo = errors.New(
 	"audit.sinks: webhook url must not embed credentials — use token_file",
 )
 
+// errAuditSinkURLInvalid is returned when a webhook audit sink url is not an absolute http(s)
+// URL with a host — url.Parse alone accepts relative paths, hostless URLs, and unsupported
+// schemes without error, which would otherwise start the controller successfully and then fail
+// every sink delivery at runtime.
+var errAuditSinkURLInvalid = errors.New(
+	"audit.sinks: webhook url must be an absolute http:// or https:// URL with a host",
+)
+
 // errAuditSinkSyslogMissingAddress is returned when a syslog audit sink has no address — a remote
 // udp:// or tcp:// endpoint is required (the local daemon is not supported).
 var errAuditSinkSyslogMissingAddress = errors.New(
@@ -176,6 +184,12 @@ maintenance:
 events:
   retention: 168h
   prune_interval: 1h
+tasks:
+  retention: 168h
+  prune_interval: 1h
+service_update_history:
+  retention: 168h
+  prune_interval: 1h
 metrics:
   prometheus:
     enabled: false
@@ -205,6 +219,28 @@ audit:
 type EventsConfig struct {
 	// Retention is how long a persisted Docker event is kept, measured from its
 	// daemon-reported time.
+	Retention time.Duration `koanf:"retention"`
+	// PruneInterval is how often the retention sweep runs.
+	PruneInterval time.Duration `koanf:"prune_interval"`
+}
+
+// TasksConfig controls retention of completed/failed Swarm task rows (data-model.md "tasks":
+// pruned after a configurable window, default 7 days). Running/pending tasks are never pruned
+// by this sweep regardless of age.
+type TasksConfig struct {
+	// Retention is how long a terminal (complete/failed/shutdown/rejected/orphaned/remove) task
+	// row is kept, measured from when it entered that terminal state.
+	Retention time.Duration `koanf:"retention"`
+	// PruneInterval is how often the retention sweep runs.
+	PruneInterval time.Duration `koanf:"prune_interval"`
+}
+
+// ServiceUpdateHistoryConfig controls retention of persisted Swarm rollout-state transitions
+// (service_update_transitions — the forensics panel and timeline's swarm lane read this table
+// for the full updating/paused/rollback_* sequence, not just start+current).
+type ServiceUpdateHistoryConfig struct {
+	// Retention is how long a persisted transition row is kept, measured from when it was
+	// observed.
 	Retention time.Duration `koanf:"retention"`
 	// PruneInterval is how often the retention sweep runs.
 	PruneInterval time.Duration `koanf:"prune_interval"`
@@ -527,18 +563,20 @@ type NotificationsConfig struct {
 
 // Config is the root configuration object for the controller.
 type Config struct {
-	Server        ServerConfig        `koanf:"server"`
-	Log           LogConfig           `koanf:"log"`
-	DB            DBConfig            `koanf:"db"`
-	Auth          AuthConfig          `koanf:"auth"`
-	Image         ImageConfig         `koanf:"image"`
-	Terminal      TerminalConfig      `koanf:"terminal"`
-	Maintenance   MaintenanceConfig   `koanf:"maintenance"`
-	Events        EventsConfig        `koanf:"events"`
-	Metrics       MetricsConfig       `koanf:"metrics"`
-	Notifications NotificationsConfig `koanf:"notifications"`
-	Audit         AuditConfig         `koanf:"audit"`
-	Registries    []RegistryConfig    `koanf:"registries"`
+	Server               ServerConfig               `koanf:"server"`
+	Log                  LogConfig                  `koanf:"log"`
+	DB                   DBConfig                   `koanf:"db"`
+	Auth                 AuthConfig                 `koanf:"auth"`
+	Image                ImageConfig                `koanf:"image"`
+	Terminal             TerminalConfig             `koanf:"terminal"`
+	Maintenance          MaintenanceConfig          `koanf:"maintenance"`
+	Events               EventsConfig               `koanf:"events"`
+	Tasks                TasksConfig                `koanf:"tasks"`
+	ServiceUpdateHistory ServiceUpdateHistoryConfig `koanf:"service_update_history"`
+	Metrics              MetricsConfig              `koanf:"metrics"`
+	Notifications        NotificationsConfig        `koanf:"notifications"`
+	Audit                AuditConfig                `koanf:"audit"`
+	Registries           []RegistryConfig           `koanf:"registries"`
 }
 
 // Load builds a Config from defaults, an optional YAML file, and environment variables.
@@ -580,6 +618,16 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	err = validateEvents(&cfg.Events)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateTasks(&cfg.Tasks)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateServiceUpdateHistory(&cfg.ServiceUpdateHistory)
 	if err != nil {
 		return nil, err
 	}
@@ -651,6 +699,10 @@ func validateAudit(cfg *AuditConfig) error {
 				)
 			}
 
+			if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+				return errAuditSinkURLInvalid
+			}
+
 			if parsed.User != nil {
 				return errAuditSinkURLUserinfo
 			}
@@ -682,6 +734,47 @@ func validateEvents(cfg *EventsConfig) error {
 	if cfg.PruneInterval <= 0 {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config
 			"events.prune_interval %q: must be a positive duration",
+			cfg.PruneInterval,
+		)
+	}
+
+	return nil
+}
+
+// validateTasks rejects a non-positive task-retention window for the same reason validateEvents
+// does: an unbounded retention setting would let the tasks table grow without limit.
+func validateTasks(cfg *TasksConfig) error {
+	if cfg.Retention <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"tasks.retention %q: must be a positive duration",
+			cfg.Retention,
+		)
+	}
+
+	if cfg.PruneInterval <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"tasks.prune_interval %q: must be a positive duration",
+			cfg.PruneInterval,
+		)
+	}
+
+	return nil
+}
+
+// validateServiceUpdateHistory rejects a non-positive retention window for the same reason
+// validateTasks/validateEvents do: unbounded retention would let service_update_transitions
+// grow without limit.
+func validateServiceUpdateHistory(cfg *ServiceUpdateHistoryConfig) error {
+	if cfg.Retention <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"service_update_history.retention %q: must be a positive duration",
+			cfg.Retention,
+		)
+	}
+
+	if cfg.PruneInterval <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"service_update_history.prune_interval %q: must be a positive duration",
 			cfg.PruneInterval,
 		)
 	}

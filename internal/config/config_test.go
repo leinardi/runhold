@@ -1079,6 +1079,39 @@ audit:
 	}
 }
 
+// TestLoad_AuditSinkWebhookInvalidURLRejected guards against a controller that starts
+// successfully with a webhook sink whose url can never actually deliver: url.Parse alone accepts
+// relative paths, hostless URLs, and unsupported schemes without error.
+func TestLoad_AuditSinkWebhookInvalidURLRejected(t *testing.T) {
+	t.Parallel()
+
+	for _, invalidURL := range []string{
+		"/audit", "ftp://collector/audit", "https:///audit",
+		// Host carries a port but no hostname — parsed.Host is non-empty ("":8080), so the
+		// check must use parsed.Hostname(), not parsed.Host, to catch this.
+		"http://:8080/audit",
+	} {
+		yamlCfg := `
+audit:
+  sinks:
+    - type: webhook
+      url: ` + invalidURL + `
+`
+
+		tmp := t.TempDir() + "/runhold.yaml"
+
+		err := writeFile(tmp, yamlCfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = config.Load(tmp)
+		if err == nil {
+			t.Fatalf("Load should reject webhook url %q", invalidURL)
+		}
+	}
+}
+
 func TestLoad_AuditSinkSyslogMissingAddressRejected(t *testing.T) {
 	t.Parallel()
 

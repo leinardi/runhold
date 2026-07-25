@@ -63,6 +63,12 @@ const outcomeSuccess = "success"
 // not unique across resource types, so every lookup must also scope by target_type.
 const notifyTargetTypeService = "service"
 
+// auditTargetTypeService mirrors audit.TargetService. target_id alone is not unique across
+// resource types (a node ID or agent ID can collide with a service ID), so the audit lane must
+// scope by target_type too or a same-ID event for a different resource can leak into this
+// service's timeline.
+const auditTargetTypeService = "service"
+
 const (
 	// defaultTimelineLimit is the number of merged entries returned when ?limit is absent.
 	defaultTimelineLimit = 50
@@ -173,8 +179,9 @@ func (hdl *Handler) collectTimeline(
 	}
 
 	auditRows, err := hdl.queries.ListAuditEventsFiltered(ctx, &db.AuditFilterParams{
-		TargetID: svc.ServiceID,
-		Limit:    int64(limit),
+		TargetType: auditTargetTypeService,
+		TargetID:   svc.ServiceID,
+		Limit:      int64(limit),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list audit events: %w", err)
@@ -200,10 +207,19 @@ func (hdl *Handler) collectTimeline(
 		return nil, fmt.Errorf("list notification dispatches: %w", err)
 	}
 
+	transitions, err := hdl.queries.ListServiceUpdateTransitionsByService(
+		ctx,
+		svc.ServiceID,
+		int64(limit),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list service update transitions: %w", err)
+	}
+
 	entries := auditTimelineEntries(auditRows, hostnames.nodes)
 	entries = append(entries, taskTimelineEntries(svc, tasks, hostnames.nodes)...)
 	entries = append(entries, dockerTimelineEntries(dockerEvents, hostnames.agents)...)
-	entries = append(entries, swarmTimelineEntries(svc)...)
+	entries = append(entries, swarmTimelineEntries(svc, transitions)...)
 	entries = append(entries, notifyTimelineEntries(dispatches)...)
 
 	return entries, nil
@@ -362,11 +378,42 @@ func dockerTimelineEntries(
 	return entries
 }
 
-// swarmTimelineEntries turns the collected swarm.Service UpdateStatus into rollout milestones.
-// The terminal-state row is anchored on the completion time when Docker reports one, and on
-// the start time while the rollout is still in flight — that is what makes an in-progress
-// "rollback_started" visible on the feed at all.
-func swarmTimelineEntries(svc *db.Service) []timelineEntry {
+// swarmTimelineEntries renders the full Swarm rollout history from service_update_transitions —
+// every state the rollout actually passed through (updating -> paused -> rollback_started ->
+// rollback_completed, etc), not just its start and current state. Services that transitioned
+// before this table existed have no rows here yet; swarmTimelineEntriesFromCurrentState is the
+// fallback for those so they still show something rather than nothing.
+func swarmTimelineEntries(
+	svc *db.Service,
+	transitions []db.ServiceUpdateTransition,
+) []timelineEntry {
+	if len(transitions) == 0 {
+		return swarmTimelineEntriesFromCurrentState(svc)
+	}
+
+	entries := make([]timelineEntry, 0, len(transitions))
+
+	for idx := range transitions {
+		transition := &transitions[idx]
+
+		entries = append(entries, timelineEntry{
+			at:      transition.OccurredAt,
+			id:      sourceSwarm + ":" + strconv.FormatInt(transition.ID, 10),
+			source:  sourceSwarm,
+			kind:    updateStateKind(transition.State),
+			action:  transition.State,
+			summary: transition.Message,
+		})
+	}
+
+	return entries
+}
+
+// swarmTimelineEntriesFromCurrentState is the pre-history fallback: it derives at most two rows
+// (update_started, current state) from the services row's single current-state columns. It
+// cannot recover intermediate states a rollout already passed through before this service ever
+// got a service_update_transitions row — only swarmTimelineEntries's primary path can.
+func swarmTimelineEntriesFromCurrentState(svc *db.Service) []timelineEntry {
 	startedAt, hasStart := parseTimelineTime(svc.UpdateStartedAt.String, svc.UpdateStartedAt.Valid)
 	completedAt, hasEnd := parseTimelineTime(
 		svc.UpdateCompletedAt.String,

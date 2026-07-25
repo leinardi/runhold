@@ -119,6 +119,8 @@ func TestReadyz(t *testing.T) {
 }
 
 func TestDebugAudit(t *testing.T) {
+	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
+
 	handler := newTestServer(t)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -131,6 +133,24 @@ func TestDebugAudit(t *testing.T) {
 
 	if rec.Code != http.StatusCreated {
 		t.Errorf("got %d, want %d", rec.Code, http.StatusCreated)
+	}
+}
+
+// TestDebugAudit_DisabledByDefault proves the route is absent in a normal deployment: an
+// authenticated viewer must not be able to write arbitrary successful audit events.
+func TestDebugAudit_DisabledByDefault(t *testing.T) {
+	handler := newTestServer(t)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodPost,
+		"/api/_debug/audit",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("got %d, want %d", rec.Code, http.StatusNotFound)
 	}
 }
 

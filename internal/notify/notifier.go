@@ -55,8 +55,9 @@ const swarmNodeStateReady = "ready"
 // phases (rollback_started/paused/completed). Mirrors internal/api/services/handler.go's
 // rollbackStatePrefix.
 const (
-	swarmUpdateStatePaused         = "paused"
-	swarmUpdateStateRollbackPrefix = "rollback_"
+	swarmUpdateStatePaused           = "paused"
+	swarmUpdateStateRollbackPrefix   = "rollback_"
+	swarmUpdateStateRollbackComplete = "rollback_completed"
 )
 
 // defaultDedupWindow and defaultFlapSuppressionWindow apply when NotificationsConfig leaves the
@@ -367,8 +368,7 @@ func (notifier *Notifier) handleServiceUpdateStatus(
 		return
 	}
 
-	switch {
-	case state == swarmUpdateStatePaused && previousState != swarmUpdateStatePaused:
+	if state == swarmUpdateStatePaused && previousState != swarmUpdateStatePaused {
 		notifier.dispatch(ctx, &Notification{
 			Event:        EventServiceUpdateFailed,
 			Severity:     EventServiceUpdateFailed.DefaultSeverity(),
@@ -378,19 +378,33 @@ func (notifier *Notifier) handleServiceUpdateStatus(
 			Link:         serviceLink(serviceID),
 			OccurredAt:   time.Now(),
 		})
-	case strings.HasPrefix(state, swarmUpdateStateRollbackPrefix) &&
-		!strings.HasPrefix(previousState, swarmUpdateStateRollbackPrefix):
-		// Counted here rather than at the hub because this is where entering a rollback (as
-		// opposed to staying in one) is detected; the counter is independent of whether a
-		// route ends up delivering the notification below.
-		metrics.RecordRollbackDetected()
+	}
 
+	// These two conditions are independent, not mutually exclusive: a service can be first
+	// observed already at rollback_completed (e.g. a freshly enrolled agent, or a rebuilt DB),
+	// in which case both the metric and the notification must fire from the same transition —
+	// an exclusive switch would let the metric branch consume it and starve the notification.
+	if strings.HasPrefix(state, swarmUpdateStateRollbackPrefix) &&
+		!strings.HasPrefix(previousState, swarmUpdateStateRollbackPrefix) {
+		// A rollback was detected (entered rollback_started/paused/completed) — count it
+		// immediately, independent of whether it goes on to complete or itself gets stuck
+		// paused. This is where entering a rollback (as opposed to staying in one) is
+		// detected, so it's the right place to increment the metric even though the
+		// service.rolled_back notification below waits for completion.
+		metrics.RecordRollbackDetected()
+	}
+
+	if state == swarmUpdateStateRollbackComplete &&
+		previousState != swarmUpdateStateRollbackComplete {
+		// service.rolled_back means the rollback actually finished (notifications.md: "Swarm
+		// service rolled back automatically"), not merely started — a rollback can itself
+		// pause or fail, so firing on rollback_started would report success prematurely.
 		notifier.dispatch(ctx, &Notification{
 			Event:        EventServiceRolledBack,
 			Severity:     EventServiceRolledBack.DefaultSeverity(),
 			ResourceType: resourceTypeService,
 			ResourceID:   serviceID,
-			Summary:      fmt.Sprintf("service %s rolled back automatically (%s)", name, state),
+			Summary:      fmt.Sprintf("service %s rolled back automatically", name),
 			Link:         serviceLink(serviceID),
 			OccurredAt:   time.Now(),
 		})

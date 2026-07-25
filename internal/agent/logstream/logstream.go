@@ -151,21 +151,38 @@ func (mgr *Manager) run(
 	}
 
 	streamErr := mgr.streamer.StreamContainerLogs(ctx, containerID, opts, chunkFn)
+	isRealErr := streamErr != nil && !errors.Is(streamErr, context.Canceled)
 
 	// Check ctx.Err() before the deferred cancel() runs, to distinguish natural EOF from Stop().
-	reason := "eof"
-	if ctx.Err() != nil {
+	// A genuine stream error (daemon connection dropped, I/O failure, ...) must not be reported as
+	// "eof" — that reads as normal completion and hides the failure from the browser, which has
+	// no other signal that the stream ended abnormally rather than because the container's log
+	// output was simply exhausted.
+	var (
+		reason  string
+		code    wire.ErrorCode
+		message string
+	)
+
+	switch {
+	case ctx.Err() != nil:
 		reason = "stopped"
+	case isRealErr:
+		reason = "error"
+		code = wire.ErrorCodeInternal
+		message = streamErr.Error()
+	default:
+		reason = "eof"
 	}
 
-	if streamErr != nil && !errors.Is(streamErr, context.Canceled) {
+	if isRealErr {
 		logger.L().Warn("logstream: stream error",
 			slog.String("stream_id", streamID),
 			slog.String("err", streamErr.Error()),
 		)
 	}
 
-	sendLogsEnd(streamID, reason, "", "", sendFn)
+	sendLogsEnd(streamID, reason, code, message, sendFn)
 }
 
 func sendLogsEnd(streamID, reason string, code wire.ErrorCode, message string, sendFn SendFn) {

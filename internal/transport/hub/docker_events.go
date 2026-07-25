@@ -30,6 +30,64 @@ import (
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
+// dockerEventFutureSkew is how far ahead of server time a daemon-reported OccurredAt is trusted
+// as-is (clock drift between an agent's host and the controller). Anything further ahead is
+// clamped to server time rather than trusted verbatim: a malformed or compromised agent could
+// otherwise inject an event with a far-future timestamp that never ages out of the retention
+// window (docker_events.occurred_at is the cutoff column).
+const dockerEventFutureSkew = 5 * time.Minute
+
+// allowedDockerEventTypes mirrors the type filter the agent itself applies when subscribing to
+// the local daemon (dockerclient.Subscribe) — a legitimate agent never forwards anything outside
+// this set. The controller cannot verify a forwarded event actually came from a daemon, so it
+// re-applies the same allow-list rather than trusting whatever "type" string arrives on the wire.
+var allowedDockerEventTypes = map[string]bool{
+	"container": true,
+	"service":   true,
+	"network":   true,
+	"volume":    true,
+}
+
+// allowedDockerEventAttributes mirrors eventAttributeAllowlist in
+// internal/agent/collector/docker_events.go — the exact set of Docker actor attributes the
+// controller will persist and forward to browsers. The controller cannot verify that a
+// forwarded event actually passed through a legitimate agent's own filtering, so it re-applies
+// the same allow-list at the trust boundary rather than persisting whatever "attributes" map
+// arrives on the wire (wire-protocol.md: operator labels and environment values must never be
+// forwarded or persisted).
+var allowedDockerEventAttributes = map[string]bool{
+	payloadKeyName:                true,
+	"image":                       true,
+	"exitCode":                    true,
+	"signal":                      true,
+	"driver":                      true,
+	"type":                        true,
+	"container":                   true,
+	"replicas.new":                true,
+	"replicas.old":                true,
+	"updatestate.new":             true,
+	"updatestate.old":             true,
+	"com.docker.stack.namespace":  true,
+	"com.docker.compose.project":  true,
+	"com.docker.compose.service":  true,
+	"com.docker.swarm.service.id": true,
+	"com.docker.swarm.task.id":    true,
+}
+
+// filterDockerEventAttributes returns the subset of raw restricted to
+// allowedDockerEventAttributes.
+func filterDockerEventAttributes(raw map[string]string) map[string]string {
+	filtered := make(map[string]string, len(raw))
+
+	for key, value := range raw {
+		if allowedDockerEventAttributes[key] {
+			filtered[key] = value
+		}
+	}
+
+	return filtered
+}
+
 // DockerEventBusPayload is the browser-facing shape of a forwarded Docker daemon event: the
 // agent's wire payload plus the agent that observed it. Published on the event bus as
 // eventbus.EventDockerEvent after the event has been persisted.
@@ -50,13 +108,19 @@ func (hub *Hub) handleDockerEvent(ctx context.Context, sess *session, env *wire.
 		return fmt.Errorf("unmarshal docker event: %w", err)
 	}
 
-	if payload.Type == "" || payload.Action == "" {
+	if payload.Action == "" || !allowedDockerEventTypes[payload.Type] {
 		return nil
 	}
 
 	if payload.OccurredAt.IsZero() {
 		payload.OccurredAt = env.TS
 	}
+
+	if payload.OccurredAt.After(time.Now().UTC().Add(dockerEventFutureSkew)) {
+		payload.OccurredAt = time.Now().UTC()
+	}
+
+	payload.Attributes = filterDockerEventAttributes(payload.Attributes)
 
 	err = hub.queries.InsertDockerEvent(ctx, &db.InsertDockerEventParams{
 		AgentID:     sess.agentID,

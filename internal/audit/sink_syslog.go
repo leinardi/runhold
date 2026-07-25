@@ -22,6 +22,7 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -31,6 +32,10 @@ import (
 
 	"github.com/leinardi/runhold/internal/config"
 )
+
+// errSyslogShortWrite marks a successful Write() that didn't write the whole message — a
+// delivery failure that returns no error is otherwise indistinguishable from a healthy send.
+var errSyslogShortWrite = errors.New("short write")
 
 const (
 	syslogTag = "runhold-audit"
@@ -110,7 +115,13 @@ func (s *syslogSink) Deliver(ctx context.Context, evt *Event) error {
 		_ = conn.SetWriteDeadline(deadline)
 	}
 
-	_, err = conn.Write([]byte(msg))
+	n, err := conn.Write([]byte(msg))
+	if err == nil && n != len(msg) {
+		// A short write with no error is still a delivery failure: the record on the wire is
+		// truncated. Without this check it would be marked healthy and never retried.
+		err = fmt.Errorf("%w: wrote %d of %d bytes", errSyslogShortWrite, n, len(msg))
+	}
+
 	if err != nil {
 		// Drop the connection so the next attempt redials.
 		_ = conn.Close()

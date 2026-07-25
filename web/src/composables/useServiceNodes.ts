@@ -40,5 +40,22 @@ export function useServiceNodes() {
     return map
   })
 
-  return { byService }
+  // Node IDs of each service's current allocation only (desiredState === 'running'). Retention
+  // keeps shutdown/replaced tasks in byService above for 7 days, which is right for display (the
+  // "Nodes" chip list) but wrong for reachability: a service rescheduled off a since-offline node
+  // must not keep tripping a staleness check on that old task's node forever. Mirrors
+  // WorkloadDetailPage.vue's reachableTaskNodeIds.
+  // fallow-ignore-next-line complexity
+  const reachableByService = computed(() => {
+    const map = new Map<string, string[]>()
+    for (const t of data.value?.items ?? []) {
+      if (!t.serviceId || !t.nodeId || t.desiredState !== 'running') continue
+      const arr = map.get(t.serviceId) ?? []
+      if (!arr.includes(t.nodeId)) arr.push(t.nodeId)
+      map.set(t.serviceId, arr)
+    }
+    return map
+  })
+
+  return { byService, reachableByService }
 }

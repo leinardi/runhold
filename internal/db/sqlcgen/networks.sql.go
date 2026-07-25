@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteNetworkByID = `-- name: DeleteNetworkByID :exec
+DELETE FROM networks WHERE network_id = ?
+`
+
+func (q *Queries) DeleteNetworkByID(ctx context.Context, networkID string) error {
+	_, err := q.db.ExecContext(ctx, deleteNetworkByID, networkID)
+	return err
+}
+
 const deleteStaleNetworks = `-- name: DeleteStaleNetworks :exec
 DELETE FROM networks WHERE collected_at < ?
 `

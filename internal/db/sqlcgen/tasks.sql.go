@@ -11,11 +11,18 @@ import (
 )
 
 const deleteStaleTasks = `-- name: DeleteStaleTasks :exec
-DELETE FROM tasks WHERE collected_at < ?
+DELETE FROM tasks
+WHERE current_state IN ('complete', 'failed', 'shutdown', 'rejected', 'orphaned', 'remove')
+  AND COALESCE(finished_at, created_at, collected_at) < ?
 `
 
-func (q *Queries) DeleteStaleTasks(ctx context.Context, collectedAt string) error {
-	_, err := q.db.ExecContext(ctx, deleteStaleTasks, collectedAt)
+// Only terminal tasks are eligible: a still-running/pending task must never be pruned
+// regardless of age. Retention is measured from when the task actually finished
+// (finished_at), falling back to created_at for tasks that never got a real finished_at
+// (e.g. rejected-before-start); collected_at is unsuitable because it is refreshed on every
+// snapshot even for long-completed tasks Docker keeps returning.
+func (q *Queries) DeleteStaleTasks(ctx context.Context, finishedAt sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteStaleTasks, finishedAt)
 	return err
 }
 
@@ -354,7 +361,10 @@ ON CONFLICT(task_id) DO UPDATE SET
     container_id  = excluded.container_id,
     collected_at  = excluded.collected_at,
     created_at    = excluded.created_at,
-    started_at    = excluded.started_at,
+    -- Preserve a real startedAt recorded from an earlier Running snapshot: a later snapshot
+    -- observing the task already in a terminal state reports no startedAt of its own (see
+    -- dockerclient/tasks.go), and must not erase forensic history of when it actually started.
+    started_at    = COALESCE(excluded.started_at, tasks.started_at),
     finished_at   = excluded.finished_at
 `
 

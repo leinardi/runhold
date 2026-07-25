@@ -125,6 +125,7 @@ ON CONFLICT(config_id) DO UPDATE SET
     created_at   = excluded.created_at,
     updated_at   = excluded.updated_at,
     collected_at = excluded.collected_at
+WHERE excluded.collected_at >= configs.collected_at
 `
 
 type UpsertConfigParams struct {
@@ -137,22 +138,29 @@ type UpsertConfigParams struct {
 	CollectedAt string
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// Every manager-role agent independently collects and reports the whole cluster's configs, so a
+// delayed write from one manager must never overwrite a fresher write another manager already
+// committed (mirrors UpsertService's guard; see the comment there for the full failure mode).
+// NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
+// when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
+// "ON CONFLICT ... WHERE" query.
 func (q *Queries) UpsertConfig(ctx context.Context, arg UpsertConfigParams) error {
 	_, err := q.db.ExecContext(ctx, upsertConfig,
 		arg.ConfigID,

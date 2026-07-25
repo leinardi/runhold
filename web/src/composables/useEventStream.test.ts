@@ -192,9 +192,19 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(calls.every((c) => c[0].queryKey[1] !== 'detail')).toBe(true)
   })
 
-  it('agent.status_changed invalidates agents', () => {
+  it('agent.status_changed invalidates agents, nodes, services, and containers (agent-offline badge)', () => {
     fireMessage({ type: 'agent.status_changed' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['agents'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['nodes'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
+  })
+
+  it('image.check_completed invalidates images, services, and containers (digest-drift badge)', () => {
+    fireMessage({ type: 'image.check_completed' })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['images'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
   })
 
   it('audit.event invalidates audit and every open service timeline', () => {

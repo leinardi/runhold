@@ -156,7 +156,7 @@ func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString)
 	return items, nil
 }
 
-const upsertService = `-- name: UpsertService :exec
+const upsertService = `-- name: UpsertService :execrows
 
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
@@ -186,6 +186,7 @@ ON CONFLICT(service_id) DO UPDATE SET
     update_started_at   = excluded.update_started_at,
     update_completed_at = excluded.update_completed_at,
     previous_image       = excluded.previous_image
+WHERE excluded.collected_at >= services.collected_at
 `
 
 type UpsertServiceParams struct {
@@ -210,24 +211,33 @@ type UpsertServiceParams struct {
 	PreviousImage     sql.NullString
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
-func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) error {
-	_, err := q.db.ExecContext(ctx, upsertService,
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// Every manager-role agent independently collects and reports the whole cluster's services, so a
+// delayed message from one manager must never overwrite a fresher write another manager already
+// committed. The WHERE guard makes the UPDATE branch a no-op (0 rows affected, checked by the
+// caller in internal/transport/hub/hub.go) instead of reverting to stale data. Ties (equal
+// collected_at) are allowed through, since neither writer can be considered staler than the other.
+// NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
+// when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
+// "ON CONFLICT ... WHERE" query.
+func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, upsertService,
 		arg.ServiceID,
 		arg.AgentID,
 		arg.Name,
@@ -248,5 +258,8 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) er
 		arg.UpdateCompletedAt,
 		arg.PreviousImage,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

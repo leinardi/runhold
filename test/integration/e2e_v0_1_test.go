@@ -74,6 +74,10 @@ type ctrlFixture struct {
 func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
 	t.Helper()
 
+	// _debug/audit is gated behind this env var (server.go) and never set in a real deployment;
+	// e2e tests need it to generate audit rows without driving a real mutating action.
+	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
+
 	sqlDB, err := db.Open(t.Context(), ":memory:")
 	require.NoError(t, err, "open in-memory DB")
 	t.Cleanup(func() { _ = sqlDB.Close() })

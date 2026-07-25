@@ -52,6 +52,25 @@ metrics:
 audit:
   sinks: []
 
+# Retention windows for controller-side history tables, each with its own background prune
+# sweep. events covers persisted Docker daemon events (the timeline's docker lane);
+# service_update_history covers persisted Swarm rollout-state transitions (the timeline's swarm
+# lane only — the forensics panel renders from the current ServiceForensics shape, not this
+# history table); tasks covers terminal (complete/failed/shutdown/rejected/orphaned) task rows.
+# All three reject a non-positive retention as invalid config rather than treating it as "keep
+# forever".
+events:
+  retention: 168h
+  prune_interval: 1h
+
+tasks:
+  retention: 168h
+  prune_interval: 1h
+
+service_update_history:
+  retention: 168h
+  prune_interval: 1h
+
 notifications:
   routes: []
   channels:

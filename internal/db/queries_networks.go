@@ -121,6 +121,16 @@ func (qrs *Queries) DeleteStaleNetworks(ctx context.Context, before string) erro
 	return nil
 }
 
+// DeleteNetworkByID removes the network row with the given id.
+func (qrs *Queries) DeleteNetworkByID(ctx context.Context, networkID string) error {
+	err := qrs.generated.DeleteNetworkByID(ctx, networkID)
+	if err != nil {
+		return fmt.Errorf("delete network %q: %w", networkID, err)
+	}
+
+	return nil
+}
+
 func networkFromRow(row *sqlcgen.Network) Network {
 	return Network{
 		ID:          row.ID,

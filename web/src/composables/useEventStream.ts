@@ -113,6 +113,11 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
     'agent.status_changed': () => {
       void queryClient.invalidateQueries({ queryKey: agentKeys.all })
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+      // The agent-offline condition badge on services/containers is derived server-side from
+      // the owning node's agent status, so those grids go stale the moment an agent's status
+      // changes — not just the agents/nodes lists themselves.
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     },
     // Audit entries are one of the service timeline's lanes. The payload does not name the
     // service in a stable shape, so every open timeline is refreshed rather than one.
@@ -136,7 +141,13 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       const p = payload as GenericPayload | undefined
       if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
     },
-    'image.check_completed': () => void queryClient.invalidateQueries({ queryKey: imageKeys.all }),
+    'image.check_completed': () => {
+      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+      // The image-digest-drift condition badge is derived server-side from the image check
+      // result, so services/containers go stale too — not just the images list.
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+    },
     'digest_refresh.applied': (payload) => {
       const p = payload as GenericPayload | undefined
       if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })

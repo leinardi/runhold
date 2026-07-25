@@ -16,6 +16,12 @@
 --  along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 
 -- name: UpsertConfig :exec
+-- Every manager-role agent independently collects and reports the whole cluster's configs, so a
+-- delayed write from one manager must never overwrite a fresher write another manager already
+-- committed (mirrors UpsertService's guard; see the comment there for the full failure mode).
+-- NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
+-- when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
+-- "ON CONFLICT ... WHERE" query.
 INSERT INTO configs (
     config_id, agent_id, name, labels, created_at, updated_at, collected_at
 ) VALUES (
@@ -27,7 +33,8 @@ ON CONFLICT(config_id) DO UPDATE SET
     labels       = excluded.labels,
     created_at   = excluded.created_at,
     updated_at   = excluded.updated_at,
-    collected_at = excluded.collected_at;
+    collected_at = excluded.collected_at
+WHERE excluded.collected_at >= configs.collected_at;
 
 -- name: GetConfigByID :one
 SELECT * FROM configs WHERE config_id = ? LIMIT 1;

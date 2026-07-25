@@ -41,7 +41,9 @@ import (
 // dbAuditor): an audited operation is persisted, exported to an external webhook with a populated
 // operationId, and the sink's delivery health is surfaced on /readyz (security.md §5.7).
 func TestE2E_V0_5_AuditWebhookSink(t *testing.T) {
-	t.Parallel()
+	// _debug/audit is gated behind this env var (server.go) and never set in a real deployment;
+	// this test needs it to generate an audit row without driving a real mutating action.
+	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
 
 	received := make(chan map[string]any, 4)
 	hook := httptest.NewServer(http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {

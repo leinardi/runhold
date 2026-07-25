@@ -40,7 +40,8 @@
       },
       "hint": {
         "agentOffline": "Agent offline",
-        "adminOnly": "Admin role required"
+        "adminOnly": "Admin role required",
+        "inFlight": "Update in progress — wait for completion"
       }
     },
     "detail": {
@@ -49,12 +50,22 @@
       "noTasks": "No tasks found.",
       "noChanges": "No changes recorded in this window.",
       "noTimeline": "No Docker events, task changes, or Runhold operations in this window.",
+      "timelineError": "Could not load the event timeline. Try again shortly.",
+      "timelineLoading": "Loading event timeline…",
       "timelineSource": {
         "audit": "audit",
         "task": "task",
         "docker": "event",
         "swarm": "swarm",
         "notify": "notify"
+      },
+      "timelineAction": {
+        "updating": "Update started",
+        "paused": "Update paused",
+        "completed": "Update completed",
+        "rollbackStarted": "Rollback started",
+        "rollbackPaused": "Rollback paused",
+        "rollbackCompleted": "Rollback completed"
       },
       "sections": {
         "imageUpdate": "Image & update",
@@ -142,7 +153,8 @@
       },
       "stats": {
         "noRunning": "No running replica to sample CPU and memory from.",
-        "partial": "CPU and memory cover {sampled} of {total} running replicas — the rest could not be sampled."
+        "partial": "CPU and memory cover {sampled} of {total} running replicas — the rest could not be sampled.",
+        "unavailable": "CPU and memory are unavailable right now — the last sample attempt failed."
       },
       "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",

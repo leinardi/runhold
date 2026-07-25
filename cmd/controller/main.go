@@ -113,6 +113,8 @@ func run() error {
 	)
 	srv.StartupSweep(ctx)
 	srv.StartEventRetention(ctx, cfg.Events)
+	srv.StartTaskRetention(ctx, cfg.Tasks)
+	srv.StartServiceUpdateHistoryRetention(ctx, cfg.ServiceUpdateHistory)
 	srv.StartMaintenance(ctx)
 	srv.StartNotifications(ctx)
 	srv.StartNotificationRetention(ctx, &cfg.Notifications)

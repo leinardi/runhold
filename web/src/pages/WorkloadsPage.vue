@@ -56,7 +56,7 @@ const { data, isPending, isError } = useQuery({
 })
 
 const { offlineAgents } = useOfflineAgents()
-const { byService: nodeMap } = useServiceNodes()
+const { byService: nodeMap, reachableByService } = useServiceNodes()
 
 const { data: nodesData } = useQuery({
   queryKey: nodeKeys.list(),
@@ -73,9 +73,19 @@ const services = computed(() => data.value?.items ?? [])
 
 const offlineNodeIds = computed(() => new Set(offlineAgents.value.map((a) => a.nodeId).filter(Boolean)))
 
+// Backend flags is authoritative when present (groupServiceNodeIDs in
+// internal/api/services/handler.go) — checked first so this fails closed while the client-side
+// task/node join below is still pending or has errored (both default to empty arrays, which would
+// otherwise read as "not stale"). The client-side join only considers each service's *current*
+// allocation (reachableByService, desiredState === 'running'), not retained historical tasks —
+// otherwise a service rescheduled off a since-offline node would keep tripping this on its old
+// task history.
 const staleServiceIds = computed(() => {
   const stale = new Set<string>()
-  for (const [serviceId, nodes] of nodeMap.value) {
+  for (const service of services.value) {
+    if (service.flags?.includes('agent-offline')) stale.add(service.serviceId)
+  }
+  for (const [serviceId, nodes] of reachableByService.value) {
     if (nodes.some((n) => offlineNodeIds.value.has(n))) stale.add(serviceId)
   }
   return stale

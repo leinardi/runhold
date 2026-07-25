@@ -15,7 +15,15 @@
 --  You should have received a copy of the GNU General Public License
 --  along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 
--- name: UpsertService :exec
+-- name: UpsertService :execrows
+-- Every manager-role agent independently collects and reports the whole cluster's services, so a
+-- delayed message from one manager must never overwrite a fresher write another manager already
+-- committed. The WHERE guard makes the UPDATE branch a no-op (0 rows affected, checked by the
+-- caller in internal/transport/hub/hub.go) instead of reverting to stale data. Ties (equal
+-- collected_at) are allowed through, since neither writer can be considered staler than the other.
+-- NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
+-- when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
+-- "ON CONFLICT ... WHERE" query.
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
     image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at,
@@ -43,7 +51,8 @@ ON CONFLICT(service_id) DO UPDATE SET
     update_msg          = excluded.update_msg,
     update_started_at   = excluded.update_started_at,
     update_completed_at = excluded.update_completed_at,
-    previous_image       = excluded.previous_image;
+    previous_image       = excluded.previous_image
+WHERE excluded.collected_at >= services.collected_at;
 
 -- name: GetServiceByID :one
 SELECT * FROM services WHERE service_id = ? LIMIT 1;

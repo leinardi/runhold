@@ -19,6 +19,20 @@ func (q *Queries) DeleteStaleVolumes(ctx context.Context, collectedAt string) er
 	return err
 }
 
+const deleteVolumeByNameAndAgent = `-- name: DeleteVolumeByNameAndAgent :exec
+DELETE FROM volumes WHERE volume_name = ? AND agent_id = ?
+`
+
+type DeleteVolumeByNameAndAgentParams struct {
+	VolumeName string
+	AgentID    sql.NullString
+}
+
+func (q *Queries) DeleteVolumeByNameAndAgent(ctx context.Context, arg DeleteVolumeByNameAndAgentParams) error {
+	_, err := q.db.ExecContext(ctx, deleteVolumeByNameAndAgent, arg.VolumeName, arg.AgentID)
+	return err
+}
+
 const getVolumeByNameAndAgent = `-- name: GetVolumeByNameAndAgent :one
 SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1
 `

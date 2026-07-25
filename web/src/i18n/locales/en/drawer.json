@@ -35,7 +35,8 @@
       "downloadTitle": "Download the currently visible log lines",
       "noMatches": "No log lines match your search.",
       "truncatedNote": "Showing the last {cap} retrieved from the engine — choose \"All\" or a wider time range to see more.",
-      "driverUnsupported": "This container's logging driver does not support reading logs back through the Docker API."
+      "driverUnsupported": "This container's logging driver does not support reading logs back through the Docker API.",
+      "streamError": "The log stream ended unexpectedly. Try reopening it."
     },
     "terminal": {
       "sectionAriaLabel": "Terminal",

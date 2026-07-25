@@ -33,15 +33,39 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
+// The backend always returns a ServiceForensics object (declaredRef/resolvedDigest reflect the
+// current image regardless of history), so "empty" can't be tested with a null check — it means
+// no update was ever recorded: no updateState and no rollback.
+const hasUpdateHistory = computed(() =>
+  !!props.forensics && (!!props.forensics.updateState || !!props.forensics.rollback))
+
 const rollbackStatus = computed(() => {
-  if (!props.forensics?.rollback) return 'updating'
-  return props.forensics.rollbackPhase === 'completed' ? 'running' : 'paused'
+  if (props.forensics?.rollback) {
+    switch (props.forensics.rollbackPhase) {
+      case 'completed': return 'running'
+      case 'paused': return 'paused'
+      // 'started', or an unrecognized phase: the rollback is actively in progress, which is
+      // distinct from paused — collapsing them here duplicated the "Rollback started" text
+      // right next to a "Paused" badge.
+      default: return 'updating'
+    }
+  }
+  switch (props.forensics?.updateState) {
+    case 'updating':
+      return 'updating'
+    case 'paused':
+      return 'update-paused'
+    case 'completed':
+      return 'complete'
+    default:
+      return 'updating'
+  }
 })
 </script>
 
 <template>
   <p
-    v-if="!forensics"
+    v-if="!forensics || !hasUpdateHistory"
     class="spec-empty"
   >
     {{ t('workloads.detail.forensicsEmpty') }}
@@ -51,50 +75,50 @@ const rollbackStatus = computed(() => {
     class="forensics-panel"
   >
     <div
-      v-if="forensics.rollback"
+      v-if="forensics!.rollback"
       class="badge-row"
     >
       <ConditionBadge type="rollback-detected" />
       <span
-        v-if="forensics.rollbackPhase"
+        v-if="forensics!.rollbackPhase"
         class="typechip lg"
       >
-        {{ t('workloads.detail.forensics.rollbackPrefix') }} {{ forensics.rollbackPhase }}
+        {{ t('workloads.detail.forensics.rollbackPrefix') }} {{ forensics!.rollbackPhase }}
       </span>
     </div>
 
     <div class="forensic">
       <span class="k">{{ t('workloads.detail.forensics.requestedRef') }}</span>
-      <span class="v mono">{{ forensics.declaredRef }}</span>
+      <span class="v mono">{{ forensics!.declaredRef }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.resolvedDigest') }}</span>
-      <span class="v mono">{{ forensics.resolvedDigest }}</span>
+      <span class="v mono">{{ forensics!.resolvedDigest }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.previousSpec') }}</span>
-      <span class="v mono faint">{{ forensics.previousImage }}</span>
+      <span class="v mono faint">{{ forensics!.previousImage }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.updateState') }}</span>
       <span class="v update-state-cell">
         <StatusBadge :status="rollbackStatus" />
-        <span>{{ forensics.updateState }}</span>
+        <span>{{ forensics!.updateState }}</span>
       </span>
 
       <span class="k">{{ t('workloads.detail.forensics.detail') }}</span>
-      <span class="v faint">{{ forensics.updateMsg }}</span>
+      <span class="v faint">{{ forensics!.updateMsg }}</span>
 
       <span class="k">{{ t('workloads.detail.forensics.window') }}</span>
-      <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics.lastStart, end: forensics.lastEnd }) }}</span>
+      <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics!.lastStart, end: forensics!.lastEnd }) }}</span>
     </div>
 
     <div
-      v-if="forensics.failures && forensics.failures.length"
+      v-if="forensics!.failures && forensics!.failures.length"
       class="failures"
     >
       <div class="section-label">
         {{ t('workloads.detail.forensics.failuresTitle') }}
       </div>
       <div
-        v-for="(failure, i) in forensics.failures"
+        v-for="(failure, i) in forensics!.failures"
         :key="i"
         class="failure-row"
       >

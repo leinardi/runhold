@@ -144,14 +144,27 @@ func (coll *Collector) runEvents(
 		select {
 		case <-ctx.Done():
 			return
-		case evErr := <-errCh:
+		case evErr, ok := <-errCh:
+			if !ok {
+				// Subscription closed (daemon connection dropped); resubscribe.
+				coll.probe.Recheck(ctx)
+
+				return
+			}
+
 			log.Warn("docker events disconnected", slog.String("err", evErr.Error()))
 			// Force an immediate probe re-poll so WaitAvailable won't unblock
 			// with a stale "available" snapshot if the daemon just went away.
 			coll.probe.Recheck(ctx)
 
 			return // outer loop calls WaitAvailable before resubscribing
-		case msg := <-eventCh:
+		case msg, ok := <-eventCh:
+			if !ok {
+				coll.probe.Recheck(ctx)
+
+				return
+			}
+
 			coll.handleEvent(ctx, &msg, sendFn)
 		case <-coll.refreshCh:
 			err := coll.sendSnapshot(ctx, sendFn)
@@ -213,6 +226,12 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 		if err != nil {
 			log.Warn("container update failed", slog.String("err", err.Error()))
 		}
+
+		// A task's own container is what actually emits daemon events (there is no
+		// TaskEventType) — a container die/start is often the first-known sign a task just
+		// failed or started. Refresh tasks here too so failed-task forensics don't wait for
+		// the periodic snapshot (up to resyncInterval, default 5m).
+		coll.sendTaskUpdateBestEffort(ctx, sendFn)
 	case events.ServiceEventType:
 		if isRemove {
 			sendDeltaRemove(sendFn, wire.KindService, msg.Actor.ID)
@@ -224,6 +243,8 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 		if err != nil {
 			log.Warn("service update failed", slog.String("err", err.Error()))
 		}
+
+		coll.sendTaskUpdateBestEffort(ctx, sendFn)
 	case events.NetworkEventType:
 		if isRemove {
 			sendDeltaRemove(sendFn, wire.KindNetwork, msg.Actor.ID)
@@ -320,6 +341,70 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
 		Kinds:    []wire.InventoryKind{wire.KindService},
 		Services: records,
+	})
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// sendTaskUpdateBestEffort refreshes the full task list on a worker-only-visible container
+// event or a service event. It is "best effort" (logs rather than propagates) because it rides
+// along an unrelated event's handling — a failure here must not stop the container/service
+// update it's attached to from being reported.
+func (coll *Collector) sendTaskUpdateBestEffort(ctx context.Context, sendFn SendFn) {
+	err := coll.sendTaskUpdate(ctx, sendFn)
+	if err != nil {
+		logger.L().Warn("task update failed", slog.String("err", err.Error()))
+	}
+}
+
+// sendTaskUpdate refreshes tasks together with the full current services and nodes lists. The
+// hub scrubs a task's service_id/node_id FK against whatever services/nodes came in the *same*
+// payload (hub.go snapshotSteps) — sending tasks alone would make every real reference look
+// dangling and wipe it.
+func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error {
+	coll.mu.RLock()
+	isManager := coll.isManager
+	coll.mu.RUnlock()
+
+	if !isManager {
+		return nil
+	}
+
+	tasks, err := coll.docker.ListTasks(ctx)
+	if err != nil {
+		return fmt.Errorf("list tasks: %w", err)
+	}
+
+	taskRecords := make([]wire.TaskRecord, 0, len(tasks))
+
+	for idx := range tasks {
+		taskRecords = append(taskRecords, taskInfoToRecord(&tasks[idx]))
+	}
+
+	services, err := coll.docker.ListServices(ctx)
+	if err != nil {
+		return fmt.Errorf("list services: %w", err)
+	}
+
+	serviceRecords := make([]wire.ServiceRecord, 0, len(services))
+
+	for idx := range services {
+		serviceRecords = append(serviceRecords, serviceInfoToRecord(&services[idx]))
+	}
+
+	nodes, err := coll.collectNodes(ctx)
+	if err != nil {
+		return fmt.Errorf("nodes: %w", err)
+	}
+
+	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
+		Kinds:    []wire.InventoryKind{wire.KindTask, wire.KindService, wire.KindNode},
+		Tasks:    taskRecords,
+		Services: serviceRecords,
+		Nodes:    nodes,
 	})
 	if err != nil {
 		return err

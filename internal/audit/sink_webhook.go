@@ -57,15 +57,23 @@ func newWebhookSink(cfg *config.AuditSinkConfig) (*webhookSink, error) {
 	}, nil
 }
 
-// redactURL strips any userinfo (credentials) from a URL so it is safe to surface in status pages
-// and logs (security.md §5.7). Config load already rejects such URLs; this is defense in depth.
+// redactURL strips userinfo (credentials), query string, and fragment from a URL so it is safe
+// to surface in status pages and logs (security.md §5.7) — a webhook token is just as often
+// passed as a query parameter (?token=...) as it is via basic-auth userinfo, and /readyz is
+// unauthenticated. Config load already rejects userinfo-carrying URLs; this is defense in depth.
 func redactURL(raw string) string {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.User == nil {
+	if err != nil {
+		return raw
+	}
+
+	if parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" {
 		return raw
 	}
 
 	parsed.User = nil
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
 
 	return parsed.String()
 }

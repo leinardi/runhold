@@ -21,6 +21,7 @@ package hub_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -419,7 +420,7 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 	// Give the hub time to register the session, and drain the "online" agent.status_changed
 	// event so it doesn't get mistaken for a node.status_changed event below.
 	time.Sleep(50 * time.Millisecond)
-	drainEvents(sub, 100*time.Millisecond)
+	drainEvents(sub)
 
 	sendNodeSnapshot(t, ctx, conn, "node-status-1", "ready")
 
@@ -477,14 +478,22 @@ func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
 	defer conn.CloseNow()
 
 	time.Sleep(50 * time.Millisecond)
-	drainEvents(sub, 100*time.Millisecond)
+	drainEvents(sub)
 
 	sendServiceSnapshot(t, ctx, conn, "svc-status-1", "updating")
 
-	firstSnapshotEvent := nextServiceUpdateStatusEvent(sub, 200*time.Millisecond)
-	if firstSnapshotEvent != nil {
+	// "updating" is itself a notable first-seen state (hub.go's notableFirstSeen gate): a
+	// service first observed mid-rollout must still produce the "service update started"
+	// milestone, so this — unlike a first-seen unremarkable state — does publish.
+	firstSnapshotEvent := nextServiceUpdateStatusEvent(sub, 2*time.Second)
+	if firstSnapshotEvent == nil {
+		t.Fatal("expected a service.update_status_changed event on first-seen updating, got none")
+	}
+
+	if firstSnapshotEvent["state"] != "updating" || firstSnapshotEvent["previousState"] != "" ||
+		firstSnapshotEvent["serviceId"] != "svc-status-1" {
 		t.Errorf(
-			"expected no service.update_status_changed on first snapshot, got %+v",
+			"service.update_status_changed payload = %+v, want state=updating previousState=\"\" serviceId=svc-status-1",
 			firstSnapshotEvent,
 		)
 	}
@@ -518,11 +527,346 @@ func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
 	}
 }
 
+// TestUpsertService_PersistsUpdateTransitionHistory guards against the services table's
+// current-state-only column collapsing a multi-phase rollout: every distinct state the rollout
+// passes through must land its own service_update_transitions row, not just the first and the
+// current one, otherwise the timeline's swarm lane and forensics panel cannot reconstruct what
+// actually happened (paused, then rollback_started, then rollback_completed).
+func TestUpsertService_PersistsUpdateTransitionHistory(t *testing.T) {
+	srv, _, agentID, queries := setupHubServerWithQueries(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+
+	for _, state := range []string{"updating", "paused", "rollback_started", "rollback_completed"} {
+		sendServiceSnapshot(t, ctx, conn, "svc-history-1", state)
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	var rows []db.ServiceUpdateTransition
+
+	deadline := time.After(2 * time.Second)
+
+	for {
+		rows, err = queries.ListServiceUpdateTransitionsByService(ctx, "svc-history-1", 10)
+		if err != nil {
+			t.Fatalf("list service update transitions: %v", err)
+		}
+
+		if len(rows) >= 4 {
+			break
+		}
+
+		select {
+		case <-deadline:
+			t.Fatalf("timed out waiting for 4 transition rows, got %d: %+v", len(rows), rows)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+
+	got := make([]string, len(rows))
+	for idx := range rows {
+		got[idx] = rows[idx].State // newest first (query orders DESC)
+	}
+
+	// The very first "updating" observed for a brand-new service still produces a row: it is a
+	// "notable first seen" state (see hub.go upsertService's notableFirstSeen gate) — without it
+	// the timeline's swarm lane would never show "service update started" for a service first
+	// observed mid-rollout.
+	want := []string{"rollback_completed", "rollback_started", "paused", "updating"}
+	if len(got) != len(want) {
+		t.Fatalf("transition states: got %v want %v", got, want)
+	}
+
+	for idx, state := range want {
+		if got[idx] != state {
+			t.Errorf("transition[%d]: got %q want %q (full: %v)", idx, got[idx], state, got)
+		}
+	}
+}
+
+// TestUpsertService_StaleSnapshotDoesNotReverseNewerState covers two managers independently
+// collecting and reporting the same cluster-wide service: a delayed write carrying an older
+// collectedAt must never overwrite a fresher write already committed, and must not record a
+// spurious transition derived from data that was never actually applied. Without the
+// collected_at guard on UpsertService, a late-arriving "updating" snapshot collected before an
+// already-committed "completed" one would revert the row and fabricate a completed->updating
+// transition.
+func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
+	srv, _, agentID, queries := setupHubServerWithQueries(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+
+	const serviceID = "svc-stale-1"
+
+	// The fresher write, as if from a manager that collected later but its message arrived first.
+	sendServiceSnapshotAt(t, ctx, conn, serviceID, "completed", "2026-01-01T10:01:00Z")
+	// The delayed write, collected earlier by a different manager, arriving after.
+	sendServiceSnapshotAt(t, ctx, conn, serviceID, "updating", "2026-01-01T10:00:00Z")
+
+	var svc *db.Service
+
+	deadline := time.After(2 * time.Second)
+
+	for {
+		svc, err = queries.GetServiceByID(ctx, serviceID)
+		if err == nil && svc.CollectedAt == "2026-01-01T10:01:00Z" {
+			break
+		}
+
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("get service: %v", err)
+		}
+
+		select {
+		case <-deadline:
+			t.Fatalf(
+				"timed out waiting for first snapshot to land, service = %+v (err: %v)",
+				svc,
+				err,
+			)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+
+	// Give the stale, second snapshot time to be processed (and rejected) before asserting.
+	time.Sleep(200 * time.Millisecond)
+
+	svc, err = queries.GetServiceByID(ctx, serviceID)
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.UpdateState.String != "completed" {
+		t.Errorf(
+			"update_state = %q after stale write, want it to stay %q (the fresher write)",
+			svc.UpdateState.String, "completed",
+		)
+	}
+
+	rows, err := queries.ListServiceUpdateTransitionsByService(ctx, serviceID, 10)
+	if err != nil {
+		t.Fatalf("list service update transitions: %v", err)
+	}
+
+	if len(rows) != 0 {
+		t.Errorf(
+			"service_update_transitions = %+v, want none: the stale write must not record a"+
+				" completed->updating transition that was never actually applied",
+			rows,
+		)
+	}
+}
+
+// TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent covers a service whose row's
+// agent_id reflects whichever manager last wrote it (UpsertService's ON CONFLICT), not whichever
+// manager's snapshot is currently pruning: once that owning manager disconnects and the service is
+// actually removed from Swarm, a still-connected manager's authoritative "I see zero services"
+// snapshot must still be able to prune the row, even though it was never the one that wrote it.
+func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T) {
+	srv, _, agentA, queries := setupHubServerWithQueries(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+
+	const serviceID = "svc-prune-owner-1"
+
+	// Agent A reports the service first...
+	sendServiceSnapshotAt(t, ctx, connA, serviceID, "", "2020-01-01T00:00:00Z")
+	waitForServiceField(t, ctx, queries, serviceID, func(svc *db.Service) bool {
+		return svc.CollectedAt == "2020-01-01T00:00:00Z"
+	}, "agent A's snapshot to land")
+
+	// ...then agent B reports the same cluster-wide service with a fresher collectedAt, becoming
+	// the row's agent_id owner per UpsertService's ON CONFLICT.
+	sendServiceSnapshotAt(t, ctx, connB, serviceID, "", "2021-01-01T00:00:00Z")
+	waitForServiceField(t, ctx, queries, serviceID, func(svc *db.Service) bool {
+		return svc.AgentID.String == agentB
+	}, "agent B to become the row's owner")
+
+	// Agent B is now gone (disconnected, its manager left the swarm); agent A's next authoritative
+	// snapshot reports zero services — the service was actually removed. Pruning must not be
+	// blocked by the row's agent_id belonging to agent B.
+	emptySnapshot := wire.InventorySnapshotPayload{Kinds: []wire.InventoryKind{wire.KindService}}
+
+	rawPayload, marshalErr := json.Marshal(emptySnapshot)
+	if marshalErr != nil {
+		t.Fatalf("marshal empty snapshot: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, connA, wire.Envelope{
+		Type:    wire.TypeInventorySnapshot,
+		ID:      "snapshot-empty",
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write empty snapshot: %v", writeErr)
+	}
+
+	deadline := time.After(2 * time.Second)
+
+	for {
+		_, err := queries.GetServiceByID(ctx, serviceID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return
+		}
+
+		select {
+		case <-deadline:
+			t.Fatalf(
+				"timed out waiting for agent A's empty snapshot to prune the row owned by agent B",
+			)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
+// dialSecondTestAgent enrolls and dials a second agent (agentB) alongside the already-enrolled
+// agentA, for tests that need two independent manager connections. Both sockets are closed via
+// t.Cleanup.
+func dialSecondTestAgent(
+	t *testing.T,
+	ctx context.Context,
+	srv *httptest.Server,
+	agentA string,
+	queries *db.Queries,
+) (connA, connB *websocket.Conn, agentB string) {
+	t.Helper()
+
+	agentB = "test-agent-hub-fk-2"
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentB,
+		TokenHash:     tokenHash,
+		Hostname:      "hub-test-host-fk-2",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert second agent: %v", err)
+	}
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	connA, respA, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentA + ":rawtoken"}},
+	})
+	if respA != nil && respA.Body != nil {
+		respA.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial agent A: %v", err)
+	}
+
+	t.Cleanup(func() { connA.CloseNow() })
+
+	connB, respB, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentB + ":rawtoken"}},
+	})
+	if respB != nil && respB.Body != nil {
+		respB.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial agent B: %v", err)
+	}
+
+	t.Cleanup(func() { connB.CloseNow() })
+
+	time.Sleep(50 * time.Millisecond)
+
+	return connA, connB, agentB
+}
+
+// waitForServiceField polls GetServiceByID(serviceID) until match reports true, or fails the test
+// after 2s. what describes the condition being waited for, for the timeout message.
+func waitForServiceField(
+	t *testing.T,
+	ctx context.Context,
+	queries *db.Queries,
+	serviceID string,
+	match func(*db.Service) bool,
+	what string,
+) {
+	t.Helper()
+
+	deadline := time.After(2 * time.Second)
+
+	for {
+		svc, err := queries.GetServiceByID(ctx, serviceID)
+		if err == nil && match(svc) {
+			return
+		}
+
+		select {
+		case <-deadline:
+			t.Fatalf("timed out waiting for %s", what)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
 func sendServiceSnapshot(
 	t *testing.T,
 	ctx context.Context,
 	conn *websocket.Conn,
 	serviceID, updateState string,
+) {
+	t.Helper()
+
+	sendServiceSnapshotAt(t, ctx, conn, serviceID, updateState, "")
+}
+
+// sendServiceSnapshotAt is sendServiceSnapshot with explicit control over the record's
+// collectedAt, for tests that need to construct an out-of-order arrival between two snapshots.
+func sendServiceSnapshotAt(
+	t *testing.T,
+	ctx context.Context,
+	conn *websocket.Conn,
+	serviceID, updateState, collectedAt string,
 ) {
 	t.Helper()
 
@@ -534,6 +878,7 @@ func sendServiceSnapshot(
 			Mode:        "replicated",
 			ImageRef:    "nginx:1.27",
 			UpdateState: updateState,
+			CollectedAt: collectedAt,
 		}},
 	}
 
@@ -544,7 +889,7 @@ func sendServiceSnapshot(
 
 	env := wire.Envelope{
 		Type:    wire.TypeInventorySnapshot,
-		ID:      "snapshot-" + updateState,
+		ID:      "snapshot-" + updateState + "-" + collectedAt,
 		Payload: rawPayload,
 	}
 
@@ -579,9 +924,9 @@ func nextServiceUpdateStatusEvent(
 	}
 }
 
-// drainEvents discards every event currently buffered (or arriving within timeout) on sub.
-func drainEvents(sub *eventbus.Subscription, timeout time.Duration) {
-	deadline := time.After(timeout)
+// drainEvents discards every event currently buffered (or arriving within 100ms) on sub.
+func drainEvents(sub *eventbus.Subscription) {
+	deadline := time.After(100 * time.Millisecond)
 
 	for {
 		select {
@@ -1227,7 +1572,7 @@ func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
 	defer conn.CloseNow()
 
 	time.Sleep(50 * time.Millisecond)
-	drainEvents(sub, 100*time.Millisecond)
+	drainEvents(sub)
 
 	occurred := time.Now().UTC().Truncate(time.Second)
 
@@ -1284,6 +1629,238 @@ func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
 
 	if !stored[0].OccurredAt.Equal(occurred) {
 		t.Errorf("stored occurred_at: got %v, want %v", stored[0].OccurredAt, occurred)
+	}
+}
+
+// TestHandleDockerEvent_RejectsUnknownType guards against the controller trusting an arbitrary
+// "type" string on the wire: it cannot verify a forwarded event actually came from a daemon, so
+// it must re-apply the same allow-list the agent's own Docker subscription uses
+// (dockerclient.Subscribe: container/service/network/volume) rather than accepting anything with
+// a non-empty type/action.
+func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
+	srv, agentID, bus, queries := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub)
+
+	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
+		Type:       "plugin", // not in allowedDockerEventTypes
+		Action:     "install",
+		ActorID:    "evt-bad-type",
+		OccurredAt: time.Now().UTC(),
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal docker event: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeDockerEvent,
+		ID:      "docker-event-bad-type",
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write docker event: %v", writeErr)
+	}
+
+	if published := nextDockerEvent(sub, 300*time.Millisecond); published != nil {
+		t.Errorf("expected an unrecognized event type to be dropped, got %+v", published)
+	}
+
+	stored, err := queries.ListDockerEventsByService(ctx, "evt-bad-type", 10)
+	if err != nil {
+		t.Fatalf("list stored docker events: %v", err)
+	}
+
+	if len(stored) != 0 {
+		t.Errorf("expected no persisted rows for an unrecognized event type, got %d", len(stored))
+	}
+}
+
+// TestHandleDockerEvent_ClampsFutureTimestamp guards against a malformed or compromised agent
+// injecting an event with a far-future occurred_at: docker_events.occurred_at is the retention
+// cutoff column, so an event timestamped years ahead would never age out under a normal
+// time-based prune sweep.
+func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
+	srv, agentID, bus, queries := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub)
+
+	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
+		Type:        "container",
+		Action:      "die",
+		ActorID:     "cnt-future",
+		ContainerID: "cnt-future",
+		OccurredAt:  time.Now().UTC().AddDate(1, 0, 0), // a year ahead
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal docker event: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeDockerEvent,
+		ID:      "docker-event-future",
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write docker event: %v", writeErr)
+	}
+
+	published := nextDockerEvent(sub, 2*time.Second)
+	if published == nil {
+		t.Fatal("expected a docker.event on the bus, got none")
+	}
+
+	if published.OccurredAt.After(time.Now().UTC().Add(time.Minute)) {
+		t.Errorf("published occurred_at %v was not clamped to server time", published.OccurredAt)
+	}
+
+	stored, err := queries.ListDockerEventsByContainer(ctx, "cnt-future", 10)
+	if err != nil {
+		t.Fatalf("list stored docker events: %v", err)
+	}
+
+	if len(stored) != 1 {
+		t.Fatalf("stored events: got %d, want 1", len(stored))
+	}
+
+	if stored[0].OccurredAt.After(time.Now().UTC().Add(time.Minute)) {
+		t.Errorf("stored occurred_at %v was not clamped to server time", stored[0].OccurredAt)
+	}
+}
+
+// TestHandleDockerEvent_FiltersNonAllowlistedAttributes guards against a compromised or buggy
+// agent forwarding arbitrary Docker actor attributes: the daemon puts every label of the object
+// (including operator-authored labels and environment-derived values) into Actor.Attributes, so
+// the controller must re-apply the same allow-list the agent's own collector uses rather than
+// trusting whatever "attributes" map arrives on the wire (wire-protocol.md: operator labels and
+// environment values must never be forwarded or persisted).
+func TestHandleDockerEvent_FiltersNonAllowlistedAttributes(t *testing.T) {
+	srv, agentID, bus, queries := setupHubServerWithBus(t)
+
+	sub := bus.Subscribe()
+	defer sub.Unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + agentID + ":rawtoken"}},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	time.Sleep(50 * time.Millisecond)
+	drainEvents(sub)
+
+	rawPayload, marshalErr := json.Marshal(wire.DockerEventPayload{
+		Type:        "container",
+		Action:      "die",
+		ActorID:     "cnt-attr-1",
+		ContainerID: "cnt-attr-1",
+		Attributes: map[string]string{
+			"exitCode": "137",
+			"password": "secret",
+			"env.FOO":  "bar",
+		},
+		OccurredAt: time.Now().UTC(),
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal docker event: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeDockerEvent,
+		ID:      "docker-event-attrs",
+		Payload: rawPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write docker event: %v", writeErr)
+	}
+
+	published := nextDockerEvent(sub, 2*time.Second)
+	if published == nil {
+		t.Fatal("expected a docker.event on the bus, got none")
+	}
+
+	if _, ok := published.Attributes["password"]; ok {
+		t.Error("published event carried a non-allow-listed attribute")
+	}
+
+	if published.Attributes["exitCode"] != "137" {
+		t.Errorf("published exitCode: got %q, want 137", published.Attributes["exitCode"])
+	}
+
+	stored, err := queries.ListDockerEventsByContainer(ctx, "cnt-attr-1", 10)
+	if err != nil {
+		t.Fatalf("list stored docker events: %v", err)
+	}
+
+	if len(stored) != 1 {
+		t.Fatalf("stored events: got %d, want 1", len(stored))
+	}
+
+	if _, ok := stored[0].Attributes["password"]; ok {
+		t.Error("stored event carried a non-allow-listed attribute")
+	}
+
+	if _, ok := stored[0].Attributes["env.FOO"]; ok {
+		t.Error("stored event carried a non-allow-listed attribute")
+	}
+
+	if stored[0].Attributes["exitCode"] != "137" {
+		t.Errorf("stored exitCode: got %q, want 137", stored[0].Attributes["exitCode"])
 	}
 }
 
@@ -1404,6 +1981,40 @@ func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
 
 	if got := agentConnectedValue(t, agentID); got != 1 {
 		t.Errorf("runhold_agent_connected = %v, want 1", got)
+	}
+}
+
+// TestConnect_ReconnectClosesStaleSession guards against a superseded connection staying live
+// and able to ingest: without register() force-closing it, a slow-closing proxy or a stray
+// in-flight message on the old socket could still be written to the DB concurrently with the
+// new session, corrupting service/container state or duplicating timeline events. Unlike the
+// tests above, this one does NOT close the stale connection itself — the server must do it.
+func TestConnect_ReconnectClosesStaleSession(t *testing.T) {
+	srv, _, agentID, _ := setupHubServerWithQueries(t)
+
+	stale := dialHubAgent(t, srv, agentID)
+	defer stale.CloseNow()
+
+	current := dialHubAgent(t, srv, agentID)
+	defer current.CloseNow()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// The stale socket was never closed by this test — only a reconnect happened. If the server
+	// hasn't force-closed it, this read blocks until the context deadline instead of failing
+	// immediately with a close error.
+	var env wire.Envelope
+
+	err := wsjson.Read(ctx, stale, &env)
+	if err == nil {
+		t.Fatal(
+			"read on stale session: got nil error, want the server to have closed it on reconnect",
+		)
+	}
+
+	if ctx.Err() != nil {
+		t.Fatalf("read on stale session timed out instead of failing closed: %v", err)
 	}
 }
 

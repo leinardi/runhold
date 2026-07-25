@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import WorkloadDetailPage from './WorkloadDetailPage.vue'
@@ -141,6 +141,32 @@ describe('WorkloadDetailPage terminal action gating', () => {
     routerMocks.replace.mockClear()
   })
 
+  // listTasks/listNodes are module-scoped mocks; tests below override them with a persistent
+  // mockResolvedValue (TanStack Query issues more than one call per mount here), so restore the
+  // shared defaults afterwards to avoid leaking fixtures into later tests/describe blocks.
+  afterEach(async () => {
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({ items: [], total: 0 })
+    const { listNodes } = await import('@/api/nodes')
+    vi.mocked(listNodes).mockResolvedValue([])
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+  })
+
+  // The backend's own agent-offline flag (service.flags) must gate actions even when the
+  // client-side tasks/nodes derivation would otherwise say "not blocked" — e.g. while those
+  // queries are still pending, or after they've errored and TanStack Query is left holding `[]`.
+  it('disables the Terminal action when service.flags reports agent-offline, regardless of tasks/nodes', async () => {
+    sessionMocks.isAdmin.value = true
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, flags: ['agent-offline'] })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+  })
+
   it('disables the Terminal action for a viewer', async () => {
     sessionMocks.isAdmin.value = false
     const wrapper = mountPage()
@@ -155,6 +181,66 @@ describe('WorkloadDetailPage terminal action gating', () => {
     await flushPromises()
 
     expectActionEnabled(wrapper, 'Terminal')
+  })
+
+  // Retention keeps shutdown/replaced tasks in the list for 7 days. A task's old node going
+  // offline after the service was rescheduled elsewhere must not block actions — only the
+  // node(s) the service is currently desired to run on should count.
+  it('enables the Terminal action when only a historical (non-running) task sits on an offline node', async () => {
+    sessionMocks.isAdmin.value = true
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({
+      items: [
+        { taskId: 'task-old', nodeId: 'node-offline', desiredState: 'shutdown', currentState: 'shutdown' },
+        { taskId: 'task-current', nodeId: 'node-online', desiredState: 'running', currentState: 'running' },
+      ],
+      total: 2,
+    } as never)
+    const { listNodes } = await import('@/api/nodes')
+    vi.mocked(listNodes).mockResolvedValue([
+      { nodeId: 'node-offline', hostname: 'node-offline', agentStatus: 'offline' },
+      { nodeId: 'node-online', hostname: 'node-online', agentStatus: 'online' },
+    ] as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionEnabled(wrapper, 'Terminal')
+  })
+
+  it('disables the Terminal action when the currently desired task node is offline', async () => {
+    sessionMocks.isAdmin.value = true
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockResolvedValue({
+      items: [
+        { taskId: 'task-current', nodeId: 'node-offline', desiredState: 'running', currentState: 'running' },
+      ],
+      total: 1,
+    } as never)
+    const { listNodes } = await import('@/api/nodes')
+    vi.mocked(listNodes).mockResolvedValue([
+      { nodeId: 'node-offline', hostname: 'node-offline', agentStatus: 'offline' },
+    ] as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
+  })
+
+  // service.flags is authoritative when it loaded, but says nothing about reachability if it
+  // hasn't caught up to a very recent agent-offline event yet. A genuine failure of the
+  // tasks/nodes queries (not just still loading) must not silently fall back to "no offline nodes
+  // found" — that's indistinguishable from actually being reachable.
+  it('disables the Terminal action when the tasks query fails, even though service.flags does not report agent-offline', async () => {
+    sessionMocks.isAdmin.value = true
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockRejectedValue(new Error('network error'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
   })
 })
 
@@ -323,5 +409,19 @@ describe('WorkloadDetailPage event timeline', () => {
 
     expect(wrapper.findAll('.tl-row')).toHaveLength(0)
     expect(wrapper.text()).toContain('No Docker events, task changes, or Runhold operations')
+  })
+
+  // The design system's loading-skeleton contract requires the skeleton to match the resolved
+  // layout (same row/column shape) rather than a plain loading sentence.
+  it('shows layout-matching skeleton rows while the timeline is loading, not plain text', async () => {
+    const { listServiceTimeline } = await import('@/api/services')
+    vi.mocked(listServiceTimeline).mockReturnValueOnce(new Promise(() => {}))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('.tl-row').length).toBeGreaterThan(0)
+    expect(wrapper.find('.tl-skel-tm').exists()).toBe(true)
+    expect(wrapper.find('[role="status"]').exists()).toBe(true)
   })
 })

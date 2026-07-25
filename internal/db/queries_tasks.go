@@ -201,9 +201,11 @@ func (qrs *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
 	return tasks, nil
 }
 
-// DeleteStaleTasks removes task rows collected before the given RFC 3339 timestamp.
+// DeleteStaleTasks removes terminal task rows (complete/failed/shutdown/rejected/orphaned/remove)
+// whose finished_at (or created_at/collected_at fallback) is before the given RFC 3339
+// timestamp.
 func (qrs *Queries) DeleteStaleTasks(ctx context.Context, before string) error {
-	err := qrs.generated.DeleteStaleTasks(ctx, before)
+	err := qrs.generated.DeleteStaleTasks(ctx, sql.NullString{String: before, Valid: before != ""})
 	if err != nil {
 		return fmt.Errorf("delete stale tasks: %w", err)
 	}

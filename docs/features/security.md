@@ -66,7 +66,6 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 | View logs | ✓ | ✓ |
 | View audit log | ✓ | ✓ |
 | View maintenance run reports | ✓ | ✓ |
-| View metrics | ✓ | ✓ |
 | Restart containers/services |  | ✓ |
 | Remove containers/services |  | ✓ |
 | Open terminal |  | ✓ |
@@ -77,6 +76,12 @@ Runhold uses a **2-role model: `viewer` and `admin`.**
 | View settings |  | ✓ |
 
 OIDC claims or local admin configuration maps users to these roles. API tokens carry a role at issuance.
+
+The Prometheus metrics endpoint (§7.8 of [Metrics](observability/metrics.md)) sits outside this
+role model entirely: it is not mounted under `/api` and carries no auth check of its own — when an
+operator enables it, anyone who can reach the configured path can scrape it. It is disabled by
+default; enabling it is an explicit opt-in that the operator is expected to pair with network
+placement (private interface, reverse-proxy allowlist) rather than a viewer/admin check.
 
 Sensitive areas that always require `admin`:
 
@@ -152,6 +157,14 @@ Requirements:
 - Delivery failures should be visible in health/status pages.
 - Secrets and terminal contents must never be exported.
 - Exported events should include operation IDs so external logs can be correlated with Runhold UI history.
+
+**Delivery semantics (as implemented):** best-effort, at-most-once. Each event gets a single
+delivery attempt through a bounded per-sink queue; there is no retry, no outbox, and no replay —
+a delivery failure or a full queue drops the event (counted in the `/readyz` `auditSinks` status,
+never retried). This satisfies "must not block the runtime operation" but is not a
+compliance-grade export guarantee: an operator whose compliance posture requires audit events to
+reliably reach an external system should treat these sinks as a live-visibility aid, not a system
+of record — the local `audit_events` table remains the durable one.
 
 ## Related
 

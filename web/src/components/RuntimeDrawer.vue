@@ -112,6 +112,7 @@ const logsError = ref<string | null>(null)
 const logsEnded = ref(false)
 const logsEndCode = ref<string | null>(null)
 const logsEndMessage = ref<string | null>(null)
+const logsEndReason = ref<string | null>(null)
 
 interface TerminalTaskOption {
   containerId: string
@@ -348,6 +349,7 @@ async function startLogs() {
   logsEnded.value = false
   logsEndCode.value = null
   logsEndMessage.value = null
+  logsEndReason.value = null
   logsLines.value = []
   try {
     const options = buildLogsOptions()
@@ -366,6 +368,7 @@ async function startLogs() {
         logsEnded.value = true
         logsEndCode.value = info.code ?? null
         logsEndMessage.value = info.message ?? null
+        logsEndReason.value = info.reason ?? null
       },
     )
   } catch (err) {
@@ -763,6 +766,16 @@ onUnmounted(() => {
               />
               {{ logsEndMessage || t('drawer.logs.driverUnsupported') }}
             </div>
+            <div
+              v-else-if="logsEndReason === 'error' && !filteredLogLines.length"
+              class="runtime-state runtime-state--error logs-empty"
+            >
+              <AlertCircle
+                :size="15"
+                aria-hidden="true"
+              />
+              {{ logsEndMessage || t('drawer.logs.streamError') }}
+            </div>
             <template v-else-if="filteredLogLines.length">
               <div
                 v-for="(line, index) in filteredLogLines"
@@ -772,7 +785,13 @@ onUnmounted(() => {
                 {{ formatLogLine(line) }}
               </div>
               <div
-                v-if="logsEnded"
+                v-if="logsEnded && logsEndReason === 'error'"
+                class="ln"
+              >
+                <span class="mg runtime-state--error">{{ logsEndMessage || t('drawer.logs.streamError') }}</span>
+              </div>
+              <div
+                v-else-if="logsEnded"
                 class="ln"
               >
                 <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>

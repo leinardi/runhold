@@ -117,6 +117,110 @@ func TestServicesTimeline_MergesAllLanes(t *testing.T) {
 	}
 }
 
+// TestServicesTimeline_SwarmLaneShowsFullRolloutHistory guards against the swarm lane collapsing
+// a multi-phase rollout (updating -> paused -> rollback_started -> rollback_completed) down to
+// just start+current: the services row only ever holds the current state, so the lane must be
+// built from the persisted service_update_transitions history, not derived from svc alone.
+func TestServicesTimeline_SwarmLaneShowsFullRolloutHistory(t *testing.T) {
+	queries := openTestDB(t)
+	seedTimelineFixture(t, queries)
+
+	ctx := context.Background()
+
+	transitions := []struct {
+		state    string
+		previous string
+		message  string
+		at       time.Time
+	}{
+		{"updating", "", "", time.Date(2026, time.January, 2, 15, 0, 0, 0, time.UTC)},
+		{
+			"paused",
+			"updating",
+			"task failed",
+			time.Date(2026, time.January, 2, 15, 2, 0, 0, time.UTC),
+		},
+		{"rollback_started", "paused", "", time.Date(2026, time.January, 2, 15, 4, 0, 0, time.UTC)},
+		{
+			"rollback_completed",
+			"rollback_started",
+			"",
+			time.Date(2026, time.January, 2, 15, 6, 0, 0, time.UTC),
+		},
+	}
+
+	for _, tr := range transitions {
+		err := queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+			ServiceID:     "svc-1",
+			State:         tr.state,
+			PreviousState: tr.previous,
+			Message:       tr.message,
+			OccurredAt:    tr.at,
+		})
+		if err != nil {
+			t.Fatalf("insert service update transition %s: %v", tr.state, err)
+		}
+	}
+
+	resp := getTimeline(t, queries, "")
+
+	var swarmActions []string
+
+	for _, item := range resp.Items {
+		if item.Source == "swarm" {
+			swarmActions = append(swarmActions, item.Action)
+		}
+	}
+
+	want := []string{"rollback_completed", "rollback_started", "paused", "updating"} // newest first
+	if len(swarmActions) != len(want) {
+		t.Fatalf("swarm lane entries: got %v want %v", swarmActions, want)
+	}
+
+	for idx, action := range want {
+		if swarmActions[idx] != action {
+			t.Errorf(
+				"swarm lane[%d]: got %q want %q (full: %v)",
+				idx,
+				swarmActions[idx],
+				action,
+				swarmActions,
+			)
+		}
+	}
+}
+
+// TestServicesTimeline_AuditLaneScopedByTargetType guards against an audit event for a different
+// resource type reusing the same target_id (e.g. a node ID that happens to collide with a
+// service ID) leaking into the service timeline — target_id alone is not unique across resource
+// types, so the lookup must also scope by target_type.
+func TestServicesTimeline_AuditLaneScopedByTargetType(t *testing.T) {
+	queries := openTestDB(t)
+	seedTimelineFixture(t, queries)
+
+	err := queries.InsertAuditEvent(context.Background(), &db.InsertAuditEventParams{
+		OperationID: "op-node-collision",
+		Trigger:     "manual",
+		Actor:       "roberto",
+		TargetType:  "node",
+		TargetID:    "svc-1",
+		Action:      "node_drain",
+		Result:      "success",
+		StartedAt:   time.Date(2026, time.January, 2, 15, 4, 55, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("insert colliding audit event: %v", err)
+	}
+
+	resp := getTimeline(t, queries, "")
+
+	for _, item := range resp.Items {
+		if item.Source == "audit" && item.Action == "node_drain" {
+			t.Errorf("service timeline leaked a node-scoped audit event: %#v", item)
+		}
+	}
+}
+
 // TestServicesTimeline_NotifyLaneScopedByTargetType guards against a dispatch record for a
 // different resource type reusing the same target_id (e.g. an agent ID that happens to collide
 // with a service ID) leaking into the service timeline — target_id alone is not unique across

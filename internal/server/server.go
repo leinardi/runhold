@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -303,6 +304,50 @@ func (srv *Server) StartEventRetention(ctx context.Context, cfg config.EventsCon
 	}()
 }
 
+// StartTaskRetention starts the background sweep that prunes terminal (complete/failed/
+// shutdown/rejected/orphaned/remove) Swarm task rows older than the configured retention window
+// (data-model.md "tasks": default 7 days). The first sweep runs immediately for the same reason
+// StartEventRetention's does.
+func (srv *Server) StartTaskRetention(ctx context.Context, cfg config.TasksConfig) {
+	go func() {
+		ticker := time.NewTicker(cfg.PruneInterval)
+		defer ticker.Stop()
+
+		for {
+			srv.pruneTasks(ctx, cfg.Retention)
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
+// StartServiceUpdateHistoryRetention starts the background sweep that prunes persisted Swarm
+// rollout-state transitions (service_update_transitions) older than the configured retention
+// window. The first sweep runs immediately for the same reason StartEventRetention's does.
+func (srv *Server) StartServiceUpdateHistoryRetention(
+	ctx context.Context,
+	cfg config.ServiceUpdateHistoryConfig,
+) {
+	go func() {
+		ticker := time.NewTicker(cfg.PruneInterval)
+		defer ticker.Stop()
+
+		for {
+			srv.pruneServiceUpdateTransitions(ctx, cfg.Retention)
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
 // StartMaintenance recovers any run left in "running" status by a previous crash — this must
 // happen before the scheduler starts dispatching, so a crash never leaves a stale row masking a
 // real in-flight run (maintenance.md §10.11) — then starts the maintenance scheduler.
@@ -386,6 +431,22 @@ func (srv *Server) pruneDockerEvents(ctx context.Context, retention time.Duratio
 	}
 }
 
+func (srv *Server) pruneTasks(ctx context.Context, retention time.Duration) {
+	before := time.Now().UTC().Add(-retention).Format(time.RFC3339)
+
+	err := srv.queries.DeleteStaleTasks(ctx, before)
+	if err != nil {
+		logger.L().Warn("prune tasks", slog.String("err", err.Error()))
+	}
+}
+
+func (srv *Server) pruneServiceUpdateTransitions(ctx context.Context, retention time.Duration) {
+	err := srv.queries.DeleteStaleServiceUpdateTransitions(ctx, time.Now().UTC().Add(-retention))
+	if err != nil {
+		logger.L().Warn("prune service update transitions", slog.String("err", err.Error()))
+	}
+}
+
 func (srv *Server) buildRouter() *chi.Mux {
 	authMW := srv.buildAuthMiddleware()
 
@@ -419,7 +480,16 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 			protectedRouter.Get("/me", srv.handleMe)
 			protectedRouter.Get("/server/info", srv.handleServerInfo)
-			protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
+
+			// _debug/audit lets any authenticated viewer write an arbitrary successful audit
+			// event — it exists only so e2e tests can generate audit rows without driving a
+			// real mutating action end-to-end. It is deliberately absent from api/openapi.yaml
+			// and must never be reachable in a real deployment, so it is gated behind an
+			// undocumented env var that nothing in config.go or the docs ever sets.
+			if debugEndpointsEnabled() {
+				protectedRouter.Post("/_debug/audit", srv.handleDebugAudit)
+			}
+
 			protectedRouter.Get("/agents", srv.agentsHdl.List)
 			protectedRouter.Get("/nodes", srv.nodesHdl.List)
 			protectedRouter.Get("/nodes/{id}", srv.nodesHdl.Get)
@@ -667,6 +737,14 @@ func (srv *Server) handleServerInfo(resp http.ResponseWriter, _ *http.Request) {
 
 		return
 	}
+}
+
+// debugEndpointsEnvVar gates the test-only /_debug/audit route. Intentionally not part of
+// config.go / RUNHOLD_ env parsing: it must stay off unless a test harness sets it directly.
+const debugEndpointsEnvVar = "RUNHOLD_DEBUG_ENDPOINTS"
+
+func debugEndpointsEnabled() bool {
+	return os.Getenv(debugEndpointsEnvVar) == "true"
 }
 
 func (srv *Server) handleDebugAudit(resp http.ResponseWriter, req *http.Request) {

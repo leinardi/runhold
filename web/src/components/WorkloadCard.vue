@@ -112,6 +112,27 @@ const showRefreshDigest = computed(() =>
   props.service.updateState === 'update-available',
 )
 
+// Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
+// while an update/rollback is in flight") — mirrors WorkloadDetailPage.vue's inFlight computed so
+// the card and detail page never drift on when overlapping actions are blocked.
+// completed/rollback_completed are terminal, not in-flight; an absent updateState means the
+// service has no update history at all.
+const inFlightUpdateStates = new Set(['updating', 'paused', 'rollback_started', 'rollback_paused'])
+const inFlight = computed(() => {
+  const state = props.service.forensics?.updateState
+  return !!state && inFlightUpdateStates.has(state)
+})
+
+// Refresh digest and Force refresh both dispatch to admin-only endpoints (server.go's adminRouter
+// group), so both must gate on isAdmin too — not just agent-offline/in-flight — or a viewer sees
+// an enabled button that 403s on click.
+const refreshDigestBlocked = computed(() => props.stale === true || !isAdmin.value || inFlight.value)
+const refreshDigestBlockedHint = computed(() => {
+  if (props.stale) return staleTooltip
+  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+  return t('workloads.card.hint.inFlight')
+})
+
 function navigateToDetail() {
   void router.push(`/workloads/${props.service.serviceId}`)
 }
@@ -125,6 +146,7 @@ function handleKeyDown(e: KeyboardEvent) {
 
 async function handleRestart(e: Event) {
   e.stopPropagation()
+  if (inFlight.value) return
   try {
     await restartService(props.service.serviceId)
     toast.success(t('toast.workload.restartStarted', { name: props.service.name }), {
@@ -168,6 +190,7 @@ async function handleCopyId(e: Event) {
 }
 
 async function doRefreshDigest(force: boolean) {
+  if (inFlight.value) return
   try {
     await refreshDigest(props.service.serviceId, force)
     toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
@@ -211,10 +234,11 @@ function actionTarget(): WorkloadActionTarget {
 const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
 const restartIcon = restartActionDef.icon
 const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
-const restartDisabled = computed(() => !!restartReasonCode.value)
+const restartDisabled = computed(() => !!restartReasonCode.value || inFlight.value)
 const restartHint = computed(() => {
   if (restartReasonCode.value === 'agentOffline') return staleTooltip
   if (restartReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (inFlight.value) return t('workloads.card.hint.inFlight')
   return undefined
 })
 
@@ -458,20 +482,20 @@ const terminalHint = computed(() => {
               <RootDropdownMenuItem
                 v-if="showForceRefresh"
                 as-child
-                :disabled="stale"
+                :disabled="refreshDigestBlocked"
                 @select.prevent
               >
                 <button
                   class="ovf-item"
-                  :disabled="stale || undefined"
+                  :disabled="refreshDigestBlocked || undefined"
                   @click="handleForceRefresh"
                 >
                   <RefreshCw :size="15" />
                   {{ t('workloads.card.action.forceRefresh') }}
                   <span
-                    v-if="stale"
+                    v-if="refreshDigestBlocked"
                     class="ovf-hint"
-                  >{{ t('workloads.card.hint.agentOffline') }}</span>
+                  >{{ refreshDigestBlockedHint }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -526,9 +550,9 @@ const terminalHint = computed(() => {
 
       <!-- Refresh digest — conditional primary, right-aligned -->
       <span
-        v-if="showRefreshDigest && stale"
+        v-if="showRefreshDigest && refreshDigestBlocked"
         class="refresh-primary"
-        :title="staleTooltip"
+        :title="refreshDigestBlockedHint"
       >
         <Button
           variant="default"

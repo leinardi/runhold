@@ -121,6 +121,33 @@ func (qrs *Queries) DeleteStaleVolumes(ctx context.Context, before string) error
 	return nil
 }
 
+// DeleteVolumeByNameAndAgentParams holds the parameters for DeleteVolumeByNameAndAgent.
+type DeleteVolumeByNameAndAgentParams struct {
+	VolumeName string
+	AgentID    string
+}
+
+// DeleteVolumeByNameAndAgent removes the volume row identified by name and owning agent.
+func (qrs *Queries) DeleteVolumeByNameAndAgent(
+	ctx context.Context,
+	params *DeleteVolumeByNameAndAgentParams,
+) error {
+	err := qrs.generated.DeleteVolumeByNameAndAgent(ctx, sqlcgen.DeleteVolumeByNameAndAgentParams{
+		VolumeName: params.VolumeName,
+		AgentID:    sql.NullString{String: params.AgentID, Valid: params.AgentID != ""},
+	})
+	if err != nil {
+		return fmt.Errorf(
+			"delete volume %q for agent %q: %w",
+			params.VolumeName,
+			params.AgentID,
+			err,
+		)
+	}
+
+	return nil
+}
+
 func volumeFromRow(row *sqlcgen.Volume) Volume {
 	return Volume{
 		ID:          row.ID,
