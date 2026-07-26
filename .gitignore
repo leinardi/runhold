@@ -31,8 +31,9 @@ vendor/
 # macOS cruft
 .DS_Store
 
-# Node — screenshot tooling only (scripts/node_modules auto-installed by make docs-screenshots)
-scripts/node_modules/
+# Node — any node_modules/ anywhere in the repo (e.g. scripts/node_modules auto-installed by
+# make docs-screenshots, or a stray one from running an npm/vitest command from the wrong cwd)
+node_modules/
 scripts/package.json
 scripts/package-lock.json
 
