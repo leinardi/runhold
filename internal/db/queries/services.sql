@@ -19,19 +19,28 @@
 -- Every manager-role agent independently collects and reports the whole cluster's services, so a
 -- delayed message from one manager must never overwrite a fresher write another manager already
 -- committed. The WHERE guard makes the UPDATE branch a no-op (0 rows affected, checked by the
--- caller in internal/transport/hub/hub.go) instead of reverting to stale data. Ties (equal
--- collected_at) are allowed through, since neither writer can be considered staler than the other.
+-- caller in internal/transport/hub/hub.go) instead of reverting to stale data. version (Swarm's
+-- own raft object version, see migration 026) is the primary ordering: it is clock-independent,
+-- so it is correct even when two managers' snapshots land within the same collected_at second or
+-- their wall clocks are skewed. collected_at only breaks a tie on equal version -- i.e. the
+-- object genuinely did not change between the two writes, so neither can be considered staler.
+-- version = 0 means "unknown" (a pre-upgrade agent that predates this column, decoding as the
+-- Go zero value, not a real Swarm version) rather than "definitely oldest" -- if either side is
+-- 0 the guard falls back to collected_at alone, exactly as it behaved before version existed.
+-- Without this, the first agent upgraded to report a real version permanently locks out every
+-- other still-old agent's writes for that row (0 can never beat a positive version), freezing
+-- that row's state for the rest of the rolling upgrade.
 -- NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
 -- when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
 -- "ON CONFLICT ... WHERE" query.
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
     image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at,
-    update_state, update_msg, update_started_at, update_completed_at, previous_image
+    version, update_state, update_msg, update_started_at, update_completed_at, previous_image
 ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(service_id) DO UPDATE SET
     agent_id          = excluded.agent_id,
@@ -47,21 +56,72 @@ ON CONFLICT(service_id) DO UPDATE SET
     labels            = excluded.labels,
     spec_json         = excluded.spec_json,
     collected_at      = excluded.collected_at,
+    version              = excluded.version,
     update_state        = excluded.update_state,
     update_msg          = excluded.update_msg,
     update_started_at   = excluded.update_started_at,
     update_completed_at = excluded.update_completed_at,
     previous_image       = excluded.previous_image
-WHERE excluded.collected_at >= services.collected_at;
+WHERE (
+        (excluded.version = 0 OR services.version = 0)
+        AND excluded.collected_at >= services.collected_at
+      )
+   OR (
+        excluded.version > 0 AND services.version > 0
+        AND (
+              excluded.version > services.version
+           OR (excluded.version = services.version AND excluded.collected_at >= services.collected_at)
+        )
+      );
 
+-- Every read below replaces the stored replicas_running column with a live count from tasks
+-- rather than trusting services.replicas_running as written. Docker's own ServiceStatus.
+-- RunningTasks (what dockerclient/services.go stores into that column) is a computed aggregate
+-- that is NOT reflected in the service's own Swarm object version (Meta.Version.Index) -- a task
+-- starting or stopping does not bump the service's version, only its own. So a delayed,
+-- equal-version service snapshot can still carry a stale replicas_running that the version guard
+-- above has no way to reject (it never even looks at task state), producing a wrong replica
+-- count or a false status transition. tasks.current_state is version/collected_at-guarded per
+-- row (see UpsertTask), so counting from tasks directly gives a count that's never staler than
+-- each individual task's own freshest known state.
 -- name: GetServiceByID :one
-SELECT * FROM services WHERE service_id = ? LIMIT 1;
+SELECT
+    services.id, services.service_id, services.agent_id, services.name, services.mode,
+    services.replicas_desired,
+    (SELECT COUNT(*) FROM tasks
+       WHERE tasks.service_id = services.service_id AND tasks.current_state = 'running'
+    ) AS replicas_running,
+    services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
+    services.spec_json, services.collected_at, services.declared_image_ref,
+    services.update_state, services.update_msg, services.update_started_at,
+    services.update_completed_at, services.previous_image, services.version
+FROM services WHERE services.service_id = ? LIMIT 1;
 
 -- name: ListServices :many
-SELECT * FROM services ORDER BY name ASC;
+SELECT
+    services.id, services.service_id, services.agent_id, services.name, services.mode,
+    services.replicas_desired,
+    (SELECT COUNT(*) FROM tasks
+       WHERE tasks.service_id = services.service_id AND tasks.current_state = 'running'
+    ) AS replicas_running,
+    services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
+    services.spec_json, services.collected_at, services.declared_image_ref,
+    services.update_state, services.update_msg, services.update_started_at,
+    services.update_completed_at, services.previous_image, services.version
+FROM services ORDER BY services.name ASC;
 
 -- name: ListServicesByStack :many
-SELECT * FROM services WHERE stack = ? ORDER BY name ASC;
+SELECT
+    services.id, services.service_id, services.agent_id, services.name, services.mode,
+    services.replicas_desired,
+    (SELECT COUNT(*) FROM tasks
+       WHERE tasks.service_id = services.service_id AND tasks.current_state = 'running'
+    ) AS replicas_running,
+    services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
+    services.spec_json, services.collected_at, services.declared_image_ref,
+    services.update_state, services.update_msg, services.update_started_at,
+    services.update_completed_at, services.previous_image, services.version
+FROM services WHERE services.stack = ? ORDER BY services.name ASC;
 
 -- name: DeleteStaleServices :exec
 DELETE FROM services WHERE collected_at < ?;

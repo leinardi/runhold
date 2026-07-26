@@ -40,6 +40,36 @@ const (
 // not present. Kinds not listed are untouched. Individual snapshots MUST NOT exceed
 // MaxMessageBytes; use inventory.delta for larger loads.
 type InventorySnapshotPayload struct {
+	// CollectedAt is the agent's own collection-cycle timestamp (RFC 3339 UTC), stamped once per
+	// snapshot regardless of whether any kind's list is empty.
+	CollectedAt string `json:"collectedAt"`
+	// IsLeader reports whether this manager currently observes itself as the Swarm cluster's raft
+	// leader (docker's own swarm.ManagerStatus.Leader, via dockerclient.Client.NodeList — see
+	// collector.go's isSwarmLeader), fetched fresh alongside CollectedAt on every snapshot that
+	// carries a cluster-wide, manager-only kind (services/configs/secrets).
+	//
+	// This field replaced an earlier ClusterVersion cutoff that assumed info.Swarm.Cluster's own
+	// Meta.Version.Index was a global counter every Swarm object mutation (including deletions)
+	// advanced. It is not: that field is the Swarm *cluster spec object's* own version, which only
+	// moves on cluster-level config changes (join-token rotation, autolock, ...), never on
+	// service/config/secret CRUD — so a cluster that only ever mutates services would see that
+	// field frozen forever, permanently blocking every future deletion of those kinds (see
+	// docs/features/wire-protocol.md's superseded-approach note for the full failure mode).
+	//
+	// There is also no per-object substitute: SwarmKit's list handlers answer from a local
+	// raft-replicated store.View(), not a linearizable/ReadIndex read, so even a *successful* list
+	// from a non-leader (or a leader whose local apply is lagging) can be stale, and the item with
+	// the highest version can vanish entirely once every object that ever exceeded it is deleted,
+	// leaving nothing in a subsequent list to prove the deletion happened. No field the Engine API
+	// exposes can stand in for a global applied-index watermark.
+	//
+	// The controller (internal/transport/hub) therefore treats IsLeader as the sole cluster-wide
+	// authority signal: only a confirmed-stable leader's snapshot may upsert or prune
+	// services/configs/secrets; a non-leader's report of these kinds is accepted for display of
+	// its own agent/node facts but never applied to cluster-wide rows. Resurrection protection
+	// against a delayed write from a since-demoted former leader still relies on
+	// resource_tombstones — now a permanent block per resource ID, since Swarm never reuses IDs.
+	IsLeader   bool              `json:"isLeader"`
 	Kinds      []InventoryKind   `json:"kinds"`
 	Nodes      []NodeRecord      `json:"nodes"`
 	Containers []ContainerRecord `json:"containers"`
@@ -77,6 +107,7 @@ type ServiceRecord struct {
 	Ports            []string          `json:"ports"`
 	Labels           map[string]string `json:"labels"`
 	CollectedAt      string            `json:"collectedAt"`                // RFC 3339 UTC
+	Version          int64             `json:"version"`                    // Swarm raft object version; see dockerclient.ServiceInfo.Version
 	DeclaredImageRef string            `json:"declaredImageRef,omitempty"` // raw spec image, e.g. nginx:1.27@sha256:…
 
 	// Update/rollback forensics (§7.3.1) — agent-populated from Docker's own
@@ -108,6 +139,7 @@ type TaskRecord struct {
 	CreatedAt    string `json:"createdAt"`   // RFC 3339 UTC; "" = unknown
 	StartedAt    string `json:"startedAt"`   // RFC 3339 UTC; "" = unknown
 	FinishedAt   string `json:"finishedAt"`  // RFC 3339 UTC; "" = unknown
+	Version      int64  `json:"version"`     // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // ContainerRecord carries container state for inventory messages.
@@ -169,6 +201,7 @@ type ConfigRecord struct {
 	CreatedAt   string            `json:"createdAt"`   // RFC 3339 UTC
 	UpdatedAt   string            `json:"updatedAt"`   // RFC 3339 UTC
 	CollectedAt string            `json:"collectedAt"` // RFC 3339 UTC
+	Version     int64             `json:"version"`     // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // SecretRecord carries Swarm secret metadata for inventory messages.
@@ -180,4 +213,5 @@ type SecretRecord struct {
 	CreatedAt   string            `json:"createdAt"`   // RFC 3339 UTC
 	UpdatedAt   string            `json:"updatedAt"`   // RFC 3339 UTC
 	CollectedAt string            `json:"collectedAt"` // RFC 3339 UTC
+	Version     int64             `json:"version"`     // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }

@@ -78,6 +78,14 @@ var (
 	// ErrAgentSendBufferFull is returned when the per-agent send buffer is full.
 	// Callers should treat this as transient.
 	ErrAgentSendBufferFull = errors.New("agent send buffer full")
+	// errInvalidCollectedAt is returned when an inventory snapshot's collectedAt does not parse
+	// as RFC 3339 — see handleInventorySnapshot.
+	errInvalidCollectedAt = errors.New("invalid or missing collectedAt")
+	// errClusterWideArrayMissing is returned when a snapshot declares a cluster-wide kind
+	// authoritative but omits (or nulls) that kind's array — see validateClusterWideArraysPresent.
+	errClusterWideArrayMissing = errors.New(
+		"declared authoritative kind has a missing or null array",
+	)
 )
 
 // Hub manages all connected agent sessions.
@@ -98,7 +106,67 @@ type Hub struct {
 	streams    map[string]*streamEntry // streamID → routing entry for active log streams
 	termMu     sync.RWMutex
 	termSinks  map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+
+	// clusterAuthorityMu guards clusterAuthorityAgent/Streak below AND is held for the full
+	// decide-then-apply span of every cluster-wide (services/configs/secrets) snapshot step — see
+	// decideClusterWideAuthorityLocked and clusterWideStep. Swarm's own raft leader (docker's
+	// ManagerStatus.Leader, carried as wire.InventorySnapshotPayload.IsLeader) is the only reliable
+	// cluster-wide authority signal the Engine API exposes; a non-leader manager's list can be
+	// answered from a stale local store.View() (SwarmKit does not do a linearizable/ReadIndex read
+	// for list RPCs). Holding the lock across the actual upsert/prune DB calls — not just the
+	// decision — closes the gap a decide-then-release-then-act split would leave open: without it,
+	// two different agents' snapshots could each be granted authority based on a decision that the
+	// other one's concurrent claim was about to invalidate, and the DB calls would race in whatever
+	// order the two goroutines happened to reach them.
+	clusterAuthorityMu sync.Mutex
+	// clusterAuthorityAgent is the *session* (not agent ID string) currently accumulating or
+	// holding cluster-wide authority. Keying by session rather than agent ID means a reconnect —
+	// which always creates a new *session — can never inherit a previous connection's accumulated
+	// trust; a session that disconnects while holding this is explicitly cleared (see
+	// becomeOfflineIfCurrent), and in the meantime its dead connection can't present new claims.
+	clusterAuthorityAgent *session
+	// clusterAuthorityStreak counts consecutive IsLeader=true reports from clusterAuthorityAgent.
+	// Upserts are trusted the moment a session claims leadership (Raft only elects a candidate
+	// whose log is already caught up); absence-based pruning waits for
+	// clusterAuthorityConfirmThreshold consecutive claims from that *same* session. Any claim from
+	// a different session — including one made by a previously-confirmed session's own agent
+	// reconnecting, or a competing manager — immediately replaces clusterAuthorityAgent and resets
+	// this to a fresh count of 1: there is no separate "already confirmed, stays confirmed forever"
+	// state that a single interloping claim can leave undisturbed. This is deliberately
+	// conservative — a genuinely still-leading agent that gets momentarily interrupted by a stray
+	// competing claim has to re-earn two consecutive reports before pruning resumes — because the
+	// alternative (letting a stale, superseded leader keep deleting) is the one that destroys data.
+	clusterAuthorityStreak int
+	// clusterAuthorityFenced marks sessions that have been displaced by a competing claim (see
+	// decideClusterWideAuthorityLocked): once fenced, further IsLeader=true reports from that
+	// exact session are ignored outright (treated like IsLeader=false — no upsert, no prune, no
+	// streak progression) rather than being allowed to accumulate a fresh streak and regain
+	// authority. Without this, two of the displaced session's own snapshots that were already
+	// in flight (collected before it learned of its demotion, or simply delayed in transit) could
+	// arrive consecutively after the fact: the first would silently re-establish it as a new
+	// candidate, and the second would confirm and prune under authority that a genuinely newer
+	// leader had already taken over — permanently tombstoning whatever that newer leader had just
+	// written, with no way back short of a reconnect.
+	//
+	// A fence is PERMANENT for that exact session and is never released as a side effect of
+	// anything a *different* session does (in particular, the competing claimant that caused the
+	// fence later demoting itself or disconnecting from the controller does NOT release it — that
+	// event proves nothing about whether the fenced session is still the real Swarm leader, and
+	// releasing every fence whenever any active claimant departs was tried and reopens the exact
+	// stale-delayed-snapshot race this map exists to close). The only two ways out for a fenced
+	// session are its own explicit IsLeader=false report (self-acknowledged demotion) or a
+	// reconnect — and decideClusterWideAuthorityLocked forces the latter itself: the moment a
+	// session is fenced, its connection is closed right there, so it can never sit fenced
+	// indefinitely waiting on some external event — it is pushed to redial immediately, and the
+	// new connection is a genuinely new *session (never in this map to begin with) whose next
+	// claim re-establishes leadership from scratch via the agent's own isSwarmLeader() re-check.
+	clusterAuthorityFenced map[*session]bool
 }
+
+// clusterAuthorityConfirmThreshold is the number of consecutive cluster-wide snapshots the same
+// session must report before its absence-based prune decisions are trusted — see
+// decideClusterWideAuthorityLocked.
+const clusterAuthorityConfirmThreshold = 2
 
 // streamEntry records which agent serves a log stream and, so cleanup can be scoped to the
 // socket that owns it, which session that agent was on when the stream started. A reconnect
@@ -138,13 +206,14 @@ type session struct {
 // inventory updates, agent status changes, and log events to it.
 func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 	return &Hub{
-		queries:    queries,
-		bus:        bus,
-		sessions:   make(map[string]*session),
-		writeLocks: make(map[string]*sync.Mutex),
-		pending:    make(map[string]chan wire.ActionResultPayload),
-		streams:    make(map[string]*streamEntry),
-		termSinks:  make(map[string]*terminalSink),
+		queries:                queries,
+		bus:                    bus,
+		sessions:               make(map[string]*session),
+		writeLocks:             make(map[string]*sync.Mutex),
+		pending:                make(map[string]chan wire.ActionResultPayload),
+		streams:                make(map[string]*streamEntry),
+		termSinks:              make(map[string]*terminalSink),
+		clusterAuthorityFenced: make(map[*session]bool),
 	}
 }
 
@@ -697,6 +766,8 @@ func (hub *Hub) becomeOfflineIfCurrent(ctx context.Context, sess *session) bool 
 	lock.Lock()
 	defer lock.Unlock()
 
+	hub.revokeClusterWideAuthorityIfHeldBy(sess)
+
 	isCurrent := hub.unregisterIfCurrent(sess)
 	if !isCurrent {
 		return false
@@ -942,12 +1013,27 @@ func (hub *Hub) handleInventorySnapshot(
 		return fmt.Errorf("unmarshal inventory snapshot: %w", err)
 	}
 
+	_, parseErr := time.Parse(time.RFC3339, payload.CollectedAt)
+	if parseErr != nil {
+		return fmt.Errorf(
+			"inventory snapshot: collectedAt %q: %w: %w",
+			payload.CollectedAt, errInvalidCollectedAt, parseErr,
+		)
+	}
+
 	kinds := make(map[wire.InventoryKind]bool, len(payload.Kinds))
 	for _, k := range payload.Kinds {
 		kinds[k] = true
 	}
 
-	for _, step := range hub.snapshotSteps(&payload, kinds) {
+	err = validateClusterWideArraysPresent(env.Payload, kinds)
+	if err != nil {
+		return err
+	}
+
+	// Cluster-wide kinds (services/configs/secrets) are gated per-step to the confirmed Swarm
+	// leader session — see decideClusterWideAuthorityLocked and clusterWideStep.
+	for _, step := range hub.snapshotSteps(&payload, kinds, sess) {
 		err = step(ctx, sess.agentID)
 		if err != nil {
 			return err
@@ -955,6 +1041,62 @@ func (hub *Hub) handleInventorySnapshot(
 	}
 
 	hub.publishInventoryUpdated()
+
+	return nil
+}
+
+// clusterWideArrayKeys maps each cluster-wide InventoryKind to its InventorySnapshotPayload JSON
+// field name — see validateClusterWideArraysPresent.
+var clusterWideArrayKeys = map[wire.InventoryKind]string{
+	wire.KindService: "services",
+	wire.KindConfig:  "configs",
+	wire.KindSecret:  "secrets",
+}
+
+// validateClusterWideArraysPresent rejects a snapshot that declares a cluster-wide kind
+// authoritative (kinds[...]) without actually including that kind's array in the raw JSON
+// payload. Go's JSON decoding cannot tell an omitted or explicit-null field apart from a
+// genuinely empty []: InventorySnapshotPayload.Services (and Configs/Secrets) decode to a nil
+// slice either way, and a nil slice applied as an authoritative keep-list prunes — and
+// permanently tombstones, see resource_tombstones — every existing row of that kind. A real agent
+// never sends this combination (collector.go always includes the array, even empty, for any kind
+// it lists in Kinds), so this only ever matters for a malformed or malicious message; rejecting
+// the whole snapshot rather than guessing which part to trust is the only safe choice.
+func validateClusterWideArraysPresent(rawPayload []byte, kinds map[wire.InventoryKind]bool) error {
+	anyDeclared := false
+
+	for kind := range clusterWideArrayKeys {
+		if kinds[kind] {
+			anyDeclared = true
+
+			break
+		}
+	}
+
+	if !anyDeclared {
+		return nil
+	}
+
+	var raw map[string]json.RawMessage
+
+	err := json.Unmarshal(rawPayload, &raw)
+	if err != nil {
+		return fmt.Errorf("inventory snapshot: re-parse for presence check: %w", err)
+	}
+
+	for kind, key := range clusterWideArrayKeys {
+		if !kinds[kind] {
+			continue
+		}
+
+		value, present := raw[key]
+		if !present || string(value) == "null" {
+			return fmt.Errorf(
+				"inventory snapshot: kind %q, field %q: %w",
+				kind, key, errClusterWideArrayMissing,
+			)
+		}
+	}
 
 	return nil
 }
@@ -977,11 +1119,6 @@ func (hub *Hub) handleInventoryDelta(ctx context.Context, sess *session, env *wi
 			if err == nil {
 				hub.publishContainerStatusChanged(item.ID, "removed", "")
 			}
-		case wire.KindService:
-			err = hub.queries.DeleteServiceByID(ctx, item.ID)
-			if err == nil {
-				hub.publishServiceStatusChanged(item.ID, "", "removed", "")
-			}
 		case wire.KindNetwork:
 			err = hub.queries.DeleteNetworkByID(ctx, item.ID)
 		case wire.KindVolume:
@@ -989,8 +1126,15 @@ func (hub *Hub) handleInventoryDelta(ctx context.Context, sess *session, env *wi
 				VolumeName: item.ID,
 				AgentID:    sess.agentID,
 			})
-		case wire.KindNode, wire.KindTask, wire.KindConfig, wire.KindSecret:
-			// Not sent by the agent's delta path today.
+		case wire.KindService, wire.KindNode, wire.KindTask, wire.KindConfig, wire.KindSecret:
+			// KindService is deliberately not handled here: services are cluster-wide (every
+			// manager reports the same ones), so removing one needs the version/tombstone-guarded
+			// path (PruneServicesNotIn / ResourceTombstoneBlocks) a delta's unconditional DELETE
+			// has no way to participate in -- a delayed snapshot from a different manager could
+			// otherwise resurrect it via a plain INSERT once the row is gone. The agent always
+			// reports service removal through a full sendServiceUpdate snapshot instead (see
+			// collector.go's ServiceEventType handling). The other kinds are simply not sent by
+			// the agent's delta path today.
 		}
 
 		if err != nil {
@@ -1050,16 +1194,257 @@ func (hub *Hub) publishServiceStatusChanged(serviceID, name, status, previousSta
 	})
 }
 
+// revokeClusterWideAuthorityIfHeldBy clears cluster-wide authority if sess is the session
+// currently holding or accumulating it. Called from a disconnecting session's own teardown
+// (becomeOfflineIfCurrent) — sess's pointer identity already stops it from ever presenting a new
+// claim once its connection is gone (a reconnect is always a distinct *session, so
+// decideClusterWideAuthorityLocked would reset on its first claim regardless), but this makes the
+// revocation immediate and explicit rather than merely inert, and keeps clusterAuthorityAgent from
+// referencing a session no longer tracked in hub.sessions.
+func (hub *Hub) revokeClusterWideAuthorityIfHeldBy(sess *session) {
+	hub.clusterAuthorityMu.Lock()
+	defer hub.clusterAuthorityMu.Unlock()
+
+	if hub.clusterAuthorityAgent == sess {
+		hub.clusterAuthorityAgent = nil
+		hub.clusterAuthorityStreak = 0
+	}
+
+	// sess's own fence entry (if any) is safe to forget once its connection is gone for good: a
+	// dead *session can never present another claim, fenced or not. This is NOT a general
+	// amnesty for every other fenced session — see decideClusterWideAuthorityLocked's doc for why
+	// a batch release here would reopen the exact race this whole mechanism exists to close (this
+	// session disconnecting from the controller says nothing about whether it is still the real
+	// Swarm leader out there; a merely-blipped connection must not hand authority back to
+	// whichever session it had displaced).
+	delete(hub.clusterAuthorityFenced, sess)
+}
+
+// decideClusterWideAuthorityLocked implements the cluster-wide authority state machine for one
+// manager-only, cluster-wide-kind snapshot (services/configs/secrets) reported by sess with the
+// given self-reported isLeader flag — see clusterAuthorityAgent/Streak/Fenced for the rules this
+// enforces. Must be called with clusterAuthorityMu held, and the caller must keep holding it for
+// as long as it acts on the returned decision (see clusterWideStep): releasing it in between would
+// let a concurrent claim from another session invalidate a decision that has already been, or is
+// about to be, applied to the database.
+func (hub *Hub) decideClusterWideAuthorityLocked(
+	sess *session,
+	isLeader bool,
+) (canUpsert, canPrune bool) {
+	if !isLeader {
+		// An explicit demotion acknowledgment lifts sess's own fence — this is one of the two
+		// ways a fenced session can ever become eligible again (the other is reconnecting; see
+		// clusterAuthorityFenced). It is scoped to sess alone: a departure must never release
+		// anyone else's fence, since a session's own connection dropping or self-demoting says
+		// nothing about whether whoever it had displaced is safe to trust again (see the field
+		// doc for the race this would otherwise reopen).
+		delete(hub.clusterAuthorityFenced, sess)
+
+		if hub.clusterAuthorityAgent == sess {
+			hub.clusterAuthorityAgent = nil
+			hub.clusterAuthorityStreak = 0
+		}
+
+		return false, false
+	}
+
+	if hub.clusterAuthorityFenced[sess] {
+		return false, false
+	}
+
+	if sess != hub.clusterAuthorityAgent {
+		// Displacing a session that was still actively claiming authority fences it PERMANENTLY
+		// (until its own explicit demotion or a reconnect — never merely by a competing claimant
+		// going away, see the field doc) and forces it to reconnect immediately: closing its
+		// connection here, rather than waiting for it to notice on its own, guarantees its next
+		// appearance is a genuinely new *session that re-establishes leadership from scratch
+		// (the agent's own isSwarmLeader() re-check runs again on that new connection) instead of
+		// depending on some other event to ever release it — see clusterAuthorityFenced.
+		if hub.clusterAuthorityAgent != nil {
+			hub.clusterAuthorityFenced[hub.clusterAuthorityAgent] = true
+
+			if hub.clusterAuthorityAgent.conn != nil {
+				_ = hub.clusterAuthorityAgent.conn.CloseNow()
+			}
+		}
+
+		hub.clusterAuthorityAgent = sess
+		hub.clusterAuthorityStreak = 0
+	}
+
+	hub.clusterAuthorityStreak++
+
+	return true, hub.clusterAuthorityStreak >= clusterAuthorityConfirmThreshold
+}
+
+// applyClusterWideKind upserts (if canUpsert) and prunes (if canPrune && kindPresent) one
+// cluster-wide kind, given an authority decision already made by the caller — see
+// clusterWideKindsStep, which is the only caller and holds clusterAuthorityMu across all three
+// kinds' calls to this. kindPresent mirrors upsertAndPrune's contract for every other kind: it
+// gates only pruning, never the upsert — a snapshot that carries items for a kind it didn't
+// declare itself authoritative for still upserts them unconditionally (matching
+// containers/networks/volumes), it just never prunes on their account.
+func applyClusterWideKind[T any](
+	ctx context.Context,
+	agentID string,
+	canUpsert, canPrune, kindPresent bool,
+	items []T,
+	idFn func(*T) string,
+	upsert func(context.Context, string, *T) error,
+	prune func(context.Context, []string) error,
+	kindName string,
+) error {
+	applyItems := items
+	if !canUpsert {
+		applyItems = nil
+	}
+
+	ids := make([]string, 0, len(applyItems))
+
+	for idx := range applyItems {
+		err := upsert(ctx, agentID, &applyItems[idx])
+		if err != nil {
+			return err
+		}
+
+		ids = append(ids, idFn(&applyItems[idx]))
+	}
+
+	if canPrune && kindPresent {
+		err := prune(ctx, ids)
+		if err != nil {
+			return fmt.Errorf("prune %s: %w", kindName, err)
+		}
+	}
+
+	return nil
+}
+
+// clusterWideKindsStep builds the single snapshotStep that applies every cluster-wide kind
+// (services, configs, secrets) this envelope carries. Authority is decided exactly ONCE for the
+// whole envelope — not once per kind — and clusterAuthorityMu is held across applying that one
+// decision to all three kinds, not just across the decision itself. Both of these fix a real bug
+// found in an earlier version of this design: deciding (and thus advancing the confirm streak)
+// separately per kind meant a single full snapshot carrying all three kinds could reach
+// clusterAuthorityConfirmThreshold by its second kind and start pruning within its own first-ever
+// message; and releasing the lock between kinds let a genuinely different agent's snapshot
+// interleave its own claim mid-envelope, reclaim authority, and have this envelope's later kinds
+// prune under credentials that had already been revoked by the time they ran.
+//
+// knownServiceIDs (pre-allocated by the caller, empty) is filled in-place with the service IDs
+// actually persisted after this step — read back from the database, not from payload.Services —
+// for the tasks step that follows to scrub FK references against. A non-leader's or a
+// not-yet-confirmed candidate's service records are rejected (never upserted), so treating them
+// as "known" would let a task referencing one violate the FK and abort the rest of this
+// snapshot's processing.
+func (hub *Hub) clusterWideKindsStep(
+	payload *wire.InventorySnapshotPayload,
+	kinds map[wire.InventoryKind]bool,
+	sess *session,
+	knownServiceIDs map[string]bool,
+) snapshotStep {
+	// Authority must be decided whenever this envelope carries ANY cluster-wide data, not only
+	// when Kinds happens to declare it: a real agent always sets Kinds to match what it
+	// populates (collector.go), so Kinds omitting a kind that nonetheless carries records is
+	// either a bug or an attempt to bypass leader gating outright — a non-leader could otherwise
+	// smuggle service/config/secret upserts simply by never declaring the kind, since the
+	// decision would be skipped and canUpsert would default open below. Checking the slices
+	// themselves closes that regardless of what Kinds says.
+	anyClusterWideKind := kinds[wire.KindService] || kinds[wire.KindConfig] ||
+		kinds[wire.KindSecret] ||
+		len(payload.Services) > 0 || len(payload.Configs) > 0 || len(payload.Secrets) > 0
+
+	return func(ctx context.Context, agentID string) error {
+		canUpsert, canPrune := true, false
+
+		if anyClusterWideKind {
+			hub.clusterAuthorityMu.Lock()
+			defer hub.clusterAuthorityMu.Unlock()
+
+			canUpsert, canPrune = hub.decideClusterWideAuthorityLocked(sess, payload.IsLeader)
+		}
+
+		err := applyClusterWideKind(
+			ctx, agentID, canUpsert, canPrune, kinds[wire.KindService],
+			payload.Services,
+			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
+			hub.upsertService,
+			hub.queries.PruneServicesNotIn,
+			"services",
+		)
+		if err != nil {
+			return err
+		}
+
+		err = applyClusterWideKind(
+			ctx, agentID, canUpsert, canPrune, kinds[wire.KindConfig],
+			payload.Configs,
+			func(rec *wire.ConfigRecord) string { return rec.ConfigID },
+			hub.upsertConfig,
+			hub.queries.PruneConfigsNotIn,
+			"configs",
+		)
+		if err != nil {
+			return err
+		}
+
+		err = applyClusterWideKind(
+			ctx, agentID, canUpsert, canPrune, kinds[wire.KindSecret],
+			payload.Secrets,
+			func(rec *wire.SecretRecord) string { return rec.SecretID },
+			hub.upsertSecret,
+			hub.queries.PruneSecretsNotIn,
+			"secrets",
+		)
+		if err != nil {
+			return err
+		}
+
+		services, err := hub.queries.ListServices(ctx)
+		if err != nil {
+			return fmt.Errorf("list services for task FK scrub: %w", err)
+		}
+
+		for idx := range services {
+			knownServiceIDs[services[idx].ServiceID] = true
+		}
+
+		return nil
+	}
+}
+
 type snapshotStep func(ctx context.Context, agentID string) error
 
 // snapshotSteps returns upsert steps in FK-safe order: parent rows must exist
 // before referencing rows. tasks.service_id FK requires services before tasks;
 // tasks.node_id FK requires nodes before tasks.
+//
+// sess identifies the reporting connection for the cluster-wide (services/configs/secrets) step —
+// see clusterWideKindsStep and decideClusterWideAuthorityLocked; a non-authoritative snapshot's
+// items for those three kinds are dropped entirely rather than merely having their prune skipped,
+// since Runhold only trusts the confirmed Swarm leader to mutate cluster-wide inventory at all —
+// see InventorySnapshotPayload.IsLeader.
 func (hub *Hub) snapshotSteps(
 	payload *wire.InventorySnapshotPayload,
 	kinds map[wire.InventoryKind]bool,
+	sess *session,
 ) []snapshotStep {
+	// Populated by the first step below, before the services step upserts anything, and read by
+	// the tasks step once it finishes upserting — see captureServiceReplicaSnapshot and
+	// publishTaskDrivenServiceReplicaChanges for why a service's replica-count status_changed
+	// event can only be correctly detected after this snapshot's own task upserts complete.
+	serviceReplicaBefore := make(map[string]*db.Service, len(payload.Services))
+
+	// Populated by the cluster-wide step below (services/configs/secrets) with whichever service
+	// IDs actually exist in the database afterward — not merely whichever this payload listed —
+	// and read by the tasks step for FK scrubbing. See clusterWideKindsStep's doc for why the
+	// distinction matters: a rejected (non-authoritative) service record must not count as known.
+	knownServiceIDs := make(map[string]bool, len(payload.Services))
+
 	return []snapshotStep{
+		func(ctx context.Context, _ string) error {
+			return hub.captureServiceReplicaSnapshot(ctx, payload, serviceReplicaBefore)
+		},
 		func(ctx context.Context, agentID string) error {
 			for idx := range payload.Nodes {
 				err := hub.upsertNode(ctx, agentID, &payload.Nodes[idx])
@@ -1070,30 +1455,8 @@ func (hub *Hub) snapshotSteps(
 
 			return nil
 		},
-		upsertAndPrune(
-			payload.Services,
-			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
-			hub.upsertService,
-			// Services are cluster-wide (every manager lists the whole set), so pruning must not
-			// scope by the reporting agentID — PruneServicesNotIn instead takes a collected_at
-			// cutoff derived from this batch, ignoring the agentID argument upsertAndPrune passes
-			// every prune func generically. See PruneServicesNotIn and pruneNotIn.
-			func(ctx context.Context, _ string, keep []string) error {
-				cutoff := snapshotCutoff(payload.Services, func(rec wire.ServiceRecord) string {
-					return rec.CollectedAt
-				})
-
-				return hub.queries.PruneServicesNotIn(ctx, cutoff, keep)
-			},
-			"services",
-			kinds[wire.KindService],
-		),
+		hub.clusterWideKindsStep(payload, kinds, sess, knownServiceIDs),
 		func(ctx context.Context, agentID string) error {
-			knownServiceIDs := make(map[string]bool, len(payload.Services))
-			for idx := range payload.Services {
-				knownServiceIDs[payload.Services[idx].ServiceID] = true
-			}
-
 			knownNodeIDs := make(map[string]bool, len(payload.Nodes))
 			for idx := range payload.Nodes {
 				knownNodeIDs[payload.Nodes[idx].NodeID] = true
@@ -1125,7 +1488,7 @@ func (hub *Hub) snapshotSteps(
 				}
 			}
 
-			return nil
+			return hub.publishTaskDrivenServiceReplicaChanges(ctx, serviceReplicaBefore)
 		},
 		upsertAndPrune(
 			payload.Containers,
@@ -1151,52 +1514,7 @@ func (hub *Hub) snapshotSteps(
 			"volumes",
 			kinds[wire.KindVolume],
 		),
-		upsertAndPrune(
-			payload.Configs,
-			func(rec *wire.ConfigRecord) string { return rec.ConfigID },
-			hub.upsertConfig,
-			// Cluster-wide like services above — see PruneConfigsNotIn and pruneNotIn.
-			func(ctx context.Context, _ string, keep []string) error {
-				cutoff := snapshotCutoff(payload.Configs, func(rec wire.ConfigRecord) string {
-					return rec.CollectedAt
-				})
-
-				return hub.queries.PruneConfigsNotIn(ctx, cutoff, keep)
-			},
-			"configs",
-			kinds[wire.KindConfig],
-		),
-		upsertAndPrune(
-			payload.Secrets,
-			func(rec *wire.SecretRecord) string { return rec.SecretID },
-			hub.upsertSecret,
-			// Cluster-wide like services above — see PruneSecretsNotIn and pruneNotIn.
-			func(ctx context.Context, _ string, keep []string) error {
-				cutoff := snapshotCutoff(payload.Secrets, func(rec wire.SecretRecord) string {
-					return rec.CollectedAt
-				})
-
-				return hub.queries.PruneSecretsNotIn(ctx, cutoff, keep)
-			},
-			"secrets",
-			kinds[wire.KindSecret],
-		),
 	}
-}
-
-// snapshotCutoff returns the shared collection timestamp for a batch of same-cycle records —
-// dockerclient's List* helpers (e.g. ListServices) stamp every item returned by one call with the
-// same timestamp — falling back to the current time when the batch is empty (e.g. every service
-// in the cluster was removed), since there is no other timestamp to derive a prune cutoff from in
-// that case. Used by PruneServicesNotIn/PruneConfigsNotIn/PruneSecretsNotIn's callers above.
-func snapshotCutoff[T any](items []T, collectedAt func(T) string) string {
-	if len(items) > 0 {
-		if ts := collectedAt(items[0]); ts != "" {
-			return ts
-		}
-	}
-
-	return time.Now().UTC().Format(time.RFC3339)
 }
 
 func upsertAndPrune[T any](
@@ -1287,11 +1605,21 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 	}
 	defer func() { _ = svcTx.Rollback() }() // no-op once Commit has succeeded
 
-	previousUpdateState, previousReplicasRunning, found, err := previousServiceState(
-		ctx,
-		qtx,
-		rec.ServiceID,
-	)
+	blocked, err := serviceTombstoneBlocks(ctx, qtx, rec.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	if blocked {
+		err = svcTx.Commit()
+		if err != nil {
+			return fmt.Errorf("commit tombstoned service upsert %q: %w", rec.ServiceID, err)
+		}
+
+		return nil
+	}
+
+	previousUpdateState, found, err := previousServiceState(ctx, qtx, rec.ServiceID)
 	if err != nil {
 		return err
 	}
@@ -1313,6 +1641,7 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 		Ports:       portsJSON,
 		Labels:      labelsJSON,
 		CollectedAt: collectedAt,
+		Version:     rec.Version,
 		UpdateState: sql.NullString{String: rec.UpdateState, Valid: rec.UpdateState != ""},
 		UpdateMsg: sql.NullString{
 			String: rec.UpdateMessage,
@@ -1363,53 +1692,139 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 
 	// Published only after Commit succeeds — publishing off the pre-commit read would report a
 	// transition that a subsequent rollback (e.g. the commit itself failing) never persisted.
+	// Replica-count status_changed events are NOT published here: replicas_running is derived
+	// live from the tasks table at read time (see GetServiceByID/ListServices), and this
+	// snapshot's task upserts (snapshotSteps, after this step) haven't run yet, so any
+	// comparison here would race the very data it's trying to observe. See
+	// publishTaskDrivenServiceReplicaChanges for the snapshot-wide comparison that replaces it.
 	if transitioned {
 		hub.publishServiceUpdateStatus(rec, previousUpdateState)
 	}
 
-	if found && previousReplicasRunning != rec.ReplicasRunning {
+	return nil
+}
+
+// serviceTombstoneBlocks reports whether rec must be rejected because a delayed write from a
+// since-superseded source still lists a service that was already, permanently deleted
+// (services.sql's prune step tombstones what it removes — see migration 027). Must run inside
+// the same transaction as the upsert it gates, so the check can't race a concurrent prune/upsert
+// for the same service_id.
+func serviceTombstoneBlocks(
+	ctx context.Context,
+	qtx *db.Queries,
+	serviceID string,
+) (bool, error) {
+	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "service", serviceID)
+	if err != nil {
+		return false, fmt.Errorf("check service tombstone %q: %w", serviceID, err)
+	}
+
+	return blocked, nil
+}
+
+// previousServiceState returns the previously collected update state for a service, or
+// found=false if the service is new — mirrors containerStatus. Takes qrs explicitly (rather
+// than a hub.queries field) so upsertService can bind it to the transaction that also performs
+// the upsert and transition insert — see upsertService. Does not return replicas_running: that
+// is derived live from the tasks table at read time (see GetServiceByID), so a snapshot's
+// replica-count status_changed detection is done separately, after this snapshot's task upserts
+// complete — see publishTaskDrivenServiceReplicaChanges.
+func previousServiceState(
+	ctx context.Context,
+	qrs *db.Queries,
+	serviceID string,
+) (updateState string, found bool, err error) {
+	svc, err := qrs.GetServiceByID(ctx, serviceID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", false, nil
+		}
+
+		return "", false, fmt.Errorf("get service %q: %w", serviceID, err)
+	}
+
+	return svc.UpdateState.String, true, nil
+}
+
+// captureServiceReplicaSnapshot records each service's current, live (task-derived)
+// replicas_running before this snapshot's task upserts run, keyed by service_id — see
+// publishTaskDrivenServiceReplicaChanges for why. No-op when the payload carries no tasks
+// (nothing will change), so a task-less service-only or container-only snapshot doesn't pay for
+// a GetServiceByID round trip per service for no reason.
+func (hub *Hub) captureServiceReplicaSnapshot(
+	ctx context.Context,
+	payload *wire.InventorySnapshotPayload,
+	before map[string]*db.Service,
+) error {
+	if len(payload.Tasks) == 0 {
+		return nil
+	}
+
+	for idx := range payload.Services {
+		serviceID := payload.Services[idx].ServiceID
+
+		svc, err := hub.queries.GetServiceByID(ctx, serviceID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+
+			return fmt.Errorf("get service %q for replica snapshot: %w", serviceID, err)
+		}
+
+		before[serviceID] = svc
+	}
+
+	return nil
+}
+
+// publishTaskDrivenServiceReplicaChanges compares each service's live (task-derived)
+// replicas_running against the pre-task-upsert snapshot captureServiceReplicaSnapshot took, and
+// publishes status_changed for any that differ. This is the only reliable point to detect a
+// replica-count change caused by tasks transitioning within the same snapshot as their owning
+// service: the services step runs before this one (snapshotSteps), so a task going e.g. running
+// -> failed in this same payload isn't reflected in replicas_running (derived live from the
+// tasks table, not the stale value the agent's own Docker service-status aggregate reported)
+// until this tasks step's own upserts commit.
+func (hub *Hub) publishTaskDrivenServiceReplicaChanges(
+	ctx context.Context,
+	before map[string]*db.Service,
+) error {
+	for serviceID, beforeSvc := range before {
+		afterSvc, err := hub.queries.GetServiceByID(ctx, serviceID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue // pruned within this same snapshot cycle; nothing to publish
+			}
+
+			return fmt.Errorf("get service %q for replica comparison: %w", serviceID, err)
+		}
+
+		if beforeSvc.ReplicasRunning.Int64 == afterSvc.ReplicasRunning.Int64 {
+			continue
+		}
+
 		hub.publishServiceStatusChanged(
-			rec.ServiceID,
-			rec.Name,
+			serviceID,
+			afterSvc.Name,
 			strconv.FormatInt(
-				rec.ReplicasRunning,
+				afterSvc.ReplicasRunning.Int64,
 				10,
 			)+"/"+strconv.FormatInt(
-				rec.ReplicasDesired,
+				afterSvc.ReplicasDesired.Int64,
 				10,
 			),
 			strconv.FormatInt(
-				previousReplicasRunning,
+				beforeSvc.ReplicasRunning.Int64,
 				10,
 			)+"/"+strconv.FormatInt(
-				rec.ReplicasDesired,
+				beforeSvc.ReplicasDesired.Int64,
 				10,
 			),
 		)
 	}
 
 	return nil
-}
-
-// previousServiceState returns the previously collected update state and running-replica count
-// for a service, or found=false if the service is new — mirrors containerStatus. Takes qrs
-// explicitly (rather than a hub.queries field) so upsertService can bind it to the transaction
-// that also performs the upsert and transition insert — see upsertService.
-func previousServiceState(
-	ctx context.Context,
-	qrs *db.Queries,
-	serviceID string,
-) (updateState string, replicasRunning int64, found bool, err error) {
-	svc, err := qrs.GetServiceByID(ctx, serviceID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", 0, false, nil
-		}
-
-		return "", 0, false, fmt.Errorf("get service %q: %w", serviceID, err)
-	}
-
-	return svc.UpdateState.String, svc.ReplicasRunning.Int64, true, nil
 }
 
 // publishServiceUpdateStatus reports a service's swarm.UpdateStatus.State transition so the
@@ -1456,6 +1871,7 @@ func (hub *Hub) upsertTask(ctx context.Context, agentID string, rec *wire.TaskRe
 		ExitCode:     exitCode,
 		ContainerID:  sql.NullString{String: rec.ContainerID, Valid: rec.ContainerID != ""},
 		CollectedAt:  collectedAt,
+		Version:      rec.Version,
 		CreatedAt:    sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
 		StartedAt:    sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
 		FinishedAt:   sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
@@ -1621,6 +2037,11 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 
 	now := time.Now().UTC().Format(time.RFC3339)
 
+	collectedAt := nodeRec.CollectedAt
+	if collectedAt == "" {
+		collectedAt = now
+	}
+
 	params := &db.UpsertNodeParams{
 		NodeID:       nodeRec.NodeID,
 		AgentID:      sql.NullString{String: agentID, Valid: true},
@@ -1640,11 +2061,20 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 		CPUCount:      sql.NullInt64{Int64: nodeRec.CPUCount, Valid: nodeRec.CPUCount > 0},
 		MemBytes:      sql.NullInt64{Int64: nodeRec.MemBytes, Valid: nodeRec.MemBytes > 0},
 		LastSeenAt:    sql.NullString{String: now, Valid: true},
+		CollectedAt:   collectedAt,
+		Version:       nodeRec.Version,
 	}
 
-	err = hub.queries.UpsertNode(ctx, params)
+	rowsAffected, err := hub.queries.UpsertNodeRows(ctx, params)
 	if err != nil {
 		return fmt.Errorf("upsert node %q: %w", nodeRec.NodeID, err)
+	}
+
+	// The query's collected_at guard skipped the update: this is a stale, out-of-order write
+	// from a manager whose snapshot was collected before a fresher one already landed. Publish
+	// nothing — the persisted state already reflects the newer snapshot.
+	if rowsAffected == 0 {
+		return nil
 	}
 
 	if previousStatus != "" && previousStatus != nodeRec.Status {
@@ -1829,17 +2259,38 @@ func (hub *Hub) upsertConfig(ctx context.Context, agentID string, rec *wire.Conf
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
-	err = hub.queries.UpsertConfig(ctx, &db.UpsertConfigParams{
-		ConfigID:    rec.ConfigID,
-		AgentID:     sql.NullString{String: agentID, Valid: true},
-		Name:        rec.Name,
-		Labels:      labelsJSON,
-		CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-		UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
-		CollectedAt: collectedAt,
-	})
+	// See upsertService's tombstone check for why this must run in the same transaction as the
+	// upsert it gates.
+	cfgTx, qtx, err := hub.queries.BeginTx(ctx)
 	if err != nil {
-		return fmt.Errorf("upsert config %q: %w", rec.ConfigID, err)
+		return fmt.Errorf("begin config upsert transaction %q: %w", rec.ConfigID, err)
+	}
+	defer func() { _ = cfgTx.Rollback() }() // no-op once Commit has succeeded
+
+	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "config", rec.ConfigID)
+	if err != nil {
+		return fmt.Errorf("check config tombstone %q: %w", rec.ConfigID, err)
+	}
+
+	if !blocked {
+		err = qtx.UpsertConfig(ctx, &db.UpsertConfigParams{
+			ConfigID:    rec.ConfigID,
+			AgentID:     sql.NullString{String: agentID, Valid: true},
+			Name:        rec.Name,
+			Labels:      labelsJSON,
+			CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+			UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
+			CollectedAt: collectedAt,
+			Version:     rec.Version,
+		})
+		if err != nil {
+			return fmt.Errorf("upsert config %q: %w", rec.ConfigID, err)
+		}
+	}
+
+	err = cfgTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit config upsert %q: %w", rec.ConfigID, err)
 	}
 
 	return nil
@@ -1857,17 +2308,38 @@ func (hub *Hub) upsertSecret(ctx context.Context, agentID string, rec *wire.Secr
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
-	err = hub.queries.UpsertSecret(ctx, &db.UpsertSecretParams{
-		SecretID:    rec.SecretID,
-		AgentID:     sql.NullString{String: agentID, Valid: true},
-		Name:        rec.Name,
-		Labels:      labelsJSON,
-		CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
-		UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
-		CollectedAt: collectedAt,
-	})
+	// See upsertService's tombstone check for why this must run in the same transaction as the
+	// upsert it gates.
+	secTx, qtx, err := hub.queries.BeginTx(ctx)
 	if err != nil {
-		return fmt.Errorf("upsert secret %q: %w", rec.SecretID, err)
+		return fmt.Errorf("begin secret upsert transaction %q: %w", rec.SecretID, err)
+	}
+	defer func() { _ = secTx.Rollback() }() // no-op once Commit has succeeded
+
+	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "secret", rec.SecretID)
+	if err != nil {
+		return fmt.Errorf("check secret tombstone %q: %w", rec.SecretID, err)
+	}
+
+	if !blocked {
+		err = qtx.UpsertSecret(ctx, &db.UpsertSecretParams{
+			SecretID:    rec.SecretID,
+			AgentID:     sql.NullString{String: agentID, Valid: true},
+			Name:        rec.Name,
+			Labels:      labelsJSON,
+			CreatedAt:   sql.NullString{String: rec.CreatedAt, Valid: rec.CreatedAt != ""},
+			UpdatedAt:   sql.NullString{String: rec.UpdatedAt, Valid: rec.UpdatedAt != ""},
+			CollectedAt: collectedAt,
+			Version:     rec.Version,
+		})
+		if err != nil {
+			return fmt.Errorf("upsert secret %q: %w", rec.SecretID, err)
+		}
+	}
+
+	err = secTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit secret upsert %q: %w", rec.SecretID, err)
 	}
 
 	return nil

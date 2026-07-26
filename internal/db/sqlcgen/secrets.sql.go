@@ -20,7 +20,7 @@ func (q *Queries) DeleteStaleSecrets(ctx context.Context, collectedAt string) er
 }
 
 const getSecretByID = `-- name: GetSecretByID :one
-SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at FROM secrets WHERE secret_id = ? LIMIT 1
+SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM secrets WHERE secret_id = ? LIMIT 1
 `
 
 func (q *Queries) GetSecretByID(ctx context.Context, secretID string) (Secret, error) {
@@ -35,12 +35,13 @@ func (q *Queries) GetSecretByID(ctx context.Context, secretID string) (Secret, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CollectedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const listSecrets = `-- name: ListSecrets :many
-SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at FROM secrets ORDER BY name ASC
+SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM secrets ORDER BY name ASC
 `
 
 func (q *Queries) ListSecrets(ctx context.Context) ([]Secret, error) {
@@ -61,6 +62,7 @@ func (q *Queries) ListSecrets(ctx context.Context) ([]Secret, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CollectedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -76,7 +78,7 @@ func (q *Queries) ListSecrets(ctx context.Context) ([]Secret, error) {
 }
 
 const listSecretsByAgent = `-- name: ListSecretsByAgent :many
-SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at FROM secrets WHERE agent_id = ? ORDER BY name ASC
+SELECT id, secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM secrets WHERE agent_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListSecretsByAgent(ctx context.Context, agentID sql.NullString) ([]Secret, error) {
@@ -97,6 +99,7 @@ func (q *Queries) ListSecretsByAgent(ctx context.Context, agentID sql.NullString
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CollectedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -114,9 +117,9 @@ func (q *Queries) ListSecretsByAgent(ctx context.Context, agentID sql.NullString
 const upsertSecret = `-- name: UpsertSecret :exec
 
 INSERT INTO secrets (
-    secret_id, agent_id, name, labels, created_at, updated_at, collected_at
+    secret_id, agent_id, name, labels, created_at, updated_at, collected_at, version
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(secret_id) DO UPDATE SET
     agent_id     = excluded.agent_id,
@@ -124,8 +127,19 @@ ON CONFLICT(secret_id) DO UPDATE SET
     labels       = excluded.labels,
     created_at   = excluded.created_at,
     updated_at   = excluded.updated_at,
-    collected_at = excluded.collected_at
-WHERE excluded.collected_at >= secrets.collected_at
+    collected_at = excluded.collected_at,
+    version      = excluded.version
+WHERE (
+        (excluded.version = 0 OR secrets.version = 0)
+        AND excluded.collected_at >= secrets.collected_at
+      )
+   OR (
+        excluded.version > 0 AND secrets.version > 0
+        AND (
+              excluded.version > secrets.version
+           OR (excluded.version = secrets.version AND excluded.collected_at >= secrets.collected_at)
+        )
+      )
 `
 
 type UpsertSecretParams struct {
@@ -136,6 +150,7 @@ type UpsertSecretParams struct {
 	CreatedAt   sql.NullString
 	UpdatedAt   sql.NullString
 	CollectedAt string
+	Version     int64
 }
 
 //	This file is part of Runhold.
@@ -157,7 +172,9 @@ type UpsertSecretParams struct {
 //
 // Every manager-role agent independently collects and reports the whole cluster's secrets, so a
 // delayed write from one manager must never overwrite a fresher write another manager already
-// committed (mirrors UpsertService's guard; see the comment there for the full failure mode).
+// committed (mirrors UpsertService's guard; see the comment there for the full failure mode,
+// including why version -- Swarm's own raft object version, migration 026 -- takes priority over
+// collected_at).
 // NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
 // when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
 // "ON CONFLICT ... WHERE" query.
@@ -170,6 +187,7 @@ func (q *Queries) UpsertSecret(ctx context.Context, arg UpsertSecretParams) erro
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.CollectedAt,
+		arg.Version,
 	)
 	return err
 }

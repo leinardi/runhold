@@ -15,14 +15,23 @@
 --  You should have received a copy of the GNU General Public License
 --  along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 
--- name: UpsertTask :exec
+-- name: UpsertTask :execrows
+-- Every manager-role agent independently lists the whole cluster's tasks (collector.go
+-- sendTaskUpdate/buildFullSnapshot), so a delayed write from one manager must never revert a
+-- fresher write another manager already committed -- e.g. resurrecting a task's current_state
+-- from "complete" back to "running", or clearing finished_at. The WHERE guard makes the UPDATE
+-- branch a no-op (0 rows affected, checked by the caller in internal/transport/hub/hub.go)
+-- instead of reverting to stale data. version (Swarm's own raft object version, see migration
+-- 026) is the primary, clock-independent ordering; collected_at only breaks a tie on equal
+-- version -- see UpsertService's comment for the full rationale, including the version = 0
+-- ("unknown"/pre-upgrade agent) legacy fallback to collected_at alone.
 INSERT INTO tasks (
     task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
-    current_state, desired_state, error, exit_code, container_id, collected_at,
+    current_state, desired_state, error, exit_code, container_id, collected_at, version,
     created_at, started_at, finished_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?
 )
 ON CONFLICT(task_id) DO UPDATE SET
@@ -38,12 +47,24 @@ ON CONFLICT(task_id) DO UPDATE SET
     exit_code     = excluded.exit_code,
     container_id  = excluded.container_id,
     collected_at  = excluded.collected_at,
+    version       = excluded.version,
     created_at    = excluded.created_at,
     -- Preserve a real startedAt recorded from an earlier Running snapshot: a later snapshot
     -- observing the task already in a terminal state reports no startedAt of its own (see
     -- dockerclient/tasks.go), and must not erase forensic history of when it actually started.
     started_at    = COALESCE(excluded.started_at, tasks.started_at),
-    finished_at   = excluded.finished_at;
+    finished_at   = excluded.finished_at
+WHERE (
+        (excluded.version = 0 OR tasks.version = 0)
+        AND excluded.collected_at >= tasks.collected_at
+      )
+   OR (
+        excluded.version > 0 AND tasks.version > 0
+        AND (
+              excluded.version > tasks.version
+           OR (excluded.version = tasks.version AND excluded.collected_at >= tasks.collected_at)
+        )
+      );
 
 -- name: GetTaskByID :one
 SELECT * FROM tasks WHERE task_id = ? LIMIT 1;

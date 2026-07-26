@@ -124,6 +124,7 @@
         "adminOnly": "Admin role required for terminal access",
         "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
+        "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
         "noCheckYet": "No image check has run for this service yet",
         "alreadyCurrent": "Running digest matches remote — no update available",
@@ -137,6 +138,10 @@
         "agentOffline": {
           "title": "Agent offline",
           "body": "Node {node} is unreachable. State may be stale."
+        },
+        "reachabilityUnknown": {
+          "title": "Reachability unknown",
+          "body": "Could not confirm whether node {node} is reachable. State may be stale."
         },
         "failed": {
           "title": "Workload failed",

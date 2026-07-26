@@ -45,13 +45,27 @@ type UpsertTaskParams struct {
 	CreatedAt    sql.NullString // RFC 3339 UTC
 	StartedAt    sql.NullString // RFC 3339 UTC
 	FinishedAt   sql.NullString // RFC 3339 UTC
+	Version      int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
-// UpsertTask inserts or updates a task row identified by task_id.
-//
-
+// UpsertTask inserts or updates a task row identified by task_id. The update branch is a no-op
+// when params.CollectedAt is older than the row's current collected_at (see the guard on the
+// underlying query) — callers that need to detect that no-op use UpsertTaskRows instead.
 func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) error {
-	err := qrs.generated.UpsertTask(ctx, sqlcgen.UpsertTaskParams{
+	_, err := qrs.UpsertTaskRows(ctx, params)
+
+	return err
+}
+
+// UpsertTaskRows is UpsertTask's rows-affected variant: the returned count is 0 when the update
+// branch was skipped as stale (see UpsertTask), letting the caller — hub.go's upsertTask —
+// detect and skip the transition logic a stale write would otherwise trigger.
+//
+// wrappers around a generated rows-affected upsert, one per table.
+//
+//nolint:dupl // structurally identical to UpsertNodeRows by design — both are thin params-mapping
+func (qrs *Queries) UpsertTaskRows(ctx context.Context, params *UpsertTaskParams) (int64, error) {
+	rowsAffected, err := qrs.generated.UpsertTask(ctx, sqlcgen.UpsertTaskParams{
 		TaskID:       params.TaskID,
 		ServiceID:    params.ServiceID,
 		NodeID:       params.NodeID,
@@ -65,15 +79,16 @@ func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) er
 		ExitCode:     params.ExitCode,
 		ContainerID:  params.ContainerID,
 		CollectedAt:  params.CollectedAt,
+		Version:      params.Version,
 		CreatedAt:    params.CreatedAt,
 		StartedAt:    params.StartedAt,
 		FinishedAt:   params.FinishedAt,
 	})
 	if err != nil {
-		return fmt.Errorf("upsert task %q: %w", params.TaskID, err)
+		return 0, fmt.Errorf("upsert task %q: %w", params.TaskID, err)
 	}
 
-	return nil
+	return rowsAffected, nil
 }
 
 // GetTaskByID returns the task with the given ID, or sql.ErrNoRows if not found.
@@ -287,6 +302,7 @@ func taskFromRow(row *sqlcgen.Task) Task {
 		ExitCode:     row.ExitCode,
 		ContainerID:  row.ContainerID,
 		CollectedAt:  row.CollectedAt,
+		Version:      row.Version,
 		CreatedAt:    row.CreatedAt,
 		StartedAt:    row.StartedAt,
 		FinishedAt:   row.FinishedAt,

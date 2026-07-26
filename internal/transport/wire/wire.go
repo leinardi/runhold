@@ -141,6 +141,8 @@ type NodeRecord struct {
 	Labels        map[string]string `json:"labels"`
 	CPUCount      int64             `json:"cpuCount"`
 	MemBytes      int64             `json:"memBytes"`
+	CollectedAt   string            `json:"collectedAt"` // RFC 3339 UTC
+	Version       int64             `json:"version"`     // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // ErrorPayload carries a structured error description.

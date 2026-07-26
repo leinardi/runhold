@@ -197,6 +197,13 @@ func seedAuditInventory(
 	collectedAt := time.Now().UTC().Format(time.RFC3339)
 
 	snapshot := wire.InventorySnapshotPayload{
+		Kinds: []wire.InventoryKind{
+			wire.KindNode,
+			wire.KindService,
+			wire.KindContainer,
+		},
+		CollectedAt: collectedAt,
+		IsLeader:    true,
 		Nodes: []wire.NodeRecord{
 			{
 				NodeID:        auditTestNodeID,

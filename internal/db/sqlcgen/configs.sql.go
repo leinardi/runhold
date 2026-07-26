@@ -20,7 +20,7 @@ func (q *Queries) DeleteStaleConfigs(ctx context.Context, collectedAt string) er
 }
 
 const getConfigByID = `-- name: GetConfigByID :one
-SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at FROM configs WHERE config_id = ? LIMIT 1
+SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM configs WHERE config_id = ? LIMIT 1
 `
 
 func (q *Queries) GetConfigByID(ctx context.Context, configID string) (Config, error) {
@@ -35,12 +35,13 @@ func (q *Queries) GetConfigByID(ctx context.Context, configID string) (Config, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CollectedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const listConfigs = `-- name: ListConfigs :many
-SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at FROM configs ORDER BY name ASC
+SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM configs ORDER BY name ASC
 `
 
 func (q *Queries) ListConfigs(ctx context.Context) ([]Config, error) {
@@ -61,6 +62,7 @@ func (q *Queries) ListConfigs(ctx context.Context) ([]Config, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CollectedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -76,7 +78,7 @@ func (q *Queries) ListConfigs(ctx context.Context) ([]Config, error) {
 }
 
 const listConfigsByAgent = `-- name: ListConfigsByAgent :many
-SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at FROM configs WHERE agent_id = ? ORDER BY name ASC
+SELECT id, config_id, agent_id, name, labels, created_at, updated_at, collected_at, version FROM configs WHERE agent_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListConfigsByAgent(ctx context.Context, agentID sql.NullString) ([]Config, error) {
@@ -97,6 +99,7 @@ func (q *Queries) ListConfigsByAgent(ctx context.Context, agentID sql.NullString
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CollectedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -114,9 +117,9 @@ func (q *Queries) ListConfigsByAgent(ctx context.Context, agentID sql.NullString
 const upsertConfig = `-- name: UpsertConfig :exec
 
 INSERT INTO configs (
-    config_id, agent_id, name, labels, created_at, updated_at, collected_at
+    config_id, agent_id, name, labels, created_at, updated_at, collected_at, version
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?
 )
 ON CONFLICT(config_id) DO UPDATE SET
     agent_id     = excluded.agent_id,
@@ -124,8 +127,19 @@ ON CONFLICT(config_id) DO UPDATE SET
     labels       = excluded.labels,
     created_at   = excluded.created_at,
     updated_at   = excluded.updated_at,
-    collected_at = excluded.collected_at
-WHERE excluded.collected_at >= configs.collected_at
+    collected_at = excluded.collected_at,
+    version      = excluded.version
+WHERE (
+        (excluded.version = 0 OR configs.version = 0)
+        AND excluded.collected_at >= configs.collected_at
+      )
+   OR (
+        excluded.version > 0 AND configs.version > 0
+        AND (
+              excluded.version > configs.version
+           OR (excluded.version = configs.version AND excluded.collected_at >= configs.collected_at)
+        )
+      )
 `
 
 type UpsertConfigParams struct {
@@ -136,6 +150,7 @@ type UpsertConfigParams struct {
 	CreatedAt   sql.NullString
 	UpdatedAt   sql.NullString
 	CollectedAt string
+	Version     int64
 }
 
 //	This file is part of Runhold.
@@ -157,7 +172,9 @@ type UpsertConfigParams struct {
 //
 // Every manager-role agent independently collects and reports the whole cluster's configs, so a
 // delayed write from one manager must never overwrite a fresher write another manager already
-// committed (mirrors UpsertService's guard; see the comment there for the full failure mode).
+// committed (mirrors UpsertService's guard; see the comment there for the full failure mode,
+// including why version -- Swarm's own raft object version, migration 026 -- takes priority over
+// collected_at).
 // NOTE: keep this comment block plain-ASCII -- sqlc v1.29.0 mis-parses a later query in this file
 // when a non-ASCII byte (e.g. an em dash) appears in a comment directly above an
 // "ON CONFLICT ... WHERE" query.
@@ -170,6 +187,7 @@ func (q *Queries) UpsertConfig(ctx context.Context, arg UpsertConfigParams) erro
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.CollectedAt,
+		arg.Version,
 	)
 	return err
 }

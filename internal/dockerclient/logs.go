@@ -134,20 +134,37 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 
 	lineCh := make(chan wire.LogLine, logReadBufSize)
 
-	var scanWG sync.WaitGroup
+	var (
+		scanWG    sync.WaitGroup
+		scanErrMu sync.Mutex
+		scanErr   error
+	)
+
+	recordScanErr := func(err error) {
+		if err == nil {
+			return
+		}
+
+		scanErrMu.Lock()
+		defer scanErrMu.Unlock()
+
+		if scanErr == nil {
+			scanErr = err
+		}
+	}
 
 	scanWG.Add(2)
 
 	go func() {
 		defer scanWG.Done()
 
-		scanLines(stdoutPR, "stdout", lineCh)
+		recordScanErr(scanLines(stdoutPR, "stdout", lineCh))
 	}()
 
 	go func() {
 		defer scanWG.Done()
 
-		scanLines(stderrPR, "stderr", lineCh)
+		recordScanErr(scanLines(stderrPR, "stderr", lineCh))
 	}()
 
 	go func() {
@@ -175,7 +192,16 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 		select {
 		case line, ok := <-lineCh:
 			if !ok {
-				return flush()
+				flushErr := flush()
+				if flushErr != nil {
+					return flushErr
+				}
+
+				scanErrMu.Lock()
+				finalErr := scanErr
+				scanErrMu.Unlock()
+
+				return finalErr
 			}
 
 			batch = append(batch, line)
@@ -195,7 +221,11 @@ func demuxLogs(reader io.Reader, chunkFn LogChunkFn) error {
 	}
 }
 
-func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) {
+// scanLines returns the scanner's error (if any) instead of just logging it, so demuxLogs can
+// distinguish a genuine stream failure (e.g. a stdcopy demux error surfaced through the pipe by
+// CloseWithError) from a normal end of stream — a caller that ignores this would report every
+// log-transport error to the browser as a clean "eof".
+func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) error {
 	scanner := bufio.NewScanner(reader)
 
 	for scanner.Scan() {
@@ -224,5 +254,9 @@ func scanLines(reader io.Reader, stream string, lineCh chan<- wire.LogLine) {
 			slog.String("stream", stream),
 			slog.String("err", scanErr.Error()),
 		)
+
+		return fmt.Errorf("scan %s: %w", stream, scanErr)
 	}
+
+	return nil
 }

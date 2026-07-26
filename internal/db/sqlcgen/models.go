@@ -49,6 +49,7 @@ type Config struct {
 	CreatedAt   sql.NullString
 	UpdatedAt   sql.NullString
 	CollectedAt string
+	Version     int64
 }
 
 type Container struct {
@@ -149,6 +150,8 @@ type Node struct {
 	LastSeenAt      sql.NullString
 	LastPruneAt     sql.NullString
 	LastPruneResult sql.NullString
+	CollectedAt     string
+	Version         int64
 }
 
 type NotificationDispatch struct {
@@ -179,6 +182,13 @@ type OpsHistory struct {
 	DetailJson  sql.NullString
 }
 
+type ResourceTombstone struct {
+	Kind        string
+	ResourceID  string
+	Version     int64
+	CollectedAt string
+}
+
 type Secret struct {
 	ID          int64
 	SecretID    string
@@ -188,6 +198,7 @@ type Secret struct {
 	CreatedAt   sql.NullString
 	UpdatedAt   sql.NullString
 	CollectedAt string
+	Version     int64
 }
 
 type Service struct {
@@ -211,6 +222,7 @@ type Service struct {
 	UpdateStartedAt   sql.NullString
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
+	Version           int64
 }
 
 type ServiceUpdateTransition struct {
@@ -240,6 +252,7 @@ type Task struct {
 	CreatedAt    sql.NullString
 	StartedAt    sql.NullString
 	FinishedAt   sql.NullString
+	Version      int64
 }
 
 type Volume struct {

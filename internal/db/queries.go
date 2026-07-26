@@ -385,51 +385,177 @@ func (qrs *Queries) pruneByAgentNotIn(
 	return nil
 }
 
-// pruneNotIn deletes rows from table (globally -- not scoped to any agent) whose idColumn is not
-// in keep and whose own collected_at is <= cutoff. Used for resources that are collected
-// identically and completely by every reporting agent (Swarm services/configs/secrets -- every
-// manager lists the whole cluster's set), where pruneByAgentNotIn's agent_id scoping would leave a
-// row behind forever once a different agent last wrote it and then stopped reporting. The cutoff
-// guard is this prune's counterpart to the matching UpsertService/UpsertConfig/UpsertSecret
-// collected_at guard: it stops a delayed, stale snapshot's prune step from deleting a row a
-// fresher, still-authoritative snapshot already wrote after this one was collected. If keep is
-// empty, every row not newer than cutoff is removed. table and idColumn are caller-controlled
-// constants (never user input), so the fmt.Sprintf is safe; gosec G201 is suppressed accordingly.
-func (qrs *Queries) pruneNotIn(
+// pruneCandidate is one row eligible for pruning — see pruneAndTombstone. version/collectedAt are
+// the row's own last-known values, carried into the tombstone recorded for it (forensic value
+// only now — see resource_tombstones and ResourceTombstoneBlocks for why they're no longer used
+// to decide whether a write may clear the tombstone).
+type pruneCandidate struct {
+	id          string
+	version     int64
+	collectedAt string
+}
+
+// pruneAndTombstone is pruneNotIn's counterpart for cluster-wide Swarm resources that need
+// resurrection protection (services/configs/secrets — see migration 027): every row not in keep
+// is deleted unconditionally. This relies on the caller having already established that keep came
+// from an authoritative source — internal/transport/hub.clusterWideKindsStep gates this to the
+// confirmed, stable Swarm leader before this is ever called, since SwarmKit's list handlers answer
+// from a local store.View() (not a linearizable read), so a non-leader's or a just-elected
+// leader's list cannot be trusted as complete on its own. There is deliberately no per-row
+// version/collected_at cutoff here (an earlier design tried to derive one from a snapshot-level
+// "cluster version" or "max observed version," both of which cannot prove a kind's last surviving
+// object was deleted — see docs/features/wire-protocol.md's superseded-approach note); authority
+// is established once, upstream, not re-litigated per row.
+//
+// Every row this deletes is first recorded in resource_tombstones (kind, table's own PK column,
+// the row's own last-known version/collected_at, kept for forensic value only) — a *permanent*
+// block, since Swarm never reuses object IDs: any future write for that exact ID cannot legitimately
+// be a revival, only a stale write from a since-superseded source. See migration 027 and
+// ResourceTombstoneBlocks.
+func (qrs *Queries) pruneAndTombstone(
 	ctx context.Context,
-	table, idColumn, cutoff string,
+	table, idColumn, kind string,
 	keep []string,
 ) error {
-	if len(keep) == 0 {
-		//nolint:gosec // table is a code constant
-		query := fmt.Sprintf("DELETE FROM %s WHERE collected_at <= ?", table)
+	// The whole select-delete-tombstone sequence below must be one transaction: without it, a
+	// concurrent upsert for a candidate row (e.g. a differently-authoritative snapshot racing
+	// this prune) could commit between this method's own SELECT and DELETE statements — each of
+	// which would otherwise run as its own auto-committed statement — and get wiped by a DELETE
+	// that was only ever justified against a row this method read moments earlier. See
+	// UpsertService's tombstone-check comment for the same reasoning applied to the upsert side.
+	pruneTx, err := qrs.sqlDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin prune transaction %s: %w", table, err)
+	}
+	defer func() { _ = pruneTx.Rollback() }() // no-op once Commit has succeeded
 
-		_, err := qrs.sqlDB.ExecContext(ctx, query, cutoff)
-		if err != nil {
-			return fmt.Errorf("prune %s: %w", table, err)
-		}
-
-		return nil
+	toDelete, err := selectPruneCandidates(ctx, pruneTx, table, idColumn, keep)
+	if err != nil {
+		return err
 	}
 
-	placeholders := strings.Repeat("?,", len(keep)-1) + "?"
-	//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
-	query := fmt.Sprintf(
-		"DELETE FROM %s WHERE %s NOT IN (%s) AND collected_at <= ?",
-		table, idColumn, placeholders,
+	if len(toDelete) > 0 {
+		err = deleteAndTombstone(ctx, pruneTx, qrs.WithTx(pruneTx), table, idColumn, kind, toDelete)
+		if err != nil {
+			return err
+		}
+	}
+
+	err = pruneTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit prune %s: %w", table, err)
+	}
+
+	return nil
+}
+
+// selectPruneCandidates returns every row in table (within pruneTx) whose idColumn is not in
+// keep, for pruneAndTombstone to delete.
+func selectPruneCandidates(
+	ctx context.Context,
+	pruneTx *sql.Tx,
+	table, idColumn string,
+	keep []string,
+) ([]pruneCandidate, error) {
+	var (
+		rows *sql.Rows
+		err  error
 	)
 
-	args := make([]any, 0, len(keep)+1)
+	if len(keep) == 0 {
+		//nolint:gosec // table/idColumn are code constants
+		query := fmt.Sprintf("SELECT %s, version, collected_at FROM %s", idColumn, table)
+		rows, err = pruneTx.QueryContext(ctx, query)
+	} else {
+		placeholders := strings.Repeat("?,", len(keep)-1) + "?"
+		//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
+		query := fmt.Sprintf(
+			"SELECT %s, version, collected_at FROM %s WHERE %s NOT IN (%s)",
+			idColumn, table, idColumn, placeholders,
+		)
 
-	for _, id := range keep {
-		args = append(args, id)
+		args := make([]any, 0, len(keep))
+		for _, id := range keep {
+			args = append(args, id)
+		}
+
+		rows, err = pruneTx.QueryContext(ctx, query, args...)
 	}
 
-	args = append(args, cutoff)
+	if err != nil {
+		return nil, fmt.Errorf("select prune candidates %s: %w", table, err)
+	}
 
-	_, err := qrs.sqlDB.ExecContext(ctx, query, args...)
+	var candidates []pruneCandidate
+
+	for rows.Next() {
+		var cand pruneCandidate
+
+		scanErr := rows.Scan(&cand.id, &cand.version, &cand.collectedAt)
+		if scanErr != nil {
+			_ = rows.Close()
+
+			return nil, fmt.Errorf("scan prune candidate %s: %w", table, scanErr)
+		}
+
+		candidates = append(candidates, cand)
+	}
+
+	closeErr := rows.Close()
+	if closeErr != nil {
+		return nil, fmt.Errorf("close prune candidates %s: %w", table, closeErr)
+	}
+
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("iterate prune candidates %s: %w", table, err)
+	}
+
+	return candidates, nil
+}
+
+// deleteAndTombstone deletes toDelete from table (within pruneTx) and records a tombstone for
+// each — see pruneAndTombstone's doc comment for why both happen in the same transaction.
+func deleteAndTombstone(
+	ctx context.Context,
+	pruneTx *sql.Tx,
+	qtx *Queries,
+	table, idColumn, kind string,
+	toDelete []pruneCandidate,
+) error {
+	ids := make([]string, 0, len(toDelete))
+	for _, cand := range toDelete {
+		ids = append(ids, cand.id)
+	}
+
+	placeholders := strings.Repeat("?,", len(ids)-1) + "?"
+	//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
+	deleteQuery := fmt.Sprintf("DELETE FROM %s WHERE %s IN (%s)", table, idColumn, placeholders)
+
+	deleteArgs := make([]any, 0, len(ids))
+	for _, id := range ids {
+		deleteArgs = append(deleteArgs, id)
+	}
+
+	_, err := pruneTx.ExecContext(ctx, deleteQuery, deleteArgs...)
 	if err != nil {
 		return fmt.Errorf("prune %s: %w", table, err)
+	}
+
+	// The tombstone records each deleted row's own last-known version/collected_at — kept for
+	// forensic value (when was this deleted, at what version) only. It is no longer read to
+	// decide whether a future write may clear the tombstone: it never can (see
+	// ResourceTombstoneBlocks).
+	for _, cand := range toDelete {
+		tombErr := qtx.UpsertResourceTombstone(ctx, &UpsertResourceTombstoneParams{
+			Kind:        kind,
+			ResourceID:  cand.id,
+			Version:     cand.version,
+			CollectedAt: cand.collectedAt,
+		})
+		if tombErr != nil {
+			return fmt.Errorf("tombstone pruned %s %q: %w", kind, cand.id, tombErr)
+		}
 	}
 
 	return nil

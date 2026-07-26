@@ -265,18 +265,26 @@ const reachableTaskNodeIds = computed(() =>
   )]
 )
 
-// Is any agent running on a currently-desired task node offline? The client-side task/node
-// derivation above is empty (and so evaluates to false) while those queries are still pending or
-// have errored — checked first so the gate fails closed on the backend's authoritative flag
-// (groupServiceNodeIDs in internal/api/services/handler.go) instead of briefly opening up during
-// load or staying open after a failed refetch.
+// Backend-confirmed offline, independent of the client-side tasks/nodes queries below (it comes
+// straight off the service query) — must take priority over reachabilityUnknown: a query failure
+// elsewhere in this page must never *downgrade* an already-confirmed offline state to merely
+// "unknown".
+const confirmedOffline = computed(() => service.value?.flags?.includes('agent-offline') ?? false)
+
+// A genuine fetch failure (as opposed to still loading) leaves tasks/nodes at their default `[]`
+// fallback below, which would otherwise read as "no offline nodes found" — i.e. reachable.
+// Reachability is simply unknown in that case, distinct from the backend confirming a node's
+// agent is actually offline — see reachabilityUnknown's use in the reason computeds below, which
+// must not claim "agent offline" for a state that's merely unconfirmed.
+const reachabilityUnknown = computed(() => tasksErrored.value || nodesErrored.value)
+
+// Is any agent running on a currently-desired task node offline? Checked first so the gate fails
+// closed on the backend's authoritative flag (groupServiceNodeIDs in
+// internal/api/services/handler.go) instead of briefly opening up during load or staying open
+// after a failed refetch.
 const isBlocked = computed(() => {
-  if (service.value?.flags?.includes('agent-offline')) return true
-  // A genuine fetch failure (as opposed to still loading) leaves tasks/nodes at their default `[]`
-  // fallback below, which would otherwise read as "no offline nodes found" — i.e. reachable. The
-  // backend flag above is authoritative when it loaded, but a failure here means reachability is
-  // simply unknown, and unknown must not silently resolve to "not blocked".
-  if (tasksErrored.value || nodesErrored.value) return true
+  if (confirmedOffline.value) return true
+  if (reachabilityUnknown.value) return true
   const nodeMap = new Map(nodes.value.map(n => [n.nodeId, n]))
   return reachableTaskNodeIds.value.some(id => {
     const node = nodeMap.get(id)
@@ -284,9 +292,24 @@ const isBlocked = computed(() => {
   })
 })
 
+// Single source of truth for "why is this action blocked by reachability" text, shared by every
+// action gated on isBlocked (Logs, Terminal, Restart, Refresh, Force Refresh, Remove) so they
+// can never drift on whether a query failure (unknown) vs a confirmed offline agent gets
+// reported to the operator. Empty string when isBlocked is false. confirmedOffline is checked
+// first: a query failure elsewhere on the page is not grounds to walk back a confirmation the
+// backend already gave us.
+const blockedReason = computed(() => {
+  if (!isBlocked.value) return ''
+  if (confirmedOffline.value) return t('workloads.detail.actionReason.agentOffline')
+
+  return reachabilityUnknown.value
+    ? t('workloads.detail.actionReason.reachabilityUnknown')
+    : t('workloads.detail.actionReason.agentOffline')
+})
+
 const terminalDisabled = computed(() => isBlocked.value || !isAdmin.value)
 const terminalReason = computed(() => {
-  if (isBlocked.value) return t('workloads.detail.actionReason.agentOffline')
+  if (isBlocked.value) return blockedReason.value
   if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
   return ''
 })
@@ -303,7 +326,9 @@ const restartReasonCode = computed(() =>
 )
 const restartBlocked = computed(() => !!restartReasonCode.value || inFlight.value || actionPending.value)
 const restartReason = computed(() => {
-  if (restartReasonCode.value === 'agentOffline') return t('workloads.detail.actionReason.agentOffline')
+  if (restartReasonCode.value === 'agentOffline') {
+    return blockedReason.value
+  }
   if (restartReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
   if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
   return undefined
@@ -317,6 +342,23 @@ const removeReasonCode = computed(() =>
   ),
 )
 const removeBlocked = computed(() => !!removeReasonCode.value)
+const removeReason = computed(() => {
+  if (removeReasonCode.value === 'agentOffline') return blockedReason.value
+  if (removeReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
+  return undefined
+})
+
+// Force Refresh has no shared action-def entry (it's a Refresh-menu sub-action, not a
+// top-level workload action), so it reuses the same isBlocked/isAdmin/inFlight gate the
+// DropdownMenuItem's :disabled already checks, surfaced here as one reason string for its title
+// tooltip — mirrors restartReason/removeReason so all four reachability-gated actions never
+// disagree on why they're disabled.
+const forceRefreshReason = computed(() => {
+  if (isBlocked.value) return blockedReason.value
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+  if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
+  return undefined
+})
 
 // Replica display text
 // fallow-ignore-next-line complexity
@@ -482,7 +524,10 @@ const signals = computed(() => {
   if (!service.value) return []
   const result: Array<{ variant: 'danger' | 'warn' | 'info' | 'ok'; title: string; body: string }> = []
   if (isBlocked.value) {
-    result.push({ variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body', { node: taskNodeNames.value[0] ?? '?' }) })
+    const node = taskNodeNames.value[0] ?? '?'
+    result.push(!confirmedOffline.value && reachabilityUnknown.value
+      ? { variant: 'warn', title: t('workloads.detail.signals.reachabilityUnknown.title'), body: t('workloads.detail.signals.reachabilityUnknown.body', { node }) }
+      : { variant: 'warn', title: t('workloads.detail.signals.agentOffline.title'), body: t('workloads.detail.signals.agentOffline.body', { node }) })
   }
   if (serviceStatus.value === 'failed') {
     result.push({ variant: 'danger', title: t('workloads.detail.signals.failed.title'), body: t('workloads.detail.signals.failed.body', { running: service.value.replicasRunning ?? 0, desired: service.value.replicasDesired ?? 0 }) })
@@ -736,7 +781,7 @@ async function handleCopyId() {
             :icon="ScrollText"
             :label="t('workloads.detail.action.logs')"
             :disabled="isBlocked"
-            :reason="t('workloads.detail.actionReason.agentOffline')"
+            :reason="blockedReason"
             @click="openRuntime('logs')"
           />
           <ActionBtn
@@ -758,7 +803,7 @@ async function handleCopyId() {
             :label="t('workloads.detail.action.refreshDigest')"
             primary
             :disabled="!!refreshBlocked || isBlocked || actionPending"
-            :reason="refreshBlocked ?? undefined"
+            :reason="refreshBlocked ?? (isBlocked ? blockedReason : undefined)"
             @click="showRefreshConfirm = true"
           />
           <ActionBtn
@@ -783,6 +828,7 @@ async function handleCopyId() {
               <DropdownMenuItem
                 v-if="refreshRequiresOverride"
                 :disabled="isBlocked || actionPending || inFlight || !isAdmin"
+                :title="forceRefreshReason"
                 @click="showForceRefreshConfirm = true"
               >
                 <RefreshCw :size="15" /> {{ t('workloads.detail.action.forceRefresh') }}
@@ -791,6 +837,7 @@ async function handleCopyId() {
               <DropdownMenuItem
                 class="item-danger"
                 :disabled="removeBlocked"
+                :title="removeReason"
                 @click="showRemoveConfirm = true"
               >
                 <Trash2 :size="15" /> {{ t('workloads.detail.action.remove') }}

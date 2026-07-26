@@ -45,6 +45,7 @@ type TaskInfo struct {
 	CreatedAt    string // RFC 3339 UTC; "" = unknown
 	StartedAt    string // RFC 3339 UTC; "" = unknown
 	FinishedAt   string // RFC 3339 UTC; "" = unknown
+	Version      int64  // Swarm's own raft object version (Meta.Version.Index) — see ServiceInfo.Version
 }
 
 // ListTasks returns all Swarm tasks. Manager-only.
@@ -121,6 +122,7 @@ func taskInfoFromSwarm(task *swarm.Task, collectedAt string) TaskInfo {
 		CreatedAt:    createdAt,
 		StartedAt:    startedAt,
 		FinishedAt:   finishedAt,
+		Version:      int64(task.Version.Index), //nolint:gosec // raft index fits int64
 	}
 }
 

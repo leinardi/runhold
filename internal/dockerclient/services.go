@@ -44,6 +44,10 @@ type ServiceInfo struct {
 	Ports            []string
 	Labels           map[string]string
 	CollectedAt      string // RFC 3339 UTC
+	Version          int64  // Swarm's own raft object version (Meta.Version.Index) — a
+	// clock-independent, monotonically increasing sequence per object, used instead of
+	// collected_at to order writes across managers whose wall clocks may be skewed or whose
+	// snapshots landed within the same second (see UpsertService's guard).
 
 	// Update/rollback forensics (§7.3.1). UpdateState mirrors Docker's own
 	// swarm.UpdateStatus.State — "" when no update is in progress or has ever run;
@@ -105,6 +109,7 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 		Ports:             formatServicePorts(svc.Endpoint.Ports),
 		Labels:            svc.Spec.Labels,
 		CollectedAt:       collectedAt,
+		Version:           int64(svc.Version.Index), //nolint:gosec // raft index fits int64
 		UpdateState:       updateState,
 		UpdateMessage:     updateMsg,
 		UpdateStartedAt:   updateStarted,

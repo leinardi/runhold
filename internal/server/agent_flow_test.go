@@ -325,6 +325,7 @@ func TestInventorySnapshotPopulatesNodes(t *testing.T) {
 	})
 
 	snapshot := wire.InventorySnapshotPayload{
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 		Nodes: []wire.NodeRecord{
 			{
 				NodeID:        "node-aaa",

@@ -240,6 +240,22 @@ describe('WorkloadDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
+    expectActionDisabled(wrapper, 'Terminal', 'Node reachability unknown — action unavailable')
+  })
+
+  // When service.flags already confirms agent-offline, an unrelated tasks/nodes query failure
+  // must not downgrade that confirmed state to merely "unknown" — the backend already told us
+  // definitively, so the more specific, more actionable message must win.
+  it('reports confirmed agent-offline (not reachability-unknown) when both signals fire together', async () => {
+    sessionMocks.isAdmin.value = true
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, flags: ['agent-offline'] })
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(listTasks).mockRejectedValue(new Error('network error'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
     expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
   })
 })

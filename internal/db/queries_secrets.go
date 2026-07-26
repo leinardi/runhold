@@ -37,6 +37,7 @@ type UpsertSecretParams struct {
 	CreatedAt   sql.NullString // RFC 3339 UTC
 	UpdatedAt   sql.NullString // RFC 3339 UTC
 	CollectedAt string         // RFC 3339 UTC
+	Version     int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // UpsertSecret inserts or updates a secret row identified by secret_id.
@@ -49,6 +50,7 @@ func (qrs *Queries) UpsertSecret(ctx context.Context, params *UpsertSecretParams
 		CreatedAt:   params.CreatedAt,
 		UpdatedAt:   params.UpdatedAt,
 		CollectedAt: params.CollectedAt,
+		Version:     params.Version,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert secret %q: %w", params.SecretID, err)
@@ -121,18 +123,15 @@ func secretFromRow(row *sqlcgen.Secret) Secret {
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
 		CollectedAt: row.CollectedAt,
+		Version:     row.Version,
 	}
 }
 
-// PruneSecretsNotIn removes secret rows whose secret_id is not in keep and whose own collected_at
-// is not newer than cutoffCollectedAt. Secrets are a cluster-wide Swarm resource every connected
-// manager agent lists in full (not owned by any single agent), so this deliberately does not
-// scope by agent_id — see pruneNotIn. Empty keep removes every row not newer than
-// cutoffCollectedAt.
-func (qrs *Queries) PruneSecretsNotIn(
-	ctx context.Context,
-	cutoffCollectedAt string,
-	keep []string,
-) error {
-	return qrs.pruneNotIn(ctx, "secrets", "secret_id", cutoffCollectedAt, keep)
+// PruneSecretsNotIn removes secret rows whose secret_id is not in keep. Secrets are a
+// cluster-wide Swarm resource every connected manager agent lists in full (not owned by any
+// single agent), so this deliberately does not scope by agent_id. Callers must only invoke this
+// with a keep list from a snapshot already established as authoritative (the confirmed Swarm
+// leader — see internal/transport/hub.clusterWideKindsStep) — see pruneAndTombstone.
+func (qrs *Queries) PruneSecretsNotIn(ctx context.Context, keep []string) error {
+	return qrs.pruneAndTombstone(ctx, "secrets", "secret_id", "secret", keep)
 }

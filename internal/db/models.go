@@ -60,6 +60,8 @@ type Node struct {
 	LastSeenAt      sql.NullString
 	LastPruneAt     sql.NullString
 	LastPruneResult sql.NullString
+	CollectedAt     string
+	Version         int64
 }
 
 // AuditEvent mirrors a row in the audit_events table.
@@ -98,6 +100,7 @@ type Service struct {
 	Labels           sql.NullString // JSON object
 	SpecJSON         sql.NullString // JSON object
 	CollectedAt      string         // RFC 3339 UTC
+	Version          int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 
 	// Update/rollback forensics (§7.3.1) — Docker's own swarm.Service.UpdateStatus /
 	// PreviousSpec, agent-collected. See wire.ServiceRecord for field semantics.
@@ -127,6 +130,7 @@ type Task struct {
 	CreatedAt    sql.NullString // RFC 3339 UTC
 	StartedAt    sql.NullString // RFC 3339 UTC
 	FinishedAt   sql.NullString // RFC 3339 UTC
+	Version      int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // Container mirrors a row in the containers table.
@@ -194,6 +198,7 @@ type Config struct {
 	CreatedAt   sql.NullString // RFC 3339 UTC
 	UpdatedAt   sql.NullString // RFC 3339 UTC
 	CollectedAt string         // RFC 3339 UTC
+	Version     int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // Secret mirrors a row in the secrets table.
@@ -207,6 +212,7 @@ type Secret struct {
 	CreatedAt   sql.NullString // RFC 3339 UTC
 	UpdatedAt   sql.NullString // RFC 3339 UTC
 	CollectedAt string         // RFC 3339 UTC
+	Version     int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // ImageCheck mirrors a row in the image_checks table.

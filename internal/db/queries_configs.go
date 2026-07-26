@@ -37,6 +37,7 @@ type UpsertConfigParams struct {
 	CreatedAt   sql.NullString // RFC 3339 UTC
 	UpdatedAt   sql.NullString // RFC 3339 UTC
 	CollectedAt string         // RFC 3339 UTC
+	Version     int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
 // UpsertConfig inserts or updates a config row identified by config_id.
@@ -49,6 +50,7 @@ func (qrs *Queries) UpsertConfig(ctx context.Context, params *UpsertConfigParams
 		CreatedAt:   params.CreatedAt,
 		UpdatedAt:   params.UpdatedAt,
 		CollectedAt: params.CollectedAt,
+		Version:     params.Version,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert config %q: %w", params.ConfigID, err)
@@ -121,18 +123,15 @@ func configFromRow(row *sqlcgen.Config) Config {
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
 		CollectedAt: row.CollectedAt,
+		Version:     row.Version,
 	}
 }
 
-// PruneConfigsNotIn removes config rows whose config_id is not in keep and whose own collected_at
-// is not newer than cutoffCollectedAt. Configs are a cluster-wide Swarm resource every connected
-// manager agent lists in full (not owned by any single agent), so this deliberately does not
-// scope by agent_id — see pruneNotIn. Empty keep removes every row not newer than
-// cutoffCollectedAt.
-func (qrs *Queries) PruneConfigsNotIn(
-	ctx context.Context,
-	cutoffCollectedAt string,
-	keep []string,
-) error {
-	return qrs.pruneNotIn(ctx, "configs", "config_id", cutoffCollectedAt, keep)
+// PruneConfigsNotIn removes config rows whose config_id is not in keep. Configs are a
+// cluster-wide Swarm resource every connected manager agent lists in full (not owned by any
+// single agent), so this deliberately does not scope by agent_id. Callers must only invoke this
+// with a keep list from a snapshot already established as authoritative (the confirmed Swarm
+// leader — see internal/transport/hub.clusterWideKindsStep) — see pruneAndTombstone.
+func (qrs *Queries) PruneConfigsNotIn(ctx context.Context, keep []string) error {
+	return qrs.pruneAndTombstone(ctx, "configs", "config_id", "config", keep)
 }

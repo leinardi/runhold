@@ -38,6 +38,12 @@ import (
 
 const defaultResyncInterval = 5 * time.Minute
 
+// snapshotNow returns the current collection-cycle timestamp, stamped once per
+// InventorySnapshotPayload sent by this collector (see InventorySnapshotPayload.CollectedAt).
+func snapshotNow() string {
+	return time.Now().UTC().Format(time.RFC3339)
+}
+
 // SendFn delivers a wire message to the controller. Returns an error if the
 // connection is broken; callers should stop the collector loop on error.
 type SendFn func(msgType wire.MessageType, payload any) error
@@ -233,12 +239,15 @@ func (coll *Collector) handleEvent(ctx context.Context, msg *events.Message, sen
 		// the periodic snapshot (up to resyncInterval, default 5m).
 		coll.sendTaskUpdateBestEffort(ctx, sendFn)
 	case events.ServiceEventType:
-		if isRemove {
-			sendDeltaRemove(sendFn, wire.KindService, msg.Actor.ID)
-
-			return
-		}
-
+		// Unlike containers/networks/volumes (agent-owned, no cross-manager race), services are
+		// cluster-wide -- every manager reports the same ones, and pruning them is guarded by
+		// version/tombstone checks a delta-remove has no way to participate in: a delta-remove
+		// is a plain, unconditional DELETE with no cutoff and no tombstone, so a delayed
+		// snapshot from a different manager that still lists this service would resurrect it
+		// via a plain INSERT once the row is gone (see migration 027 and
+		// PruneServicesNotIn/ResourceTombstoneBlocks). Removals therefore always go through the
+		// same authoritative, version/tombstone-protected path as any other service update: a
+		// full current service list, which naturally excludes the one that was just removed.
 		err := coll.sendServiceUpdate(ctx, sendFn)
 		if err != nil {
 			log.Warn("service update failed", slog.String("err", err.Error()))
@@ -296,6 +305,13 @@ func sendDeltaRemove(sendFn SendFn, kind wire.InventoryKind, resourceID string) 
 }
 
 func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) error {
+	// Stamped before the List call, not after: the timestamp must represent the start of this
+	// observation window, so any change that lands during or after ListContainers is guaranteed
+	// to show up with a strictly later collectedAt in a subsequent snapshot. Stamping after the
+	// list would let a slow List call's stale result claim a too-recent epoch, letting it
+	// wrongly out-prune a genuinely fresher write that landed while this call was in flight.
+	collectedAt := snapshotNow()
+
 	containers, err := coll.docker.ListContainers(ctx)
 	if err != nil {
 		return fmt.Errorf("list containers: %w", err)
@@ -308,14 +324,51 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		Kinds:      []wire.InventoryKind{wire.KindContainer},
-		Containers: records,
+		CollectedAt: collectedAt,
+		Kinds:       []wire.InventoryKind{wire.KindContainer},
+		Containers:  records,
 	})
 	if err != nil {
 		return err
 	}
 
 	return nil
+}
+
+// isSwarmLeader reports whether this manager currently observes itself as the Swarm cluster's
+// raft leader (see InventorySnapshotPayload.IsLeader for why this — not any per-object or
+// cluster-object version — is the authority signal the controller trusts for pruning cluster-wide
+// kinds). Any failure to determine this, including simply not finding this node's own ID in the
+// list, fails closed to false: an agent that cannot prove its own leadership must never claim it,
+// since the controller treats IsLeader as license to mutate cluster-wide inventory. Unlike the
+// version-cutoff fallback this replaces, failing closed here only risks this cycle's cluster-wide
+// data going stale (the controller simply ignores the snapshot for services/configs/secrets) —
+// never a false deletion or a false acceptance of stale data.
+//
+// Callers that go on to collect services/tasks/configs/secrets after checking this call it again
+// once collection finishes and require both results to agree before reporting IsLeader=true:
+// leadership can change while the intervening Docker List* calls are in flight (more so for
+// buildFullSnapshot's full sequential collection than for a single-kind refresh), and a leader
+// claim sampled only at the start would let the hub trust an absence this manager no longer has
+// the standing to report by the time the snapshot is actually sent. This narrows, but cannot fully
+// close, the race — the daemon's own view of who is leader can itself lag a real election by a
+// moment — which is why the hub does not treat a single claim as final either (see
+// internal/transport/hub.decideClusterWideAuthorityLocked).
+func (coll *Collector) isSwarmLeader(ctx context.Context) bool {
+	nodes, err := coll.docker.NodeList(ctx)
+	if err != nil {
+		logger.L().Warn("swarm leader check failed", slog.String("err", err.Error()))
+
+		return false
+	}
+
+	for idx := range nodes {
+		if nodes[idx].NodeID == coll.selfNodeID {
+			return nodes[idx].ManagerStatus == "leader"
+		}
+	}
+
+	return false
 }
 
 func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) error {
@@ -327,10 +380,19 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 		return nil
 	}
 
+	// See sendContainerUpdate for why this is stamped before the list call.
+	collectedAt := snapshotNow()
+	isLeaderBefore := coll.isSwarmLeader(ctx)
+
 	services, err := coll.docker.ListServices(ctx)
 	if err != nil {
 		return fmt.Errorf("list services: %w", err)
 	}
+
+	// Re-checked after the list call: leadership can change mid-collection, and a stale "yes"
+	// sampled only before the list ran would let the hub trust an absence this manager no longer
+	// has the standing to report. Both checks must agree — see isSwarmLeader.
+	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx)
 
 	records := make([]wire.ServiceRecord, 0, len(services))
 
@@ -339,8 +401,10 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		Kinds:    []wire.InventoryKind{wire.KindService},
-		Services: records,
+		CollectedAt: collectedAt,
+		IsLeader:    isLeader,
+		Kinds:       []wire.InventoryKind{wire.KindService},
+		Services:    records,
 	})
 	if err != nil {
 		return err
@@ -373,6 +437,11 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 		return nil
 	}
 
+	// One epoch shared by all three lists below, captured before any of them: see
+	// sendContainerUpdate for why the stamp must precede observation, not follow it.
+	collectedAt := snapshotNow()
+	isLeaderBefore := coll.isSwarmLeader(ctx)
+
 	tasks, err := coll.docker.ListTasks(ctx)
 	if err != nil {
 		return fmt.Errorf("list tasks: %w", err)
@@ -395,16 +464,21 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 		serviceRecords = append(serviceRecords, serviceInfoToRecord(&services[idx]))
 	}
 
-	nodes, err := coll.collectNodes(ctx)
+	nodes, err := coll.collectNodesAt(ctx, collectedAt)
 	if err != nil {
 		return fmt.Errorf("nodes: %w", err)
 	}
 
+	// Re-checked after every list call above: see isSwarmLeader's doc.
+	isLeader := isLeaderBefore && coll.isSwarmLeader(ctx)
+
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		Kinds:    []wire.InventoryKind{wire.KindTask, wire.KindService, wire.KindNode},
-		Tasks:    taskRecords,
-		Services: serviceRecords,
-		Nodes:    nodes,
+		CollectedAt: collectedAt,
+		IsLeader:    isLeader,
+		Kinds:       []wire.InventoryKind{wire.KindTask, wire.KindService, wire.KindNode},
+		Tasks:       taskRecords,
+		Services:    serviceRecords,
+		Nodes:       nodes,
 	})
 	if err != nil {
 		return err
@@ -415,6 +489,9 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 
 //nolint:dupl // each send*Update fn is per-resource by design
 func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) error {
+	// See sendContainerUpdate for why this is stamped before the list call.
+	collectedAt := snapshotNow()
+
 	networks, err := coll.docker.ListNetworks(ctx)
 	if err != nil {
 		return fmt.Errorf("list networks: %w", err)
@@ -427,8 +504,9 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		Kinds:    []wire.InventoryKind{wire.KindNetwork},
-		Networks: records,
+		CollectedAt: collectedAt,
+		Kinds:       []wire.InventoryKind{wire.KindNetwork},
+		Networks:    records,
 	})
 	if err != nil {
 		return err
@@ -439,6 +517,9 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 
 //nolint:dupl // each send*Update fn is per-resource by design
 func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) error {
+	// See sendContainerUpdate for why this is stamped before the list call.
+	collectedAt := snapshotNow()
+
 	volumes, err := coll.docker.ListVolumes(ctx)
 	if err != nil {
 		return fmt.Errorf("list volumes: %w", err)
@@ -451,8 +532,9 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		Kinds:   []wire.InventoryKind{wire.KindVolume},
-		Volumes: records,
+		CollectedAt: collectedAt,
+		Kinds:       []wire.InventoryKind{wire.KindVolume},
+		Volumes:     records,
 	})
 	if err != nil {
 		return err
@@ -464,7 +546,12 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 func (coll *Collector) buildFullSnapshot(
 	ctx context.Context,
 ) (*wire.InventorySnapshotPayload, error) {
+	coll.mu.RLock()
+	isManager := coll.isManager
+	coll.mu.RUnlock()
+
 	snap := &wire.InventorySnapshotPayload{
+		CollectedAt: snapshotNow(),
 		Kinds: []wire.InventoryKind{
 			wire.KindNode,
 			wire.KindContainer,
@@ -473,11 +560,11 @@ func (coll *Collector) buildFullSnapshot(
 		},
 	}
 
-	coll.mu.RLock()
-	isManager := coll.isManager
-	coll.mu.RUnlock()
+	var isLeaderBefore bool
 
 	if isManager {
+		isLeaderBefore = coll.isSwarmLeader(ctx)
+
 		snap.Kinds = append(snap.Kinds,
 			wire.KindService,
 			wire.KindTask,
@@ -488,7 +575,7 @@ func (coll *Collector) buildFullSnapshot(
 
 	var errs []error
 
-	nodes, err := coll.collectNodes(ctx)
+	nodes, err := coll.collectNodesAt(ctx, snap.CollectedAt)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("nodes: %w", err))
 	} else {
@@ -536,12 +623,18 @@ func (coll *Collector) buildFullSnapshot(
 		if mgrErr != nil {
 			errs = append(errs, mgrErr)
 		}
+
+		// Re-checked after collectManagerResources's List* calls: see isSwarmLeader's doc.
+		snap.IsLeader = isLeaderBefore && coll.isSwarmLeader(ctx)
 	}
 
 	return snap, errors.Join(errs...)
 }
 
-func (coll *Collector) collectNodes(ctx context.Context) ([]wire.NodeRecord, error) {
+func (coll *Collector) collectNodesAt(
+	ctx context.Context,
+	collectedAt string,
+) ([]wire.NodeRecord, error) {
 	coll.mu.RLock()
 	isManager := coll.isManager
 	coll.mu.RUnlock()
@@ -573,6 +666,8 @@ func (coll *Collector) collectNodes(ctx context.Context) ([]wire.NodeRecord, err
 			Labels:        node.Labels,
 			CPUCount:      node.CPUCount,
 			MemBytes:      node.MemBytes,
+			CollectedAt:   collectedAt,
+			Version:       node.Version,
 		})
 	}
 
@@ -679,6 +774,7 @@ func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
 		Ports:             svc.Ports,
 		Labels:            svc.Labels,
 		CollectedAt:       svc.CollectedAt,
+		Version:           svc.Version,
 		UpdateState:       svc.UpdateState,
 		UpdateMessage:     svc.UpdateMessage,
 		UpdateStartedAt:   svc.UpdateStartedAt,
@@ -704,6 +800,7 @@ func taskInfoToRecord(task *dockerclient.TaskInfo) wire.TaskRecord {
 		CreatedAt:    task.CreatedAt,
 		StartedAt:    task.StartedAt,
 		FinishedAt:   task.FinishedAt,
+		Version:      task.Version,
 	}
 }
 
@@ -742,6 +839,7 @@ func configInfoToRecord(cfgInfo *dockerclient.ConfigInfo) wire.ConfigRecord {
 		CreatedAt:   cfgInfo.CreatedAt,
 		UpdatedAt:   cfgInfo.UpdatedAt,
 		CollectedAt: cfgInfo.CollectedAt,
+		Version:     cfgInfo.Version,
 	}
 }
 
@@ -753,5 +851,6 @@ func secretInfoToRecord(secInfo *dockerclient.SecretInfo) wire.SecretRecord {
 		CreatedAt:   secInfo.CreatedAt,
 		UpdatedAt:   secInfo.UpdatedAt,
 		CollectedAt: secInfo.CollectedAt,
+		Version:     secInfo.Version,
 	}
 }

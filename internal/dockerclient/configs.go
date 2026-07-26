@@ -37,6 +37,7 @@ type ConfigInfo struct {
 	CreatedAt   string            `json:"createdAt"`   // RFC 3339 UTC
 	UpdatedAt   string            `json:"updatedAt"`   // RFC 3339 UTC
 	CollectedAt string            `json:"collectedAt"` // RFC 3339 UTC
+	Version     int64             `json:"version"`     // Swarm raft object version — see ServiceInfo.Version
 }
 
 // ListConfigs returns Swarm config metadata. Values are never included. Manager-only.
@@ -66,5 +67,6 @@ func configInfoFromSwarm(cfg *swarm.Config, collectedAt string) ConfigInfo {
 		CreatedAt:   cfg.Meta.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:   cfg.Meta.UpdatedAt.UTC().Format(time.RFC3339),
 		CollectedAt: collectedAt,
+		Version:     int64(cfg.Version.Index), //nolint:gosec // raft index fits int64
 	}
 }

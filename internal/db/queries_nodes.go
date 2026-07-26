@@ -44,11 +44,28 @@ type UpsertNodeParams struct {
 	CPUCount      sql.NullInt64
 	MemBytes      sql.NullInt64
 	LastSeenAt    sql.NullString // RFC 3339 formatted by caller
+	CollectedAt   string         // RFC 3339 UTC
+	Version       int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 }
 
-// UpsertNode inserts or updates a node row identified by node_id.
+// UpsertNode inserts or updates a node row identified by node_id. The update branch is a no-op
+// when params.CollectedAt is older than the row's current collected_at (see the guard on the
+// underlying query) — callers that need to detect that no-op use UpsertNodeRows instead.
 func (qrs *Queries) UpsertNode(ctx context.Context, params *UpsertNodeParams) error {
-	err := qrs.generated.UpsertNode(ctx, sqlcgen.UpsertNodeParams{
+	_, err := qrs.UpsertNodeRows(ctx, params)
+
+	return err
+}
+
+// UpsertNodeRows is UpsertNode's rows-affected variant: the returned count is 0 when the update
+// branch was skipped as stale (see UpsertNode), letting the caller — hub.go's upsertNode —
+// detect and skip the status-transition notification a stale write would otherwise trigger.
+//
+// wrappers around a generated rows-affected upsert, one per table.
+//
+//nolint:dupl // structurally identical to UpsertTaskRows by design — both are thin params-mapping
+func (qrs *Queries) UpsertNodeRows(ctx context.Context, params *UpsertNodeParams) (int64, error) {
+	rowsAffected, err := qrs.generated.UpsertNode(ctx, sqlcgen.UpsertNodeParams{
 		NodeID:        params.NodeID,
 		AgentID:       params.AgentID,
 		Hostname:      params.Hostname,
@@ -64,12 +81,14 @@ func (qrs *Queries) UpsertNode(ctx context.Context, params *UpsertNodeParams) er
 		CpuCount:      params.CPUCount,
 		MemBytes:      params.MemBytes,
 		LastSeenAt:    params.LastSeenAt,
+		CollectedAt:   params.CollectedAt,
+		Version:       params.Version,
 	})
 	if err != nil {
-		return fmt.Errorf("upsert node %q: %w", params.NodeID, err)
+		return 0, fmt.Errorf("upsert node %q: %w", params.NodeID, err)
 	}
 
-	return nil
+	return rowsAffected, nil
 }
 
 // ListNodes returns all nodes ordered by hostname ascending.
@@ -120,5 +139,7 @@ func nodeFromRow(row *sqlcgen.Node) Node {
 		LastSeenAt:      row.LastSeenAt,
 		LastPruneAt:     row.LastPruneAt,
 		LastPruneResult: row.LastPruneResult,
+		CollectedAt:     row.CollectedAt,
+		Version:         row.Version,
 	}
 }

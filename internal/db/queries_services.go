@@ -43,6 +43,7 @@ type UpsertServiceParams struct {
 	Labels           sql.NullString // JSON object
 	SpecJSON         sql.NullString // JSON object (non-secret fields only)
 	CollectedAt      string         // RFC 3339 UTC
+	Version          int64          // Swarm raft object version; see dockerclient.ServiceInfo.Version
 
 	// Update/rollback forensics (§7.3.1). See Service (models.go) for field semantics.
 	UpdateState       sql.NullString
@@ -85,6 +86,7 @@ func (qrs *Queries) UpsertServiceRows(
 		Labels:            params.Labels,
 		SpecJson:          params.SpecJSON,
 		CollectedAt:       params.CollectedAt,
+		Version:           params.Version,
 		UpdateState:       params.UpdateState,
 		UpdateMsg:         params.UpdateMsg,
 		UpdateStartedAt:   params.UpdateStartedAt,
@@ -99,18 +101,21 @@ func (qrs *Queries) UpsertServiceRows(
 }
 
 // GetServiceByID returns the service with the given ID, or sql.ErrNoRows if not found.
+// ReplicasRunning is a live count from tasks, not the stored column — see the comment on
+// GetServiceByID in queries/services.sql for why the stored value can't be trusted.
 func (qrs *Queries) GetServiceByID(ctx context.Context, serviceID string) (*Service, error) {
 	row, err := qrs.generated.GetServiceByID(ctx, serviceID)
 	if err != nil {
 		return nil, fmt.Errorf("get service %q: %w", serviceID, err)
 	}
 
-	svc := serviceFromRow(&row)
+	svc := serviceFromGetByIDRow(&row)
 
 	return &svc, nil
 }
 
-// ListServices returns all services ordered by name ascending.
+// ListServices returns all services ordered by name ascending. ReplicasRunning is a live count
+// from tasks — see GetServiceByID.
 func (qrs *Queries) ListServices(ctx context.Context) ([]Service, error) {
 	rows, err := qrs.generated.ListServices(ctx)
 	if err != nil {
@@ -120,13 +125,14 @@ func (qrs *Queries) ListServices(ctx context.Context) ([]Service, error) {
 	services := make([]Service, 0, len(rows))
 
 	for idx := range rows {
-		services = append(services, serviceFromRow(&rows[idx]))
+		services = append(services, serviceFromListRow(&rows[idx]))
 	}
 
 	return services, nil
 }
 
-// ListServicesByStack returns all services with the given stack label.
+// ListServicesByStack returns all services with the given stack label. ReplicasRunning is a
+// live count from tasks — see GetServiceByID.
 func (qrs *Queries) ListServicesByStack(ctx context.Context, stack string) ([]Service, error) {
 	rows, err := qrs.generated.ListServicesByStack(ctx, sql.NullString{String: stack, Valid: true})
 	if err != nil {
@@ -136,7 +142,7 @@ func (qrs *Queries) ListServicesByStack(ctx context.Context, stack string) ([]Se
 	services := make([]Service, 0, len(rows))
 
 	for idx := range rows {
-		services = append(services, serviceFromRow(&rows[idx]))
+		services = append(services, serviceFromByStackRow(&rows[idx]))
 	}
 
 	return services, nil
@@ -162,20 +168,25 @@ func (qrs *Queries) DeleteServiceByID(ctx context.Context, serviceID string) err
 	return nil
 }
 
-// PruneServicesNotIn removes service rows whose service_id is not in keep and whose own
-// collected_at is not newer than cutoffCollectedAt. Services are a cluster-wide Swarm resource
-// every connected manager agent lists in full (not owned by any single agent), so this
-// deliberately does not scope by agent_id — see pruneNotIn. If keep is empty, every row not newer
-// than cutoffCollectedAt is removed.
-func (qrs *Queries) PruneServicesNotIn(
-	ctx context.Context,
-	cutoffCollectedAt string,
-	keep []string,
-) error {
-	return qrs.pruneNotIn(ctx, "services", "service_id", cutoffCollectedAt, keep)
+// PruneServicesNotIn removes service rows whose service_id is not in keep. Services are a
+// cluster-wide Swarm resource every connected manager agent lists in full (not owned by any
+// single agent), so this deliberately does not scope by agent_id. Callers must only invoke this
+// with a keep list from a snapshot already established as authoritative (the confirmed Swarm
+// leader — see internal/transport/hub.clusterWideKindsStep) — see pruneAndTombstone.
+func (qrs *Queries) PruneServicesNotIn(ctx context.Context, keep []string) error {
+	return qrs.pruneAndTombstone(ctx, "services", "service_id", "service", keep)
 }
 
-func serviceFromRow(row *sqlcgen.Service) Service {
+// serviceFromGetByIDRow, serviceFromListRow and serviceFromByStackRow each map one of
+// GetServiceByID/ListServices/ListServicesByStack's row types to Service. The three query-specific
+// row types (sqlc generates one per query since each SELECT lists replicas_running as a computed
+// subquery rather than the raw column — see queries/services.sql) are structurally identical, but
+// Go has no structural typing, so each gets its own thin mapper rather than a shared one.
+
+// by design (see comment above) but maps a distinct generated row type
+//
+//nolint:dupl // field-for-field row mapper; token-matches serviceFromListRow/serviceFromByStackRow
+func serviceFromGetByIDRow(row *sqlcgen.GetServiceByIDRow) Service {
 	return Service{
 		ID:                row.ID,
 		ServiceID:         row.ServiceID,
@@ -183,7 +194,7 @@ func serviceFromRow(row *sqlcgen.Service) Service {
 		Name:              row.Name,
 		Mode:              row.Mode,
 		ReplicasDesired:   row.ReplicasDesired,
-		ReplicasRunning:   row.ReplicasRunning,
+		ReplicasRunning:   sql.NullInt64{Int64: row.ReplicasRunning, Valid: true},
 		ImageRef:          row.ImageRef,
 		ImageDigest:       row.ImageDigest,
 		DeclaredImageRef:  row.DeclaredImageRef,
@@ -192,6 +203,65 @@ func serviceFromRow(row *sqlcgen.Service) Service {
 		Labels:            row.Labels,
 		SpecJSON:          row.SpecJson,
 		CollectedAt:       row.CollectedAt,
+		Version:           row.Version,
+		UpdateState:       row.UpdateState,
+		UpdateMsg:         row.UpdateMsg,
+		UpdateStartedAt:   row.UpdateStartedAt,
+		UpdateCompletedAt: row.UpdateCompletedAt,
+		PreviousImage:     row.PreviousImage,
+	}
+}
+
+// but maps a distinct generated row type (sqlc emits one struct per query)
+//
+//nolint:dupl // field-for-field row mapper; happens to token-match serviceFromGetByIDRow's shape
+func serviceFromListRow(row *sqlcgen.ListServicesRow) Service {
+	return Service{
+		ID:                row.ID,
+		ServiceID:         row.ServiceID,
+		AgentID:           row.AgentID,
+		Name:              row.Name,
+		Mode:              row.Mode,
+		ReplicasDesired:   row.ReplicasDesired,
+		ReplicasRunning:   sql.NullInt64{Int64: row.ReplicasRunning, Valid: true},
+		ImageRef:          row.ImageRef,
+		ImageDigest:       row.ImageDigest,
+		DeclaredImageRef:  row.DeclaredImageRef,
+		Stack:             row.Stack,
+		Ports:             row.Ports,
+		Labels:            row.Labels,
+		SpecJSON:          row.SpecJson,
+		CollectedAt:       row.CollectedAt,
+		Version:           row.Version,
+		UpdateState:       row.UpdateState,
+		UpdateMsg:         row.UpdateMsg,
+		UpdateStartedAt:   row.UpdateStartedAt,
+		UpdateCompletedAt: row.UpdateCompletedAt,
+		PreviousImage:     row.PreviousImage,
+	}
+}
+
+// but maps a distinct generated row type (sqlc emits one struct per query)
+//
+//nolint:dupl // field-for-field row mapper; happens to token-match serviceFromGetByIDRow's shape
+func serviceFromByStackRow(row *sqlcgen.ListServicesByStackRow) Service {
+	return Service{
+		ID:                row.ID,
+		ServiceID:         row.ServiceID,
+		AgentID:           row.AgentID,
+		Name:              row.Name,
+		Mode:              row.Mode,
+		ReplicasDesired:   row.ReplicasDesired,
+		ReplicasRunning:   sql.NullInt64{Int64: row.ReplicasRunning, Valid: true},
+		ImageRef:          row.ImageRef,
+		ImageDigest:       row.ImageDigest,
+		DeclaredImageRef:  row.DeclaredImageRef,
+		Stack:             row.Stack,
+		Ports:             row.Ports,
+		Labels:            row.Labels,
+		SpecJSON:          row.SpecJson,
+		CollectedAt:       row.CollectedAt,
+		Version:           row.Version,
 		UpdateState:       row.UpdateState,
 		UpdateMsg:         row.UpdateMsg,
 		UpdateStartedAt:   row.UpdateStartedAt,

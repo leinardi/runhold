@@ -124,10 +124,10 @@ Sent by controller to ask the agent to perform a runtime action.
 ```json
 {
   "type": "action.request",
-  "id": "req-uuid",
+  "id": "op-uuid",
   "ts": "...",
   "payload": {
-    "operationId": "audit-row-uuid",
+    "operationId": "op-uuid",
     "action": "container.restart",
     "targetId": "abc123def456",
     "params": {}
@@ -135,9 +135,21 @@ Sent by controller to ask the agent to perform a runtime action.
 }
 ```
 
-`operationId` is the audit row UUID the controller generated before dispatch; it is echoed back
-unchanged in the agent's `action.result` (distinct from the envelope's own `id`, which correlates
-this specific request/reply pair — see `action.result` below).
+`id` and `operationId` are currently **the same UUID**: `dispatcher.exchange`
+(`internal/dispatcher/dispatcher.go`) sets `envelopeID := exc.operationID` and uses it for both
+the envelope's `id` and the payload's `operationId` — there is no independent envelope ID today.
+They remain two separate fields because they identify two different things that only happen to
+coincide: `id` is the request/reply correlation key (what `RegisterPending`/`completePending`
+key off), while `operationId` is the controller-generated UUID logged as the audit row's primary
+key. A future change could give the envelope its own ID without touching `operationId`'s
+semantics, so callers should not rely on the two ever being equal by contract — only on
+`operationId` being echoed back unchanged in `action.result`.
+
+For mutating actions, dispatched through `Dispatcher.Run` (`internal/dispatcher/dispatcher.go`),
+`operationId` is the audit row UUID and can be looked up in `audit_events`. Read-only actions
+dispatched through `Dispatcher.Call` (used for reads that cannot change engine state, e.g.
+`inspect.*`/`stats.containers`) are not audited — `operationId` there is still a fresh UUID for
+request/reply correlation, but it does not correspond to any `audit_events` row.
 
 `action` values: `container.restart`, `container.stop`, `container.remove`,
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
@@ -234,6 +246,8 @@ one lists just the kind it carries, e.g. `["container"]`.
   "id": "...",
   "ts": "...",
   "payload": {
+    "collectedAt": "2026-01-01T00:00:00Z",
+    "isLeader": true,
     "kinds": ["node", "container", "network", "volume", "service", "task", "config", "secret"],
     "nodes": [
       <node-object>,
@@ -271,6 +285,45 @@ one lists just the kind it carries, e.g. `["container"]`.
 }
 ```
 
+`collectedAt` (RFC 3339 UTC) is **required** on every snapshot, even a kind-scoped one whose
+lists are empty (e.g. "every service on this manager was just removed"). It is the collector's
+own collection-cycle timestamp, stamped once before any Docker `List*` call runs for this
+snapshot — not the controller's receipt time.
+
+`isLeader` reports whether this manager currently observes itself as the Swarm cluster's raft
+leader (`docker`'s own `swarm.ManagerStatus.Leader`, fetched via `NodeList` — see
+`internal/agent/collector/collector.go`'s `isSwarmLeader`), and is the sole authority signal the
+controller trusts for mutating cluster-wide kinds (services/configs/secrets). Trust is scoped to
+the specific WebSocket **session**, not the agent ID: `internal/transport/hub`'s
+`clusterWideKindsStep`/`decideClusterWideAuthorityLocked` upsert immediately for any session
+currently claiming `isLeader: true`, and — once the *same* session has claimed it across two
+consecutive cluster-wide-carrying envelopes — prune those kinds too. A reconnect always opens a
+new session, so it starts this count over rather than inheriting whatever its predecessor had
+accumulated; a competing session's claim immediately revokes whatever the previously-tracked
+session had, pending its own two-envelope reconfirmation. A non-leader's report of these kinds is
+accepted for its own agent/node facts but never applied to cluster-wide rows — and this holds
+regardless of what `kinds` claims: any non-empty `services`/`configs`/`secrets` is authority-gated
+even if the corresponding kind is missing from `kinds`, since a real agent always keeps the two in
+sync and a mismatch is only ever useful as a bypass.
+
+An earlier design instead derived a prune cutoff from `info.Swarm.Cluster`'s own raft object
+version (a field this document used to call `clusterVersion`), on the assumption that it was a
+cluster-wide counter every Swarm object mutation — including deletions — advanced. It is not:
+that field is the Swarm *cluster spec object's* own version, which only moves on cluster-level
+config changes (join-token rotation, autolock, ...), never on service/config/secret CRUD, so a
+cluster that only ever mutates those would see it frozen forever, permanently blocking every
+future deletion. There is also no per-object substitute: SwarmKit's list handlers answer from a
+local raft-replicated `store.View()`, not a linearizable/ReadIndex read, so even a *successful*
+list from a non-leader (or a leader whose local apply is lagging) can be stale — and the item with
+the highest version can vanish entirely once every object that ever exceeded it is deleted,
+leaving nothing in a subsequent list to prove the deletion happened. No field the Engine API
+exposes can stand in for a global applied-index watermark; `isLeader` sidesteps the problem
+instead of trying to solve it with a fabricated one.
+
+`collectedAt` is still stored on each upserted row (row-level staleness ordering, retention
+sweeps, `started_at` bookkeeping) even though it no longer factors into whether a cluster-wide
+kind may be pruned — that decision is made entirely by session-scoped leader authority, above.
+
 There is no `agent_id` field: like `hello`/`heartbeat`, identity comes from the authenticated
 session, not the payload.
 
@@ -296,20 +349,24 @@ instead (see above), not as a delta upsert.
   "payload": {
     "upsert": [],
     "remove": [
-      { "kind": "container", "id": "container-id-1" },
-      { "kind": "service", "id": "service-id-1" }
+      { "kind": "container", "id": "container-id-1" }
     ]
   }
 }
 ```
 
-`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `service`,
-`network`, `volume` — the controller evicts the named row and, for `container`/`service` only,
-republishes the resource's own `*.status_changed` event (status `"removed"`) alongside
-`inventory.updated`. `network`/`volume` removal evicts the row and publishes `inventory.updated`
-with no resource-specific status event — there is no `network.status_changed` or
-`volume.status_changed` today. `node`, `task`, `config`, `secret` are not sent via delta today
-(the agent always re-snapshots those kinds).
+`remove` is a flat list of `{kind, id}` pairs; `kind` is one of `container`, `network`, `volume` —
+the controller evicts the named row and, for `container` only, republishes the resource's own
+`*.status_changed` event (status `"removed"`) alongside `inventory.updated`. `network`/`volume`
+removal evicts the row and publishes `inventory.updated` with no resource-specific status event —
+there is no `network.status_changed` or `volume.status_changed` today. `node`, `task`, `config`,
+`secret` are not sent via delta today (the agent always re-snapshots those kinds). `service` is
+deliberately excluded too, even though Docker's own event stream reports service removals: a
+delta-remove is a plain, unconditional delete with no leader-authority check and no tombstone, so
+a stale write from a non-leader (or a since-demoted former leader) could otherwise resurrect a
+service via a plain `INSERT` once the row is gone — services are cluster-wide and are only ever
+removed through the leader-gated, tombstone-protected `inventory.snapshot` path (see above and
+`internal/transport/hub/hub.go`'s `handleInventoryDelta`).
 
 `upsert` is reserved for a future delta-collector path: the current agent never populates it —
 every resource *change* (as opposed to removal) goes through a full `inventory.snapshot` for the
@@ -364,8 +421,10 @@ republishes it to browsers on `/api/stream/events` as `docker.event`, with the o
 
 Reply to a controller `action.request`. For mutating/inspect/stats actions this holds: the
 envelope `id` matches the request's, and `operationId` echoes the request payload's `operationId`
-(the audit row UUID) — the hub correlates the reply to a waiting caller via the envelope `id`
-(`internal/transport/hub/hub.go`'s `pending` map).
+— the hub correlates the reply to a waiting caller via the envelope `id`
+(`internal/transport/hub/hub.go`'s `pending` map). `operationId` is only an audit row UUID for
+actions dispatched via `Dispatcher.Run`; see the caveat on `action.request` above for the
+read-only `Dispatcher.Call` path.
 
 `logs.start`/`logs.stop`/`terminal.start`/`terminal.stop` are the exception: the agent
 (`internal/transport/agent/client.go`) replies to these through the same general-purpose send path
@@ -381,10 +440,10 @@ envelope.
 ```json
 {
   "type": "action.result",
-  "id": "req-uuid",
+  "id": "op-uuid",
   "ts": "...",
   "payload": {
-    "operationId": "audit-row-uuid",
+    "operationId": "op-uuid",
     "status": "success",
     "error": null,
     "outputRef": null
@@ -648,9 +707,24 @@ struct definitions live in `internal/transport/wire/wire.go` (`NodeRecord`) and
     "key": "value"
   },
   "cpuCount": 4,
-  "memBytes": 8589934592
+  "memBytes": 8589934592,
+  "collectedAt": "2026-01-02T10:00:02Z",
+  "version": 42
 }
 ```
+
+`collectedAt` is required, like every other per-record collection timestamp on the wire
+(RFC 3339 UTC). If an agent omits it, the controller falls back to its own receipt time to
+populate the row — this is a per-record fallback distinct from the snapshot-level `collectedAt`
+above, and it means a node's own freshness guard degrades to the controller's wall clock instead
+of the reporting agent's, when this field is missing.
+
+`version` is Swarm's own raft object version (`Meta.Version.Index`) — a clock-independent,
+monotonically increasing sequence maintained by the swarm cluster itself, distinct from
+`collectedAt`. The controller's upsert guard checks `version` first and only falls back to
+`collectedAt` to break a tie on equal `version`; see `internal/db/queries/nodes.sql`. Every
+manager-scoped object below (`Service`, and `Task`/`Config`/`Secret` — omitted here for brevity,
+see the Go struct definitions) carries the same `version` field for the same reason.
 
 ### Container object
 
@@ -694,6 +768,7 @@ struct definitions live in `internal/transport/wire/wire.go` (`NodeRecord`) and
   "ports": [],
   "labels": {},
   "collectedAt": "2026-01-02T10:00:02Z",
+  "version": 42,
   "declaredImageRef": "myapp:latest@sha256:...",
   "updateState": null,
   "updateMessage": "",

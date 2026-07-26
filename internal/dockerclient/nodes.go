@@ -43,6 +43,7 @@ type NodeInfo struct {
 	Labels        map[string]string
 	CPUCount      int64
 	MemBytes      int64
+	Version       int64 // Swarm's own raft object version (Meta.Version.Index) — see ServiceInfo.Version
 }
 
 // NodeList returns the list of Swarm nodes visible to a manager-role engine.
@@ -71,6 +72,7 @@ func (cli *Client) NodeList(ctx context.Context) ([]NodeInfo, error) {
 			Labels:        node.Spec.Labels,
 			CPUCount:      node.Description.Resources.NanoCPUs / nanoCPUsPerCPU,
 			MemBytes:      node.Description.Resources.MemoryBytes,
+			Version:       int64(node.Version.Index), //nolint:gosec // raft index fits int64
 		})
 	}
 

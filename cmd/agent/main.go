@@ -96,9 +96,17 @@ func run() error {
 
 	hello := buildHello(engineInfo, dockerErr)
 
+	// Built once, up front, so enrollment (an HTTP call) and the WebSocket dial both honor the
+	// same controller.tls settings -- a private/self-signed controller must be reachable at
+	// enrollment time too, not just once an agent is already enrolled.
+	tlsCfg, err := buildTLSConfig(cfg)
+	if err != nil {
+		return fmt.Errorf("build TLS config: %w", err)
+	}
+
 	state, err := agentstate.Load(cfg.DataDir)
 	if errors.Is(err, agentstate.ErrNotFound) {
-		state, err = enroll(ctx, cfg, engineInfo)
+		state, err = enroll(ctx, cfg, engineInfo, tlsCfg)
 		if err != nil {
 			return fmt.Errorf("enroll: %w", err)
 		}
@@ -120,11 +128,6 @@ func run() error {
 		slog.String("agent_id", state.AgentID),
 		slog.Bool("docker_available", engineInfo != nil),
 	)
-
-	tlsCfg, err := buildTLSConfig(cfg)
-	if err != nil {
-		return fmt.Errorf("build TLS config: %w", err)
-	}
 
 	agentClient := agent.New(
 		cfg.Controller.URL,
@@ -192,6 +195,7 @@ func enroll(
 	ctx context.Context,
 	cfg *config.AgentConfig,
 	info *dockerclient.EngineInfo,
+	tlsCfg *tls.Config,
 ) (*agentstate.State, error) {
 	reqBody := enrollRequestBody{
 		BootstrapToken: cfg.Controller.BootstrapToken,
@@ -230,7 +234,13 @@ func enroll(
 
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	// Reuse the same controller.tls settings the WebSocket dial uses (buildTLSConfig), not
+	// http.DefaultClient -- otherwise a controller.tls.ca_file/skip_verify config that lets the
+	// agent trust the controller's private/self-signed cert only ever applies after enrollment,
+	// and a fresh agent's enroll request fails cert verification against the same controller.
+	httpClient := &http.Client{Transport: &http.Transport{TLSClientConfig: tlsCfg}}
+
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("enroll request: %w", err)
 	}

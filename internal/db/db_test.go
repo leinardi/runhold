@@ -22,6 +22,7 @@ package db_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -947,5 +948,551 @@ func TestListRecentTasksByService_UsesTransitionIndex(t *testing.T) {
 
 	if strings.Contains(joined, "TEMP B-TREE") {
 		t.Errorf("plan still sorts in a temp b-tree, index unused for ORDER BY: %s", joined)
+	}
+}
+
+// TestUpsertServiceRows_EqualVersionTiebreaksOnCollectedAt covers two managers reporting the
+// same, unchanged Swarm service (equal version) at second-resolution collected_at timestamps: a
+// later collected_at at equal version must still apply (nothing authoritative to reject), but an
+// earlier collected_at arriving after must be rejected as stale.
+func TestUpsertServiceRows_EqualVersionTiebreaksOnCollectedAt(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	base := &db.UpsertServiceParams{
+		ServiceID: "svc-tiebreak",
+		Name:      "svc-tiebreak",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+		Version:   5,
+	}
+
+	base.CollectedAt = "2026-01-01T00:00:00Z"
+
+	rows, err := queries.UpsertServiceRows(ctx, base)
+	if err != nil {
+		t.Fatalf("initial upsert: %v", err)
+	}
+
+	if rows != 1 {
+		t.Fatalf("initial upsert: expected 1 row affected, got %d", rows)
+	}
+
+	// Same version, later collected_at: still allowed through (equal-version tie, per the
+	// guard's own tiebreak rule), and observably applied (name changed).
+	later := *base
+	later.CollectedAt = "2026-01-01T00:00:05Z"
+	later.Name = "svc-tiebreak-later"
+
+	rows, err = queries.UpsertServiceRows(ctx, &later)
+	if err != nil {
+		t.Fatalf("later-collected_at upsert: %v", err)
+	}
+
+	if rows != 1 {
+		t.Fatalf(
+			"later-collected_at upsert at equal version: expected 1 row affected, got %d",
+			rows,
+		)
+	}
+
+	// Same version, earlier collected_at than what's now persisted: this is the reversed-arrival
+	// case (two managers' snapshots landed within the same second, out of order) -- must be
+	// rejected, leaving the row exactly as the later write left it.
+	earlier := *base
+	earlier.CollectedAt = "2026-01-01T00:00:02Z"
+	earlier.Name = "svc-tiebreak-should-not-apply"
+
+	rows, err = queries.UpsertServiceRows(ctx, &earlier)
+	if err != nil {
+		t.Fatalf("earlier-collected_at upsert: %v", err)
+	}
+
+	if rows != 0 {
+		t.Fatalf(
+			"earlier-collected_at upsert at equal version: expected 0 rows affected (rejected), got %d",
+			rows,
+		)
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-tiebreak")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.Name != "svc-tiebreak-later" {
+		t.Errorf("name: got %q, want %q (the rejected earlier write must not have applied)",
+			svc.Name, "svc-tiebreak-later")
+	}
+}
+
+// TestUpsertServiceRows_VersionOverridesSkewedClock covers manager clock skew in both
+// directions: version (Swarm's own raft object version) must be the deciding factor even when
+// collected_at disagrees, since collected_at is only ever a tiebreak on equal version.
+func TestUpsertServiceRows_VersionOverridesSkewedClock(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	// Manager A's clock runs ahead: version 1 collected at a *later* wall-clock time than the
+	// version 2 write that follows it (manager B's clock, or the raft state itself, is
+	// authoritative -- not wall time).
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-skew",
+		Name:        "svc-skew-v1",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     1,
+		CollectedAt: "2026-01-01T00:10:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert version 1: %v", err)
+	}
+
+	// A genuinely newer state (version 2) reported with an *earlier* collected_at than the
+	// stale version 1 write above must still win: a lower version can never be more current
+	// regardless of whose wall clock says what.
+	rows, err := queries.UpsertServiceRows(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-skew",
+		Name:        "svc-skew-v2",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     2,
+		CollectedAt: "2026-01-01T00:05:00Z", // earlier than v1's collected_at
+	})
+	if err != nil {
+		t.Fatalf("upsert version 2: %v", err)
+	}
+
+	if rows != 1 {
+		t.Fatalf(
+			"higher version with earlier collected_at: expected 1 row affected (applied), got %d",
+			rows,
+		)
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-skew")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.Name != "svc-skew-v2" {
+		t.Errorf("name: got %q, want %q (higher version must win despite older collected_at)",
+			svc.Name, "svc-skew-v2")
+	}
+
+	// The reverse case: a stale version (1, already superseded above) arriving with a *later*
+	// collected_at than what's currently persisted (version 2) must still be rejected --
+	// otherwise a slow/delayed manager with a fast clock could resurrect old service state.
+	rows, err = queries.UpsertServiceRows(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-skew",
+		Name:        "svc-skew-stale-v1-replay",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     1,
+		CollectedAt: "2026-01-01T00:20:00Z", // later than v2's collected_at
+	})
+	if err != nil {
+		t.Fatalf("replay stale version 1: %v", err)
+	}
+
+	if rows != 0 {
+		t.Fatalf(
+			"stale version with later collected_at: expected 0 rows affected (rejected), got %d",
+			rows,
+		)
+	}
+
+	svc, err = queries.GetServiceByID(ctx, "svc-skew")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.Name != "svc-skew-v2" {
+		t.Errorf(
+			"name: got %q, want %q (stale version replay must not apply despite later collected_at)",
+			svc.Name,
+			"svc-skew-v2",
+		)
+	}
+}
+
+// TestUpsertTaskRows_VersionOverridesSkewedClock mirrors
+// TestUpsertServiceRows_VersionOverridesSkewedClock for tasks: a delayed, lower-version snapshot
+// must never revert current_state/finished_at even when its collected_at is later.
+func TestUpsertTaskRows_VersionOverridesSkewedClock(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-skew",
+		ImageRef:     "alpine:3.19",
+		CurrentState: "complete",
+		DesiredState: "shutdown",
+		Version:      3,
+		CollectedAt:  "2026-01-01T00:10:00Z",
+		FinishedAt:   sql.NullString{String: "2026-01-01T00:09:00Z", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert version 3: %v", err)
+	}
+
+	// A delayed manager reports an older observation (version 2, task still running) with a
+	// *later* collected_at -- must not resurrect current_state to "running" or clear finished_at.
+	rows, err := queries.UpsertTaskRows(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-skew",
+		ImageRef:     "alpine:3.19",
+		CurrentState: "running",
+		DesiredState: "running",
+		Version:      2,
+		CollectedAt:  "2026-01-01T00:15:00Z", // later than the version-3 write
+	})
+	if err != nil {
+		t.Fatalf("upsert stale version 2: %v", err)
+	}
+
+	if rows != 0 {
+		t.Fatalf(
+			"lower version with later collected_at: expected 0 rows affected (rejected), got %d",
+			rows,
+		)
+	}
+
+	task, err := queries.GetTaskByID(ctx, "task-skew")
+	if err != nil {
+		t.Fatalf("get task: %v", err)
+	}
+
+	if task.CurrentState != "complete" {
+		t.Errorf(
+			"current_state: got %q, want %q (stale version replay must not resurrect the task)",
+			task.CurrentState,
+			"complete",
+		)
+	}
+
+	if !task.FinishedAt.Valid || task.FinishedAt.String != "2026-01-01T00:09:00Z" {
+		t.Errorf("finished_at: got %+v, want valid \"2026-01-01T00:09:00Z\" (must not be cleared)",
+			task.FinishedAt)
+	}
+}
+
+// TestUpsertNodeRows_VersionOverridesSkewedClock mirrors
+// TestUpsertServiceRows_VersionOverridesSkewedClock for nodes.
+func TestUpsertNodeRows_VersionOverridesSkewedClock(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+		NodeID:        "node-skew",
+		Hostname:      "node-skew.local",
+		Role:          "manager",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+		Version:       2,
+		CollectedAt:   "2026-01-01T00:10:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert version 2: %v", err)
+	}
+
+	// Stale (version 1) write with a later collected_at must be rejected.
+	rows, err := queries.UpsertNodeRows(ctx, &db.UpsertNodeParams{
+		NodeID:        "node-skew",
+		Hostname:      "node-skew-stale.local",
+		Role:          "manager",
+		Availability:  "active",
+		Status:        "down",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+		Version:       1,
+		CollectedAt:   "2026-01-01T00:20:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert stale version 1: %v", err)
+	}
+
+	if rows != 0 {
+		t.Fatalf(
+			"lower version with later collected_at: expected 0 rows affected (rejected), got %d",
+			rows,
+		)
+	}
+
+	node, err := queries.GetNodeByID(ctx, "node-skew")
+	if err != nil {
+		t.Fatalf("get node: %v", err)
+	}
+
+	if node.Status != "ready" {
+		t.Errorf(
+			"status: got %q, want %q (stale version replay must not apply)",
+			node.Status,
+			"ready",
+		)
+	}
+}
+
+// TestUpsertServiceRows_LegacyZeroVersionFallsBackToCollectedAt covers a rolling upgrade: an
+// old, pre-migration-026 agent always reports version 0 (the Go zero value for a field it never
+// populates), which must be treated as "unknown", not "definitely oldest". Once one upgraded
+// agent's positive-version write lands, a still-old agent's version-0 write must still be able
+// to apply on top of it (via the collected_at fallback) -- otherwise the row freezes for the
+// rest of the rollout, since 0 can never numerically beat a positive version.
+func TestUpsertServiceRows_LegacyZeroVersionFallsBackToCollectedAt(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	// An upgraded agent reports a real version first.
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-legacy",
+		Name:        "svc-legacy-upgraded",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     7,
+		CollectedAt: "2026-01-01T00:10:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert upgraded-agent version: %v", err)
+	}
+
+	// A still-old agent (version 0) reports a later observation. Without the version=0 legacy
+	// fallback, `0 > 7` is false and this write would be rejected forever.
+	rows, err := queries.UpsertServiceRows(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-legacy",
+		Name:        "svc-legacy-old-agent",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     0,
+		CollectedAt: "2026-01-01T00:20:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert legacy-agent version 0: %v", err)
+	}
+
+	if rows != 1 {
+		t.Fatalf(
+			"legacy version 0 with later collected_at: expected 1 row affected (applied), got %d",
+			rows,
+		)
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-legacy")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if svc.Name != "svc-legacy-old-agent" {
+		t.Errorf(
+			"name: got %q, want %q (legacy version-0 write must apply via collected_at fallback)",
+			svc.Name,
+			"svc-legacy-old-agent",
+		)
+	}
+
+	// A stale legacy write (version 0, earlier collected_at than what's now persisted) must
+	// still be rejected -- the fallback only restores collected_at ordering, it doesn't disable
+	// staleness checks entirely.
+	rows, err = queries.UpsertServiceRows(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-legacy",
+		Name:        "svc-legacy-stale-replay",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     0,
+		CollectedAt: "2026-01-01T00:15:00Z", // earlier than the version-0 write already applied
+	})
+	if err != nil {
+		t.Fatalf("upsert stale legacy replay: %v", err)
+	}
+
+	if rows != 0 {
+		t.Fatalf("stale legacy version 0 replay: expected 0 rows affected (rejected), got %d", rows)
+	}
+}
+
+// TestGetServiceByID_ReplicasRunningIsLiveFromTasks guards the fix for a bug where
+// replicas_running was read straight off the stored column: Docker's ServiceStatus.RunningTasks
+// (what that column is written from) does not bump the service's own Swarm object version, so a
+// delayed, equal-version service snapshot could carry a stale replicas_running the version guard
+// had no way to reject. GetServiceByID/ListServices/ListServicesByStack must instead report a
+// live count derived from the tasks table (each task row is independently version/collected_at
+// guarded), ignoring whatever was last written to services.replicas_running.
+func TestGetServiceByID_ReplicasRunningIsLiveFromTasks(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	// The stored column says 5 replicas running -- deliberately wrong/stale.
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:       "svc-replicas",
+		Name:            "svc-replicas",
+		Mode:            "replicated",
+		ImageRef:        "nginx:latest",
+		ReplicasRunning: sql.NullInt64{Int64: 5, Valid: true},
+		CollectedAt:     "2026-01-01T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	// Only 2 tasks are actually running; a third is complete (must not count).
+	for _, task := range []struct {
+		id, state string
+	}{
+		{"task-r1", "running"},
+		{"task-r2", "running"},
+		{"task-done", "complete"},
+	} {
+		err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+			TaskID:       task.id,
+			ServiceID:    sql.NullString{String: "svc-replicas", Valid: true},
+			ImageRef:     "nginx:latest",
+			CurrentState: task.state,
+			DesiredState: "running",
+			CollectedAt:  "2026-01-01T00:00:00Z",
+		})
+		if err != nil {
+			t.Fatalf("upsert task %q: %v", task.id, err)
+		}
+	}
+
+	svc, err := queries.GetServiceByID(ctx, "svc-replicas")
+	if err != nil {
+		t.Fatalf("get service: %v", err)
+	}
+
+	if !svc.ReplicasRunning.Valid || svc.ReplicasRunning.Int64 != 2 {
+		t.Errorf(
+			"GetServiceByID replicas_running: got %+v, want valid 2 (live count from tasks, not the stale stored 5)",
+			svc.ReplicasRunning,
+		)
+	}
+
+	services, err := queries.ListServices(ctx)
+	if err != nil {
+		t.Fatalf("list services: %v", err)
+	}
+
+	if len(services) != 1 || !services[0].ReplicasRunning.Valid ||
+		services[0].ReplicasRunning.Int64 != 2 {
+		t.Errorf("ListServices replicas_running: got %+v, want valid 2", services)
+	}
+}
+
+// TestPruneServicesNotIn_DeletesRowsNotInKeep guards the plain not-in-keep prune contract:
+// PruneServicesNotIn no longer arbitrates a per-snapshot cutoff (that responsibility now lives
+// entirely with the caller — internal/transport/hub.clusterWideKindsStep gates this to the
+// confirmed Swarm leader before it's ever invoked) — every row absent from keep is deleted.
+func TestPruneServicesNotIn_DeletesRowsNotInKeep(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-prune-absent",
+		Name:        "svc-prune-absent",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     5,
+		CollectedAt: "2026-01-01T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-prune-kept",
+		Name:        "svc-prune-kept",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     5,
+		CollectedAt: "2026-01-01T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.PruneServicesNotIn(ctx, []string{"svc-prune-kept"})
+	if err != nil {
+		t.Fatalf("prune services: %v", err)
+	}
+
+	_, err = queries.GetServiceByID(ctx, "svc-prune-absent")
+	if !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("absent service should be pruned, got err=%v", err)
+	}
+
+	_, err = queries.GetServiceByID(ctx, "svc-prune-kept")
+	if err != nil {
+		t.Fatalf("kept service must survive the prune: %v", err)
+	}
+}
+
+// TestPruneServicesNotIn_TombstonePermanentlyBlocksResurrection guards the reverse failure: once
+// a service is pruned, a delayed write from a since-superseded source that still lists it must
+// not resurrect it via a plain INSERT -- there is no existing row for the upsert's ON CONFLICT
+// guard to compare against once the row is gone. PruneServicesNotIn tombstones what it deletes,
+// and the tombstone permanently blocks that resource_id (Swarm never reuses object IDs, so there
+// is no write -- regardless of version or collected_at -- that could prove a legitimate revival).
+func TestPruneServicesNotIn_TombstonePermanentlyBlocksResurrection(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-tombstone",
+		Name:        "svc-tombstone",
+		Mode:        "replicated",
+		ImageRef:    "nginx:latest",
+		Version:     5,
+		CollectedAt: "2026-01-01T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.PruneServicesNotIn(ctx, nil)
+	if err != nil {
+		t.Fatalf("prune services: %v", err)
+	}
+
+	_, err = queries.GetServiceByID(ctx, "svc-tombstone")
+	if !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("service should be pruned, got err=%v", err)
+	}
+
+	tomb, err := queries.GetResourceTombstone(ctx, "service", "svc-tombstone")
+	if err != nil {
+		t.Fatalf("get tombstone: %v", err)
+	}
+
+	if tomb.Version != 5 {
+		t.Fatalf("tombstone version: got %d, want 5 (the deleted row's own last-known version)",
+			tomb.Version)
+	}
+
+	// A delayed write from a since-superseded source reports the service as if it still exists,
+	// at a strictly higher version and later collected_at than anything recorded above. Under the
+	// old version-cutoff design this would have cleared the tombstone; permanently, it must not:
+	// Swarm never reuses IDs, so nothing can prove this is a legitimate revival rather than a
+	// stale write racing the deletion.
+	blocked, err := queries.ResourceTombstoneBlocks(ctx, "service", "svc-tombstone")
+	if err != nil {
+		t.Fatalf("check tombstone: %v", err)
+	}
+
+	if !blocked {
+		t.Fatal("a tombstoned resource_id must always block, regardless of version/collected_at")
+	}
+
+	// ResourceTombstoneBlocks itself never clears the tombstone (unlike the retired
+	// tombstoneCleared logic) — a second check must still block.
+	blocked, err = queries.ResourceTombstoneBlocks(ctx, "service", "svc-tombstone")
+	if err != nil {
+		t.Fatalf("check tombstone: %v", err)
+	}
+
+	if !blocked {
+		t.Fatal("tombstone must remain in place across repeated checks — it is never cleared")
 	}
 }

@@ -219,6 +219,9 @@ func (qrs *Queries) PruneContainersNotIn(ctx context.Context, agentID string, ke
 	return qrs.pruneByAgentNotIn(ctx, "containers", "container_id", agentID, keep)
 }
 
+// elsewhere in this package, but maps a distinct, unrelated struct (Container)
+//
+
 func containerFromRow(row *sqlcgen.Container) Container {
 	return Container{
 		ID:             row.ID,

@@ -27,7 +27,7 @@ func (q *Queries) DeleteStaleTasks(ctx context.Context, finishedAt sql.NullStrin
 }
 
 const getTaskByID = `-- name: GetTaskByID :one
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE task_id = ? LIMIT 1
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE task_id = ? LIMIT 1
 `
 
 func (q *Queries) GetTaskByID(ctx context.Context, taskID string) (Task, error) {
@@ -51,12 +51,13 @@ func (q *Queries) GetTaskByID(ctx context.Context, taskID string) (Task, error) 
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const listFailedTasks = `-- name: ListFailedTasks :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE current_state IN ('failed', 'rejected') ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE current_state IN ('failed', 'rejected') ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
@@ -86,6 +87,7 @@ func (q *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -101,7 +103,7 @@ func (q *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {
 }
 
 const listRecentTasksByService = `-- name: ListRecentTasksByService :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks
 WHERE service_id = ?
 ORDER BY COALESCE(finished_at, started_at, created_at) DESC, id DESC
 LIMIT ?
@@ -142,6 +144,7 @@ func (q *Queries) ListRecentTasksByService(ctx context.Context, arg ListRecentTa
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -157,7 +160,7 @@ func (q *Queries) ListRecentTasksByService(ctx context.Context, arg ListRecentTa
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
@@ -187,6 +190,7 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -202,7 +206,7 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 }
 
 const listTasksByNode = `-- name: ListTasksByNode :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE node_id = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE node_id = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([]Task, error) {
@@ -232,6 +236,7 @@ func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -247,7 +252,7 @@ func (q *Queries) ListTasksByNode(ctx context.Context, nodeID sql.NullString) ([
 }
 
 const listTasksByService = `-- name: ListTasksByService :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE service_id = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE service_id = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullString) ([]Task, error) {
@@ -277,6 +282,7 @@ func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullStri
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -292,7 +298,7 @@ func (q *Queries) ListTasksByService(ctx context.Context, serviceID sql.NullStri
 }
 
 const listTasksByState = `-- name: ListTasksByState :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at FROM tasks WHERE current_state = ? ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE current_state = ? ORDER BY collected_at DESC
 `
 
 func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]Task, error) {
@@ -322,6 +328,7 @@ func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -336,15 +343,15 @@ func (q *Queries) ListTasksByState(ctx context.Context, currentState string) ([]
 	return items, nil
 }
 
-const upsertTask = `-- name: UpsertTask :exec
+const upsertTask = `-- name: UpsertTask :execrows
 
 INSERT INTO tasks (
     task_id, service_id, node_id, agent_id, slot, image_ref, image_digest,
-    current_state, desired_state, error, exit_code, container_id, collected_at,
+    current_state, desired_state, error, exit_code, container_id, collected_at, version,
     created_at, started_at, finished_at
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?
 )
 ON CONFLICT(task_id) DO UPDATE SET
@@ -360,12 +367,24 @@ ON CONFLICT(task_id) DO UPDATE SET
     exit_code     = excluded.exit_code,
     container_id  = excluded.container_id,
     collected_at  = excluded.collected_at,
+    version       = excluded.version,
     created_at    = excluded.created_at,
     -- Preserve a real startedAt recorded from an earlier Running snapshot: a later snapshot
     -- observing the task already in a terminal state reports no startedAt of its own (see
     -- dockerclient/tasks.go), and must not erase forensic history of when it actually started.
     started_at    = COALESCE(excluded.started_at, tasks.started_at),
     finished_at   = excluded.finished_at
+WHERE (
+        (excluded.version = 0 OR tasks.version = 0)
+        AND excluded.collected_at >= tasks.collected_at
+      )
+   OR (
+        excluded.version > 0 AND tasks.version > 0
+        AND (
+              excluded.version > tasks.version
+           OR (excluded.version = tasks.version AND excluded.collected_at >= tasks.collected_at)
+        )
+      )
 `
 
 type UpsertTaskParams struct {
@@ -382,29 +401,40 @@ type UpsertTaskParams struct {
 	ExitCode     sql.NullInt64
 	ContainerID  sql.NullString
 	CollectedAt  string
+	Version      int64
 	CreatedAt    sql.NullString
 	StartedAt    sql.NullString
 	FinishedAt   sql.NullString
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
-func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
-	_, err := q.db.ExecContext(ctx, upsertTask,
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// Every manager-role agent independently lists the whole cluster's tasks (collector.go
+// sendTaskUpdate/buildFullSnapshot), so a delayed write from one manager must never revert a
+// fresher write another manager already committed -- e.g. resurrecting a task's current_state
+// from "complete" back to "running", or clearing finished_at. The WHERE guard makes the UPDATE
+// branch a no-op (0 rows affected, checked by the caller in internal/transport/hub/hub.go)
+// instead of reverting to stale data. version (Swarm's own raft object version, see migration
+// 026) is the primary, clock-independent ordering; collected_at only breaks a tie on equal
+// version -- see UpsertService's comment for the full rationale, including the version = 0
+// ("unknown"/pre-upgrade agent) legacy fallback to collected_at alone.
+func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, upsertTask,
 		arg.TaskID,
 		arg.ServiceID,
 		arg.NodeID,
@@ -418,9 +448,13 @@ func (q *Queries) UpsertTask(ctx context.Context, arg UpsertTaskParams) error {
 		arg.ExitCode,
 		arg.ContainerID,
 		arg.CollectedAt,
+		arg.Version,
 		arg.CreatedAt,
 		arg.StartedAt,
 		arg.FinishedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
