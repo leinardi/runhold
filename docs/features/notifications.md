@@ -10,7 +10,9 @@ Canonical event identifiers (used in routing config, audit records, and payload 
 digest_refresh.applied        — same-reference digest refresh updated a service/container
 digest_refresh.skipped        — no change found during digest refresh
 digest_refresh.failed         — digest refresh failed for a service/container
-image_scan.completed          — monitor-only scan finished
+image_scan.completed          — monitor-only scan finished with no failed checks
+image_scan.failed             — monitor-only scan finished with one or more failed checks
+image_check.stale             — image has had no successful registry check within the staleness threshold
 release.major_available       — newer major release detected (informational)
 release.minor_patch_available — newer minor/patch release detected (informational)
 prune.completed               — prune job finished
@@ -24,11 +26,17 @@ node.unhealthy                — node reported degraded status
 
 Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
-All 13 names above are registered (valid in `notifications.routes[].match.event`). Emitters exist
+All 15 names above are registered (valid in `notifications.routes[].match.event`). Emitters exist
 for every event with a runtime signal today: `digest_refresh.*`, `image_scan.completed`, `prune.*`,
 `agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back` (v0.5). `release.*`
-have no emitter until v0.7. Routes referencing the unemitted events are accepted but will simply
-never fire in the meantime.
+have no emitter until v0.7. `image_scan.failed` and `image_check.stale` have no emitter until v0.6 —
+until then a scan run containing failures is still reported as `image_scan.completed`, which is the
+silent-failure hazard described in [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards).
+Routes referencing the unemitted events are accepted but will simply never fire in the meantime.
+
+`image_scan.failed` must not be suppressible by the same `notify.on_success` policy that silences a
+clean scan: a run that failed is not a successful run. It follows `notify.on_failure`, matching
+`digest_refresh.failed`.
 
 ## Notification Channels
 

@@ -228,6 +228,19 @@ Features:
   identification).
 - Compose logs.
 - Compose terminal.
+- **Registry credential resolution hardening** (see [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)).
+  Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
+    - Normalize registry hosts on both sides of credential lookup (scheme, case, trailing slash,
+    Docker Hub aliases), and reject an unparseable `registries[].host` at config load. Today
+    `CredentialStore.AuthFor` falls back to `authn.Anonymous` on any lookup miss, so a mistyped
+    host silently disables authentication for that registry.
+    - Distinguish *"no credential configured for `<host>`"* from a genuine 401 in the failure
+    taxonomy (§9.9), and name the host in the operator-facing message.
+    - Emit `image_scan.failed` when a scan run contains failures, and `image_check.stale` when an
+    image exceeds a configurable no-successful-check threshold, reading the already-persisted
+    `image_checks.last_success_at`. Today `classifyRunReport` maps every scan run to
+    `image_scan.completed` regardless of `Summary.Failed`, so a permanently failing registry is
+    reported under a success-named event and cannot be routed on.
 
 Note: v0.1 includes standalone containers and Swarm tasks. Compose project grouping and
 Compose-specific actions require v0.6. `ui/workloads.md` shows the combined workload view as a future

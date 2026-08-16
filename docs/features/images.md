@@ -177,8 +177,116 @@ Recommended user-facing diagnostics:
 
 Unknown should be reserved for failures that cannot be classified after inspecting registry response details.
 
+### 9.10 Credential Resolution and Silent-Failure Hazards
+
+A field incident with a prior tool (gantry) is the reference case for this section: an
+auto-updater held credentials for Docker Hub only. Every image on a second, authenticated
+registry failed its manifest lookup and was skipped. Nothing surfaced the gap, so those
+images went **80 days** without updates — long enough to accumulate a 28 GB memory leak in
+a service whose fix had shipped upstream weeks earlier.
+
+The failure was never a missing feature. Multi-registry auth existed; it was silently
+misconfigured, and every layer degraded quietly instead of escalating. The rules below exist
+so Runhold cannot reproduce that.
+
+#### 9.10.1 Credential host matching must be normalized
+
+The registry host in a reference is derived from the parsed image ref, while the host in
+config is operator-typed. These must be reconciled before lookup, or a credential silently
+fails to apply and the request degrades to anonymous.
+
+Config values that must resolve to the same credential:
+
+```text
+dhi.io   https://dhi.io   DHI.IO   dhi.io/
+docker.io   index.docker.io   registry-1.docker.io   https://index.docker.io/v1/
+```
+
+The last group is not hypothetical: in the source incident the same deployment wrote
+`https://dhi.io` in one config and `dhi.io` in another for the same registry, and stored its
+Docker Hub credential under the key `""`.
+
+Required:
+
+- Normalize both sides before lookup: strip scheme and trailing slash, lowercase the host,
+  and canonicalize the Docker Hub aliases to a single key.
+- Reject an unparseable or empty `registries[].host` at config load rather than storing a
+  key that can never match.
+- Warn at load when a configured registry host matches no image currently tracked — a strong
+  signal of a typo, and cheap to detect.
+
+#### 9.10.2 "No credential configured" is a distinct state, not a 401
+
+Falling back to anonymous access on a lookup miss is correct behaviour for public registries
+and dangerous for everything else: it converts a *configuration* error into a *runtime* error
+attributed to the registry.
+
+Required:
+
+- Track whether a credential was actually matched for the host, and classify accordingly:
+    - no credential matched, registry accepted anonymous → succeed, but record the image as
+    anonymously resolved.
+    - no credential matched, registry rejected → report *"no credential configured for
+    `<host>`"*, **not** *"registry auth failed"*.
+    - credential matched, registry rejected → *"registry auth failed"* (a genuine 401).
+- The operator-facing message must name the host, so the fix is obvious from the message
+  alone.
+
+The distinction matters because the two have opposite remedies: add a registry entry, versus
+fix the credentials on an existing one.
+
+#### 9.10.3 One registry failure must never abort the run
+
+In the source incident a single transient Docker Hub `500` during login aborted the entire
+update run — every service, including those on unrelated registries — and it did so on a
+weekly schedule, so one bad second cost a full week.
+
+Required (already satisfied — do not regress):
+
+- Per-image checks are isolated; a failing check records its own failure state and the run
+  continues. See `internal/imagecheck.Engine.CheckAll`, where each errgroup goroutine
+  captures its error into the per-service result and returns `nil`.
+- A run-level error is reserved for infrastructure failures (listing services, DB access),
+  never for a single registry's response.
+
+#### 9.10.4 Repeated failure must escalate on duration
+
+A per-run failure notification is not enough. The source incident failed identically every
+week; each individual failure looked like transient noise, and the *pattern* was what
+mattered. What made it invisible was that nothing tracked how long an image had gone without
+a **successful** check.
+
+Required:
+
+- `image_checks.last_success_at` (already persisted, migration `013_image_checks.sql`) must
+  be *read*, not only written.
+- Surface `image_scan.failed` when a scan run contains failures, distinctly from
+  `image_scan.completed` — see [Notifications](notifications.md). A failure bundled into a
+  success-named event cannot be routed on.
+- Escalate an image whose `last_success_at` exceeds a configurable staleness threshold, with
+  "never succeeded" (`NULL`) treated as immediately stale once the image has been checked at
+  least once. An image that has *never* had a successful check is the exact signature of the
+  source incident.
+- Show "last successful check" in the UI alongside "last check". A row reading *checked 2
+  minutes ago* while its last success was 80 days ago must not look healthy.
+
+#### 9.10.5 Do not parse human-readable CLI output
+
+The source incident's diagnosis was itself delayed by this: `docker buildx imagetools
+inspect --format '{{.Manifest.Digest}}'` silently ignored the format string on the installed
+version and emitted its default report, making every digest comparison report a false
+difference.
+
+Required:
+
+- Registry interaction goes through the registry API client (`internal/registry`, built on
+  go-containerregistry), never by shelling out and scraping output.
+- This is already the design; it is recorded here because the failure mode is silent, plausible,
+  and produces confidently wrong results rather than an error.
+
 ## Related
 
 - [Digest refresh job](maintenance.md)
 - [Image policy labels](labels.md)
 - [Maintenance](maintenance.md)
+- [Notifications](notifications.md)
