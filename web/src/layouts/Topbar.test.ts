@@ -103,3 +103,22 @@ describe('Topbar refresh button', () => {
     expect(invalidateQueries).not.toHaveBeenCalled()
   })
 })
+
+describe('Topbar controller health', () => {
+  beforeEach(() => {
+    isConnected.value = true
+  })
+
+  it('pulses the health dot while connected', () => {
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+
+    expect(wrapper.find('.topbar__health-dot').classes()).toContain('pulse')
+  })
+
+  it('keeps the health dot static while disconnected', () => {
+    isConnected.value = false
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+
+    expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')
+  })
+})

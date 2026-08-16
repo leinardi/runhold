@@ -141,6 +141,7 @@ function cycleTheme() {
     >
       <span
         class="topbar__health-dot"
+        :class="{ pulse: isConnected }"
         aria-hidden="true"
       />
       <span class="topbar__health-label">{{ healthLabel }}</span>
@@ -291,6 +292,7 @@ function cycleTheme() {
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
+  color: var(--ok);
   background: var(--ok);
   box-shadow: 0 0 0 3px var(--ok-bg);
   flex-shrink: 0;
