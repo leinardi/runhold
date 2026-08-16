@@ -82,6 +82,8 @@ import NodeChip from '@/components/NodeChip.vue'
 import StaleMarker from '@/components/StaleMarker.vue'
 import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
+import { formatDigest } from '@/lib/digest'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
 import DropdownMenuTrigger from '@/components/ui/dropdown-menu/DropdownMenuTrigger.vue'
@@ -264,6 +266,10 @@ const reachableTaskNodeIds = computed(() =>
     tasks.value.filter(t => t.desiredState === 'running').map(t => t.nodeId).filter(Boolean) as string[],
   )]
 )
+const reachableTaskNodeNames = computed(() => {
+  const nodeMap = new Map(nodes.value.map(node => [node.nodeId, node.hostname]))
+  return reachableTaskNodeIds.value.map(id => nodeMap.get(id) ?? id)
+})
 
 // Backend-confirmed offline, independent of the client-side tasks/nodes queries below (it comes
 // straight off the service query) — must take priority over reachabilityUnknown: a query failure
@@ -485,17 +491,6 @@ const secretNames = computed((): string[] => {
     return file?.['Name'] as string | undefined ?? sname ?? '?'
   })
 })
-
-// Digest formatting
-// fallow-ignore-next-line complexity
-function fmtDigest(d: string | null | undefined): string {
-  if (!d || d === '—') return '—'
-  let s = String(d)
-  if (!s.startsWith('sha256:')) s = 'sha256:' + s
-  const hex = s.slice(7)
-  if (hex.length <= 13) return s
-  return 'sha256:' + hex.slice(0, 9) + '…' + hex.slice(-4)
-}
 
 // Uptime / age formatting
 // fallow-ignore-next-line complexity
@@ -894,7 +889,7 @@ async function handleCopyId() {
               </div>
               <div class="digline">
                 <span class="tag">{{ t('workloads.detail.fields.running') }}</span>
-                <span class="hash mono faint">{{ fmtDigest(service.imageDigest) }}</span>
+                <span class="hash mono faint">{{ formatDigest(service.imageDigest) }}</span>
               </div>
               <div
                 v-if="service.policySource"
@@ -1242,7 +1237,7 @@ async function handleCopyId() {
                       class="mono dig"
                       data-label="Digest"
                     >
-                      {{ fmtDigest(task.imageDigest) }}
+                      {{ formatDigest(task.imageDigest) }}
                     </td>
                   </tr>
                   <tr v-if="!instances.length">
@@ -1376,30 +1371,19 @@ async function handleCopyId() {
     @cancel="showRestartConfirm = false"
   />
 
-  <ConfirmDangerDialog
+  <DigestRefreshDialog
     :open="showRefreshConfirm"
-    :danger="false"
-    :title="t('workloads.dialog.refreshTitle', { name: service?.name ?? '' })"
-    :description="t('workloads.dialog.refreshDescription')"
-    :confirm-label="t('workloads.dialog.refreshConfirm')"
-    :what-will-happen="[
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.serviceUpdated') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.auditRecorded') },
-    ]"
+    :service="service ?? null"
+    :node-names="reachableTaskNodeNames"
     @confirm="handleRefreshDigest(false)"
     @cancel="showRefreshConfirm = false"
   />
 
-  <ConfirmDangerDialog
+  <DigestRefreshDialog
     :open="showForceRefreshConfirm"
-    :title="t('workloads.dialog.forceRefreshTitle', { name: service?.name ?? '' })"
-    :description="t('workloads.dialog.forceRefreshDescription')"
-    :confirm-label="t('workloads.dialog.forceRefreshConfirm')"
-    :what-will-happen="[
-      { kind: 'warning', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.policyBypassed') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.serviceUpdated') },
-      { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceForceRefresh.auditRecorded') },
-    ]"
+    :service="service ?? null"
+    :node-names="reachableTaskNodeNames"
+    force
     @confirm="handleRefreshDigest(true)"
     @cancel="showForceRefreshConfirm = false"
   />

@@ -63,6 +63,7 @@ type serviceJSON struct {
 	ReplicasRunning *int64           `json:"replicasRunning"`
 	ImageRef        string           `json:"imageRef"`
 	ImageDigest     *string          `json:"imageDigest"`
+	RemoteDigest    *string          `json:"remoteDigest"`
 	UpdateState     *string          `json:"updateState,omitempty"`
 	PolicySource    *string          `json:"policySource,omitempty"`
 	Reason          *string          `json:"reason,omitempty"`
@@ -489,6 +490,10 @@ func serviceToJSON(
 
 	if hasCheck {
 		chkPtr = &chk
+
+		if chk.RemoteDigest.Valid && chk.RemoteDigest.String != "" {
+			rec.RemoteDigest = &chk.RemoteDigest.String
+		}
 	}
 
 	state, polSrc, rsn := serviceImageState(row, chkPtr, defaults)

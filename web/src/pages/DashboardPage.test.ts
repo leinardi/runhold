@@ -24,8 +24,9 @@ import DashboardPage from './DashboardPage.vue'
 import { makeTestI18n } from '@/test/i18n'
 import type { Service } from '@/api/services'
 import type { Job } from '@/api/maintenance'
+import { listTasks } from '@/api/tasks'
 import { listJobsData, listServicesData } from '@/demo/adapter'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 
 const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -62,12 +63,20 @@ vi.mock('@/api/services', () => ({
 
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { list: () => ['nodes', 'list'] },
-  listNodes: vi.fn().mockResolvedValue([]),
+  listNodes: vi.fn().mockResolvedValue([{ nodeId: 'node-1', hostname: 'pollux' }]),
 }))
 
 vi.mock('@/api/containers', () => ({
   containerKeys: { list: () => ['containers', 'list'] },
   listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
+
+vi.mock('@/api/tasks', () => ({
+  taskKeys: { list: (params?: unknown) => ['tasks', 'list', params ?? {}] },
+  listTasks: vi.fn().mockResolvedValue({
+    items: [{ taskId: 'task-1', serviceId: 'svc-traefik', nodeId: 'node-1', desiredState: 'running' }],
+    total: 1,
+  }),
 }))
 
 vi.mock('@/api/agents', () => ({
@@ -104,6 +113,8 @@ function service(serviceId: string, name: string, updateState: Service['updateSt
     mode: 'replicated',
     replicasDesired: 1,
     replicasRunning: 1,
+    imageDigest: 'sha256:running',
+    remoteDigest: 'sha256:remote',
     updateState,
     collectedAt: '2026-06-03T14:30:00Z',
   }
@@ -122,7 +133,7 @@ function mountPage() {
         ProblemRow: true,
         ActivityListHeader: true,
         ActivityRow: true,
-        ConfirmDangerDialog: true,
+        DigestRefreshDialog: true,
       },
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
     },
@@ -137,6 +148,7 @@ describe('DashboardPage maintenance opportunities', () => {
     fixtures.admin = true
     fixtures.sessionPending = false
     mutationMocks.refreshDigest.mockReset().mockResolvedValue({})
+    vi.mocked(listTasks).mockClear()
     toastMocks.success.mockClear()
     toastMocks.error.mockClear()
   })
@@ -214,10 +226,18 @@ describe('DashboardPage maintenance opportunities', () => {
 
     const wrapper = mountPage()
     await flushPromises()
+    expect(listTasks).not.toHaveBeenCalled()
     await wrapper.find('button.mo-btn--primary').trigger('click')
+    await flushPromises()
 
-    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    const dialog = wrapper.findComponent(DigestRefreshDialog)
     expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('service')).toMatchObject({
+      imageDigest: 'sha256:running',
+      remoteDigest: 'sha256:remote',
+    })
+    expect(dialog.props('nodeNames')).toEqual(['pollux'])
+    expect(listTasks).toHaveBeenCalledWith({ serviceId: 'svc-traefik', limit: 500 }, expect.any(AbortSignal))
     dialog.vm.$emit('confirm')
     await flushPromises()
 
@@ -239,7 +259,7 @@ describe('DashboardPage maintenance opportunities', () => {
     await flushPromises()
     const buttons = wrapper.findAll('button.mo-btn--primary')
     await buttons[0]!.trigger('click')
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
+    wrapper.findComponent(DigestRefreshDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(buttons[0]!.attributes('disabled')).toBeDefined()
@@ -256,7 +276,7 @@ describe('DashboardPage maintenance opportunities', () => {
     const wrapper = mountPage()
     await flushPromises()
     await wrapper.find('button.mo-btn--primary').trigger('click')
-    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
+    wrapper.findComponent(DigestRefreshDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(toastMocks.error).toHaveBeenCalledWith('registry unavailable')

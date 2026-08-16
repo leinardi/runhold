@@ -106,12 +106,12 @@ watch(() => props.open, (isOpen) => {
         class="pf-diff"
       >
         <div class="digline">
-          <span class="hash diff">{{ diff.from }}</span>
+          <span class="hash declared">{{ diff.from }}</span>
           <span
             class="arrow"
             aria-hidden="true"
           >→</span>
-          <span class="hash declared">{{ diff.to }}</span>
+          <span class="hash diff">{{ diff.to }}</span>
         </div>
         <span class="pf-diff-ref">{{ diff.ref }}</span>
       </div>

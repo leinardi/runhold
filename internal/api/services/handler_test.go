@@ -97,6 +97,17 @@ func TestServicesList_WithData(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
+	err = queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: "sha256:remote", Valid: true},
+		LastCheckAt:   1,
+		LastSuccessAt: sql.NullInt64{Int64: 1, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
 	hdl := services.New(queries, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -127,6 +138,10 @@ func TestServicesList_WithData(t *testing.T) {
 
 	if resp.Items[0]["serviceId"] != "svc-1" {
 		t.Errorf("serviceId: got %v", resp.Items[0]["serviceId"])
+	}
+
+	if resp.Items[0]["remoteDigest"] != "sha256:remote" {
+		t.Errorf("remoteDigest: got %v", resp.Items[0]["remoteDigest"])
 	}
 }
 

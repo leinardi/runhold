@@ -21,6 +21,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RefreshRun } from '@/api/services'
+import { formatDigest } from '@/lib/digest'
 
 const props = defineProps<{
   runs: RefreshRun[]
@@ -33,12 +34,6 @@ function fmtDate(iso: string): string {
 }
 
 const maxDetailLen = 60
-
-function fmtDigest(digest: string | null | undefined): string {
-  if (!digest) return '—'
-  const bare = digest.includes(':') ? digest.split(':')[1] : digest
-  return bare.slice(0, 13)
-}
 
 function fmtDetail(detail: string | null | undefined): string {
   if (!detail) return '—'
@@ -94,13 +89,13 @@ const rows = computed(() => props.runs)
             class="mono dig"
             :data-label="t('workloads.refreshHistory.col.oldDigest')"
           >
-            {{ fmtDigest(run.oldDigest) }}
+            {{ formatDigest(run.oldDigest) }}
           </td>
           <td
             class="mono dig"
             :data-label="t('workloads.refreshHistory.col.newDigest')"
           >
-            {{ fmtDigest(run.newDigest) }}
+            {{ formatDigest(run.newDigest) }}
           </td>
           <td :data-label="t('workloads.refreshHistory.col.detail')">
             <span

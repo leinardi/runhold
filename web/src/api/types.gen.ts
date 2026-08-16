@@ -2345,6 +2345,8 @@ export interface components {
             imageRef: string;
             /** @description Resolved current digest (v0.2+). */
             imageDigest?: string | null;
+            /** @description Latest successfully resolved remote digest for the declared image reference. */
+            remoteDigest?: string | null;
             /** @enum {string} */
             mode: "replicated" | "global" | "replicated-job" | "global-job";
             replicasDesired?: number | null;

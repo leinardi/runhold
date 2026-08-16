@@ -199,7 +199,7 @@
       "refreshDescription": "This resolves the latest digest for the declared tag and applies it. The declared reference is unchanged.",
       "refreshConfirm": "Refresh digest",
       "forceRefreshTitle": "Force refresh digest for {name}?",
-      "forceRefreshDescription": "This will resolve the latest digest for the declared tag and apply it, ignoring the declared policy pin.",
+      "forceRefreshDescription": "This service is governed by a policy that normally blocks automatic refresh. Forcing it overrides that policy for this run only.",
       "forceRefreshConfirm": "Force refresh"
     },
     "refreshHistory": {

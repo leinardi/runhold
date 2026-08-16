@@ -24,6 +24,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ArrowDownCircle, CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { containerKeys, listContainers } from '@/api/containers'
+import { listTasks, taskKeys } from '@/api/tasks'
 import { agentKeys, listAgents } from '@/api/agents'
 import { serviceKeys, listServices } from '@/api/services'
 import { auditKeys, listAuditEvents } from '@/api/audit'
@@ -40,7 +41,7 @@ import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorBanner from '@/components/ErrorBanner.vue'
-import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import type { Service } from '@/api/services'
 
 const { t } = useI18n()
@@ -66,6 +67,12 @@ const { data: containersData, isPending: containersPending } = useQuery({
   queryFn: ({ signal }) => listContainers({ limit: 500 }, signal),
 })
 
+const { data: tasksData } = useQuery({
+  queryKey: computed(() => taskKeys.list({ serviceId: refreshTarget.value?.serviceId, limit: 500 })),
+  queryFn: ({ signal }) => listTasks({ serviceId: refreshTarget.value?.serviceId, limit: 500 }, signal),
+  enabled: computed(() => !!refreshTarget.value),
+})
+
 const { data: agentsData, isPending: agentsPending } = useQuery({
   queryKey: agentKeys.list(),
   queryFn: ({ signal }) => listAgents(signal),
@@ -84,6 +91,15 @@ const nodes = computed(() => nodesData.value ?? [])
 const services = computed(() => servicesData.value?.items ?? [])
 const containers = computed(() => containersData.value?.items ?? [])
 const agents = computed(() => agentsData.value ?? [])
+const refreshTargetNodeNames = computed(() => {
+  if (!refreshTarget.value) return []
+  const nodeMap = new Map(nodes.value.map(node => [node.nodeId, node.hostname]))
+  const nodeIds = (tasksData.value?.items ?? [])
+    .filter(task => task.serviceId === refreshTarget.value?.serviceId && task.desiredState === 'running')
+    .map(task => task.nodeId)
+    .filter((nodeId): nodeId is string => !!nodeId)
+  return [...new Set(nodeIds)].map(nodeId => nodeMap.get(nodeId) ?? nodeId)
+})
 
 const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)
 const onlineAgents = computed(() => agents.value.filter((a) => a.status !== 'offline').length)
@@ -327,16 +343,10 @@ const lastChecked = useRelativeTime(() =>
       </div>
     </section>
 
-    <ConfirmDangerDialog
+    <DigestRefreshDialog
       :open="!!refreshTarget"
-      :danger="false"
-      :title="t('workloads.dialog.refreshTitle', { name: refreshTarget?.name ?? '' })"
-      :description="t('workloads.dialog.refreshDescription')"
-      :confirm-label="t('workloads.dialog.refreshConfirm')"
-      :what-will-happen="[
-        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.serviceUpdated') },
-        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.auditRecorded') },
-      ]"
+      :service="refreshTarget"
+      :node-names="refreshTargetNodeNames"
       @confirm="confirmRefresh"
       @cancel="refreshTarget = null"
     />
@@ -496,8 +506,8 @@ const lastChecked = useRelativeTime(() =>
 .maint-opp {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3-5);
+  padding: var(--space-3-5) var(--space-4);
 }
 
 .maint-opp + .maint-opp {
@@ -535,14 +545,14 @@ const lastChecked = useRelativeTime(() =>
 }
 
 .mo-main__nm {
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   color: var(--fg);
 }
 
 .mo-main__dt {
   font-size: var(--text-caption);
-  color: var(--fg-muted);
+  color: var(--fg-subtle);
 }
 
 .mo-btn {

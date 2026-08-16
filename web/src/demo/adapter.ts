@@ -146,6 +146,7 @@ function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DL
     name: w.id,
     imageRef: w.image,
     imageDigest: w.running !== '—' ? w.running : null,
+    remoteDigest: w.remote && w.remote !== '—' ? w.remote : null,
     mode: getServiceMode(w.mode),
     replicasDesired: w.replicas[1],
     replicasRunning: w.replicas[0],

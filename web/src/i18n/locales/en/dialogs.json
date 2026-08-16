@@ -34,20 +34,32 @@
           "containerRemoved": "Container removed from the host",
           "auditRecorded": "Audit entry recorded"
         },
-        "serviceForceRefresh": {
-          "policyBypassed": "Registry digest resolved against declared tag, bypassing the declared policy pin",
-          "serviceUpdated": "Swarm service updated to the resolved digest",
-          "auditRecorded": "Audit entry recorded"
-        },
-        "serviceRefreshDigest": {
-          "serviceUpdated": "Swarm service updated to the resolved digest for the same declared tag",
-          "auditRecorded": "Audit entry recorded"
-        },
         "jobRunPrune": {
           "objectsDeleted": "Deletes unused runtime objects on the targeted nodes, per this job's policy — permanent for what's listed",
           "neverTouches": "Running containers, named volumes (unless enabled), and tagged images are never touched",
           "auditRecorded": "Audit entry recorded with per-node results"
         }
+      }
+    },
+    "digestRefresh": {
+      "running": "Running",
+      "resolved": "Resolved",
+      "reference": "reference",
+      "unchanged": "— unchanged",
+      "resolvedAtExecution": "Latest target digest will be resolved from the registry at execution.",
+      "taskCount": "{count} task(s)",
+      "taskCountOnNodes": "{count} task(s) on {nodes}",
+      "protectedLabels": "Protected labels",
+      "willHappen": "Runhold applies the resolved digest and performs a rolling restart of {count} task(s).",
+      "forceWillHappen": "Runhold resolves the latest digest and rolls {count}/{count} task(s), overriding the policy for this run only.",
+      "blocked": "Blocked?",
+      "allowed": "No — allowed with confirmation",
+      "scope": "Infrastructure as Code will not be changed.",
+      "forceScope": "Runtime action — your declared IaC and the standing policy are not changed.",
+      "policy": {
+        "pinned": "policy: pinned tag",
+        "monitor": "policy: monitor-only",
+        "disabled": "policy: do-not-auto-update"
       }
     }
   }

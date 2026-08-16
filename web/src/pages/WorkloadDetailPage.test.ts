@@ -22,6 +22,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import WorkloadDetailPage from './WorkloadDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
@@ -59,6 +60,8 @@ const serviceFixture = vi.hoisted(() => ({
   serviceId: 'svc-1',
   name: 'my-service',
   imageRef: 'registry.example/api:latest',
+  imageDigest: 'sha256:running',
+  remoteDigest: 'sha256:remote',
   mode: 'replicated',
   replicasRunning: 1,
   replicasDesired: 1,
@@ -112,6 +115,7 @@ const passThrough = { template: '<div><slot /></div>' }
 const globalStubs = {
   RuntimeDrawer: true,
   ConfirmDangerDialog: true,
+  DigestRefreshDialog: true,
   LogsSupport: true,
   ForensicsPanel: true,
   RefreshHistoryTable: true,
@@ -307,7 +311,12 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findAllComponents(ConfirmDangerDialog)[1]!.props('open')).toBe(true)
+    const dialog = wrapper.findAllComponents(DigestRefreshDialog)[0]!
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('service')).toMatchObject({
+      imageDigest: 'sha256:running',
+      remoteDigest: 'sha256:remote',
+    })
   })
 
   it('does not open refresh confirmation for an unreachable workload', async () => {
@@ -323,7 +332,7 @@ describe('WorkloadDetailPage command palette deep links', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findAllComponents(ConfirmDangerDialog)[1]!.props('open')).toBe(false)
+    expect(wrapper.findAllComponents(DigestRefreshDialog)[0]!.props('open')).toBe(false)
   })
 
   it('ignores an unrecognized ?confirm= value without opening any dialog', async () => {
@@ -333,6 +342,9 @@ describe('WorkloadDetailPage command palette deep links', () => {
     await flushPromises()
 
     for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+      expect(dialog.props('open')).toBe(false)
+    }
+    for (const dialog of wrapper.findAllComponents(DigestRefreshDialog)) {
       expect(dialog.props('open')).toBe(false)
     }
   })
