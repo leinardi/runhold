@@ -7,6 +7,14 @@ FRONTEND_DIR := $(REPO_ROOT)/web
 frontend-install: ## Install frontend npm dependencies
 	cd "$(FRONTEND_DIR)" && npm install
 
+.PHONY: frontend-audit
+frontend-audit: ## Audit frontend npm dependencies for vulnerabilities
+	cd "$(FRONTEND_DIR)" && npm audit
+
+.PHONY: frontend-update
+frontend-update: ## Update frontend npm dependencies within declared version ranges
+	cd "$(FRONTEND_DIR)" && npm update
+
 .PHONY: frontend-dev
 frontend-dev: ## Start Vite dev server (http://localhost:5173)
 	cd "$(FRONTEND_DIR)" && npm run dev
