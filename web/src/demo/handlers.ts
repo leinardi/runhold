@@ -52,6 +52,8 @@ function startLogs(): { streamId: string } {
 
 // Order matters: more specific paths (with segments) must come before catch-alls.
 const ROUTES: [string, RegExp, Handler][] = [
+  // Identity
+  ['GET', /^\/api\/me$/, () => adapter.getMeData()],
   // Agents
   ['GET', /^\/api\/agents$/, () => adapter.listAgentsData()],
   ['GET', /^\/api\/agents\/([^/]+)$/, m => req(adapter.getAgentData(m[1]), 'agent', m[1])],

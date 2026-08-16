@@ -298,6 +298,34 @@ describe('WorkloadDetailPage command palette deep links', () => {
     expect(restartService).not.toHaveBeenCalled()
   })
 
+  it('opens refresh confirmation for a reachable update opportunity', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'refresh-digest' }
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValueOnce({ ...serviceFixture, updateState: 'update-available' })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ConfirmDangerDialog)[1]!.props('open')).toBe(true)
+  })
+
+  it('does not open refresh confirmation for an unreachable workload', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'refresh-digest' }
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValueOnce({
+      ...serviceFixture,
+      updateState: 'update-available',
+      flags: ['agent-offline'],
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ConfirmDangerDialog)[1]!.props('open')).toBe(false)
+  })
+
   it('ignores an unrecognized ?confirm= value without opening any dialog', async () => {
     sessionMocks.isAdmin.value = true
     routeMocks.query = { confirm: 'bogus' }

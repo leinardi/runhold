@@ -390,6 +390,9 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems(services, agents, images, [], jobs)
 
     expect(services.find((service) => service.name === 'internal-api')?.updateState).toBe('auth-failed')
+    expect(services.find((service) => service.name === 'traefik')?.updateState).toBe('update-available')
+    expect(services.find((service) => service.name === 'payments')?.updateState).toBe('update-available')
+    expect(services.find((service) => service.name === 'redis-cache')?.updateState).toBeNull()
 
     expect(problems.value.map((problem) => problem.title)).toEqual([
       'redis-cache',

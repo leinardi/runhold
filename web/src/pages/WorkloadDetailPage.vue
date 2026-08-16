@@ -605,7 +605,7 @@ function parseConfirmAction(raw: string): ConfirmAction | null {
 // adminRouter group), so the whole watch is gated on isAdmin — a pasted/bookmarked link must
 // not open a confirmation a viewer's Confirm click would just 403 on.
 watchQueryAction('confirm', parseConfirmAction, () => !!service.value && isAdmin.value, (action) => {
-  if (action === 'refresh-digest' && !refreshBlocked.value) showRefreshConfirm.value = true
+  if (action === 'refresh-digest' && !refreshBlocked.value && !isBlocked.value) showRefreshConfirm.value = true
   if (action === 'restart' && !isBlocked.value && !inFlight.value) showRestartConfirm.value = true
   if (action === 'remove') showRemoveConfirm.value = true
 })

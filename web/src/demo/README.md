@@ -23,6 +23,7 @@ MODE** badge appears in the sidebar footer.
 - The adapter only translates canonical fixture fields. Demo-only scenarios belong in
   `data.js` so the console prototype and Vue implementation exercise the same state.
 - The WebSocket event stream is short-circuited (demo data is static).
+- `/api/me` returns an admin identity so confirmation and mutation flows can be exercised.
 - Mutating actions (restart, stop, delete) return an accepted stub and fire the
   normal success toast — no state changes occur.
 

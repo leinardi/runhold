@@ -24,6 +24,7 @@ import type { components } from '@/api/types.gen'
 type Me = components['schemas']['Me']
 
 const user = ref<Me | null>(null)
+const isSessionPending = ref(true)
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 function initials(name: string): string {
@@ -37,15 +38,18 @@ function initials(name: string): string {
 
 export function useSession() {
   async function loadSession(): Promise<void> {
+    isSessionPending.value = true
     try {
       const me = await apiFetch<Me>('/api/me')
       user.value = me
     } catch {
       user.value = null
+    } finally {
+      isSessionPending.value = false
     }
   }
 
   const userInitials = () => (user.value ? initials(user.value.displayName) : '—')
 
-  return { user, userInitials, isAdmin, loadSession }
+  return { user, userInitials, isAdmin, isSessionPending, loadSession }
 }

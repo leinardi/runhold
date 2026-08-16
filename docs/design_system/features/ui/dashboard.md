@@ -90,14 +90,21 @@ When the Problems section has no rows, the empty-state copy is defined in
 Show useful maintenance opportunities:
 
 - Same-reference digest updates available.
-- Visual-only newer major releases.
-- Prune reclaimable space.
+- Enabled prune jobs available for preview.
+- Visual-only newer major releases (console prototype preview; real signal ships in v0.7).
+
+As of v0.5, the real console renders one row per service with an available same-reference
+digest and one row per enabled prune job. It does not infer reclaimable space: cluster-wide
+reclaimable bytes need cached telemetry that is not available yet. The design-system console
+keeps the newer-major row as a prototype-only future visual so its v0.7 behavior remains specified
+without presenting it as current runtime truth in the Vue demo.
 
 The section uses the same card pattern as Problems, but rows are **not clickable**. Each is a `.maint-opp` row containing:
 
 - An icon tile.
 - A name and explanation line.
-- A contextual action button: primary **"Refresh digest"**, or ghost **"View image panel"** / **"Preview & run prune"** depending on opportunity type.
+- A contextual action button: primary **"Refresh digest"**, or ghost **"How to adopt"** /
+  **"Preview & run prune"** depending on opportunity type.
 
 ## Recent Activity
 

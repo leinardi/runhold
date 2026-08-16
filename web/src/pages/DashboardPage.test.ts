@@ -1,0 +1,319 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import DashboardPage from './DashboardPage.vue'
+import { makeTestI18n } from '@/test/i18n'
+import type { Service } from '@/api/services'
+import type { Job } from '@/api/maintenance'
+import { listJobsData, listServicesData } from '@/demo/adapter'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+
+const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
+const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+
+const fixtures = vi.hoisted(() => ({
+  services: [] as Service[],
+  jobs: [] as Job[],
+  jobsError: false,
+  admin: true,
+  sessionPending: false,
+}))
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
+vi.mock('@/composables/useSession', async () => {
+  const { computed } = await import('vue')
+  return {
+    useSession: () => ({
+      isAdmin: computed(() => fixtures.admin),
+      isSessionPending: computed(() => fixtures.sessionPending),
+    }),
+  }
+})
+
+vi.mock('@/composables/useToast', () => ({ useToast: () => toastMocks }))
+vi.mock('@/api/mutations', () => ({ refreshDigest: mutationMocks.refreshDigest }))
+
+vi.mock('@/api/services', () => ({
+  serviceKeys: { list: () => ['services', 'list'] },
+  listServices: vi.fn().mockImplementation(() => Promise.resolve({ items: fixtures.services, total: fixtures.services.length })),
+}))
+
+vi.mock('@/api/nodes', () => ({
+  nodeKeys: { list: () => ['nodes', 'list'] },
+  listNodes: vi.fn().mockResolvedValue([]),
+}))
+
+vi.mock('@/api/containers', () => ({
+  containerKeys: { list: () => ['containers', 'list'] },
+  listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
+
+vi.mock('@/api/agents', () => ({
+  agentKeys: { list: () => ['agents', 'list'] },
+  listAgents: vi.fn().mockResolvedValue([]),
+}))
+
+vi.mock('@/api/audit', () => ({
+  auditKeys: { list: () => ['audit', 'list'] },
+  listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
+}))
+
+vi.mock('@/api/images', () => ({
+  imageKeys: {
+    list: () => ['images', 'list'],
+    failedRefreshHistory: () => ['images', 'refresh-history', 'failed'],
+  },
+  listImages: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  listFailedImageRefreshHistory: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+}))
+
+vi.mock('@/api/maintenance', () => ({
+  maintenanceKeys: { jobs: () => ['maintenance', 'jobs'] },
+  listJobs: vi.fn().mockImplementation(() => fixtures.jobsError
+    ? Promise.reject(new Error('jobs unavailable'))
+    : Promise.resolve({ items: fixtures.jobs, total: fixtures.jobs.length })),
+}))
+
+function service(serviceId: string, name: string, updateState: Service['updateState']): Service {
+  return {
+    serviceId,
+    name,
+    imageRef: `${name}:latest`,
+    mode: 'replicated',
+    replicasDesired: 1,
+    replicasRunning: 1,
+    updateState,
+    collectedAt: '2026-06-03T14:30:00Z',
+  }
+}
+
+function mountPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return mount(DashboardPage, {
+    global: {
+      stubs: {
+        RouterLink: {
+          props: ['to'],
+          template: '<a :data-to="to"><slot /></a>',
+        },
+        InventoryStrip: true,
+        ProblemRow: true,
+        ActivityListHeader: true,
+        ActivityRow: true,
+        ConfirmDangerDialog: true,
+      },
+      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+    },
+  })
+}
+
+describe('DashboardPage maintenance opportunities', () => {
+  beforeEach(() => {
+    fixtures.services = []
+    fixtures.jobs = []
+    fixtures.jobsError = false
+    fixtures.admin = true
+    fixtures.sessionPending = false
+    mutationMocks.refreshDigest.mockReset().mockResolvedValue({})
+    toastMocks.success.mockClear()
+    toastMocks.error.mockClear()
+  })
+
+  it('renders individual digest updates followed by configured prune jobs', async () => {
+    fixtures.services = [
+      service('svc-traefik', 'traefik', 'update-available'),
+      service('svc-payments', 'payments', 'update-available'),
+      service('svc-current', 'postgres', 'current'),
+    ]
+    fixtures.jobs = [
+      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
+      { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', targetNodes: [] },
+    ]
+
+    const wrapper = mountPage()
+    expect(wrapper.find('[aria-label="Available maintenance"] .skel-block').exists()).toBe(true)
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp')).toHaveLength(3)
+    expect(section.text()).toContain('traefik · Digest refresh available')
+    expect(section.text()).toContain('payments · Digest refresh available')
+    expect(section.text()).toContain('prune · Prune preview available')
+    expect(section.text()).not.toContain('same-reference digest updates')
+
+    const routes = section.findAll('[data-to]').map((link) => link.attributes('data-to'))
+    expect(routes).toEqual(['/maintenance/prune?confirm=dryrun'])
+    expect(section.findAll('button.mo-btn--primary')).toHaveLength(2)
+  })
+
+  it('renders maintenance empty state without digest updates or prune jobs', async () => {
+    fixtures.services = [service('svc-current', 'postgres', 'current')]
+    fixtures.jobs = [
+      { name: 'image-scan', type: 'scan', source: 'file', enabled: true, schedule: '30 8 * * *', targetNodes: [] },
+    ]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp')).toHaveLength(0)
+    expect(section.text()).toContain('No maintenance opportunities right now.')
+  })
+
+  it('excludes updates owned by an offline agent', async () => {
+    fixtures.services = [{
+      ...service('svc-offline', 'redis-cache', 'update-available'),
+      flags: ['agent-offline'],
+    }]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp')).toHaveLength(0)
+    expect(section.text()).toContain('No maintenance opportunities right now.')
+  })
+
+  it('gives viewers a workload link instead of a refresh action', async () => {
+    fixtures.admin = false
+    fixtures.services = [service('svc-traefik', 'traefik', 'update-available')]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.text()).toContain('View workload')
+    expect(section.find('[data-to]').attributes('data-to')).toBe('/workloads/svc-traefik')
+    expect(section.find('.mo-btn--primary').exists()).toBe(false)
+  })
+
+  it('opens and confirms digest refresh directly on Dashboard for admins', async () => {
+    fixtures.services = [service('svc-traefik', 'traefik', 'update-available')]
+
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.find('button.mo-btn--primary').trigger('click')
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('open')).toBe(true)
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mutationMocks.refreshDigest).toHaveBeenCalledWith('svc-traefik')
+    expect(toastMocks.success).toHaveBeenCalled()
+  })
+
+  it('disables only the service whose digest refresh is running', async () => {
+    fixtures.services = [
+      service('svc-traefik', 'traefik', 'update-available'),
+      service('svc-payments', 'payments', 'update-available'),
+    ]
+    let finishRefresh: (() => void) | undefined
+    mutationMocks.refreshDigest.mockImplementationOnce(() => new Promise((resolve) => {
+      finishRefresh = () => resolve({})
+    }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+    const buttons = wrapper.findAll('button.mo-btn--primary')
+    await buttons[0]!.trigger('click')
+    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(buttons[0]!.attributes('disabled')).toBeDefined()
+    expect(buttons[1]!.attributes('disabled')).toBeUndefined()
+
+    finishRefresh?.()
+    await flushPromises()
+  })
+
+  it('reports a digest refresh failure', async () => {
+    fixtures.services = [service('svc-traefik', 'traefik', 'update-available')]
+    mutationMocks.refreshDigest.mockRejectedValueOnce(new Error('registry unavailable'))
+
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.find('button.mo-btn--primary').trigger('click')
+    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(toastMocks.error).toHaveBeenCalledWith('registry unavailable')
+    expect(toastMocks.success).not.toHaveBeenCalled()
+  })
+
+  it('keeps maintenance skeleton visible until session role resolves', async () => {
+    fixtures.sessionPending = true
+    fixtures.services = [service('svc-traefik', 'traefik', 'update-available')]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.find('.skel-block').exists()).toBe(true)
+    expect(section.findAll('.maint-opp')).toHaveLength(0)
+  })
+
+  it('does not advertise disabled prune jobs', async () => {
+    fixtures.jobs = [
+      { name: 'prune', type: 'prune', source: 'file', enabled: false, schedule: '30 4 * * 0', targetNodes: [] },
+    ]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp')).toHaveLength(0)
+    expect(section.text()).toContain('No maintenance opportunities right now.')
+  })
+
+  it('shows an error instead of an empty state when jobs fail to load', async () => {
+    fixtures.jobsError = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.text()).toContain('Maintenance opportunities unavailable.')
+    expect(section.text()).not.toContain('No maintenance opportunities right now.')
+    expect(section.find('.error-banner').element.parentElement).toBe(section.element)
+  })
+
+  it('matches canonical v0.5 demo maintenance fixtures', async () => {
+    fixtures.services = listServicesData(new URLSearchParams()).items
+    fixtures.jobs = listJobsData().items
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text())).toEqual([
+      'traefik · Digest refresh available',
+      'payments · Digest refresh available',
+      'prune · Prune preview available',
+    ])
+    expect(section.text()).not.toContain('redis-cache')
+    expect(section.text()).not.toContain('New major available')
+  })
+})

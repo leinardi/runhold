@@ -122,7 +122,8 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
   const problems = computeProblems(data);
   const digestRefreshes = data.workloads.filter((w) => w.update === "available");
   const majors = data.workloads.filter((w) => w.update === "major");
-  const reclaimable = data.nodes.filter((n) => n.prune).reduce((a, n) => a + parseFloat(n.disk.reclaimable || 0), 0);
+  const pruneJobs = (data.maintenance || []).filter((job) => job.category === "prune" && job.enabled);
+  const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
     p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
@@ -171,7 +172,11 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
             <Icon name="calendar-clock" size={15} />
             <span className="t">Available maintenance</span>
           </div>
-          <div className="card" style={{ overflow: "hidden" }}>
+          {maintenanceCount === 0 ? (
+              <Empty icon="calendar-clock" title="No maintenance opportunities right now."
+                     body="Digest refreshes and enabled prune previews will appear here." />
+          ) : (
+              <div className="card" style={{ overflow: "hidden" }}>
             {digestRefreshes.map((w) => (
                 <div key={w.id} className="maint-opp">
                   <span className="mo-ic info"><Icon name="arrow-down-circle" size={16} /></span>
@@ -182,27 +187,30 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                   <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>
                 </div>
             ))}
+            {pruneJobs.map((job) => (
+                <div key={job.id} className="maint-opp">
+                  <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
+                  <span className="mo-main">
+                    <span className="nm">{job.id} · Prune preview available</span>
+                    <span className="dt">Review configured targets and protected resources before running prune.</span>
+                  </span>
+                  <button className="btn ghost sm" onClick={() => onNav("maintenance")}>Preview &amp; run prune<Icon
+                      name="chevron-right" size={14} /></button>
+                </div>
+            ))}
             {majors.map((w) => (
                 <div key={w.id} className="maint-opp">
                   <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
                   <span className="mo-main">
-                <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
-                <span className="dt">Informational only: Runhold will not upgrade. Update your IaC to adopt.</span>
-              </span>
+                    <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
+                    <span className="dt">Future informational signal: Runhold will not upgrade. Update your IaC to adopt.</span>
+                  </span>
                   <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
                       name="arrow-up-circle" size={14} /></button>
                 </div>
             ))}
-            <div className="maint-opp">
-              <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
-              <span className="mo-main">
-              <span className="nm">Prune reclaimable space — ~{reclaimable.toFixed(1)} GB cluster-wide</span>
-              <span className="dt">Stopped containers, dangling images, and build cache. Running resources are never touched.</span>
-            </span>
-              <button className="btn ghost sm" onClick={() => onNav("maintenance")}>Preview &amp; run prune<Icon name="chevron-right" size={14} />
-              </button>
-            </div>
-          </div>
+              </div>
+          )}
         </section>
 
         {/* RECENT ACTIVITY — compact stream; full log lives under Activity. */}

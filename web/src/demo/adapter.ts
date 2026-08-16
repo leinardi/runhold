@@ -28,6 +28,7 @@ import { DL } from './dataset'
 import { formatPruneResultDetail } from '@/lib/pruneFormat'
 
 type Agent = components['schemas']['Agent']
+type Me = components['schemas']['Me']
 type Node = components['schemas']['Node']
 type Service = components['schemas']['Service']
 type Task = components['schemas']['Task']
@@ -134,6 +135,7 @@ function getServiceUpdateState(_status: string, update: string): UpdateState {
   // Transient Docker service update states (updating/paused/complete) are not image
   // intelligence states — omit them until a dedicated service-update-status field exists.
   if (!update || update === 'current') return null
+  if (update === 'available') return 'update-available'
   if (update === 'registry-auth') return 'auth-failed'
   return validUpdateStates.has(update) ? (update as NonNullable<UpdateState>) : null
 }
@@ -642,6 +644,15 @@ function paginate<T>(items: T[], params: URLSearchParams): { items: T[]; total: 
 
 export function listAgentsData(): Agent[] {
   return ALL_AGENTS
+}
+
+export function getMeData(): Me {
+  return {
+    subject: 'demo-admin',
+    displayName: 'roberto',
+    role: 'admin',
+    source: 'demo',
+  }
 }
 
 export function getAgentData(id: string): Agent | undefined {

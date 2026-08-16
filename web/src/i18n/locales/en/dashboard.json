@@ -10,20 +10,29 @@
       "viewAll": "View all",
       "maintenance": {
         "prune": {
-          "name": "Prune reclaimable space",
-          "description": "Stopped containers, dangling images, and build cache. Running resources are never touched.",
+          "name": "{name} · Prune preview available",
+          "description": "Review configured targets and protected resources before running prune.",
           "action": "Preview & run prune"
         },
-        "digestUpdates": {
-          "name": "{count} same-reference digest update available | {count} same-reference digest updates available",
-          "description": "Running digests differ from the remote. Refresh to pick up fixes and security patches.",
-          "action": "View workloads"
+        "digestUpdate": {
+          "name": "{name} · Digest refresh available",
+          "description": "Same reference, new digest — Runhold can apply this.",
+          "action": "Refresh digest",
+          "viewAction": "View workload"
+        },
+        "error": {
+          "message": "Maintenance opportunities unavailable.",
+          "detail": "Could not load services or maintenance jobs."
         }
       },
       "empty": {
         "noProblems": {
           "heading": "Nothing needs your attention.",
           "body": "No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs."
+        },
+        "noMaintenance": {
+          "heading": "No maintenance opportunities right now.",
+          "body": "Digest refreshes and enabled prune previews will appear here."
         },
         "noActivity": {
           "heading": "No recent activity.",

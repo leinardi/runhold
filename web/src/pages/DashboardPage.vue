@@ -18,28 +18,40 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useQuery } from '@tanstack/vue-query'
-import { CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { ArrowDownCircle, CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { containerKeys, listContainers } from '@/api/containers'
 import { agentKeys, listAgents } from '@/api/agents'
 import { serviceKeys, listServices } from '@/api/services'
 import { auditKeys, listAuditEvents } from '@/api/audit'
-import { imageKeys, listImages } from '@/api/images'
+import { listJobs, maintenanceKeys } from '@/api/maintenance'
+import { refreshDigest } from '@/api/mutations'
 import { useProblems } from '@/composables/useProblems'
+import { useSession } from '@/composables/useSession'
+import { useToast } from '@/composables/useToast'
 import { useRelativeTime } from '@/composables/useTimeFormat'
+import { errorMessage } from '@/api/errors'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 import ProblemRow from '@/components/ProblemRow.vue'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ErrorBanner from '@/components/ErrorBanner.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import type { Service } from '@/api/services'
 
 const { t } = useI18n()
 const { problems } = useProblems()
+const { isAdmin, isSessionPending } = useSession()
+const queryClient = useQueryClient()
+const toast = useToast()
+const refreshTarget = ref<Service | null>(null)
+const refreshingIds = ref(new Set<string>())
 
-const { data: servicesData, isPending: servicesPending } = useQuery({
+const { data: servicesData, isPending: servicesPending, isError: servicesError } = useQuery({
   queryKey: serviceKeys.list(),
   queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
 })
@@ -78,15 +90,46 @@ const onlineAgents = computed(() => agents.value.filter((a) => a.status !== 'off
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
 
-const { data: imagesData } = useQuery({
-  queryKey: imageKeys.list(),
-  queryFn: ({ signal }) => listImages(signal),
+const { data: jobsData, isPending: jobsPending, isError: jobsError } = useQuery({
+  queryKey: maintenanceKeys.jobs(),
+  queryFn: ({ signal }) => listJobs(signal),
 })
 
-const images = computed(() => imagesData.value?.items ?? [])
-const updatesAvailableCount = computed(
-  () => images.value.filter((img) => img.updateState === 'update-available').length,
+const digestRefreshes = computed(
+  () => services.value.filter(
+    (service) => service.updateState === 'update-available' && !service.flags?.includes('agent-offline'),
+  ),
 )
+const pruneJobs = computed(() => (jobsData.value?.items ?? []).filter((job) => job.type === 'prune' && job.enabled))
+const maintenancePending = computed(() => servicesPending.value || jobsPending.value || isSessionPending.value)
+const maintenanceError = computed(() => servicesError.value || jobsError.value)
+const hasMaintenance = computed(() => digestRefreshes.value.length > 0 || pruneJobs.value.length > 0)
+
+function requestRefresh(service: Service) {
+  refreshTarget.value = service
+}
+
+async function confirmRefresh() {
+  const service = refreshTarget.value
+  if (!service) return
+  refreshTarget.value = null
+  refreshingIds.value = new Set(refreshingIds.value).add(service.serviceId)
+  try {
+    await refreshDigest(service.serviceId)
+    toast.success(t('toast.workload.digestRefresh.success', { name: service.name }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+  } catch (err) {
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: service.name })))
+  } finally {
+    const next = new Set(refreshingIds.value)
+    next.delete(service.serviceId)
+    refreshingIds.value = next
+  }
+}
 
 const lastChecked = useRelativeTime(() =>
   dataUpdatedAt.value > 0 ? dataUpdatedAt.value : null,
@@ -186,8 +229,63 @@ const lastChecked = useRelativeTime(() =>
         />
         <span class="t">{{ t('dashboard.page.availableMaintenance') }}</span>
       </div>
-      <div class="card card--flush">
-        <div class="maint-opp">
+      <div
+        v-if="maintenancePending"
+        class="card skel-block"
+      />
+      <ErrorBanner
+        v-else-if="maintenanceError"
+        :message="t('dashboard.page.maintenance.error.message')"
+        :detail="t('dashboard.page.maintenance.error.detail')"
+      />
+      <div
+        v-else-if="hasMaintenance"
+        class="card card--flush"
+      >
+        <div
+          v-for="service in digestRefreshes"
+          :key="`digest-${service.serviceId}`"
+          class="maint-opp"
+        >
+          <span class="mo-ic mo-ic--update">
+            <ArrowDownCircle
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </span>
+          <span class="mo-main">
+            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.digestUpdate.name', { name: service.name }) }}</span>
+            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.digestUpdate.description') }}</span>
+          </span>
+          <button
+            v-if="isAdmin"
+            class="mo-btn mo-btn--primary"
+            :disabled="refreshingIds.has(service.serviceId)"
+            @click="requestRefresh(service)"
+          >
+            <RefreshCw
+              :size="14"
+              :stroke-width="1.75"
+            />
+            {{ t('dashboard.page.maintenance.digestUpdate.action') }}
+          </button>
+          <RouterLink
+            v-else
+            :to="`/workloads/${service.serviceId}`"
+            class="mo-btn"
+          >
+            {{ t('dashboard.page.maintenance.digestUpdate.viewAction') }}
+            <ChevronRight
+              :size="14"
+              :stroke-width="1.75"
+            />
+          </RouterLink>
+        </div>
+        <div
+          v-for="job in pruneJobs"
+          :key="`prune-${job.name}`"
+          class="maint-opp"
+        >
           <span class="mo-ic mo-ic--neutral">
             <Trash2
               :size="16"
@@ -195,11 +293,11 @@ const lastChecked = useRelativeTime(() =>
             />
           </span>
           <span class="mo-main">
-            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.prune.name') }}</span>
+            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.prune.name', { name: job.name }) }}</span>
             <span class="mo-main__dt">{{ t('dashboard.page.maintenance.prune.description') }}</span>
           </span>
           <RouterLink
-            to="/maintenance"
+            :to="`/maintenance/${encodeURIComponent(job.name)}?confirm=dryrun`"
             class="mo-btn"
           >
             {{ t('dashboard.page.maintenance.prune.action') }}
@@ -209,33 +307,39 @@ const lastChecked = useRelativeTime(() =>
             />
           </RouterLink>
         </div>
-        <div
-          v-if="updatesAvailableCount > 0"
-          class="maint-opp maint-opp--sep"
+      </div>
+      <div
+        v-else
+        class="card"
+      >
+        <EmptyState
+          variant="plain"
+          :heading="t('dashboard.page.empty.noMaintenance.heading')"
+          :body="t('dashboard.page.empty.noMaintenance.body')"
         >
-          <span class="mo-ic mo-ic--update">
-            <RefreshCw
-              :size="16"
-              :stroke-width="1.75"
+          <template #icon>
+            <CalendarClock
+              :size="20"
+              :stroke-width="1.5"
             />
-          </span>
-          <span class="mo-main">
-            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.digestUpdates.name', { count: updatesAvailableCount }) }}</span>
-            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.digestUpdates.description') }}</span>
-          </span>
-          <RouterLink
-            to="/workloads?filter=updates"
-            class="mo-btn"
-          >
-            {{ t('dashboard.page.maintenance.digestUpdates.action') }}
-            <ChevronRight
-              :size="14"
-              :stroke-width="1.75"
-            />
-          </RouterLink>
-        </div>
+          </template>
+        </EmptyState>
       </div>
     </section>
+
+    <ConfirmDangerDialog
+      :open="!!refreshTarget"
+      :danger="false"
+      :title="t('workloads.dialog.refreshTitle', { name: refreshTarget?.name ?? '' })"
+      :description="t('workloads.dialog.refreshDescription')"
+      :confirm-label="t('workloads.dialog.refreshConfirm')"
+      :what-will-happen="[
+        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.serviceUpdated') },
+        { kind: 'info', text: t('dialogs.confirm.whatWillHappen.serviceRefreshDigest.auditRecorded') },
+      ]"
+      @confirm="confirmRefresh"
+      @cancel="refreshTarget = null"
+    />
 
     <!-- Recent activity -->
     <section
@@ -389,12 +493,15 @@ const lastChecked = useRelativeTime(() =>
   border-radius: var(--radius-lg);
 }
 
-/* maint-opp inline (only one row here) */
 .maint-opp {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
+}
+
+.maint-opp + .maint-opp {
+  border-top: 1px solid var(--border-subtle);
 }
 
 .mo-ic {
@@ -411,6 +518,12 @@ const lastChecked = useRelativeTime(() =>
   background: var(--surface-3);
   color: var(--fg-subtle);
   border: 1px solid var(--border-subtle);
+}
+
+.mo-ic--update {
+  background: var(--info-bg);
+  color: var(--info-fg);
+  border: 1px solid var(--info-border);
 }
 
 .mo-main {
@@ -456,5 +569,20 @@ const lastChecked = useRelativeTime(() =>
 .mo-btn:hover {
   background: var(--surface-3);
   color: var(--fg);
+}
+
+.mo-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mo-btn--primary {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.mo-btn--primary:hover {
+  color: var(--primary-foreground);
+  background: color-mix(in oklch, var(--primary) 90%, var(--fg));
 }
 </style>
