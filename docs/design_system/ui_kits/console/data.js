@@ -267,6 +267,13 @@ window.DL = (function() {
       stale: true,
       lastSeen: "6m ago",
       health: "task exited · OOMKilled",
+      forensics: {
+        declaredRef: "redis:7.2", resolvedDigest: "—", previousImage: "—",
+        updateState: "failed", updateMsg: "Task exited before reaching running state",
+        lastStart: "2026-06-03 13:58:11 UTC", lastEnd: "2026-06-03 13:58:13 UTC",
+        rollback: false, rollbackPhase: null,
+        failures: [{ task: "redis-cache.1", node: "helios", reason: "task exited · OOMKilled" }]
+      },
       serviceId: "r3d1s5c9a2ch",
       stack: "core",
       created: "2026-01-04",
@@ -1449,6 +1456,13 @@ window.DL = (function() {
       source: "ui", createdBy: "ada", created: "2026-01-12",
       policy: { until: "168h", volumes: false, allImages: false },
       history: [
+        {
+          at: "2026-06-03 04:30", age: "10h ago", trigger: "scheduled", outcome: "fail", duration: "0:18",
+          summary: "Prune failed on pollux", detail: "Docker daemon returned an I/O error",
+          targets: [
+            { target: "pollux", node: "pollux", result: "fail", detail: "prune failed: input/output error" }
+          ]
+        },
         {
           at: "2026-05-31 04:30", trigger: "scheduled", outcome: "ok", duration: "1:07",
           summary: "Reclaimed 1.84 GB · 12 containers · 31 images · helios skipped",

@@ -57,7 +57,9 @@ func (q *Queries) GetTaskByID(ctx context.Context, taskID string) (Task, error) 
 }
 
 const listFailedTasks = `-- name: ListFailedTasks :many
-SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks WHERE current_state IN ('failed', 'rejected') ORDER BY collected_at DESC
+SELECT id, task_id, service_id, node_id, agent_id, slot, image_ref, image_digest, current_state, desired_state, error, exit_code, container_id, collected_at, created_at, started_at, finished_at, version FROM tasks
+WHERE current_state IN ('failed', 'rejected')
+ORDER BY (finished_at IS NULL) ASC, finished_at DESC, created_at DESC, id DESC
 `
 
 func (q *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {

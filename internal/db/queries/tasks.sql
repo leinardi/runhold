@@ -91,7 +91,9 @@ SELECT * FROM tasks WHERE node_id = ? ORDER BY collected_at DESC;
 SELECT * FROM tasks WHERE current_state = ? ORDER BY collected_at DESC;
 
 -- name: ListFailedTasks :many
-SELECT * FROM tasks WHERE current_state IN ('failed', 'rejected') ORDER BY collected_at DESC;
+SELECT * FROM tasks
+WHERE current_state IN ('failed', 'rejected')
+ORDER BY (finished_at IS NULL) ASC, finished_at DESC, created_at DESC, id DESC;
 
 -- name: DeleteStaleTasks :exec
 -- Only terminal tasks are eligible: a still-running/pending task must never be pruned

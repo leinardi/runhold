@@ -137,3 +137,41 @@ describe('WorkloadsPage staleness gating', () => {
     expect(cardStaleProp(wrapper, 'svc-live-offline')).toBe(true)
   })
 })
+
+describe('WorkloadsPage attention filter', () => {
+  it('includes active rollbacks but excludes completed rollbacks', async () => {
+    routeMocks.query = { filter: 'attention' }
+    servicesFixture.splice(0, servicesFixture.length,
+      {
+        serviceId: 'svc-completed',
+        name: 'completed',
+        imageRef: 'nginx:1.27',
+        mode: 'replicated',
+        replicasDesired: 2,
+        replicasRunning: 2,
+        flags: ['rollback-detected'],
+        forensics: { rollbackPhase: 'completed' },
+      } as unknown as Service,
+      {
+        serviceId: 'svc-paused',
+        name: 'paused',
+        imageRef: 'nginx:1.27',
+        mode: 'replicated',
+        replicasDesired: 2,
+        replicasRunning: 2,
+        flags: ['rollback-detected'],
+        forensics: { rollbackPhase: 'paused' },
+      } as unknown as Service,
+    )
+    nodesFixture.splice(0, nodesFixture.length)
+    agentsFixture.splice(0, agentsFixture.length)
+    tasksFixture.splice(0, tasksFixture.length)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const cards = wrapper.findAllComponents(WorkloadCard)
+    expect(cards).toHaveLength(1)
+    expect(cards[0].props('service').serviceId).toBe('svc-paused')
+  })
+})

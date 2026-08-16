@@ -20,6 +20,8 @@ MODE** badge appears in the sidebar footer.
 - The demo module reads `docs/design_system/ui_kits/console/data.js` at
   build time via Vite's `?raw` import and adapts its shape to the real OpenAPI
   schema types.
+- The adapter only translates canonical fixture fields. Demo-only scenarios belong in
+  `data.js` so the console prototype and Vue implementation exercise the same state.
 - The WebSocket event stream is short-circuited (demo data is static).
 - Mutating actions (restart, stop, delete) return an accepted stub and fire the
   normal success toast — no state changes occur.

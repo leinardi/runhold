@@ -198,7 +198,7 @@ func (qrs *Queries) ListTasksByState(ctx context.Context, currentState string) (
 	return tasks, nil
 }
 
-// ListFailedTasks returns all failed/rejected tasks ordered by collected_at DESC. Feeds the
+// ListFailedTasks returns all failed/rejected tasks ordered by completion time, newest first. Feeds the
 // update/rollback forensic panel's per-task failure timeline (§7.3.1); bounded by the same
 // retention window as the rest of the tasks table.
 func (qrs *Queries) ListFailedTasks(ctx context.Context) ([]Task, error) {

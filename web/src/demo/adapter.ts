@@ -134,6 +134,7 @@ function getServiceUpdateState(_status: string, update: string): UpdateState {
   // Transient Docker service update states (updating/paused/complete) are not image
   // intelligence states — omit them until a dedicated service-update-status field exists.
   if (!update || update === 'current') return null
+  if (update === 'registry-auth') return 'auth-failed'
   return validUpdateStates.has(update) ? (update as NonNullable<UpdateState>) : null
 }
 
@@ -943,6 +944,7 @@ function toImage(entry: DLImageEntry): Image {
     current: 'current',
     pinned: 'pinned',
     monitor: 'monitor',
+    'registry-auth': 'auth-failed',
   }
   const parts = entry.ref.split('/')
   const registry = parts.length > 1 ? parts[0] : 'docker.io'
@@ -959,8 +961,8 @@ function toImage(entry: DLImageEntry): Image {
     platforms: entry.platform ? [entry.platform] : [],
     updateState: updateMap[entry.update ?? ''] ?? null,
     policySource: entry.policy ? 'label' : 'default',
-    failureClass: null,
-    failureDetail: null,
+    failureClass: entry.update === 'registry-auth' ? 'auth' : null,
+    failureDetail: entry.update === 'registry-auth' ? 'registry authentication failed' : null,
     lastCheckAt: DEMO_NOW,
     usedByServices: [],
     usedByContainers: [],
@@ -1201,21 +1203,7 @@ export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryLis
 }
 
 export function listFailedRefreshHistoryData(): RefreshHistoryList {
-  const items: RefreshRun[] = [
-    {
-      id: 'failed-run-1',
-      serviceId: 'svc-demo-1',
-      imageRef: 'registry.example.com/app:stable',
-      outcome: 'failed',
-      decision: 'unknown',
-      actor: 'scheduler',
-      startedAt: relativeToISO('30m'),
-      finishedAt: relativeToISO('29m'),
-      failureDetail: 'connection refused: registry.example.com:443',
-      failureClass: 'registry-error',
-    },
-  ]
-  return { items, total: items.length }
+  return { items: [], total: 0 }
 }
 
 export function getServerInfoData(): ServerInfo {

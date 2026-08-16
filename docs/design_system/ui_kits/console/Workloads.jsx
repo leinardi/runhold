@@ -135,18 +135,23 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
   );
 }
 
+function hasActiveRollback(w) {
+  const phase = w.forensics && w.forensics.rollbackPhase;
+  return (w.flags || []).includes("rollback-detected") && (phase === "started" || phase === "paused");
+}
+
 function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
   const [filter, setFilter] = _useStateWl("all");
   const [q, setQ] = _useStateWl("");
   const counts = {
     all: data.workloads.length,
-    attention: data.workloads.filter((w) => w.status === "failed" || (w.flags || []).includes("rollback-detected")).length,
+    attention: data.workloads.filter((w) => w.status === "failed" || hasActiveRollback(w)).length,
     updates: data.workloads.filter((w) => w.update === "available" || w.update === "major").length
   };
   const ql = q.trim().toLowerCase();
   const shown = data.workloads.filter((w) => {
     const byChip = filter === "all" ? true
-        : filter === "attention" ? (w.status === "failed" || (w.flags || []).includes("rollback-detected"))
+        : filter === "attention" ? (w.status === "failed" || hasActiveRollback(w))
             : (w.update === "available" || w.update === "major");
     const byQuery = !ql || (w.id + " " + w.image + " " + w.type + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
     return byChip && byQuery;

@@ -20,7 +20,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { WifiOff, ImageOff } from '@lucide/vue'
+import { CircleX, ImageOff, Trash2, Undo2, WifiOff } from '@lucide/vue'
 import { formatRelative } from '@/composables/useTimeFormat'
 import { serviceKeys, listServices } from '@/api/services'
 import type { Service } from '@/api/services'
@@ -28,6 +28,9 @@ import { agentKeys, listAgents } from '@/api/agents'
 import type { Agent } from '@/api/agents'
 import { imageKeys, listImages, listFailedImageRefreshHistory } from '@/api/images'
 import type { Image, RefreshHistoryList } from '@/api/images'
+import { listJobs, maintenanceKeys } from '@/api/maintenance'
+import type { Job } from '@/api/maintenance'
+import { isActiveRollback } from '@/lib/serviceStatus'
 
 type Problem = {
   icon: typeof WifiOff
@@ -39,33 +42,74 @@ type Problem = {
 }
 
 // fallow-ignore-next-line complexity
-function replicaDeficitProblems(services: Service[], navigate: (id: string) => void): Problem[] {
-  return services.flatMap((svc) => {
-    const desired = svc.replicasDesired ?? 0
-    const running = svc.replicasRunning ?? 0
-    if (desired <= 0 || running >= desired) return []
-    return [{
-      icon: WifiOff,
-      severity: 'danger' as const,
+function serviceProblem(svc: Service, navigate: (id: string) => void): Problem | undefined {
+  const isJob = svc.mode === 'replicated-job' || svc.mode === 'global-job'
+  const desired = svc.replicasDesired ?? 0
+  const running = svc.replicasRunning ?? 0
+  const hasDeficit = !isJob && desired > 0 && running < desired
+  const rollbackPhase = svc.forensics?.rollbackPhase
+
+  if (isActiveRollback(svc)) {
+    const deficitDetail = hasDeficit ? ` · ${running}/${desired} replicas running` : ''
+    return {
+      icon: Undo2,
+      severity: 'danger',
       title: svc.name,
-      detail: `${running}/${desired} replicas running`,
-      kind: 'replica deficit',
+      detail: `rollback ${rollbackPhase}${deficitDetail}`,
+      kind: `rollback ${rollbackPhase}`,
       navigate: () => navigate(svc.serviceId),
-    }]
-  })
+    }
+  }
+
+  if (!hasDeficit) return undefined
+  const failureReason = svc.forensics?.failures?.[0]?.reason
+  return {
+    icon: CircleX,
+    severity: 'danger',
+    title: svc.name,
+    detail: `${running}/${desired} replicas running${failureReason ? ` · ${failureReason}` : ''}`,
+    kind: 'replica deficit',
+    navigate: () => navigate(svc.serviceId),
+  }
 }
 
-function agentOfflineProblems(agents: Agent[], navigate: () => void): Problem[] {
+function serviceProblems(services: Service[], navigate: (id: string) => void): Problem[] {
+  return services.map((svc) => serviceProblem(svc, navigate)).filter((problem) => problem !== undefined)
+}
+
+function agentOfflineProblems(agents: Agent[], navigate: (nodeId?: string | null) => void): Problem[] {
   return agents
     .filter((a) => a.status === 'offline')
     .map((a) => ({
       icon: WifiOff,
       severity: 'warn' as const,
       title: a.displayName || a.hostname,
-      detail: 'agent offline',
+      detail: a.lastSeenAt ? `agent offline · last contact ${formatRelative(a.lastSeenAt)}` : 'agent offline',
       kind: 'agent offline',
-      navigate,
+      navigate: () => navigate(a.nodeId),
     }))
+}
+
+// fallow-ignore-next-line complexity
+function pruneFailureProblem(job: Job, navigate: (name: string) => void): Problem | undefined {
+  const run = job.lastRun
+  if (job.type !== 'prune' || !run || (run.status !== 'failed' && run.status !== 'partial')) return undefined
+  const failed = run.summary?.failed
+  const age = ` · ${formatRelative(run.startedAt)}`
+  return {
+    icon: Trash2,
+    severity: run.status === 'failed' ? 'danger' : 'warn',
+    title: job.name,
+    detail: failed
+      ? `prune ${run.status} · ${failed} target${failed === 1 ? '' : 's'} failed${age}`
+      : `prune ${run.status}${age}`,
+    kind: 'prune failure',
+    navigate: () => navigate(job.name),
+  }
+}
+
+function pruneFailureProblems(jobs: Job[], navigate: (name: string) => void): Problem[] {
+  return jobs.map((job) => pruneFailureProblem(job, navigate)).filter((problem) => problem !== undefined)
 }
 
 function imageAuthFailedProblems(images: Image[], navigate: () => void): Problem[] {
@@ -148,6 +192,11 @@ export function useProblems() {
     staleTime: 30_000,
   })
 
+  const { data: jobsData } = useQuery({
+    queryKey: maintenanceKeys.jobs(),
+    queryFn: ({ signal }) => listJobs(signal),
+  })
+
   const problems = computed<Problem[]>(() => {
     const images = imagesData.value?.items ?? []
     const navigateToImages = () => { void router.push('/resources/images') }
@@ -158,17 +207,21 @@ export function useProblems() {
     const nonHistoryImages = images.filter((img) => !refreshFailureRefs.has(img.imageRef))
 
     return [
-      ...replicaDeficitProblems(
+      ...serviceProblems(
         servicesData.value?.items ?? [],
         (id) => { void router.push(`/workloads/${id}`) },
       ),
       ...agentOfflineProblems(
         agentsData.value ?? [],
-        () => { void router.push('/nodes') },
+        (nodeId) => { void router.push(nodeId ? `/nodes/${nodeId}` : '/nodes') },
       ),
       ...imageAuthFailedProblems(nonHistoryImages, navigateToImages),
       ...imageRegistryErrorProblems(nonHistoryImages, navigateToImages),
       ...refreshFailures,
+      ...pruneFailureProblems(
+        jobsData.value?.items ?? [],
+        (name) => { void router.push(`/maintenance/${encodeURIComponent(name)}`) },
+      ),
     ]
   })
 

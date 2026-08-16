@@ -149,8 +149,8 @@ func (hdl *Handler) StreamHandler(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	//nolint:contextcheck // end-of-session audit intentionally uses context.Background() so
-	// it survives an already-canceled request context (the browser already disconnected)
+	// End-of-session audit must survive an already-canceled request context after browser disconnect.
+	//nolint:contextcheck // audit intentionally outlives the request context
 	defer hdl.mgr.Stop(sess.ID, "client_disconnected")
 
 	pongCh := make(chan struct{}, pongBufSize)

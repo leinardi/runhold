@@ -40,6 +40,7 @@ This strip is **orientation context only** — it is not interactive and carries
 
 Show rows for actionable problems:
 
+- Services with a current replica deficit (run-to-completion job modes are excluded).
 - Services with failed tasks.
 - Services that rolled back.
 - Containers unhealthy or restarting.
@@ -48,6 +49,26 @@ Show rows for actionable problems:
 - Registry auth failures.
 - Prune failures.
 - Nodes with disk pressure.
+
+### Signal availability
+
+Problem rows must be backed by current runtime data; the demo must not invent signals that
+the production API cannot return. As of v0.5:
+
+- Replica deficits, active rollback phases, offline agents, registry/image failures, and failed or
+  partial prune runs are available.
+- A prune failure remains actionable when its job is disabled because `enabled` controls scheduling;
+  disabled jobs can still be run manually.
+- Completed rollbacks remain visible in service forensics and condition badges, but are not active
+  Dashboard problems.
+- Failed-task reasons may be shown from service forensics when Docker reports one. `OOMKilled`
+  is detail text, not a separately guaranteed condition.
+- Container health/restart problems are deferred until inventory collection supplies reliable
+  health and restart-count values.
+- Disk-pressure problems are deferred until cached disk telemetry and threshold semantics exist.
+  Reclaimable space from a prune plan is a maintenance opportunity, not disk-pressure evidence.
+- Historical image-refresh failures must only remain problems while unresolved; resolution
+  semantics require a controller-side current-problems projection and remain an implementation gap.
 
 The section has a header row — icon + "Problems" label + danger count badge. If there are problems, they render inside a single `.card` as clickable
 `.prob-row` rows. Each row contains:

@@ -48,7 +48,8 @@ async function main() {
   fs.mkdirSync(consoleOut, { recursive: true });
   fs.mkdirSync(previewOut, { recursive: true });
 
-  const browser = await chromium.launch();
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined;
+  const browser = await chromium.launch({ executablePath });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
   // -------------------------------------------------------------------------

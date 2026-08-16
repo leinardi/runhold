@@ -22,6 +22,11 @@ import type { Service } from '@/api/services'
 // TODO: extend openapi.yaml enum when backend ships update-paused (v0.4)
 export type ServiceStatus = 'running' | 'pending' | 'failed' | 'paused' | 'update-paused'
 
+export function isActiveRollback(service: Pick<Service, 'flags' | 'forensics'>): boolean {
+  const phase = service.forensics?.rollbackPhase
+  return Boolean(service.flags?.includes('rollback-detected') && (phase === 'started' || phase === 'paused'))
+}
+
 // fallow-ignore-next-line complexity
 export function serviceStatus(service: Pick<Service, 'replicasRunning' | 'replicasDesired'>): ServiceStatus {
   const r = service.replicasRunning ?? 0

@@ -22,6 +22,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useProblems } from '@/composables/useProblems'
+import { listAgentsData, listImagesData, listJobsData, listServicesData } from '@/demo/adapter'
 
 const { mockPush, mockUseQuery } = vi.hoisted(() => ({
   mockPush: vi.fn(),
@@ -50,17 +51,28 @@ vi.mock('@/api/images', () => ({
     failedRefreshHistory: () => ['images', 'refresh-history', 'failed'],
   },
 }))
-vi.mock('@lucide/vue', () => ({ WifiOff: {}, ImageOff: {} }))
+vi.mock('@/api/maintenance', () => ({
+  listJobs: vi.fn(),
+  maintenanceKeys: { jobs: () => ['maintenance', 'jobs'] },
+}))
+vi.mock('@lucide/vue', () => ({ CircleX: {}, ImageOff: {}, Trash2: {}, Undo2: {}, WifiOff: {} }))
 vi.mock('@/composables/useTimeFormat', () => ({
   formatRelative: (ts: string) => `${ts}-relative`,
 }))
 
-function mountProblems(services: unknown[], agents: unknown[], images: unknown[] = [], failedHistory: unknown[] = []) {
+function mountProblems(
+  services: unknown[],
+  agents: unknown[],
+  images: unknown[] = [],
+  failedHistory: unknown[] = [],
+  jobs: unknown[] = [],
+) {
   mockUseQuery
     .mockReturnValueOnce({ data: ref({ items: services }) })
     .mockReturnValueOnce({ data: ref(agents) })
     .mockReturnValueOnce({ data: ref({ items: images }) })
     .mockReturnValueOnce({ data: ref({ items: failedHistory }) })
+    .mockReturnValueOnce({ data: ref({ items: jobs }) })
 
   let result: ReturnType<typeof useProblems>
   mount(defineComponent({
@@ -93,6 +105,56 @@ describe('useProblems / problems computed', () => {
     expect(problems.value[0].severity).toBe('danger')
     expect(problems.value[0].detail).toBe('1/3 replicas running')
     expect(problems.value[0].title).toBe('web')
+  })
+
+  it('combines active rollback and replica deficit', () => {
+    const { problems } = mountProblems(
+      [{
+        serviceId: 'svc-1',
+        name: 'web',
+        mode: 'replicated',
+        replicasDesired: 3,
+        replicasRunning: 1,
+        flags: ['rollback-detected'],
+        forensics: { rollbackPhase: 'paused' },
+      }],
+      [],
+    )
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('rollback paused')
+    expect(problems.value[0].detail).toBe('rollback paused · 1/3 replicas running')
+  })
+
+  it('does not treat a completed rollback as an active problem', () => {
+    const { problems } = mountProblems(
+      [{
+        serviceId: 'svc-1',
+        name: 'web',
+        mode: 'replicated',
+        replicasDesired: 2,
+        replicasRunning: 2,
+        flags: ['rollback-detected'],
+        forensics: { rollbackPhase: 'completed' },
+      }],
+      [],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('uses current failure reason for a replica deficit', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'web', mode: 'replicated', replicasDesired: 1, replicasRunning: 0, forensics: { failures: [{ reason: 'task exited · OOMKilled' }] } }],
+      [],
+    )
+    expect(problems.value[0].detail).toBe('0/1 replicas running · task exited · OOMKilled')
+  })
+
+  it('does not treat completed job modes as replica deficits', () => {
+    const { problems } = mountProblems(
+      [{ serviceId: 'svc-1', name: 'backup', mode: 'replicated-job', replicasDesired: 1, replicasRunning: 0 }],
+      [],
+    )
+    expect(problems.value).toHaveLength(0)
   })
 
   it('skips service when desired is 0', () => {
@@ -164,13 +226,58 @@ describe('useProblems / problems computed', () => {
     expect(mockPush).toHaveBeenCalledWith('/workloads/svc-42')
   })
 
-  it('navigate() for agent offline pushes to /nodes', () => {
+  it('navigate() for agent offline pushes to node detail', () => {
     const { problems } = mountProblems(
       [],
-      [{ agentId: 'a1', displayName: 'n1', hostname: 'h1', status: 'offline' }],
+      [{ agentId: 'a1', displayName: 'n1', hostname: 'h1', nodeId: 'node-1', status: 'offline' }],
     )
     problems.value[0].navigate()
-    expect(mockPush).toHaveBeenCalledWith('/nodes')
+    expect(mockPush).toHaveBeenCalledWith('/nodes/node-1')
+  })
+
+  it('includes last contact for an offline agent', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: 'n1', hostname: 'h1', status: 'offline', lastSeenAt: '2026-01-01T00:00:00Z' }],
+    )
+    expect(problems.value[0].detail).toBe('agent offline · last contact 2026-01-01T00:00:00Z-relative')
+  })
+
+  it('adds latest failed prune run as a problem', () => {
+    const { problems } = mountProblems([], [], [], [], [{
+      name: 'weekly-prune',
+      type: 'prune',
+      enabled: true,
+      lastRun: {
+        status: 'partial',
+        startedAt: '2026-01-01T00:00:00Z',
+        summary: { scanned: 3, updated: 2, skipped: 0, failed: 1 },
+      },
+    }])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('prune failure')
+    expect(problems.value[0].detail).toBe('prune partial · 1 target failed · 2026-01-01T00:00:00Z-relative')
+    problems.value[0].navigate()
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/weekly-prune')
+  })
+
+  it('ignores successful and non-prune maintenance runs', () => {
+    const { problems } = mountProblems([], [], [], [], [
+      { name: 'weekly-prune', type: 'prune', lastRun: { status: 'completed' } },
+      { name: 'image-scan', type: 'scan', lastRun: { status: 'failed' } },
+    ])
+    expect(problems.value).toHaveLength(0)
+  })
+
+  it('includes a failed manual run from a disabled prune job', () => {
+    const { problems } = mountProblems([], [], [], [], [{
+      name: 'disabled-prune',
+      type: 'prune',
+      enabled: false,
+      lastRun: { status: 'failed', trigger: 'manual', startedAt: '2026-01-01T00:00:00Z' },
+    }])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].title).toBe('disabled-prune')
   })
 
   it('accumulates problems from both services and agents', () => {
@@ -215,6 +322,7 @@ describe('useProblems / problems computed', () => {
     mockUseQuery
       .mockReturnValueOnce({ data: ref(null) })
       .mockReturnValueOnce({ data: ref([]) })
+      .mockReturnValueOnce({ data: ref({ items: [] }) })
       .mockReturnValueOnce({ data: ref({ items: [] }) })
       .mockReturnValueOnce({ data: ref({ items: [] }) })
 
@@ -272,5 +380,24 @@ describe('useProblems / problems computed', () => {
     ])
     problems.value[0].navigate()
     expect(mockPush).toHaveBeenCalledWith('/resources/images')
+  })
+
+  it('matches canonical v0.5 demo problem fixtures', () => {
+    const services = listServicesData(new URLSearchParams()).items
+    const agents = listAgentsData()
+    const images = listImagesData().items
+    const jobs = listJobsData().items
+    const { problems } = mountProblems(services, agents, images, [], jobs)
+
+    expect(services.find((service) => service.name === 'internal-api')?.updateState).toBe('auth-failed')
+
+    expect(problems.value.map((problem) => problem.title)).toEqual([
+      'redis-cache',
+      'api-gateway',
+      'payments',
+      'helios',
+      'ghcr.io/acme/internal-api:2.4',
+      'prune',
+    ])
   })
 })

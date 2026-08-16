@@ -25,15 +25,30 @@
 function computeProblems(data) {
   const out = [];
   data.workloads.forEach((w) => {
-    if (w.status === "failed")
-      out.push({ kind: "failed-task", icon: "circle-x", sev: "danger", title: w.id, detail: w.health || "task failed", view: "workload", id: w.id });
-    if (w.flags && w.flags.includes("rollback-detected"))
+    const isJob = w.mode === "job" || w.mode === "replicated-job" || w.mode === "global-job";
+    const hasDeficit = !isJob && w.replicas && w.replicas[1] > 0 && w.replicas[0] < w.replicas[1];
+    const rollbackPhase = w.forensics && w.forensics.rollbackPhase;
+    const hasActiveRollback = w.flags && w.flags.includes("rollback-detected") &&
+      (rollbackPhase === "started" || rollbackPhase === "paused");
+    if (hasActiveRollback) {
       out.push({
-        kind: "rolled-back",
+        kind: "rollback-" + rollbackPhase,
         icon: "undo-2",
         sev: "danger",
         title: w.id,
-        detail: "rolled back from a newer spec",
+        detail: "rollback " + rollbackPhase + (hasDeficit ? ` · ${w.replicas[0]}/${w.replicas[1]} replicas running` : ""),
+        view: "workload",
+        id: w.id
+      });
+      return;
+    }
+    if (hasDeficit)
+      out.push({
+        kind: "replica-deficit",
+        icon: "circle-x",
+        sev: "danger",
+        title: w.id,
+        detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
         view: "workload",
         id: w.id
       });
@@ -49,16 +64,33 @@ function computeProblems(data) {
         view: "node",
         id: n.id
       });
-    if (n.agent !== "offline" && n.disk && parseFloat(n.disk.reclaimable) > 5)
+  });
+  (data.resources?.images || []).forEach((image) => {
+    if (image.update === "registry-auth")
       out.push({
-        kind: "disk-pressure",
-        icon: "hard-drive",
+        kind: "registry-auth-failed",
+        icon: "image-off",
         sev: "warn",
-        title: n.id,
-        detail: n.disk.reclaimable + " reclaimable",
-        view: "node",
-        id: n.id
+        title: image.ref,
+        detail: "registry authentication failed",
+        view: "images"
       });
+  });
+  (data.maintenance || []).forEach((job) => {
+    const run = job.history && job.history[0];
+    if (job.category === "prune" && run && (run.outcome === "fail" || run.outcome === "warn")) {
+      const failedTargets = (run.targets || []).filter((target) => target.result === "fail").length;
+      out.push({
+        kind: "prune-failure",
+        icon: "trash-2",
+        sev: run.outcome === "fail" ? "danger" : "warn",
+        title: job.id,
+        detail: `prune ${run.outcome === "fail" ? "failed" : "partial"}` +
+          (failedTargets ? ` · ${failedTargets} target${failedTargets === 1 ? "" : "s"} failed` : "") +
+          ` · ${run.age || run.at}`,
+        view: "maintenance"
+      });
+    }
   });
   return out;
 }
@@ -92,7 +124,8 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
   const majors = data.workloads.filter((w) => w.update === "major");
   const reclaimable = data.nodes.filter((n) => n.prune).reduce((a, n) => a + parseFloat(n.disk.reclaimable || 0), 0);
 
-  const go = (p) => p.view === "node" ? onOpenNode(p.id) : onOpenWorkload(p.id);
+  const go = (p) => p.view === "node" ? onOpenNode(p.id) :
+    p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
 
   return (
       <div>
@@ -114,7 +147,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
           </div>
           {problems.length === 0 ? (
               <Empty icon="shield-check" title="Nothing needs your attention."
-                     body="No failed tasks, rollbacks, offline agents, or disk pressure across the cluster." />
+                     body="No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs." />
           ) : (
               <div className="card" style={{ overflow: "hidden" }}>
                 {problems.map((p, i) => (

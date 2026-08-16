@@ -27,7 +27,7 @@ import { serviceKeys, listServices } from '@/api/services'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import { useServiceNodes } from '@/composables/useServiceNodes'
-import { serviceStatus } from '@/lib/serviceStatus'
+import { isActiveRollback, serviceStatus } from '@/lib/serviceStatus'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -96,7 +96,7 @@ const UPDATE_STATES_AVAILABLE = new Set(['update-available'])
 const tallies = computed(() => ({
   all: services.value.length,
   attention: services.value.filter(
-    (s) => serviceStatus(s) === 'failed' || s.flags?.includes('rollback-detected'),
+    (s) => serviceStatus(s) === 'failed' || isActiveRollback(s),
   ).length,
   updates: services.value.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? '')).length,
 }))
@@ -118,7 +118,7 @@ const filtered = computed(() => {
 
   if (activeFilter.value === 'attention') {
     list = list.filter(
-      (s) => serviceStatus(s) === 'failed' || s.flags?.includes('rollback-detected'),
+      (s) => serviceStatus(s) === 'failed' || isActiveRollback(s),
     )
   } else if (activeFilter.value === 'updates') {
     list = list.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? ''))

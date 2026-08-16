@@ -23,7 +23,7 @@
       "empty": {
         "noProblems": {
           "heading": "Nothing needs your attention.",
-          "body": "No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
+          "body": "No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs."
         },
         "noActivity": {
           "heading": "No recent activity.",

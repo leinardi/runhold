@@ -66,6 +66,21 @@ sleep 1   # wait for the server to bind
 
 BASE_URL="http://127.0.0.1:${HTTP_PORT}"
 
+CHROME=""
+for candidate in \
+  "chromium-browser" \
+  "chromium" \
+  "google-chrome" \
+  "google-chrome-stable" \
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  "/Applications/Chromium.app/Contents/MacOS/Chromium"
+do
+  if command -v "$candidate" &>/dev/null || [ -x "$candidate" ]; then
+    CHROME="$(command -v "$candidate" 2>/dev/null || printf '%s' "$candidate")"
+    break
+  fi
+done
+
 # ---------------------------------------------------------------------------
 # Renderer selection.
 #
@@ -78,35 +93,36 @@ BASE_URL="http://127.0.0.1:${HTTP_PORT}"
 #   Cannot click nav items; all console screenshots will show the dashboard.
 # ---------------------------------------------------------------------------
 if command -v node &>/dev/null; then
+  USE_SYSTEM_CHROME=""
   # Ensure playwright npm module is available in scripts/node_modules/
   if ! NODE_PATH="$SCRIPTS_DIR/node_modules" node -e "require('playwright')" 2>/dev/null; then
     echo "Installing playwright@${PLAYWRIGHT_VERSION} into scripts/node_modules/ (one-time setup)..."
     npm install --prefix "$SCRIPTS_DIR" --save-dev "playwright@${PLAYWRIGHT_VERSION}" --silent
-    # Install the Chromium browser binary (stored in the OS-level playwright cache)
-    NODE_PATH="$SCRIPTS_DIR/node_modules" npx --prefix "$SCRIPTS_DIR" playwright install chromium
   fi
 
-  echo "Using Node.js playwright (full nav-click support)"
-  NODE_PATH="$SCRIPTS_DIR/node_modules" \
+  PLAYWRIGHT_CHROME="$(NODE_PATH="$SCRIPTS_DIR/node_modules" node -e \
+    "process.stdout.write(require('playwright').chromium.executablePath())" 2>/dev/null || true)"
+  if [[ ! -x "$PLAYWRIGHT_CHROME" ]]; then
+    # Install the Chromium browser binary (stored in the OS-level playwright cache)
+    if ! NODE_PATH="$SCRIPTS_DIR/node_modules" npx --prefix "$SCRIPTS_DIR" playwright install chromium; then
+      if [[ -z "$CHROME" ]]; then
+        echo "ERROR: Playwright browser installation failed and no system Chromium/Chrome was found." >&2
+        exit 1
+      fi
+      USE_SYSTEM_CHROME=1
+      echo "Playwright browser unavailable; using system browser at $CHROME"
+    fi
+  fi
+
+  if [[ -n "$USE_SYSTEM_CHROME" ]]; then
+    echo "Using Node.js Playwright with system browser (full nav-click support)"
+  else
+    echo "Using pinned Playwright Chromium (full nav-click support)"
+  fi
+  PLAYWRIGHT_CHROMIUM_EXECUTABLE="${USE_SYSTEM_CHROME:+$CHROME}" NODE_PATH="$SCRIPTS_DIR/node_modules" \
     node "$SCRIPTS_DIR/screenshot-playwright.js" "$DS_DIR" "$OUT_DIR" "$BASE_URL"
 
 else
-  # Fallback: locate a Chromium/Chrome binary
-  CHROME=""
-  for candidate in \
-    "chromium-browser" \
-    "chromium" \
-    "google-chrome" \
-    "google-chrome-stable" \
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-    "/Applications/Chromium.app/Contents/MacOS/Chromium"
-  do
-    if command -v "$candidate" &>/dev/null || [ -x "$candidate" ]; then
-      CHROME="$candidate"
-      break
-    fi
-  done
-
   if [[ -z "$CHROME" ]]; then
     echo "ERROR: Node.js is not installed and no Chromium/Chrome binary was found." >&2
     echo "  Install Node.js (https://nodejs.org) for best results." >&2

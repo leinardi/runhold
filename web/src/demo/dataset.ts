@@ -252,6 +252,7 @@ export interface DLMaintenanceTarget {
 
 export interface DLMaintenanceHistoryEntry {
   at: string
+  age?: string
   trigger: string
   outcome: string
   duration: string

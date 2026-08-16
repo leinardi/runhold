@@ -46,8 +46,8 @@ const onRollupWarning: WarningHandlerWithDefault = (warning, defaultHandler) => 
   defaultHandler(warning)
 }
 
-// Provides `virtual:demo-data` — raw content of data.js in demo builds,
-// empty string otherwise.  Avoids path-resolution issues with ?raw outside root.
+// Provides `virtual:demo-data` — raw content of data.js in demo builds and tests,
+// empty string otherwise. Avoids path-resolution issues with ?raw outside root.
 function demoDataPlugin(): Plugin {
   const VIRTUAL_ID = 'virtual:demo-data'
   const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -58,8 +58,9 @@ function demoDataPlugin(): Plugin {
     },
     load(id) {
       if (id !== RESOLVED_ID) return
-      if (process.env.VITE_DEMO) {
+      if (process.env.VITE_DEMO || process.env.VITEST) {
         const dataPath = fileURLToPath(new URL('../docs/design_system/ui_kits/console/data.js', import.meta.url))
+        this.addWatchFile(dataPath)
         return `export default ${JSON.stringify(readFileSync(dataPath, 'utf8'))}`
       }
       return 'export default ""'
