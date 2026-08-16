@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatDateTime, useRelativeTime } from '@/composables/useTimeFormat'
+import { formatDateTimeWithZone, useRelativeTime } from '@/composables/useTimeFormat'
 
 const props = defineProps<{
   value: string | number | Date | null | undefined
@@ -46,7 +46,7 @@ const isoString = computed(() => {
 
 const absolute = computed(() => {
   if (!props.value) return ''
-  return formatDateTime(props.value)
+  return formatDateTimeWithZone(props.value)
 })
 </script>
 

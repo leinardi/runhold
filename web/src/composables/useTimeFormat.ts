@@ -26,6 +26,18 @@ export function formatDateTime(dateVal: string | number | Date): string {
   return new Date(dateVal).toLocaleString()
 }
 
+export function formatDateTimeWithZone(dateVal: string | number | Date): string {
+  return new Date(dateVal).toLocaleString([], {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'short',
+  })
+}
+
 export function formatRelative(timestamp: number | string | Date, baseTime: number | Date = Date.now()): string {
   const diff = new Date(baseTime).getTime() - new Date(timestamp).getTime()
   const mins = Math.floor(diff / 60_000)

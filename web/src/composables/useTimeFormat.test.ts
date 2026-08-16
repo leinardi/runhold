@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
-import { useRelativeTime, useDateTime, formatDateTime, formatRelative } from './useTimeFormat'
+import { useRelativeTime, useDateTime, formatDateTime, formatDateTimeWithZone, formatRelative } from './useTimeFormat'
 
 describe('useTimeFormat utility and composables', () => {
   beforeEach(() => {
@@ -29,12 +29,22 @@ describe('useTimeFormat utility and composables', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   describe('formatDateTime', () => {
     it('formats a date correctly', () => {
       const date = new Date('2026-06-07T12:00:00Z')
       expect(formatDateTime(date)).toContain('2026')
+    })
+  })
+
+  describe('formatDateTimeWithZone', () => {
+    it('includes the local timezone in the formatting options', () => {
+      const toLocaleString = vi.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('Jun 7, 2026, 12:00:00 PM UTC')
+
+      expect(formatDateTimeWithZone('2026-06-07T12:00:00Z')).toBe('Jun 7, 2026, 12:00:00 PM UTC')
+      expect(toLocaleString).toHaveBeenCalledWith([], expect.objectContaining({ timeZoneName: 'short' }))
     })
   })
 

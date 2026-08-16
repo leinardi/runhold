@@ -131,10 +131,10 @@ const jumpLabel = computed(() =>
 <style scoped>
 .act-row {
   display: grid;
-  grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
+  grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
   align-items: center;
   gap: var(--space-2-5);
-  padding: var(--space-2-5) var(--space-4);
+  padding: calc(var(--density-cell-padding-y) - var(--space-0-5)) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--text-sm);
 }

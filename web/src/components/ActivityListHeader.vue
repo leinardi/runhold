@@ -33,7 +33,7 @@ defineProps<{
     :class="{ 'act-head--compact': compact }"
     aria-hidden="true"
   >
-    <span>{{ t('activity.list.headers.when') }}<span class="tz-badge">{{ t('common.utc') }}</span></span>
+    <span>{{ t('activity.list.headers.when') }}</span>
     <span />
     <span>{{ t('activity.list.headers.actor') }}</span>
     <span>{{ t('activity.list.headers.action') }}</span>
@@ -46,7 +46,7 @@ defineProps<{
 <style scoped>
 .act-head {
   display: grid;
-  grid-template-columns: 150px 26px 84px 168px 180px 1fr auto;
+  grid-template-columns: 124px 26px 84px 168px 110px 1fr auto;
   align-items: center;
   gap: var(--space-2-5);
   padding: var(--space-2) var(--space-4);
@@ -64,7 +64,7 @@ defineProps<{
 }
 
 .act-head--compact {
-  grid-template-columns: 150px 26px 84px 168px 180px 1fr;
+  grid-template-columns: 124px 26px 84px 168px 110px 1fr;
 }
 
 @media (max-width: 768px) {
