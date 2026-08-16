@@ -147,6 +147,14 @@ describe('useProblems / problems computed', () => {
     expect(problems.value).toHaveLength(0)
   })
 
+  it('skips degraded agent', () => {
+    const { problems } = mountProblems(
+      [],
+      [{ agentId: 'a1', displayName: 'rhea', hostname: 'rhea', status: 'degraded' }],
+    )
+    expect(problems.value).toHaveLength(0)
+  })
+
   it('navigate() for replica deficit pushes to workload route', () => {
     const { problems } = mountProblems(
       [{ serviceId: 'svc-42', name: 'web', replicasDesired: 2, replicasRunning: 0 }],

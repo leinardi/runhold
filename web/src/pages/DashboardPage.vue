@@ -74,7 +74,7 @@ const containers = computed(() => containersData.value?.items ?? [])
 const agents = computed(() => agentsData.value ?? [])
 
 const runningContainers = computed(() => containers.value.filter((c) => c.status === 'running').length)
-const onlineAgents = computed(() => agents.value.filter((a) => a.status === 'online').length)
+const onlineAgents = computed(() => agents.value.filter((a) => a.status !== 'offline').length)
 
 const recentEvents = computed(() => auditData.value?.events ?? [])
 

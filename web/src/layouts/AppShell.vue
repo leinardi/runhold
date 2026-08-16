@@ -38,37 +38,10 @@ import { formatRelative } from '@/composables/useTimeFormat'
 const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
 const { isConnected } = useConnectionState()
-const { offlineAgents, offlineAgentCount, degradedAgents, degradedAgentCount } = useOfflineAgents()
+const { offlineAgents, offlineAgentCount } = useOfflineAgents()
 
-// fallow-ignore-next-line complexity
 const agentBanner = computed(() => {
-  // Degraded agents (docker daemon unreachable) take priority over offline agents.
-  const degraded = degradedAgents.value
   const offline = offlineAgents.value
-
-  if (degraded.length > 0) {
-    const [first] = degraded
-    const nodeName = first.displayName || first.hostname
-    if (degradedAgentCount.value === 1) {
-      return {
-        kind: 'single' as const,
-        severity: 'degraded' as const,
-        nodeId: first.nodeId ?? first.agentId,
-        nodeName,
-        message: t('shell.banner.agentSingleDegraded'),
-        lastContact: first.lastSeenAt ? formatRelative(first.lastSeenAt) : null,
-        lastError: first.lastError ?? null,
-      }
-    }
-    return {
-      kind: 'multiple' as const,
-      severity: 'degraded' as const,
-      nodeId: first.nodeId ?? first.agentId,
-      nodeName: `${degradedAgentCount.value}`,
-      message: t('shell.banner.agentMultiDegraded'),
-      lastContact: null,
-    }
-  }
 
   if (offline.length > 0) {
     const [first] = offline
@@ -144,11 +117,7 @@ useEventStream()
             <span
               v-if="agentBanner.lastContact"
               class="agent-banner__faint"
-            > {{ t('shell.banner.lastContact', { time: agentBanner.lastContact }) }}</span>
-            <span
-              v-if="'lastError' in agentBanner && agentBanner.lastError"
-              class="agent-banner__faint agent-banner__last-error"
-            > — {{ agentBanner.lastError }}</span>
+            >{{ ` ${t('shell.banner.lastContact', { time: agentBanner.lastContact })}` }}</span>
           </span>
           <RouterLink
             :to="`/nodes/${agentBanner.nodeId}`"
@@ -244,15 +213,6 @@ useEventStream()
 
 .agent-banner__faint {
   color: var(--fg-faint);
-}
-
-.agent-banner__last-error {
-  display: inline-block;
-  max-width: 40ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
 }
 
 .agent-banner__link {

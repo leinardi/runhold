@@ -105,55 +105,32 @@ describe('AppShell / agent banner', () => {
   })
 
   it('renders offline-single banner with node name', () => {
-    mockOfflineAgents.value = [makeAgent('offline', { hostname: 'node-offline', displayName: 'node-offline' })]
+    mockOfflineAgents.value = [makeAgent('offline', {
+      hostname: 'helios',
+      displayName: 'helios',
+      lastSeenAt: '6m',
+    })]
     const wrapper = mountShell()
     const banner = wrapper.find('.agent-banner')
     expect(banner.exists()).toBe(true)
     expect(banner.classes()).toContain('agent-banner--offline')
-    expect(banner.text()).toContain('node-offline')
+    expect(banner.text()).toContain('Agent on helios is offline. Some actions are unavailable. Last contact: 6m-rel.')
+    expect(banner.find('.agent-banner__faint').attributes('class')).toContain('agent-banner__faint')
   })
 
-  it('renders degraded-single banner with node name', () => {
-    mockDegradedAgents.value = [makeAgent('degraded', { hostname: 'node-deg', displayName: 'node-deg' })]
+  it('does not render a cluster banner for a degraded agent', () => {
+    mockDegradedAgents.value = [makeAgent('degraded', { hostname: 'rhea', displayName: 'rhea' })]
+    const wrapper = mountShell()
+    expect(wrapper.find('.agent-banner').exists()).toBe(false)
+  })
+
+  it('renders the offline banner when degraded and offline agents coexist', () => {
+    mockOfflineAgents.value = [makeAgent('offline', { agentId: 'off-1', hostname: 'helios', displayName: 'helios' })]
+    mockDegradedAgents.value = [makeAgent('degraded', { agentId: 'deg-1', hostname: 'rhea', displayName: 'rhea' })]
     const wrapper = mountShell()
     const banner = wrapper.find('.agent-banner')
-    expect(banner.exists()).toBe(true)
-    expect(banner.classes()).toContain('agent-banner--degraded')
-    expect(banner.text()).toContain('node-deg')
-  })
-
-  it('renders degraded-single banner without lastError when lastError is null', () => {
-    mockDegradedAgents.value = [makeAgent('degraded', { lastError: null })]
-    const wrapper = mountShell()
-    expect(wrapper.find('.agent-banner__last-error').exists()).toBe(false)
-  })
-
-  it('renders degraded-single banner with lastError when present', () => {
-    mockDegradedAgents.value = [makeAgent('degraded', { lastError: 'connection refused' })]
-    const wrapper = mountShell()
-    const lastErr = wrapper.find('.agent-banner__last-error')
-    expect(lastErr.exists()).toBe(true)
-    expect(lastErr.text()).toContain('connection refused')
-  })
-
-  it('renders multi-degraded banner when more than one degraded agent', () => {
-    mockDegradedAgents.value = [
-      makeAgent('degraded', { agentId: 'a1' }),
-      makeAgent('degraded', { agentId: 'a2' }),
-    ]
-    const wrapper = mountShell()
-    const banner = wrapper.find('.agent-banner')
-    expect(banner.classes()).toContain('agent-banner--degraded')
-    // Multi banner shows count, not lastError
-    expect(wrapper.find('.agent-banner__last-error').exists()).toBe(false)
-  })
-
-  it('degraded banner takes priority over offline when both present', () => {
-    mockOfflineAgents.value = [makeAgent('offline', { agentId: 'off-1', hostname: 'offline-node', displayName: 'offline-node' })]
-    mockDegradedAgents.value = [makeAgent('degraded', { agentId: 'deg-1', hostname: 'degraded-node', displayName: 'degraded-node' })]
-    const wrapper = mountShell()
-    const banner = wrapper.find('.agent-banner')
-    expect(banner.classes()).toContain('agent-banner--degraded')
-    expect(banner.text()).not.toContain('offline-node')
+    expect(banner.classes()).toContain('agent-banner--offline')
+    expect(banner.text()).toContain('helios')
+    expect(banner.text()).not.toContain('rhea')
   })
 })
