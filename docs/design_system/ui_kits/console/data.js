@@ -1579,7 +1579,7 @@ window.DL = (function() {
   const activity = [
     {
       t: "2026-06-03 14:01",
-      rel: "4m ago",
+      rel: "29m ago",
       actor: "roberto",
       action: "image_digest_refresh",
       target: "traefik",
@@ -1590,7 +1590,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 14:00",
-      rel: "5m ago",
+      rel: "30m ago",
       actor: "scheduler",
       action: "service_update",
       target: "api-gateway",
@@ -1601,7 +1601,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:56",
-      rel: "9m ago",
+      rel: "34m ago",
       actor: "scheduler",
       action: "service_rollback",
       target: "payments",
@@ -1612,7 +1612,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:46",
-      rel: "19m ago",
+      rel: "44m ago",
       actor: "roberto",
       action: "service_restart",
       target: "traefik",
@@ -1656,7 +1656,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:31",
-      rel: "6h ago",
+      rel: "5h ago",
       actor: "scheduler",
       action: "image_scan",
       target: "helios",

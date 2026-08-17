@@ -17,43 +17,53 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// All demo timestamps are relative to this frozen instant.
-export const DEMO_NOW = '2026-06-03T14:30:00.000Z'
-const NOW_MS = new Date(DEMO_NOW).getTime()
+// Keep fixture chronology stable while anchoring it to the time the demo loads.
+const FIXTURE_NOW = '2026-06-03T14:30:00.000Z'
+const FIXTURE_NOW_MS = new Date(FIXTURE_NOW).getTime()
+const FIXTURE_DAY = FIXTURE_NOW.slice(0, 10)
+export const DEMO_NOW = new Date().toISOString()
 
 /**
  * Convert a data.js relative time string to an ISO-8601 string.
- * Handles: "now", "14m ago", "14m", "3h", "9d", "13:46:02", "2026-05-31 02:00".
+ * Handles: "now", "14m ago", "14m", "3h", "9d", "13:46:02", "2026-05-31 02:00 UTC".
  */
-export function relativeToISO(s: string | undefined | null): string {
-  if (!s || s === '—') return DEMO_NOW
+export function relativeToISO(s: string | undefined | null, baseTime = DEMO_NOW): string {
+  if (!s || s === '—') return baseTime
   const v = s.trim()
-  if (v === 'now') return DEMO_NOW
+  if (v === 'now') return baseTime
+  const baseTimeMs = new Date(baseTime).getTime()
 
   // "14m ago" / "6m ago"
   const ago = v.match(/^(\d+)([smhd])\s+ago$/i)
-  if (ago) return fromNow(ago[2], +ago[1])
+  if (ago) return fromNow(ago[2], +ago[1], baseTimeMs)
 
   // bare duration: "14m", "3h", "2d", "94d"
   const bare = v.match(/^(\d+)([smhd])$/i)
-  if (bare) return fromNow(bare[2], +bare[1])
+  if (bare) return fromNow(bare[2], +bare[1], baseTimeMs)
 
   // time only: "13:46:02" or "13:46"
   if (/^\d{2}:\d{2}(:\d{2})?$/.test(v)) {
     const full = v.length === 5 ? `${v}:00` : v
-    return `2026-06-03T${full}.000Z`
+    return shiftFixtureTime(`${FIXTURE_DAY}T${full}.000Z`, baseTimeMs)
   }
 
-  // "2026-05-31 02:00" or "2026-06-03 14:01"
-  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(v)) {
-    return v.replace(' ', 'T') + ':00.000Z'
+  // "2026-05-31 02:00" or "2026-06-03 14:01:30 UTC"
+  const absolute = v.replace(/ UTC$/, '')
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(absolute)) {
+    const timestamp = absolute.length === 16 ? `${absolute}:00` : absolute
+    return shiftFixtureTime(`${timestamp.replace(' ', 'T')}.000Z`, baseTimeMs)
   }
 
-  return DEMO_NOW
+  return baseTime
 }
 
-function fromNow(unit: string, n: number): string {
-  return new Date(NOW_MS - unitMs(unit.toLowerCase(), n)).toISOString()
+function fromNow(unit: string, n: number, baseTimeMs: number): string {
+  return new Date(baseTimeMs - unitMs(unit.toLowerCase(), n)).toISOString()
+}
+
+function shiftFixtureTime(timestamp: string, baseTimeMs: number): string {
+  const fixtureTimeMs = new Date(timestamp).getTime()
+  return new Date(baseTimeMs + fixtureTimeMs - FIXTURE_NOW_MS).toISOString()
 }
 
 function unitMs(unit: string, n: number): number {

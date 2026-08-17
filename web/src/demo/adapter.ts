@@ -155,8 +155,17 @@ function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DL
     labels: w.labels ?? {},
     collectedAt: DEMO_NOW,
     flags: w.flags as Service['flags'],
-    forensics: w.forensics,
+    forensics: w.forensics ? {
+      ...w.forensics,
+      lastStart: formatFixtureDateTime(w.forensics.lastStart),
+      lastEnd: formatFixtureDateTime(w.forensics.lastEnd),
+    } : undefined,
   }
+}
+
+function formatFixtureDateTime(value: string): string {
+  if (value === '—') return value
+  return relativeToISO(value).replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC')
 }
 
 function getTaskDesiredState(state: string, desired?: string): 'running' | 'shutdown' {
@@ -539,7 +548,7 @@ function toJob(fx: DLMaintenanceJob, runs: MaintenanceRun[]): Job {
     source: 'file',
     enabled: fx.enabled,
     schedule: fx.cron,
-    nextRun: fx.enabled ? relativeToISO(fx.nextAt.replace(' UTC', '')) : null,
+    nextRun: fx.enabled ? relativeToISO(fx.nextAt) : null,
     lastRun: runs[0] ? stripTargets(runs[0]) : null,
     prunePolicy: fx.category === 'prune' && fx.policy ? toPrunePolicy(fx.policy) : undefined,
     targetNodes: jobTargetNodes(fx),
