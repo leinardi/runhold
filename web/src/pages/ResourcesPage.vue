@@ -33,6 +33,7 @@ import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 
@@ -818,11 +819,28 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     class="faint"
                   >
                     {{ img.registry ?? '—' }}
+                    <TooltipProvider
+                      v-if="img.anonymous"
+                      :delay-duration="150"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger as-child>
+                          <span
+                            class="label-chip"
+                            tabindex="0"
+                          >{{ t('resources.images.anonymousLabel') }}</span>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">
+                          {{ t('resources.images.anonymousTooltip') }}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </td>
                   <td :data-label="t('resources.images.col.updateState')">
                     <UpdateBadge
                       :update-status="img.updateState ?? undefined"
                       :decision="img.decision ?? undefined"
+                      :reason="img.reason ?? undefined"
                     />
                   </td>
                   <td :data-label="t('resources.images.col.failureClass')">

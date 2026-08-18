@@ -259,8 +259,8 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 //
 // Eligible states: update-available (always), semver-pinned/monitor (override uses
 // CheckForce to resolve the registry digest even for policy-gated refs, then dispatches).
-// Registry failure states (auth-failed, forbidden, registry-error, manifest-mismatch) are
-// never override-eligible — resolve the underlying registry issue first.
+// Registry failure states (auth-failed, forbidden, registry-error, manifest-mismatch,
+// no-credential) are never override-eligible — resolve the underlying registry issue first.
 // Ineligible: current (nothing to apply), pinned (digest-only, no mutable tag).
 //
 // Eligibility classification and dispatch are delegated to maintenance.Refresher so this
@@ -380,8 +380,9 @@ func writeIneligibleResponse(resp http.ResponseWriter, eval *maintenance.Evaluat
 			http.StatusConflict,
 			"not_override_eligible",
 			fmt.Sprintf(
-				"service update state is %q; resolve the registry issue first",
+				"service update state is %q (%s); resolve the registry issue first",
 				eval.Check.UpdateState,
+				eval.Check.Reason,
 			),
 		)
 

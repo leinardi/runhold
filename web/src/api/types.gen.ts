@@ -2352,7 +2352,7 @@ export interface components {
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | null;
+            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -2506,7 +2506,7 @@ export interface components {
             imageRef: string;
             platform?: string;
             /** @enum {string} */
-            updateState: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch";
+            updateState: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential";
             /** @enum {string} */
             policySource: "label" | "inferred" | "config" | "default";
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -2519,7 +2519,7 @@ export interface components {
             remoteDigest?: string;
             indexDigest?: string;
             /** @enum {string} */
-            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport";
+            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | "no_credential";
             failureDetail?: string;
         };
         ImageCheckSummary: {
@@ -2576,7 +2576,7 @@ export interface components {
                 digest?: string;
             }[];
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | null;
+            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /**
@@ -2587,10 +2587,12 @@ export interface components {
             /** @description Operator-facing explanation of the update state and policy decision. */
             reason?: string | null;
             /** @enum {string|null} */
-            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | null;
+            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | "no_credential" | null;
             failureDetail?: string | null;
             /** Format: date-time */
             lastCheckAt?: string | null;
+            /** @description True when the last successful check resolved with no matched registry credential (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no successful check has been recorded yet. */
+            anonymous?: boolean | null;
             /** @description Service IDs that use this image reference. */
             usedByServices: string[];
             /** @description Container IDs that use this image reference. */

@@ -750,6 +750,7 @@ async function handleCopyId() {
             <UpdateBadge
               :update-status="service.updateState ?? undefined"
               :decision="service.decision ?? undefined"
+              :reason="service.reason ?? undefined"
             />
             <ConditionBadge
               v-for="flag in service.flags ?? []"
@@ -877,6 +878,7 @@ async function handleCopyId() {
               <UpdateBadge
                 :update-status="service.updateState ?? undefined"
                 :decision="service.decision ?? undefined"
+                :reason="service.reason ?? undefined"
               />
             </template>
             <div class="digest">

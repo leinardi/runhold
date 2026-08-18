@@ -28,7 +28,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pressly/goose/v3"
+
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/migrations"
 )
 
 func openTestDB(t *testing.T) *sql.DB {
@@ -278,6 +281,74 @@ func TestMigrate_CreatesInventoryTables(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s table not found: %v", tc.name, err)
 		}
+	}
+}
+
+// TestMigrate_028_InvalidatesPreUpgradeImageChecks guards the v027→v028 transition:
+// internal/imagecheck.Engine.persistCheck now keys image_checks by the resolved reference
+// instead of the service's declared ImageRef (a runhold.declared-image override can point them
+// at different registries). A row written under the old, declared-ref keying left in place after
+// upgrade could be silently misattributed to an unrelated, unoverridden service sharing that
+// literal ImageRef string — migration 028 must wipe the table rather than leave it in that state.
+func TestMigrate_028_InvalidatesPreUpgradeImageChecks(t *testing.T) {
+	database := openTestDB(t)
+	ctx := context.Background()
+
+	provider, err := goose.NewProvider(goose.DialectSQLite3, database, migrations.FS)
+	if err != nil {
+		t.Fatalf("create goose provider: %v", err)
+	}
+
+	_, err = provider.UpTo(ctx, 27)
+	if err != nil {
+		t.Fatalf("migrate to v27: %v", err)
+	}
+
+	// A pre-v0.6 row, keyed by the declared reference under the obsolete cache-key semantics.
+	_, err = database.ExecContext(
+		ctx,
+		`INSERT INTO image_checks (image_ref, platform, remote_digest, last_check_at, last_success_at)
+		 VALUES (?, ?, ?, ?, ?)`,
+		"nginx:latest",
+		"linux/amd64",
+		"sha256:preupgrade000000000000000000000000000000000",
+		1,
+		1,
+	)
+	if err != nil {
+		t.Fatalf("seed pre-v0.6 image_checks row: %v", err)
+	}
+
+	var seeded int
+
+	err = database.QueryRowContext(ctx, "SELECT COUNT(*) FROM image_checks").Scan(&seeded)
+	if err != nil {
+		t.Fatalf("count before v28: %v", err)
+	}
+
+	if seeded != 1 {
+		t.Fatalf("seed row: got %d rows, want 1", seeded)
+	}
+
+	_, err = provider.UpTo(ctx, 28)
+	if err != nil {
+		t.Fatalf("migrate to v28: %v", err)
+	}
+
+	var afterUpgrade int
+
+	err = database.QueryRowContext(ctx, "SELECT COUNT(*) FROM image_checks").Scan(&afterUpgrade)
+	if err != nil {
+		t.Fatalf("count after v28: %v", err)
+	}
+
+	if afterUpgrade != 0 {
+		t.Errorf(
+			"image_checks after v028: got %d rows, want 0 (pre-upgrade rows are keyed by the "+
+				"declared reference under obsolete semantics and must be invalidated, not left to "+
+				"be silently misread as an unrelated service's check under resolved-reference keying)",
+			afterUpgrade,
+		)
 	}
 }
 
@@ -1494,5 +1565,62 @@ func TestPruneServicesNotIn_TombstonePermanentlyBlocksResurrection(t *testing.T)
 
 	if !blocked {
 		t.Fatal("tombstone must remain in place across repeated checks — it is never cleared")
+	}
+}
+
+func TestDeleteImageCheckIfNotRefreshed_KeepsRefreshedRow(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	const (
+		imageRef = "nginx:latest"
+		platform = "linux/arm64"
+	)
+
+	reconcileStart := time.Now().UTC().Unix()
+
+	// Row last checked well before the reconciliation began: genuinely obsolete, so it goes.
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:    imageRef,
+		Platform:    platform,
+		LastCheckAt: reconcileStart - 3600,
+	})
+	if err != nil {
+		t.Fatalf("upsert stale row: %v", err)
+	}
+
+	err = queries.DeleteImageCheckIfNotRefreshed(ctx, imageRef, platform, reconcileStart)
+	if err != nil {
+		t.Fatalf("delete stale row: %v", err)
+	}
+
+	_, err = queries.GetImageCheck(ctx, imageRef, platform)
+	if !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("stale row should have been deleted, got err=%v", err)
+	}
+
+	// Same row, but refreshed after the reconciliation began — a concurrent check wrote it, so
+	// the delete must not fire even though the caller decided it was obsolete.
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:    imageRef,
+		Platform:    platform,
+		LastCheckAt: reconcileStart + 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert refreshed row: %v", err)
+	}
+
+	err = queries.DeleteImageCheckIfNotRefreshed(ctx, imageRef, platform, reconcileStart)
+	if err != nil {
+		t.Fatalf("delete refreshed row: %v", err)
+	}
+
+	row, err := queries.GetImageCheck(ctx, imageRef, platform)
+	if err != nil {
+		t.Fatalf("refreshed row should have survived: %v", err)
+	}
+
+	if row.LastCheckAt != reconcileStart+1 {
+		t.Errorf("last_check_at: got %d, want %d", row.LastCheckAt, reconcileStart+1)
 	}
 }

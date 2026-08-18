@@ -115,26 +115,28 @@ func NewCredentialStore(configs []config.RegistryConfig) (*CredentialStore, erro
 	return store, nil
 }
 
-// AuthFor returns an authn.Authenticator for the given registry hostname.
-// Returns authn.Anonymous for hosts not present in the store, including a
-// host that fails to normalize.
+// AuthFor returns an authn.Authenticator for the given registry hostname, and
+// whether a credential was actually matched for it. Returns
+// (authn.Anonymous, false) for hosts not present in the store, including a
+// host that fails to normalize — the caller uses the matched flag to tell a
+// deliberate anonymous lookup apart from a config gap (images.md §9.10.2).
 //
 //nolint:ireturn // authn.Authenticator is the stable interface boundary from go-containerregistry
-func (cs *CredentialStore) AuthFor(host string) authn.Authenticator {
+func (cs *CredentialStore) AuthFor(host string) (authn.Authenticator, bool) {
 	canonicalHost, err := hostnorm.Normalize(host)
 	if err != nil {
-		return authn.Anonymous
+		return authn.Anonymous, false
 	}
 
 	cred, ok := cs.entries[canonicalHost]
 	if !ok {
-		return authn.Anonymous
+		return authn.Anonymous, false
 	}
 
 	return authn.FromConfig(authn.AuthConfig{
 		Username: cred.username,
 		Password: cred.password.Value(),
-	})
+	}), true
 }
 
 //nolint:dupl // structurally similar to loadCredentialFromEnv but reads files not env vars

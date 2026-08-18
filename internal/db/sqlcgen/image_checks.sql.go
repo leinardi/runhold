@@ -10,6 +10,40 @@ import (
 	"database/sql"
 )
 
+const deleteImageCheck = `-- name: DeleteImageCheck :exec
+DELETE FROM image_checks WHERE image_ref = ? AND platform = ?
+`
+
+type DeleteImageCheckParams struct {
+	ImageRef string
+	Platform string
+}
+
+func (q *Queries) DeleteImageCheck(ctx context.Context, arg DeleteImageCheckParams) error {
+	_, err := q.db.ExecContext(ctx, deleteImageCheck, arg.ImageRef, arg.Platform)
+	return err
+}
+
+const deleteImageCheckIfNotRefreshed = `-- name: DeleteImageCheckIfNotRefreshed :exec
+DELETE FROM image_checks
+WHERE image_ref = ? AND platform = ? AND last_check_at < ?
+`
+
+type DeleteImageCheckIfNotRefreshedParams struct {
+	ImageRef    string
+	Platform    string
+	LastCheckAt int64
+}
+
+// Deletes a platform row only if nothing has refreshed it since the caller's reconciliation
+// began. Platform reconciliation decides what is obsolete from a list it read earlier, so an
+// unconditional delete would race a check that refreshed the row in between and discard live
+// state; the last_check_at predicate makes that decision atomic with the delete itself.
+func (q *Queries) DeleteImageCheckIfNotRefreshed(ctx context.Context, arg DeleteImageCheckIfNotRefreshedParams) error {
+	_, err := q.db.ExecContext(ctx, deleteImageCheckIfNotRefreshed, arg.ImageRef, arg.Platform, arg.LastCheckAt)
+	return err
+}
+
 const deleteStaleImageChecks = `-- name: DeleteStaleImageChecks :exec
 DELETE FROM image_checks WHERE last_check_at < ?
 `
@@ -20,7 +54,7 @@ func (q *Queries) DeleteStaleImageChecks(ctx context.Context, lastCheckAt int64)
 }
 
 const getImageCheck = `-- name: GetImageCheck :one
-SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at FROM image_checks WHERE image_ref = ? AND platform = ? LIMIT 1
+SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at, anonymous FROM image_checks WHERE image_ref = ? AND platform = ? LIMIT 1
 `
 
 type GetImageCheckParams struct {
@@ -40,12 +74,13 @@ func (q *Queries) GetImageCheck(ctx context.Context, arg GetImageCheckParams) (I
 		&i.FailureDetail,
 		&i.LastCheckAt,
 		&i.LastSuccessAt,
+		&i.Anonymous,
 	)
 	return i, err
 }
 
 const listImageChecks = `-- name: ListImageChecks :many
-SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at FROM image_checks ORDER BY last_check_at DESC, image_ref ASC, platform ASC
+SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at, anonymous FROM image_checks ORDER BY last_check_at DESC, image_ref ASC, platform ASC
 `
 
 func (q *Queries) ListImageChecks(ctx context.Context) ([]ImageCheck, error) {
@@ -66,6 +101,44 @@ func (q *Queries) ListImageChecks(ctx context.Context) ([]ImageCheck, error) {
 			&i.FailureDetail,
 			&i.LastCheckAt,
 			&i.LastSuccessAt,
+			&i.Anonymous,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImageChecksForRef = `-- name: ListImageChecksForRef :many
+SELECT image_ref, platform, remote_digest, index_digest, failure_class, failure_detail, last_check_at, last_success_at, anonymous FROM image_checks WHERE image_ref = ?
+`
+
+func (q *Queries) ListImageChecksForRef(ctx context.Context, imageRef string) ([]ImageCheck, error) {
+	rows, err := q.db.QueryContext(ctx, listImageChecksForRef, imageRef)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ImageCheck{}
+	for rows.Next() {
+		var i ImageCheck
+		if err := rows.Scan(
+			&i.ImageRef,
+			&i.Platform,
+			&i.RemoteDigest,
+			&i.IndexDigest,
+			&i.FailureClass,
+			&i.FailureDetail,
+			&i.LastCheckAt,
+			&i.LastSuccessAt,
+			&i.Anonymous,
 		); err != nil {
 			return nil, err
 		}
@@ -84,10 +157,10 @@ const upsertImageCheck = `-- name: UpsertImageCheck :exec
 
 INSERT INTO image_checks (
     image_ref, platform, remote_digest, index_digest,
-    failure_class, failure_detail, last_check_at, last_success_at
+    failure_class, failure_detail, last_check_at, last_success_at, anonymous
 ) VALUES (
     ?, ?, ?, ?,
-    ?, ?, ?, ?
+    ?, ?, ?, ?, ?
 )
 ON CONFLICT(image_ref, platform) DO UPDATE SET
     remote_digest   = COALESCE(excluded.remote_digest, image_checks.remote_digest),
@@ -95,7 +168,11 @@ ON CONFLICT(image_ref, platform) DO UPDATE SET
     failure_class   = excluded.failure_class,
     failure_detail  = excluded.failure_detail,
     last_check_at   = excluded.last_check_at,
-    last_success_at = COALESCE(excluded.last_success_at, image_checks.last_success_at)
+    last_success_at = COALESCE(excluded.last_success_at, image_checks.last_success_at),
+    anonymous       = CASE
+                           WHEN excluded.remote_digest IS NOT NULL THEN excluded.anonymous
+                           ELSE image_checks.anonymous
+                       END
 `
 
 type UpsertImageCheckParams struct {
@@ -107,24 +184,29 @@ type UpsertImageCheckParams struct {
 	FailureDetail sql.NullString
 	LastCheckAt   int64
 	LastSuccessAt sql.NullInt64
+	Anonymous     int64
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// anonymous is only meaningful on a successful check (remote_digest set): a failed check leaves
+// the previously recorded anonymous state untouched rather than overwriting it, mirroring how
+// last_success_at only ever advances on success.
 func (q *Queries) UpsertImageCheck(ctx context.Context, arg UpsertImageCheckParams) error {
 	_, err := q.db.ExecContext(ctx, upsertImageCheck,
 		arg.ImageRef,
@@ -135,6 +217,7 @@ func (q *Queries) UpsertImageCheck(ctx context.Context, arg UpsertImageCheckPara
 		arg.FailureDetail,
 		arg.LastCheckAt,
 		arg.LastSuccessAt,
+		arg.Anonymous,
 	)
 	return err
 }

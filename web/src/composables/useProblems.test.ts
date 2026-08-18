@@ -310,6 +310,15 @@ describe('useProblems / problems computed', () => {
     expect(problems.value).toHaveLength(0)
   })
 
+  it('adds no-credential image as problem', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureDetail: 'no credential configured for "ghcr.io"' },
+    ])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('registry check failed (no-credential)')
+    expect(problems.value[0].detail).toBe('no credential configured for "ghcr.io"')
+  })
+
   it('navigate() for auth-failed image pushes to /resources/images', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: null },
@@ -372,6 +381,50 @@ describe('useProblems / problems computed', () => {
     expect(kinds).toContain('registry auth failed')
     expect(kinds).toContain('refresh failed')
     expect(problems.value).toHaveLength(2)
+  })
+
+  it('a stale history failure of a different class does not hide a current, different problem', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
+    ], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    const kinds = problems.value.map((p) => p.kind)
+    expect(kinds).toContain('registry check failed (no-credential)')
+    expect(kinds).toContain('refresh failed')
+    expect(problems.value).toHaveLength(2)
+  })
+
+  it('a history failure of the same class still dedups against the current problem', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
+    ], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    expect(problems.value).toHaveLength(1)
+    expect(problems.value[0].kind).toBe('refresh failed')
+  })
+
+  it('dedup is order-independent: no_credential history entry first, auth entry second', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
+    ], [
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    const kinds = problems.value.map((p) => p.kind)
+    expect(kinds).not.toContain('registry check failed (no-credential)')
+  })
+
+  it('dedup is order-independent: auth history entry first, no_credential entry second', () => {
+    const { problems } = mountProblems([], [], [
+      { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
+    ], [
+      { serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    const kinds = problems.value.map((p) => p.kind)
+    expect(kinds).not.toContain('registry check failed (no-credential)')
   })
 
   it('navigate() for refresh-history failure pushes to /resources/images', () => {

@@ -136,13 +136,15 @@ func TestNewCredentialStore_LoadsCredentialsFromFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, store)
 
-	// Known host returns a non-anonymous authenticator.
-	auth := store.AuthFor("ghcr.io")
+	// Known host returns a non-anonymous authenticator and reports matched.
+	auth, matched := store.AuthFor("ghcr.io")
 	assert.NotNil(t, auth)
+	assert.True(t, matched)
 
-	// Unknown host falls back to anonymous (no panic).
-	anonAuth := store.AuthFor("registry.example.com")
+	// Unknown host falls back to anonymous (no panic) and reports unmatched.
+	anonAuth, anonMatched := store.AuthFor("registry.example.com")
 	assert.NotNil(t, anonAuth)
+	assert.False(t, anonMatched)
 }
 
 func TestNewCredentialStore_RejectsConflictingAliases(t *testing.T) {
@@ -236,7 +238,9 @@ func TestNewCredentialStore_AliasMatchesConfiguredHost(t *testing.T) {
 	// "docker.io" is what distribution/reference yields for a bare Docker Hub
 	// image; it must resolve to the credential configured under the legacy
 	// "https://index.docker.io/v1/" spelling.
-	auth := store.AuthFor("docker.io")
+	auth, matched := store.AuthFor("docker.io")
+	require.True(t, matched)
+
 	cfg, err := auth.Authorization()
 	require.NoError(t, err)
 	assert.Equal(t, "myuser", cfg.Username)
@@ -249,9 +253,10 @@ func TestNewCredentialStore_EmptyConfig(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, store)
 
-	// Everything is anonymous when no registries are configured.
-	auth := store.AuthFor("docker.io")
+	// Everything is anonymous, and unmatched, when no registries are configured.
+	auth, matched := store.AuthFor("docker.io")
 	assert.NotNil(t, auth)
+	assert.False(t, matched)
 }
 
 // ---------------------------------------------------------------------------
@@ -264,13 +269,36 @@ func TestClassifyError(t *testing.T) {
 	tests := []struct {
 		name       string
 		statusCode int
+		matched    bool
 		sentinel   error
 	}{
-		{"401 maps to ErrAuthFailed", http.StatusUnauthorized, registry.ErrAuthFailed},
-		{"403 maps to ErrForbidden", http.StatusForbidden, registry.ErrForbidden},
-		{"404 maps to ErrNotFound", http.StatusNotFound, registry.ErrNotFound},
-		{"429 maps to ErrRateLimited", http.StatusTooManyRequests, registry.ErrRateLimited},
-		{"500 maps to ErrTransport", http.StatusInternalServerError, registry.ErrTransport},
+		{
+			"401 with matched credential maps to ErrAuthFailed",
+			http.StatusUnauthorized,
+			true,
+			registry.ErrAuthFailed,
+		},
+		{
+			"403 with matched credential maps to ErrForbidden",
+			http.StatusForbidden,
+			true,
+			registry.ErrForbidden,
+		},
+		{
+			"401 with no matched credential maps to ErrNoCredential",
+			http.StatusUnauthorized,
+			false,
+			registry.ErrNoCredential,
+		},
+		{
+			"403 with no matched credential maps to ErrNoCredential",
+			http.StatusForbidden,
+			false,
+			registry.ErrNoCredential,
+		},
+		{"404 maps to ErrNotFound", http.StatusNotFound, true, registry.ErrNotFound},
+		{"429 maps to ErrRateLimited", http.StatusTooManyRequests, true, registry.ErrRateLimited},
+		{"500 maps to ErrTransport", http.StatusInternalServerError, true, registry.ErrTransport},
 	}
 
 	for _, tc := range tests {
@@ -278,11 +306,19 @@ func TestClassifyError(t *testing.T) {
 			t.Parallel()
 
 			raw := &transport.Error{StatusCode: tc.statusCode}
-			classified := registry.ClassifyError(raw)
+			classified := registry.ClassifyError(raw, tc.matched, "registry.example.com")
 			assert.ErrorIs(t, classified, tc.sentinel,
 				"errors.Is(%v, %v) should be true", classified, tc.sentinel)
 		})
 	}
+}
+
+func TestClassifyError_NoCredentialNamesHost(t *testing.T) {
+	t.Parallel()
+
+	raw := &transport.Error{StatusCode: http.StatusUnauthorized}
+	classified := registry.ClassifyError(raw, false, "ghcr.io")
+	assert.Contains(t, classified.Error(), "ghcr.io")
 }
 
 // ---------------------------------------------------------------------------

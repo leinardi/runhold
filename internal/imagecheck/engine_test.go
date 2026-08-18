@@ -20,6 +20,7 @@
 package imagecheck
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/labels"
@@ -114,6 +115,7 @@ func TestFailureState(t *testing.T) {
 		{"rate_limited", StateRegistryError},
 		{"tls", StateRegistryError},
 		{"transport", StateRegistryError},
+		{"no_credential", StateNoCredential},
 	}
 
 	for _, tc := range cases {
@@ -138,13 +140,28 @@ func TestFailureReason_NonEmpty(t *testing.T) {
 		"tls",
 		"manifest_mismatch",
 		"transport",
+		"no_credential",
 	}
 
 	for _, cls := range classes {
-		reason := FailureReason(cls)
+		reason := FailureReason(cls, "registry.example.com")
 
 		if reason == "" {
 			t.Errorf("FailureReason(%q): got empty string", cls)
 		}
+	}
+}
+
+func TestFailureReason_NoCredentialNamesHost(t *testing.T) {
+	t.Parallel()
+
+	reason := FailureReason(failureClassNoCredential, "ghcr.io")
+
+	if !strings.Contains(reason, "ghcr.io") {
+		t.Errorf(
+			"FailureReason(no_credential, %q): got %q, want it to name the host",
+			"ghcr.io",
+			reason,
+		)
 	}
 }

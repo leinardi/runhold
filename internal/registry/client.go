@@ -62,6 +62,10 @@ type RemoteDigest struct {
 	Digest string
 	// IndexDigest is the top-level manifest list digest.  Empty for single-arch images.
 	IndexDigest string
+	// Anonymous is true when this successful resolution used no matched
+	// credential — the registry accepted an anonymous request rather than one
+	// authenticated against a configured entry (images.md §9.10.2).
+	Anonymous bool
 }
 
 // Client resolves image digests from remote registries.
@@ -144,35 +148,56 @@ func (rc *registryClient) fetchDigest(
 	}
 
 	auth := authn.Anonymous
+	matched := false
+
 	if rc.creds != nil {
-		auth = rc.creds.AuthFor(ref.Registry)
+		auth, matched = rc.creds.AuthFor(ref.Registry)
 	}
 
 	desc, err := remote.Get(nameRef, remote.WithAuth(auth), remote.WithContext(ctx))
 	if err != nil {
-		return RemoteDigest{}, classifyError(err)
+		return RemoteDigest{}, classifyError(err, matched, ref.Registry)
 	}
 
-	return resolveDescriptor(desc, platform)
+	result, err := resolveDescriptor(desc, platform, matched, ref.Registry)
+	if err != nil {
+		return RemoteDigest{}, err
+	}
+
+	result.Anonymous = !matched
+
+	return result, nil
 }
 
 // resolveDescriptor extracts digests from a remote.Descriptor.
 // For manifest lists / image indexes it finds the platform-specific entry;
-// for plain images the descriptor digest is returned directly.
-func resolveDescriptor(desc *remote.Descriptor, platform Platform) (RemoteDigest, error) {
+// for plain images the descriptor digest is returned directly. matched and
+// host are threaded through to classify a decode failure consistently with
+// the initial fetch, though a decode error is not itself an auth failure.
+func resolveDescriptor(
+	desc *remote.Descriptor,
+	platform Platform,
+	matched bool,
+	host string,
+) (RemoteDigest, error) {
 	mediaType := desc.MediaType
 
 	if mediaType == types.OCIImageIndex || mediaType == types.DockerManifestList {
-		return resolveIndexDigest(desc, platform)
+		return resolveIndexDigest(desc, platform, matched, host)
 	}
 
 	return RemoteDigest{Digest: desc.Digest.String()}, nil
 }
 
-func resolveIndexDigest(desc *remote.Descriptor, platform Platform) (RemoteDigest, error) {
+func resolveIndexDigest(
+	desc *remote.Descriptor,
+	platform Platform,
+	matched bool,
+	host string,
+) (RemoteDigest, error) {
 	idx, err := desc.ImageIndex()
 	if err != nil {
-		return RemoteDigest{}, fmt.Errorf("get image index: %w", classifyError(err))
+		return RemoteDigest{}, fmt.Errorf("get image index: %w", classifyError(err, matched, host))
 	}
 
 	manifest, err := idx.IndexManifest()

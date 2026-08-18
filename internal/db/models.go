@@ -225,6 +225,10 @@ type ImageCheck struct {
 	FailureDetail sql.NullString
 	LastCheckAt   int64         // Unix seconds
 	LastSuccessAt sql.NullInt64 // Unix seconds; invalid if never succeeded
+	// Anonymous is true when the last successful check matched no registry credential
+	// (images.md §9.10.2). Meaningless — and left at its prior value — when the last
+	// check failed; see UpsertImageCheck.
+	Anonymous bool
 }
 
 // OpsHistory mirrors a row in the ops_history table — a durable maintenance-job run report

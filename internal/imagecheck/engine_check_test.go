@@ -22,6 +22,9 @@ package imagecheck
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -64,6 +67,64 @@ func (pc *perPlatformFakeClient) ResolveDigest(
 	return pc.fallback.remote, pc.fallback.err
 }
 
+// blockingRegistryClient signals when a resolution starts and then parks until released, so a test
+// can act while a sweep is provably mid-flight rather than guessing at timing.
+type blockingRegistryClient struct {
+	remote   registry.RemoteDigest
+	release  chan struct{}
+	entered  chan struct{}
+	enterOne sync.Once
+}
+
+func (bc *blockingRegistryClient) ResolveDigest(
+	_ context.Context,
+	_ image.Ref,
+	_ registry.Platform,
+) (registry.RemoteDigest, error) {
+	bc.enterOne.Do(func() { bc.entered <- struct{}{} })
+	<-bc.release
+
+	return bc.remote, nil
+}
+
+// refreshOnListQueries refreshes one image_checks row immediately after reconciliation lists the
+// rows for a reference — after the read that judges a row obsolete, before the delete that acts on
+// it. That is precisely the window an unconditional delete gets wrong.
+type refreshOnListQueries struct {
+	*db.Queries
+
+	refreshRef      string
+	refreshPlatform string
+	refreshed       chan struct{}
+	once            sync.Once
+}
+
+func (rq *refreshOnListQueries) ListImageChecksForRef(
+	ctx context.Context,
+	imageRef string,
+) ([]db.ImageCheck, error) {
+	rows, err := rq.Queries.ListImageChecksForRef(ctx, imageRef)
+	if err != nil || imageRef != rq.refreshRef {
+		//nolint:wrapcheck // test double: must pass the wrapped call through unchanged
+		return rows, err
+	}
+
+	rq.once.Do(func() {
+		upsertErr := rq.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+			ImageRef:     rq.refreshRef,
+			Platform:     rq.refreshPlatform,
+			RemoteDigest: sql.NullString{String: "sha256:refreshedconcurrently", Valid: true},
+			LastCheckAt:  time.Now().UTC().Unix(),
+		})
+		if upsertErr == nil {
+			close(rq.refreshed)
+		}
+	})
+
+	//nolint:wrapcheck // test double: must pass the wrapped call through unchanged
+	return rows, err
+}
+
 // newCheckTestDB opens an in-memory SQLite DB, runs all migrations, and returns Queries.
 func newCheckTestDB(t *testing.T) *db.Queries {
 	t.Helper()
@@ -81,6 +142,27 @@ func newCheckTestDB(t *testing.T) *db.Queries {
 	}
 
 	return db.New(sqlDB)
+}
+
+// openReadOnlyToggleDB opens an in-memory SQLite DB like newCheckTestDB, but also returns the raw
+// *sql.DB so a test can flip it read-only via PRAGMA query_only to force every write to fail
+// deterministically while reads keep working.
+func openReadOnlyToggleDB(t *testing.T) (*db.Queries, *sql.DB) {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	err = db.Migrate(context.Background(), sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	return db.New(sqlDB), sqlDB
 }
 
 // insertCheckSvc upserts a minimal service row with optional running digest and labels JSON.
@@ -245,6 +327,180 @@ func TestCheck_AuthFailed(t *testing.T) {
 
 	if result.Decision != DecisionUnknown {
 		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnknown)
+	}
+}
+
+func TestCheck_NoCredential(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, "svc-no-cred", "ghcr.io/org/app:latest", "sha256:old", "")
+	svc := fetchCheckSvc(t, queries, "svc-no-cred")
+
+	client := &fakeRegistryClient{err: registry.ErrNoCredential}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	result, err := eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	if result.UpdateState != StateNoCredential {
+		t.Errorf("state: got %q, want %q", result.UpdateState, StateNoCredential)
+	}
+
+	if result.FailureClass != failureClassNoCredential {
+		t.Errorf("failure_class: got %q, want %q", result.FailureClass, failureClassNoCredential)
+	}
+
+	if result.Decision != DecisionUnknown {
+		t.Errorf("decision: got %q, want %q", result.Decision, DecisionUnknown)
+	}
+
+	if !strings.Contains(result.Reason, "ghcr.io") {
+		t.Errorf("reason %q should name the host ghcr.io", result.Reason)
+	}
+}
+
+// TestCheck_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossContamination verifies
+// that two services declaring the identical ImageRef, but each overriding it (runhold.declared-
+// image) to a different registry, persist independent image_checks rows. Before engine.go's
+// persistCheck keyed by result.ResolvedRef, both would collide on one row keyed by the shared
+// declared ImageRef, and whichever service's Check ran last would silently overwrite the other's
+// recorded outcome — turning a genuine no-credential gap on one service into an apparently
+// resolved, credentialed image on both (images.md §9.10.2).
+func TestCheck_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossContamination(
+	t *testing.T,
+) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+
+	const declaredRef = "nginx:latest"
+
+	insertCheckSvc(
+		t,
+		queries,
+		"svc-a",
+		declaredRef,
+		"",
+		`{"runhold.declared-image":"ghcr.io/org/app-a:latest"}`,
+	)
+	insertCheckSvc(
+		t,
+		queries,
+		"svc-b",
+		declaredRef,
+		"",
+		`{"runhold.declared-image":"ghcr.io/org/app-b:latest"}`,
+	)
+
+	svcA := fetchCheckSvc(t, queries, "svc-a")
+	svcB := fetchCheckSvc(t, queries, "svc-b")
+
+	// Opposite outcomes for the two overrides: A's registry rejects anonymously (no credential
+	// configured for it); B's registry accepts a matched credential.
+	clientA := &fakeRegistryClient{err: registry.ErrNoCredential}
+	clientB := &fakeRegistryClient{
+		remote: registry.RemoteDigest{
+			Digest:    "sha256:credentialedsuccess0000000000000000000000",
+			Anonymous: false,
+		},
+	}
+
+	engA := New(queries, clientA, eventbus.New(), labels.UpdateUnspecified)
+	engB := New(queries, clientB, eventbus.New(), labels.UpdateUnspecified)
+
+	resultA, err := engA.Check(context.Background(), svcA)
+	if err != nil {
+		t.Fatalf("Check A: %v", err)
+	}
+
+	resultB, err := engB.Check(context.Background(), svcB)
+	if err != nil {
+		t.Fatalf("Check B: %v", err)
+	}
+
+	if resultA.UpdateState != StateNoCredential {
+		t.Errorf("A state: got %q, want %q", resultA.UpdateState, StateNoCredential)
+	}
+
+	if resultB.UpdateState != StateUpdateAvailable {
+		t.Errorf("B state: got %q, want %q", resultB.UpdateState, StateUpdateAvailable)
+	}
+
+	rowA, err := queries.GetImageCheck(
+		context.Background(),
+		"ghcr.io/org/app-a:latest",
+		resultA.Platform,
+	)
+	if err != nil {
+		t.Fatalf("get check A: %v", err)
+	}
+
+	if !rowA.FailureClass.Valid || rowA.FailureClass.String != failureClassNoCredential {
+		t.Errorf(
+			"row A failure_class: got %v, want %q",
+			rowA.FailureClass,
+			failureClassNoCredential,
+		)
+	}
+
+	if rowA.RemoteDigest.Valid {
+		t.Error("row A remote_digest: should remain unset — A never succeeded")
+	}
+
+	rowB, err := queries.GetImageCheck(
+		context.Background(),
+		"ghcr.io/org/app-b:latest",
+		resultB.Platform,
+	)
+	if err != nil {
+		t.Fatalf("get check B: %v", err)
+	}
+
+	if rowB.Anonymous {
+		t.Error("row B anonymous: got true, want false (credentialed success)")
+	}
+
+	if !rowB.RemoteDigest.Valid ||
+		rowB.RemoteDigest.String != "sha256:credentialedsuccess0000000000000000000000" {
+		t.Errorf("row B remote_digest: got %v, want the credentialed digest", rowB.RemoteDigest)
+	}
+
+	if rowB.FailureClass.Valid {
+		t.Error("row B failure_class: should remain unset — B never failed")
+	}
+}
+
+func TestCheck_AnonymousSuccess_SetsAnonymousFlag(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, "svc-anon", "nginx:latest", "sha256:old", "")
+	svc := fetchCheckSvc(t, queries, "svc-anon")
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest, Anonymous: true}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	result, err := eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	if !result.Anonymous {
+		t.Error("Anonymous: got false, want true")
+	}
+
+	row, err := queries.GetImageCheck(context.Background(), svc.ImageRef, result.Platform)
+	if err != nil {
+		t.Fatalf("get check: %v", err)
+	}
+
+	if !row.Anonymous {
+		t.Error("persisted anonymous: got false, want true")
 	}
 }
 
@@ -428,6 +684,804 @@ func TestCheck_DeclaredImage_Label(t *testing.T) {
 }
 
 // Multi-platform tests -------------------------------------------------------
+
+// TestCheck_PlatformNoLongerRunning_ReconciledAway verifies that when a service migrates fully
+// off a platform (e.g. arm64 tasks are gone, only amd64 remains), the next Check deletes that
+// platform's obsolete image_checks row rather than leaving it to permanently outrank the active
+// platform's current state — a stale failure on a platform nothing runs on any more must not
+// survive forever just because nothing ever explicitly clears it.
+func TestCheck_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-platform-migrate"
+		digest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+
+	// arm64's task is deliberately old — DeleteStaleTasks below removes it while keeping the
+	// amd64 task, simulating the service having migrated off arm64 between scans.
+	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
+		NodeID: "node-arm64", Hostname: "node-arm64", Role: "worker",
+		Availability: "active", Status: "ready", EngineVersion: "27.0.0",
+		OS: "linux", Arch: "arm64",
+	})
+	if err != nil {
+		t.Fatalf("upsert arm64 node: %v", err)
+	}
+
+	err = queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       "task-arm64",
+		ServiceID:    sql.NullString{String: svcID, Valid: true},
+		NodeID:       sql.NullString{String: "node-arm64", Valid: true},
+		ImageRef:     "nginx:latest",
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert arm64 task: %v", err)
+	}
+
+	insertTestNodeAndTask(t, queries, "node-amd64", "task-amd64", svcID, "amd64", "")
+	svc := fetchCheckSvc(t, queries, svcID)
+
+	// First scan: amd64 succeeds, arm64 fails with no_credential.
+	client := &perPlatformFakeClient{
+		byPlatform: map[string]fakeRegistryClient{
+			"linux/amd64": {remote: registry.RemoteDigest{Digest: digest}},
+			"linux/arm64": {err: registry.ErrNoCredential},
+		},
+	}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	result, err := eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("first Check: %v", err)
+	}
+
+	if result.UpdateState != StateNoCredential {
+		t.Fatalf(
+			"first Check state: got %q, want %q (sanity check on the setup)",
+			result.UpdateState, StateNoCredential,
+		)
+	}
+
+	// The service migrates off arm64 entirely: its task goes terminal (Swarm removed the
+	// replica) and ages out; DeleteStaleTasks only ever prunes terminal tasks, so amd64's
+	// still-running task is never at risk regardless of the cutoff used here.
+	err = queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       "task-arm64",
+		ServiceID:    sql.NullString{String: svcID, Valid: true},
+		NodeID:       sql.NullString{String: "node-arm64", Valid: true},
+		ImageRef:     "nginx:latest",
+		CurrentState: "shutdown",
+		DesiredState: "shutdown",
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+		FinishedAt:   sql.NullString{String: "2020-01-01T00:00:00Z", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("mark arm64 task terminal: %v", err)
+	}
+
+	err = queries.DeleteStaleTasks(context.Background(), "2021-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatalf("delete arm64 task: %v", err)
+	}
+
+	// Age the row the first scan wrote. Reconciliation deletes only rows untouched since the
+	// current check began, and real scans are minutes apart; without this the two checks land in
+	// the same second and arm64's row would (correctly) be treated as freshly written.
+	err = queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/arm64",
+		FailureClass:  sql.NullString{String: failureClassNoCredential, Valid: true},
+		FailureDetail: sql.NullString{String: "no credential", Valid: true},
+		LastCheckAt:   time.Now().UTC().Add(-time.Hour).Unix(),
+	})
+	if err != nil {
+		t.Fatalf("age arm64 check row: %v", err)
+	}
+
+	// Second scan: only amd64 is inferred now, and it still succeeds. arm64's stale failure
+	// must not survive to contaminate this result.
+	result, err = eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("second Check: %v", err)
+	}
+
+	if result.UpdateState != StateCurrent {
+		t.Errorf(
+			"second Check state: got %q, want %q (arm64's stale failure must not outlive the platform migration)",
+			result.UpdateState,
+			StateCurrent,
+		)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/arm64")
+	if !errors.Is(getErr, sql.ErrNoRows) {
+		t.Errorf(
+			"arm64 image_checks row should have been reconciled away, got err=%v",
+			getErr,
+		)
+	}
+}
+
+// TestCheck_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion verifies that when two services
+// resolve to the same reference but each runs on a different single platform (e.g. a split
+// amd64/arm64 rollout), checking one service does not reconcile away the image_checks row the
+// other service just wrote. reconcilePlatforms only sees the calling service's own inferred
+// platform set — without unioning in what sibling services currently run, each check's
+// reconciliation would delete the platform row it doesn't recognize as "current", so the two
+// services would race each other's rows out of existence regardless of check order.
+func TestCheck_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion(t *testing.T) {
+	t.Parallel()
+
+	const (
+		sharedRef = "nginx:latest"
+		digest    = "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	)
+
+	queries := newCheckTestDB(t)
+
+	insertCheckSvc(t, queries, "svc-shared-amd64", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-shared-amd64",
+		"task-shared-amd64",
+		"svc-shared-amd64",
+		"amd64",
+		digest,
+	)
+
+	insertCheckSvc(t, queries, "svc-shared-arm64", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-shared-arm64",
+		"task-shared-arm64",
+		"svc-shared-arm64",
+		"arm64",
+		digest,
+	)
+
+	svcAmd64 := fetchCheckSvc(t, queries, "svc-shared-amd64")
+	svcArm64 := fetchCheckSvc(t, queries, "svc-shared-arm64")
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.Check(context.Background(), svcAmd64)
+	if err != nil {
+		t.Fatalf("Check amd64: %v", err)
+	}
+
+	_, err = eng.Check(context.Background(), svcArm64)
+	if err != nil {
+		t.Fatalf("Check arm64: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), sharedRef, "linux/amd64")
+	if getErr != nil {
+		t.Errorf(
+			"amd64 row should survive svc-shared-arm64's reconciliation, got err=%v",
+			getErr,
+		)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), sharedRef, "linux/arm64")
+	if getErr != nil {
+		t.Errorf("arm64 row missing after check, got err=%v", getErr)
+	}
+
+	// Re-run in the opposite order to confirm the fix isn't order-dependent.
+	_, err = eng.Check(context.Background(), svcArm64)
+	if err != nil {
+		t.Fatalf("re-check arm64: %v", err)
+	}
+
+	_, err = eng.Check(context.Background(), svcAmd64)
+	if err != nil {
+		t.Fatalf("re-check amd64: %v", err)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), sharedRef, "linux/amd64")
+	if getErr != nil {
+		t.Errorf("amd64 row missing after reversed-order check, got err=%v", getErr)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), sharedRef, "linux/arm64")
+	if getErr != nil {
+		t.Errorf(
+			"arm64 row should survive svc-shared-amd64's reconciliation, got err=%v",
+			getErr,
+		)
+	}
+}
+
+// TestCheck_SharedResolvedRef_SiblingDiscoveryIncomplete_SkipsReconciliation verifies that when a
+// sibling service shares this resolvedRef but its own platform set can't be inferred (e.g. it
+// currently has no running tasks), reconciliation treats the whole scan as incomplete and deletes
+// nothing — rather than deleting a still-relevant platform row just because the sibling that might
+// depend on it couldn't be observed this cycle.
+func TestCheck_SharedResolvedRef_SiblingDiscoveryIncomplete_SkipsReconciliation(t *testing.T) {
+	t.Parallel()
+
+	const (
+		sharedRef = "nginx:latest"
+		digest    = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+	)
+
+	queries := newCheckTestDB(t)
+
+	insertCheckSvc(t, queries, "svc-primary", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-primary",
+		"task-primary",
+		"svc-primary",
+		"amd64",
+		digest,
+	)
+
+	// Sibling shares the resolved ref but has no running tasks yet — its platforms can't be
+	// inferred, so discovery for this resolvedRef must be treated as incomplete.
+	insertCheckSvc(t, queries, "svc-sibling", sharedRef, "", "")
+
+	svcPrimary := fetchCheckSvc(t, queries, "svc-primary")
+
+	// Seed a stale row for a platform that would otherwise look obsolete relative to
+	// svc-primary's own amd64 platform.
+	seedErr := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:    sharedRef,
+		Platform:    "linux/arm64",
+		LastCheckAt: time.Now().UTC().Unix(),
+	})
+	if seedErr != nil {
+		t.Fatalf("seed stale arm64 row: %v", seedErr)
+	}
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.Check(context.Background(), svcPrimary)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), sharedRef, "linux/arm64")
+	if getErr != nil {
+		t.Errorf(
+			"arm64 row should survive when sibling discovery is incomplete, got err=%v",
+			getErr,
+		)
+	}
+}
+
+// TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted verifies that when a
+// current-platform image_checks upsert fails, resolvePerPlatform reports allPersisted=false —
+// the signal Check/CheckForce/CheckAll rely on to skip reconciling that resolved reference this
+// cycle, so a failed write is never mistaken for evidence that a platform is no longer current.
+func TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted(t *testing.T) {
+	t.Parallel()
+
+	const digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+
+	queries, sqlDB := openReadOnlyToggleDB(t)
+	insertCheckSvc(t, queries, "svc-persist-fail", "nginx:latest", digest, "")
+	svc := fetchCheckSvc(t, queries, "svc-persist-fail")
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	ref, parseErr := image.Parse(svc.ImageRef)
+	if parseErr != nil {
+		t.Fatalf("parse: %v", parseErr)
+	}
+
+	policy := labels.Read(nil, eng.Defaults())
+	resolveRef, resolvedRefStr := DetermineResolveRef(svc, &policy, ref)
+
+	baseResult := Result{
+		ServiceID:   svc.ServiceID,
+		ServiceName: svc.Name,
+		ImageRef:    svc.ImageRef,
+		ResolvedRef: resolvedRefStr,
+		CheckedAt:   time.Now().UTC(),
+	}
+
+	infos := []platformInfo{{
+		platform:      registry.Platform{OS: "linux", Arch: "amd64"},
+		runningDigest: digest,
+	}}
+
+	_, pragmaErr := sqlDB.ExecContext(context.Background(), "PRAGMA query_only = ON")
+	if pragmaErr != nil {
+		t.Fatalf("enable query_only: %v", pragmaErr)
+	}
+
+	_, allPersisted := eng.resolvePerPlatform(
+		context.Background(), svc, &policy, resolveRef, infos, &baseResult,
+	)
+
+	if allPersisted {
+		t.Error("allPersisted: got true, want false when the underlying upsert fails")
+	}
+}
+
+// TestPersistCheck_UpsertFailure_ReturnsError verifies persistCheck propagates the upsert error
+// instead of only logging it — callers that gate reconciliation on this return value depend on it.
+func TestPersistCheck_UpsertFailure_ReturnsError(t *testing.T) {
+	t.Parallel()
+
+	queries, sqlDB := openReadOnlyToggleDB(t)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+
+	_, pragmaErr := sqlDB.ExecContext(context.Background(), "PRAGMA query_only = ON")
+	if pragmaErr != nil {
+		t.Fatalf("enable query_only: %v", pragmaErr)
+	}
+
+	result := &Result{
+		ResolvedRef: "nginx:latest",
+		CheckedAt:   time.Now().UTC(),
+	}
+
+	persistErr := eng.persistCheck(context.Background(), result, "linux/amd64")
+	if persistErr == nil {
+		t.Error("persistCheck: got nil error, want non-nil when the underlying upsert fails")
+	}
+}
+
+// TestCheckAll_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion mirrors
+// TestCheck_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion but drives the scenario through
+// CheckAll, which reconciles once per resolved reference from a platform union precomputed for the
+// whole sweep (buildPlatformGroups) instead of each worker reconciling inline — verifying that
+// optimization doesn't reintroduce the cross-service deletion bug it replaces.
+func TestCheckAll_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion(t *testing.T) {
+	t.Parallel()
+
+	const (
+		sharedRef = "nginx:latest"
+		digest    = "sha256:aaaabbbbccccddddeeeeffffaaaabbbbccccddddeeeeffffaaaabbbbccccdddd"
+	)
+
+	queries := newCheckTestDB(t)
+
+	insertCheckSvc(t, queries, "svc-all-amd64", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t, queries, "node-all-amd64", "task-all-amd64", "svc-all-amd64", "amd64", digest,
+	)
+
+	insertCheckSvc(t, queries, "svc-all-arm64", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t, queries, "node-all-arm64", "task-all-arm64", "svc-all-arm64", "arm64", digest,
+	)
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.CheckAll(context.Background())
+	if err != nil {
+		t.Fatalf("CheckAll: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), sharedRef, "linux/amd64")
+	if getErr != nil {
+		t.Errorf("amd64 row missing after CheckAll, got err=%v", getErr)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), sharedRef, "linux/arm64")
+	if getErr != nil {
+		t.Errorf("arm64 row missing after CheckAll, got err=%v", getErr)
+	}
+}
+
+// TestCheckAll_PlatformNoLongerRunning_ReconciledAway proves the CheckAll group-reconciliation
+// path (buildPlatformGroups + reconcilePlatformGroup) still deletes genuinely obsolete platform
+// rows — the completeness/persistence gates added elsewhere must make reconciliation more
+// conservative, not disable it entirely.
+func TestCheckAll_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-checkall-migrate"
+		digest = "sha256:0000111122223333444455556666777788889999aaaabbbbccccddddeeee00"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-checkall-amd64",
+		"task-checkall-amd64",
+		svcID,
+		"amd64",
+		digest,
+	)
+
+	// A row left by an earlier scan for a platform this service has no task/node for. Its
+	// last_check_at is deliberately well before the sweep starts: CheckAll only deletes rows
+	// untouched since the sweep began, so a genuinely stale row has to look stale.
+	seedErr := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:    "nginx:latest",
+		Platform:    "linux/arm64",
+		LastCheckAt: time.Now().UTC().Add(-time.Hour).Unix(),
+	})
+	if seedErr != nil {
+		t.Fatalf("seed stale arm64 row: %v", seedErr)
+	}
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.CheckAll(context.Background())
+	if err != nil {
+		t.Fatalf("CheckAll: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/arm64")
+	if !errors.Is(getErr, sql.ErrNoRows) {
+		t.Errorf("stale arm64 row should be reconciled away by CheckAll, got err=%v", getErr)
+	}
+}
+
+// TestCheck_PartialPlatformInference_SkipsReconciliation covers a service whose task list can't be
+// fully resolved to platforms: one task sits on a node with no OS/arch collected yet, so inference
+// returns only the platforms it could resolve. That subset must not be treated as the service's
+// complete platform set — reconciling against it would delete the check row for the platform the
+// unresolved task is actually running.
+func TestCheck_PartialPlatformInference_SkipsReconciliation(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-partial-infer"
+		digest = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-partial-amd64",
+		"task-partial-amd64",
+		svcID,
+		"amd64",
+		digest,
+	)
+
+	// A second node whose platform data hasn't been collected yet (empty OS/arch), with a running
+	// task on it. inferPlatforms can't tell what this task runs, so the inferred set is partial.
+	nodeErr := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
+		NodeID: "node-partial-unknown", Hostname: "node-partial-unknown", Role: "worker",
+		Availability: "active", Status: "ready", EngineVersion: "27.0.0",
+		OS: "", Arch: "",
+	})
+	if nodeErr != nil {
+		t.Fatalf("upsert unknown-platform node: %v", nodeErr)
+	}
+
+	taskErr := queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       "task-partial-unknown",
+		ServiceID:    sql.NullString{String: svcID, Valid: true},
+		NodeID:       sql.NullString{String: "node-partial-unknown", Valid: true},
+		ImageRef:     "nginx:latest",
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+	})
+	if taskErr != nil {
+		t.Fatalf("upsert unknown-platform task: %v", taskErr)
+	}
+
+	// The row for the platform the unresolved task is really running on. Reconciliation must not
+	// delete it just because inference couldn't see that task's node platform.
+	seedErr := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:    "nginx:latest",
+		Platform:    "linux/arm64",
+		LastCheckAt: time.Now().UTC().Add(-time.Hour).Unix(),
+	})
+	if seedErr != nil {
+		t.Fatalf("seed arm64 row: %v", seedErr)
+	}
+
+	svc := fetchCheckSvc(t, queries, svcID)
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.Check(context.Background(), svc)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/arm64")
+	if getErr != nil {
+		t.Errorf(
+			"arm64 row should survive when a running task's platform couldn't be resolved, got err=%v",
+			getErr,
+		)
+	}
+}
+
+// TestInferPlatforms_UnresolvableTask_ReportsIncomplete pins the completeness contract directly:
+// a task whose node platform can't be resolved must flip the completeness flag even though the
+// other tasks resolve fine and no error is returned.
+func TestInferPlatforms_UnresolvableTask_ReportsIncomplete(t *testing.T) {
+	t.Parallel()
+
+	const svcID = "svc-infer-complete"
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", "", "")
+	insertTestNodeAndTask(t, queries, "node-infer-amd64", "task-infer-amd64", svcID, "amd64", "")
+
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+
+	infos, complete, err := eng.inferPlatforms(context.Background(), svcID)
+	if err != nil {
+		t.Fatalf("inferPlatforms: %v", err)
+	}
+
+	if !complete {
+		t.Fatal("complete: got false with every task resolvable, want true")
+	}
+
+	if len(infos) != 1 {
+		t.Fatalf("infos: got %d platforms, want 1", len(infos))
+	}
+
+	// Add a running task with no node ID at all — nothing can resolve its platform.
+	taskErr := queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:       "task-infer-nonode",
+		ServiceID:    sql.NullString{String: svcID, Valid: true},
+		ImageRef:     "nginx:latest",
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+	})
+	if taskErr != nil {
+		t.Fatalf("upsert node-less task: %v", taskErr)
+	}
+
+	_, complete, err = eng.inferPlatforms(context.Background(), svcID)
+	if err != nil {
+		t.Fatalf("inferPlatforms after node-less task: %v", err)
+	}
+
+	if complete {
+		t.Error("complete: got true with an unresolvable running task, want false")
+	}
+}
+
+// TestCheckAll_GatedService_KeepsItsDefaultPlatformRow covers a policy-gated (digest-pinned)
+// service that runs on arm64: it records a single default linux/amd64 row regardless of where it
+// runs. Reconciliation unions the platforms each check actually wrote, so that freshly written row
+// must survive the very sweep that produced it — an earlier design unioned inferred running
+// platforms instead (arm64), which deleted the row immediately after writing it.
+func TestCheckAll_GatedService_KeepsItsDefaultPlatformRow(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID     = "svc-gated-arm64"
+		pinnedRef = "nginx@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, pinnedRef, "", "")
+	insertTestNodeAndTask(t, queries, "node-gated-arm64", "task-gated-arm64", svcID, "arm64", "")
+
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.CheckAll(context.Background())
+	if err != nil {
+		t.Fatalf("CheckAll: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), pinnedRef, "linux/amd64")
+	if getErr != nil {
+		t.Errorf(
+			"the default-platform row a gated service just wrote must survive its own sweep, got err=%v",
+			getErr,
+		)
+	}
+}
+
+// TestCheck_GatedSibling_KeepsItsDefaultPlatformRow is the inline-path counterpart to
+// TestCheckAll_GatedService_KeepsItsDefaultPlatformRow: a floating service reconciling its resolved
+// reference must account for a policy-gated sibling by the default-platform row that sibling really
+// writes, not by the platforms it happens to run on — otherwise it deletes the sibling's row.
+func TestCheck_GatedSibling_KeepsItsDefaultPlatformRow(t *testing.T) {
+	t.Parallel()
+
+	const (
+		sharedRef = "nginx:latest"
+		digest    = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+	)
+
+	queries := newCheckTestDB(t)
+
+	// Floating service, running on arm64 only.
+	insertCheckSvc(t, queries, "svc-floating", sharedRef, digest, "")
+	insertTestNodeAndTask(
+		t, queries, "node-floating-arm64", "task-floating-arm64", "svc-floating", "arm64", digest,
+	)
+
+	// Sibling resolving to the same reference but update-disabled, so it records a single
+	// linux/amd64 row even though it too runs on arm64.
+	insertCheckSvc(t, queries, "svc-gated", sharedRef, digest, `{"runhold.update":"disabled"}`)
+	insertTestNodeAndTask(
+		t, queries, "node-gated-arm64b", "task-gated-arm64b", "svc-gated", "arm64", digest,
+	)
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	svcGated := fetchCheckSvc(t, queries, "svc-gated")
+
+	_, err := eng.Check(context.Background(), svcGated)
+	if err != nil {
+		t.Fatalf("Check gated: %v", err)
+	}
+
+	svcFloating := fetchCheckSvc(t, queries, "svc-floating")
+
+	_, err = eng.Check(context.Background(), svcFloating)
+	if err != nil {
+		t.Fatalf("Check floating: %v", err)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), sharedRef, "linux/amd64")
+	if getErr != nil {
+		t.Errorf(
+			"the gated sibling's default-platform row must survive the floating service's reconciliation, got err=%v",
+			getErr,
+		)
+	}
+
+	_, getErr = queries.GetImageCheck(context.Background(), sharedRef, "linux/arm64")
+	if getErr != nil {
+		t.Errorf("the floating service's arm64 row is missing, got err=%v", getErr)
+	}
+}
+
+// TestReconcile_RowRefreshedBetweenListAndDelete_NotDeleted closes the read-then-delete race: the
+// row is genuinely stale when reconciliation lists it, so it is selected for deletion, but a
+// concurrent check refreshes it before the delete runs. Deciding staleness in Go and then deleting
+// unconditionally would discard that fresh state; the delete re-checks last_check_at itself, so the
+// refreshed row survives.
+func TestReconcile_RowRefreshedBetweenListAndDelete_NotDeleted(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-toctou"
+		digest = "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-toctou-amd64",
+		"task-toctou-amd64",
+		svcID,
+		"amd64",
+		digest,
+	)
+
+	// Stale when listed: old timestamp, and no service runs arm64, so reconciliation will select
+	// it for deletion.
+	seedErr := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:    "nginx:latest",
+		Platform:    "linux/arm64",
+		LastCheckAt: time.Now().UTC().Add(-time.Hour).Unix(),
+	})
+	if seedErr != nil {
+		t.Fatalf("seed stale arm64 row: %v", seedErr)
+	}
+
+	racing := &refreshOnListQueries{
+		Queries:         queries,
+		refreshRef:      "nginx:latest",
+		refreshPlatform: "linux/arm64",
+		refreshed:       make(chan struct{}),
+	}
+
+	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
+	eng := New(racing, client, eventbus.New(), labels.UpdateUnspecified)
+
+	_, err := eng.CheckAll(context.Background())
+	if err != nil {
+		t.Fatalf("CheckAll: %v", err)
+	}
+
+	select {
+	case <-racing.refreshed:
+	default:
+		t.Fatal("the concurrent refresh never ran — the test never reached the race it covers")
+	}
+
+	row, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/arm64")
+	if getErr != nil {
+		t.Fatalf("row refreshed between list and delete must survive, got err=%v", getErr)
+	}
+
+	if !row.RemoteDigest.Valid || row.RemoteDigest.String != "sha256:refreshedconcurrently" {
+		t.Errorf(
+			"surviving row should hold the concurrently refreshed state, got remote_digest=%v",
+			row.RemoteDigest,
+		)
+	}
+}
+
+// TestCheckAll_ConcurrentlyWrittenRow_NotDeleted covers a row persisted while a sweep is running,
+// for a service the sweep's snapshot never saw. It contributes nothing to the platform union, so
+// only the sweep-start fence keeps it alive: rows touched since the sweep began are never deleted.
+func TestCheckAll_ConcurrentlyWrittenRow_NotDeleted(t *testing.T) {
+	t.Parallel()
+
+	const (
+		svcID  = "svc-fence"
+		digest = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	)
+
+	queries := newCheckTestDB(t)
+	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
+	insertTestNodeAndTask(
+		t,
+		queries,
+		"node-fence-amd64",
+		"task-fence-amd64",
+		svcID,
+		"amd64",
+		digest,
+	)
+
+	// Stands in for a row a concurrent Check wrote mid-sweep: current timestamp, platform outside
+	// this sweep's union. A row from before the sweep would be deleted; this one must not be.
+	blockingClient := &blockingRegistryClient{
+		remote:  registry.RemoteDigest{Digest: digest},
+		release: make(chan struct{}),
+		entered: make(chan struct{}, 1),
+	}
+	eng := New(queries, blockingClient, eventbus.New(), labels.UpdateUnspecified)
+
+	done := make(chan error, 1)
+
+	go func() {
+		_, sweepErr := eng.CheckAll(context.Background())
+		done <- sweepErr
+	}()
+
+	<-blockingClient.entered
+
+	writeErr := queries.UpsertImageCheck(context.Background(), &db.UpsertImageCheckParams{
+		ImageRef:    "nginx:latest",
+		Platform:    "linux/arm64",
+		LastCheckAt: time.Now().UTC().Unix(),
+	})
+	if writeErr != nil {
+		t.Fatalf("concurrent write: %v", writeErr)
+	}
+
+	close(blockingClient.release)
+
+	sweepErr := <-done
+	if sweepErr != nil {
+		t.Fatalf("CheckAll: %v", sweepErr)
+	}
+
+	_, getErr := queries.GetImageCheck(context.Background(), "nginx:latest", "linux/arm64")
+	if getErr != nil {
+		t.Errorf("row written during the sweep must survive it, got err=%v", getErr)
+	}
+}
 
 func TestCheck_MultiPlatform_WorstStateWins(t *testing.T) {
 	t.Parallel()
@@ -667,5 +1721,94 @@ func TestUpsertImageCheck_SuccessThenFailure_PreservesSuccessFields(t *testing.T
 
 	if row.LastCheckAt != failNow {
 		t.Errorf("last_check_at: got %d, want %d", row.LastCheckAt, failNow)
+	}
+}
+
+// TestUpsertImageCheck_AnonymousLifecycle verifies image_checks.anonymous is set on an
+// anonymous success, preserved through a subsequent failure (not reset to false), and
+// cleared once a later check succeeds with a matched credential (images.md §9.10.2).
+func TestUpsertImageCheck_AnonymousLifecycle(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+	ctx := context.Background()
+
+	const (
+		imageRef = "ghcr.io/org/app:latest"
+		platform = "linux/amd64"
+	)
+
+	now := time.Now().UTC().Unix()
+
+	// Step 1: an anonymous success sets anonymous = true.
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      imageRef,
+		Platform:      platform,
+		RemoteDigest:  sql.NullString{String: "sha256:anon1111", Valid: true},
+		LastCheckAt:   now,
+		LastSuccessAt: sql.NullInt64{Int64: now, Valid: true},
+		Anonymous:     true,
+	})
+	if err != nil {
+		t.Fatalf("upsert anonymous success: %v", err)
+	}
+
+	row, err := queries.GetImageCheck(ctx, imageRef, platform)
+	if err != nil {
+		t.Fatalf("get check: %v", err)
+	}
+
+	if !row.Anonymous {
+		t.Fatal("anonymous: got false after anonymous success, want true")
+	}
+
+	// Step 2: a failure must not reset anonymous — it only reflects the last success.
+	failNow := now + 60
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      imageRef,
+		Platform:      platform,
+		FailureClass:  sql.NullString{String: "transport", Valid: true},
+		FailureDetail: sql.NullString{String: "connection reset", Valid: true},
+		LastCheckAt:   failNow,
+		Anonymous:     false, // irrelevant on a failed check; must be ignored, not applied
+	})
+	if err != nil {
+		t.Fatalf("upsert failure: %v", err)
+	}
+
+	row, err = queries.GetImageCheck(ctx, imageRef, platform)
+	if err != nil {
+		t.Fatalf("get check after failure: %v", err)
+	}
+
+	if !row.Anonymous {
+		t.Error(
+			"anonymous: got false after a failed check, want true (preserved from last success)",
+		)
+	}
+
+	// Step 3: a later credentialed success clears anonymous.
+	credNow := failNow + 60
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      imageRef,
+		Platform:      platform,
+		RemoteDigest:  sql.NullString{String: "sha256:cred2222", Valid: true},
+		LastCheckAt:   credNow,
+		LastSuccessAt: sql.NullInt64{Int64: credNow, Valid: true},
+		Anonymous:     false,
+	})
+	if err != nil {
+		t.Fatalf("upsert credentialed success: %v", err)
+	}
+
+	row, err = queries.GetImageCheck(ctx, imageRef, platform)
+	if err != nil {
+		t.Fatalf("get check after credentialed success: %v", err)
+	}
+
+	if row.Anonymous {
+		t.Error("anonymous: got true after a credentialed success, want false (cleared)")
 	}
 }

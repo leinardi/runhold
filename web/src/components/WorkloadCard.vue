@@ -313,6 +313,7 @@ const terminalHint = computed(() => {
         <UpdateBadge
           :update-status="service.updateState ?? 'current'"
           :decision="service.decision ?? undefined"
+          :reason="service.reason ?? undefined"
           :stale="stale"
         />
       </span>

@@ -46,6 +46,7 @@ export interface CardWorkload {
   type: 'swarm' | 'compose' | 'standalone'
   updateStatus?: string
   decision?: string
+  reason?: string
 }
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
@@ -250,6 +251,7 @@ const terminalDisabledReason = computed(() => {
           v-if="workload?.updateStatus"
           :update-status="workload.updateStatus"
           :decision="workload.decision"
+          :reason="workload.reason"
           :stale="stale"
         />
         <span

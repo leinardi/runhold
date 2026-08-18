@@ -47,14 +47,22 @@ var (
 	ErrManifestMismatch = errors.New("no image manifest for this platform")
 	// ErrTransport is returned for unclassified transport / network errors.
 	ErrTransport = errors.New("registry transport error")
+	// ErrNoCredential is returned when a registry responds with 401/403 and no
+	// credential was matched for that host (images.md §9.10.2) — distinguishing
+	// "no credential configured" (a config gap) from a genuine auth failure with
+	// a matched-but-wrong credential, which still classifies as ErrAuthFailed /
+	// ErrForbidden.
+	ErrNoCredential = errors.New("no credential configured for registry")
 )
 
 // classifyError wraps err in one of the sentinel errors above so callers can
-// use errors.Is without parsing error strings.
-func classifyError(err error) error {
+// use errors.Is without parsing error strings. matched reports whether a
+// credential was matched for host before the request was made; host names the
+// registry so an ErrNoCredential message is actionable on its own.
+func classifyError(err error, matched bool, host string) error {
 	var transportErr *transport.Error
 	if errors.As(err, &transportErr) {
-		return classifyHTTPError(transportErr.StatusCode, err)
+		return classifyHTTPError(transportErr.StatusCode, err, matched, host)
 	}
 
 	var urlErr *url.Error
@@ -65,12 +73,10 @@ func classifyError(err error) error {
 	return fmt.Errorf("%w: %w", ErrTransport, err)
 }
 
-func classifyHTTPError(statusCode int, err error) error {
+func classifyHTTPError(statusCode int, err error, matched bool, host string) error {
 	switch statusCode {
-	case http.StatusUnauthorized:
-		return fmt.Errorf("%w: %w", ErrAuthFailed, err)
-	case http.StatusForbidden:
-		return fmt.Errorf("%w: %w", ErrForbidden, err)
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return classifyAuthError(statusCode, err, matched, host)
 	case http.StatusNotFound:
 		return fmt.Errorf("%w: %w", ErrNotFound, err)
 	case http.StatusTooManyRequests:
@@ -78,6 +84,21 @@ func classifyHTTPError(statusCode int, err error) error {
 	default:
 		return fmt.Errorf("%w: %w", ErrTransport, err)
 	}
+}
+
+// classifyAuthError distinguishes a genuine auth failure (a credential was
+// matched for host, but the registry still rejected it) from a missing
+// credential (no entry matched host at all, so nothing was ever sent).
+func classifyAuthError(statusCode int, err error, matched bool, host string) error {
+	if !matched {
+		return fmt.Errorf("%w: %s: %w", ErrNoCredential, host, err)
+	}
+
+	if statusCode == http.StatusUnauthorized {
+		return fmt.Errorf("%w: %w", ErrAuthFailed, err)
+	}
+
+	return fmt.Errorf("%w: %w", ErrForbidden, err)
 }
 
 // isTLSError detects x509 certificate validation errors wrapped inside a url.Error.

@@ -59,6 +59,8 @@
       },
       "recheck": "Recheck",
       "recheckTitle": "Trigger a fresh registry digest check for this image",
+      "anonymousLabel": "anon",
+      "anonymousTooltip": "Resolved anonymously — no credential configured for this registry.",
       "multiArchTitle": "Multi-arch: {n} platforms",
       "multiArchExpand": "+ {n} platforms",
       "multiArchCollapse": "- {n} platforms",

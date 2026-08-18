@@ -100,6 +100,7 @@ type ImageCheck struct {
 	FailureDetail sql.NullString
 	LastCheckAt   int64
 	LastSuccessAt sql.NullInt64
+	Anonymous     int64
 }
 
 type ImageUpdateHistory struct {

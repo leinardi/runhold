@@ -165,7 +165,7 @@ func classifyUpdateState(state string, override bool) EligibilityClass {
 
 		return ClassPolicyBlocked
 	case imagecheck.StateAuthFailed, imagecheck.StateForbidden,
-		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch:
+		imagecheck.StateRegistryError, imagecheck.StateManifestMismatch, imagecheck.StateNoCredential:
 		return ClassRegistryFailure
 	default:
 		return ClassNotEligible

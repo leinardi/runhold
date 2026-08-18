@@ -20,7 +20,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 type UpdateStatus =
   | 'current'
@@ -34,11 +35,17 @@ type UpdateStatus =
   | 'forbidden'
   | 'registry-error'
   | 'manifest-mismatch'
+  | 'no-credential'
 
 const props = defineProps<{
   updateStatus?: string
   stale?: boolean
   decision?: string
+  // Operator-facing detail for the current state (Service/Image "reason" field). For
+  // no-credential this names the registry host — the badge's own label/title text is
+  // necessarily generic across every instance of that state, so the host can only come from
+  // the caller's data. Shown in the tooltip only; the visible label stays state-generic.
+  reason?: string
 }>()
 
 const { t } = useI18n()
@@ -60,6 +67,8 @@ const config = computed(() => {
     case 'auth-failed':
     case 'registry-auth':
       return { icon: Lock, cls: 'update--danger', label: t('badges.update.authFailed.label'), title: t('badges.update.authFailed.title') }
+    case 'no-credential':
+      return { icon: KeyRound, cls: 'update--danger', label: t('badges.update.noCredential.label'), title: t('badges.update.noCredential.title') }
     case 'forbidden':
       return { icon: ShieldAlert, cls: 'update--danger', label: t('badges.update.forbidden.label'), title: t('badges.update.forbidden.title') }
     case 'registry-error':
@@ -85,25 +94,40 @@ const decisionLabel = computed(() => (props.decision ? (decisionLabels[props.dec
 const title = computed(() => {
   if (!config.value) return undefined
   const base = props.stale ? t('badges.update.staleTooltip', { base: config.value.title }) : config.value.title
-  return decisionLabel.value ? `${base} · ${decisionLabel.value}` : base
+  const withReason = props.reason ? `${base} — ${props.reason}` : base
+  return decisionLabel.value ? `${withReason} · ${decisionLabel.value}` : withReason
 })
 </script>
 
 <template>
-  <span
+  <TooltipProvider
     v-if="config"
-    class="update-badge"
-    :class="[config.cls, stale && 'update-badge--stale']"
-    :title="title"
+    :delay-duration="150"
   >
-    <component
-      :is="config.icon"
-      :size="13"
-      :stroke-width="1.75"
-      aria-hidden="true"
-    />
-    <span>{{ config.label }}</span>
-  </span>
+    <Tooltip>
+      <TooltipTrigger as-child>
+        <span
+          class="update-badge"
+          :class="[config.cls, stale && 'update-badge--stale']"
+          tabindex="0"
+          @click.stop
+          @keydown.enter.stop
+          @keydown.space.stop.prevent
+        >
+          <component
+            :is="config.icon"
+            :size="13"
+            :stroke-width="1.75"
+            aria-hidden="true"
+          />
+          <span>{{ config.label }}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top">
+        {{ title }}
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
 </template>
 
 <style scoped>

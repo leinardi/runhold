@@ -126,31 +126,62 @@ function imageAuthFailedProblems(images: Image[], navigate: () => void): Problem
 }
 
 function imageRegistryErrorProblems(images: Image[], navigate: () => void): Problem[] {
-  const errorStates = ['forbidden', 'registry-error', 'manifest-mismatch']
+  const errorStates = ['forbidden', 'registry-error', 'manifest-mismatch', 'no-credential']
   return images
     .filter((img) => img.updateState != null && errorStates.includes(img.updateState))
     .map((img) => ({
       icon: ImageOff,
       severity: 'warn' as const,
       title: img.imageRef,
-      detail: img.failureDetail ?? `image refresh failed (${img.updateState})`,
-      kind: `image refresh failed (${img.updateState})`,
+      detail: img.failureDetail ?? `registry check failed (${img.updateState})`,
+      kind: `registry check failed (${img.updateState})`,
       navigate,
     }))
+}
+
+// refreshFailureUpdateState mirrors internal/imagecheck.FailureState: a refresh-history entry
+// records a failureClass (the image_update_history / RefreshRun outcome vocabulary), while
+// current image state is reported as an updateState — different vocabularies for the same
+// underlying registry problem. Mapping lets the caller tell "the history entry documents the same
+// problem the image currently has" apart from "the history entry is for something else / stale".
+function refreshFailureUpdateState(failureClass: string | null | undefined): string | undefined {
+  switch (failureClass) {
+    case 'auth': return 'auth-failed'
+    case 'forbidden': return 'forbidden'
+    case 'manifest_mismatch': return 'manifest-mismatch'
+    case 'no_credential': return 'no-credential'
+    case 'not_found':
+    case 'rate_limited':
+    case 'tls':
+    case 'transport':
+      return 'registry-error'
+    default:
+      return undefined
+  }
 }
 
 function imageRefreshFailureProblems(
   history: RefreshHistoryList | undefined,
   navigate: () => void,
-): { problems: Problem[]; refs: Set<string> } {
-  if (!history) return { problems: [], refs: new Set() }
+): { problems: Problem[]; refs: Map<string, Set<string | undefined>> } {
+  if (!history) return { problems: [], refs: new Map() }
   const seen = new Set<string>()
-  const refs = new Set<string>()
+  // Maps imageRef to the set of equivalent updateStates seen across every history entry for that
+  // ref, so the caller can suppress a current registry-check problem only when it is one of the
+  // *same* failures a refresh attempt hit. A Set, not a single value: multiple services can share
+  // one imageRef with different failure classes, and a single-value map would let whichever
+  // service's entry is processed last silently overwrite the others — making suppression depend
+  // on history ordering rather than on what actually failed.
+  const refs = new Map<string, Set<string | undefined>>()
   const problems = history.items
     .filter((run) => {
       if (seen.has(run.serviceId)) return false
       seen.add(run.serviceId)
-      refs.add(run.imageRef)
+
+      const states = refs.get(run.imageRef) ?? new Set<string | undefined>()
+      states.add(refreshFailureUpdateState(run.failureClass))
+      refs.set(run.imageRef, states)
+
       return true
     })
     .map((run) => {
@@ -204,7 +235,14 @@ export function useProblems() {
     const { problems: refreshFailures, refs: refreshFailureRefs } =
       imageRefreshFailureProblems(failedRefreshData.value, navigateToImages)
 
-    const nonHistoryImages = images.filter((img) => !refreshFailureRefs.has(img.imageRef))
+    const nonHistoryImages = images.filter((img) => {
+      const historyStates = refreshFailureRefs.get(img.imageRef)
+      if (!historyStates) return true
+      // Suppress only when the current failure is equivalent to one of the historical ones for
+      // this imageRef — a different (or resolved) current state must still surface as its own
+      // problem, regardless of what other services sharing this ref have failed with.
+      return !historyStates.has(img.updateState ?? undefined)
+    })
 
     return [
       ...serviceProblems(

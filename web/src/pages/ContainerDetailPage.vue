@@ -178,6 +178,7 @@ const auditEvents = computed(() => auditData.value?.events ?? [])
 
 const workloadUpdateState = computed(() => parentService.value?.updateState ?? undefined)
 const workloadDecision = computed(() => parentService.value?.decision ?? undefined)
+const workloadReason = computed(() => parentService.value?.reason ?? undefined)
 // fallow-ignore-next-line complexity
 const hasDigestDrift = computed(() => {
   const cDigest = container.value?.imageDigest
@@ -856,6 +857,7 @@ const runtimeRows = computed((): KVRow[] => {
                 v-if="workloadUpdateState"
                 :update-status="workloadUpdateState"
                 :decision="workloadDecision"
+                :reason="workloadReason"
               />
               <span
                 v-if="hasDigestDrift"

@@ -95,6 +95,15 @@ const serviceDecisionMap = computed<Map<string, string | undefined>>(() => {
   return m
 })
 
+// fallow-ignore-next-line complexity
+const serviceReasonMap = computed<Map<string, string | undefined>>(() => {
+  const m = new Map<string, string | undefined>()
+  for (const svc of servicesData.value?.items ?? []) {
+    m.set(svc.serviceId, svc.reason ?? undefined)
+  }
+  return m
+})
+
 const containers = computed(() => data.value?.items ?? [])
 
 // fallow-ignore-next-line complexity
@@ -142,7 +151,8 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
     const name = serviceMap.value.get(container.serviceId) ?? container.serviceId
     const updateStatus = serviceUpdateMap.value.get(container.serviceId)
     const decision = serviceDecisionMap.value.get(container.serviceId)
-    return { id: name, routeId: container.serviceId, type: 'swarm', updateStatus, decision }
+    const reason = serviceReasonMap.value.get(container.serviceId)
+    return { id: name, routeId: container.serviceId, type: 'swarm', updateStatus, decision, reason }
   }
   if (container.composeProject) {
     const name = container.composeService

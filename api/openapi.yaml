@@ -260,7 +260,7 @@ components:
           nullable: true
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
           nullable: true
         policySource:
           type: string
@@ -582,7 +582,7 @@ components:
           type: string
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
         policySource:
           type: string
           enum: [label, inferred, config, default]
@@ -599,7 +599,7 @@ components:
           type: string
         failureClass:
           type: string
-          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport]
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential]
         failureDetail:
           type: string
 
@@ -718,7 +718,7 @@ components:
                 description: Running digest on this node, if known.
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch]
+          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
           nullable: true
         policySource:
           type: string
@@ -735,7 +735,7 @@ components:
           description: Operator-facing explanation of the update state and policy decision.
         failureClass:
           type: string
-          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport]
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential]
           nullable: true
         failureDetail:
           type: string
@@ -744,6 +744,13 @@ components:
           type: string
           format: date-time
           nullable: true
+        anonymous:
+          type: boolean
+          nullable: true
+          description: >
+            True when the last successful check resolved with no matched registry credential
+            (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no
+            successful check has been recorded yet.
         usedByServices:
           type: array
           description: Service IDs that use this image reference.

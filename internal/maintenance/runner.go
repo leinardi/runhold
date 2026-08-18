@@ -1084,7 +1084,7 @@ func (rn *Runner) evaluateTarget(
 		target.Detail = "registry unreachable; cannot resolve remote digest"
 	case ClassRegistryFailure:
 		target.Result = resultFailed
-		target.Detail = registryFailureDetail(eval.Check.UpdateState)
+		target.Detail = registryFailureDetail(eval.Check.UpdateState, eval.Check.Reason)
 	case ClassPolicyBlocked:
 		target.Result = resultSkipped
 		target.Detail = "skipped: " + policyBlockedDetail(eval.Check.UpdateState)
@@ -1130,7 +1130,11 @@ func (rn *Runner) applyEligibleTarget(
 	}
 }
 
-func registryFailureDetail(state string) string {
+// registryFailureDetail returns the run-report detail text for a ClassRegistryFailure target.
+// no-credential uses reason verbatim — the engine's FailureReason already names the host
+// (images.md §9.10.2), and a generic "no credential configured" would drop exactly the
+// information an operator needs to act. Other states keep their fixed, shorter text.
+func registryFailureDetail(state, reason string) string {
 	switch state {
 	case imagecheck.StateAuthFailed:
 		return "registry auth failed"
@@ -1138,6 +1142,8 @@ func registryFailureDetail(state string) string {
 		return "registry access forbidden"
 	case imagecheck.StateManifestMismatch:
 		return "manifest mismatch"
+	case imagecheck.StateNoCredential:
+		return reason
 	default:
 		return "registry error"
 	}
