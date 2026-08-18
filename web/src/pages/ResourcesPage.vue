@@ -32,6 +32,7 @@ import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
+import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 
@@ -301,10 +302,9 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </EmptyState>
       <div
         v-else
-        class="card"
-        style="overflow: hidden"
+        class="card resource-table-card"
       >
-        <div class="tbl-wrap">
+        <TableScrollWrap>
           <table class="tbl flip">
             <thead>
               <tr>
@@ -324,14 +324,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   {{ t('resources.table.networks.driver') }}
                 </SortTh>
-                <SortTh
-                  sort-key="scope"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.networks.scope') }}
-                </SortTh>
+                <th>{{ t('resources.table.networks.scope') }}</th>
+                <th>{{ t('resources.table.networks.attachable') }}</th>
                 <th>{{ t('resources.table.networks.internal') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.networks.actions') }}
@@ -345,27 +339,32 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               >
                 <th
                   scope="row"
-                  data-label="Network"
                   class="rowhead"
                 >
                   {{ n.name }}
                 </th>
                 <td
-                  data-label="Driver"
+                  :data-label="t('resources.table.networks.driver')"
                   class="subtle"
                 >
                   {{ n.driver }}
                 </td>
                 <td
-                  data-label="Scope"
+                  :data-label="t('resources.table.networks.scope')"
                   class="subtle"
                 >
                   {{ n.scope }}
                 </td>
-                <td data-label="Internal">
+                <td :data-label="t('resources.table.networks.attachable')">
+                  <span class="subtle">{{ n.attachable ? t('common.yes') : t('common.no') }}</span>
+                </td>
+                <td :data-label="t('resources.table.networks.internal')">
                   <span class="subtle">{{ n.internal ? t('common.yes') : t('common.no') }}</span>
                 </td>
-                <td class="col-actions">
+                <td
+                  :data-label="t('resources.table.networks.actions')"
+                  class="col-actions"
+                >
                   <div
                     class="qa"
                     role="toolbar"
@@ -378,7 +377,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.inUse')">
+                    <span :title="t('resources.action.usageUnavailable')">
                       <button
                         class="iconact"
                         disabled
@@ -392,7 +391,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               </tr>
             </tbody>
           </table>
-        </div>
+        </TableScrollWrap>
       </div>
     </template>
 
@@ -410,10 +409,9 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </EmptyState>
       <div
         v-else
-        class="card"
-        style="overflow: hidden"
+        class="card resource-table-card"
       >
-        <div class="tbl-wrap">
+        <TableScrollWrap>
           <table class="tbl flip">
             <thead>
               <tr>
@@ -425,14 +423,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   {{ t('resources.table.volumes.name') }}
                 </SortTh>
-                <SortTh
-                  sort-key="driver"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.volumes.driver') }}
-                </SortTh>
+                <th>{{ t('resources.table.volumes.driver') }}</th>
                 <th>{{ t('resources.table.volumes.scope') }}</th>
                 <th>{{ t('resources.table.volumes.mountpoint') }}</th>
                 <th class="col-actions">
@@ -447,30 +438,32 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               >
                 <th
                   scope="row"
-                  data-label="Volume"
                   class="rowhead"
                 >
                   {{ v.volumeName }}
                 </th>
                 <td
-                  data-label="Driver"
+                  :data-label="t('resources.table.volumes.driver')"
                   class="subtle"
                 >
                   {{ v.driver }}
                 </td>
                 <td
-                  data-label="Scope"
+                  :data-label="t('resources.table.volumes.scope')"
                   class="subtle"
                 >
                   {{ v.scope }}
                 </td>
                 <td
-                  data-label="Mountpoint"
+                  :data-label="t('resources.table.volumes.mountpoint')"
                   class="subtle mono res-path"
                 >
                   {{ v.mountPoint ?? '—' }}
                 </td>
-                <td class="col-actions">
+                <td
+                  :data-label="t('resources.table.volumes.actions')"
+                  class="col-actions"
+                >
                   <div
                     class="qa"
                     role="toolbar"
@@ -483,7 +476,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.inUse')">
+                    <span :title="t('resources.action.usageUnavailable')">
                       <button
                         class="iconact"
                         disabled
@@ -497,7 +490,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               </tr>
             </tbody>
           </table>
-        </div>
+        </TableScrollWrap>
       </div>
     </template>
 
@@ -515,10 +508,9 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </EmptyState>
       <div
         v-else
-        class="card"
-        style="overflow: hidden"
+        class="card resource-table-card"
       >
-        <div class="tbl-wrap">
+        <TableScrollWrap>
           <table class="tbl flip">
             <thead>
               <tr>
@@ -530,14 +522,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   {{ t('resources.table.configs.name') }}
                 </SortTh>
-                <SortTh
-                  sort-key="createdAt"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.configs.created') }}
-                </SortTh>
+                <th>{{ t('resources.table.configs.created') }}</th>
                 <th>{{ t('resources.table.configs.labels') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.configs.actions') }}
@@ -551,18 +536,17 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               >
                 <th
                   scope="row"
-                  data-label="Config"
                   class="rowhead"
                 >
                   {{ c.name }}
                 </th>
                 <td
-                  data-label="Created"
+                  :data-label="t('resources.table.configs.created')"
                   class="subtle"
                 >
                   {{ fmtDate(c.createdAt) }}
                 </td>
-                <td data-label="Labels">
+                <td :data-label="t('resources.table.configs.labels')">
                   <template v-if="fmtLabels(c.labels).length">
                     <span
                       v-for="l in fmtLabels(c.labels)"
@@ -575,7 +559,10 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     class="subtle"
                   >—</span>
                 </td>
-                <td class="col-actions">
+                <td
+                  :data-label="t('resources.table.configs.actions')"
+                  class="col-actions"
+                >
                   <div
                     class="qa"
                     role="toolbar"
@@ -588,7 +575,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.inUse')">
+                    <span :title="t('resources.action.usageUnavailable')">
                       <button
                         class="iconact"
                         disabled
@@ -602,7 +589,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               </tr>
             </tbody>
           </table>
-        </div>
+        </TableScrollWrap>
       </div>
     </template>
 
@@ -620,8 +607,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </EmptyState>
       <div
         v-else
-        class="card"
-        style="overflow: hidden"
+        class="card resource-table-card"
       >
         <div class="res-note">
           <EyeOff
@@ -630,7 +616,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
           />
           {{ t('resources.table.secrets.metadataOnly') }}
         </div>
-        <div class="tbl-wrap">
+        <TableScrollWrap>
           <table class="tbl flip">
             <thead>
               <tr>
@@ -642,14 +628,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                 >
                   {{ t('resources.table.secrets.name') }}
                 </SortTh>
-                <SortTh
-                  sort-key="createdAt"
-                  :active-key="sortKey"
-                  :dir="sortDir"
-                  @sort="handleSort"
-                >
-                  {{ t('resources.table.secrets.created') }}
-                </SortTh>
+                <th>{{ t('resources.table.secrets.created') }}</th>
                 <th>{{ t('resources.table.secrets.labels') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.secrets.actions') }}
@@ -663,21 +642,23 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               >
                 <th
                   scope="row"
-                  data-label="Secret"
                   class="rowhead"
                 >
                   {{ s.name }}
                 </th>
                 <td
-                  data-label="Created"
+                  :data-label="t('resources.table.secrets.created')"
                   class="subtle"
                 >
                   {{ fmtDate(s.createdAt) }}
                 </td>
-                <td data-label="Labels">
+                <td :data-label="t('resources.table.secrets.labels')">
                   <span class="subtle">—</span>
                 </td>
-                <td class="col-actions">
+                <td
+                  :data-label="t('resources.table.secrets.actions')"
+                  class="col-actions"
+                >
                   <div
                     class="qa"
                     role="toolbar"
@@ -690,7 +671,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.inUse')">
+                    <span :title="t('resources.action.usageUnavailable')">
                       <button
                         class="iconact"
                         disabled
@@ -704,7 +685,7 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
               </tr>
             </tbody>
           </table>
-        </div>
+        </TableScrollWrap>
       </div>
     </template>
 
@@ -733,191 +714,219 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
       </div>
       <div
         v-else
-        class="res-table-wrap"
+        class="card resource-table-card"
       >
-        <table class="res-table">
-          <thead>
-            <tr>
-              <SortTh
-                sort-key="imageRef"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.imageRef') }}
-              </SortTh>
-              <SortTh
-                sort-key="registry"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.registry') }}
-              </SortTh>
-              <SortTh
-                sort-key="updateState"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.updateState') }}
-              </SortTh>
-              <SortTh
-                sort-key="failureClass"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.failureClass') }}
-              </SortTh>
-              <SortTh
-                sort-key="policySource"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.policySource') }}
-              </SortTh>
-              <SortTh
-                sort-key="runningDigest"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.runningDigest') }}
-              </SortTh>
-              <SortTh
-                sort-key="remoteDigest"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.remoteDigest') }}
-              </SortTh>
-              <SortTh
-                sort-key="lastCheckAt"
-                :active-key="sortKey"
-                :dir="sortDir"
-                @sort="handleSort"
-              >
-                {{ t('resources.images.col.lastCheckAt') }}
-              </SortTh>
-              <th class="num">
-                {{ t('resources.images.col.usedBy') }}
-              </th>
-              <th>{{ t('resources.images.col.actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template
-              v-for="img in sortKey ? sortRows(filteredImages, sortKey as keyof typeof filteredImages[0], sortDir) : filteredImages"
-              :key="img.imageRef"
-            >
-              <tr
-                class="res-row"
-                :class="{ 'res-row--expanded': expandedImageRefs.has(img.imageRef) }"
-              >
-                <td class="mono">
-                  <button
-                    v-if="img.nodes && img.nodes.length > 1"
-                    class="expand-btn"
-                    :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
-                    @click.stop="toggleImageExpand(img.imageRef)"
-                  >
-                    {{ img.imageRef }}
-                    <span class="expand-hint faint">{{ expandedImageRefs.has(img.imageRef) ? t('resources.images.multiArchCollapse', { n: img.nodes.length }) : t('resources.images.multiArchExpand', { n: img.nodes.length }) }}</span>
-                  </button>
-                  <span v-else>{{ img.imageRef }}</span>
-                </td>
-                <td class="faint">
-                  {{ img.registry ?? '—' }}
-                </td>
-                <td>
-                  <UpdateBadge
-                    :update-status="img.updateState ?? undefined"
-                    :decision="img.decision ?? undefined"
-                  />
-                </td>
-                <td>
-                  <span
-                    v-if="img.failureClass"
-                    class="failure-chip"
-                  >{{ img.failureClass }}</span>
-                  <span
-                    v-else
-                    class="faint"
-                  >—</span>
-                </td>
-                <td class="faint">
-                  {{ img.policySource ?? '—' }}
-                </td>
-                <td class="mono faint">
-                  {{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}
-                </td>
-                <td class="mono faint">
-                  {{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}
-                </td>
-                <td class="faint">
-                  {{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}
-                </td>
-                <td class="num faint">
-                  {{ (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) }}
-                </td>
-                <td class="col-actions">
-                  <button
-                    class="recheck-btn"
-                    :title="t('resources.images.recheckTitle')"
-                    @click.stop="handleRecheckImage(img.imageRef)"
-                  >
-                    <RefreshCw :size="13" />
-                    {{ t('resources.images.recheck') }}
-                  </button>
-                </td>
+        <TableScrollWrap>
+          <table class="tbl flip">
+            <thead>
+              <tr>
+                <SortTh
+                  sort-key="imageRef"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.imageRef') }}
+                </SortTh>
+                <SortTh
+                  sort-key="registry"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.registry') }}
+                </SortTh>
+                <SortTh
+                  sort-key="updateState"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.updateState') }}
+                </SortTh>
+                <SortTh
+                  sort-key="failureClass"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.failureClass') }}
+                </SortTh>
+                <SortTh
+                  sort-key="policySource"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.policySource') }}
+                </SortTh>
+                <SortTh
+                  sort-key="runningDigest"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.runningDigest') }}
+                </SortTh>
+                <SortTh
+                  sort-key="remoteDigest"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.remoteDigest') }}
+                </SortTh>
+                <SortTh
+                  sort-key="lastCheckAt"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.lastCheckAt') }}
+                </SortTh>
+                <th class="num">
+                  {{ t('resources.images.col.usedBy') }}
+                </th>
+                <th class="col-actions">
+                  {{ t('resources.images.col.actions') }}
+                </th>
               </tr>
-              <!-- Multi-arch expansion row -->
-              <tr
-                v-if="expandedImageRefs.has(img.imageRef) && img.nodes && img.nodes.length"
-                class="multiarch-row"
+            </thead>
+            <tbody>
+              <template
+                v-for="img in sortKey ? sortRows(filteredImages, sortKey as keyof typeof filteredImages[0], sortDir) : filteredImages"
+                :key="img.imageRef"
               >
-                <td :colspan="10">
-                  <div class="multiarch-wrap">
-                    <div
-                      v-if="img.indexDigest"
-                      class="multiarch-index mono faint"
+                <tr>
+                  <th
+                    scope="row"
+                    class="rowhead mono"
+                  >
+                    <button
+                      v-if="img.nodes && img.nodes.length > 1"
+                      class="expand-btn"
+                      :title="t('resources.images.multiArchTitle', { n: img.nodes.length })"
+                      @click.stop="toggleImageExpand(img.imageRef)"
                     >
-                      {{ t('resources.images.indexDigest') }}: {{ img.indexDigest.slice(0, 19) }}
+                      {{ img.imageRef }}
+                      <span class="expand-hint faint">{{ expandedImageRefs.has(img.imageRef) ? t('resources.images.multiArchCollapse', { n: img.nodes.length }) : t('resources.images.multiArchExpand', { n: img.nodes.length }) }}</span>
+                    </button>
+                    <span v-else>{{ img.imageRef }}</span>
+                  </th>
+                  <td
+                    :data-label="t('resources.images.col.registry')"
+                    class="faint"
+                  >
+                    {{ img.registry ?? '—' }}
+                  </td>
+                  <td :data-label="t('resources.images.col.updateState')">
+                    <UpdateBadge
+                      :update-status="img.updateState ?? undefined"
+                      :decision="img.decision ?? undefined"
+                    />
+                  </td>
+                  <td :data-label="t('resources.images.col.failureClass')">
+                    <span
+                      v-if="img.failureClass"
+                      class="failure-chip"
+                    >{{ img.failureClass }}</span>
+                    <span
+                      v-else
+                      class="faint"
+                    >—</span>
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.policySource')"
+                    class="faint"
+                  >
+                    {{ img.policySource ?? '—' }}
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.runningDigest')"
+                    class="mono faint"
+                  >
+                    {{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.remoteDigest')"
+                    class="mono faint"
+                  >
+                    {{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.lastCheckAt')"
+                    class="faint"
+                  >
+                    {{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.usedBy')"
+                    class="num faint"
+                  >
+                    {{ (img.usedByServices?.length ?? 0) + (img.usedByContainers?.length ?? 0) }}
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.actions')"
+                    class="col-actions"
+                  >
+                    <button
+                      class="recheck-btn"
+                      :title="t('resources.images.recheckTitle')"
+                      @click.stop="handleRecheckImage(img.imageRef)"
+                    >
+                      <RefreshCw :size="13" />
+                      {{ t('resources.images.recheck') }}
+                    </button>
+                  </td>
+                </tr>
+                <!-- Multi-arch expansion row -->
+                <tr
+                  v-if="expandedImageRefs.has(img.imageRef) && img.nodes && img.nodes.length"
+                  class="multiarch-row"
+                >
+                  <td
+                    :data-label="t('resources.images.platforms')"
+                    :colspan="10"
+                  >
+                    <div class="multiarch-wrap">
+                      <div
+                        v-if="img.indexDigest"
+                        class="multiarch-index mono faint"
+                      >
+                        {{ t('resources.images.indexDigest') }}: {{ img.indexDigest.slice(0, 19) }}
+                      </div>
+                      <table class="multiarch-tbl">
+                        <thead>
+                          <tr>
+                            <th>{{ t('resources.images.platform') }}</th>
+                            <th>{{ t('resources.images.node') }}</th>
+                            <th>{{ t('resources.images.digest') }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr
+                            v-for="nd in img.nodes"
+                            :key="nd.nodeId + nd.platform"
+                          >
+                            <td class="mono">
+                              {{ nd.platform }}
+                            </td>
+                            <td class="faint">
+                              {{ nd.nodeId.slice(0, 12) }}
+                            </td>
+                            <td class="mono faint">
+                              {{ nd.digest ? nd.digest.slice(0, 19) : '—' }}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
-                    <table class="multiarch-tbl">
-                      <thead>
-                        <tr>
-                          <th>{{ t('resources.images.platform') }}</th>
-                          <th>{{ t('resources.images.node') }}</th>
-                          <th>{{ t('resources.images.digest') }}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr
-                          v-for="nd in img.nodes"
-                          :key="nd.nodeId + nd.platform"
-                        >
-                          <td class="mono">
-                            {{ nd.platform }}
-                          </td>
-                          <td class="faint">
-                            {{ nd.nodeId.slice(0, 12) }}
-                          </td>
-                          <td class="mono faint">
-                            {{ nd.digest ? nd.digest.slice(0, 19) : '—' }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </TableScrollWrap>
       </div>
     </template>
   </div>
@@ -988,94 +997,8 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
   margin-left: auto;
 }
 
-.card {
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-}
-
-.tbl-wrap {
-  overflow-x: auto;
-}
-
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.tbl th,
-.tbl td {
-  padding: var(--density-cell-padding-y) var(--space-4);
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tbl th {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  font-weight: var(--weight-semibold);
-  background: var(--surface-1);
-}
-
-.tbl tbody tr:last-child td,
-.tbl tbody tr:last-child th {
-  border-bottom: none;
-}
-
-.tbl tbody tr:hover {
-  background: var(--surface-2);
-}
-
-.rowhead {
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-}
-
-.tbl .col-actions {
-  position: sticky;
-  right: 0;
-  background: var(--surface-1);
-  width: 100px;
-  text-align: left;
-}
-
-.tbl tbody tr:hover .col-actions {
-  background: var(--surface-2);
-}
-
-.qa {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.iconact {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--fg-subtle);
-  cursor: pointer;
-}
-
-.iconact:hover {
-  background: var(--surface-3);
-  color: var(--fg);
-  border-color: var(--border-subtle);
-}
-
-.iconact:disabled {
-  opacity: 0.4;
-  pointer-events: none;
-  cursor: not-allowed;
+.resource-table-card {
+  overflow: hidden;
 }
 
 .res-note {

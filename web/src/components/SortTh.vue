@@ -20,7 +20,8 @@
 <!--
   SortTh — sortable table header cell.
   Renders a <th> with aria-sort and an inner <button> spanning the full cell.
-  The sort glyph is hover-revealed when unsorted, solid --primary when active.
+  The sort glyph stays faint when unsorted, strengthens on hover/focus, and is
+  solid --primary when active.
   Cycle: null → asc → desc → null.
   Spec: docs/design_system/preview/sortable-header.html.
 -->

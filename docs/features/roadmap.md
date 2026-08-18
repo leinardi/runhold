@@ -223,6 +223,12 @@ Features:
 
 - Compose project grouping.
 - Compose service grouping.
+- Resource consumer inventory for networks, volumes, configs, and secrets. Network usage combines live
+  container attachments with Swarm and Compose service references; config/secret usage comes from
+  service references, including scaled-to-zero services; volume usage combines mount references
+  with last-used and protection metadata. This enables the Resources table's
+  **Used by** and **Safe to remove?** columns, safe-only filter, and Show consumers action. Stale,
+  incomplete, or offline-agent inventory reports removal safety as **Unknown**, never safe.
 - Compose container actions (restart, stop, remove).
 - Compose image status and automated digest refresh (gated on reliable Compose project/service
   identification).

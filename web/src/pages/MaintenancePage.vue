@@ -404,10 +404,6 @@ function openJob(jobName: string) {
   color: var(--fg-faint);
 }
 
-.tbl-wrap {
-  overflow-x: auto;
-}
-
 .table-strong {
   font-weight: var(--weight-semibold);
 }

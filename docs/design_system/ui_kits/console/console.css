@@ -3233,6 +3233,15 @@ button {
         font-family: var(--font-mono);
     }
 
+    .tbl.flip td[colspan]:not([data-label]) {
+        display: block;
+        text-align: center;
+    }
+
+    .tbl.flip td[colspan]:not([data-label])::before {
+        display: none;
+    }
+
     .tbl.flip td.col-actions {
         position: static;
         background: none;

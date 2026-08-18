@@ -816,44 +816,6 @@ async function handleInspect() {
   padding: var(--space-1-5) 0;
 }
 
-.tbl-wrap {
-  overflow-x: auto;
-}
-
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.tbl th,
-.tbl td {
-  padding: var(--density-cell-padding-y) var(--space-4);
-  text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tbl th {
-  font-family: var(--font-cond);
-  font-size: var(--text-nano);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps-tight);
-  color: var(--fg-faint);
-  font-weight: var(--weight-semibold);
-}
-
-.tbl tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.tbl tbody tr:hover {
-  background: var(--surface-2);
-}
-
-.tbl .num {
-  text-align: right;
-}
-
 .img-cell {
   font-size: var(--text-caption);
   color: var(--fg-muted);

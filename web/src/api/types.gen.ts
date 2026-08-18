@@ -2427,6 +2427,7 @@ export interface components {
             driver: string;
             /** @enum {string} */
             scope: "swarm" | "local" | "global";
+            attachable?: boolean;
             internal?: boolean;
             labels?: {
                 [key: string]: string;

@@ -111,8 +111,8 @@ pattern.
 ### Sortable header (`.th-sort`)
 
 The whole `th` content is one button; `aria-sort` lives on the `th`. Unsorted
-columns reveal a faint `arrow-up-down` glyph on hover/focus; the active sort
-glyph is the only `--primary` element in the header. Cycle: unsorted →
+columns keep a faint `arrow-up-down` glyph visible and strengthen it on
+hover/focus; the active sort glyph is the only `--primary` element in the header. Cycle: unsorted →
 ascending → descending → unsorted. Spec card: `preview/sortable-header.html`.
 
 ### Pagination (`.pager`)

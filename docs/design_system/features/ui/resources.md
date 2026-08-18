@@ -26,6 +26,9 @@ a `.tbl` table. Every `<td>` carries a `data-label` attribute for the mobile `.t
 The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a Remove button gated by the safe-to-remove
 status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
 
+> **Implementation availability:** v0.5 renders Inspect and a blocked Remove affordance; consumer
+> inventory is not yet available, so Show consumers and safety-gated removal become live in v0.6.
+
 ## Filter Bar
 
 Each resource tab has its own filter bar with a consistent structure:
@@ -40,9 +43,17 @@ Each resource tab has its own filter bar with a consistent structure:
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no rows match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
 
+> **Implementation availability:** v0.5 provides Search and Tally. The **Safe to remove** chip
+> becomes live in v0.6 with consumer inventory; it must not appear from incomplete safety data.
+
 ## Networks
 
 Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Actions.
+
+> **Implementation availability:** v0.5 exposes the metadata-backed Name, Driver, Scope,
+> Attachable, and Internal columns. **Used by** and **Safe to remove?** become live in v0.6, after
+> consumer inventory combines container attachments with Swarm and Compose service references.
+> Missing, stale, or offline-agent inventory renders safety as **Unknown**, never as safe.
 
 Actions:
 
@@ -53,6 +64,11 @@ Actions:
 ## Volumes
 
 Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim candidate?, Actions.
+
+> **Implementation availability:** v0.5 exposes Name, Driver, Scope, and Mountpoint metadata. Scope
+> is retained because volumes are node-scoped in current inventory. **Used by**, **Last seen used**,
+> **Protected?**, and **Reclaim candidate?** become live in v0.6 with volume consumer and usage
+> inventory.
 
 Actions:
 
@@ -68,6 +84,11 @@ network, config, and secret removal.
 
 Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
 
+> **Implementation availability:** v0.5 exposes metadata-backed columns only. **Used by services**
+> and **Safe to remove?** become live in v0.6, when service-reference inventory includes Swarm and
+> Compose services, including scaled-to-zero services. Missing or stale reference data renders
+> safety as **Unknown**, never as safe.
+>
 > **Metadata only** — secret values are never shown or stored by Runhold. See [Security](../security.md).
 
 Actions:

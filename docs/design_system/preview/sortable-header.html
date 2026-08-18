@@ -42,12 +42,6 @@
           height: 12px;
       }
 
-      /* Spec-card-only: force the hover-reveal glyph visible on the "unsorted,
-         hovered" specimen column (pseudo states don't render in a static card). */
-      th.demo-hover .th-sort > svg {
-          opacity: .6;
-      }
-
       .desc {
           font-size: var(--text-caption);
           color: var(--fg-subtle);
@@ -58,7 +52,7 @@
   </style>
 </head>
 <body>
-<div class="lbl">Sortable column header · unsorted (hover) → ascending → descending</div>
+<div class="lbl">Sortable column header · unsorted → ascending → descending</div>
 <table class="tbl" style="margin-top:var(--space-2)">
   <thead>
   <tr>
@@ -68,7 +62,7 @@
     <th aria-sort="none" class="sortable">
       <button class="th-sort" title="Sort by driver" type="button">Driver<i data-lucide="arrow-up-down"></i></button>
     </th>
-    <th aria-sort="none" class="sortable demo-hover">
+    <th aria-sort="none" class="sortable">
       <button class="th-sort" title="Sort by scope" type="button">Scope<i data-lucide="arrow-up-down"></i></button>
     </th>
     <th aria-sort="descending" class="sortable num">
@@ -99,9 +93,9 @@
 </table>
 <div class="desc">
   The whole header content is one button; <span class="mono">aria-sort</span> lives on the <span class="mono">th</span>.
-  Unsorted columns reveal a faint <span class="mono">arrow-up-down</span> glyph on hover/focus (shown on
-  <b style="color:var(--fg)">Scope</b>); the active sort glyph is the only <span class="mono">--primary</span> element in the
-  header. Cycle: unsorted → ascending → descending → unsorted.
+  Unsorted columns keep a faint <span class="mono">arrow-up-down</span> glyph visible and strengthen it on hover/focus;
+  the active sort glyph is the only <span class="mono">--primary</span> element in the header. Cycle: unsorted → ascending
+  → descending → unsorted.
 </div>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>

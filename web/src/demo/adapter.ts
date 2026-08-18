@@ -280,6 +280,7 @@ function toNetwork(n: (typeof DL.resources.networks)[number]): Network {
     name: n.name,
     driver: n.driver,
     scope: n.scope as Network['scope'],
+    attachable: n.attachable,
     internal: n.internal,
     labels: {},
   }

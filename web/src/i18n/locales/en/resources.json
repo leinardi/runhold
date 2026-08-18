@@ -19,6 +19,7 @@
         "name": "Name",
         "driver": "Driver",
         "scope": "Scope",
+        "attachable": "Attachable",
         "internal": "Internal",
         "actions": "Actions"
       },
@@ -63,13 +64,14 @@
       "multiArchCollapse": "- {n} platforms",
       "indexDigest": "index",
       "platform": "Platform",
+      "platforms": "Platforms",
       "digest": "Digest",
       "node": "Node"
     },
     "action": {
       "inspect": "Inspect",
       "remove": "Remove",
-      "inUse": "In use — removal blocked"
+      "usageUnavailable": "Usage information unavailable — removal blocked"
     },
     "empty": {
       "networks": "No networks match this filter.",

@@ -425,6 +425,8 @@ components:
         scope:
           type: string
           enum: [swarm, local, global]
+        attachable:
+          type: boolean
         internal:
           type: boolean
         labels:
