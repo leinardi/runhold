@@ -145,6 +145,103 @@ func TestNewCredentialStore_LoadsCredentialsFromFiles(t *testing.T) {
 	assert.NotNil(t, anonAuth)
 }
 
+func TestNewCredentialStore_RejectsConflictingAliases(t *testing.T) {
+	t.Parallel()
+
+	tmpDir := t.TempDir()
+	userFile := filepath.Join(tmpDir, "user")
+	passFile := filepath.Join(tmpDir, "pass")
+
+	require.NoError(t, os.WriteFile(userFile, []byte("u"), 0o600))
+	require.NoError(t, os.WriteFile(passFile, []byte("p"), 0o600))
+
+	cfgs := []config.RegistryConfig{
+		{
+			Host: "docker.io",
+			Auth: config.RegistryAuthConfig{
+				Type:         "file",
+				UsernameFile: userFile,
+				PasswordFile: passFile,
+			},
+		},
+		{
+			Host: "registry-1.docker.io",
+			Auth: config.RegistryAuthConfig{
+				Type:         "file",
+				UsernameFile: userFile,
+				PasswordFile: passFile,
+			},
+		},
+	}
+
+	_, err := registry.NewCredentialStore(cfgs)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already configured")
+}
+
+func TestNewCredentialStore_RejectsUnparseableHost(t *testing.T) {
+	t.Parallel()
+
+	cfgs := []config.RegistryConfig{
+		{
+			Host: "not a valid host/with spaces",
+			Auth: config.RegistryAuthConfig{Type: "file"},
+		},
+	}
+
+	_, err := registry.NewCredentialStore(cfgs)
+	require.Error(t, err)
+}
+
+func TestNewCredentialStore_RejectsSchemeOnlyHost(t *testing.T) {
+	t.Parallel()
+
+	// "https://" strips down to an empty authority — it must be rejected, not
+	// silently treated as the blank-host Docker Hub alias.
+	cfgs := []config.RegistryConfig{
+		{
+			Host: "https://",
+			Auth: config.RegistryAuthConfig{Type: "file"},
+		},
+	}
+
+	_, err := registry.NewCredentialStore(cfgs)
+	require.Error(t, err)
+}
+
+func TestNewCredentialStore_AliasMatchesConfiguredHost(t *testing.T) {
+	t.Parallel()
+
+	tmpDir := t.TempDir()
+	userFile := filepath.Join(tmpDir, "user")
+	passFile := filepath.Join(tmpDir, "pass")
+
+	require.NoError(t, os.WriteFile(userFile, []byte("myuser"), 0o600))
+	require.NoError(t, os.WriteFile(passFile, []byte("mytoken"), 0o600))
+
+	cfgs := []config.RegistryConfig{
+		{
+			Host: "https://index.docker.io/v1/",
+			Auth: config.RegistryAuthConfig{
+				Type:         "file",
+				UsernameFile: userFile,
+				PasswordFile: passFile,
+			},
+		},
+	}
+
+	store, err := registry.NewCredentialStore(cfgs)
+	require.NoError(t, err)
+
+	// "docker.io" is what distribution/reference yields for a bare Docker Hub
+	// image; it must resolve to the credential configured under the legacy
+	// "https://index.docker.io/v1/" spelling.
+	auth := store.AuthFor("docker.io")
+	cfg, err := auth.Authorization()
+	require.NoError(t, err)
+	assert.Equal(t, "myuser", cfg.Username)
+}
+
 func TestNewCredentialStore_EmptyConfig(t *testing.T) {
 	t.Parallel()
 

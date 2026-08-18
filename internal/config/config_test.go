@@ -1133,3 +1133,128 @@ audit:
 		t.Fatal("Load should reject a syslog sink without an address")
 	}
 }
+
+func TestLoad_RegistryEmptyHostRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+registries:
+  - host: ""
+    auth:
+      type: file
+      username_file: /some/user
+      password_file: /some/pass
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a registries[].host that is empty")
+	}
+}
+
+func TestLoad_RegistryBlankHostRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+registries:
+  - host: "   "
+    auth:
+      type: file
+      username_file: /some/user
+      password_file: /some/pass
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a registries[].host that is whitespace-only")
+	}
+}
+
+func TestLoad_RegistryMalformedHostRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+registries:
+  - host: "not a valid host/with spaces"
+    auth:
+      type: file
+      username_file: /some/user
+      password_file: /some/pass
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a registries[].host that is not a valid registry hostname")
+	}
+}
+
+func TestLoad_RegistrySchemeOnlyHostRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+registries:
+  - host: "https://"
+    auth:
+      type: file
+      username_file: /some/user
+      password_file: /some/pass
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load should reject a registries[].host that strips down to an empty authority")
+	}
+}
+
+func TestLoad_RegistryValidHostAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+registries:
+  - host: "ghcr.io"
+    auth:
+      type: file
+      username_file: /some/user
+      password_file: /some/pass
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load should accept a valid registries[].host: %v", err)
+	}
+}

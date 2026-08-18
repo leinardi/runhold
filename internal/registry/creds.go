@@ -26,6 +26,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
 
 const (
@@ -67,6 +68,19 @@ func NewCredentialStore(configs []config.RegistryConfig) (*CredentialStore, erro
 	for idx := range configs {
 		regCfg := &configs[idx]
 
+		canonicalHost, err := hostnorm.Normalize(regCfg.Host)
+		if err != nil {
+			return nil, fmt.Errorf("registry %q: %w", regCfg.Host, err)
+		}
+
+		if _, exists := store.entries[canonicalHost]; exists {
+			return nil, fmt.Errorf( //nolint:err113 // dynamic value: config-supplied host alias collision
+				"registry %q: normalizes to %q, which is already configured by another registries[] entry",
+				regCfg.Host,
+				canonicalHost,
+			)
+		}
+
 		if regCfg.Auth.Password != "" {
 			return nil, fmt.Errorf( //nolint:err113 // plaintext password rejection is a deliberate security gate
 				"registry %q: plaintext password is not allowed; use password_file or password_env instead",
@@ -95,18 +109,24 @@ func NewCredentialStore(configs []config.RegistryConfig) (*CredentialStore, erro
 			return nil, fmt.Errorf("registry %q: %w", regCfg.Host, credErr)
 		}
 
-		store.entries[regCfg.Host] = cred
+		store.entries[canonicalHost] = cred
 	}
 
 	return store, nil
 }
 
 // AuthFor returns an authn.Authenticator for the given registry hostname.
-// Returns authn.Anonymous for hosts not present in the store.
+// Returns authn.Anonymous for hosts not present in the store, including a
+// host that fails to normalize.
 //
 //nolint:ireturn // authn.Authenticator is the stable interface boundary from go-containerregistry
 func (cs *CredentialStore) AuthFor(host string) authn.Authenticator {
-	cred, ok := cs.entries[host]
+	canonicalHost, err := hostnorm.Normalize(host)
+	if err != nil {
+		return authn.Anonymous
+	}
+
+	cred, ok := cs.entries[canonicalHost]
 	if !ok {
 		return authn.Anonymous
 	}

@@ -34,6 +34,8 @@ import (
 	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 	"github.com/robfig/cron/v3"
+
+	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
 
 const (
@@ -642,7 +644,41 @@ func Load(configPath string) (*Config, error) {
 		return nil, err
 	}
 
+	err = validateRegistries(cfg.Registries)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+// validateRegistries rejects an empty or unparseable registries[].host at
+// load, using the same internal/registry/hostnorm helper that
+// internal/registry.NewCredentialStore keys its credential store on —
+// internal/registry itself cannot be imported here (it already imports
+// config), but hostnorm has no dependency on either package. A blank host is
+// rejected explicitly rather than through hostnorm.Normalize, which treats it
+// as the Docker Hub alias rather than a configuration mistake: an operator
+// who configures registries[].host must name a registry, not rely on a
+// silent default. Duplicate-alias detection still happens in
+// NewCredentialStore, which sees the full set of configured hosts.
+func validateRegistries(configs []RegistryConfig) error {
+	for idx := range configs {
+		host := strings.TrimSpace(configs[idx].Host)
+		if host == "" {
+			return fmt.Errorf( //nolint:err113 // dynamic value: index into user config
+				"registries[%d].host: must not be empty",
+				idx,
+			)
+		}
+
+		_, err := hostnorm.Normalize(configs[idx].Host)
+		if err != nil {
+			return fmt.Errorf("registries[%d].host %q: %w", idx, configs[idx].Host, err)
+		}
+	}
+
+	return nil
 }
 
 // reservedMetricsPaths are controller routes a metrics endpoint may not shadow. Registering a
