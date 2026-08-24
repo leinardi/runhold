@@ -172,6 +172,10 @@ type Runner struct {
 	bus       *eventbus.Bus
 	locks     *LockManager
 	jobs      map[string]JobDefinition
+	// registryHosts is the configured registries[].host list, set via SetRegistryHosts. Nil by
+	// default (in particular in every existing test constructing a Runner directly), which simply
+	// disables the unmatched-host warning below rather than requiring every caller to supply it.
+	registryHosts []string
 }
 
 // NewRunner returns a Runner for the given normalized job set.
@@ -198,6 +202,13 @@ func NewRunner(
 		locks:     locks,
 		jobs:      jobMap,
 	}
+}
+
+// SetRegistryHosts supplies the configured registries[].host list used by the unmatched-host
+// warning logged after each scan-type job run (images.md §9.10.1). Optional: a Runner with no
+// hosts set simply skips the check.
+func (rn *Runner) SetRegistryHosts(hosts []string) {
+	rn.registryHosts = hosts
 }
 
 // Jobs returns the configured jobs, sorted by name.
@@ -396,6 +407,11 @@ func (rn *Runner) runTargets(
 	// runID through every discover/evaluate call.
 	ctx = audit.ContextWithRunID(ctx, runID)
 
+	// Deferred (closure, not a bound call) so it fires last — after every statement below,
+	// including the persist/audit/publish bookkeeping further down — and reads ctx's value at
+	// that point rather than its value here, since ctx was just reassigned above.
+	defer func() { rn.warnUnmatchedIfScan(ctx, job) }()
+
 	// Scheduled prune never overrides runhold.prune.protect (labels.md); only a manual trigger of
 	// the prune job itself may request it.
 	effectiveOverride := opts.Override && job.Type == JobTypePrune &&
@@ -480,6 +496,28 @@ func (rn *Runner) runTargets(
 	return report, nil
 }
 
+// warnUnmatchedIfScan runs the unmatched-registry-host check (images.md §9.10.1) at the terminal
+// point of every scan-type run attempt. Both call sites — a deferred call in runTargets and
+// another in recordSkippedRun — fire only after that function's own terminal bookkeeping
+// (finishRun, audit, job.run_completed) has already run, never before it. runTargets' defer
+// covers both the success path and target-discovery failure (failRun, its only caller, does not
+// call this itself — runTargets' defer already covers everything failRun returns through);
+// recordSkippedRun covers a run blocked entirely by job-type lock contention. Together every
+// terminal outcome of a scan-type run attempt is covered exactly once, and each fires after
+// whatever that attempt actually did (or didn't) do, on inventory no older than that outcome.
+//
+// The check runs on a context detached from the caller's cancellation (context.WithoutCancel):
+// for the manual HTTP trigger, ctx is the request context, and a client disconnect must not also
+// cancel this diagnostic check, which reads its own local, unrelated inventory rather than
+// anything the caller's request is waiting on.
+func (rn *Runner) warnUnmatchedIfScan(ctx context.Context, job *JobDefinition) {
+	if job.Type != JobTypeScan {
+		return
+	}
+
+	imagecheck.WarnUnmatchedRegistryHosts(context.WithoutCancel(ctx), rn.queries, rn.registryHosts)
+}
+
 // failRun handles a run that could not proceed past target discovery: the persisted row (if any)
 // is finished as failed, a failure audit event is recorded, and job.run_completed is published
 // with status=failed, so a discovery error never leaves a durable row stuck at status=running.
@@ -491,6 +529,9 @@ func (rn *Runner) failRun(
 	started time.Time,
 	runErr error,
 ) (RunReport, error) {
+	// No warnUnmatchedIfScan call here: failRun's only caller is runTargets, whose own deferred
+	// call already fires after this function returns — calling it here too would just repeat the
+	// same inventory reads and log line for no benefit.
 	ended := time.Now().UTC()
 
 	if opts.Persist {
@@ -586,6 +627,10 @@ func (rn *Runner) recordSkippedRun(
 	started time.Time,
 	holder HolderInfo,
 ) (RunReport, error) {
+	// Deferred so it fires last, after this function's own terminal bookkeeping (finishRun,
+	// recordSkipAudit) below rather than before it.
+	defer func() { rn.warnUnmatchedIfScan(ctx, job) }()
+
 	reason := fmt.Sprintf(
 		"skipped: a %s job run (%s, trigger=%s) is already active",
 		job.Type, holder.RunID, holder.Trigger,

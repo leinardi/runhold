@@ -180,6 +180,7 @@ func New(
 	pruner := maintenance.NewPruner(agentDispatcher)
 	locks := maintenance.NewLockManager()
 	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
+	runner.SetRegistryHosts(registryHosts)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
 	nodesHdl := nodes.New(queries, agentDispatcher, runner)
@@ -267,6 +268,14 @@ func (srv *Server) StartupSweep(ctx context.Context) {
 		}
 
 		logger.L().Info("starting startup image-check sweep")
+
+		// Runs before CheckAll, not after: the unmatched-host check only needs the services and
+		// containers already collected by regular inventory, not anything CheckAll's registry
+		// digest lookups produce — and CheckAll's registry HTTP calls have no bound on how long an
+		// unreachable or stalled registry can take, which would otherwise delay this one-time
+		// startup validation of the operator's own registries[].host config (images.md §9.10.1)
+		// indefinitely, or forever if CheckAll never returns.
+		imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
 
 		summary, err := srv.engine.CheckAll(ctx)
 		if err != nil {

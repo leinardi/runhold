@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -696,6 +698,319 @@ func TestRunner_Run_Skipped_AuditEventCarriesRunID(t *testing.T) {
 
 	if events[0].RunID != report.RunID {
 		t.Errorf("RunID = %q, want %q", events[0].RunID, report.RunID)
+	}
+}
+
+// logCapture is a minimal slog.Handler that records every log record's message, letting a test
+// assert a warning fired without depending on log output formatting.
+type logCapture struct {
+	mu   sync.Mutex
+	msgs []string
+}
+
+func (*logCapture) Enabled(context.Context, slog.Level) bool { return true }
+
+//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+func (lc *logCapture) Handle(_ context.Context, rec slog.Record) error {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+
+	lc.msgs = append(lc.msgs, rec.Message)
+
+	return nil
+}
+
+func (lc *logCapture) WithAttrs(_ []slog.Attr) slog.Handler { return lc }
+func (lc *logCapture) WithGroup(_ string) slog.Handler      { return lc }
+
+func (lc *logCapture) messages() []string {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+
+	return append([]string(nil), lc.msgs...)
+}
+
+func withCapturedLogs(t *testing.T) *logCapture {
+	t.Helper()
+
+	capture := &logCapture{}
+	original := logger.L()
+
+	logger.Set(slog.New(capture))
+
+	t.Cleanup(func() {
+		logger.Set(original)
+	})
+
+	return capture
+}
+
+// TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning locks in that the
+// unmatched-registry-host check (images.md §9.10.1) runs for every scan-type run before target
+// discovery can fail and return early via failRun — not only on the success path. Target
+// discovery and the warning check share the same services table here, so forcing discovery to
+// fail also makes the warning check itself fail; what this test proves is that the warning check
+// was reached at all (its own failure is logged) despite the run going on to fail.
+func TestRunner_Run_ScanJob_FailedDiscovery_StillAttemptsUnmatchedHostWarning(t *testing.T) {
+	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger, which would race
+	// against every other parallel test in this package.
+	capture := withCapturedLogs(t)
+
+	sqlDB, queries := newTestQueriesAndDB(t)
+
+	_, err := sqlDB.ExecContext(context.Background(), "DROP TABLE services")
+	if err != nil {
+		t.Fatalf("drop services table: %v", err)
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		&recordingAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetRegistryHosts([]string{"ghrc.io"})
+
+	_, err = runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true},
+	)
+	if err == nil {
+		t.Fatal("expected an error when target discovery fails")
+	}
+
+	found := false
+
+	for _, msg := range capture.messages() {
+		if strings.Contains(msg, "check configured registry hosts against tracked images failed") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf(
+			"expected the unmatched-host check to have been attempted despite discovery failing, got: %v",
+			capture.messages(),
+		)
+	}
+}
+
+// TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost locks in that the
+// unmatched-registry-host check runs on a context detached from the caller's cancellation. The
+// manual HTTP trigger path passes the request context into Run; a client disconnect canceling
+// that context before Run returns must not also prevent this diagnostic check's own (unrelated)
+// inventory reads from completing.
+func TestRunner_Run_ScanJob_CanceledCallerContext_StillWarnsUnmatchedHost(t *testing.T) {
+	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
+	capture := withCapturedLogs(t)
+
+	queries := newTestQueries(t)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		&recordingAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetRegistryHosts([]string{"ghrc.io"})
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, _ = runner.Run(
+		canceledCtx,
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerManual, Actor: "roberto", Persist: false},
+	)
+
+	found := false
+
+	for _, msg := range capture.messages() {
+		if strings.Contains(msg, "matches no tracked image") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf(
+			"expected the unmatched-host warning despite a canceled caller context, got: %v",
+			capture.messages(),
+		)
+	}
+}
+
+// TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost locks in that a scan run that discovers and
+// evaluates its targets successfully still triggers the unmatched-registry-host check afterward —
+// the terminal-path placement covers the ordinary success case, not only discovery failure or a
+// lock-skipped attempt.
+func TestRunner_Run_ScanJob_Completes_WarnsUnmatchedHost(t *testing.T) {
+	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
+	capture := withCapturedLogs(t)
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		&recordingAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetRegistryHosts([]string{"ghrc.io"})
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: false},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Status != "completed" {
+		t.Fatalf("Status = %q, want completed", report.Status)
+	}
+
+	found := false
+
+	for _, msg := range capture.messages() {
+		if strings.Contains(msg, "matches no tracked image") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf(
+			"expected the unmatched-host warning after a completed scan run, got: %v",
+			capture.messages(),
+		)
+	}
+}
+
+// orderRecorder captures the relative order in which independent parts of a run fire, so a test
+// can assert on ordering directly rather than merely on presence.
+type orderRecorder struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (or *orderRecorder) record(name string) {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	or.events = append(or.events, name)
+}
+
+func (or *orderRecorder) recorded() []string {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	return append([]string(nil), or.events...)
+}
+
+// orderTrackingAuditor records "audit" into a shared orderRecorder on every audit event, standing
+// in for a run's terminal bookkeeping (finishRun/recordRunAudit both precede the audit write or
+// happen alongside it in runTargets).
+type orderTrackingAuditor struct {
+	order *orderRecorder
+}
+
+func (a *orderTrackingAuditor) Record(_ context.Context, _ *audit.Event) error {
+	a.order.record("audit")
+
+	return nil
+}
+
+// orderTrackingHandler is a slog.Handler that records "warn" into a shared orderRecorder whenever
+// the unmatched-host warning is logged, alongside whatever else logCapture already does.
+type orderTrackingHandler struct {
+	*logCapture
+
+	order *orderRecorder
+}
+
+//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) error {
+	if strings.Contains(rec.Message, "matches no tracked image") {
+		oh.order.record("warn")
+	}
+
+	return oh.logCapture.Handle(ctx, rec)
+}
+
+// TestRunner_Run_ScanJob_Completes_WarnOrderedAfterTerminalBookkeeping locks in that the
+// unmatched-host warning fires strictly after a completed run's own terminal bookkeeping (the
+// audit write in recordRunAudit) rather than before it — a warning that merely exists somewhere
+// in the log after Run returns is not enough to prove it did not fire too early and potentially
+// delay or interleave with that bookkeeping.
+func TestRunner_Run_ScanJob_Completes_WarnOrderedAfterTerminalBookkeeping(t *testing.T) {
+	// Not t.Parallel(): mutates the process-wide logger via withCapturedLogs.
+	order := &orderRecorder{}
+	capture := withCapturedLogs(t)
+	logger.Set(slog.New(&orderTrackingHandler{logCapture: capture, order: order}))
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		&orderTrackingAuditor{order: order},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetRegistryHosts([]string{"ghrc.io"})
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: false},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	events := order.recorded()
+
+	auditIdx, warnIdx := -1, -1
+
+	for i, ev := range events {
+		switch ev {
+		case "audit":
+			if auditIdx == -1 {
+				auditIdx = i
+			}
+		case "warn":
+			if warnIdx == -1 {
+				warnIdx = i
+			}
+		}
+	}
+
+	if auditIdx == -1 || warnIdx == -1 {
+		t.Fatalf("expected both an audit event and a warn event, got: %v", events)
+	}
+
+	if warnIdx < auditIdx {
+		t.Errorf(
+			"expected the unmatched-host warning to fire after the run's audit write, got order: %v",
+			events,
+		)
 	}
 }
 
