@@ -42,7 +42,7 @@ func classifyRunReport(report *maintenance.RunReport) (event EventName, summary 
 	case maintenance.JobTypeDigestRefresh:
 		return classifyDigestRefresh(report)
 	case maintenance.JobTypeScan:
-		return EventImageScanCompleted, scanSummary(report), true
+		return classifyScan(report)
 	case maintenance.JobTypePrune:
 		return classifyPrune(report)
 	default:
@@ -82,6 +82,27 @@ func classifyDigestRefresh(report *maintenance.RunReport) (EventName, string, bo
 		return EventDigestRefreshSkipped,
 			fmt.Sprintf("no changes across %d targets", report.Summary.Scanned), true
 	}
+}
+
+// classifyScan classifies a completed monitor-only scan run. image_scan.failed follows
+// notify.on_failure and is never suppressed by notify.on_success — a run with failed checks is
+// not a successful run (notifications.md: "must not be suppressible by the same notify.on_success
+// policy that silences a clean scan"), matching digest_refresh.failed's independence from
+// notify.on_success.
+func classifyScan(report *maintenance.RunReport) (EventName, string, bool) {
+	if report.Summary.Failed > 0 {
+		if !report.Notify.OnFailure {
+			return "", "", false
+		}
+
+		return EventImageScanFailed, scanSummary(report), true
+	}
+
+	if !report.Notify.OnSuccess {
+		return "", "", false
+	}
+
+	return EventImageScanCompleted, scanSummary(report), true
 }
 
 func scanSummary(report *maintenance.RunReport) string {

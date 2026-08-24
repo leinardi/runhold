@@ -34,6 +34,11 @@ const (
 	EventDigestRefreshSkipped EventName = "digest_refresh.skipped"
 	EventDigestRefreshFailed  EventName = "digest_refresh.failed"
 	EventImageScanCompleted   EventName = "image_scan.completed"
+	EventImageScanFailed      EventName = "image_scan.failed"
+	// EventImageCheckStale fires when an image has had no successful registry check within the
+	// configured staleness threshold (images.md §9.10.4) — emitted by the check engine at the end
+	// of each scan run, not derived from a RunReport like the other scan events.
+	EventImageCheckStale EventName = "image_check.stale"
 
 	// EventReleaseMajorAvailable and EventReleaseMinorPatchAvailable are registered here so
 	// routing config can reference them today, but nothing emits them yet — release detection
@@ -61,6 +66,8 @@ var EventNames = []EventName{
 	EventDigestRefreshSkipped,
 	EventDigestRefreshFailed,
 	EventImageScanCompleted,
+	EventImageScanFailed,
+	EventImageCheckStale,
 	EventReleaseMajorAvailable,
 	EventReleaseMinorPatchAvailable,
 	EventPruneCompleted,
@@ -96,11 +103,13 @@ const (
 // criticalEvents and warningEvents back DefaultSeverity; any event absent from both is SeverityInfo.
 var criticalEvents = map[EventName]bool{
 	EventDigestRefreshFailed: true,
+	EventImageScanFailed:     true,
 	EventPruneFailed:         true,
 	EventServiceUpdateFailed: true,
 }
 
 var warningEvents = map[EventName]bool{
+	EventImageCheckStale:        true,
 	EventPruneThresholdExceeded: true,
 	EventAgentOffline:           true,
 	EventNodeUnhealthy:          true,

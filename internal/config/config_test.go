@@ -560,6 +560,24 @@ func TestLoad_DigestRefreshNotifyDefaults(t *testing.T) {
 	}
 }
 
+func TestLoad_ImageScanNotifyDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	notifyCfg := cfg.Maintenance.ImageScan.Notify
+	if notifyCfg.OnSuccess {
+		t.Error("default ImageScan.Notify.OnSuccess should be false")
+	}
+
+	if !notifyCfg.OnFailure {
+		t.Error("default ImageScan.Notify.OnFailure should be true")
+	}
+}
+
 func TestLoad_PruneNotifyReclaimedSpaceInvalidRejected(t *testing.T) {
 	t.Parallel()
 
@@ -713,6 +731,33 @@ notifications:
   routes:
     - match:
         event: digest_refresh.failed
+      send_to: []
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+}
+
+func TestLoad_NotificationsRouteImageScanFailedAndImageCheckStaleAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+notifications:
+  routes:
+    - match:
+        event: image_scan.failed
+      send_to: []
+    - match:
+        event: image_check.stale
       send_to: []
 `
 

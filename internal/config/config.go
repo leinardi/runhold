@@ -163,6 +163,9 @@ maintenance:
     enabled: false
     schedule: "30 8 * * *"
     mode: monitor-only
+    notify:
+      on_success: false
+      on_failure: true
   prune:
     enabled: false
     schedule: "30 4 * * 0"
@@ -415,11 +418,19 @@ type DigestRefreshJobConfig struct {
 	Notify      DigestRefreshNotifyConfig `koanf:"notify"`
 }
 
+// ImageScanNotifyConfig configures scan-run notifications (maintenance.md §10.4, notifications.md).
+// No OnChange key: a monitor-only scan never changes anything, only succeeds or fails.
+type ImageScanNotifyConfig struct {
+	OnSuccess bool `koanf:"on_success"`
+	OnFailure bool `koanf:"on_failure"`
+}
+
 // ImageScanJobConfig configures the scheduled monitor-only image scan job (maintenance.md §10.4).
 type ImageScanJobConfig struct {
-	Enabled  bool   `koanf:"enabled"`
-	Schedule string `koanf:"schedule"`
-	Mode     string `koanf:"mode"`
+	Enabled  bool                  `koanf:"enabled"`
+	Schedule string                `koanf:"schedule"`
+	Mode     string                `koanf:"mode"`
+	Notify   ImageScanNotifyConfig `koanf:"notify"`
 }
 
 // pruneTargetAll is the sentinel value for PruneTargetsConfig.Nodes meaning "every node" rather
@@ -981,7 +992,7 @@ func validateNotificationChannels(cfg *NotificationChannelsConfig) error {
 	return nil
 }
 
-// validNotificationEventNames are the 13 canonical event names from notifications.md "Canonical
+// validNotificationEventNames are the 15 canonical event names from notifications.md "Canonical
 // Event Names" — the same set internal/notify.EventNames registers. Duplicated here (rather than
 // importing internal/notify) because internal/notify already imports this package for
 // NotificationsConfig; keep the two lists in sync when notifications.md's registry changes.
@@ -990,6 +1001,8 @@ var validNotificationEventNames = map[string]bool{
 	"digest_refresh.skipped":        true,
 	"digest_refresh.failed":         true,
 	"image_scan.completed":          true,
+	"image_scan.failed":             true,
+	"image_check.stale":             true,
 	"release.major_available":       true,
 	"release.minor_patch_available": true,
 	"prune.completed":               true,

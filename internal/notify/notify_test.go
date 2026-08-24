@@ -294,7 +294,7 @@ func TestNotifier_PruneFailedTakesPriorityOverThreshold(t *testing.T) {
 	}
 }
 
-func TestNotifier_ImageScanAlwaysCompletes(t *testing.T) {
+func TestNotifier_ImageScanCompletes_WhenOnSuccess(t *testing.T) {
 	t.Parallel()
 
 	bus := eventbus.New()
@@ -308,12 +308,94 @@ func TestNotifier_ImageScanAlwaysCompletes(t *testing.T) {
 		JobType: maintenance.JobTypeScan,
 		Summary: maintenance.RunSummary{Scanned: 5},
 		Ended:   time.Now(),
+		Notify:  maintenance.NotifyPolicy{OnSuccess: true},
 	}
 	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
 
 	note := waitForOneCall(t, webhook)
 	if note.Event != notify.EventImageScanCompleted {
 		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageScanCompleted)
+	}
+}
+
+func TestNotifier_ImageScanCompleted_SuppressedWithoutOnSuccess(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	report := &maintenance.RunReport{
+		JobName: "image-scan",
+		JobType: maintenance.JobTypeScan,
+		Summary: maintenance.RunSummary{Scanned: 5},
+		Ended:   time.Now(),
+		// Notify.OnSuccess left false: a clean scan with notify.on_success: false must be silent.
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf("expected a clean scan without on_success to never notify, got %+v", calls)
+	}
+}
+
+func TestNotifier_ImageScanFailed_WhenOnFailure(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	report := &maintenance.RunReport{
+		JobName: "image-scan",
+		JobType: maintenance.JobTypeScan,
+		Summary: maintenance.RunSummary{Scanned: 5, Failed: 2},
+		Ended:   time.Now(),
+		Notify:  maintenance.NotifyPolicy{OnFailure: true},
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	note := waitForOneCall(t, webhook)
+	if note.Event != notify.EventImageScanFailed {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageScanFailed)
+	}
+}
+
+// TestNotifier_ImageScanFailed_NotSuppressedByOnSuccess locks in notifications.md's rule:
+// image_scan.failed is never suppressible by notify.on_success — only notify.on_failure gates it.
+// A failing scan run with on_success: true but on_failure: false must stay silent, and one with
+// on_failure: true but on_success: false must still notify.
+func TestNotifier_ImageScanFailed_NotSuppressedByOnSuccess(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	report := &maintenance.RunReport{
+		JobName: "image-scan",
+		JobType: maintenance.JobTypeScan,
+		Summary: maintenance.RunSummary{Scanned: 5, Failed: 2},
+		Ended:   time.Now(),
+		Notify:  maintenance.NotifyPolicy{OnSuccess: true, OnFailure: false},
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := webhook.received(); len(calls) != 0 {
+		t.Errorf(
+			"expected a failing scan with on_success but not on_failure to stay silent, got %+v",
+			calls,
+		)
 	}
 }
 
@@ -769,6 +851,8 @@ func TestEventName_Emitted(t *testing.T) {
 		notify.EventDigestRefreshSkipped,
 		notify.EventDigestRefreshFailed,
 		notify.EventImageScanCompleted,
+		notify.EventImageScanFailed,
+		notify.EventImageCheckStale,
 		notify.EventPruneCompleted,
 		notify.EventPruneThresholdExceeded,
 		notify.EventPruneFailed,
@@ -789,6 +873,81 @@ func TestEventName_Emitted(t *testing.T) {
 			"EventNames has %d entries, want %d",
 			len(notify.EventNames),
 			len(deferred)+len(emitted),
+		)
+	}
+}
+
+// TestEventName_DefaultSeverity_ImageScanFailedAndImageCheckStale locks in the severities assigned
+// in 1.4: image_scan.failed matches digest_refresh.failed/prune.failed as critical, and
+// image_check.stale matches the other staleness/degradation-style warnings.
+func TestEventName_DefaultSeverity_ImageScanFailedAndImageCheckStale(t *testing.T) {
+	t.Parallel()
+
+	if got := notify.EventImageScanFailed.DefaultSeverity(); got != notify.SeverityCritical {
+		t.Errorf(
+			"EventImageScanFailed.DefaultSeverity() = %q, want %q",
+			got,
+			notify.SeverityCritical,
+		)
+	}
+
+	if got := notify.EventImageCheckStale.DefaultSeverity(); got != notify.SeverityWarning {
+		t.Errorf(
+			"EventImageCheckStale.DefaultSeverity() = %q, want %q",
+			got,
+			notify.SeverityWarning,
+		)
+	}
+}
+
+// TestNotifier_ImageScanFailed_RoutesBySeverity locks in that image_scan.failed's critical
+// severity actually drives routing end to end: a route matching only `severity: critical` (no
+// event filter) catches a failing scan run, and a route matching only `severity: warning` does
+// not.
+func TestNotifier_ImageScanFailed_RoutesBySeverity(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	critical := newFakeChannel()
+	warning := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{
+		Routes: []config.NotificationRouteConfig{
+			{
+				Match:  config.NotificationRouteMatch{Severity: "critical"},
+				SendTo: []string{"critical"},
+			},
+			{
+				Match:  config.NotificationRouteMatch{Severity: "warning"},
+				SendTo: []string{"warning"},
+			},
+		},
+	}, map[string]notify.Channel{"critical": critical, "warning": warning})
+
+	report := &maintenance.RunReport{
+		JobName: "image-scan",
+		JobType: maintenance.JobTypeScan,
+		Summary: maintenance.RunSummary{Scanned: 5, Failed: 2},
+		Ended:   time.Now(),
+		Notify:  maintenance.NotifyPolicy{OnFailure: true},
+	}
+	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+
+	note := waitForOneCall(t, critical)
+	if note.Event != notify.EventImageScanFailed {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageScanFailed)
+	}
+
+	if note.Severity != notify.SeverityCritical {
+		t.Errorf("Severity = %q, want %q", note.Severity, notify.SeverityCritical)
+	}
+
+	time.Sleep(20 * time.Millisecond)
+
+	if calls := warning.received(); len(calls) != 0 {
+		t.Errorf(
+			"expected the severity:warning route to never match a critical event, got %+v",
+			calls,
 		)
 	}
 }

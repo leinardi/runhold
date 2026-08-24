@@ -53,7 +53,7 @@ const jobSourceFile = "file"
 // carried on RunReport so internal/notify can classify a completed run without holding its own
 // copy of maintenance config. OnChange and OnReclaimedSpaceOver are job-type-specific: OnChange
 // only applies to digest-refresh jobs; OnReclaimedSpaceOver only applies to prune jobs. The scan
-// job has no notify config, so its JobDefinition carries the zero value.
+// job carries OnSuccess/OnFailure only, leaving OnChange/OnReclaimedSpaceOver at their zero value.
 type NotifyPolicy struct {
 	OnSuccess bool
 	OnChange  bool
@@ -79,7 +79,7 @@ type JobDefinition struct {
 	Jitter       time.Duration             // prune only; scheduler start-delay upper bound
 	PruneTargets config.PruneTargetsConfig // prune only
 	PrunePolicy  config.PrunePolicyConfig  // prune only
-	Notify       NotifyPolicy              // digest_refresh and prune only; zero value for scan
+	Notify       NotifyPolicy              // OnChange (digest_refresh) / OnReclaimedSpaceOver (prune) unused by scan
 }
 
 // JobsFromConfig normalizes the maintenance config into the internal job list. All jobs are
@@ -118,6 +118,10 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 			Schedule: cfg.ImageScan.Schedule,
 			Location: loc,
 			Source:   jobSourceFile,
+			Notify: NotifyPolicy{
+				OnSuccess: cfg.ImageScan.Notify.OnSuccess,
+				OnFailure: cfg.ImageScan.Notify.OnFailure,
+			},
 		},
 		{
 			Name:         JobNamePrune,
