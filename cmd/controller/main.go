@@ -111,12 +111,18 @@ func run() error {
 		queries,
 		regClient,
 	)
+	// StartNotifications must run before StartupSweep: the sweep can publish image_check.stale
+	// (images.md §9.10.4) once its timer fires, and the notifier only sees events published after
+	// it has subscribed — the bus has no history/replay, so a sweep that publishes before the
+	// notifier is listening would lose that notification permanently, with no signal that it
+	// happened. The sweep's delay before firing is just timing, not a synchronization guarantee,
+	// so this only actually works if construction order puts the subscribe first.
+	srv.StartNotifications(ctx)
 	srv.StartupSweep(ctx)
 	srv.StartEventRetention(ctx, cfg.Events)
 	srv.StartTaskRetention(ctx, cfg.Tasks)
 	srv.StartServiceUpdateHistoryRetention(ctx, cfg.ServiceUpdateHistory)
 	srv.StartMaintenance(ctx)
-	srv.StartNotifications(ctx)
 	srv.StartNotificationRetention(ctx, &cfg.Notifications)
 
 	log.Info("listening", slog.String("addr", cfg.Server.Addr))

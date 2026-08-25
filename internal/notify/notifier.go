@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/metrics"
@@ -42,6 +43,7 @@ const (
 	resourceTypeAgent   = "agent"
 	resourceTypeNode    = "node"
 	resourceTypeService = "service"
+	resourceTypeImage   = "image"
 )
 
 // swarmNodeStateReady is Docker's NodeState value for a healthy node (github.com/docker/docker
@@ -282,6 +284,11 @@ func (notifier *Notifier) handle(ctx context.Context, evt eventbus.Event) {
 		if ok {
 			notifier.handleServiceUpdateStatus(ctx, payload)
 		}
+	case eventbus.EventImageCheckStale:
+		payload, ok := evt.Payload.([]imagecheck.StaleImage)
+		if ok {
+			notifier.handleImageCheckStale(ctx, payload)
+		}
 	default:
 	}
 }
@@ -411,6 +418,47 @@ func (notifier *Notifier) handleServiceUpdateStatus(
 	}
 }
 
+// handleImageCheckStale turns an image_check.stale bus event — one batched event per scan run,
+// carrying every currently-stale row (imagecheck.PublishStaleImageChecks) — into one notification
+// per row. Dedup identity is (imageRef, platform) — the image_checks primary key (images.md
+// §9.10.4) — via imageCheckResourceID, so the standard dedup window governs repeats rather than
+// any suppression here: a persistently stale image keeps reporting once per window, and there is
+// no "recovered" event — staleness simply stops being reported once a later check advances
+// last_success_at.
+func (notifier *Notifier) handleImageCheckStale(
+	ctx context.Context,
+	staleImages []imagecheck.StaleImage,
+) {
+	for idx := range staleImages {
+		stale := &staleImages[idx]
+		if stale.ImageRef == "" {
+			continue
+		}
+
+		summary := fmt.Sprintf(
+			"%s (%s) has had no successful registry check within the staleness threshold",
+			stale.ImageRef, stale.Platform,
+		)
+
+		if stale.LastSuccessAt != "" {
+			summary = fmt.Sprintf(
+				"%s (%s) last succeeded at %s, beyond the staleness threshold",
+				stale.ImageRef, stale.Platform, stale.LastSuccessAt,
+			)
+		}
+
+		notifier.dispatch(ctx, &Notification{
+			Event:        EventImageCheckStale,
+			Severity:     EventImageCheckStale.DefaultSeverity(),
+			ResourceType: resourceTypeImage,
+			ResourceID:   imageCheckResourceID(stale.ImageRef, stale.Platform),
+			Summary:      summary,
+			Link:         imageLink(),
+			OccurredAt:   time.Now(),
+		})
+	}
+}
+
 // dispatch applies routing, then dedup, then delivers to every resolved channel. Route matching
 // runs first so an unrouted notification never consumes a dedup slot.
 func (notifier *Notifier) dispatch(ctx context.Context, note *Notification) {
@@ -525,4 +573,15 @@ func runLink(jobName, runID string) string {
 
 func serviceLink(serviceID string) string {
 	return "/workloads/" + serviceID
+}
+
+func imageLink() string {
+	return "/resources/images"
+}
+
+// imageCheckResourceID builds the dedup/routing resource identity for an image_checks row —
+// (image_ref, platform), the table's primary key — so two platforms of the same image ref dedup
+// independently.
+func imageCheckResourceID(imageRef, platform string) string {
+	return imageRef + "@" + platform
 }

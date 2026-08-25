@@ -213,3 +213,52 @@ func TestJobsFromConfig_InvalidTimezone(t *testing.T) {
 		t.Fatal("expected error for invalid timezone")
 	}
 }
+
+func TestJobsFromConfig_ImageScanNotifyAndStaleAfterPropagate(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.MaintenanceConfig{
+		Timezone: "UTC",
+		ImageScan: config.ImageScanJobConfig{
+			Enabled:  true,
+			Schedule: "30 8 * * *",
+			Notify: config.ImageScanNotifyConfig{
+				OnSuccess: true,
+				OnFailure: true,
+			},
+			StaleAfter: 24 * time.Hour,
+		},
+	}
+
+	jobs, err := maintenance.JobsFromConfig(cfg)
+	if err != nil {
+		t.Fatalf("JobsFromConfig: %v", err)
+	}
+
+	var scanJob maintenance.JobDefinition
+
+	found := false
+
+	for _, job := range jobs {
+		if job.Name == maintenance.JobNameImageScan {
+			scanJob = job
+			found = true
+		}
+	}
+
+	if !found {
+		t.Fatal("expected image-scan job to be present")
+	}
+
+	if !scanJob.Notify.OnSuccess {
+		t.Error("scanJob.Notify.OnSuccess = false, want true")
+	}
+
+	if !scanJob.Notify.OnFailure {
+		t.Error("scanJob.Notify.OnFailure = false, want true")
+	}
+
+	if scanJob.StaleAfter != 24*time.Hour {
+		t.Errorf("scanJob.StaleAfter = %s, want 24h", scanJob.StaleAfter)
+	}
+}

@@ -744,6 +744,14 @@ components:
           type: string
           format: date-time
           nullable: true
+        lastSuccessAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            Timestamp of the last successful check for this (imageRef, platform) — distinct from
+            lastCheckAt, which advances on every check attempt including failures. Null when no
+            check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
         anonymous:
           type: boolean
           nullable: true

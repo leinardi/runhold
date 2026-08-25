@@ -111,6 +111,7 @@ type Server struct {
 	scheduler          *scheduler.Scheduler
 	notifier           *notify.Notifier
 	sinkStatus         audit.SinkStatusProvider
+	bus                *eventbus.Bus
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -152,6 +153,7 @@ func New(
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
+	imagesHdl.SetStaleDetection(bus, maintenanceCfg.ImageScan.StaleAfter)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
@@ -223,6 +225,7 @@ func New(
 		hub:                agentHub,
 		dispatcher:         agentDispatcher,
 		runner:             runner,
+		bus:                bus,
 		scheduler:          sched,
 		notifier:           notifier,
 	}
@@ -267,28 +270,49 @@ func (srv *Server) StartupSweep(ctx context.Context) {
 		case <-time.After(startupSweepDelay):
 		}
 
-		logger.L().Info("starting startup image-check sweep")
-
-		// Runs before CheckAll, not after: the unmatched-host check only needs the services and
-		// containers already collected by regular inventory, not anything CheckAll's registry
-		// digest lookups produce — and CheckAll's registry HTTP calls have no bound on how long an
-		// unreachable or stalled registry can take, which would otherwise delay this one-time
-		// startup validation of the operator's own registries[].host config (images.md §9.10.1)
-		// indefinitely, or forever if CheckAll never returns.
-		imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
-
-		summary, err := srv.engine.CheckAll(ctx)
-		if err != nil {
-			logger.L().Warn("startup image-check sweep failed", slog.String("err", err.Error()))
-
-			return
-		}
-
-		logger.L().Info("startup image-check sweep complete",
-			slog.Int("checked", summary.Checked),
-			slog.Int("updateAvailable", summary.UpdateAvailable),
-			slog.Int("authFailed", summary.AuthFailed))
+		srv.RunStartupSweepNow(ctx)
 	}()
+}
+
+// RunStartupSweepNow is StartupSweep's synchronous body, split out so tests can trigger it directly
+// without waiting on startupSweepDelay's timer.
+func (srv *Server) RunStartupSweepNow(ctx context.Context) {
+	logger.L().Info("starting startup image-check sweep")
+
+	// Runs before CheckAll, not after: the unmatched-host check only needs the services and
+	// containers already collected by regular inventory, not anything CheckAll's registry
+	// digest lookups produce — and CheckAll's registry HTTP calls have no bound on how long an
+	// unreachable or stalled registry can take, which would otherwise delay this one-time
+	// startup validation of the operator's own registries[].host config (images.md §9.10.1)
+	// indefinitely, or forever if CheckAll never returns.
+	imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
+
+	summary, err := srv.engine.CheckAll(ctx)
+	if err != nil {
+		logger.L().Warn("startup image-check sweep failed", slog.String("err", err.Error()))
+
+		return
+	}
+
+	logger.L().Info("startup image-check sweep complete",
+		slog.Int("checked", summary.Checked),
+		slog.Int("updateAvailable", summary.UpdateAvailable),
+		slog.Int("authFailed", summary.AuthFailed))
+
+	// The startup sweep is itself a scan run (images.md §9.10.4's "end of each scan run"), and —
+	// unlike the unmatched-host warning above — staleness reflects state CheckAll just wrote, so
+	// it belongs after CheckAll succeeds, not before. This matters in particular because
+	// maintenance.image_scan (the scheduled job) defaults to disabled: for an operator who never
+	// enables it, this startup sweep is the only scan run that ever happens, and skipping the
+	// check here would mean image_check.stale never fires at all on such an install. staleAfter
+	// comes from the same normalized job config the scheduled scan job uses, so both share one
+	// source of truth (maintenance.image_scan.stale_after).
+	staleAfter := time.Duration(0)
+	if job, ok := srv.runner.Job(maintenance.JobNameImageScan); ok {
+		staleAfter = job.StaleAfter
+	}
+
+	imagecheck.PublishStaleImageChecks(ctx, srv.queries, srv.bus, staleAfter)
 }
 
 // StartEventRetention starts the background sweep that prunes persisted Docker daemon events

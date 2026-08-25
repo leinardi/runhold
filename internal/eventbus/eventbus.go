@@ -21,7 +21,9 @@
 package eventbus
 
 import (
+	"context"
 	"sync"
+	"time"
 )
 
 const (
@@ -57,6 +59,13 @@ const (
 	EventDigestRefreshFailed  EventType = "digest_refresh.failed"
 	EventDigestRefreshSkipped EventType = "digest_refresh.skipped"
 	EventRegistryAuthFailed   EventType = "registry.auth_failed"
+	// EventImageCheckStale is published once by imagecheck.PublishStaleImageChecks at the end of
+	// each scan run, carrying every image_checks row (as []imagecheck.StaleImage) with no
+	// successful check within the configured staleness threshold (images.md §9.10.4) — batched
+	// into one event rather than one per row so a large stale set cannot overflow a subscriber's
+	// small, lossy channel buffer. Consumed by the notifier to emit one image_check.stale
+	// notification per row.
+	EventImageCheckStale EventType = "image_check.stale"
 
 	// EventJobRunStarted, EventJobRunCompleted, and EventJobRunSkipped are published by the
 	// maintenance Runner (roadmap §16.4a) so the browser stream and command palette can react to
@@ -149,6 +158,51 @@ func (bus *Bus) Publish(evt Event) {
 			// subscriber is lagging; drop this event for them
 		}
 	}
+}
+
+// PublishBlocking behaves like Publish, except delivery to each subscriber blocks (up to
+// perSubscriberTimeout) instead of dropping immediately when that subscriber's channel is full.
+// Use it for an event a caller cannot afford to have silently discarded on ordinary transient
+// backpressure — e.g. a burst of several same-shaped events published back to back by one caller,
+// which Publish's instantaneous drop-on-full check cannot distinguish from a genuinely lagging
+// subscriber.
+//
+// Every subscriber gets its own independent perSubscriberTimeout budget, not a budget shared
+// across all of them: a single slow or wedged subscriber can therefore delay delivery to itself,
+// but can never consume time that would otherwise have gone to the next subscriber in line and so
+// cannot starve it. ctx is an outer, whole-call ceiling on top of that — once ctx is done, every
+// remaining (and the current) subscriber attempt gives up immediately regardless of
+// perSubscriberTimeout, which is how a caller bounds the total worst case across many subscribers.
+//
+// The returned bool reports whether every current subscriber received the event; false means at
+// least one subscriber's timeout (or ctx) expired first and that subscriber was skipped rather
+// than delivered to — the caller can log or otherwise surface that an event may not have reached
+// every consumer, since PublishBlocking does not retry or otherwise make delivery unconditionally
+// reliable on its own.
+func (bus *Bus) PublishBlocking(
+	ctx context.Context,
+	evt Event,
+	perSubscriberTimeout time.Duration,
+) bool {
+	bus.mu.RLock()
+	subs := bus.subs
+	bus.mu.RUnlock()
+
+	allDelivered := true
+
+	for _, sub := range subs {
+		sendCtx, cancel := context.WithTimeout(ctx, perSubscriberTimeout)
+
+		select {
+		case sub.ch <- evt:
+		case <-sendCtx.Done():
+			allDelivered = false
+		}
+
+		cancel()
+	}
+
+	return allDelivered
 }
 
 // remove drops target from bus.subs. It always allocates a fresh backing array rather than

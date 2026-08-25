@@ -986,6 +986,10 @@ function toImage(entry: DLImageEntry): Image {
     failureClass: entry.update === 'registry-auth' ? 'auth' : null,
     failureDetail: entry.update === 'registry-auth' ? 'registry authentication failed' : null,
     lastCheckAt: DEMO_NOW,
+    // Every non-auth-failure fixture represents a check that actually resolved a remote digest —
+    // a genuine success, not merely an attempt — so lastSuccessAt tracks lastCheckAt for those;
+    // the auth-failure fixture never succeeded, matching backend semantics (§9.10.4).
+    lastSuccessAt: entry.update === 'registry-auth' ? null : DEMO_NOW,
     usedByServices: [],
     usedByContainers: [],
   }

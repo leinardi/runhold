@@ -407,10 +407,11 @@ func (rn *Runner) runTargets(
 	// runID through every discover/evaluate call.
 	ctx = audit.ContextWithRunID(ctx, runID)
 
-	// Deferred (closure, not a bound call) so it fires last — after every statement below,
-	// including the persist/audit/publish bookkeeping further down — and reads ctx's value at
+	// Deferred (closure, not a bound call) so they fire last — after every statement below,
+	// including the persist/audit/publish bookkeeping further down — and read ctx's value at
 	// that point rather than its value here, since ctx was just reassigned above.
 	defer func() { rn.warnUnmatchedIfScan(ctx, job) }()
+	defer func() { rn.publishStaleImageChecksIfScan(ctx, job) }()
 
 	// Scheduled prune never overrides runhold.prune.protect (labels.md); only a manual trigger of
 	// the prune job itself may request it.
@@ -518,6 +519,23 @@ func (rn *Runner) warnUnmatchedIfScan(ctx context.Context, job *JobDefinition) {
 	imagecheck.WarnUnmatchedRegistryHosts(context.WithoutCancel(ctx), rn.queries, rn.registryHosts)
 }
 
+// publishStaleImageChecksIfScan publishes image_check.stale (images.md §9.10.4) once a scan-type
+// run has actually been attempted — called only from runTargets, unlike warnUnmatchedIfScan, and
+// deliberately not from recordSkippedRun: staleness reflects image_checks state a lock-skipped
+// attempt never touched, and evaluating it there risks reporting staleness a moment before a scan
+// genuinely in flight resolves it. The context is detached (context.WithoutCancel) for the same
+// reason as warnUnmatchedIfScan — see that method's doc comment.
+// job.StaleAfter <= 0 (maintenance.image_scan.stale_after: 0) disables the check.
+func (rn *Runner) publishStaleImageChecksIfScan(ctx context.Context, job *JobDefinition) {
+	if job.Type != JobTypeScan {
+		return
+	}
+
+	imagecheck.PublishStaleImageChecks(
+		context.WithoutCancel(ctx), rn.queries, rn.bus, job.StaleAfter,
+	)
+}
+
 // failRun handles a run that could not proceed past target discovery: the persisted row (if any)
 // is finished as failed, a failure audit event is recorded, and job.run_completed is published
 // with status=failed, so a discovery error never leaves a durable row stuck at status=running.
@@ -529,9 +547,9 @@ func (rn *Runner) failRun(
 	started time.Time,
 	runErr error,
 ) (RunReport, error) {
-	// No warnUnmatchedIfScan call here: failRun's only caller is runTargets, whose own deferred
-	// call already fires after this function returns — calling it here too would just repeat the
-	// same inventory reads and log line for no benefit.
+	// No warnUnmatchedIfScan/publishStaleImageChecksIfScan calls here: failRun's only caller is
+	// runTargets, whose own deferred calls already fire after this function returns — calling
+	// them here too would just repeat the same inventory reads and events for no benefit.
 	ended := time.Now().UTC()
 
 	if opts.Persist {
@@ -628,7 +646,11 @@ func (rn *Runner) recordSkippedRun(
 	holder HolderInfo,
 ) (RunReport, error) {
 	// Deferred so it fires last, after this function's own terminal bookkeeping (finishRun,
-	// recordSkipAudit) below rather than before it.
+	// recordSkipAudit) below rather than before it. publishStaleImageChecksIfScan is deliberately
+	// not called here: unlike the unmatched-host warning, staleness reflects image_checks state
+	// that this skipped attempt never touched — and worse, another scan may be actively updating
+	// that state concurrently, so evaluating it here could report staleness a moment before the
+	// real scan in flight resolves it. Staleness is evaluated only after an attempt actually runs.
 	defer func() { rn.warnUnmatchedIfScan(ctx, job) }()
 
 	reason := fmt.Sprintf(

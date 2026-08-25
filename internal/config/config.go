@@ -166,6 +166,7 @@ maintenance:
     notify:
       on_success: false
       on_failure: true
+    stale_after: 72h
   prune:
     enabled: false
     schedule: "30 4 * * 0"
@@ -426,11 +427,14 @@ type ImageScanNotifyConfig struct {
 }
 
 // ImageScanJobConfig configures the scheduled monitor-only image scan job (maintenance.md §10.4).
+// StaleAfter governs image_check.stale (images.md §9.10.4): an image_checks row with no successful
+// check within this window is reported stale at the end of each scan run. 0 disables the check.
 type ImageScanJobConfig struct {
-	Enabled  bool                  `koanf:"enabled"`
-	Schedule string                `koanf:"schedule"`
-	Mode     string                `koanf:"mode"`
-	Notify   ImageScanNotifyConfig `koanf:"notify"`
+	Enabled    bool                  `koanf:"enabled"`
+	Schedule   string                `koanf:"schedule"`
+	Mode       string                `koanf:"mode"`
+	Notify     ImageScanNotifyConfig `koanf:"notify"`
+	StaleAfter time.Duration         `koanf:"stale_after"`
 }
 
 // pruneTargetAll is the sentinel value for PruneTargetsConfig.Nodes meaning "every node" rather
@@ -881,6 +885,15 @@ func validateMaintenance(cfg *MaintenanceConfig) error {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config
 			"maintenance.image_scan.mode %q: must be %q or empty",
 			cfg.ImageScan.Mode, ImageScanModeMonitorOnly,
+		)
+	}
+
+	// Only 0 is a defined "disabled" value (images.md §9.10.4); a negative duration has no
+	// meaning and must not silently behave like disabled.
+	if cfg.ImageScan.StaleAfter < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"maintenance.image_scan.stale_after: must be >= 0, got %s",
+			cfg.ImageScan.StaleAfter,
 		)
 	}
 

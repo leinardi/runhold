@@ -34,6 +34,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
@@ -58,11 +59,24 @@ type Checker interface {
 type Handler struct {
 	queries *db.Queries
 	engine  Checker
+	// bus/staleAfter are optional (nil bus / zero staleAfter simply disable the check), set via
+	// SetStaleDetection so existing callers/tests constructing a Handler via New need no change.
+	bus        *eventbus.Bus
+	staleAfter time.Duration
 }
 
 // New creates a Handler.
 func New(queries *db.Queries, engine Checker) *Handler {
 	return &Handler{queries: queries, engine: engine}
+}
+
+// SetStaleDetection supplies what CheckAll's full-sweep branch needs to publish
+// image_check.stale (images.md §9.10.4) after a manually triggered full scan — the same
+// maintenance.image_scan.stale_after threshold and event bus the scheduled scan job and startup
+// sweep use, so all three scan-run entry points behave consistently.
+func (hdl *Handler) SetStaleDetection(bus *eventbus.Bus, staleAfter time.Duration) {
+	hdl.bus = bus
+	hdl.staleAfter = staleAfter
 }
 
 // checkBody is the optional request body for POST /api/images/check.
@@ -114,6 +128,15 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 
 		return
 	}
+
+	// A full sweep is "a scan run" (images.md §9.10.4's "end of each scan run"), same as the
+	// scheduled scan job and the startup sweep — an operator-triggered CheckAll must not be a
+	// silent exception. context.WithoutCancel: the publish can take a few seconds (bounded
+	// per-subscriber delivery), and a client that has already gotten what it needs and
+	// disconnects must not truncate delivery of a notification that must not go missing.
+	imagecheck.PublishStaleImageChecks(
+		context.WithoutCancel(req.Context()), hdl.queries, hdl.bus, hdl.staleAfter,
+	)
 
 	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary))
 	if encErr != nil {
@@ -238,6 +261,7 @@ type imageJSON struct {
 	FailureClass     *string            `json:"failureClass,omitempty"`
 	FailureDetail    *string            `json:"failureDetail,omitempty"`
 	LastCheckAt      *string            `json:"lastCheckAt,omitempty"`
+	LastSuccessAt    *string            `json:"lastSuccessAt,omitempty"`
 	Anonymous        *bool              `json:"anonymous,omitempty"`
 	UsedByServices   []string           `json:"usedByServices"`
 	UsedByContainers []string           `json:"usedByContainers"`
@@ -520,7 +544,6 @@ func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
 	return rec
 }
 
-//nolint:gocyclo,cyclop // inherent: service loop + container loop + check loop + state derivation loop
 func buildImageAggregates(
 	checks []db.ImageCheck,
 	services []db.Service,
@@ -571,43 +594,8 @@ func buildImageAggregates(
 		img.Nodes = nodes
 	}
 
-	for idx := range services {
-		svc := &services[idx]
-		img := agg[svc.ImageRef]
-
-		if img == nil {
-			continue
-		}
-
-		svcChecks := checksByResolvedRef[resolvedImageRef(svc, defaults)]
-
-		state, src, rsn, checkData := deriveImageStateForService(img, svc, svcChecks, defaults)
-		if state != "" &&
-			imageStatePriority(state) > imageStatePriority(ptrOrEmpty(img.UpdateState)) {
-			stateCopy := state
-			img.UpdateState = &stateCopy
-
-			img.PolicySource = &src
-			dec := string(imagecheck.DecisionForState(state, rsn))
-
-			img.Decision = &dec
-			if rsn != "" {
-				img.Reason = &rsn
-			}
-
-			// The winning service's own check data becomes the aggregate's displayed digest/
-			// failure/anonymous fields — the previous shared, declared-ref-keyed merge could show
-			// one service's registry state (including no-credential/anonymous) on a row backed by
-			// a different service's actual check.
-			img.Platforms = checkData.Platforms
-			img.RemoteDigest = checkData.RemoteDigest
-			img.IndexDigest = checkData.IndexDigest
-			img.Anonymous = checkData.Anonymous
-			img.FailureClass = checkData.FailureClass
-			img.FailureDetail = checkData.FailureDetail
-			img.LastCheckAt = checkData.LastCheckAt
-		}
-	}
+	applyCheckDataToServiceAggregates(agg, services, checksByResolvedRef, defaults)
+	applyCheckDataToContainerOnlyAggregates(agg, containers, checksByResolvedRef)
 
 	result := make([]imageJSON, 0, len(agg))
 	for _, img := range agg {
@@ -619,6 +607,89 @@ func buildImageAggregates(
 	})
 
 	return result
+}
+
+// applyCheckDataToServiceAggregates picks, per service, the highest-priority update state among
+// its checks and applies that winning check's data (digest/failure/anonymous/timestamps) onto the
+// service's own aggregate — see buildImageAggregates' checksByResolvedRef comment for why this
+// must be per-service rather than a blanket merge by resolved key.
+func applyCheckDataToServiceAggregates(
+	agg map[string]*imageJSON,
+	services []db.Service,
+	checksByResolvedRef map[string][]db.ImageCheck,
+	defaults labels.Defaults,
+) {
+	for idx := range services {
+		svc := &services[idx]
+		img := agg[svc.ImageRef]
+
+		if img == nil {
+			continue
+		}
+
+		svcChecks := checksByResolvedRef[resolvedImageRef(svc, defaults)]
+
+		state, src, rsn, checkData := deriveImageStateForService(img, svc, svcChecks, defaults)
+		if state == "" ||
+			imageStatePriority(state) <= imageStatePriority(ptrOrEmpty(img.UpdateState)) {
+			continue
+		}
+
+		stateCopy := state
+		img.UpdateState = &stateCopy
+
+		img.PolicySource = &src
+		dec := string(imagecheck.DecisionForState(state, rsn))
+
+		img.Decision = &dec
+		if rsn != "" {
+			img.Reason = &rsn
+		}
+
+		// The winning service's own check data becomes the aggregate's displayed digest/
+		// failure/anonymous fields — the previous shared, declared-ref-keyed merge could show
+		// one service's registry state (including no-credential/anonymous) on a row backed by
+		// a different service's actual check.
+		img.Platforms = checkData.Platforms
+		img.RemoteDigest = checkData.RemoteDigest
+		img.IndexDigest = checkData.IndexDigest
+		img.Anonymous = checkData.Anonymous
+		img.FailureClass = checkData.FailureClass
+		img.FailureDetail = checkData.FailureDetail
+		img.LastCheckAt = checkData.LastCheckAt
+		img.LastSuccessAt = checkData.LastSuccessAt
+	}
+}
+
+// applyCheckDataToContainerOnlyAggregates fills in check-derived fields (lastCheckAt,
+// lastSuccessAt, digests, failure info) for an aggregate whose ImageRef no current service
+// resolves to, so buildImageAggregates' services loop never touched it — it can still have real
+// image_checks rows: a service that used to declare this exact reference may have been removed
+// while a container using it remains (the same situation imagecheck.PublishStaleImageChecks
+// accounts for when deciding this row is still tracked, not orphaned). Containers carry no
+// runhold.declared-image/DeclaredImageRef override, so their own ImageRef is already the resolved
+// key to look up — no update-state/decision/policy fields apply here (those need a service's
+// labels.Policy), only the check-derived fields applyCheckData fills in.
+func applyCheckDataToContainerOnlyAggregates(
+	agg map[string]*imageJSON,
+	containers []db.Container,
+	checksByResolvedRef map[string][]db.ImageCheck,
+) {
+	for idx := range containers {
+		cnt := &containers[idx]
+		img := agg[cnt.ImageRef]
+
+		if img == nil || img.LastCheckAt != nil {
+			continue
+		}
+
+		cntChecks := checksByResolvedRef[cnt.ImageRef]
+		if len(cntChecks) == 0 {
+			continue
+		}
+
+		applyCheckData(img, cntChecks)
+	}
 }
 
 func getOrCreateAggregate(agg map[string]*imageJSON, imageRef string) *imageJSON {
@@ -719,6 +790,11 @@ func applyCheckData(img *imageJSON, checks []db.ImageCheck) {
 	if bestSuccess.IndexDigest.Valid {
 		digest := bestSuccess.IndexDigest.String
 		img.IndexDigest = &digest
+	}
+
+	if bestSuccess.LastSuccessAt.Valid {
+		lastSuccess := time.Unix(bestSuccess.LastSuccessAt.Int64, 0).UTC().Format(time.RFC3339)
+		img.LastSuccessAt = &lastSuccess
 	}
 
 	anon := bestSuccess.Anonymous

@@ -875,7 +875,15 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
                     :data-label="t('resources.images.col.lastCheckAt')"
                     class="faint"
                   >
-                    {{ img.lastCheckAt ? new Date(img.lastCheckAt).toLocaleString() : '—' }}
+                    <template v-if="img.lastCheckAt">
+                      <div>{{ new Date(img.lastCheckAt).toLocaleString() }}</div>
+                      <div class="last-success-sub">
+                        {{ img.lastSuccessAt
+                          ? t('resources.images.lastSuccessAtTooltip', { when: new Date(img.lastSuccessAt).toLocaleString() })
+                          : t('resources.images.lastSuccessAtNever') }}
+                      </div>
+                    </template>
+                    <span v-else>—</span>
                   </td>
                   <td
                     :data-label="t('resources.images.col.usedBy')"
@@ -990,6 +998,11 @@ function fmtLabels(labels: Record<string, string> | undefined): string[] {
 }
 
 .faint {
+  color: var(--fg-faint);
+}
+
+.last-success-sub {
+  font-size: var(--text-sm);
   color: var(--fg-faint);
 }
 

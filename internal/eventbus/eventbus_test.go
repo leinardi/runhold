@@ -20,7 +20,9 @@
 package eventbus_test
 
 import (
+	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,4 +164,242 @@ func TestBus_PublishRacesUnsubscribe(t *testing.T) {
 	}()
 
 	wg.Wait()
+}
+
+// TestBus_PublishBlocking_WaitsForSpaceInsteadOfDropping locks in that PublishBlocking, unlike
+// Publish, does not discard an event just because a subscriber's buffer happens to be full at the
+// instant of the call — it waits for room and still delivers once space frees up.
+func TestBus_PublishBlocking_WaitsForSpaceInsteadOfDropping(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	// Fill the subscriber's buffer completely. Publish is non-blocking and drops once full, so
+	// this deterministically reaches "no room" without depending on the exact buffer size.
+	for range 100 {
+		bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+	}
+
+	blockingDone := make(chan struct{})
+
+	go func() {
+		defer close(blockingDone)
+
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		bus.PublishBlocking(ctx, eventbus.Event{Type: eventbus.EventLogsEnd}, 2*time.Second)
+	}()
+
+	// PublishBlocking must not return immediately: the buffer starts out full.
+	select {
+	case <-blockingDone:
+		t.Fatal("PublishBlocking returned immediately even though the subscriber buffer was full")
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	var sawMarker atomic.Bool
+
+	drainerDone := make(chan struct{})
+
+	go func() {
+		defer close(drainerDone)
+
+		for {
+			select {
+			case evt := <-sub.C():
+				if evt.Type == eventbus.EventLogsEnd {
+					sawMarker.Store(true)
+				}
+			case <-blockingDone:
+				for {
+					select {
+					case evt := <-sub.C():
+						if evt.Type == eventbus.EventLogsEnd {
+							sawMarker.Store(true)
+						}
+					default:
+						return
+					}
+				}
+			}
+		}
+	}()
+
+	select {
+	case <-drainerDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out draining the subscriber's channel")
+	}
+
+	if !sawMarker.Load() {
+		t.Error(
+			"expected PublishBlocking's event to be delivered once buffer space freed up, not dropped",
+		)
+	}
+
+	sub.Unsubscribe()
+}
+
+// TestBus_PublishBlocking_GivesUpAtContextDeadline locks in that PublishBlocking does not block a
+// caller forever: once ctx is done, it returns even if the subscriber never drains.
+func TestBus_PublishBlocking_GivesUpAtContextDeadline(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+	t.Cleanup(sub.Unsubscribe)
+
+	// Fill the buffer and never drain it, so the subscriber can never accept another send.
+	for range 100 {
+		bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+	}
+
+	const deadline = 20 * time.Millisecond
+
+	ctx, cancel := context.WithTimeout(context.Background(), deadline)
+	defer cancel()
+
+	start := time.Now()
+
+	delivered := bus.PublishBlocking(ctx, eventbus.Event{Type: eventbus.EventLogsEnd}, time.Minute)
+
+	elapsed := time.Since(start)
+
+	if elapsed > time.Second {
+		t.Errorf(
+			"PublishBlocking took %s to return against an undrained subscriber, want it to give up promptly at the %s context deadline",
+			elapsed,
+			deadline,
+		)
+	}
+
+	if delivered {
+		t.Error("delivered = true, want false: the subscriber never drained")
+	}
+}
+
+// TestBus_PublishBlocking_GivesUpAtPerSubscriberTimeout mirrors the context-deadline test but
+// exercises perSubscriberTimeout specifically, with ctx generous enough that only
+// perSubscriberTimeout can be what causes PublishBlocking to give up promptly.
+func TestBus_PublishBlocking_GivesUpAtPerSubscriberTimeout(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+	t.Cleanup(sub.Unsubscribe)
+
+	for range 100 {
+		bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	const perSubscriberTimeout = 20 * time.Millisecond
+
+	start := time.Now()
+
+	delivered := bus.PublishBlocking(
+		ctx,
+		eventbus.Event{Type: eventbus.EventLogsEnd},
+		perSubscriberTimeout,
+	)
+
+	elapsed := time.Since(start)
+
+	if elapsed > time.Second {
+		t.Errorf(
+			"PublishBlocking took %s to return against an undrained subscriber, want it to give up promptly at the %s per-subscriber timeout",
+			elapsed,
+			perSubscriberTimeout,
+		)
+	}
+
+	if delivered {
+		t.Error("delivered = true, want false: the subscriber never drained")
+	}
+}
+
+// TestBus_PublishBlocking_OneStuckSubscriberDoesNotStarveAnother locks in the fix for shared-budget
+// starvation: an earlier subscriber that never drains must not consume time that the next
+// subscriber in line needs — each gets its own perSubscriberTimeout, so a second, healthy
+// subscriber still receives the event well within that same per-subscriber budget, not only after
+// (or never, if a shared budget had already been exhausted by) the first subscriber's timeout.
+func TestBus_PublishBlocking_OneStuckSubscriberDoesNotStarveAnother(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+
+	stuckSub := bus.Subscribe()
+	t.Cleanup(stuckSub.Unsubscribe)
+
+	healthySub := bus.Subscribe()
+	t.Cleanup(healthySub.Unsubscribe)
+
+	// Fill the buffer for both subscribers, but only healthySub will be drained below.
+	for range 100 {
+		bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+	}
+
+	// Drain healthySub concurrently so its send can succeed almost immediately once attempted;
+	// stuckSub is deliberately never drained.
+	drainDone := make(chan struct{})
+
+	go func() {
+		defer close(drainDone)
+
+		for {
+			select {
+			case evt, ok := <-healthySub.C():
+				if !ok {
+					return
+				}
+
+				if evt.Type == eventbus.EventLogsEnd {
+					return
+				}
+			case <-time.After(3 * time.Second):
+				return
+			}
+		}
+	}()
+
+	const perSubscriberTimeout = 500 * time.Millisecond
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+
+	bus.PublishBlocking(ctx, eventbus.Event{Type: eventbus.EventLogsEnd}, perSubscriberTimeout)
+
+	elapsed := time.Since(start)
+
+	select {
+	case <-drainDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for the healthy subscriber to receive the event")
+	}
+
+	// Two subscribers, each with its own perSubscriberTimeout budget: the stuck one consumes
+	// its full budget, the healthy one succeeds almost immediately. Total time should land near
+	// one budget's worth, not comfortably below two — proving the healthy subscriber was not
+	// starved of its own independent window by the stuck one.
+	if elapsed < perSubscriberTimeout {
+		t.Errorf(
+			"elapsed = %s, want at least perSubscriberTimeout (%s): the stuck subscriber should have consumed its own full budget",
+			elapsed,
+			perSubscriberTimeout,
+		)
+	}
+
+	if elapsed > 2*perSubscriberTimeout {
+		t.Errorf(
+			"elapsed = %s, want under 2x perSubscriberTimeout (%s): the healthy subscriber should not need anywhere near a second full budget",
+			elapsed,
+			2*perSubscriberTimeout,
+		)
+	}
 }

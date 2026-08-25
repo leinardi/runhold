@@ -2591,6 +2591,11 @@ export interface components {
             failureDetail?: string | null;
             /** Format: date-time */
             lastCheckAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Timestamp of the last successful check for this (imageRef, platform) — distinct from lastCheckAt, which advances on every check attempt including failures. Null when no check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
+             */
+            lastSuccessAt?: string | null;
             /** @description True when the last successful check resolved with no matched registry credential (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no successful check has been recorded yet. */
             anonymous?: boolean | null;
             /** @description Service IDs that use this image reference. */

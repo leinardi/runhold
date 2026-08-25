@@ -80,6 +80,7 @@ type JobDefinition struct {
 	PruneTargets config.PruneTargetsConfig // prune only
 	PrunePolicy  config.PrunePolicyConfig  // prune only
 	Notify       NotifyPolicy              // OnChange (digest_refresh) / OnReclaimedSpaceOver (prune) unused by scan
+	StaleAfter   time.Duration             // scan only; image_check.stale threshold, 0 disables
 }
 
 // JobsFromConfig normalizes the maintenance config into the internal job list. All jobs are
@@ -122,6 +123,7 @@ func JobsFromConfig(cfg *config.MaintenanceConfig) ([]JobDefinition, error) {
 				OnSuccess: cfg.ImageScan.Notify.OnSuccess,
 				OnFailure: cfg.ImageScan.Notify.OnFailure,
 			},
+			StaleAfter: cfg.ImageScan.StaleAfter,
 		},
 		{
 			Name:         JobNamePrune,

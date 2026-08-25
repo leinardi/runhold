@@ -27,9 +27,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/api/images"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 )
@@ -489,6 +491,129 @@ func TestImagesList_AnonymousFlag(t *testing.T) {
 	}
 }
 
+// TestImagesList_LastSuccessAt verifies lastSuccessAt (images.md §9.10.4, distinct from
+// lastCheckAt) surfaces the most recently *succeeded* check, not merely the most recently
+// attempted one.
+func TestImagesList_LastSuccessAt(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-img-last-success",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: "sha256:success1111", Valid: true},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	hdl := images.New(queries, noopChecker{})
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/images", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp struct {
+		Items []map[string]any `json:"items"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	lastSuccessAt, ok := resp.Items[0]["lastSuccessAt"].(string)
+	if !ok || lastSuccessAt == "" {
+		t.Errorf(
+			"lastSuccessAt: got %v, want a non-empty timestamp",
+			resp.Items[0]["lastSuccessAt"],
+		)
+	}
+}
+
+// TestImagesList_LastSuccessAt_NeverSucceeded verifies a check that has only ever failed reports
+// lastCheckAt but leaves lastSuccessAt absent.
+func TestImagesList_LastSuccessAt_NeverSucceeded(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-img-never-success",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "nginx:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "auth", Valid: true},
+		LastCheckAt:  100,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	hdl := images.New(queries, noopChecker{})
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/images", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp struct {
+		Items []map[string]any `json:"items"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	if _, ok := resp.Items[0]["lastSuccessAt"]; ok {
+		t.Errorf(
+			"lastSuccessAt: got %v, want absent (never succeeded)",
+			resp.Items[0]["lastSuccessAt"],
+		)
+	}
+
+	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
+		t.Error("lastCheckAt: want present even though every check has failed")
+	}
+}
+
 // TestImagesList_NoCredentialState verifies a failed check classified no_credential surfaces
 // updateState "no-credential" with a reason naming the host, not "auth-failed".
 func TestImagesList_NoCredentialState(t *testing.T) {
@@ -789,4 +914,139 @@ func TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess(t *testing.T) {
 			resp.Items[0]["anonymous"],
 		)
 	}
+}
+
+// TestImagesList_ContainerOnlyRow_GetsCheckData verifies that an image aggregate whose only
+// current tracker is a container (no service currently resolves to this reference — e.g. the
+// service that used to declare it was removed) still surfaces lastCheckAt/lastSuccessAt from a
+// matching image_checks row, not just usedByContainers. The services-only merge loop must not
+// leave a container-tracked row's check data unpopulated.
+func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	const trackedRef = "ghcr.io/acme/orphaned-service-app:latest"
+
+	// No service declares trackedRef — only a container does.
+	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: "c1",
+		Name:        "orphaned-app",
+		ImageRef:    trackedRef,
+		Status:      "running",
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert container: %v", err)
+	}
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef: trackedRef,
+		Platform: "linux/amd64",
+		RemoteDigest: sql.NullString{
+			String: "sha256:containeronly000000000000000000000",
+			Valid:  true,
+		},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	hdl := images.New(queries, noopChecker{})
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/images", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp struct {
+		Items []map[string]any `json:"items"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
+		t.Errorf("lastCheckAt missing for a container-only tracked row: %+v", resp.Items[0])
+	}
+
+	if _, ok := resp.Items[0]["lastSuccessAt"]; !ok {
+		t.Errorf("lastSuccessAt missing for a container-only tracked row: %+v", resp.Items[0])
+	}
+}
+
+// TestCheckAll_FullSweep_PublishesImageCheckStale verifies that the manual POST /api/images/check
+// full-sweep branch (no ref in the request body) triggers image_check.stale publication just like
+// the scheduled scan job and the startup sweep — a manually triggered scan is also "a scan run"
+// per images.md §9.10.4, not a silent exception.
+func TestCheckAll_FullSweep_PublishesImageCheckStale(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	const trackedRef = "ghcr.io/acme/app:latest"
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  trackedRef,
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	// Pre-populate a stale row (never succeeded) — noopChecker's CheckAll is a no-op, so this row
+	// is what PublishStaleImageChecks must find and report; the test only needs CheckAll to
+	// *return* as if a scan happened, not to actually perform registry I/O.
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:    trackedRef,
+		Platform:    "linux/amd64",
+		LastCheckAt: 100,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	t.Cleanup(sub.Unsubscribe)
+
+	hdl := images.New(queries, noopChecker{})
+	hdl.SetStaleDetection(bus, time.Hour)
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/images/check", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.CheckAll(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+
+	for time.Now().Before(deadline) {
+		select {
+		case evt := <-sub.C():
+			if evt.Type == eventbus.EventImageCheckStale {
+				return
+			}
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+
+	t.Fatal("expected an image_check.stale event from the full-sweep CheckAll branch, none arrived")
 }

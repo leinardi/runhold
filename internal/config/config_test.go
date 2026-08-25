@@ -578,6 +578,93 @@ func TestLoad_ImageScanNotifyDefaults(t *testing.T) {
 	}
 }
 
+func TestLoad_ImageScanStaleAfterDefault(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if got, want := cfg.Maintenance.ImageScan.StaleAfter, 72*time.Hour; got != want {
+		t.Errorf("default ImageScan.StaleAfter = %s, want %s", got, want)
+	}
+}
+
+func TestLoad_ImageScanStaleAfterZeroDisables(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  image_scan:
+    stale_after: 0
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Maintenance.ImageScan.StaleAfter != 0 {
+		t.Errorf("StaleAfter = %s, want 0 (disabled)", cfg.Maintenance.ImageScan.StaleAfter)
+	}
+}
+
+func TestLoad_ImageScanStaleAfterCustom(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  image_scan:
+    stale_after: 24h
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if got, want := cfg.Maintenance.ImageScan.StaleAfter, 24*time.Hour; got != want {
+		t.Errorf("StaleAfter = %s, want %s", got, want)
+	}
+}
+
+func TestLoad_ImageScanStaleAfterNegativeRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+maintenance:
+  image_scan:
+    stale_after: -1h
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for a negative stale_after, got nil")
+	}
+}
+
 func TestLoad_PruneNotifyReclaimedSpaceInvalidRejected(t *testing.T) {
 	t.Parallel()
 

@@ -29,6 +29,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/eventbus"
+	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/notify"
 )
@@ -949,6 +950,134 @@ func TestNotifier_ImageScanFailed_RoutesBySeverity(t *testing.T) {
 			"expected the severity:warning route to never match a critical event, got %+v",
 			calls,
 		)
+	}
+}
+
+// TestNotifier_ImageCheckStaleFires locks in that image_check.stale (published by
+// imagecheck.PublishStaleImageChecks) turns into a warning-severity notification identified by
+// (imageRef, platform).
+func TestNotifier_ImageCheckStaleFires(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventImageCheckStale,
+		Payload: []imagecheck.StaleImage{
+			{
+				ImageRef:      "ghcr.io/acme/app:latest",
+				Platform:      "linux/amd64",
+				LastSuccessAt: "2026-08-01T00:00:00Z",
+			},
+		},
+	})
+
+	note := waitForOneCall(t, webhook)
+	if note.Event != notify.EventImageCheckStale {
+		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageCheckStale)
+	}
+
+	if note.Severity != notify.SeverityWarning {
+		t.Errorf("Severity = %q, want %q", note.Severity, notify.SeverityWarning)
+	}
+
+	const wantResourceID = "ghcr.io/acme/app:latest@linux/amd64"
+	if note.ResourceID != wantResourceID {
+		t.Errorf("ResourceID = %q, want %q", note.ResourceID, wantResourceID)
+	}
+}
+
+// TestNotifier_ImageCheckStale_DedupsByImageRefAndPlatform locks in that two platforms of the same
+// image ref dedup independently — a repeat for one platform is suppressed within the dedup window,
+// but the other platform's first occurrence still fires.
+func TestNotifier_ImageCheckStale_DedupsByImageRefAndPlatform(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	publish := func(platform string) {
+		bus.Publish(eventbus.Event{
+			Type: eventbus.EventImageCheckStale,
+			Payload: []imagecheck.StaleImage{
+				{ImageRef: "ghcr.io/acme/app:latest", Platform: platform},
+			},
+		})
+	}
+
+	// Each publish simulates a separate scan run's batched event.
+	publish("linux/amd64")
+	publish("linux/amd64") // repeat for the same (imageRef, platform): deduped
+	publish("linux/arm64") // different platform: independent identity, still fires
+
+	deadline := time.Now().Add(testWaitTimeout)
+
+	for time.Now().Before(deadline) && len(webhook.received()) < 2 {
+		time.Sleep(time.Millisecond)
+	}
+
+	calls := webhook.received()
+	if len(calls) != 2 {
+		t.Fatalf(
+			"received %d calls, want 2 (one per platform, second amd64 deduped): %+v",
+			len(calls),
+			calls,
+		)
+	}
+}
+
+// TestNotifier_ImageCheckStale_OneBatchedEventProducesOneNotificationPerRow locks in that a
+// single batched image_check.stale bus event carrying several stale rows (the shape
+// imagecheck.PublishStaleImageChecks actually publishes) fans out into one notification per row.
+func TestNotifier_ImageCheckStale_OneBatchedEventProducesOneNotificationPerRow(t *testing.T) {
+	t.Parallel()
+
+	bus := eventbus.New()
+	webhook := newFakeChannel()
+
+	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+		map[string]notify.Channel{"webhook": webhook})
+
+	bus.Publish(eventbus.Event{
+		Type: eventbus.EventImageCheckStale,
+		Payload: []imagecheck.StaleImage{
+			{ImageRef: "ghcr.io/acme/app-a:latest", Platform: "linux/amd64"},
+			{ImageRef: "ghcr.io/acme/app-b:latest", Platform: "linux/amd64"},
+			{ImageRef: "ghcr.io/acme/app-c:latest", Platform: "linux/arm64"},
+		},
+	})
+
+	deadline := time.Now().Add(testWaitTimeout)
+
+	for time.Now().Before(deadline) && len(webhook.received()) < 3 {
+		time.Sleep(time.Millisecond)
+	}
+
+	calls := webhook.received()
+	if len(calls) != 3 {
+		t.Fatalf("received %d calls, want 3 (one per row in the batch): %+v", len(calls), calls)
+	}
+
+	seen := map[string]bool{}
+	for _, call := range calls {
+		seen[call.ResourceID] = true
+	}
+
+	for _, want := range []string{
+		"ghcr.io/acme/app-a:latest@linux/amd64",
+		"ghcr.io/acme/app-b:latest@linux/amd64",
+		"ghcr.io/acme/app-c:latest@linux/arm64",
+	} {
+		if !seen[want] {
+			t.Errorf("expected a notification for %q, got calls: %+v", want, calls)
+		}
 	}
 }
 
