@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 )
@@ -208,6 +210,161 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 		t.Fatalf(
 			"expected an image_check.stale webhook notification for %q, got calls: %+v",
 			trackedImageRef, webhook.received(),
+		)
+	}
+}
+
+// orderRecorder captures the relative order in which independent parts of the startup sweep fire,
+// so a test can assert on ordering directly rather than merely on presence.
+type orderRecorder struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (or *orderRecorder) record(name string) {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	or.events = append(or.events, name)
+}
+
+func (or *orderRecorder) recorded() []string {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	return append([]string(nil), or.events...)
+}
+
+// orderTrackingRegistryClient records "resolve" into a shared orderRecorder on every
+// ResolveDigest call, then fails it — standing in for CheckAll's own registry work completing
+// (however it turns out) before the unmatched-host warning should fire.
+type orderTrackingRegistryClient struct {
+	order *orderRecorder
+}
+
+func (c orderTrackingRegistryClient) ResolveDigest(
+	_ context.Context,
+	_ image.Ref,
+	_ registry.Platform,
+) (registry.RemoteDigest, error) {
+	c.order.record("resolve")
+
+	return registry.RemoteDigest{}, errFakeRegistryUnreachable
+}
+
+// orderTrackingHandler is a slog.Handler that records "warn" into a shared orderRecorder whenever
+// the unmatched-host warning is logged.
+type orderTrackingHandler struct {
+	order *orderRecorder
+}
+
+func (*orderTrackingHandler) Enabled(context.Context, slog.Level) bool { return true }
+
+//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+func (oh *orderTrackingHandler) Handle(_ context.Context, rec slog.Record) error {
+	if strings.Contains(rec.Message, "matches no tracked image") {
+		oh.order.record("warn")
+	}
+
+	return nil
+}
+
+func (oh *orderTrackingHandler) WithAttrs(_ []slog.Attr) slog.Handler { return oh }
+func (oh *orderTrackingHandler) WithGroup(_ string) slog.Handler      { return oh }
+
+// TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll locks in the frozen 1.3
+// contract for the startup sweep specifically: the warning fires once at startup — before
+// CheckAll's registry work, since CheckAll has no bounded startup deadline and a stalled or
+// unreachable registry must not be able to suppress this config-sanity warning indefinitely —
+// and again after CheckAll returns, since the startup sweep is itself a scan run and the
+// contract also calls for the warning after every scan run.
+func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testing.T) {
+	order := &orderRecorder{}
+
+	originalLogger := logger.L()
+
+	logger.Set(slog.New(&orderTrackingHandler{order: order}))
+	t.Cleanup(func() { logger.Set(originalLogger) })
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	require.NoError(t, err)
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	err = db.Migrate(context.Background(), sqlDB)
+	require.NoError(t, err)
+
+	queries := db.New(sqlDB)
+
+	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "ghcr.io/acme/app:latest",
+	})
+	require.NoError(t, err)
+
+	srv := server.New(
+		config.ServerConfig{Addr: ":0"},
+		config.AuthConfig{},
+		config.ImageConfig{},
+		config.TerminalConfig{},
+		config.MaintenanceConfig{
+			Timezone:      "UTC",
+			DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
+			ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *", StaleAfter: time.Hour},
+		},
+		config.NotificationsConfig{},
+		config.MetricsConfig{},
+		[]string{"ghrc.io"}, // registryHosts: a typo'd host that matches no tracked image
+		audit.New(queries),
+		queries,
+		orderTrackingRegistryClient{order: order},
+	)
+
+	srv.RunStartupSweepNow(context.Background())
+
+	events := order.recorded()
+
+	resolveIdx, firstWarnIdx, lastWarnIdx := -1, -1, -1
+
+	for i, ev := range events {
+		switch ev {
+		case "resolve":
+			if resolveIdx == -1 {
+				resolveIdx = i
+			}
+		case "warn":
+			if firstWarnIdx == -1 {
+				firstWarnIdx = i
+			}
+
+			lastWarnIdx = i
+		}
+	}
+
+	if resolveIdx == -1 || firstWarnIdx == -1 || lastWarnIdx == -1 {
+		t.Fatalf("expected both a resolve event and warn events, got: %v", events)
+	}
+
+	if firstWarnIdx == lastWarnIdx {
+		t.Fatalf(
+			"expected the unmatched-host warning to fire twice (before and after CheckAll), got: %v",
+			events,
+		)
+	}
+
+	if firstWarnIdx > resolveIdx {
+		t.Errorf(
+			"expected the first unmatched-host warning to fire before CheckAll's registry work, got order: %v",
+			events,
+		)
+	}
+
+	if lastWarnIdx < resolveIdx {
+		t.Errorf(
+			"expected a second unmatched-host warning to fire after CheckAll's registry work, got order: %v",
+			events,
 		)
 	}
 }

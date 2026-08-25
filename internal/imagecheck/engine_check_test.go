@@ -1037,6 +1037,127 @@ func TestPersistCheck_UpsertFailure_ReturnsError(t *testing.T) {
 	}
 }
 
+// errUnexpectedRegistry signals a test's perRegistryClient was asked to resolve a registry it was
+// not configured for — a test setup bug, not a scenario under test.
+var errUnexpectedRegistry = errors.New("perRegistryClient: unexpected registry")
+
+// perRegistryClient resolves a fixed outcome per registry host, letting a test simulate one
+// registry succeeding while another fails within the same CheckAll sweep.
+type perRegistryClient struct {
+	byRegistry map[string]fakeRegistryClient
+}
+
+func (pc *perRegistryClient) ResolveDigest(
+	ctx context.Context,
+	ref image.Ref,
+	platform registry.Platform,
+) (registry.RemoteDigest, error) {
+	fc, ok := pc.byRegistry[ref.Registry]
+	if !ok {
+		return registry.RemoteDigest{}, errUnexpectedRegistry
+	}
+
+	return fc.ResolveDigest(ctx, ref, platform)
+}
+
+// TestCheckAll_OneRegistryFailureDoesNotDisturbAnother locks in images.md §9.10.3: a failing
+// registry for one service's image must not affect another service's independently successful
+// check against a different registry within the same CheckAll sweep — each service's Result and
+// persisted image_checks row must reflect only its own registry's outcome.
+func TestCheckAll_OneRegistryFailureDoesNotDisturbAnother(t *testing.T) {
+	t.Parallel()
+
+	queries := newCheckTestDB(t)
+
+	insertCheckSvc(t, queries, "svc-ok", "ghcr.io/acme/good:latest", "sha256:old", "")
+	insertCheckSvc(t, queries, "svc-fail", "quay.io/acme/bad:latest", "sha256:old", "")
+
+	client := &perRegistryClient{byRegistry: map[string]fakeRegistryClient{
+		"ghcr.io": {
+			remote: registry.RemoteDigest{Digest: "sha256:newgood00000000000000000000000000000"},
+		},
+		"quay.io": {err: registry.ErrAuthFailed},
+	}}
+
+	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+
+	summary, err := eng.CheckAll(context.Background())
+	if err != nil {
+		t.Fatalf("CheckAll: %v", err)
+	}
+
+	var (
+		gotOK   *Result
+		gotFail *Result
+	)
+
+	for idx := range summary.Results {
+		switch summary.Results[idx].ServiceID {
+		case "svc-ok":
+			gotOK = &summary.Results[idx]
+		case "svc-fail":
+			gotFail = &summary.Results[idx]
+		}
+	}
+
+	if gotOK == nil || gotFail == nil {
+		t.Fatalf("expected results for both services, got: %+v", summary.Results)
+	}
+
+	if gotOK.UpdateState != StateUpdateAvailable {
+		t.Errorf(
+			"svc-ok state: got %q, want %q (unaffected by svc-fail's registry failure)",
+			gotOK.UpdateState, StateUpdateAvailable,
+		)
+	}
+
+	if gotOK.FailureClass != "" {
+		t.Errorf("svc-ok FailureClass: got %q, want empty", gotOK.FailureClass)
+	}
+
+	if gotFail.UpdateState != StateAuthFailed {
+		t.Errorf("svc-fail state: got %q, want %q", gotFail.UpdateState, StateAuthFailed)
+	}
+
+	// Persisted rows must independently reflect each service's own outcome, not the other's.
+	okCheck, err := queries.GetImageCheck(
+		context.Background(),
+		"ghcr.io/acme/good:latest",
+		"linux/amd64",
+	)
+	if err != nil {
+		t.Fatalf("get svc-ok check: %v", err)
+	}
+
+	if !okCheck.RemoteDigest.Valid || okCheck.RemoteDigest.String == "" {
+		t.Error("svc-ok persisted row: expected a remote digest, got none")
+	}
+
+	if okCheck.FailureClass.Valid {
+		t.Errorf(
+			"svc-ok persisted row: expected no failure class, got %q",
+			okCheck.FailureClass.String,
+		)
+	}
+
+	failCheck, err := queries.GetImageCheck(
+		context.Background(),
+		"quay.io/acme/bad:latest",
+		"linux/amd64",
+	)
+	if err != nil {
+		t.Fatalf("get svc-fail check: %v", err)
+	}
+
+	if !failCheck.FailureClass.Valid || failCheck.FailureClass.String != failureClassAuth {
+		t.Errorf(
+			"svc-fail persisted row: FailureClass = %+v, want %q",
+			failCheck.FailureClass,
+			failureClassAuth,
+		)
+	}
+}
+
 // TestCheckAll_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion mirrors
 // TestCheck_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion but drives the scenario through
 // CheckAll, which reconciles once per resolved reference from a platform union precomputed for the

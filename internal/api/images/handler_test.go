@@ -23,9 +23,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/logger"
 )
 
 // noopChecker satisfies the images.Checker interface with no-op behavior.
@@ -1026,7 +1030,7 @@ func TestCheckAll_FullSweep_PublishesImageCheckStale(t *testing.T) {
 	t.Cleanup(sub.Unsubscribe)
 
 	hdl := images.New(queries, noopChecker{})
-	hdl.SetStaleDetection(bus, time.Hour)
+	hdl.SetScanRunDiagnostics(bus, time.Hour, nil)
 
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/images/check", http.NoBody)
 	rec := httptest.NewRecorder()
@@ -1049,4 +1053,263 @@ func TestCheckAll_FullSweep_PublishesImageCheckStale(t *testing.T) {
 	}
 
 	t.Fatal("expected an image_check.stale event from the full-sweep CheckAll branch, none arrived")
+}
+
+// errFailingCheckAll is returned unconditionally by failingChecker.CheckAll.
+var errFailingCheckAll = errors.New("registry infrastructure failure")
+
+// failingChecker's CheckAll always fails, letting a test exercise CheckAll's error branch without
+// depending on any specific reason a real sweep could fail.
+type failingChecker struct{ noopChecker }
+
+func (failingChecker) CheckAll(_ context.Context) (imagecheck.Summary, error) {
+	return imagecheck.Summary{}, errFailingCheckAll
+}
+
+// logCapture is a minimal slog.Handler that records every log record's message, letting a test
+// assert a warning fired without depending on log output formatting.
+type logCapture struct {
+	mu   sync.Mutex
+	msgs []string
+}
+
+func (*logCapture) Enabled(context.Context, slog.Level) bool { return true }
+
+//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+func (lc *logCapture) Handle(_ context.Context, rec slog.Record) error {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+
+	lc.msgs = append(lc.msgs, rec.Message)
+
+	return nil
+}
+
+func (lc *logCapture) WithAttrs(_ []slog.Attr) slog.Handler { return lc }
+func (lc *logCapture) WithGroup(_ string) slog.Handler      { return lc }
+
+func (lc *logCapture) messages() []string {
+	lc.mu.Lock()
+	defer lc.mu.Unlock()
+
+	return append([]string(nil), lc.msgs...)
+}
+
+func withCapturedLogs(t *testing.T) *logCapture {
+	t.Helper()
+
+	capture := &logCapture{}
+	original := logger.L()
+
+	logger.Set(slog.New(capture))
+
+	t.Cleanup(func() {
+		logger.Set(original)
+	})
+
+	return capture
+}
+
+// TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost locks in that the manual full-sweep branch of
+// POST /api/images/check also runs the unmatched-registry-host check (images.md §9.10.1), not only
+// image_check.stale — a manually triggered scan is "a scan run" for both end-of-scan-run
+// diagnostics, not a silent exception for either one.
+func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost(t *testing.T) {
+	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
+	capture := withCapturedLogs(t)
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	hdl := images.New(queries, noopChecker{})
+	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/images/check", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.CheckAll(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	found := false
+
+	for _, msg := range capture.messages() {
+		if strings.Contains(msg, "matches no tracked image") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf(
+			"expected an unmatched-registry-host warning from the full-sweep CheckAll branch, got: %v",
+			capture.messages(),
+		)
+	}
+}
+
+// TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_EvenWhenCheckAllFails locks in that a failed
+// full sweep (a registry/infrastructure error from Engine.CheckAll) still runs the unmatched-
+// registry-host check — it does not depend on anything CheckAll itself produced, so a registry
+// failure must not also suppress this unrelated, local diagnostic.
+func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_EvenWhenCheckAllFails(t *testing.T) {
+	// Not t.Parallel(): withCapturedLogs mutates the process-wide logger.
+	capture := withCapturedLogs(t)
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	hdl := images.New(queries, failingChecker{})
+	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/images/check", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.CheckAll(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusInternalServerError)
+	}
+
+	found := false
+
+	for _, msg := range capture.messages() {
+		if strings.Contains(msg, "matches no tracked image") {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf(
+			"expected the unmatched-registry-host warning even though CheckAll failed, got: %v",
+			capture.messages(),
+		)
+	}
+}
+
+// orderRecorder captures the relative order in which independent parts of a request fire, so a
+// test can assert on ordering directly rather than merely on presence.
+type orderRecorder struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (or *orderRecorder) record(name string) {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	or.events = append(or.events, name)
+}
+
+func (or *orderRecorder) recorded() []string {
+	or.mu.Lock()
+	defer or.mu.Unlock()
+
+	return append([]string(nil), or.events...)
+}
+
+// orderTrackingChecker records "checkall" into a shared orderRecorder on every CheckAll call.
+type orderTrackingChecker struct {
+	noopChecker
+
+	order *orderRecorder
+}
+
+func (c orderTrackingChecker) CheckAll(ctx context.Context) (imagecheck.Summary, error) {
+	c.order.record("checkall")
+
+	return c.noopChecker.CheckAll(ctx)
+}
+
+// orderTrackingHandler is a slog.Handler that records "warn" into a shared orderRecorder whenever
+// the unmatched-host warning is logged, alongside whatever else logCapture already does.
+type orderTrackingHandler struct {
+	*logCapture
+
+	order *orderRecorder
+}
+
+//nolint:gocritic // slog.Handler requires slog.Record by value; cannot change the signature.
+func (oh *orderTrackingHandler) Handle(ctx context.Context, rec slog.Record) error {
+	if strings.Contains(rec.Message, "matches no tracked image") {
+		oh.order.record("warn")
+	}
+
+	return oh.logCapture.Handle(ctx, rec)
+}
+
+// TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll locks in that the unmatched-
+// registry-host warning fires strictly after CheckAll returns, not before it — "a scan run" per
+// images.md §9.10.1 means this attempt's actual outcome, not a snapshot taken before it started.
+func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll(t *testing.T) {
+	order := &orderRecorder{}
+	capture := withCapturedLogs(t)
+	logger.Set(slog.New(&orderTrackingHandler{logCapture: capture, order: order}))
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "nginx:latest",
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	hdl := images.New(queries, orderTrackingChecker{order: order})
+	hdl.SetScanRunDiagnostics(eventbus.New(), time.Hour, []string{"ghrc.io"})
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/images/check", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.CheckAll(rec, req)
+
+	events := order.recorded()
+
+	checkAllIdx, warnIdx := -1, -1
+
+	for i, ev := range events {
+		switch ev {
+		case "checkall":
+			if checkAllIdx == -1 {
+				checkAllIdx = i
+			}
+		case "warn":
+			if warnIdx == -1 {
+				warnIdx = i
+			}
+		}
+	}
+
+	if checkAllIdx == -1 || warnIdx == -1 {
+		t.Fatalf("expected both a checkall event and a warn event, got: %v", events)
+	}
+
+	if warnIdx < checkAllIdx {
+		t.Errorf(
+			"expected the unmatched-host warning to fire after CheckAll returns, got order: %v",
+			events,
+		)
+	}
 }

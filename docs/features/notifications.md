@@ -27,12 +27,16 @@ node.unhealthy                — node reported degraded status
 Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
 All 15 names above are registered (valid in `notifications.routes[].match.event`). Emitters exist
-for every event with a runtime signal today: `digest_refresh.*`, `image_scan.completed`, `prune.*`,
-`agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back` (v0.5). `release.*`
-have no emitter until v0.7. `image_scan.failed` and `image_check.stale` have no emitter until v0.6 —
-until then a scan run containing failures is still reported as `image_scan.completed`, which is the
-silent-failure hazard described in [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards).
-Routes referencing the unemitted events are accepted but will simply never fire in the meantime.
+for every event with a runtime signal today: `digest_refresh.*`, `image_scan.*`, `image_check.stale`,
+`prune.*`, `agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back` (v0.5).
+`release.*` have no emitter until v0.7; routes referencing them are accepted but will simply never
+fire until then. `image_scan.failed` and `image_check.stale` landed in v0.6 Phase 1, closing the
+silent-failure hazard described in
+[Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards): a scan
+run with one or more failed checks now reports `image_scan.failed` instead of
+`image_scan.completed`, and an image whose last successful check is older than
+`maintenance.image_scan.stale_after` (default 72h) reports `image_check.stale` at the end of every
+scan run.
 
 `image_scan.failed` must not be suppressible by the same `notify.on_success` policy that silences a
 clean scan: a run that failed is not a successful run. It follows `notify.on_failure`, matching

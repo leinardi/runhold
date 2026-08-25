@@ -153,7 +153,7 @@ func New(
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
-	imagesHdl.SetStaleDetection(bus, maintenanceCfg.ImageScan.StaleAfter)
+	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
@@ -279,13 +279,17 @@ func (srv *Server) StartupSweep(ctx context.Context) {
 func (srv *Server) RunStartupSweepNow(ctx context.Context) {
 	logger.L().Info("starting startup image-check sweep")
 
-	// Runs before CheckAll, not after: the unmatched-host check only needs the services and
-	// containers already collected by regular inventory, not anything CheckAll's registry
-	// digest lookups produce — and CheckAll's registry HTTP calls have no bound on how long an
-	// unreachable or stalled registry can take, which would otherwise delay this one-time
-	// startup validation of the operator's own registries[].host config (images.md §9.10.1)
-	// indefinitely, or forever if CheckAll never returns.
+	// Run once before CheckAll: CheckAll's registry work has no bounded startup deadline, so a
+	// stalled or unreachable registry could otherwise suppress this config-sanity warning
+	// indefinitely. This warning is a static comparison of configured hosts against
+	// already-persisted service/container image refs — it does not depend on this sweep's own
+	// outcome — so running it first costs nothing and cannot be starved by CheckAll hanging.
 	imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
+
+	// Also deferred so it runs again after this sweep's CheckAll returns, regardless of outcome:
+	// the startup sweep is itself a scan run (images.md §9.10.1), and the frozen contract calls
+	// for the warning once at startup *and* after every scan run — the startup sweep is both.
+	defer imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
 
 	summary, err := srv.engine.CheckAll(ctx)
 	if err != nil {

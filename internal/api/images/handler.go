@@ -59,10 +59,13 @@ type Checker interface {
 type Handler struct {
 	queries *db.Queries
 	engine  Checker
-	// bus/staleAfter are optional (nil bus / zero staleAfter simply disable the check), set via
-	// SetStaleDetection so existing callers/tests constructing a Handler via New need no change.
-	bus        *eventbus.Bus
-	staleAfter time.Duration
+	// bus/staleAfter/registryHosts are optional, set via SetScanRunDiagnostics so existing
+	// callers/tests constructing a Handler via New need no change. A nil bus or zero staleAfter
+	// disables only PublishStaleImageChecks (both guarded inside that function); an empty/nil
+	// registryHosts simply makes WarnUnmatchedRegistryHosts a no-op (it takes no bus at all).
+	bus           *eventbus.Bus
+	staleAfter    time.Duration
+	registryHosts []string
 }
 
 // New creates a Handler.
@@ -70,13 +73,18 @@ func New(queries *db.Queries, engine Checker) *Handler {
 	return &Handler{queries: queries, engine: engine}
 }
 
-// SetStaleDetection supplies what CheckAll's full-sweep branch needs to publish
-// image_check.stale (images.md §9.10.4) after a manually triggered full scan — the same
-// maintenance.image_scan.stale_after threshold and event bus the scheduled scan job and startup
-// sweep use, so all three scan-run entry points behave consistently.
-func (hdl *Handler) SetStaleDetection(bus *eventbus.Bus, staleAfter time.Duration) {
+// SetScanRunDiagnostics supplies what CheckAll's full-sweep branch needs to run the two
+// end-of-scan-run diagnostics (images.md §9.10.1, §9.10.4) after a manually triggered full scan —
+// the same registries[].host list, maintenance.image_scan.stale_after threshold, and event bus the
+// scheduled scan job and startup sweep use, so all three scan-run entry points behave consistently.
+func (hdl *Handler) SetScanRunDiagnostics(
+	bus *eventbus.Bus,
+	staleAfter time.Duration,
+	registryHosts []string,
+) {
 	hdl.bus = bus
 	hdl.staleAfter = staleAfter
+	hdl.registryHosts = registryHosts
 }
 
 // checkBody is the optional request body for POST /api/images/check.
@@ -122,6 +130,19 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// A full sweep is "a scan run" (images.md §9.10.1/§9.10.4), same as the scheduled scan job and
+	// the startup sweep — an operator-triggered CheckAll must not be a silent exception for either
+	// end-of-scan-run diagnostic. context.WithoutCancel throughout: both checks run regardless of
+	// how long CheckAll took, and a client that has already gotten what it needs and disconnects
+	// must not truncate delivery of a notification that must not go missing.
+	diagCtx := context.WithoutCancel(req.Context())
+
+	// Deferred so it runs after this CheckAll returns — "a scan run" per images.md §9.10.1 means
+	// this attempt's outcome, not a snapshot taken before it — and regardless of that outcome
+	// (deferred calls always run), so a registry failure does not also suppress this unrelated,
+	// local diagnostic.
+	defer imagecheck.WarnUnmatchedRegistryHosts(diagCtx, hdl.queries, hdl.registryHosts)
+
 	summary, err := hdl.engine.CheckAll(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "image check all", err)
@@ -129,14 +150,9 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	// A full sweep is "a scan run" (images.md §9.10.4's "end of each scan run"), same as the
-	// scheduled scan job and the startup sweep — an operator-triggered CheckAll must not be a
-	// silent exception. context.WithoutCancel: the publish can take a few seconds (bounded
-	// per-subscriber delivery), and a client that has already gotten what it needs and
-	// disconnects must not truncate delivery of a notification that must not go missing.
-	imagecheck.PublishStaleImageChecks(
-		context.WithoutCancel(req.Context()), hdl.queries, hdl.bus, hdl.staleAfter,
-	)
+	// Unlike the unmatched-host check above, staleness reflects state CheckAll just wrote, so it
+	// runs only after CheckAll succeeds.
+	imagecheck.PublishStaleImageChecks(diagCtx, hdl.queries, hdl.bus, hdl.staleAfter)
 
 	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary))
 	if encErr != nil {
