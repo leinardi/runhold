@@ -20,10 +20,12 @@ INSERT INTO containers (
     container_id, agent_id, node_id, name, image_ref, image_id, image_digest,
     status, health_status, restart_count, ports, labels,
     compose_project, compose_service, swarm_task_id, swarm_service_id,
-    created_at, started_at, finished_at, collected_at
+    created_at, started_at, finished_at, collected_at,
+    networks_json, mounts_json, platform_os, platform_arch
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?,
+    ?, ?, ?, ?,
     ?, ?, ?, ?,
     ?, ?, ?, ?
 )
@@ -46,7 +48,15 @@ ON CONFLICT(container_id) DO UPDATE SET
     created_at       = excluded.created_at,
     started_at       = excluded.started_at,
     finished_at      = excluded.finished_at,
-    collected_at     = excluded.collected_at;
+    collected_at     = excluded.collected_at,
+    -- COALESCE, not a plain overwrite: a pre-2.1 agent does not populate these at all, and its
+    -- snapshot must not erase evidence a 2.1 agent already reported for the same container during
+    -- a rolling upgrade. An agent that DOES report them always sends a non-NULL value (an empty
+    -- JSON array when nothing is attached), so a real "now attached to nothing" still lands.
+    networks_json    = COALESCE(excluded.networks_json, containers.networks_json),
+    mounts_json      = COALESCE(excluded.mounts_json, containers.mounts_json),
+    platform_os      = COALESCE(excluded.platform_os, containers.platform_os),
+    platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch);
 
 -- name: GetContainerByID :one
 SELECT * FROM containers WHERE container_id = ? LIMIT 1;

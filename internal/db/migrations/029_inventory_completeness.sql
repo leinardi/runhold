@@ -100,7 +100,57 @@ CREATE TABLE inventory_coverage (
     PRIMARY KEY (agent_id, kind)
 );
 
+-- Consumer-inventory evidence (v0.6 Phase 2.1). Networks and mounts come straight from the
+-- container list response the agent already makes (container.Summary.NetworkSettings.Networks and
+-- .Mounts) -- no extra inspect call -- and are the live-attachment half of the consumer projection
+-- that answers "what is using this network / this volume". Both are JSON arrays of identity-only
+-- records: for mounts specifically, the host-side Source path is deliberately NOT carried, since
+-- the projection only needs which named volume is mounted, and transporting host filesystem layout
+-- would be a gratuitous disclosure. NULL means "this agent has not reported the field yet"
+-- (pre-2.1 agent), which is not the same as the empty array "reported, nothing attached".
+ALTER TABLE containers ADD COLUMN networks_json TEXT;
+ALTER TABLE containers ADD COLUMN mounts_json TEXT;
+
+-- Per-container platform. A node's own architecture is not a substitute: a node can run containers
+-- of another platform under emulation, and a Compose service's instances can straddle nodes, so
+-- per-platform image checks and the Compose refresh dispatch binding both need this per container.
+-- The empty string means "reported, but unknown" -- older daemons, and image stores that do not
+-- populate ImageManifestDescriptor, report no platform at all -- while NULL means "the reporting
+-- agent does not report platform". The split matters because the update COALESCEs: an empty string
+-- overwrites and clears a platform that has genuinely become unknown, where NULL preserves the
+-- stored value. Unknown either way is a first-class state that later phases treat as "cannot
+-- refresh", never as a default guess.
+ALTER TABLE containers ADD COLUMN platform_os TEXT;
+ALTER TABLE containers ADD COLUMN platform_arch TEXT;
+
+-- Sanitized Swarm service references (v0.6 Phase 2.1). services.spec_json is never populated and
+-- must not be: internal/api/services/actions.go already notes a service spec may reference
+-- secrets, and transporting the whole spec across the wire to reach three reference lists would
+-- move far more than the projection needs. These columns carry identity only -- network/config/
+-- secret IDs and names, never values, never environment. They are the declared half of the
+-- consumer projection, and the only source for configs and secrets, whose objects are Swarm-only.
+ALTER TABLE services ADD COLUMN network_refs_json TEXT;
+ALTER TABLE services ADD COLUMN config_refs_json TEXT;
+ALTER TABLE services ADD COLUMN secret_refs_json TEXT;
+
+-- Volume reclaim evidence (v0.6 Phase 2.1 columns; 2.2 computes the answer). first_seen_at is
+-- stamped once, when Runhold first observes the volume, and never overwritten -- it is what stops
+-- a long-lived, important named volume that Runhold has only just discovered from being marked
+-- reclaimable on its first collection cycle, when "never seen in use" really means "never seen at
+-- all". last_seen_used_at is the most recent time any container was observed mounting it.
+ALTER TABLE volumes ADD COLUMN first_seen_at TEXT;
+ALTER TABLE volumes ADD COLUMN last_seen_used_at TEXT;
+
 -- +goose Down
+ALTER TABLE volumes DROP COLUMN last_seen_used_at;
+ALTER TABLE volumes DROP COLUMN first_seen_at;
+ALTER TABLE services DROP COLUMN secret_refs_json;
+ALTER TABLE services DROP COLUMN config_refs_json;
+ALTER TABLE services DROP COLUMN network_refs_json;
+ALTER TABLE containers DROP COLUMN platform_arch;
+ALTER TABLE containers DROP COLUMN platform_os;
+ALTER TABLE containers DROP COLUMN mounts_json;
+ALTER TABLE containers DROP COLUMN networks_json;
 DROP TABLE inventory_coverage;
 DROP TABLE agent_node_bindings;
 ALTER TABLE agents DROP COLUMN offline_since;

@@ -128,6 +128,33 @@ type InventoryDeltaPayload struct {
 	Remove []DeltaItem `json:"remove"`
 }
 
+// ObjectRef is a sanitized reference from one inventory record to another Docker object: identity
+// only, never content. It mirrors dockerclient.ObjectRef.
+//
+// One of three shapes, and the third is what keeps the agent from guessing:
+//
+//   - ID (optionally with Name) — the referent's identity is definitely known.
+//   - Name — the name is definitely known and the ID is not.
+//   - Target — a single string that is an ID *or* a name, undecidable where it was collected. A
+//     Swarm service declares its networks this way, and a `dnsrr` service has no resolved
+//     endpoints to settle it against. The controller resolves a Target against the `networks`
+//     table, matching either column; asserting an interpretation at collection time would produce
+//     a reference matching the wrong object, or nothing — which reads as "unused".
+type ObjectRef struct {
+	ID     string `json:"id,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Target string `json:"target,omitempty"`
+}
+
+// MountRef is one container mount reduced to what the volume-consumer projection needs. The
+// host-side source path is deliberately absent — see dockerclient.MountRef.
+type MountRef struct {
+	Type        string `json:"type,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	Driver      string `json:"driver,omitempty"`
+}
+
 // ServiceRecord carries Swarm service state for inventory messages.
 type ServiceRecord struct {
 	ServiceID        string            `json:"serviceId"`
@@ -154,6 +181,21 @@ type ServiceRecord struct {
 	UpdateStartedAt   string `json:"updateStartedAt,omitempty"`   // RFC 3339 UTC
 	UpdateCompletedAt string `json:"updateCompletedAt,omitempty"` // RFC 3339 UTC
 	PreviousImageRef  string `json:"previousImageRef,omitempty"`  // declared image of the previous service spec
+
+	// Sanitized references to the cluster-wide objects this service consumes (v0.6 Phase 2.1).
+	// Identity only — never values, never environment, and never the service spec itself, which
+	// may reference secrets. For configs and secrets these are the only source there is: those
+	// objects are Swarm-only, so a service's references are the complete answer to "what is using
+	// this", including for a service scaled to zero.
+	//
+	// Absent (nil) means a pre-2.1 agent that does not report them, which is not the same as the
+	// empty array "reported, references nothing". The receiver keeps that distinction: a nil list
+	// leaves the stored column NULL rather than overwriting it with "[]".
+	// No omitempty, for the reason given on ContainerRecord.Networks: `[]` and absent are
+	// different claims and must stay distinguishable on the wire.
+	NetworkRefs []ObjectRef `json:"networkRefs"`
+	ConfigRefs  []ObjectRef `json:"configRefs"`
+	SecretRefs  []ObjectRef `json:"secretRefs"`
 }
 
 // TaskRecord carries Swarm task state for inventory messages.
@@ -199,6 +241,37 @@ type ContainerRecord struct {
 	StartedAt      string            `json:"startedAt"`   // RFC 3339 UTC
 	FinishedAt     string            `json:"finishedAt"`  // RFC 3339 UTC
 	CollectedAt    string            `json:"collectedAt"` // RFC 3339 UTC
+
+	// Live attachment evidence for the v0.6 consumer projection (Phase 2.1), taken from the
+	// container list response the agent already makes — no extra inspect call. As with the service
+	// reference lists, nil means a pre-2.1 agent that does not report the field, distinct from an
+	// empty array meaning "reported, attached to nothing"; the receiver preserves that difference
+	// rather than overwriting a stored value with "[]".
+	// No omitempty: `[]` (reported, attached to nothing) and absent (not reported at all) are
+	// different claims, and omitempty would encode the first as the second — silently turning a
+	// real detachment into silence that the receiver then preserves the old value for.
+	Networks []ObjectRef `json:"networks"`
+	Mounts   []MountRef  `json:"mounts"`
+
+	// This container's own platform, not its node's: a node can run containers of another platform
+	// under emulation, and a Compose service's instances can straddle nodes. Empty means unknown
+	// (older daemons, and image stores that report no manifest descriptor) — a first-class state
+	// later phases treat as "cannot refresh", never as a default guess.
+	PlatformOS   string `json:"platformOs,omitempty"`
+	PlatformArch string `json:"platformArch,omitempty"`
+}
+
+// ReportsConsumerEvidence reports whether this record came from an agent that populates the v0.6
+// Phase 2.1 container evidence block at all.
+//
+// Such an agent always sends both lists — empty rather than omitted — so their presence is the
+// support signal for the whole block, including the two platform strings, which are plain strings
+// with no nil form of their own to carry it. Without this, "supported, but the daemon reports no
+// platform" would be indistinguishable from "this agent does not report platform", and the
+// receiver's NULL-preserving update would keep a stale platform forever after the real one became
+// unknown.
+func (r *ContainerRecord) ReportsConsumerEvidence() bool {
+	return r.Networks != nil && r.Mounts != nil
 }
 
 // NetworkRecord carries network state for inventory messages.

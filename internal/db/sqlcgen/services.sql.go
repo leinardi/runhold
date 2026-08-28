@@ -38,7 +38,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services WHERE services.service_id = ? LIMIT 1
 `
 
@@ -64,6 +65,9 @@ type GetServiceByIDRow struct {
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
 	Version           int64
+	NetworkRefsJson   sql.NullString
+	ConfigRefsJson    sql.NullString
+	SecretRefsJson    sql.NullString
 }
 
 // Every read below replaces the stored replicas_running column with a live count from tasks
@@ -101,6 +105,9 @@ func (q *Queries) GetServiceByID(ctx context.Context, serviceID string) (GetServ
 		&i.UpdateCompletedAt,
 		&i.PreviousImage,
 		&i.Version,
+		&i.NetworkRefsJson,
+		&i.ConfigRefsJson,
+		&i.SecretRefsJson,
 	)
 	return i, err
 }
@@ -115,7 +122,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services ORDER BY services.name ASC
 `
 
@@ -141,6 +149,9 @@ type ListServicesRow struct {
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
 	Version           int64
+	NetworkRefsJson   sql.NullString
+	ConfigRefsJson    sql.NullString
+	SecretRefsJson    sql.NullString
 }
 
 func (q *Queries) ListServices(ctx context.Context) ([]ListServicesRow, error) {
@@ -174,6 +185,9 @@ func (q *Queries) ListServices(ctx context.Context) ([]ListServicesRow, error) {
 			&i.UpdateCompletedAt,
 			&i.PreviousImage,
 			&i.Version,
+			&i.NetworkRefsJson,
+			&i.ConfigRefsJson,
+			&i.SecretRefsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -198,7 +212,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services WHERE services.stack = ? ORDER BY services.name ASC
 `
 
@@ -224,6 +239,9 @@ type ListServicesByStackRow struct {
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
 	Version           int64
+	NetworkRefsJson   sql.NullString
+	ConfigRefsJson    sql.NullString
+	SecretRefsJson    sql.NullString
 }
 
 func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString) ([]ListServicesByStackRow, error) {
@@ -257,6 +275,9 @@ func (q *Queries) ListServicesByStack(ctx context.Context, stack sql.NullString)
 			&i.UpdateCompletedAt,
 			&i.PreviousImage,
 			&i.Version,
+			&i.NetworkRefsJson,
+			&i.ConfigRefsJson,
+			&i.SecretRefsJson,
 		); err != nil {
 			return nil, err
 		}
@@ -276,11 +297,13 @@ const upsertService = `-- name: UpsertService :execrows
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
     image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at,
-    version, update_state, update_msg, update_started_at, update_completed_at, previous_image
+    version, update_state, update_msg, update_started_at, update_completed_at, previous_image,
+    network_refs_json, config_refs_json, secret_refs_json
 ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?
 )
 ON CONFLICT(service_id) DO UPDATE SET
     agent_id          = excluded.agent_id,
@@ -301,7 +324,10 @@ ON CONFLICT(service_id) DO UPDATE SET
     update_msg          = excluded.update_msg,
     update_started_at   = excluded.update_started_at,
     update_completed_at = excluded.update_completed_at,
-    previous_image       = excluded.previous_image
+    previous_image       = excluded.previous_image,
+    network_refs_json    = COALESCE(excluded.network_refs_json, services.network_refs_json),
+    config_refs_json     = COALESCE(excluded.config_refs_json, services.config_refs_json),
+    secret_refs_json     = COALESCE(excluded.secret_refs_json, services.secret_refs_json)
 WHERE (
         (excluded.version = 0 OR services.version = 0)
         AND excluded.collected_at >= services.collected_at
@@ -336,6 +362,9 @@ type UpsertServiceParams struct {
 	UpdateStartedAt   sql.NullString
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
+	NetworkRefsJson   sql.NullString
+	ConfigRefsJson    sql.NullString
+	SecretRefsJson    sql.NullString
 }
 
 //	This file is part of Runhold.
@@ -394,6 +423,9 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) (i
 		arg.UpdateStartedAt,
 		arg.UpdateCompletedAt,
 		arg.PreviousImage,
+		arg.NetworkRefsJson,
+		arg.ConfigRefsJson,
+		arg.SecretRefsJson,
 	)
 	if err != nil {
 		return 0, err

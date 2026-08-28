@@ -51,6 +51,14 @@ type UpsertServiceParams struct {
 	UpdateStartedAt   sql.NullString
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
+
+	// Sanitized consumer references (migration 029) -- JSON arrays of identity-only
+	// wire.ObjectRef, never values and never the spec itself. NULL-preserving on update
+	// (COALESCE in queries/services.sql) so a pre-2.1 agent's snapshot cannot erase what a 2.1
+	// agent already reported for the same service during a rolling upgrade.
+	NetworkRefsJSON sql.NullString
+	ConfigRefsJSON  sql.NullString
+	SecretRefsJSON  sql.NullString
 }
 
 // UpsertService inserts or updates a service row identified by service_id. The update branch is a
@@ -92,6 +100,9 @@ func (qrs *Queries) UpsertServiceRows(
 		UpdateStartedAt:   params.UpdateStartedAt,
 		UpdateCompletedAt: params.UpdateCompletedAt,
 		PreviousImage:     params.PreviousImage,
+		NetworkRefsJson:   params.NetworkRefsJSON,
+		ConfigRefsJson:    params.ConfigRefsJSON,
+		SecretRefsJson:    params.SecretRefsJSON,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("upsert service %q: %w", params.ServiceID, err)
@@ -209,6 +220,9 @@ func serviceFromGetByIDRow(row *sqlcgen.GetServiceByIDRow) Service {
 		UpdateStartedAt:   row.UpdateStartedAt,
 		UpdateCompletedAt: row.UpdateCompletedAt,
 		PreviousImage:     row.PreviousImage,
+		NetworkRefsJSON:   row.NetworkRefsJson,
+		ConfigRefsJSON:    row.ConfigRefsJson,
+		SecretRefsJSON:    row.SecretRefsJson,
 	}
 }
 
@@ -238,6 +252,9 @@ func serviceFromListRow(row *sqlcgen.ListServicesRow) Service {
 		UpdateStartedAt:   row.UpdateStartedAt,
 		UpdateCompletedAt: row.UpdateCompletedAt,
 		PreviousImage:     row.PreviousImage,
+		NetworkRefsJSON:   row.NetworkRefsJson,
+		ConfigRefsJSON:    row.ConfigRefsJson,
+		SecretRefsJSON:    row.SecretRefsJson,
 	}
 }
 
@@ -267,5 +284,8 @@ func serviceFromByStackRow(row *sqlcgen.ListServicesByStackRow) Service {
 		UpdateStartedAt:   row.UpdateStartedAt,
 		UpdateCompletedAt: row.UpdateCompletedAt,
 		PreviousImage:     row.PreviousImage,
+		NetworkRefsJSON:   row.NetworkRefsJson,
+		ConfigRefsJSON:    row.ConfigRefsJson,
+		SecretRefsJSON:    row.SecretRefsJson,
 	}
 }

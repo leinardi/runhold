@@ -34,7 +34,7 @@ func (q *Queries) DeleteVolumeByNameAndAgent(ctx context.Context, arg DeleteVolu
 }
 
 const getVolumeByNameAndAgent = `-- name: GetVolumeByNameAndAgent :one
-SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1
+SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at, first_seen_at, last_seen_used_at FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1
 `
 
 type GetVolumeByNameAndAgentParams struct {
@@ -55,12 +55,14 @@ func (q *Queries) GetVolumeByNameAndAgent(ctx context.Context, arg GetVolumeByNa
 		&i.Labels,
 		&i.Options,
 		&i.CollectedAt,
+		&i.FirstSeenAt,
+		&i.LastSeenUsedAt,
 	)
 	return i, err
 }
 
 const listVolumes = `-- name: ListVolumes :many
-SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at FROM volumes ORDER BY volume_name ASC
+SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at, first_seen_at, last_seen_used_at FROM volumes ORDER BY volume_name ASC
 `
 
 func (q *Queries) ListVolumes(ctx context.Context) ([]Volume, error) {
@@ -82,6 +84,8 @@ func (q *Queries) ListVolumes(ctx context.Context) ([]Volume, error) {
 			&i.Labels,
 			&i.Options,
 			&i.CollectedAt,
+			&i.FirstSeenAt,
+			&i.LastSeenUsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -97,7 +101,7 @@ func (q *Queries) ListVolumes(ctx context.Context) ([]Volume, error) {
 }
 
 const listVolumesByAgent = `-- name: ListVolumesByAgent :many
-SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at FROM volumes WHERE agent_id = ? ORDER BY volume_name ASC
+SELECT id, volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at, first_seen_at, last_seen_used_at FROM volumes WHERE agent_id = ? ORDER BY volume_name ASC
 `
 
 func (q *Queries) ListVolumesByAgent(ctx context.Context, agentID sql.NullString) ([]Volume, error) {
@@ -119,6 +123,8 @@ func (q *Queries) ListVolumesByAgent(ctx context.Context, agentID sql.NullString
 			&i.Labels,
 			&i.Options,
 			&i.CollectedAt,
+			&i.FirstSeenAt,
+			&i.LastSeenUsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -136,9 +142,11 @@ func (q *Queries) ListVolumesByAgent(ctx context.Context, agentID sql.NullString
 const upsertVolume = `-- name: UpsertVolume :exec
 
 INSERT INTO volumes (
-    volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at
+    volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at,
+    first_seen_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?
 )
 ON CONFLICT(volume_name, agent_id) DO UPDATE SET
     driver       = excluded.driver,
@@ -146,7 +154,12 @@ ON CONFLICT(volume_name, agent_id) DO UPDATE SET
     mountpoint   = excluded.mountpoint,
     labels       = excluded.labels,
     options      = excluded.options,
-    collected_at = excluded.collected_at
+    collected_at = excluded.collected_at,
+    -- Stamped once, on first observation, and never overwritten: reclaim-candidacy needs the age
+    -- of Runhold's own observation of the volume, so that a long-lived named volume discovered
+    -- only just now is not judged reclaimable because "never seen in use" really means "never
+    -- seen at all". See migration 029.
+    first_seen_at = COALESCE(volumes.first_seen_at, excluded.first_seen_at)
 `
 
 type UpsertVolumeParams struct {
@@ -158,6 +171,7 @@ type UpsertVolumeParams struct {
 	Labels      sql.NullString
 	Options     sql.NullString
 	CollectedAt string
+	FirstSeenAt sql.NullString
 }
 
 // This file is part of Runhold.
@@ -186,6 +200,7 @@ func (q *Queries) UpsertVolume(ctx context.Context, arg UpsertVolumeParams) erro
 		arg.Labels,
 		arg.Options,
 		arg.CollectedAt,
+		arg.FirstSeenAt,
 	)
 	return err
 }

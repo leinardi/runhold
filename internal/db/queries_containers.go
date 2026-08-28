@@ -49,6 +49,21 @@ type UpsertContainerParams struct {
 	StartedAt      sql.NullString // RFC 3339 UTC
 	FinishedAt     sql.NullString // RFC 3339 UTC
 	CollectedAt    string         // RFC 3339 UTC
+
+	// NetworksJson and MountsJson are JSON arrays of identity-only references (see
+	// wire.ObjectRef / wire.MountRef) -- the live-attachment evidence the v0.6 consumer
+	// projection answers "what is using this network / this volume" from. PlatformOs and
+	// PlatformArch are this container's own platform, not its node's.
+	//
+	// All four are NULL-preserving on update (COALESCE in queries/containers.sql): an agent that
+	// predates v0.6 Phase 2.1 leaves them unset, and its snapshot must not erase what a 2.1 agent
+	// already reported for the same container mid-rolling-upgrade. An agent that does report them
+	// always sends a value -- "[]" when nothing is attached -- so a genuine change to "nothing"
+	// still lands.
+	NetworksJSON sql.NullString
+	MountsJSON   sql.NullString
+	PlatformOS   sql.NullString
+	PlatformArch sql.NullString
 }
 
 // UpsertContainer inserts or updates a container row identified by container_id.
@@ -74,6 +89,10 @@ func (qrs *Queries) UpsertContainer(ctx context.Context, params *UpsertContainer
 		StartedAt:      params.StartedAt,
 		FinishedAt:     params.FinishedAt,
 		CollectedAt:    params.CollectedAt,
+		NetworksJson:   params.NetworksJSON,
+		MountsJson:     params.MountsJSON,
+		PlatformOs:     params.PlatformOS,
+		PlatformArch:   params.PlatformArch,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert container %q: %w", params.ContainerID, err)
@@ -247,5 +266,9 @@ func containerFromRow(row *sqlcgen.Container) Container {
 		StartedAt:      row.StartedAt,
 		FinishedAt:     row.FinishedAt,
 		CollectedAt:    row.CollectedAt,
+		NetworksJSON:   row.NetworksJson,
+		MountsJSON:     row.MountsJson,
+		PlatformOS:     row.PlatformOs,
+		PlatformArch:   row.PlatformArch,
 	}
 }

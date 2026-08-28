@@ -529,3 +529,119 @@ func TestErrorPayload_RoundTrip(t *testing.T) {
 		t.Errorf("code: got %q, want %q", got.Code, payload.Code)
 	}
 }
+
+// TestContainerRecord_RoundTrip_NilVersusEmptyRefs locks in the distinction the whole
+// consumer-evidence design rests on: an absent list means "this agent does not report the field"
+// (a pre-v0.6-Phase-2.1 agent) and an empty list means "reported, attached to nothing". The
+// receiver preserves the stored value for the first and overwrites for the second, so `omitempty`
+// on these fields would silently turn a real detachment into silence.
+func TestContainerRecord_RoundTrip_NilVersusEmptyRefs(t *testing.T) {
+	t.Parallel()
+
+	empty := roundTrip(t, wire.ContainerRecord{
+		ContainerID: "c1",
+		Networks:    []wire.ObjectRef{},
+		Mounts:      []wire.MountRef{},
+	})
+
+	if empty.Networks == nil {
+		t.Error("an empty Networks list must survive as empty, not decode back as nil")
+	}
+
+	if empty.Mounts == nil {
+		t.Error("an empty Mounts list must survive as empty, not decode back as nil")
+	}
+
+	absent := roundTrip(t, wire.ContainerRecord{ContainerID: "c2"})
+
+	if absent.Networks != nil {
+		t.Errorf("an unreported Networks list must stay nil, got %+v", absent.Networks)
+	}
+
+	if absent.Mounts != nil {
+		t.Errorf("an unreported Mounts list must stay nil, got %+v", absent.Mounts)
+	}
+}
+
+func TestContainerRecord_RoundTrip_AttachmentsAndPlatform(t *testing.T) {
+	t.Parallel()
+
+	got := roundTrip(t, wire.ContainerRecord{
+		ContainerID: "c1",
+		Networks: []wire.ObjectRef{
+			{ID: "net-1", Name: "frontend"},
+			{Target: "undecidable-target"},
+		},
+		Mounts: []wire.MountRef{
+			{Type: "volume", Name: "data", Destination: "/d", Driver: "local"},
+		},
+		PlatformOS:   "linux",
+		PlatformArch: "arm64",
+	})
+
+	if len(got.Networks) != 2 || got.Networks[0].ID != "net-1" {
+		t.Errorf("networks: got %+v", got.Networks)
+	}
+
+	// An undecidable declared target must survive as a Target, never be promoted to an ID or a
+	// name — the receiver resolves it against the networks table, matching either column.
+	if got.Networks[1].Target != "undecidable-target" ||
+		got.Networks[1].ID != "" || got.Networks[1].Name != "" {
+		t.Errorf("unresolved target: got %+v", got.Networks[1])
+	}
+
+	if len(got.Mounts) != 1 || got.Mounts[0].Name != "data" || got.Mounts[0].Driver != "local" {
+		t.Errorf("mounts: got %+v", got.Mounts)
+	}
+
+	if got.PlatformOS != "linux" || got.PlatformArch != "arm64" {
+		t.Errorf("platform: got %q/%q", got.PlatformOS, got.PlatformArch)
+	}
+}
+
+// TestMountRef_CarriesNoHostSource is the disclosure guard at the wire boundary: MountRef must have
+// no field capable of carrying a host filesystem path, so no future edit can reintroduce one
+// without this failing.
+func TestMountRef_CarriesNoHostSource(t *testing.T) {
+	t.Parallel()
+
+	data, err := json.Marshal(wire.MountRef{
+		Type:        "bind",
+		Destination: "/run/secrets",
+	})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	if bytes.Contains(bytes.ToLower(data), []byte("source")) {
+		t.Errorf("MountRef must never carry a host source path, got %s", data)
+	}
+}
+
+func TestServiceRecord_RoundTrip_SanitizedRefs(t *testing.T) {
+	t.Parallel()
+
+	got := roundTrip(t, wire.ServiceRecord{
+		ServiceID:   "s1",
+		NetworkRefs: []wire.ObjectRef{{ID: "net-1"}},
+		ConfigRefs:  []wire.ObjectRef{{ID: "cfg-1", Name: "nginx-conf"}},
+		SecretRefs:  []wire.ObjectRef{{ID: "sec-1", Name: "db-password"}},
+	})
+
+	if len(got.NetworkRefs) != 1 || got.NetworkRefs[0].ID != "net-1" {
+		t.Errorf("network refs: got %+v", got.NetworkRefs)
+	}
+
+	if len(got.ConfigRefs) != 1 || got.ConfigRefs[0].Name != "nginx-conf" {
+		t.Errorf("config refs: got %+v", got.ConfigRefs)
+	}
+
+	if len(got.SecretRefs) != 1 || got.SecretRefs[0].Name != "db-password" {
+		t.Errorf("secret refs: got %+v", got.SecretRefs)
+	}
+
+	absent := roundTrip(t, wire.ServiceRecord{ServiceID: "s2"})
+	if absent.ConfigRefs != nil || absent.SecretRefs != nil || absent.NetworkRefs != nil {
+		t.Error("unreported service reference lists must stay nil, not become empty")
+	}
+}

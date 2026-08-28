@@ -36,11 +36,13 @@
 INSERT INTO services (
     service_id, agent_id, name, mode, replicas_desired, replicas_running,
     image_ref, image_digest, declared_image_ref, stack, ports, labels, spec_json, collected_at,
-    version, update_state, update_msg, update_started_at, update_completed_at, previous_image
+    version, update_state, update_msg, update_started_at, update_completed_at, previous_image,
+    network_refs_json, config_refs_json, secret_refs_json
 ) VALUES (
     ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?
 )
 ON CONFLICT(service_id) DO UPDATE SET
     agent_id          = excluded.agent_id,
@@ -61,7 +63,10 @@ ON CONFLICT(service_id) DO UPDATE SET
     update_msg          = excluded.update_msg,
     update_started_at   = excluded.update_started_at,
     update_completed_at = excluded.update_completed_at,
-    previous_image       = excluded.previous_image
+    previous_image       = excluded.previous_image,
+    network_refs_json    = COALESCE(excluded.network_refs_json, services.network_refs_json),
+    config_refs_json     = COALESCE(excluded.config_refs_json, services.config_refs_json),
+    secret_refs_json     = COALESCE(excluded.secret_refs_json, services.secret_refs_json)
 WHERE (
         (excluded.version = 0 OR services.version = 0)
         AND excluded.collected_at >= services.collected_at
@@ -94,7 +99,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services WHERE services.service_id = ? LIMIT 1;
 
 -- name: ListServices :many
@@ -107,7 +113,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services ORDER BY services.name ASC;
 
 -- name: ListServicesByStack :many
@@ -120,7 +127,8 @@ SELECT
     services.image_ref, services.image_digest, services.stack, services.ports, services.labels,
     services.spec_json, services.collected_at, services.declared_image_ref,
     services.update_state, services.update_msg, services.update_started_at,
-    services.update_completed_at, services.previous_image, services.version
+    services.update_completed_at, services.previous_image, services.version,
+    services.network_refs_json, services.config_refs_json, services.secret_refs_json
 FROM services WHERE services.stack = ? ORDER BY services.name ASC;
 
 -- name: DeleteStaleServices :exec

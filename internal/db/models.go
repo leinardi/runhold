@@ -151,6 +151,15 @@ type Service struct {
 	UpdateStartedAt   sql.NullString
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
+
+	// Sanitized references to the cluster-wide objects this service consumes (migration 029):
+	// JSON arrays of identity-only wire.ObjectRef -- network/config/secret IDs and names, never
+	// values, never environment, and never the service spec, which may itself reference secrets.
+	// For configs and secrets these are the only source there is, since those objects are
+	// Swarm-only. NULL means the reporting agent predates v0.6 Phase 2.1, distinct from "[]".
+	NetworkRefsJSON sql.NullString
+	ConfigRefsJSON  sql.NullString
+	SecretRefsJSON  sql.NullString
 }
 
 // Task mirrors a row in the tasks table.
@@ -198,6 +207,20 @@ type Container struct {
 	StartedAt      sql.NullString // RFC 3339 UTC
 	FinishedAt     sql.NullString // RFC 3339 UTC
 	CollectedAt    string         // RFC 3339 UTC
+
+	// Live attachment evidence for the v0.6 consumer projection (migration 029). JSON arrays of
+	// identity-only references -- see wire.ObjectRef and wire.MountRef for what is deliberately
+	// not carried (a mount's host-side source path, above all). NULL means the reporting agent
+	// predates v0.6 Phase 2.1 and does not report the field at all, which is NOT the same as the
+	// empty array "[]" meaning "reported, attached to nothing" -- coverage must not read silence
+	// as a positive claim.
+	NetworksJSON sql.NullString
+	MountsJSON   sql.NullString
+	// This container's own platform, not its node's: a node can run containers of another
+	// platform under emulation. NULL or empty means unknown, which later phases treat as
+	// "cannot refresh" rather than guessing.
+	PlatformOS   sql.NullString
+	PlatformArch sql.NullString
 }
 
 // Network mirrors a row in the networks table.
@@ -227,6 +250,13 @@ type Volume struct {
 	Labels      sql.NullString // JSON object
 	Options     sql.NullString // JSON object
 	CollectedAt string         // RFC 3339 UTC
+	// FirstSeenAt is stamped once, when Runhold first observes the volume, and never moved
+	// afterwards. LastSeenUsedAt is the most recent time a container was observed mounting it
+	// (populated by the consumer projection in v0.6 Phase 2.2). Both feed reclaim-candidacy: an
+	// unused volume is only a candidate once Runhold has observed it long enough for "never seen
+	// in use" to mean something. See migration 029.
+	FirstSeenAt    sql.NullString // RFC 3339 UTC
+	LastSeenUsedAt sql.NullString // RFC 3339 UTC
 }
 
 // Config mirrors a row in the configs table.

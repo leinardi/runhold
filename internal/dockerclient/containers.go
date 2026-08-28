@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,6 +65,21 @@ type ContainerInfo struct {
 	StartedAt      string // RFC 3339 UTC — empty from list; populated via inspect
 	FinishedAt     string // RFC 3339 UTC — empty from list; populated via inspect
 	CollectedAt    string // RFC 3339 UTC
+
+	// Networks and Mounts are the live-attachment evidence the v0.6 consumer projection needs
+	// ("what is using this network / this volume"). Both come from the list response itself —
+	// container.Summary already carries NetworkSettings.Networks and Mounts — so neither costs an
+	// extra inspect call. See ObjectRef and MountRef for what is deliberately not carried.
+	Networks []ObjectRef
+	Mounts   []MountRef
+
+	// PlatformOS and PlatformArch are this container's own platform, not its node's: a node can
+	// run containers of another platform under emulation, and a Compose service's instances can
+	// straddle nodes. Both are empty when Docker does not report one — older daemons, and image
+	// stores that leave Summary.ImageManifestDescriptor unset. Empty means unknown, which later
+	// phases treat as "cannot refresh", never as a default guess.
+	PlatformOS   string
+	PlatformArch string
 }
 
 // ListContainers returns all containers (running and stopped) on this engine.
@@ -143,6 +159,8 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		name = strings.TrimPrefix(summary.Names[0], "/")
 	}
 
+	platformOS, platformArch := containerPlatform(summary)
+
 	return ContainerInfo{
 		ContainerID:    summary.ID,
 		Name:           name,
@@ -161,7 +179,77 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		StartedAt:      "",
 		FinishedAt:     "",
 		CollectedAt:    collectedAt,
+		Networks:       containerNetworkRefs(summary.NetworkSettings),
+		Mounts:         containerMountRefs(summary.Mounts),
+		PlatformOS:     platformOS,
+		PlatformArch:   platformArch,
 	}
+}
+
+// containerNetworkRefs maps the list response's network summary to identity-only refs. The map key
+// is the network name and the value carries the resolved ID, so both halves are known here — no
+// ambiguity of the kind ObjectRef documents for service network targets.
+//
+// Sorted by name so a snapshot's JSON is stable across collection cycles: Go map iteration order is
+// randomized, and an unstable array would rewrite containers.networks_json on every single cycle
+// for a container that has not changed at all.
+//
+// Never nil, including for a container attached to nothing. nil is reserved for "this agent does
+// not report the field" and makes the receiver keep whatever was stored before, so returning it for
+// a genuinely empty attachment set would leave a container's last detachment invisible forever —
+// and the network it left looking permanently in use.
+func containerNetworkRefs(settings *container.NetworkSettingsSummary) []ObjectRef {
+	if settings == nil {
+		return []ObjectRef{}
+	}
+
+	refs := make([]ObjectRef, 0, len(settings.Networks))
+
+	for name, endpoint := range settings.Networks {
+		ref := ObjectRef{Name: name}
+		if endpoint != nil {
+			ref.ID = endpoint.NetworkID
+		}
+
+		refs = append(refs, ref)
+	}
+
+	slices.SortFunc(refs, func(a, b ObjectRef) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+
+	return refs
+}
+
+// containerMountRefs maps the list response's mount points to identity-only refs, dropping the
+// host-side Source path — see MountRef. Order is Docker's own and already stable per container.
+// Never nil, for the same reason as containerNetworkRefs.
+func containerMountRefs(mounts []container.MountPoint) []MountRef {
+	refs := make([]MountRef, 0, len(mounts))
+
+	for idx := range mounts {
+		refs = append(refs, MountRef{
+			Type:        string(mounts[idx].Type),
+			Name:        mounts[idx].Name,
+			Destination: mounts[idx].Destination,
+			Driver:      mounts[idx].Driver,
+		})
+	}
+
+	return refs
+}
+
+// containerPlatform reads the container's own platform from the list response's image manifest
+// descriptor. Absent on older daemons and on image stores that do not populate it, in which case
+// both values are empty — "unknown", never inferred from the node.
+func containerPlatform(summary *container.Summary) (osName, arch string) {
+	if summary.ImageManifestDescriptor == nil ||
+		summary.ImageManifestDescriptor.Platform == nil {
+		return "", ""
+	}
+
+	return summary.ImageManifestDescriptor.Platform.OS,
+		summary.ImageManifestDescriptor.Platform.Architecture
 }
 
 func formatContainerPorts(ports []container.Port) []string {

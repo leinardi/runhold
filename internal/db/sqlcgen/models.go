@@ -83,6 +83,10 @@ type Container struct {
 	FinishedAt     sql.NullString
 	CollectedAt    string
 	ImageDigest    sql.NullString
+	NetworksJson   sql.NullString
+	MountsJson     sql.NullString
+	PlatformOs     sql.NullString
+	PlatformArch   sql.NullString
 }
 
 type DockerEvent struct {
@@ -244,6 +248,9 @@ type Service struct {
 	UpdateCompletedAt sql.NullString
 	PreviousImage     sql.NullString
 	Version           int64
+	NetworkRefsJson   sql.NullString
+	ConfigRefsJson    sql.NullString
+	SecretRefsJson    sql.NullString
 }
 
 type ServiceUpdateTransition struct {
@@ -277,13 +284,15 @@ type Task struct {
 }
 
 type Volume struct {
-	ID          int64
-	VolumeName  string
-	AgentID     sql.NullString
-	Driver      string
-	Scope       string
-	Mountpoint  sql.NullString
-	Labels      sql.NullString
-	Options     sql.NullString
-	CollectedAt string
+	ID             int64
+	VolumeName     string
+	AgentID        sql.NullString
+	Driver         string
+	Scope          string
+	Mountpoint     sql.NullString
+	Labels         sql.NullString
+	Options        sql.NullString
+	CollectedAt    string
+	FirstSeenAt    sql.NullString
+	LastSeenUsedAt sql.NullString
 }

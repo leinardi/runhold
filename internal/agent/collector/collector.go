@@ -807,7 +807,52 @@ func containerInfoToRecord(
 		StartedAt:      info.StartedAt,
 		FinishedAt:     info.FinishedAt,
 		CollectedAt:    info.CollectedAt,
+		Networks:       objectRefsToWire(info.Networks),
+		Mounts:         mountRefsToWire(info.Mounts),
+		PlatformOS:     info.PlatformOS,
+		PlatformArch:   info.PlatformArch,
 	}
+}
+
+// objectRefsToWire maps sanitized identity-only references onto their wire form. A nil input stays
+// nil rather than becoming an empty slice: the receiver distinguishes "this agent does not report
+// the field" from "reported, references nothing", and flattening the two would make a pre-2.1
+// agent's silence look like a positive claim that nothing is attached.
+func objectRefsToWire(refs []dockerclient.ObjectRef) []wire.ObjectRef {
+	if refs == nil {
+		return nil
+	}
+
+	out := make([]wire.ObjectRef, 0, len(refs))
+	for idx := range refs {
+		out = append(out, wire.ObjectRef{
+			ID:     refs[idx].ID,
+			Name:   refs[idx].Name,
+			Target: refs[idx].Target,
+		})
+	}
+
+	return out
+}
+
+// mountRefsToWire maps container mounts onto their wire form, preserving nil as nil for the same
+// reason as objectRefsToWire.
+func mountRefsToWire(refs []dockerclient.MountRef) []wire.MountRef {
+	if refs == nil {
+		return nil
+	}
+
+	out := make([]wire.MountRef, 0, len(refs))
+	for idx := range refs {
+		out = append(out, wire.MountRef{
+			Type:        refs[idx].Type,
+			Name:        refs[idx].Name,
+			Destination: refs[idx].Destination,
+			Driver:      refs[idx].Driver,
+		})
+	}
+
+	return out
 }
 
 func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
@@ -830,6 +875,9 @@ func serviceInfoToRecord(svc *dockerclient.ServiceInfo) wire.ServiceRecord {
 		UpdateStartedAt:   svc.UpdateStartedAt,
 		UpdateCompletedAt: svc.UpdateCompletedAt,
 		PreviousImageRef:  svc.PreviousImageRef,
+		NetworkRefs:       objectRefsToWire(svc.NetworkRefs),
+		ConfigRefs:        objectRefsToWire(svc.ConfigRefs),
+		SecretRefs:        objectRefsToWire(svc.SecretRefs),
 	}
 }
 

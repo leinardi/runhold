@@ -1832,6 +1832,57 @@ func upsertAndPrune[T any](
 	}
 }
 
+// marshalRefList marshals one of the v0.6 Phase 2.1 identity-only reference lists
+// (wire.ObjectRef / wire.MountRef) to the JSON string its column expects.
+//
+// A nil list stays SQL NULL, and that distinction is the whole point: an agent predating Phase 2.1
+// does not report these fields at all, and its snapshot must not overwrite what a 2.1 agent already
+// reported for the same object during a rolling upgrade (the upsert queries COALESCE on exactly
+// this). An agent that DOES report them always sends a non-nil slice -- an empty one when nothing
+// is attached -- which marshals to "[]" and correctly records "reported, references nothing".
+func marshalRefList[T any](refs []T, what string) (sql.NullString, error) {
+	if refs == nil {
+		return sql.NullString{}, nil
+	}
+
+	data, err := json.Marshal(refs)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("marshal %s: %w", what, err)
+	}
+
+	return sql.NullString{String: string(data), Valid: true}, nil
+}
+
+// serviceRefsJSON holds a ServiceRecord's three sanitized reference lists already marshaled for
+// storage -- see marshalServiceRefs.
+type serviceRefsJSON struct {
+	networks sql.NullString
+	configs  sql.NullString
+	secrets  sql.NullString
+}
+
+// marshalServiceRefs marshals a ServiceRecord's network/config/secret reference lists, grouped into
+// one call for the same reason as marshalServiceJSONFields: three separate marshal-and-check pairs
+// inline would push upsertService's cyclomatic complexity past the project limit.
+func marshalServiceRefs(rec *wire.ServiceRecord) (serviceRefsJSON, error) {
+	networks, err := marshalRefList(rec.NetworkRefs, "service network refs")
+	if err != nil {
+		return serviceRefsJSON{}, err
+	}
+
+	configs, err := marshalRefList(rec.ConfigRefs, "service config refs")
+	if err != nil {
+		return serviceRefsJSON{}, err
+	}
+
+	secrets, err := marshalRefList(rec.SecretRefs, "service secret refs")
+	if err != nil {
+		return serviceRefsJSON{}, err
+	}
+
+	return serviceRefsJSON{networks: networks, configs: configs, secrets: secrets}, nil
+}
+
 // marshalServiceJSONFields marshals a ServiceRecord's Labels/Ports maps to the JSON strings
 // UpsertServiceParams expects, split out of upsertService to keep its cyclomatic complexity down.
 func marshalServiceJSONFields(
@@ -1866,6 +1917,11 @@ func marshalServiceJSONFields(
 
 func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.ServiceRecord) error {
 	labelsJSON, portsJSON, err := marshalServiceJSONFields(rec)
+	if err != nil {
+		return err
+	}
+
+	refs, err := marshalServiceRefs(rec)
 	if err != nil {
 		return err
 	}
@@ -1943,6 +1999,9 @@ func (hub *Hub) upsertService(ctx context.Context, agentID string, rec *wire.Ser
 			String: rec.PreviousImageRef,
 			Valid:  rec.PreviousImageRef != "",
 		},
+		NetworkRefsJSON: refs.networks,
+		ConfigRefsJSON:  refs.configs,
+		SecretRefsJSON:  refs.secrets,
 	}
 
 	rowsAffected, err := qtx.UpsertServiceRows(ctx, params)
@@ -2201,6 +2260,18 @@ func (hub *Hub) upsertContainer(
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
+	networksJSON, err := marshalRefList(rec.Networks, "container networks")
+	if err != nil {
+		return err
+	}
+
+	mountsJSON, err := marshalRefList(rec.Mounts, "container mounts")
+	if err != nil {
+		return err
+	}
+
+	reportsEvidence := rec.ReportsConsumerEvidence()
+
 	previousStatus, err := hub.containerStatus(ctx, rec.ContainerID)
 	if err != nil {
 		return err
@@ -2227,6 +2298,17 @@ func (hub *Hub) upsertContainer(
 		StartedAt:      sql.NullString{String: rec.StartedAt, Valid: rec.StartedAt != ""},
 		FinishedAt:     sql.NullString{String: rec.FinishedAt, Valid: rec.FinishedAt != ""},
 		CollectedAt:    collectedAt,
+		NetworksJSON:   networksJSON,
+		MountsJSON:     mountsJSON,
+		// Valid is keyed on whether the agent reports the evidence block at all, NOT on whether it
+		// found a platform. An agent that reports the block and found none writes the empty string
+		// — a non-NULL value, so the COALESCE in queries/containers.sql overwrites, clearing a
+		// platform that has genuinely become unknown (a recreated container on a daemon that no
+		// longer populates the manifest descriptor). Keying on the value instead would send NULL
+		// for that case, which the same COALESCE reads as "not reported" and preserves the stale
+		// platform forever. See wire.ContainerRecord.ReportsConsumerEvidence.
+		PlatformOS:   sql.NullString{String: rec.PlatformOS, Valid: reportsEvidence},
+		PlatformArch: sql.NullString{String: rec.PlatformArch, Valid: reportsEvidence},
 	}
 
 	err = hub.queries.UpsertContainer(ctx, params)
@@ -2533,6 +2615,18 @@ func (hub *Hub) upsertVolume(ctx context.Context, agentID string, rec *wire.Volu
 		Labels:      labelsJSON,
 		Options:     optsJSON,
 		CollectedAt: collectedAt,
+		// Only ever applied on insert -- the query COALESCEs it against the stored value, so this
+		// is "when Runhold first saw the volume", not "when it was last reported". See migration
+		// 029: reclaim-candidacy needs the age of the observation, not of the report.
+		//
+		// Controller receipt time, deliberately NOT rec.CollectedAt: the agent's clock is not
+		// trusted for this. A skewed or long-delayed agent could otherwise backdate a volume the
+		// controller is seeing for the very first time past the reclaim threshold, defeating the
+		// observation-age gate the column exists to provide.
+		FirstSeenAt: sql.NullString{
+			String: time.Now().UTC().Format(time.RFC3339),
+			Valid:  true,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("upsert volume %q: %w", rec.VolumeName, err)

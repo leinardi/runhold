@@ -17,9 +17,11 @@
 
 -- name: UpsertVolume :exec
 INSERT INTO volumes (
-    volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at
+    volume_name, agent_id, driver, scope, mountpoint, labels, options, collected_at,
+    first_seen_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?
 )
 ON CONFLICT(volume_name, agent_id) DO UPDATE SET
     driver       = excluded.driver,
@@ -27,7 +29,12 @@ ON CONFLICT(volume_name, agent_id) DO UPDATE SET
     mountpoint   = excluded.mountpoint,
     labels       = excluded.labels,
     options      = excluded.options,
-    collected_at = excluded.collected_at;
+    collected_at = excluded.collected_at,
+    -- Stamped once, on first observation, and never overwritten: reclaim-candidacy needs the age
+    -- of Runhold's own observation of the volume, so that a long-lived named volume discovered
+    -- only just now is not judged reclaimable because "never seen in use" really means "never
+    -- seen at all". See migration 029.
+    first_seen_at = COALESCE(volumes.first_seen_at, excluded.first_seen_at);
 
 -- name: GetVolumeByNameAndAgent :one
 SELECT * FROM volumes WHERE volume_name = ? AND agent_id = ? LIMIT 1;

@@ -137,8 +137,47 @@ controller never edits service specs.
 | `update_state` | TEXT |  | `updating`, `paused`, `rollback_started`, `rollback_completed`, etc. |
 | `stack_name` | TEXT |  | Value of `com.docker.stack.namespace` label, if present. |
 | `labels` | TEXT |  | JSON object of all service labels. |
-| `spec_json` | TEXT |  | Full service spec as returned by Docker inspect (JSON). |
+| `spec_json` | TEXT |  | Full service spec as returned by Docker inspect (JSON). **Never populated** — a spec may reference secrets, so the sanitized reference columns below carry what the consumer projection needs instead. |
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
+| `network_refs_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `ObjectRef` — the networks this service is attached to. |
+| `config_refs_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{id, name}` — the Swarm configs this service mounts. |
+| `secret_refs_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{id, name}` — the Swarm secrets this service mounts. **Identity only; values are never read, transported, or stored.** |
+
+The three reference columns are the *declared* half of the v0.6 consumer projection, and for
+configs and secrets they are the whole of it: Docker config and secret objects are Swarm-only, so a
+service's references are the complete answer to "what is using this", scaled-to-zero services
+included.
+
+**While a rollout is in flight, they cover the previous spec too.** A Swarm rolling update runs old
+and new tasks side by side, so during `updating`, `paused`, `rollback_started` and
+`rollback_paused` a task from `PreviousSpec` may still be mounting a config or secret, or attached
+to a network, that the current spec no longer names. Reading only the current spec would report
+those resources consumed by nothing, and the projection would call them safe to remove while they
+are genuinely in use — the exact failure the "never falsely `safe`" invariant forbids. The two
+terminal states, `completed` and `rollback_completed`, mean the service has converged, so the
+previous spec's references are correctly retired; a state this build does not recognise is treated
+as in flight, since assuming convergence is the unsafe guess.
+
+**`ObjectRef` has three shapes, and the third is what stops the agent guessing.** A Swarm service
+declares each network as a single `Target` string that is a network ID *or* a network name,
+whichever the operator typed, and nothing available where it is collected can always settle which.
+Docker's resolved `Endpoint.VirtualIPs` settle it when they exist — but a service with
+`endpoint_mode: dnsrr` has no VirtualIPs at all, so "absent from VirtualIPs" does not mean "not an
+ID". So:
+
+| Shape | Meaning |
+| --- | --- |
+| `{id}` (optionally with `name`) | The referent's identity is definitely known |
+| `{name}` | The name is definitely known and the ID is not |
+| `{target}` | An ID-or-name string, undecidable at collection. **The controller resolves it against the `networks` table, matching either column** |
+
+Asserting an interpretation at collection time would produce a reference that matches the wrong
+network, or nothing — and "matches nothing" reads downstream as "this network is unused".
+
+NULL means the reporting agent predates Phase 2.1, which is *not* the same as `[]`; the upsert
+COALESCEs, so a pre-2.1 agent mid-rolling-upgrade cannot erase what a 2.1 agent already reported.
+Correspondingly, a Phase 2.1 agent **always** sends a list, empty when the service references
+nothing — only that positive claim can retire a config's or network's last consumer.
 
 Index: `CREATE UNIQUE INDEX ON services(service_id)`.
 Index: `CREATE INDEX ON services(name)`.
@@ -202,6 +241,31 @@ collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id
 | `created_at` | TEXT |  |  |
 | `started_at` | TEXT |  |  |
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
+| `networks_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{id, name}` — the networks this container is attached to. |
+| `mounts_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{type, name, destination, driver}`. **The host-side source path is deliberately not carried** — see `wire.MountRef`. |
+| `platform_os` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own OS. Empty string = reported, unknown. NULL = not reported. |
+| `platform_arch` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own architecture, not its node's. Same empty-versus-NULL rule. |
+
+`networks_json` and `mounts_json` are the *live* half of the v0.6 consumer projection, taken from
+the container list response the agent already makes — no extra inspect call. NULL means the
+reporting agent predates Phase 2.1 and does not report the field, which is *not* the same as `[]`
+("reported, attached to nothing"); the upsert COALESCEs so a pre-2.1 snapshot cannot erase a 2.1
+agent's evidence mid-rolling-upgrade, while a genuine detachment (an explicit `[]`) still lands.
+A Phase 2.1 agent therefore **always** sends both lists — empty rather than omitted when the
+container is attached to nothing — since only that positive claim can retire a resource's last
+consumer.
+
+Platform is per container because a node's own architecture is not a substitute: a node can run
+containers of another platform under emulation, and a Compose service's instances can straddle
+nodes. Unknown is a first-class state that later phases treat as "cannot refresh", never as a guess.
+
+The platform columns carry the same reported-versus-unreported distinction as the lists, but they
+are plain strings with no nil form of their own, so the *lists* supply the signal: an agent that
+reports the evidence block always sends both, so their presence means "this agent reports platform
+too". A supporting agent that found no platform writes the **empty string**, which overwrites and
+clears a stale value; a non-reporting agent writes NULL, which the COALESCE preserves. Without that
+split, a recreated container on a daemon that stopped populating the manifest descriptor would keep
+the previous container's platform indefinitely — see `wire.ContainerRecord.ReportsConsumerEvidence`.
 
 Index: `CREATE UNIQUE INDEX ON containers(container_id)`.
 Index: `CREATE INDEX ON containers(agent_id)`.
@@ -243,6 +307,17 @@ nodes (each row is node-scoped).
 | `labels` | TEXT |  | JSON object. |
 | `mount_point` | TEXT |  | Host path (may be empty for plugin volumes). |
 | `collected_at` | TEXT | NOT NULL |  |
+| `first_seen_at` | TEXT |  | v0.6 Phase 2.1 (migration 029). When the **controller** first observed this volume. Stamped once on insert and never moved. |
+| `last_seen_used_at` | TEXT |  | v0.6 Phase 2.1 column; populated by the consumer projection in Phase 2.2. Most recent time a container was observed mounting it. |
+
+Both feed reclaim-candidacy. `first_seen_at` is what stops a long-lived, important named volume
+that Runhold has only just discovered from being marked reclaimable on its first collection cycle,
+when "never seen in use" really means "never seen at all".
+
+It is stamped from **controller receipt time, never the agent's `collected_at`**: the agent's clock
+is not trusted for this. A skewed or long-delayed agent could otherwise backdate a volume the
+controller is seeing for the very first time past the reclaim threshold, defeating the
+observation-age gate the column exists to provide.
 
 Index: `CREATE UNIQUE INDEX ON volumes(volume_name, agent_id)`.
 

@@ -58,6 +58,19 @@ type ServiceInfo struct {
 	UpdateStartedAt   string // RFC 3339 UTC; "" = unknown/not started
 	UpdateCompletedAt string // RFC 3339 UTC; "" = unknown/not completed
 	PreviousImageRef  string // svc.PreviousSpec's declared image, "" if there was no prior spec
+
+	// Sanitized references to the cluster-wide objects this service consumes — identity only,
+	// never values and never environment. They are the declared half of the v0.6 consumer
+	// projection, and for configs and secrets they are the *only* source: Docker config and secret
+	// objects are Swarm-only, so a service's references are the complete answer to "what is using
+	// this config/secret", scaled-to-zero services included.
+	//
+	// This deliberately does not ship the service spec. internal/api/services/actions.go already
+	// notes a spec may reference secrets, and moving the whole spec across the wire to reach three
+	// identity lists would transport far more than the projection needs.
+	NetworkRefs []ObjectRef
+	ConfigRefs  []ObjectRef
+	SecretRefs  []ObjectRef
 }
 
 // ListServices returns all Swarm services. Manager-only.
@@ -115,7 +128,207 @@ func serviceInfoFromSwarm(svc *swarm.Service, collectedAt string) ServiceInfo {
 		UpdateStartedAt:   updateStarted,
 		UpdateCompletedAt: updateCompleted,
 		PreviousImageRef:  resolveServicePreviousImage(svc),
+		NetworkRefs:       resolveServiceNetworkRefs(svc),
+		ConfigRefs:        resolveServiceConfigRefs(svc),
+		SecretRefs:        resolveServiceSecretRefs(svc),
 	}
+}
+
+// resolveServiceNetworkRefs collects every network this service is attached to, from all three
+// places Docker exposes them, without guessing what an ambiguous string means.
+//
+// A service declares its networks as a `Target` that may be either a network ID or a network name
+// — whichever the operator typed. Docker resolves those into `Endpoint.VirtualIPs`, whose
+// `NetworkID` is always a real ID, so a target matching a known VirtualIP ID is definitely an ID.
+// A target that does NOT match one is reported as an unresolved ObjectRef.Target, not as a name:
+// VirtualIP presence cannot rule an ID out, because a service with `endpoint_mode: dnsrr` has no
+// VirtualIPs at all, and its perfectly valid ID targets would then be recorded as names matching
+// no network — which the consumer projection reads as "this network is unused". The controller
+// resolves a Target against the `networks` table, matching either column.
+//
+// All three sources are unioned because none is complete on its own. `Spec.TaskTemplate.Networks`
+// is the current location; `Spec.Networks` is the deprecated top-level form still present on
+// services created by older clients; and `Endpoint.VirtualIPs` additionally covers networks Docker
+// attached without a declaration of its own — the ingress network of a service that publishes
+// ports being the everyday case, and it is genuinely in use.
+//
+// Returns a non-nil empty slice when the service references no network at all. That distinction is
+// load-bearing: nil means "this agent does not report the field" and preserves whatever was stored
+// before, so returning nil here would make a service's last network detachment invisible forever.
+func resolveServiceNetworkRefs(svc *swarm.Service) []ObjectRef {
+	knownIDs := make(map[string]bool, len(svc.Endpoint.VirtualIPs))
+	for idx := range svc.Endpoint.VirtualIPs {
+		if id := svc.Endpoint.VirtualIPs[idx].NetworkID; id != "" {
+			knownIDs[id] = true
+		}
+	}
+
+	refs := make([]ObjectRef, 0, len(knownIDs))
+	seenIDs := make(map[string]bool, len(knownIDs))
+	seenTargets := make(map[string]bool)
+
+	var declared []swarm.NetworkAttachmentConfig
+
+	for _, spec := range specsInUse(svc) {
+		declared = append(declared, spec.TaskTemplate.Networks...)
+		// The deprecated top-level Networks field is read on purpose: services created by older
+		// clients still populate it instead of TaskTemplate.Networks, and skipping it would drop
+		// real attachments and let a network look unused.
+		//nolint:staticcheck // deprecated field read deliberately; see above
+		declared = append(declared, spec.Networks...)
+	}
+
+	for idx := range declared {
+		target := declared[idx].Target
+		if target == "" {
+			continue
+		}
+
+		if knownIDs[target] {
+			if !seenIDs[target] {
+				seenIDs[target] = true
+
+				refs = append(refs, ObjectRef{ID: target})
+			}
+
+			continue
+		}
+
+		if !seenTargets[target] {
+			seenTargets[target] = true
+
+			refs = append(refs, ObjectRef{Target: target})
+		}
+	}
+
+	// Attachments Docker made that no declaration named, in Endpoint order (already stable).
+	for idx := range svc.Endpoint.VirtualIPs {
+		networkID := svc.Endpoint.VirtualIPs[idx].NetworkID
+		if networkID == "" || seenIDs[networkID] {
+			continue
+		}
+
+		seenIDs[networkID] = true
+
+		refs = append(refs, ObjectRef{ID: networkID})
+	}
+
+	return refs
+}
+
+// resolveServiceConfigRefs collects the Swarm configs this service mounts — IDs and names only.
+// The reference's File target (mount path, uid/gid, mode) and Runtime target are not collected:
+// they say how the config is delivered, not which config is in use, and the projection only asks
+// the latter.
+//
+// Never nil, for the reason given on resolveServiceNetworkRefs: an empty list is the positive claim
+// "this service mounts no config", and only that claim can retire a config's last consumer.
+func resolveServiceConfigRefs(svc *swarm.Service) []ObjectRef {
+	refs := []ObjectRef{}
+	seen := make(map[ObjectRef]bool)
+
+	for _, spec := range specsInUse(svc) {
+		container := spec.TaskTemplate.ContainerSpec
+		if container == nil {
+			continue
+		}
+
+		for _, ref := range container.Configs {
+			if ref == nil {
+				continue
+			}
+
+			out := ObjectRef{ID: ref.ConfigID, Name: ref.ConfigName}
+			if seen[out] {
+				continue
+			}
+
+			seen[out] = true
+
+			refs = append(refs, out)
+		}
+	}
+
+	return refs
+}
+
+// specsInUse returns the service specs whose references may currently be backed by running tasks:
+// always the current one, and also the previous one while a rollout is still in flight.
+//
+// A Swarm rolling update runs old and new tasks side by side, so during `updating`, `paused`,
+// `rollback_started` and `rollback_paused` a task from PreviousSpec may still be mounting a config
+// or secret, or attached to a network, that the current spec no longer names. Reading Spec alone
+// would report those resources as consumed by nothing — and the consumer projection would call them
+// safe to remove while they are genuinely in use, which is precisely the failure the v0.6 "never
+// falsely safe" invariant forbids.
+//
+// `completed` and `rollback_completed` are terminal: the service has converged on one spec, so the
+// previous one's references are correctly retired. A nil UpdateStatus means the service has never
+// been updated, so there is no previous spec to consider either.
+func specsInUse(svc *swarm.Service) []*swarm.ServiceSpec {
+	specs := []*swarm.ServiceSpec{&svc.Spec}
+
+	if svc.PreviousSpec != nil && rolloutInFlight(svc) {
+		specs = append(specs, svc.PreviousSpec)
+	}
+
+	return specs
+}
+
+// rolloutInFlight reports whether Docker's own update status says the service has not yet converged
+// on a single spec — see specsInUse for why that matters.
+func rolloutInFlight(svc *swarm.Service) bool {
+	if svc.UpdateStatus == nil {
+		return false
+	}
+
+	switch svc.UpdateStatus.State {
+	case swarm.UpdateStateUpdating,
+		swarm.UpdateStatePaused,
+		swarm.UpdateStateRollbackStarted,
+		swarm.UpdateStateRollbackPaused:
+		return true
+	case swarm.UpdateStateCompleted, swarm.UpdateStateRollbackCompleted:
+		return false
+	default:
+		// An update state this build does not know. Docker only ever adds states to describe an
+		// update's progress, so assuming convergence would be the unsafe guess: it would retire
+		// the previous spec's references while tasks backing them may still be running.
+		return true
+	}
+}
+
+// resolveServiceSecretRefs collects the Swarm secrets this service mounts — IDs and names only.
+// A secret's *value* is never read here and never could be: swarm.SecretReference carries no
+// value, only identity and a file target, and the file target is dropped for the same reason as in
+// resolveServiceConfigRefs. Never nil, for the same reason.
+func resolveServiceSecretRefs(svc *swarm.Service) []ObjectRef {
+	refs := []ObjectRef{}
+	seen := make(map[ObjectRef]bool)
+
+	for _, spec := range specsInUse(svc) {
+		container := spec.TaskTemplate.ContainerSpec
+		if container == nil {
+			continue
+		}
+
+		for _, ref := range container.Secrets {
+			if ref == nil {
+				continue
+			}
+
+			out := ObjectRef{ID: ref.SecretID, Name: ref.SecretName}
+			if seen[out] {
+				continue
+			}
+
+			seen[out] = true
+
+			refs = append(refs, out)
+		}
+	}
+
+	return refs
 }
 
 // resolveServiceUpdateStatus extracts Docker's own rollout state for the update/rollback

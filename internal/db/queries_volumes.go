@@ -37,6 +37,11 @@ type UpsertVolumeParams struct {
 	Labels      sql.NullString // JSON object
 	Options     sql.NullString // JSON object
 	CollectedAt string         // RFC 3339 UTC
+	// FirstSeenAt is written only on insert -- the underlying query COALESCEs it, so a later
+	// upsert never moves it. It records when Runhold first observed this volume, which is what
+	// stops a long-lived named volume discovered only just now from being judged reclaimable
+	// because "never seen in use" really means "never seen at all". See migration 029.
+	FirstSeenAt sql.NullString // RFC 3339 UTC
 }
 
 // UpsertVolume inserts or updates a volume row identified by (volume_name, agent_id).
@@ -49,6 +54,7 @@ func (qrs *Queries) UpsertVolume(ctx context.Context, params *UpsertVolumeParams
 		Mountpoint:  params.Mountpoint,
 		Labels:      params.Labels,
 		Options:     params.Options,
+		FirstSeenAt: params.FirstSeenAt,
 		CollectedAt: params.CollectedAt,
 	})
 	if err != nil {
@@ -159,6 +165,9 @@ func volumeFromRow(row *sqlcgen.Volume) Volume {
 		Labels:      row.Labels,
 		Options:     row.Options,
 		CollectedAt: row.CollectedAt,
+		FirstSeenAt: row.FirstSeenAt,
+
+		LastSeenUsedAt: row.LastSeenUsedAt,
 	}
 }
 
