@@ -46,8 +46,6 @@ func insertTestNode(
 ) {
 	t.Helper()
 
-	agentIDCol := sql.NullString{}
-
 	if agentID != "" {
 		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
@@ -72,7 +70,22 @@ func insertTestNode(
 			t.Fatalf("update agent status %q: %v", agentID, err)
 		}
 
-		agentIDCol = sql.NullString{String: agentID, Valid: true}
+		// nodes.agent_id is no longer settable by the caller: it is derived from
+		// agent_node_bindings inside the upsert statement (see queries/nodes.sql). Bind before
+		// upserting so the node row below picks the mapping up.
+		_, err = queries.ApplyAgentNodeBinding(
+			context.Background(),
+			&db.ApplyAgentNodeBindingParams{
+				AgentID:    agentID,
+				State:      db.AgentNodeBindingStateSwarmNode,
+				NodeID:     nodeID,
+				SessionID:  "sess-" + agentID,
+				ObservedAt: time.Now().UTC().Format(time.RFC3339),
+			},
+		)
+		if err != nil {
+			t.Fatalf("bind agent %q to node %q: %v", agentID, nodeID, err)
+		}
 	}
 
 	labelsCol := sql.NullString{}
@@ -88,7 +101,6 @@ func insertTestNode(
 
 	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
 		NodeID:        nodeID,
-		AgentID:       agentIDCol,
 		Hostname:      nodeID + ".local",
 		Role:          "worker",
 		Availability:  "active",

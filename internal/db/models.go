@@ -38,6 +38,9 @@ type Agent struct {
 	LastSeenAt    sql.NullTime
 	LastError     sql.NullString
 	NodeID        sql.NullString // Swarm node ID; NULL on non-Swarm hosts
+	// OfflineSince is set the instant this agent's WebSocket session disconnects and cleared the
+	// instant it reconnects; NULL whenever Status is not "offline". See migration 029.
+	OfflineSince sql.NullTime
 }
 
 // Node mirrors a row in the nodes table.
@@ -62,6 +65,45 @@ type Node struct {
 	LastPruneResult sql.NullString
 	CollectedAt     string
 	Version         int64
+	// RemovedAt is NULL while the node has not been found absent by a confirmed Swarm leader's
+	// authoritative snapshot; set to the time it was first found absent. See migration 029 and
+	// docs/features/data-model.md "Inventory completeness" -- membership is a state, never a
+	// deletion.
+	RemovedAt sql.NullString
+	// MembershipConfirmedAt is stamped only by ApplyNodeMembership, i.e. only by a confirmed,
+	// complete Swarm leader snapshot that listed this node. NULL means unconfirmed: some agent
+	// reported the node's facts (any manager lists the whole cluster, leader or not) but no leader
+	// has vouched for its membership, so it is NOT a current member. Current member is
+	// MembershipConfirmedAt non-NULL AND RemovedAt NULL -- see IsCurrentMember.
+	MembershipConfirmedAt sql.NullString
+}
+
+// IsCurrentMember reports whether a confirmed Swarm leader snapshot has vouched for this node's
+// membership and has not since found it absent. Presence is never inferred from the mere existence
+// of the row, nor from RemovedAt alone -- see MembershipConfirmedAt.
+func (n *Node) IsCurrentMember() bool {
+	return n.MembershipConfirmedAt.Valid && !n.RemovedAt.Valid
+}
+
+// AgentNodeBinding mirrors a row in the agent_node_bindings table -- see migration 029 and
+// docs/features/data-model.md "Inventory completeness".
+type AgentNodeBinding struct {
+	AgentID    string
+	State      string // "unknown", "non_swarm", or "swarm_node"
+	NodeID     sql.NullString
+	SessionID  string
+	ObservedAt string // RFC 3339 UTC
+}
+
+// InventoryCoverage mirrors a row in the inventory_coverage table -- see migration 029 and
+// docs/features/data-model.md "Inventory completeness".
+type InventoryCoverage struct {
+	AgentID     string
+	Kind        string
+	SessionID   string
+	Generation  int64
+	Complete    bool
+	CollectedAt string // RFC 3339 UTC
 }
 
 // AuditEvent mirrors a row in the audit_events table.

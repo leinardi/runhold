@@ -20,6 +20,15 @@ type Agent struct {
 	EnrolledAt    string
 	LastSeenAt    sql.NullString
 	LastError     sql.NullString
+	OfflineSince  sql.NullString
+}
+
+type AgentNodeBinding struct {
+	AgentID    string
+	State      string
+	NodeID     sql.NullString
+	SessionID  string
+	ObservedAt string
 }
 
 type AuditEvent struct {
@@ -117,6 +126,15 @@ type ImageUpdateHistory struct {
 	FinishedAt    sql.NullInt64
 }
 
+type InventoryCoverage struct {
+	AgentID     string
+	Kind        string
+	SessionID   string
+	Generation  int64
+	Complete    int64
+	CollectedAt string
+}
+
 type Network struct {
 	ID          int64
 	NetworkID   string
@@ -133,26 +151,28 @@ type Network struct {
 }
 
 type Node struct {
-	ID              int64
-	NodeID          string
-	AgentID         sql.NullString
-	Hostname        string
-	Role            string
-	Availability    string
-	Status          string
-	ManagerStatus   sql.NullString
-	EngineVersion   string
-	Os              string
-	Arch            string
-	Addr            sql.NullString
-	Labels          sql.NullString
-	CpuCount        sql.NullInt64
-	MemBytes        sql.NullInt64
-	LastSeenAt      sql.NullString
-	LastPruneAt     sql.NullString
-	LastPruneResult sql.NullString
-	CollectedAt     string
-	Version         int64
+	ID                    int64
+	NodeID                string
+	AgentID               sql.NullString
+	Hostname              string
+	Role                  string
+	Availability          string
+	Status                string
+	ManagerStatus         sql.NullString
+	EngineVersion         string
+	Os                    string
+	Arch                  string
+	Addr                  sql.NullString
+	Labels                sql.NullString
+	CpuCount              sql.NullInt64
+	MemBytes              sql.NullInt64
+	LastSeenAt            sql.NullString
+	LastPruneAt           sql.NullString
+	LastPruneResult       sql.NullString
+	CollectedAt           string
+	Version               int64
+	RemovedAt             sql.NullString
+	MembershipConfirmedAt sql.NullString
 }
 
 type NotificationDispatch struct {

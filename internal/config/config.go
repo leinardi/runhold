@@ -187,6 +187,8 @@ maintenance:
       on_success: false
       on_reclaimed_space_over: 5GB
       on_failure: true
+inventory:
+  completeness_stale_after: 15m
 events:
   retention: 168h
   prune_interval: 1h
@@ -228,6 +230,19 @@ type EventsConfig struct {
 	Retention time.Duration `koanf:"retention"`
 	// PruneInterval is how often the retention sweep runs.
 	PruneInterval time.Duration `koanf:"prune_interval"`
+}
+
+// InventoryConfig controls freshness thresholds for the per-evidence-source completeness model
+// (docs/features/data-model.md "Inventory completeness").
+type InventoryConfig struct {
+	// CompletenessStaleAfter is how long a kind's last-reported inventory_coverage row may age
+	// before that kind's coverage is treated as not-fresh — default 15m, three times the
+	// collector's 5-minute defaultResyncInterval, so a single missed resync does not flap every
+	// resource of that kind to unknown. Unlike some other stale-after settings in this file, 0
+	// does not disable the check: an unbounded freshness window would let coverage for a
+	// disconnected agent's inventory read as current indefinitely, violating the invariant that
+	// stale, incomplete, offline, or degraded inventory reports unknown, never safe.
+	CompletenessStaleAfter time.Duration `koanf:"completeness_stale_after"`
 }
 
 // TasksConfig controls retention of completed/failed Swarm task rows (data-model.md "tasks":
@@ -587,6 +602,7 @@ type Config struct {
 	Image                ImageConfig                `koanf:"image"`
 	Terminal             TerminalConfig             `koanf:"terminal"`
 	Maintenance          MaintenanceConfig          `koanf:"maintenance"`
+	Inventory            InventoryConfig            `koanf:"inventory"`
 	Events               EventsConfig               `koanf:"events"`
 	Tasks                TasksConfig                `koanf:"tasks"`
 	ServiceUpdateHistory ServiceUpdateHistoryConfig `koanf:"service_update_history"`
@@ -630,6 +646,11 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	err = validateNotifications(&cfg.Notifications)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateInventory(&cfg.Inventory)
 	if err != nil {
 		return nil, err
 	}
@@ -774,6 +795,19 @@ func validateAudit(cfg *AuditConfig) error {
 
 // validateEvents rejects a non-positive Docker-event retention window rather than silently
 // treating it as "keep forever", which would let the docker_events table grow without bound.
+// validateInventory rejects a non-positive completeness_stale_after: unlike some other
+// stale-after settings in this file, 0 does not mean "disabled" here — see InventoryConfig's doc.
+func validateInventory(cfg *InventoryConfig) error {
+	if cfg.CompletenessStaleAfter <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"inventory.completeness_stale_after %q: must be a positive duration",
+			cfg.CompletenessStaleAfter,
+		)
+	}
+
+	return nil
+}
+
 func validateEvents(cfg *EventsConfig) error {
 	if cfg.Retention <= 0 {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config

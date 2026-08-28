@@ -322,6 +322,15 @@ func TestInventorySnapshotPopulatesNodes(t *testing.T) {
 		Arch:          "amd64",
 		EngineVersion: testEngineVersion,
 		SwarmRole:     "manager",
+		// DockerAvailable must be true: node-binding treats a Docker-unavailable report as
+		// "unknown", regardless of SelfNodeID (see node_binding.go's "unknown" state), and a real
+		// agent could never learn its own SwarmNodeID without Docker being reachable in the first
+		// place.
+		DockerAvailable: true,
+		// This agent's own node is node-aaa (the manager below) — reported so the controller
+		// binds this agent to it (internal/transport/hub/node_binding.go) and populates the
+		// node's agentId from that binding rather than from the reporting agent's own ID.
+		SelfNodeID: "node-aaa",
 	})
 
 	snapshot := wire.InventorySnapshotPayload{

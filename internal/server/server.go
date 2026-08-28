@@ -260,6 +260,32 @@ func (srv *Server) ListenAndServe() error {
 	return nil
 }
 
+// ReconcileAgentLiveness corrects persisted agent liveness left over from a previous process.
+//
+// It is synchronous and must be called before ListenAndServe: no agent session exists yet at that
+// point, so every agent row still claiming "online" is by definition a leftover from a controller
+// that stopped without running its disconnect handlers. Running it after the listener is up would
+// race a reconnecting agent's own online transition and immediately mark a genuinely-connected
+// agent offline. See db.Queries.ReconcileAgentLiveness for why the leftover matters: the
+// agent_node_bindings 30-minute handoff reads exactly those columns.
+//
+// A failure here is logged, not fatal — the controller is still fully functional; only the
+// unattended binding-handoff path degrades until the affected agents next connect and disconnect.
+func (srv *Server) ReconcileAgentLiveness(ctx context.Context) {
+	rows, err := srv.queries.ReconcileAgentLiveness(ctx, time.Now())
+	if err != nil {
+		logger.L().Warn("agent liveness reconciliation failed",
+			slog.String("err", err.Error()))
+
+		return
+	}
+
+	if rows > 0 {
+		logger.L().Info("reconciled stale agent liveness at startup",
+			slog.Int64("agents", rows))
+	}
+}
+
 // StartupSweep runs a one-shot image-check sweep in the background after a short
 // delay so agents have time to push their initial inventory snapshot.
 func (srv *Server) StartupSweep(ctx context.Context) {

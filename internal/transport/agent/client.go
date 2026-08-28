@@ -111,6 +111,12 @@ func New(
 			cli.hello.Arch = snap.Info.Arch
 			cli.hello.EngineVersion = snap.Info.EngineVersion
 			cli.hello.SwarmRole = snap.Info.SwarmRole
+			cli.hello.SelfNodeID = snap.Info.SwarmNodeID
+		} else {
+			// Docker unavailable: SelfNodeID must not keep reporting a stale prior value, since
+			// "unknown" (Docker unavailable) must never be conflated with "non-Swarm, empty node
+			// ID" — see HelloPayload.SelfNodeID.
+			cli.hello.SelfNodeID = ""
 		}
 
 		cli.helloMu.Unlock()
@@ -154,6 +160,45 @@ func (cli *Client) Run(ctx context.Context) {
 	}
 }
 
+// currentHello returns the Hello payload to actually put on the wire: the cached payload with
+// every probe-derived field overlaid from the probe's own current snapshot.
+//
+// The cached cli.hello is only refreshed by the OnChange callback, which fires on an *availability*
+// transition. The probe refreshes snap.Info on every poll cycle even while Available stays
+// continuously true (dockerhealth.Probe.setAvailable), so a mid-session Swarm join or leave —
+// Docker reachable throughout — never triggers OnChange and never updates the cache. Sending the
+// cache verbatim on connect would then re-assert a stale SelfNodeID, and the hub binds
+// agent_node_bindings from exactly that field: the agent would be rebound to the node it used to
+// run on until the first heartbeat corrected it, up to a full heartbeat interval later. Same
+// reasoning as sendHeartbeat's, which reads the snapshot directly for the same reason.
+//
+// The overlay follows OnChange's rules exactly, including that an unavailable Docker clears
+// SelfNodeID rather than leaving a stale value — "unknown" must never be conflated with
+// "confirmed non-Swarm" (see HelloPayload.SelfNodeID).
+func (cli *Client) currentHello() wire.HelloPayload {
+	cli.helloMu.Lock()
+	helloCopy := *cli.hello
+	cli.helloMu.Unlock()
+
+	snap := cli.probe.Snapshot()
+
+	helloCopy.DockerAvailable = snap.Available
+	helloCopy.DockerError = snap.ErrMsg
+
+	if snap.Available && snap.Info != nil {
+		helloCopy.Hostname = snap.Info.Hostname
+		helloCopy.OS = snap.Info.OS
+		helloCopy.Arch = snap.Info.Arch
+		helloCopy.EngineVersion = snap.Info.EngineVersion
+		helloCopy.SwarmRole = snap.Info.SwarmRole
+		helloCopy.SelfNodeID = snap.Info.SwarmNodeID
+	} else {
+		helloCopy.SelfNodeID = ""
+	}
+
+	return helloCopy
+}
+
 func (cli *Client) connect(ctx context.Context) error {
 	connectURL := cli.controllerURL + "/api/agents/connect"
 	bearer := cli.agentID + ":" + cli.rawToken
@@ -188,9 +233,7 @@ func (cli *Client) connect(ctx context.Context) error {
 
 	sendFn := cli.makeSendFn(sessCtx, conn)
 
-	cli.helloMu.Lock()
-	helloCopy := *cli.hello
-	cli.helloMu.Unlock()
+	helloCopy := cli.currentHello()
 
 	err = sendFn(wire.TypeHello, &helloCopy)
 	if err != nil {
@@ -503,9 +546,7 @@ func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 		case <-cli.notifyCh:
 			// Probe state changed — re-send hello with updated engine info so the hub
 			// can refresh metadata, then send a heartbeat with the new health status.
-			cli.helloMu.Lock()
-			helloCopy := *cli.hello
-			cli.helloMu.Unlock()
+			helloCopy := cli.currentHello()
 
 			err := sendFn(wire.TypeHello, &helloCopy)
 			if err != nil {
@@ -529,9 +570,24 @@ func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 
 func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) error {
 	snap := cli.probe.Snapshot()
+
+	// Read directly from this heartbeat's own snapshot, not the cached cli.hello: the probe
+	// refreshes snap.Info on every poll cycle even when Available stays continuously true
+	// (dockerhealth.Probe.setAvailable), but cli.hello.SelfNodeID is only ever updated on an
+	// availability transition (OnChange) — so a mid-session Swarm join/leave while Docker stays
+	// reachable throughout would otherwise keep reporting a stale node ID.
+	var selfNodeID string
+	if snap.Available && snap.Info != nil {
+		selfNodeID = snap.Info.SwarmNodeID
+	}
+
 	payload := wire.HeartbeatPayload{
 		DockerAvailable: snap.Available,
 		DockerError:     snap.ErrMsg,
+		Report: wire.AgentReport{
+			Version:    wire.AgentReportVersion,
+			SelfNodeID: selfNodeID,
+		},
 	}
 
 	err := sendFn(wire.TypeHeartbeat, payload)

@@ -165,6 +165,7 @@ func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPaylo
 		hello.Arch = info.Arch
 		hello.EngineVersion = info.EngineVersion
 		hello.SwarmRole = info.SwarmRole
+		hello.SelfNodeID = info.SwarmNodeID
 	} else {
 		hostname, _ := os.Hostname()
 		hello.Hostname = hostname

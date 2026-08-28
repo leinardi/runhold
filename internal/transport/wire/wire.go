@@ -115,16 +115,43 @@ type HelloPayload struct {
 	SwarmRole       string `json:"swarmRole"`
 	DockerAvailable bool   `json:"dockerAvailable"`
 	DockerError     string `json:"dockerError,omitempty"`
+	// SelfNodeID is this agent's own Swarm node ID (dockerclient.EngineInfo.SwarmNodeID), reported
+	// so the controller can bind this agent to the node it runs on without trusting the reporting
+	// agent's identity as itself an authority claim over that binding — see
+	// internal/transport/hub/node_binding.go and docs/features/data-model.md "Inventory
+	// completeness". "" on a non-Swarm host. Distinguishing "non-Swarm" from "Docker unavailable"
+	// (and therefore node ID unknown) relies on DockerAvailable, never on SelfNodeID alone.
+	SelfNodeID string `json:"selfNodeId,omitempty"`
 }
 
-// HeartbeatPayload carries the agent's current Docker engine health.
-// It is sent periodically and immediately on any health transition.
+// HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
+// periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on
+// any health transition.
 // NOTE: v0.3+ agents always populate DockerAvailable. Pre-v0.3 agents send
-// {} which decodes as DockerAvailable=false and will be marked degraded.
+// {} which decodes as DockerAvailable=false and will be marked degraded. Pre-v0.6 agents omit
+// Report entirely, which decodes as the zero AgentReport (Version 0, SelfNodeID "") — callers must
+// not treat that as "confirmed non-Swarm"; it means "this agent predates node-binding reporting".
 type HeartbeatPayload struct {
-	DockerAvailable bool   `json:"dockerAvailable"`
-	DockerError     string `json:"dockerError,omitempty"`
+	DockerAvailable bool        `json:"dockerAvailable"`
+	DockerError     string      `json:"dockerError,omitempty"`
+	Report          AgentReport `json:"report"`
 }
+
+// AgentReport is a versioned envelope for agent facts refreshed on every heartbeat, extended over
+// the milestone rather than each addition becoming its own top-level HeartbeatPayload field:
+// Version 1 (v0.6 Phase 2) adds SelfNodeID; Phase 5 (5.4) adds Compose capability reporting to
+// this same object. AgentReportVersion is the version this build populates.
+type AgentReport struct {
+	Version int `json:"version"`
+	// SelfNodeID mirrors HelloPayload.SelfNodeID, refreshed every heartbeat so a mid-session
+	// Swarm join/leave (or Docker recovering from unavailable) updates the binding without
+	// waiting for a reconnect. See HelloPayload.SelfNodeID for the empty-string/DockerAvailable
+	// interaction.
+	SelfNodeID string `json:"selfNodeId,omitempty"`
+}
+
+// AgentReportVersion is the current AgentReport schema version populated by this build's agent.
+const AgentReportVersion = 1
 
 // NodeRecord carries a single Swarm node's state in an inventory snapshot.
 type NodeRecord struct {

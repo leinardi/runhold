@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/docker/docker/api/types/events"
@@ -57,6 +58,11 @@ type Collector struct {
 	resyncInterval time.Duration
 	refreshCh      chan struct{}
 	selfNodeID     string // own Swarm node ID; populated at Run time; empty on non-Swarm hosts
+	// generation is InventorySnapshotPayload.Generation's source: reset to 0 once per Run call
+	// (internal/transport/agent.Client launches a fresh Run per WebSocket session — see
+	// docs/features/data-model.md "Inventory completeness") and incremented once per snapshot
+	// sent, so it stays monotonic within that one session regardless of which goroutine sends.
+	generation atomic.Int64
 }
 
 // New creates a Collector. probe is used to gate snapshot emission and to
@@ -97,6 +103,8 @@ func (coll *Collector) TriggerRefresh() {
 func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 	log := logger.L()
 
+	coll.generation.Store(0)
+
 	for {
 		// Block until Docker daemon is reachable (probe retries with backoff).
 		snap, ok := coll.probe.WaitAvailable(ctx)
@@ -133,6 +141,25 @@ func (coll *Collector) Run(ctx context.Context, sendFn SendFn) {
 		// If the daemon is still up, WaitAvailable returns immediately and we
 		// resubscribe. If it went down, we wait for recovery.
 	}
+}
+
+// nextGeneration returns the next value for InventorySnapshotPayload.Generation — see the
+// Collector.generation field doc.
+func (coll *Collector) nextGeneration() int64 {
+	return coll.generation.Add(1)
+}
+
+// completenessFor reports every kind in kinds as completely collected — every call site
+// constructs its payload only after that cycle's own collection already succeeded (an error
+// returns before reaching sendFn), so a snapshot that made it this far always has full coverage
+// of the kinds it declares. See InventorySnapshotPayload.Completeness.
+func completenessFor(kinds ...wire.InventoryKind) map[wire.InventoryKind]bool {
+	completeness := make(map[wire.InventoryKind]bool, len(kinds))
+	for _, kind := range kinds {
+		completeness[kind] = true
+	}
+
+	return completeness
 }
 
 // runEvents drives the incremental event loop. It returns when the Docker
@@ -324,9 +351,11 @@ func (coll *Collector) sendContainerUpdate(ctx context.Context, sendFn SendFn) e
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		CollectedAt: collectedAt,
-		Kinds:       []wire.InventoryKind{wire.KindContainer},
-		Containers:  records,
+		CollectedAt:  collectedAt,
+		Generation:   coll.nextGeneration(),
+		Kinds:        []wire.InventoryKind{wire.KindContainer},
+		Completeness: completenessFor(wire.KindContainer),
+		Containers:   records,
 	})
 	if err != nil {
 		return err
@@ -401,10 +430,12 @@ func (coll *Collector) sendServiceUpdate(ctx context.Context, sendFn SendFn) err
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		CollectedAt: collectedAt,
-		IsLeader:    isLeader,
-		Kinds:       []wire.InventoryKind{wire.KindService},
-		Services:    records,
+		CollectedAt:  collectedAt,
+		Generation:   coll.nextGeneration(),
+		IsLeader:     isLeader,
+		Kinds:        []wire.InventoryKind{wire.KindService},
+		Completeness: completenessFor(wire.KindService),
+		Services:     records,
 	})
 	if err != nil {
 		return err
@@ -474,11 +505,15 @@ func (coll *Collector) sendTaskUpdate(ctx context.Context, sendFn SendFn) error 
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
 		CollectedAt: collectedAt,
+		Generation:  coll.nextGeneration(),
 		IsLeader:    isLeader,
 		Kinds:       []wire.InventoryKind{wire.KindTask, wire.KindService, wire.KindNode},
-		Tasks:       taskRecords,
-		Services:    serviceRecords,
-		Nodes:       nodes,
+		Completeness: completenessFor(
+			wire.KindTask, wire.KindService, wire.KindNode,
+		),
+		Tasks:    taskRecords,
+		Services: serviceRecords,
+		Nodes:    nodes,
 	})
 	if err != nil {
 		return err
@@ -504,9 +539,11 @@ func (coll *Collector) sendNetworkUpdate(ctx context.Context, sendFn SendFn) err
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		CollectedAt: collectedAt,
-		Kinds:       []wire.InventoryKind{wire.KindNetwork},
-		Networks:    records,
+		CollectedAt:  collectedAt,
+		Generation:   coll.nextGeneration(),
+		Kinds:        []wire.InventoryKind{wire.KindNetwork},
+		Completeness: completenessFor(wire.KindNetwork),
+		Networks:     records,
 	})
 	if err != nil {
 		return err
@@ -532,9 +569,11 @@ func (coll *Collector) sendVolumeUpdate(ctx context.Context, sendFn SendFn) erro
 	}
 
 	err = sendFn(wire.TypeInventorySnapshot, &wire.InventorySnapshotPayload{
-		CollectedAt: collectedAt,
-		Kinds:       []wire.InventoryKind{wire.KindVolume},
-		Volumes:     records,
+		CollectedAt:  collectedAt,
+		Generation:   coll.nextGeneration(),
+		Kinds:        []wire.InventoryKind{wire.KindVolume},
+		Completeness: completenessFor(wire.KindVolume),
+		Volumes:      records,
 	})
 	if err != nil {
 		return err
@@ -552,8 +591,8 @@ func (coll *Collector) buildFullSnapshot(
 
 	snap := &wire.InventorySnapshotPayload{
 		CollectedAt: snapshotNow(),
+		Generation:  coll.nextGeneration(),
 		Kinds: []wire.InventoryKind{
-			wire.KindNode,
 			wire.KindContainer,
 			wire.KindNetwork,
 			wire.KindVolume,
@@ -565,13 +604,24 @@ func (coll *Collector) buildFullSnapshot(
 	if isManager {
 		isLeaderBefore = coll.isSwarmLeader(ctx)
 
+		// KindNode is manager-only, not a base kind every agent advertises: collectNodesAt
+		// returns nil for a worker (it has no Swarm node-list visibility at all), so a worker
+		// declaring authority over KindNode would let the controller wrongly trust its empty
+		// Nodes array as "no nodes" — see docs/features/data-model.md "Inventory completeness"
+		// ("workers must not claim node-list authority").
 		snap.Kinds = append(snap.Kinds,
+			wire.KindNode,
 			wire.KindService,
 			wire.KindTask,
 			wire.KindConfig,
 			wire.KindSecret,
 		)
 	}
+
+	// Every kind above is either fully collected or the whole snapshot is discarded by the caller
+	// (sendSnapshot) without ever reaching sendFn — see completenessFor's doc — so this is safe to
+	// set once, up front, from the final Kinds list rather than tracked per collection call below.
+	snap.Completeness = completenessFor(snap.Kinds...)
 
 	var errs []error
 

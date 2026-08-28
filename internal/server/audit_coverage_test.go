@@ -410,6 +410,11 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 		// DockerAvailable must be true so the seeded node's agent status stays "online" (not
 		// "degraded") — the node prune plan case needs an online agent to actually dispatch.
 		DockerAvailable: true,
+		// This agent's own node is auditTestNodeID — reported so the controller binds this agent
+		// to it (internal/transport/hub/node_binding.go) and the node's agentId (needed to
+		// dispatch node.prune to the right agent) comes from that binding, not from merely
+		// reporting the node's facts.
+		SelfNodeID: auditTestNodeID,
 	})
 
 	seedAuditInventory(t, ctx, testSrv.URL, conn)

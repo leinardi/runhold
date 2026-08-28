@@ -13,7 +13,8 @@ import (
 const getNodeByID = `-- name: GetNodeByID :one
 SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status,
        engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,
-       last_prune_at, last_prune_result, collected_at, version
+       last_prune_at, last_prune_result, collected_at, version, removed_at,
+       membership_confirmed_at
 FROM nodes
 WHERE node_id = ?
 `
@@ -42,6 +43,8 @@ func (q *Queries) GetNodeByID(ctx context.Context, nodeID string) (Node, error) 
 		&i.LastPruneResult,
 		&i.CollectedAt,
 		&i.Version,
+		&i.RemovedAt,
+		&i.MembershipConfirmedAt,
 	)
 	return i, err
 }
@@ -49,7 +52,8 @@ func (q *Queries) GetNodeByID(ctx context.Context, nodeID string) (Node, error) 
 const listNodes = `-- name: ListNodes :many
 SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status,
        engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,
-       last_prune_at, last_prune_result, collected_at, version
+       last_prune_at, last_prune_result, collected_at, version, removed_at,
+       membership_confirmed_at
 FROM nodes
 ORDER BY hostname ASC
 `
@@ -84,6 +88,8 @@ func (q *Queries) ListNodes(ctx context.Context) ([]Node, error) {
 			&i.LastPruneResult,
 			&i.CollectedAt,
 			&i.Version,
+			&i.RemovedAt,
+			&i.MembershipConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -105,9 +111,15 @@ INSERT INTO nodes (
     node_id, agent_id, hostname, role, availability, status, manager_status,
     engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at, collected_at,
     version
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (
+    ?,
+    (SELECT b.agent_id FROM agent_node_bindings b
+      WHERE b.node_id = ? AND b.state = 'swarm_node'),
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+)
 ON CONFLICT(node_id) DO UPDATE SET
-    agent_id       = excluded.agent_id,
+    agent_id       = (SELECT b.agent_id FROM agent_node_bindings b
+                       WHERE b.node_id = excluded.node_id AND b.state = 'swarm_node'),
     hostname       = excluded.hostname,
     role           = excluded.role,
     availability   = excluded.availability,
@@ -138,7 +150,7 @@ WHERE (
 
 type UpsertNodeParams struct {
 	NodeID        string
-	AgentID       sql.NullString
+	NodeID_2      sql.NullString
 	Hostname      string
 	Role          string
 	Availability  string
@@ -195,10 +207,19 @@ type UpsertNodeParams struct {
 // object version, see migration 026) is the primary, clock-independent ordering; collected_at
 // only breaks a tie on equal version -- see UpsertService's comment for the full rationale,
 // including the version = 0 ("unknown"/pre-upgrade agent) legacy fallback to collected_at alone.
+//
+// agent_id is NOT a caller parameter: it is derived here, inside this one statement, from
+// agent_node_bindings. Reading the binding separately and passing the result in would leave a
+// window in which a concurrent ApplyAgentNodeBinding transaction commits a handoff between the
+// read and this write, after which this write would overwrite nodes.agent_id with the previous
+// owner -- exactly the disagreement between the binding and the denormalized column that
+// ApplyAgentNodeBinding's single-transaction design exists to prevent. NULL (no binding for this
+// node) is a normal outcome, not a fault: the leader lists every cluster node, including ones no
+// Runhold agent runs on.
 func (q *Queries) UpsertNode(ctx context.Context, arg UpsertNodeParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, upsertNode,
 		arg.NodeID,
-		arg.AgentID,
+		arg.NodeID_2,
 		arg.Hostname,
 		arg.Role,
 		arg.Availability,

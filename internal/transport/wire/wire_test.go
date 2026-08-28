@@ -132,6 +132,81 @@ func TestInventorySnapshotPayload_NetworksVolumesConfigsSecrets(t *testing.T) {
 	}
 }
 
+func TestInventorySnapshotPayload_GenerationAndCompleteness_RoundTrip(t *testing.T) {
+	snap := buildTestSnapshot()
+	snap.Generation = 42
+	snap.Kinds = []wire.InventoryKind{wire.KindNode, wire.KindContainer}
+	snap.Completeness = map[wire.InventoryKind]bool{
+		wire.KindNode:      true,
+		wire.KindContainer: false,
+	}
+
+	got := roundTrip(t, snap)
+
+	if got.Generation != 42 {
+		t.Errorf("generation = %d, want 42", got.Generation)
+	}
+
+	if !got.Completeness[wire.KindNode] {
+		t.Error("completeness[node] = false, want true")
+	}
+
+	if got.Completeness[wire.KindContainer] {
+		t.Error("completeness[container] = true, want false")
+	}
+}
+
+func TestHelloPayload_SelfNodeID_RoundTrip(t *testing.T) {
+	hello := wire.HelloPayload{
+		Hostname:        "manager-1",
+		DockerAvailable: true,
+		SwarmRole:       "manager",
+		SelfNodeID:      "node-abc",
+	}
+
+	got := roundTrip(t, hello)
+
+	if got.SelfNodeID != "node-abc" {
+		t.Errorf("selfNodeId = %q, want %q", got.SelfNodeID, "node-abc")
+	}
+}
+
+func TestHeartbeatPayload_AgentReport_RoundTrip(t *testing.T) {
+	hb := wire.HeartbeatPayload{
+		DockerAvailable: true,
+		Report: wire.AgentReport{
+			Version:    wire.AgentReportVersion,
+			SelfNodeID: "node-xyz",
+		},
+	}
+
+	got := roundTrip(t, hb)
+
+	if got.Report.Version != wire.AgentReportVersion {
+		t.Errorf("report.version = %d, want %d", got.Report.Version, wire.AgentReportVersion)
+	}
+
+	if got.Report.SelfNodeID != "node-xyz" {
+		t.Errorf("report.selfNodeId = %q, want %q", got.Report.SelfNodeID, "node-xyz")
+	}
+}
+
+// TestHeartbeatPayload_PreV06_ReportDecodesToZeroValue locks in the compatibility contract
+// documented on AgentReport: a pre-v0.6 agent's heartbeat JSON omits "report" entirely, and that
+// must decode as the zero value (Version 0), not as an unmarshal error or a populated struct.
+func TestHeartbeatPayload_PreV06_ReportDecodesToZeroValue(t *testing.T) {
+	var hb wire.HeartbeatPayload
+
+	err := json.Unmarshal([]byte(`{"dockerAvailable":true}`), &hb)
+	if err != nil {
+		t.Fatalf("unmarshal pre-v0.6 heartbeat: %v", err)
+	}
+
+	if hb.Report.Version != 0 || hb.Report.SelfNodeID != "" {
+		t.Errorf("report = %+v, want zero value for an omitted report field", hb.Report)
+	}
+}
+
 func TestSecretRecord_NoValueField(t *testing.T) {
 	rec := wire.SecretRecord{SecretID: "sec1", Name: "password"}
 

@@ -33,6 +33,27 @@ const (
 	KindSecret    InventoryKind = "secret"
 )
 
+// validInventoryKinds is every InventoryKind a real agent can ever declare — see Valid.
+var validInventoryKinds = map[InventoryKind]bool{
+	KindNode:      true,
+	KindService:   true,
+	KindTask:      true,
+	KindContainer: true,
+	KindNetwork:   true,
+	KindVolume:    true,
+	KindConfig:    true,
+	KindSecret:    true,
+}
+
+// Valid reports whether k is one of the fixed set of known InventoryKind values. InventoryKind is
+// string-backed with no database CHECK constraint on inventory_coverage.kind, so an authenticated
+// but buggy or compromised agent could otherwise grow that table without bound simply by reporting
+// a fresh, never-repeating kind string on every snapshot — callers persisting per-kind state (see
+// internal/transport/hub.Hub.recordInventoryCoverage) must reject anything this returns false for.
+func (k InventoryKind) Valid() bool {
+	return validInventoryKinds[k]
+}
+
 // InventorySnapshotPayload carries an inventory snapshot from an agent.
 // Manager-only fields (Services, Tasks, Configs, Secrets) are empty on worker nodes.
 // Kinds lists the resource kinds this snapshot is authoritative for: the receiver
@@ -69,16 +90,29 @@ type InventorySnapshotPayload struct {
 	// its own agent/node facts but never applied to cluster-wide rows. Resurrection protection
 	// against a delayed write from a since-demoted former leader still relies on
 	// resource_tombstones — now a permanent block per resource ID, since Swarm never reuses IDs.
-	IsLeader   bool              `json:"isLeader"`
-	Kinds      []InventoryKind   `json:"kinds"`
-	Nodes      []NodeRecord      `json:"nodes"`
-	Containers []ContainerRecord `json:"containers"`
-	Networks   []NetworkRecord   `json:"networks"`
-	Volumes    []VolumeRecord    `json:"volumes"`
-	Services   []ServiceRecord   `json:"services"` // manager-only
-	Tasks      []TaskRecord      `json:"tasks"`    // manager-only
-	Configs    []ConfigRecord    `json:"configs"`  // manager-only
-	Secrets    []SecretRecord    `json:"secrets"`  // manager-only
+	IsLeader bool `json:"isLeader"`
+	// Generation is this connection's own per-session monotonic counter, incremented once per
+	// snapshot sent (starting at 1; reset to 0 on every reconnect). It is comparable only paired
+	// with the controller-assigned WebSocket session identity that received it — never on its own,
+	// since it is agent-reported and a random or reset epoch cannot otherwise be told apart from a
+	// genuine rollback. See docs/features/data-model.md "Inventory completeness".
+	Generation int64 `json:"generation"`
+	// Completeness marks, per kind this snapshot includes, whether the agent's own collection of
+	// that kind actually completed this cycle — distinct from Kinds, which marks authority to
+	// prune, not collection success. A kind present in Kinds but absent (or false) here means the
+	// agent attempted to report it but its own collection did not fully succeed; the receiver still
+	// applies whatever records were included (as it always has), but must not credit this snapshot
+	// with fresh coverage of that kind. Absent entirely for a kind not in Kinds.
+	Completeness map[InventoryKind]bool `json:"completeness,omitempty"`
+	Kinds        []InventoryKind        `json:"kinds"`
+	Nodes        []NodeRecord           `json:"nodes"`
+	Containers   []ContainerRecord      `json:"containers"`
+	Networks     []NetworkRecord        `json:"networks"`
+	Volumes      []VolumeRecord         `json:"volumes"`
+	Services     []ServiceRecord        `json:"services"` // manager-only
+	Tasks        []TaskRecord           `json:"tasks"`    // manager-only
+	Configs      []ConfigRecord         `json:"configs"`  // manager-only
+	Secrets      []SecretRecord         `json:"secrets"`  // manager-only
 }
 
 // DeltaItem wraps a single record with its kind for inventory.delta messages.

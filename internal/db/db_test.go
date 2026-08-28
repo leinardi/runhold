@@ -615,7 +615,6 @@ func TestUpsertAndListNodes(t *testing.T) {
 
 	params := &db.UpsertNodeParams{
 		NodeID:        "node-xyz",
-		AgentID:       sql.NullString{String: "agent-001", Valid: true},
 		Hostname:      "node-xyz.local",
 		Role:          "manager",
 		Availability:  "active",
@@ -660,6 +659,533 @@ func TestUpsertAndListNodes(t *testing.T) {
 
 	if node.OS != "linux" {
 		t.Errorf("os: got %q, want %q", node.OS, "linux")
+	}
+}
+
+// TestAgentNodeBindings_CheckConstraint_RejectsSwarmNodeWithoutNodeID locks in the migration
+// 029 CHECK constraint: a "swarm_node" row must always carry a node_id.
+func TestAgentNodeBindings_CheckConstraint_RejectsSwarmNodeWithoutNodeID(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-check-1")
+
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    "agent-check-1",
+		State:      "swarm_node",
+		NodeID:     "", // violates the CHECK: state = 'swarm_node' requires node_id
+		SessionID:  "sess-1",
+		ObservedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err == nil {
+		t.Fatal("expected an error inserting a swarm_node binding with no node_id")
+	}
+}
+
+// TestAgentNodeBindings_CheckConstraint_RejectsNonSwarmWithNodeID is the CHECK constraint's other
+// direction: a "non_swarm"/"unknown" row must never carry a node_id.
+func TestAgentNodeBindings_CheckConstraint_RejectsNonSwarmWithNodeID(t *testing.T) {
+	sqlDB := openTestDB(t)
+	ctx := context.Background()
+
+	err := db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-check-2")
+
+	_, err = sqlDB.ExecContext(ctx,
+		`INSERT INTO agent_node_bindings (agent_id, state, node_id, session_id, observed_at)
+		 VALUES (?, 'non_swarm', 'node-should-not-be-here', 'sess-1', ?)`,
+		"agent-check-2", time.Now().UTC().Format(time.RFC3339),
+	)
+	if err == nil {
+		t.Fatal("expected an error inserting a non_swarm binding with a node_id")
+	}
+}
+
+// TestApplyAgentNodeBinding_SyncsNodeAgentIDAndReleasesPrevious covers the transactional
+// nodes.agent_id synchronization: claiming a node sets it, and switching to a different node
+// releases (clears) the previously claimed one — the denormalized column must never disagree with
+// the binding.
+func TestApplyAgentNodeBinding_SyncsNodeAgentIDAndReleasesPrevious(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-sync-1")
+
+	for _, nodeID := range []string{"node-sync-a", "node-sync-b"} {
+		err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+			NodeID:        nodeID,
+			Hostname:      nodeID + ".local",
+			Role:          "worker",
+			Availability:  "active",
+			Status:        "ready",
+			EngineVersion: "27.0.0",
+			OS:            "linux",
+			Arch:          "amd64",
+			CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+		})
+		if err != nil {
+			t.Fatalf("upsert node %q: %v", nodeID, err)
+		}
+	}
+
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    "agent-sync-1",
+		State:      "swarm_node",
+		NodeID:     "node-sync-a",
+		SessionID:  "sess-1",
+		ObservedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("apply binding to node-sync-a: %v", err)
+	}
+
+	nodeA, err := queries.GetNodeByID(ctx, "node-sync-a")
+	if err != nil {
+		t.Fatalf("get node-sync-a: %v", err)
+	}
+
+	if !nodeA.AgentID.Valid || nodeA.AgentID.String != "agent-sync-1" {
+		t.Errorf("node-sync-a.agent_id = %+v, want agent-sync-1", nodeA.AgentID)
+	}
+
+	// Switching this agent's claim to node-sync-b must release node-sync-a's agent_id.
+	_, err = queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    "agent-sync-1",
+		State:      "swarm_node",
+		NodeID:     "node-sync-b",
+		SessionID:  "sess-2",
+		ObservedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("apply binding to node-sync-b: %v", err)
+	}
+
+	nodeA, err = queries.GetNodeByID(ctx, "node-sync-a")
+	if err != nil {
+		t.Fatalf("get node-sync-a after switch: %v", err)
+	}
+
+	if nodeA.AgentID.Valid {
+		t.Errorf("node-sync-a.agent_id should be released after the switch, got %+v", nodeA.AgentID)
+	}
+
+	nodeB, err := queries.GetNodeByID(ctx, "node-sync-b")
+	if err != nil {
+		t.Fatalf("get node-sync-b: %v", err)
+	}
+
+	if !nodeB.AgentID.Valid || nodeB.AgentID.String != "agent-sync-1" {
+		t.Errorf("node-sync-b.agent_id = %+v, want agent-sync-1", nodeB.AgentID)
+	}
+}
+
+// TestApplyNodeMembership_MarksAbsentPreservesPresentAndClearsOnRejoin covers migration 029's node
+// membership model: absent nodes are marked removed (never deleted), present nodes are left alone,
+// and rejoining clears removed_at back to NULL.
+func TestApplyNodeMembership_MarksAbsentPreservesPresentAndClearsOnRejoin(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	for _, nodeID := range []string{"node-mem-stays", "node-mem-leaves"} {
+		err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+			NodeID:        nodeID,
+			Hostname:      nodeID + ".local",
+			Role:          "worker",
+			Availability:  "active",
+			Status:        "ready",
+			EngineVersion: "27.0.0",
+			OS:            "linux",
+			Arch:          "amd64",
+			CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+		})
+		if err != nil {
+			t.Fatalf("upsert node %q: %v", nodeID, err)
+		}
+	}
+
+	removedAt := time.Now().UTC()
+
+	err := queries.ApplyNodeMembership(ctx, []string{"node-mem-stays"}, removedAt)
+	if err != nil {
+		t.Fatalf("apply node membership: %v", err)
+	}
+
+	stays, err := queries.GetNodeByID(ctx, "node-mem-stays")
+	if err != nil {
+		t.Fatalf("get node-mem-stays: %v", err)
+	}
+
+	if stays.RemovedAt.Valid {
+		t.Error("node-mem-stays.removed_at should still be NULL")
+	}
+
+	leaves, err := queries.GetNodeByID(ctx, "node-mem-leaves")
+	if err != nil {
+		t.Fatalf("node-mem-leaves row must still exist (state, not deletion): %v", err)
+	}
+
+	if !leaves.RemovedAt.Valid {
+		t.Error("node-mem-leaves.removed_at should be set")
+	}
+
+	// Rejoin: present again clears removed_at back to NULL.
+	err = queries.ApplyNodeMembership(ctx, []string{"node-mem-stays", "node-mem-leaves"}, removedAt)
+	if err != nil {
+		t.Fatalf("apply node membership (rejoin): %v", err)
+	}
+
+	leaves, err = queries.GetNodeByID(ctx, "node-mem-leaves")
+	if err != nil {
+		t.Fatalf("get node-mem-leaves after rejoin: %v", err)
+	}
+
+	if leaves.RemovedAt.Valid {
+		t.Error("node-mem-leaves.removed_at should be cleared after rejoining")
+	}
+}
+
+// TestInventoryCoverage_UpsertAndGet covers migration 029's inventory_coverage persistence: one
+// row per (agent_id, kind), overwritten on every report.
+// TestAgentNodeBindingsAndInventoryCoverage_CascadeDeleteWithAgent covers migration 029's
+// ON DELETE CASCADE foreign keys: removing an agent releases its binding and coverage rows rather
+// than leaving them orphaned and unreachable by any future claim.
+func TestAgentNodeBindingsAndInventoryCoverage_CascadeDeleteWithAgent(t *testing.T) {
+	sqlDB := openTestDB(t)
+	ctx := context.Background()
+
+	err := db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-cascade-1")
+
+	_, err = queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    "agent-cascade-1",
+		State:      "swarm_node",
+		NodeID:     "node-cascade-1",
+		SessionID:  "sess-1",
+		ObservedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("apply agent node binding: %v", err)
+	}
+
+	err = queries.UpsertInventoryCoverage(ctx, &db.UpsertInventoryCoverageParams{
+		AgentID:     "agent-cascade-1",
+		Kind:        "container",
+		SessionID:   "sess-1",
+		Generation:  1,
+		Complete:    true,
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("upsert inventory coverage: %v", err)
+	}
+
+	_, err = sqlDB.ExecContext(ctx, "DELETE FROM agents WHERE agent_id = ?", "agent-cascade-1")
+	if err != nil {
+		t.Fatalf("delete agent: %v", err)
+	}
+
+	_, err = queries.GetAgentNodeBinding(ctx, "agent-cascade-1")
+	if !errors.Is(err, db.ErrNoBinding) {
+		t.Errorf("agent_node_bindings row should be gone after agent delete, err = %v", err)
+	}
+
+	coverage, err := queries.ListInventoryCoverage(ctx)
+	if err != nil {
+		t.Fatalf("list inventory coverage: %v", err)
+	}
+
+	if len(coverage) != 0 {
+		t.Errorf("inventory_coverage rows should be gone after agent delete, got %+v", coverage)
+	}
+}
+
+func TestInventoryCoverage_UpsertAndGet(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-cov-1")
+
+	err := queries.UpsertInventoryCoverage(ctx, &db.UpsertInventoryCoverageParams{
+		AgentID:     "agent-cov-1",
+		Kind:        "container",
+		SessionID:   "sess-1",
+		Generation:  1,
+		Complete:    true,
+		CollectedAt: "2020-01-01T00:00:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert inventory coverage: %v", err)
+	}
+
+	cov, err := queries.GetInventoryCoverage(ctx, "agent-cov-1", "container")
+	if err != nil {
+		t.Fatalf("get inventory coverage: %v", err)
+	}
+
+	if !cov.Complete || cov.Generation != 1 || cov.SessionID != "sess-1" {
+		t.Errorf("coverage = %+v, want complete=true generation=1 session=sess-1", cov)
+	}
+
+	// A later report overwrites the same (agent_id, kind) row rather than adding a new one.
+	err = queries.UpsertInventoryCoverage(ctx, &db.UpsertInventoryCoverageParams{
+		AgentID:     "agent-cov-1",
+		Kind:        "container",
+		SessionID:   "sess-1",
+		Generation:  2,
+		Complete:    false,
+		CollectedAt: "2020-01-01T00:05:00Z",
+	})
+	if err != nil {
+		t.Fatalf("upsert inventory coverage (second): %v", err)
+	}
+
+	cov, err = queries.GetInventoryCoverage(ctx, "agent-cov-1", "container")
+	if err != nil {
+		t.Fatalf("get inventory coverage after overwrite: %v", err)
+	}
+
+	if cov.Complete || cov.Generation != 2 {
+		t.Errorf("coverage after overwrite = %+v, want complete=false generation=2", cov)
+	}
+
+	all, err := queries.ListInventoryCoverage(ctx)
+	if err != nil {
+		t.Fatalf("list inventory coverage: %v", err)
+	}
+
+	if len(all) != 1 {
+		t.Fatalf("expected 1 coverage row (overwritten, not duplicated), got %d", len(all))
+	}
+}
+
+// insertAgentForBindingTest inserts a minimal agent row so agent_node_bindings tests have a valid
+// agent_id to reference.
+// TestReconcileAgentLiveness covers the startup correction the unattended binding handoff depends
+// on: a controller that stops without running its disconnect handlers leaves agents persisted as
+// "online" with a NULL offline_since, which the 30-minute handoff check reads as a healthy
+// incumbent forever.
+func TestReconcileAgentLiveness(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-live-online")
+	insertAgentForBindingTest(t, ctx, queries, "agent-live-offline-stamped")
+	insertAgentForBindingTest(t, ctx, queries, "agent-live-offline-unstamped")
+
+	err := queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: "agent-live-online", Status: "online",
+	})
+	if err != nil {
+		t.Fatalf("set agent-live-online online: %v", err)
+	}
+
+	err = queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: "agent-live-offline-stamped", Status: "offline",
+	})
+	if err != nil {
+		t.Fatalf("set agent-live-offline-stamped offline: %v", err)
+	}
+
+	// A genuinely observed earlier offline time, which reconciliation must preserve.
+	observedOffline := time.Now().UTC().Add(-4 * time.Hour).Truncate(time.Second)
+
+	err = queries.SetAgentOfflineSince(ctx, "agent-live-offline-stamped", observedOffline)
+	if err != nil {
+		t.Fatalf("set offline_since: %v", err)
+	}
+
+	// InsertAgent seeds status 'offline' with no offline_since — the pre-migration-029 row shape.
+
+	rows, err := queries.ReconcileAgentLiveness(ctx, time.Now())
+	if err != nil {
+		t.Fatalf("reconcile agent liveness: %v", err)
+	}
+
+	// agent-live-online (status) plus agent-live-offline-unstamped (NULL offline_since).
+	if rows != 2 {
+		t.Errorf("rows affected: got %d, want 2", rows)
+	}
+
+	online, err := queries.GetAgentByID(ctx, "agent-live-online")
+	if err != nil {
+		t.Fatalf("get agent-live-online: %v", err)
+	}
+
+	if online.Status != "offline" {
+		t.Errorf("leftover online agent status: got %q, want %q", online.Status, "offline")
+	}
+
+	if !online.OfflineSince.Valid {
+		t.Error("leftover online agent must be stamped with an offline_since")
+	}
+
+	stamped, err := queries.GetAgentByID(ctx, "agent-live-offline-stamped")
+	if err != nil {
+		t.Fatalf("get agent-live-offline-stamped: %v", err)
+	}
+
+	if !stamped.OfflineSince.Valid || !stamped.OfflineSince.Time.Equal(observedOffline) {
+		t.Errorf("an already-observed offline_since must be preserved, got %v",
+			stamped.OfflineSince)
+	}
+
+	unstamped, err := queries.GetAgentByID(ctx, "agent-live-offline-unstamped")
+	if err != nil {
+		t.Fatalf("get agent-live-offline-unstamped: %v", err)
+	}
+
+	if !unstamped.OfflineSince.Valid {
+		t.Error("an offline agent with no offline_since must be stamped at startup")
+	}
+
+	// Idempotent: a second run has nothing left to correct.
+	rows, err = queries.ReconcileAgentLiveness(ctx, time.Now())
+	if err != nil {
+		t.Fatalf("second reconcile: %v", err)
+	}
+
+	if rows != 0 {
+		t.Errorf("second reconcile rows affected: got %d, want 0", rows)
+	}
+}
+
+// TestUpsertNode_DerivesAgentIDFromBinding locks in that nodes.agent_id comes from
+// agent_node_bindings inside the upsert statement itself. A node upsert built from a snapshot
+// collected before a binding handoff must not be able to revert the column to the previous owner —
+// the caller has no say in the value at all.
+func TestUpsertNode_DerivesAgentIDFromBinding(t *testing.T) {
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	insertAgentForBindingTest(t, ctx, queries, "agent-derive-old")
+	insertAgentForBindingTest(t, ctx, queries, "agent-derive-new")
+
+	upsert := func(collectedAt string) {
+		t.Helper()
+
+		err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+			NodeID:        "node-derive",
+			Hostname:      "node-derive.local",
+			Role:          "worker",
+			Availability:  "active",
+			Status:        "ready",
+			EngineVersion: "27.0.0",
+			OS:            "linux",
+			Arch:          "amd64",
+			CollectedAt:   collectedAt,
+		})
+		if err != nil {
+			t.Fatalf("upsert node at %s: %v", collectedAt, err)
+		}
+	}
+
+	// No binding yet: agent_id must be NULL, not the reporting manager's own ID.
+	upsert("2026-01-01T00:00:00Z")
+
+	node, err := queries.GetNodeByID(ctx, "node-derive")
+	if err != nil {
+		t.Fatalf("get node-derive: %v", err)
+	}
+
+	if node.AgentID.Valid {
+		t.Errorf("unbound node agent_id: got %q, want NULL", node.AgentID.String)
+	}
+
+	bind := func(agentID string) {
+		t.Helper()
+
+		_, bindErr := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+			AgentID:              agentID,
+			State:                db.AgentNodeBindingStateSwarmNode,
+			NodeID:               "node-derive",
+			SessionID:            "sess-" + agentID,
+			ObservedAt:           time.Now().UTC().Format(time.RFC3339),
+			OfflineHandoffCutoff: time.Now().UTC(),
+		})
+		if bindErr != nil {
+			t.Fatalf("bind %q: %v", agentID, bindErr)
+		}
+	}
+
+	bind("agent-derive-old")
+
+	upsert("2026-01-01T00:01:00Z")
+
+	node, err = queries.GetNodeByID(ctx, "node-derive")
+	if err != nil {
+		t.Fatalf("get node-derive after first binding: %v", err)
+	}
+
+	if node.AgentID.String != "agent-derive-old" {
+		t.Errorf("bound node agent_id: got %q, want %q", node.AgentID.String, "agent-derive-old")
+	}
+
+	// The incumbent has been offline well past the handoff threshold, so the competing claim binds.
+	err = queries.UpdateAgentStatus(ctx, db.UpdateAgentStatusParams{
+		AgentID: "agent-derive-old", Status: "offline",
+	})
+	if err != nil {
+		t.Fatalf("mark agent-derive-old offline: %v", err)
+	}
+
+	err = queries.SetAgentOfflineSince(
+		ctx, "agent-derive-old", time.Now().UTC().Add(-2*time.Hour),
+	)
+	if err != nil {
+		t.Fatalf("set agent-derive-old offline_since: %v", err)
+	}
+
+	bind("agent-derive-new")
+
+	// A later node upsert — the shape a manager's next snapshot takes — must reflect the handoff,
+	// never revert it.
+	upsert("2026-01-01T00:02:00Z")
+
+	node, err = queries.GetNodeByID(ctx, "node-derive")
+	if err != nil {
+		t.Fatalf("get node-derive after handoff: %v", err)
+	}
+
+	if node.AgentID.String != "agent-derive-new" {
+		t.Errorf("after handoff agent_id: got %q, want %q", node.AgentID.String, "agent-derive-new")
+	}
+}
+
+func insertAgentForBindingTest(
+	t *testing.T,
+	ctx context.Context,
+	queries *db.Queries,
+	agentID string,
+) {
+	t.Helper()
+
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      agentID + "-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "manager",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent %q: %v", agentID, err)
 	}
 }
 

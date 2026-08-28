@@ -35,6 +35,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
 	"github.com/leinardi/runhold/internal/db"
@@ -86,6 +87,9 @@ var (
 	errClusterWideArrayMissing = errors.New(
 		"declared authoritative kind has a missing or null array",
 	)
+	// errUnknownInventoryKind is returned when a snapshot's Kinds names a value outside the fixed
+	// wire.InventoryKind set — see wire.InventoryKind.Valid.
+	errUnknownInventoryKind = errors.New("unknown inventory kind")
 )
 
 // Hub manages all connected agent sessions.
@@ -195,11 +199,23 @@ type terminalSink struct {
 }
 
 type session struct {
-	agentID          string
+	agentID string
+	// sessionID is the controller-assigned identity of this one WebSocket connection — never an
+	// agent-generated epoch, which cannot be ordered against a reconnect. Used to fence
+	// agent_node_bindings claims and InventorySnapshotPayload.Generation comparisons to this one
+	// session; a reconnect gets a fresh sessionID and starts both over. See node_binding.go and
+	// docs/features/data-model.md "Inventory completeness".
+	sessionID        string
 	conn             *websocket.Conn
 	sendCh           chan wire.Envelope
 	done             chan struct{} // closed when the session's read loop exits
 	lastDockerStatus string        // last status written by updateDockerHealth; "" on first call
+	// lastGeneration is the highest InventorySnapshotPayload.Generation accepted from this session
+	// so far — see handleInventorySnapshot's fencing check. Read/written only from this session's
+	// own single-goroutine read loop (runSession), so it needs no synchronization of its own,
+	// matching lastDockerStatus above. Starts at 0, so any real agent's first snapshot (Generation
+	// >= 1 — see collector.go's Collector.generation) is always accepted.
+	lastGeneration int64
 }
 
 // New returns a Hub backed by queries. bus may be nil; when non-nil, the hub publishes
@@ -343,10 +359,11 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	conn.SetReadLimit(wire.MaxMessageBytes)
 
 	sess := &session{
-		agentID: agentID,
-		conn:    conn,
-		sendCh:  make(chan wire.Envelope, sessionSendBufSize),
-		done:    make(chan struct{}),
+		agentID:   agentID,
+		sessionID: uuid.NewString(),
+		conn:      conn,
+		sendCh:    make(chan wire.Envelope, sessionSendBufSize),
+		done:      make(chan struct{}),
 	}
 
 	// Registration (becomeOnline) happens inside runSession, under the same per-agent write lock
@@ -505,6 +522,47 @@ func (hub *Hub) TerminalSessionAgentID(sessionID string) (string, bool) {
 	}
 
 	return sink.agentID, true
+}
+
+// CurrentSessionID returns the controller-assigned session identity of agentID's live connection,
+// and false when it has none. It is the read side of the coverage algorithm's session fence (see
+// docs/features/data-model.md "Coverage evaluation algorithm", Step 1.3): an inventory_coverage row
+// whose session_id does not equal this is from a superseded connection and must not count as
+// coverage, however recent its collected_at.
+//
+// Deliberately not persisted. A session identity is meaningful only while its connection is live,
+// and a persisted copy would have to be cleared on every disconnect — including the ones that never
+// run cleanly, which is the failure ReconcileAgentLiveness exists to repair. A stale persisted
+// session ID would read as current and re-validate coverage the fence had already excluded.
+func (hub *Hub) CurrentSessionID(agentID string) (string, bool) {
+	sess := hub.currentSession(agentID)
+	if sess == nil {
+		return "", false
+	}
+
+	return sess.sessionID, true
+}
+
+// ClusterAuthorityAgentID returns the agent ID of the session that currently holds confirmed
+// cluster-wide authority (services/configs/secrets, and therefore node membership), and false when
+// no session holds it — nobody has claimed leadership, the holder disconnected, or its claim is not
+// yet confirmed past clusterAuthorityConfirmThreshold.
+//
+// It is the read side of the coverage algorithm's Step 2 for leader-only evidence. Like
+// CurrentSessionID this is live hub state by design: leadership is re-decided per snapshot from
+// session state, and a persisted copy would be a second answer that can disagree with the one the
+// write path actually acted on. "No holder" fails the corresponding coverage clause, which is the
+// fail-closed direction.
+func (hub *Hub) ClusterAuthorityAgentID() (string, bool) {
+	hub.clusterAuthorityMu.Lock()
+	defer hub.clusterAuthorityMu.Unlock()
+
+	if hub.clusterAuthorityAgent == nil ||
+		hub.clusterAuthorityStreak < clusterAuthorityConfirmThreshold {
+		return "", false
+	}
+
+	return hub.clusterAuthorityAgent.agentID, true
 }
 
 // currentSession returns the agent's current session, or nil when it is not connected. Read
@@ -880,23 +938,9 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Envelope) error {
 	switch env.Type {
 	case wire.TypeHeartbeat:
-		seenAt := time.Now().UTC()
-
-		err := hub.queries.UpdateAgentLastSeen(ctx, db.UpdateAgentLastSeenParams{
-			AgentID:    sess.agentID,
-			LastSeenAt: seenAt,
-		})
+		err := hub.handleHeartbeat(ctx, sess, env)
 		if err != nil {
-			return fmt.Errorf("update last_seen_at: %w", err)
-		}
-
-		metrics.SetAgentLastSeen(sess.agentID, seenAt)
-
-		var hb wire.HeartbeatPayload
-
-		jsonErr := json.Unmarshal(env.Payload, &hb)
-		if jsonErr == nil {
-			hub.updateDockerHealth(ctx, sess, hb.DockerAvailable, hb.DockerError)
+			return err
 		}
 	case wire.TypeInventorySnapshot:
 		err := hub.handleInventorySnapshot(ctx, sess, env)
@@ -933,34 +977,80 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 	case wire.TypeTerminalInput, wire.TypeTerminalResize:
 		// controller→agent only; ignore if agent sends it
 	case wire.TypeHello:
-		var hello wire.HelloPayload
-
-		jsonErr := json.Unmarshal(env.Payload, &hello)
-		if jsonErr == nil {
-			hub.updateDockerHealth(ctx, sess, hello.DockerAvailable, hello.DockerError)
-
-			if hello.DockerAvailable && hello.EngineVersion != "" {
-				infoErr := hub.queries.UpdateAgentEngineInfo(ctx, &db.UpdateAgentEngineInfoParams{
-					AgentID:       sess.agentID,
-					Hostname:      hello.Hostname,
-					OS:            hello.OS,
-					Arch:          hello.Arch,
-					EngineVersion: hello.EngineVersion,
-					SwarmRole:     hello.SwarmRole,
-				})
-				if infoErr != nil {
-					logger.L().Warn("update agent engine info",
-						slog.String("agent_id", sess.agentID),
-						slog.String("err", infoErr.Error()),
-					)
-				}
-			}
-		}
+		hub.handleHello(ctx, sess, env)
 	case wire.TypeError, wire.TypePing:
 		// not sent by agents in this direction; ignore
 	}
 
 	return nil
+}
+
+// handleHeartbeat processes a heartbeat envelope: refreshes last_seen_at, applies the agent's
+// Docker health, and — for a v0.6+ agent (Report.Version gates this, since a pre-v0.6 agent's
+// heartbeat decodes Report as its zero value, which must not be read as an explicit "no Swarm node
+// ID" claim — see AgentReport's doc and deriveHeartbeatNodeBindingState) — refreshes its node
+// binding.
+func (hub *Hub) handleHeartbeat(ctx context.Context, sess *session, env *wire.Envelope) error {
+	seenAt := time.Now().UTC()
+
+	err := hub.queries.UpdateAgentLastSeen(ctx, db.UpdateAgentLastSeenParams{
+		AgentID:    sess.agentID,
+		LastSeenAt: seenAt,
+	})
+	if err != nil {
+		return fmt.Errorf("update last_seen_at: %w", err)
+	}
+
+	metrics.SetAgentLastSeen(sess.agentID, seenAt)
+
+	var heartbeat wire.HeartbeatPayload
+
+	jsonErr := json.Unmarshal(env.Payload, &heartbeat)
+	if jsonErr == nil {
+		hub.updateDockerHealth(ctx, sess, heartbeat.DockerAvailable, heartbeat.DockerError)
+
+		if heartbeat.Report.Version >= wire.AgentReportVersion {
+			bindState, bindNodeID := deriveHeartbeatNodeBindingState(&heartbeat)
+			hub.bindAgentNode(ctx, sess, bindState, bindNodeID)
+		}
+	}
+
+	return nil
+}
+
+// handleHello processes a hello envelope: applies the agent's Docker health, refreshes its engine
+// metadata, and derives/applies its node binding. Errors are logged and swallowed (matching the
+// pre-existing behavior for engine-info updates) rather than propagated, since a malformed or
+// partially-processable Hello must not disconnect the session.
+func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelope) {
+	var hello wire.HelloPayload
+
+	jsonErr := json.Unmarshal(env.Payload, &hello)
+	if jsonErr != nil {
+		return
+	}
+
+	hub.updateDockerHealth(ctx, sess, hello.DockerAvailable, hello.DockerError)
+
+	if hello.DockerAvailable && hello.EngineVersion != "" {
+		infoErr := hub.queries.UpdateAgentEngineInfo(ctx, &db.UpdateAgentEngineInfoParams{
+			AgentID:       sess.agentID,
+			Hostname:      hello.Hostname,
+			OS:            hello.OS,
+			Arch:          hello.Arch,
+			EngineVersion: hello.EngineVersion,
+			SwarmRole:     hello.SwarmRole,
+		})
+		if infoErr != nil {
+			logger.L().Warn("update agent engine info",
+				slog.String("agent_id", sess.agentID),
+				slog.String("err", infoErr.Error()),
+			)
+		}
+	}
+
+	bindState, bindNodeID := deriveHelloNodeBindingState(&hello)
+	hub.bindAgentNode(ctx, sess, bindState, bindNodeID)
 }
 
 // updateDockerHealth flips the agent status between "online" and "degraded" based
@@ -1021,14 +1111,65 @@ func (hub *Hub) handleInventorySnapshot(
 		)
 	}
 
+	// Generation fencing (docs/features/data-model.md "Inventory completeness"): comparable only
+	// within this one session (sess.lastGeneration resets to 0 on every reconnect, since session
+	// is a fresh struct per connection — see ConnectHandler). A non-increasing generation from the
+	// SAME session is a same-session rollback (e.g. a stale, delayed retransmission racing a
+	// fresher send) — applying it would let older data overwrite newer inventory and newer
+	// inventory_coverage rows with stale ones, so the whole snapshot is dropped rather than
+	// partially trusted.
+	//
+	// Generation 0 is the only value ever exempt, and only while this session has never yet sent a
+	// positive one (a pre-2.0 agent that never populates the field stays exempt for its whole
+	// session) — once any positive generation has been accepted, every later message (0 included)
+	// is fenced normally, so a bug or a compromised agent cannot bypass fencing by simply reporting
+	// 0 again. A negative generation is never legitimate and is rejected unconditionally,
+	// regardless of session history.
+	switch {
+	case payload.Generation < 0:
+		logger.L().Warn("inventory snapshot: negative generation, rejecting",
+			slog.String("agent_id", sess.agentID),
+			slog.Int64("generation", payload.Generation),
+		)
+
+		return nil
+	case sess.lastGeneration > 0 || payload.Generation > 0:
+		if payload.Generation <= sess.lastGeneration {
+			logger.L().Warn("inventory snapshot: non-increasing generation, ignoring",
+				slog.String("agent_id", sess.agentID),
+				slog.Int64("generation", payload.Generation),
+				slog.Int64("last_generation", sess.lastGeneration),
+			)
+
+			return nil
+		}
+	}
+
 	kinds := make(map[wire.InventoryKind]bool, len(payload.Kinds))
-	for _, k := range payload.Kinds {
-		kinds[k] = true
+	for _, declaredKind := range payload.Kinds {
+		// InventoryKind is string-backed with no database CHECK on inventory_coverage.kind — an
+		// unrecognized kind would otherwise let a buggy or compromised agent grow that table
+		// without bound by reporting a fresh, never-repeating string on every snapshot. Reject the
+		// whole snapshot rather than merely dropping the unrecognized entry, matching how a
+		// malformed message is already treated elsewhere in this handler.
+		if !declaredKind.Valid() {
+			return fmt.Errorf(
+				"inventory snapshot: kind %q: %w",
+				declaredKind,
+				errUnknownInventoryKind,
+			)
+		}
+
+		kinds[declaredKind] = true
 	}
 
 	err = validateClusterWideArraysPresent(env.Payload, kinds)
 	if err != nil {
 		return err
+	}
+
+	if payload.Generation > 0 {
+		sess.lastGeneration = payload.Generation
 	}
 
 	// Cluster-wide kinds (services/configs/secrets) are gated per-step to the confirmed Swarm
@@ -1040,9 +1181,48 @@ func (hub *Hub) handleInventorySnapshot(
 		}
 	}
 
+	hub.recordInventoryCoverage(ctx, sess, &payload, kinds)
+
 	hub.publishInventoryUpdated()
 
 	return nil
+}
+
+// recordInventoryCoverage persists, per kind this snapshot declares, the raw fact that sess's
+// agent reported it at this generation — see migration 029 and docs/features/data-model.md
+// "Inventory completeness". This records the claim itself, not whether it was cluster-wide
+// authoritative (a services/configs/secrets kind from a non-leader or not-yet-confirmed session):
+// that distinction belongs to whatever later reads this table alongside the same session/authority
+// bookkeeping, not to the write path — recording the raw claim here keeps this step independent of
+// clusterWideKindsStep's own decision. Best-effort: a failure here must not undo the inventory
+// data the steps above already applied, so it logs and continues rather than returning an error.
+func (hub *Hub) recordInventoryCoverage(
+	ctx context.Context,
+	sess *session,
+	payload *wire.InventorySnapshotPayload,
+	kinds map[wire.InventoryKind]bool,
+) {
+	for kind := range kinds {
+		// Same resolution the prune/membership gates use — see kindComplete for why a missing
+		// entry in a non-nil map is false while a nil map is true.
+		complete := kindComplete(payload, kind)
+
+		err := hub.queries.UpsertInventoryCoverage(ctx, &db.UpsertInventoryCoverageParams{
+			AgentID:     sess.agentID,
+			Kind:        string(kind),
+			SessionID:   sess.sessionID,
+			Generation:  payload.Generation,
+			Complete:    complete,
+			CollectedAt: payload.CollectedAt,
+		})
+		if err != nil {
+			logger.L().Warn("record inventory coverage failed",
+				slog.String("agent_id", sess.agentID),
+				slog.String("kind", string(kind)),
+				slog.String("err", err.Error()),
+			)
+		}
+	}
 }
 
 // clusterWideArrayKeys maps each cluster-wide InventoryKind to its InventorySnapshotPayload JSON
@@ -1355,62 +1535,155 @@ func (hub *Hub) clusterWideKindsStep(
 		len(payload.Services) > 0 || len(payload.Configs) > 0 || len(payload.Secrets) > 0
 
 	return func(ctx context.Context, agentID string) error {
-		canUpsert, canPrune := true, false
-
-		if anyClusterWideKind {
-			hub.clusterAuthorityMu.Lock()
-			defer hub.clusterAuthorityMu.Unlock()
-
-			canUpsert, canPrune = hub.decideClusterWideAuthorityLocked(sess, payload.IsLeader)
-		}
-
-		err := applyClusterWideKind(
-			ctx, agentID, canUpsert, canPrune, kinds[wire.KindService],
-			payload.Services,
-			func(rec *wire.ServiceRecord) string { return rec.ServiceID },
-			hub.upsertService,
-			hub.queries.PruneServicesNotIn,
-			"services",
+		return hub.runClusterWideKindsStep(
+			ctx,
+			agentID,
+			payload,
+			kinds,
+			sess,
+			knownServiceIDs,
+			anyClusterWideKind,
 		)
-		if err != nil {
-			return err
-		}
+	}
+}
 
-		err = applyClusterWideKind(
-			ctx, agentID, canUpsert, canPrune, kinds[wire.KindConfig],
-			payload.Configs,
-			func(rec *wire.ConfigRecord) string { return rec.ConfigID },
-			hub.upsertConfig,
-			hub.queries.PruneConfigsNotIn,
-			"configs",
-		)
-		if err != nil {
-			return err
-		}
+// runClusterWideKindsStep is clusterWideKindsStep's returned snapshotStep body, split out to keep
+// clusterWideKindsStep's own cyclomatic complexity down — see its doc for the authority-decision
+// and known-service-ID contract this implements.
+func (hub *Hub) runClusterWideKindsStep(
+	ctx context.Context,
+	agentID string,
+	payload *wire.InventorySnapshotPayload,
+	kinds map[wire.InventoryKind]bool,
+	sess *session,
+	knownServiceIDs map[string]bool,
+	anyClusterWideKind bool,
+) error {
+	canUpsert, canPrune := true, false
 
-		err = applyClusterWideKind(
-			ctx, agentID, canUpsert, canPrune, kinds[wire.KindSecret],
-			payload.Secrets,
-			func(rec *wire.SecretRecord) string { return rec.SecretID },
-			hub.upsertSecret,
-			hub.queries.PruneSecretsNotIn,
-			"secrets",
-		)
-		if err != nil {
-			return err
-		}
+	if anyClusterWideKind {
+		hub.clusterAuthorityMu.Lock()
+		defer hub.clusterAuthorityMu.Unlock()
 
-		services, err := hub.queries.ListServices(ctx)
-		if err != nil {
-			return fmt.Errorf("list services for task FK scrub: %w", err)
-		}
+		canUpsert, canPrune = hub.decideClusterWideAuthorityLocked(sess, payload.IsLeader)
+	}
 
-		for idx := range services {
-			knownServiceIDs[services[idx].ServiceID] = true
-		}
+	err := applyClusterWideKind(
+		ctx,
+		agentID,
+		canUpsert,
+		canPrune,
+		kinds[wire.KindService] && kindComplete(payload, wire.KindService),
+		payload.Services,
+		func(rec *wire.ServiceRecord) string { return rec.ServiceID },
+		hub.upsertService,
+		hub.queries.PruneServicesNotIn,
+		"services",
+	)
+	if err != nil {
+		return err
+	}
 
+	err = applyClusterWideKind(
+		ctx,
+		agentID,
+		canUpsert,
+		canPrune,
+		kinds[wire.KindConfig] && kindComplete(payload, wire.KindConfig),
+		payload.Configs,
+		func(rec *wire.ConfigRecord) string { return rec.ConfigID },
+		hub.upsertConfig,
+		hub.queries.PruneConfigsNotIn,
+		"configs",
+	)
+	if err != nil {
+		return err
+	}
+
+	err = applyClusterWideKind(
+		ctx,
+		agentID,
+		canUpsert,
+		canPrune,
+		kinds[wire.KindSecret] && kindComplete(payload, wire.KindSecret),
+		payload.Secrets,
+		func(rec *wire.SecretRecord) string { return rec.SecretID },
+		hub.upsertSecret,
+		hub.queries.PruneSecretsNotIn,
+		"secrets",
+	)
+	if err != nil {
+		return err
+	}
+
+	err = hub.applyNodeMembershipIfLeaderConfirmed(ctx, canPrune, kinds, payload)
+	if err != nil {
+		return err
+	}
+
+	services, err := hub.queries.ListServices(ctx)
+	if err != nil {
+		return fmt.Errorf("list services for task FK scrub: %w", err)
+	}
+
+	for idx := range services {
+		knownServiceIDs[services[idx].ServiceID] = true
+	}
+
+	return nil
+}
+
+// kindComplete reports whether payload's own report of kind should be trusted to prune or remove
+// state (as opposed to merely upsert whatever records it did include) — see
+// InventorySnapshotPayload.Completeness, whose contract this implements exactly: "A kind present in
+// Kinds but absent (or false) here means the agent attempted to report it but its own collection
+// did not fully succeed."
+//
+// So a missing entry in a map the agent *did* send resolves to false, not true. Only a wholly nil
+// map — an agent predating this field, which never reports completeness for anything — defaults to
+// true, for backward compatibility. Treating a missing entry in a present map as complete would let
+// a malformed or partially-populated map re-enable exactly the destructive prune and
+// membership-removal paths this gate exists to suppress.
+//
+// This is the single resolution used by every consumer, the prune/membership gates and
+// recordInventoryCoverage alike: persisting a kind as incomplete coverage while simultaneously
+// letting it prune would be the same fact answered two different ways.
+func kindComplete(payload *wire.InventorySnapshotPayload, kind wire.InventoryKind) bool {
+	if payload.Completeness == nil {
+		return true
+	}
+
+	return payload.Completeness[kind]
+}
+
+// applyNodeMembershipIfLeaderConfirmed marks node membership (removed_at) as a state, under the
+// same confirmed-leader gate (canPrune) as services/configs/secrets — never merely per-node
+// upserted (that stays unconditional, last-writer-wins, in the node-upsert step above). A worker's
+// snapshot always declares KindNode (the base kind every agent advertises) but never
+// Service/Config/Secret, so anyClusterWideKind is false for it and canPrune never fires here —
+// "workers must not claim node-list authority" per docs/features/data-model.md "Inventory
+// completeness" holds without a separate check.
+func (hub *Hub) applyNodeMembershipIfLeaderConfirmed(
+	ctx context.Context,
+	canPrune bool,
+	kinds map[wire.InventoryKind]bool,
+	payload *wire.InventorySnapshotPayload,
+) error {
+	if !canPrune || !kinds[wire.KindNode] || !kindComplete(payload, wire.KindNode) {
 		return nil
 	}
+
+	present := make([]string, 0, len(payload.Nodes))
+	for idx := range payload.Nodes {
+		present = append(present, payload.Nodes[idx].NodeID)
+	}
+
+	err := hub.queries.ApplyNodeMembership(ctx, present, time.Now())
+	if err != nil {
+		return fmt.Errorf("apply node membership: %w", err)
+	}
+
+	return nil
 }
 
 type snapshotStep func(ctx context.Context, agentID string) error
@@ -1457,23 +1730,34 @@ func (hub *Hub) snapshotSteps(
 		},
 		hub.clusterWideKindsStep(payload, kinds, sess, knownServiceIDs),
 		func(ctx context.Context, agentID string) error {
-			knownNodeIDs := make(map[string]bool, len(payload.Nodes))
-			for idx := range payload.Nodes {
-				knownNodeIDs[payload.Nodes[idx].NodeID] = true
+			// Checked against every persisted node, not merely this payload's own Nodes list: a
+			// node that departed the Swarm node list stays a retained row (removed_at set, never
+			// deleted — see docs/features/data-model.md "Inventory completeness" and migration
+			// 029), and the tasks.node_id FK only requires the row to exist, not that it's a
+			// current member. Membership governs coverage, not existence — scrubbing a
+			// departed-but-retained node's ID here would silently lose it from the task even
+			// though the FK it exists purely to satisfy is still perfectly satisfiable.
+			persistedNodes, err := hub.queries.ListNodes(ctx)
+			if err != nil {
+				return fmt.Errorf("list nodes for task FK scrub: %w", err)
+			}
+
+			knownNodeIDs := make(map[string]bool, len(persistedNodes))
+			for idx := range persistedNodes {
+				knownNodeIDs[persistedNodes[idx].NodeID] = true
 			}
 
 			for idx := range payload.Tasks {
 				task := payload.Tasks[idx]
 
-				// A task can reference a service/node that no longer exists by the time it's
-				// collected (Swarm retains a removed service's shutdown tasks briefly, and
-				// there's a TOCTOU gap between listing services and tasks). The FK requires
-				// the parent row to exist, so scrub dangling references rather than aborting
-				// the whole snapshot: losing containers/networks/etc. for one orphan task is
-				// worse than recording that task with an unknown parent. Any caller sending
-				// Tasks must therefore also send the full current Services/Nodes alongside
-				// them (see collector.go sendTaskUpdate) — otherwise every real reference
-				// looks dangling and gets wiped.
+				// A task can reference a service that no longer exists by the time it's collected
+				// (Swarm retains a removed service's shutdown tasks briefly, and there's a TOCTOU
+				// gap between listing services and tasks). The FK requires the parent row to
+				// exist, so scrub dangling references rather than aborting the whole snapshot:
+				// losing containers/networks/etc. for one orphan task is worse than recording that
+				// task with an unknown parent. Any caller sending Tasks must therefore also send
+				// the full current Services alongside them (see collector.go sendTaskUpdate) —
+				// otherwise every real reference looks dangling and gets wiped.
 				if task.ServiceID != "" && !knownServiceIDs[task.ServiceID] {
 					task.ServiceID = ""
 				}
@@ -1496,7 +1780,7 @@ func (hub *Hub) snapshotSteps(
 			hub.upsertContainer,
 			hub.queries.PruneContainersNotIn,
 			"containers",
-			kinds[wire.KindContainer],
+			kinds[wire.KindContainer] && kindComplete(payload, wire.KindContainer),
 		),
 		upsertAndPrune(
 			payload.Networks,
@@ -1504,7 +1788,7 @@ func (hub *Hub) snapshotSteps(
 			hub.upsertNetwork,
 			hub.queries.PruneNetworksNotIn,
 			"networks",
-			kinds[wire.KindNetwork],
+			kinds[wire.KindNetwork] && kindComplete(payload, wire.KindNetwork),
 		),
 		upsertAndPrune(
 			payload.Volumes,
@@ -1512,7 +1796,7 @@ func (hub *Hub) snapshotSteps(
 			hub.upsertVolume,
 			hub.queries.PruneVolumesNotIn,
 			"volumes",
-			kinds[wire.KindVolume],
+			kinds[wire.KindVolume] && kindComplete(payload, wire.KindVolume),
 		),
 	}
 }
@@ -2018,7 +2302,10 @@ func (hub *Hub) containerStatus(ctx context.Context, containerID string) (string
 	return cont.Status, nil
 }
 
-func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.NodeRecord) error {
+// upsertNode's agentID parameter is unused (see the boundAgentID lookup below for why) but kept to
+// match the shared upsert func(context.Context, string, *T) error shape every other upsert* method
+// in this file implements — see snapshotSteps.
+func (hub *Hub) upsertNode(ctx context.Context, _ string, nodeRec *wire.NodeRecord) error {
 	labelsJSON := sql.NullString{}
 
 	if len(nodeRec.Labels) > 0 {
@@ -2042,9 +2329,16 @@ func (hub *Hub) upsertNode(ctx context.Context, agentID string, nodeRec *wire.No
 		collectedAt = now
 	}
 
+	// nodes.agent_id is not set from here at all: it comes from the agent_node_bindings mapping,
+	// derived inside the upsert statement itself (see queries/nodes.sql's UpsertNode). Every
+	// manager-role agent independently lists the whole cluster's nodes, so stamping the reporter's
+	// own ID would make the controller unable to tell a Swarm node apart from the agent actually
+	// running on it — see docs/features/data-model.md "Inventory completeness" and
+	// node_binding.go. Reading the binding here and passing it in would be equally wrong for a
+	// different reason: a concurrent ApplyAgentNodeBinding handoff committing between that read
+	// and this write would then be silently reverted to the previous owner.
 	params := &db.UpsertNodeParams{
 		NodeID:       nodeRec.NodeID,
-		AgentID:      sql.NullString{String: agentID, Valid: true},
 		Hostname:     nodeRec.Hostname,
 		Role:         nodeRec.Role,
 		Availability: nodeRec.Availability,

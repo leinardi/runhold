@@ -665,6 +665,88 @@ maintenance:
 	}
 }
 
+func TestLoad_InventoryCompletenessStaleAfterDefault(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if got, want := cfg.Inventory.CompletenessStaleAfter, 15*time.Minute; got != want {
+		t.Errorf("default Inventory.CompletenessStaleAfter = %s, want %s", got, want)
+	}
+}
+
+func TestLoad_InventoryCompletenessStaleAfterCustom(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+inventory:
+  completeness_stale_after: 30m
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if got, want := cfg.Inventory.CompletenessStaleAfter, 30*time.Minute; got != want {
+		t.Errorf("CompletenessStaleAfter = %s, want %s", got, want)
+	}
+}
+
+func TestLoad_InventoryCompletenessStaleAfterZeroRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+inventory:
+  completeness_stale_after: 0
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal(
+			"Load: want error for completeness_stale_after: 0 (unlike image_scan.stale_after, 0 does not disable this check), got nil",
+		)
+	}
+}
+
+func TestLoad_InventoryCompletenessStaleAfterNegativeRejected(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+inventory:
+  completeness_stale_after: -1m
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal("Load: want error for a negative completeness_stale_after, got nil")
+	}
+}
+
 func TestLoad_PruneNotifyReclaimedSpaceInvalidRejected(t *testing.T) {
 	t.Parallel()
 

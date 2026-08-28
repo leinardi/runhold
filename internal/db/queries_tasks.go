@@ -63,7 +63,7 @@ func (qrs *Queries) UpsertTask(ctx context.Context, params *UpsertTaskParams) er
 //
 // wrappers around a generated rows-affected upsert, one per table.
 //
-//nolint:dupl // structurally identical to UpsertNodeRows by design — both are thin params-mapping
+
 func (qrs *Queries) UpsertTaskRows(ctx context.Context, params *UpsertTaskParams) (int64, error) {
 	rowsAffected, err := qrs.generated.UpsertTask(ctx, sqlcgen.UpsertTaskParams{
 		TaskID:       params.TaskID,

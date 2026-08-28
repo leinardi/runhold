@@ -35,6 +35,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | `enrolled_at` | TEXT | NOT NULL | Enrollment timestamp (RFC 3339). |
 | `last_seen_at` | TEXT |  | Timestamp of last successful heartbeat. |
 | `last_error` | TEXT |  | Most recent transport-level error, if any. |
+| `offline_since` | TEXT |  | v0.6 Phase 2 (migration 029). Set the instant this agent's WebSocket session actually disconnects; cleared on reconnect. NULL whenever `status` is not `offline`. See "Inventory completeness" — this is what the 30-minute node-binding conflict-quarantine handoff measures, not `last_seen_at`. |
 
 Index: `CREATE UNIQUE INDEX ON agents(agent_id)`.
 
@@ -50,7 +51,7 @@ record; they are linked to an agent row instead).
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK |  |
 | `node_id` | TEXT | NOT NULL UNIQUE | Docker Swarm node ID. |
-| `agent_id` | TEXT |  | FK → `agents.agent_id`; NULL if no agent on node. |
+| `agent_id` | TEXT |  | The agent bound to this node via `agent_node_bindings` (v0.6 Phase 2) — never the last agent that merely *reported* the node's facts. NULL if no agent currently claims it. |
 | `hostname` | TEXT | NOT NULL |  |
 | `role` | TEXT | NOT NULL | `manager` or `worker`. |
 | `availability` | TEXT | NOT NULL | `active`, `pause`, `drain`. |
@@ -66,9 +67,54 @@ record; they are linked to an agent row instead).
 | `last_seen_at` | TEXT |  | Timestamp of last inventory update. |
 | `last_prune_at` | TEXT |  | Timestamp of last successful prune run. |
 | `last_prune_result` | TEXT |  | JSON summary of last prune result (v0.4b). |
+| `removed_at` | TEXT |  | v0.6 Phase 2 (migration 029). Set to the time a confirmed Swarm leader's authoritative snapshot first found this node absent; NULL means only "not found absent", **not** "current member". Membership is a state, never a deletion — see "Inventory completeness" below. |
+| `membership_confirmed_at` | TEXT |  | v0.6 Phase 2 (migration 029). Stamped only by `ApplyNodeMembership`, i.e. only by a confirmed, complete Swarm leader snapshot that listed this node. NULL means unconfirmed — the row exists because some agent reported the node's facts, which any manager does whether or not it is the leader. |
+
+Membership is a triple, and **neither column decides it alone**: a node is a current member only
+when `membership_confirmed_at IS NOT NULL AND removed_at IS NULL`. `db.Node.IsCurrentMember` is the
+single derivation — never re-derive membership from `removed_at` by itself. Full state table and
+rationale under "Inventory completeness" below.
 
 Index: `CREATE UNIQUE INDEX ON nodes(node_id)`.
 Index: `CREATE INDEX ON nodes(agent_id)`.
+
+---
+
+## agent_node_bindings
+
+v0.6 Phase 2 (migration 029). Maps each agent to the Swarm node it is actually running on, keyed
+by `agent_id` (not `node_id`) so an agent whose node is unknown, or which is not in a Swarm at
+all, still has a row to claim. See "Inventory completeness" below for the full model.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `agent_id` | TEXT | PK, FK → `agents.agent_id` ON DELETE CASCADE | Removing the agent releases its binding automatically. |
+| `state` | TEXT | NOT NULL CHECK IN (`unknown`, `non_swarm`, `swarm_node`) | The agent's own self-report — not an inference. `unknown` means Docker was unreachable when last reported; never conflated with `non_swarm`. |
+| `node_id` | TEXT | UNIQUE | Populated if and only if `state = 'swarm_node'` (enforced by a CHECK). Only one agent may bind a given node at a time. |
+| `session_id` | TEXT | NOT NULL | The controller-assigned WebSocket session identity (never an agent-generated epoch) that reported this binding. |
+| `observed_at` | TEXT | NOT NULL | RFC 3339 UTC timestamp of the report this binding reflects. |
+
+No index beyond the PK and the `node_id` UNIQUE constraint — the table is small (one row per
+agent) and always looked up by one of those two keys.
+
+---
+
+## inventory_coverage
+
+v0.6 Phase 2 (migration 029). Records, per `(agent_id, kind)`, the most recent `inventory.snapshot`
+that agent reported — the raw claim, independent of whether it was cluster-wide authoritative (see
+"Inventory completeness" below).
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `agent_id` | TEXT | PK (composite), FK → `agents.agent_id` ON DELETE CASCADE | Removing the agent releases its coverage rows automatically. |
+| `kind` | TEXT | PK (composite) | One of `wire.InventoryKind`'s values (`node`, `service`, `task`, `container`, `network`, `volume`, `config`, `secret`). |
+| `session_id` | TEXT | NOT NULL | The controller-assigned session identity that sent this snapshot. |
+| `generation` | INTEGER | NOT NULL | That session's own per-connection monotonic counter — comparable only within one `session_id`. |
+| `complete` | INTEGER | NOT NULL | Boolean (0/1). Whether the agent's own collection of this kind completed this cycle. |
+| `collected_at` | TEXT | NOT NULL | RFC 3339 UTC. |
+
+Primary key: `(agent_id, kind)` — one row per kind per agent, overwritten on every snapshot.
 
 ---
 
@@ -328,6 +374,288 @@ the event's actor attributes. The agent forwards only identity/outcome keys (`na
 `exitCode`, `signal`, `driver`, `type`, `container`, `replicas.*`, `updatestate.*`, and the
 Swarm/Compose correlation labels); operator-authored labels and environment values never
 reach the controller or this table.
+
+---
+
+## Inventory completeness
+
+v0.6 Phase 2 (migration 029). Coverage is **per evidence source**, not a blanket "every agent must
+report everything": workers never collect services, tasks, configs, or secrets
+(`buildFullSnapshot` adds those four kinds only when `isManager`), so demanding full-fleet coverage
+for them would make configs and secrets permanently unsafe/unknown in any cluster that has a
+worker.
+
+| Evidence needed | Coverage requirement |
+| --- | --- |
+| Config / secret declarations | A fresh, authoritative **leader** snapshot only |
+| Swarm service network references | A fresh, authoritative **leader** snapshot only |
+| Live container→network attachments | A fresh container snapshot from **every current node** |
+| Local networks, volumes | The **owning agent** only |
+
+Invariant carried forward into every later phase that consumes this data: stale, incomplete,
+offline, or degraded inventory reports `unknown`. **Never `safe`.**
+
+### Node membership is a state, not a deletion
+
+`tasks.node_id` is `REFERENCES nodes(node_id) ON DELETE SET NULL` (`005_tasks.sql`), so deleting a
+departed node's row would silently null it out of every retained task row, destroying the v0.5
+forensics timeline. Membership is marked on the row instead, as a **triple**, not a boolean:
+
+| State | Columns | Meaning |
+| --- | --- | --- |
+| Unconfirmed | `membership_confirmed_at IS NULL` | Some agent reported the node's facts; no confirmed leader has ever vouched for its membership. **Not** a current member |
+| Current member | `membership_confirmed_at IS NOT NULL AND removed_at IS NULL` | A confirmed leader listed it, and has not since found it absent |
+| Departed | `removed_at IS NOT NULL` | A confirmed leader's snapshot first found it absent at that time. Rejoining clears it back to NULL |
+
+`db.Node.IsCurrentMember` is the single derivation; nothing infers presence from the row's mere
+existence, and nothing infers it from `removed_at` alone.
+
+**Why the third state exists.** Node rows are created by the ordinary per-node upsert, which every
+manager-role agent performs — leader or not — because every manager independently lists the whole
+cluster. If presence were "`removed_at IS NULL`", that upsert would mark a previously unseen node a
+current member on a non-leader's word, and it would stay that way indefinitely in a cluster where
+no leader agent ever reports. `membership_confirmed_at` is written **only** by
+`Queries.ApplyNodeMembership`, so leader-only membership authority is a property of the stored
+state rather than of one code path.
+
+Applied by `internal/transport/hub.clusterWideKindsStep`, under the exact same confirmed-leader
+gate (`decideClusterWideAuthorityLocked`'s `canPrune`) that already governs pruning
+services/configs/secrets. `KindNode` is manager-only in `Collector.buildFullSnapshot` — a worker
+never declares it (`collectNodesAt` returns nil for a worker; it has no Swarm node-list visibility
+at all), so it never co-occurs with a worker-only snapshot's `Kinds`, and `canPrune` — which only
+ever activates alongside `KindService`/`KindConfig`/`KindSecret`, also manager-only — stays false
+for one regardless. This is what makes "workers must not claim node-list authority" hold.
+
+**Task ingestion validates against persisted nodes, not current membership.** Retaining the row is
+not enough on its own: the hub used to scrub a task's `node_id` whenever the node was absent from
+*that snapshot's own* node list, so a task referencing a departed-but-retained node still lost its
+node identity. The check is re-pointed at the full persisted `nodes` table (which is what the FK
+actually requires) — membership governs coverage only, not existence. The dangling-reference
+protection itself is unchanged: a task naming a node this controller has genuinely never persisted
+still has that reference scrubbed.
+
+### agent_node_bindings
+
+`nodes.agent_id` is derived from this table, never stamped from whichever manager happened to
+report the node's Swarm facts — every manager-role agent independently lists the whole cluster's
+nodes, so the reporter and the node's actual owning agent are two different things. See the
+`agent_node_bindings` table above for its schema.
+
+**The derivation happens inside the node upsert statement itself** (a subquery in
+`queries/nodes.sql`'s `UpsertNode`, on both the insert and the conflict-update branch), and
+`UpsertNodeParams` therefore has no `agent_id` field at all — the caller cannot supply one. Reading
+the binding separately and passing the result in would leave a window in which a concurrent
+`ApplyAgentNodeBinding` handoff commits between the read and the write, after which the node upsert
+would silently revert `nodes.agent_id` to the previous owner: precisely the binding-versus-column
+disagreement the single-transaction design below exists to rule out. NULL (no binding for that
+node) is a normal outcome — the leader lists every cluster node, including ones no Runhold agent
+runs on.
+
+Populated from an authenticated `selfNodeId` the agent reports on Hello (`HelloPayload.SelfNodeID`)
+and refreshed on every heartbeat (`HeartbeatPayload.Report.SelfNodeID`, read directly from that
+heartbeat's own probe snapshot — not a cached value from the last availability transition — so a
+mid-session Swarm join/leave while Docker stays continuously reachable is still picked up promptly)
+— the collector already tracks its own Swarm node ID for container records, so the value exists
+and is simply reported alongside. `unknown` (Docker unreachable when last reported) is never
+conflated with `non_swarm` (a confirmed non-Swarm host): a pre-v0.6 agent's Hello omits
+`selfNodeId` too, so Hello's derivation cross-checks against the pre-existing `swarmRole` field (a
+manager/worker role reported alongside an empty `selfNodeId` means "doesn't report this yet", not
+"confirmed non-Swarm") and Heartbeat's derivation is gated on `Report.Version` for the same reason.
+
+**A transient "unknown" self-report never releases an existing claim.** A briefly Docker-unreachable
+agent still holding a `swarm_node` binding must not have that binding downgraded by its own next
+heartbeat — otherwise a momentary blip would open the node to an immediate competing claim,
+bypassing the conflict-quarantine window below entirely. Only this same agent's own *definitive*
+`non_swarm` report (Docker reachable, genuinely confirmed out of the Swarm), or a different agent's
+eligible offline-handoff claim, may release it.
+
+**Conflicting claims are refused, not won.** "Newest session wins" would let a stale or resurrected
+agent — an old VM booting from a snapshot, a duplicated config — take ownership of a node whose
+real agent is healthy, and coverage would then follow the wrong one. While the existing owner is
+online and fresh, a competing claim for the same `node_id` is refused and logged; the claimant is
+written `unknown` rather than left as whatever it previously claimed. The lookup, eligibility
+decision, incumbent release, claimant write, and `nodes.agent_id` synchronization all happen inside
+one transaction (`Queries.ApplyAgentNodeBinding`) — SQLite is configured single-connection
+(`db.Open`: `maxOpenConns=1`), so this method holds the one available connection for its entire
+duration, and a second concurrent call for the same `node_id` cannot interleave with (and thereby
+race) it. The denormalized `nodes.agent_id` column can therefore never disagree with the binding it
+was derived from.
+
+**Handoff is explicit.** Two paths, no implicit third:
+
+- **Admin revocation** — an operator releases the binding, or removes the old agent (`agent_id`
+  foreign keys with `ON DELETE CASCADE` on both `agent_node_bindings` and `inventory_coverage`, so
+  removal releases them automatically rather than leaving an orphaned claim). The next claim then
+  binds normally. The supported path for a rebuilt host. (UI/API for triggering this lands with a
+  later phase; the schema and cascade behavior are in place now.)
+- **Conflict quarantine** — if the incumbent has been `offline` continuously for **30 minutes**
+  (`internal/transport/hub.nodeBindingOfflineHandoffThreshold`), a competing claim binds and the old
+  binding is cleared. Judged from `agents.offline_since` (migration 029) — stamped the instant a
+  session actually disconnects (`Hub.becomeOfflineIfCurrent`) and cleared on reconnect
+  (`Hub.becomeOnline`) — not `last_seen_at`, which is merely the last successful heartbeat and would
+  conflate "recently disconnected" with "confirmed offline for the full window." Below the
+  threshold the node stays bound to the incumbent and the claimant reports `unknown`.
+
+**Startup liveness reconciliation makes the offline path reachable at all.** `agents.status` and
+`offline_since` are only ever advanced by a live session transition, so a controller that stops
+without running its disconnect handlers — a crash, a SIGKILL — leaves every then-connected agent
+persisted as `online` with a NULL `offline_since`. For an agent whose host is permanently gone that
+state would never be corrected, and the 30-minute check above would read a dead incumbent as
+healthy forever. The controller therefore runs `Queries.ReconcileAgentLiveness` once at startup,
+synchronously, **before the HTTP listener accepts anything** (no agent session can exist yet, so
+every row still claiming `online` is by definition a leftover). It marks those rows `offline` and
+stamps `offline_since` only where it is missing: an agent the previous process had already observed
+going offline keeps its real, earlier timestamp, while one that merely looked online at the crash
+is stamped with the restart time. Stamping the restart time rather than `last_seen_at` is
+deliberate — the controller was down, so it cannot claim to have observed the agent as unreachable
+during that window, and a restored snapshot must not immediately hand off a live agent's node.
+
+Signed handoff (an agent proving continuity with its predecessor) is post-v0.6.
+
+### Wire fields
+
+`InventorySnapshotPayload` gained two fields (`internal/transport/wire/wire_inventory.go`):
+
+- **`generation`** — the reporting connection's own per-session monotonic counter, reset to 0 once
+  per `Collector.Run` call (a fresh call per WebSocket session) and incremented once per snapshot
+  sent. Comparable only paired with the controller-assigned session identity that received it
+  (`session.sessionID`, minted per connection in `Hub.ConnectHandler`) — never on its own, since an
+  agent-generated epoch cannot otherwise be told apart from a genuine rollback. Enforced:
+  `Hub.handleInventorySnapshot` tracks the highest generation accepted per session
+  (`session.lastGeneration`, reset to 0 by construction on every reconnect) and drops a whole
+  snapshot outright — no inventory applied, no coverage recorded — whenever its generation does not
+  strictly increase past that, so a same-session rollback (e.g. a stale, delayed retransmission
+  racing a fresher send) can never overwrite newer data. Generation 0 is the one exempt value, and
+  only while the session has never yet sent a positive generation (a pre-2.0 agent that never
+  populates the field stays exempt for its whole session); once a positive generation has been
+  accepted, 0 is fenced normally like anything else. A negative generation is never legitimate and
+  is rejected unconditionally, regardless of session history.
+- **`completeness`** — per kind this snapshot includes, whether the agent's own collection of that
+  kind actually completed this cycle. Distinct from the pre-existing `kinds` field, which marks
+  authority to prune, not collection success. As of v0.6 Phase 2 every snapshot the agent actually
+  sends has full coverage of the kinds it declares (a failed kind-list aborts the whole send rather
+  than reaching the wire partially populated — see `collector.go`'s `sendSnapshot`/`buildFullSnapshot`),
+  so `completeness` is currently always true wherever `kinds` is true from *this* agent — but the
+  controller still enforces it as a real gate (`Hub.kindComplete`), not merely advisory metadata: an
+  kind that does not resolve to complete has its prune/tombstone/node-membership-removal decision
+  suppressed for this snapshot (whatever records it did include are still upserted normally), so a
+  future agent that adopts partial-kind-continue behavior is safe to introduce without a
+  corresponding hub change.
+
+  Resolution is exactly one rule, and only the whole map is a backward-compatibility escape:
+  a `nil`/absent `completeness` map (an agent, or a message, that predates this field, which never
+  reports completeness for *anything*) defaults every kind to complete; in a map the sender did
+  supply, a kind with **no entry is incomplete**, identically to an explicit `false`. Treating a
+  missing entry in a present map as complete would let a malformed or partially-populated map
+  re-enable the very destructive paths this gate exists to suppress. `Hub.kindComplete` is the
+  single implementation, used by the prune and membership gates and by
+  `Hub.recordInventoryCoverage` alike — persisting a kind as `complete = 0` coverage while letting
+  that same snapshot prune with it would be one fact answered two different ways.
+
+`InventoryKind` is a fixed, closed set (`wire.InventoryKind.Valid`) — `Hub.handleInventorySnapshot`
+rejects a snapshot outright if `kinds` names anything outside it, and `inventory_coverage.kind`
+carries the same set as a CHECK constraint (migration 029). Without this, a buggy or compromised
+agent could grow `inventory_coverage` without bound simply by reporting a fresh, never-repeating
+kind string on every snapshot.
+
+`HeartbeatPayload` gained a versioned `report` object (`AgentReport{Version, SelfNodeID}`) rather
+than a bare new top-level field, since Phase 5 (5.4) adds Compose capability reporting to this same
+message — both additions share one versioned payload shape. `AgentReportVersion` (currently 1) is
+the version this build's agent populates; a receiver must treat `Version 0` (a pre-v0.6 agent's
+heartbeat, which omits `report` entirely) as "predates node-binding reporting", never as an
+explicit empty claim.
+
+### Persistence and staleness
+
+Migration 029 stores per-`(agent_id, kind)` session, generation, completeness, and `collected_at`
+in `inventory_coverage` (table above) — written by `Hub.recordInventoryCoverage` after every
+`inventory.snapshot` is applied. This records the raw claim only; whether a services/configs/secrets
+claim was cluster-wide authoritative is a separate lookup a coverage *computation* (a later phase)
+joins against the same session/authority bookkeeping at read time, not baked into the write.
+
+`inventory.completeness_stale_after` (`internal/config`), default **15 minutes** — three times the
+collector's 5-minute `defaultResyncInterval`, so a single missed resync does not flap every
+resource to `unknown`. Unlike some other `stale_after` settings in this codebase, `0` does not
+disable the check here: an unbounded freshness window would violate the invariant above.
+
+**Degraded agents count as not-fresh.** A `degraded` agent is reachable over the transport but
+cannot reach Docker, so its inventory is stale by definition and cannot satisfy coverage.
+
+### Coverage evaluation algorithm
+
+This is the normative algorithm. The consumer-projection phases implement it; they do not get to
+redefine it. It is evaluated **at read time** — there is no cached "coverage status" column that
+could itself go stale, and no background job whose failure would silently freeze the answer at its
+last value.
+
+**Its inputs come from two places, and the split is deliberate.** Most of it is persisted state
+(`inventory_coverage`, `agent_node_bindings`, `agents`, `nodes`). Two facts are not, and cannot be:
+
+| Fact | Source | Why it is not persisted |
+| --- | --- | --- |
+| The agent's **current** session ID | `Hub.CurrentSessionID(agentID)` | A session identity is meaningful only while that connection is live. Persisting it would mean writing on every connect and, critically, reliably clearing it on every disconnect — including the disconnects that never run cleanly, which is exactly the failure `ReconcileAgentLiveness` exists to repair. A stale persisted session ID would read as "current" and re-validate fenced-out coverage |
+| Which session currently holds **cluster-wide authority** | `Hub.ClusterAuthorityAgentID()` (`decideClusterWideAuthorityLocked`) | Leadership is re-decided per snapshot from live session state; the confirmed-leader gate is the hub's own, and duplicating it into a column would create a second answer that can disagree with the one the write path actually used |
+
+So the boundary is: **a consumer evaluating coverage needs a hub handle, not only a `*db.Queries`.**
+A database-only reader can compute Step 1's clauses 1, 2 and 5, and no more; it must not treat that
+partial evaluation as an answer. Where the hub is unreachable or the agent has no live session, the
+lookups return "no current session"/"no authority holder", which fails the corresponding clause and
+yields `unknown` — the fail-closed direction, matching the invariant.
+
+**Step 1 — is a given agent's report of a kind currently usable?**
+
+`usable(agent, kind)` is true only when **all** of the following hold. Any one failing makes it
+false; there is no partial credit and no grace period beyond the single threshold named:
+
+1. A row exists in `inventory_coverage` for `(agent_id, kind)`.
+2. `complete = 1` on that row.
+3. `session_id` equals the agent's **current** hub session ID. A row from a superseded session is
+   never usable, no matter how recent — see the fencing rule under Wire fields.
+4. `agents.status = 'online'`. `degraded` (transport reachable, Docker not) and `offline` are both
+   unusable: a degraded agent's inventory is stale by definition.
+5. `now - collected_at < inventory.completeness_stale_after`.
+
+**Step 2 — is the evidence a given question needs covered?** Per the evidence table at the top of
+this section:
+
+| Evidence | Covered when |
+| --- | --- |
+| Config / secret declarations, Swarm service network references | The agent whose session currently holds cluster-wide authority (`decideClusterWideAuthorityLocked`) satisfies `usable(agent, config \| secret \| service)` |
+| Live container→network attachments and volume mounts | For **every** node that `IsCurrentMember` reports as a current member: that node has a `swarm_node` binding in `agent_node_bindings`, and that bound agent satisfies `usable(agent, container)`. A current member with **no** binding is an uncovered node — its containers are unaccounted for |
+| Local networks, volumes | The owning agent (`volumes.agent_id` / the network's own agent) satisfies `usable(agent, network \| volume)` |
+
+If the questions a resource's answer depends on are all covered, the projection may answer `safe`
+or `in-use` on the evidence. If any is not, the answer is `unknown` — never `safe`, and never
+`in-use` either, since absence of observed use is exactly what is unproven.
+
+**Step 3 — tombstoned consumers never sustain "in use".** `027_resource_tombstones.sql` guards
+service/config/secret rows against stale resurrection. A consumer whose own row is tombstoned is
+dropped from the `usedBy` set before the answer is computed: a resource is not "in use by" a
+service the controller has authoritatively concluded no longer exists. Dropping the last consumer
+this way yields `safe` only if coverage above is otherwise satisfied; if it is not, the answer
+falls to `unknown` like any other uncovered case.
+
+**Transitions.** Every one of these follows from Steps 1–3; none is a special case in code:
+
+| Event | Effect | Recovery |
+| --- | --- | --- |
+| Agent goes `offline` | Step 1.4 fails for that agent immediately. Everything depending on its evidence → `unknown` | The agent reconnects and its first fresh snapshot per kind lands |
+| Agent goes `degraded` | Identical to offline — 1.4 admits `online` only | Docker becomes reachable again and a fresh snapshot lands |
+| Agent reconnects (new session) | `session_id` on its existing coverage rows no longer matches the current session, so 1.3 fails for **every** kind at once. The rows are left in place, not deleted — they are simply not current | Per kind, as each fresh snapshot arrives under the new session. Kinds recover independently and in whatever order the collector sends them |
+| Agent process restarts | A reconnect, plus `Collector.generation` restarting at 0 in a new session. Since generations are only ever compared within one session, this is not a rollback; the previous session's rows were already fenced out by 1.3 | As reconnect |
+| Controller restarts | Every session is new by construction, so 1.3 fails for every agent and kind; `ReconcileAgentLiveness` additionally makes 1.4 fail for agents that do not come back. The system starts fully `unknown` and fills in | As agents reconnect and report |
+| No snapshot for longer than `completeness_stale_after` | 1.5 fails for that `(agent, kind)` only. Other kinds from the same agent are unaffected | The next snapshot of that kind |
+| Agent reports a kind incomplete | 1.2 fails for that `(agent, kind)`. Records the snapshot *did* carry are still upserted; only the coverage credit and the prune authority are withheld | The next snapshot reporting that kind complete |
+| Node departs the Swarm | Step 2's per-node loop stops requiring it once the leader's next authoritative snapshot marks it departed. Its retained rows keep their identity for forensics | Immediate, on the leader snapshot that removes it |
+| Node joins the Swarm | Step 2 begins requiring it as soon as a leader confirms membership. Until its agent binds and reports, live-attachment evidence is uncovered → `unknown` | The new node's agent binds and its first container snapshot lands |
+| Agent removed by an admin | `ON DELETE CASCADE` drops its `inventory_coverage` rows and its `agent_node_bindings` row, so 1.1 fails and any node it held becomes an unbound member | Another agent binds that node, or the leader stops listing it |
+| Binding refused (conflict) | The claimant stays `unknown`-state and binds nothing; the node keeps its incumbent. Coverage still requires the incumbent's evidence, which an offline incumbent cannot supply → `unknown` | The 30-minute handoff, or admin revocation |
+
+**Scope of this phase.** This phase lands the schema, wire fields, write path, and the algorithm
+above, plus the two concrete correctness fixes (node membership as a leader-gated state; task
+ingestion against persisted nodes). The read-side *implementation* of Steps 1–3 — the
+`internal/consumers` projection that turns them into a per-resource `safe`/`in-use`/`unknown`
+answer — is built by the consumer-projection phases that follow, against this specification.
 
 ---
 

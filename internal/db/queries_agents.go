@@ -62,7 +62,7 @@ func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) 
 // GetAgentByHostname returns the agent with the given hostname, or sql.ErrNoRows if not found.
 func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*Agent, error) {
 	const q = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
-	status, last_error, enrolled_at, last_seen_at
+	status, last_error, enrolled_at, last_seen_at, offline_since
 	FROM agents WHERE hostname = ? LIMIT 1`
 
 	row := qrs.sqlDB.QueryRowContext(ctx, q, hostname)
@@ -72,7 +72,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	err := row.Scan(
 		&gen.AgentID, &gen.TokenHash, &gen.Hostname, &gen.Os, &gen.Arch,
 		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
-		&gen.EnrolledAt, &gen.LastSeenAt,
+		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
@@ -149,16 +149,31 @@ type UpdateAgentStatusParams struct {
 	LastError string // empty string clears last_error in the DB
 }
 
-// UpdateAgentStatus sets the status and last_error columns for the given agent.
+// UpdateAgentStatus sets the status and last_error columns for the given agent, and manages
+// offline_since to match: stamped (once, via COALESCE — a second "offline" write while already
+// offline must not reset the clock) whenever status becomes "offline", cleared for every other
+// status ("online", "degraded"). See migration 029 for why offline_since exists — the 30-minute
+// conflict-quarantine handoff check (internal/transport/hub.incumbentOfflineLongEnough) needs the
+// real continuous-offline duration, not last_seen_at (merely the last successful heartbeat) as a
+// proxy for it.
 func (qrs *Queries) UpdateAgentStatus(ctx context.Context, params UpdateAgentStatusParams) error {
-	const updateStatusQuery = `UPDATE agents SET status = ?, last_error = ? WHERE agent_id = ?`
+	const updateStatusQuery = `
+		UPDATE agents
+		SET status = ?,
+		    last_error = ?,
+		    offline_since = CASE WHEN ? = 'offline' THEN COALESCE(offline_since, ?) ELSE NULL END
+		WHERE agent_id = ?`
 
 	var lastErr sql.NullString
 	if params.LastError != "" {
 		lastErr = sql.NullString{String: params.LastError, Valid: true}
 	}
 
-	_, err := qrs.sqlDB.ExecContext(ctx, updateStatusQuery, params.Status, lastErr, params.AgentID)
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	_, err := qrs.sqlDB.ExecContext(
+		ctx, updateStatusQuery, params.Status, lastErr, params.Status, now, params.AgentID,
+	)
 	if err != nil {
 		return fmt.Errorf("update agent status %q: %w", params.AgentID, err)
 	}
@@ -220,12 +235,54 @@ func (qrs *Queries) UpdateAgentLastSeen(
 	return nil
 }
 
+// ReconcileAgentLiveness marks every agent that is not already durably offline as offline as of
+// now, stamping offline_since only where it is missing, and returns how many rows it changed. It
+// must run once at controller startup, before the HTTP listener accepts any agent connection —
+// see queries/agents.sql's ReconcileAgentLiveness for the full rationale, and
+// internal/server.Server.ReconcileAgentLiveness for the call site.
+//
+// Without it, agents.status is only ever corrected by a live session transition: a controller that
+// dies without running its disconnect handlers leaves every then-connected agent recorded as
+// "online" with a NULL offline_since, which the 30-minute binding handoff reads as "the incumbent
+// is healthy" forever — so a node whose agent host is permanently gone could never be re-claimed.
+func (qrs *Queries) ReconcileAgentLiveness(ctx context.Context, now time.Time) (int64, error) {
+	rows, err := qrs.generated.ReconcileAgentLiveness(ctx, sql.NullString{
+		String: now.UTC().Format(time.RFC3339),
+		Valid:  true,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("reconcile agent liveness: %w", err)
+	}
+
+	return rows, nil
+}
+
+// SetAgentOfflineSince directly sets an agent's offline_since column, bypassing UpdateAgentStatus's
+// own now-or-NULL stamping. UpdateAgentStatus is the only production writer of this column; this
+// exists for tests that need to simulate a specific continuous-offline duration (for the 30-minute
+// conflict-quarantine handoff check) without waiting for real time to pass.
+func (qrs *Queries) SetAgentOfflineSince(
+	ctx context.Context,
+	agentID string,
+	offlineSince time.Time,
+) error {
+	_, err := qrs.sqlDB.ExecContext(ctx,
+		"UPDATE agents SET offline_since = ? WHERE agent_id = ?",
+		offlineSince.UTC().Format(time.RFC3339), agentID,
+	)
+	if err != nil {
+		return fmt.Errorf("set agent %q offline_since: %w", agentID, err)
+	}
+
+	return nil
+}
+
 // ListAgents returns all agents ordered by enrolled_at DESC.
 func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	const query = `
 		SELECT a.agent_id, a.token_hash, a.hostname, a.os, a.arch, a.engine_version,
 		       a.swarm_role, a.status, a.enrolled_at, a.last_seen_at, a.last_error,
-		       n.node_id
+		       a.offline_since, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
@@ -286,6 +343,17 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
 	}
 
+	if row.OfflineSince.Valid {
+		var offSince time.Time
+
+		offSince, err = time.Parse(time.RFC3339, row.OfflineSince.String)
+		if err != nil {
+			return Agent{}, fmt.Errorf("parse offline_since %q: %w", row.OfflineSince.String, err)
+		}
+
+		agent.OfflineSince = sql.NullTime{Time: offSince, Valid: true}
+	}
+
 	return agent, nil
 }
 
@@ -302,12 +370,13 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		enrolledAtStr string
 		lastSeenAt    sql.NullString
 		lastError     sql.NullString
+		offlineSince  sql.NullString
 		nodeID        sql.NullString
 	)
 
 	err := row.Scan(
 		&agentID, &tokenHash, &hostname, &agentOS, &arch, &engineVersion,
-		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &nodeID,
+		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince, &nodeID,
 	)
 	if err != nil {
 		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
@@ -341,6 +410,17 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		}
 
 		agent.LastSeenAt = sql.NullTime{Time: lastSeen, Valid: true}
+	}
+
+	if offlineSince.Valid {
+		var offSince time.Time
+
+		offSince, err = time.Parse(time.RFC3339, offlineSince.String)
+		if err != nil {
+			return Agent{}, fmt.Errorf("parse offline_since %q: %w", offlineSince.String, err)
+		}
+
+		agent.OfflineSince = sql.NullTime{Time: offSince, Valid: true}
 	}
 
 	return agent, nil
