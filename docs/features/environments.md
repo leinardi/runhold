@@ -33,6 +33,13 @@ Required support:
 - Group containers by Compose project.
 - Group containers by Compose service.
 - Show Compose-created networks and volumes.
+    - As of v0.6 these carry consumer inventory like any other resource: a Compose network a
+    running container is attached to, or a volume it mounts, reports **in use** and names the
+    container. The honest limit is the stopped case — a network or volume declared only by a
+    Compose project whose containers are all stopped has no live attachment and no Swarm
+    service reference, so it reads as unused. Phase 6.2's project-level declared-resource
+    publisher closes that gap; the projection already accepts declared references from a
+    second source, so it lands as an addition rather than a rework.
 - Show logs and inspect data.
 - Allow container-level runtime actions.
 

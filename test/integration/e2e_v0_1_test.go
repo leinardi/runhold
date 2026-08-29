@@ -235,7 +235,15 @@ func requestWithToken(t *testing.T, client *http.Client, baseURL, method, path, 
 
 // launchAgent runs an agent goroutine against the given controller URL and Docker host.
 // The agent runs until t.Cleanup cancels its context.
-func launchAgent(t *testing.T, controllerURL, agentID, rawToken, dockerHost string) {
+// launchAgent starts an in-process agent against dockerHost and returns a stop function.
+//
+// The returned func is what lets a test observe what happens when an agent goes away — the v0.6
+// coverage model turns on exactly that transition. Cleanup still cancels, so a test that ignores
+// the return value behaves as before, and calling it twice is harmless.
+func launchAgent(
+	t *testing.T,
+	controllerURL, agentID, rawToken, dockerHost string,
+) context.CancelFunc {
 	t.Helper()
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -278,6 +286,8 @@ func launchAgent(t *testing.T, controllerURL, agentID, rawToken, dockerHost stri
 		nil,
 	)
 	go agentClient.Run(ctx)
+
+	return cancel
 }
 
 // poll calls fn repeatedly until it returns true or the timeout expires.

@@ -273,6 +273,34 @@ func (w *world) addVolume(
 	}
 }
 
+// scaleToZero drives the service's replica counts to zero, making the fixture literally the case
+// the declared-evidence half exists for: no task is running, and the service still owns what it
+// declares — removing it would break the service the moment it scales back up.
+func (w *world) scaleToZero(serviceID string) {
+	w.t.Helper()
+
+	svc, err := w.queries.GetServiceByID(w.ctx, serviceID)
+	if err != nil {
+		w.t.Fatalf("get service %q: %v", serviceID, err)
+	}
+
+	err = w.queries.UpsertService(w.ctx, &db.UpsertServiceParams{
+		ServiceID:       svc.ServiceID,
+		Name:            svc.Name,
+		Mode:            svc.Mode,
+		ImageRef:        svc.ImageRef,
+		ReplicasDesired: sql.NullInt64{Int64: 0, Valid: true},
+		ReplicasRunning: sql.NullInt64{Int64: 0, Valid: true},
+		CollectedAt:     svc.CollectedAt,
+		NetworkRefsJSON: svc.NetworkRefsJSON,
+		ConfigRefsJSON:  svc.ConfigRefsJSON,
+		SecretRefsJSON:  svc.SecretRefsJSON,
+	})
+	if err != nil {
+		w.t.Fatalf("scale %q to zero: %v", serviceID, err)
+	}
+}
+
 func (w *world) addConfig(configID, name string) {
 	w.t.Helper()
 
@@ -442,6 +470,7 @@ func TestProject_ScaledToZeroServiceStillHoldsConfigAndSecret(t *testing.T) {
 	w.addService("svc-zero", "zero", nil,
 		[]wire.ObjectRef{{ID: "cfg-1", Name: "nginx-conf"}},
 		[]wire.ObjectRef{{ID: "sec-1", Name: "db-password"}})
+	w.scaleToZero("svc-zero")
 
 	projection := w.project()
 
