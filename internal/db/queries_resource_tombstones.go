@@ -118,3 +118,26 @@ func (qrs *Queries) ResourceTombstoneBlocks(
 
 	return true, nil
 }
+
+// ListResourceTombstonesByKind returns every tombstoned resource ID of one kind, as a set.
+//
+// The consumer projection reads it once per projection rather than probing per candidate consumer:
+// a consumer the controller has authoritatively concluded no longer exists must not sustain an
+// "in use" answer for the resources it referenced — a resource is not in use by a service that is
+// gone.
+func (qrs *Queries) ListResourceTombstonesByKind(
+	ctx context.Context,
+	kind string,
+) (map[string]bool, error) {
+	ids, err := qrs.generated.ListResourceTombstonesByKind(ctx, kind)
+	if err != nil {
+		return nil, fmt.Errorf("list %s tombstones: %w", kind, err)
+	}
+
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+
+	return set, nil
+}

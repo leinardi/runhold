@@ -1798,7 +1798,61 @@ func (hub *Hub) snapshotSteps(
 			"volumes",
 			kinds[wire.KindVolume] && kindComplete(payload, wire.KindVolume),
 		),
+		func(ctx context.Context, agentID string) error {
+			return hub.markMountedVolumesUsed(ctx, agentID, payload)
+		},
 	}
+}
+
+// markMountedVolumesUsed stamps volumes.last_seen_used_at for every named volume this snapshot's
+// containers mount — the evidence half of reclaim candidacy (migration 029, internal/consumers).
+//
+// Last of the snapshot steps on purpose: the volume rows it updates are written by the volumes step
+// above, and a stamp aimed at a row that does not exist yet is silently lost. Ordering them this way
+// means a volume first reported in the same snapshot as the container mounting it is stamped
+// immediately rather than a collection cycle later.
+//
+// Snapshot-only, not delta: this feeds a threshold measured in days (default 30), so the collector's
+// five-minute resync is ample resolution, and doing it per delta would multiply writes for no
+// change in any answer. Best-effort per volume — a failed stamp is logged and the rest continue,
+// since losing one cycle's "still in use" evidence must not abort applying the inventory itself.
+//
+// A container's mount is evidence of use whatever its state: a stopped container still holds the
+// volume, and removing it out from under one would break it on next start.
+func (hub *Hub) markMountedVolumesUsed(
+	ctx context.Context,
+	agentID string,
+	payload *wire.InventorySnapshotPayload,
+) error {
+	// Controller observation time, deliberately NOT payload.CollectedAt: this feeds the idle half
+	// of reclaim candidacy, and a skewed or delayed agent must not be able to backdate a volume it
+	// is reporting as mounted right now past the idle threshold. MarkVolumeUsed additionally
+	// refuses to move the stored value backwards.
+	usedAt := time.Now().UTC().Format(time.RFC3339)
+
+	seen := make(map[string]bool)
+
+	for idx := range payload.Containers {
+		for _, mnt := range payload.Containers[idx].Mounts {
+			// Only `volume` mounts name a volume; bind and tmpfs mounts have no Name at all.
+			if mnt.Name == "" || seen[mnt.Name] {
+				continue
+			}
+
+			seen[mnt.Name] = true
+
+			err := hub.queries.MarkVolumeUsed(ctx, mnt.Name, agentID, usedAt)
+			if err != nil {
+				logger.L().Warn("mark volume used failed",
+					slog.String("agent_id", agentID),
+					slog.String("volume", mnt.Name),
+					slog.String("err", err.Error()),
+				)
+			}
+		}
+	}
+
+	return nil
 }
 
 func upsertAndPrune[T any](

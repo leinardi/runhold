@@ -27,3 +27,10 @@ ON CONFLICT(kind, resource_id) DO NOTHING;
 -- name: GetResourceTombstone :one
 SELECT kind, resource_id, version, collected_at FROM resource_tombstones
 WHERE kind = ? AND resource_id = ?;
+
+-- name: ListResourceTombstonesByKind :many
+-- Every tombstoned resource ID of one kind, for the consumer projection: a consumer whose own row
+-- the controller has authoritatively concluded no longer exists must not sustain an "in use"
+-- answer for the resources it referenced. Read as a set once per projection rather than one
+-- existence check per candidate consumer.
+SELECT resource_id FROM resource_tombstones WHERE kind = ?;

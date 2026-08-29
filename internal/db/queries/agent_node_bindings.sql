@@ -20,6 +20,14 @@ SELECT agent_id, state, node_id, session_id, observed_at
 FROM agent_node_bindings
 WHERE agent_id = ?;
 
+-- name: ListAgentNodeBindings :many
+-- Every binding, for the consumer projection's coverage evaluation: it needs to map each current
+-- Swarm member node to the agent expected to report its containers, and to spot member nodes that
+-- no agent claims at all (an uncovered hole, not an empty one).
+SELECT agent_id, state, node_id, session_id, observed_at
+FROM agent_node_bindings
+ORDER BY agent_id ASC;
+
 -- name: GetNodeBindingOwner :one
 -- The current holder (if any) of node_id's swarm_node binding, for the conflict-refusal check in
 -- internal/transport/hub/node_binding.go: a competing claim for the same node_id is refused while

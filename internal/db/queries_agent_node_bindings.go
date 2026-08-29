@@ -45,6 +45,25 @@ const (
 	AgentNodeBindingStateSwarmNode = "swarm_node"
 )
 
+// ListAgentNodeBindings returns every binding row, ordered by agent_id.
+//
+// The consumer projection reads the whole set once: it has to map each current Swarm member node to
+// the agent expected to report that node's containers, and equally to notice a member node that no
+// agent claims — an uncovered hole, which is not the same as a node whose agent reported nothing.
+func (qrs *Queries) ListAgentNodeBindings(ctx context.Context) ([]AgentNodeBinding, error) {
+	rows, err := qrs.generated.ListAgentNodeBindings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list agent node bindings: %w", err)
+	}
+
+	bindings := make([]AgentNodeBinding, 0, len(rows))
+	for idx := range rows {
+		bindings = append(bindings, agentNodeBindingFromRow(&rows[idx]))
+	}
+
+	return bindings, nil
+}
+
 // GetAgentNodeBinding returns agentID's own binding row, or ErrNoBinding if it has never reported
 // one (see internal/transport/hub/node_binding.go).
 func (qrs *Queries) GetAgentNodeBinding(

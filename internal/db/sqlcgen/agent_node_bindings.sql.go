@@ -68,6 +68,44 @@ func (q *Queries) GetNodeBindingOwner(ctx context.Context, nodeID sql.NullString
 	return i, err
 }
 
+const listAgentNodeBindings = `-- name: ListAgentNodeBindings :many
+SELECT agent_id, state, node_id, session_id, observed_at
+FROM agent_node_bindings
+ORDER BY agent_id ASC
+`
+
+// Every binding, for the consumer projection's coverage evaluation: it needs to map each current
+// Swarm member node to the agent expected to report its containers, and to spot member nodes that
+// no agent claims at all (an uncovered hole, not an empty one).
+func (q *Queries) ListAgentNodeBindings(ctx context.Context) ([]AgentNodeBinding, error) {
+	rows, err := q.db.QueryContext(ctx, listAgentNodeBindings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentNodeBinding{}
+	for rows.Next() {
+		var i AgentNodeBinding
+		if err := rows.Scan(
+			&i.AgentID,
+			&i.State,
+			&i.NodeID,
+			&i.SessionID,
+			&i.ObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertAgentNodeBinding = `-- name: UpsertAgentNodeBinding :exec
 INSERT INTO agent_node_bindings (agent_id, state, node_id, session_id, observed_at)
 VALUES (?, ?, ?, ?, ?)

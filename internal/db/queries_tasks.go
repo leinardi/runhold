@@ -253,7 +253,7 @@ func (qrs *Queries) ListCurrentTasksByService(
 		WHERE rn = 1
 		ORDER BY slot ASC NULLS LAST, task_id ASC`
 
-	rows, err := qrs.sqlDB.QueryContext(ctx, query, serviceID)
+	rows, err := qrs.raw().QueryContext(ctx, query, serviceID)
 	if err != nil {
 		return nil, fmt.Errorf("list current tasks by service %q: %w", serviceID, err)
 	}

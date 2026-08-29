@@ -48,12 +48,24 @@ WHERE (? IS NULL OR actor = ?)
 ORDER BY started_at DESC
 LIMIT ? OFFSET ?`
 
+// rawQuerier is the subset of *sql.DB and *sql.Tx that this package's hand-written statements use.
+// Everything sqlc generates goes through generated; the queries that cannot be expressed in sqlc
+// (dynamic filters, variable-length IN lists) go through raw() instead.
+type rawQuerier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // Queries provides type-safe access to the database via sqlc-generated code.
 // All methods preserve the same signatures as the previous hand-written layer
 // so callers require no changes.
 type Queries struct {
 	generated *sqlcgen.Queries
 	sqlDB     *sql.DB
+	// tx is non-nil only on a Queries returned by WithTx. It exists so the hand-written
+	// statements honor the transaction too — see raw().
+	tx *sql.Tx
 }
 
 // New returns a Queries bound to database.
@@ -71,6 +83,7 @@ func (qrs *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		generated: qrs.generated.WithTx(tx),
 		sqlDB:     qrs.sqlDB,
+		tx:        tx,
 	}
 }
 
@@ -195,7 +208,7 @@ func (qrs *Queries) ListAuditEventsFiltered(
 	since := nullTimeString(params.Since)
 	until := nullTimeString(params.Until)
 
-	rows, err := qrs.sqlDB.QueryContext(ctx, auditListFilteredSQL,
+	rows, err := qrs.raw().QueryContext(ctx, auditListFilteredSQL,
 		actor, actor,
 		targetType, targetType,
 		targetID, targetID,
@@ -352,10 +365,9 @@ func (qrs *Queries) pruneByAgentNotIn(
 	keep []string,
 ) error {
 	if len(keep) == 0 {
-		//nolint:gosec // table is a code constant
 		query := fmt.Sprintf("DELETE FROM %s WHERE agent_id = ?", table)
 
-		_, err := qrs.sqlDB.ExecContext(ctx, query, agentID)
+		_, err := qrs.raw().ExecContext(ctx, query, agentID)
 		if err != nil {
 			return fmt.Errorf("prune %s for agent %q: %w", table, agentID, err)
 		}
@@ -364,7 +376,7 @@ func (qrs *Queries) pruneByAgentNotIn(
 	}
 
 	placeholders := strings.Repeat("?,", len(keep)-1) + "?"
-	//nolint:gosec // table/idColumn are code constants; placeholders are "?" tokens
+
 	query := fmt.Sprintf(
 		"DELETE FROM %s WHERE agent_id = ? AND %s NOT IN (%s)",
 		table, idColumn, placeholders,
@@ -377,7 +389,7 @@ func (qrs *Queries) pruneByAgentNotIn(
 		args = append(args, id)
 	}
 
-	_, err := qrs.sqlDB.ExecContext(ctx, query, args...)
+	_, err := qrs.raw().ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("prune %s for agent %q: %w", table, agentID, err)
 	}
@@ -559,4 +571,22 @@ func deleteAndTombstone(
 	}
 
 	return nil
+}
+
+// raw returns whatever this Queries' hand-written statements must run against: the transaction when
+// there is one, the pool otherwise.
+//
+// Routing them at the pool while a transaction is open is not merely inconsistent, it deadlocks:
+// SQLite is configured single-connection (db.Open: maxOpenConns=1), so the pool call blocks waiting
+// for the one connection the open transaction is holding, and the transaction never finishes
+// because it is waiting on that call. Every hand-written statement therefore goes through here
+// rather than touching sqlDB directly.
+//
+//nolint:ireturn // returning the interface is the point: it is *sql.Tx or *sql.DB
+func (qrs *Queries) raw() rawQuerier {
+	if qrs.tx != nil {
+		return qrs.tx
+	}
+
+	return qrs.sqlDB
 }

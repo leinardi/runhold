@@ -31,6 +31,37 @@ func (q *Queries) GetResourceTombstone(ctx context.Context, arg GetResourceTombs
 	return i, err
 }
 
+const listResourceTombstonesByKind = `-- name: ListResourceTombstonesByKind :many
+SELECT resource_id FROM resource_tombstones WHERE kind = ?
+`
+
+// Every tombstoned resource ID of one kind, for the consumer projection: a consumer whose own row
+// the controller has authoritatively concluded no longer exists must not sustain an "in use"
+// answer for the resources it referenced. Read as a set once per projection rather than one
+// existence check per candidate consumer.
+func (q *Queries) ListResourceTombstonesByKind(ctx context.Context, kind string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listResourceTombstonesByKind, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var resource_id string
+		if err := rows.Scan(&resource_id); err != nil {
+			return nil, err
+		}
+		items = append(items, resource_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertResourceTombstone = `-- name: UpsertResourceTombstone :exec
 
 INSERT INTO resource_tombstones (kind, resource_id, version, collected_at)

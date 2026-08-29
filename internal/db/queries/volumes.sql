@@ -50,3 +50,17 @@ DELETE FROM volumes WHERE collected_at < ?;
 
 -- name: DeleteVolumeByNameAndAgent :exec
 DELETE FROM volumes WHERE volume_name = ? AND agent_id = ?;
+
+-- name: MarkVolumeUsed :exec
+-- Stamps last_seen_used_at when a container is observed mounting this volume. Node-scoped, like
+-- the row itself: a volume name is only unique per agent. See migration 029 -- together with
+-- first_seen_at this is what reclaim candidacy is judged from, so it records observation, and a
+-- volume no agent has reported mounting simply keeps its previous value.
+--
+-- Monotonic by construction: the guard only ever moves the timestamp forward. The caller passes
+-- controller observation time rather than the agent's collected_at, but the guard is the belt to
+-- that braces -- a delayed or re-delivered snapshot must never move "last used" backwards, since
+-- that would age a recently-mounted volume past the idle threshold and offer it for reclaim.
+UPDATE volumes SET last_seen_used_at = ?
+WHERE volume_name = ? AND agent_id = ?
+  AND (last_seen_used_at IS NULL OR last_seen_used_at < ?);

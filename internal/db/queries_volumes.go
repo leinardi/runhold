@@ -176,3 +176,34 @@ func volumeFromRow(row *sqlcgen.Volume) Volume {
 func (qrs *Queries) PruneVolumesNotIn(ctx context.Context, agentID string, keep []string) error {
 	return qrs.pruneByAgentNotIn(ctx, "volumes", "volume_name", agentID, keep)
 }
+
+// MarkVolumeUsed stamps last_seen_used_at for one node-scoped volume, recording that a container on
+// that agent was observed mounting it. Together with FirstSeenAt this is what reclaim candidacy is
+// judged from — see migration 029. A volume nothing is observed mounting simply keeps whatever
+// value it had, since "not seen used this cycle" is not evidence about earlier cycles.
+//
+// usedAt must be controller observation time, not the agent's collected_at: the agent's clock is
+// not trusted for a threshold that decides whether a volume may be offered for reclaim. The query
+// additionally refuses to move the timestamp backwards, so a delayed or re-delivered snapshot
+// cannot age a recently-mounted volume past the idle threshold.
+//
+// A no-op when no such row exists yet: the volume's own inventory has not landed, and the next
+// cycle stamps it.
+func (qrs *Queries) MarkVolumeUsed(
+	ctx context.Context,
+	volumeName, agentID, usedAt string,
+) error {
+	stamp := sql.NullString{String: usedAt, Valid: true}
+
+	err := qrs.generated.MarkVolumeUsed(ctx, sqlcgen.MarkVolumeUsedParams{
+		LastSeenUsedAt:   stamp,
+		VolumeName:       volumeName,
+		AgentID:          sql.NullString{String: agentID, Valid: true},
+		LastSeenUsedAt_2: stamp,
+	})
+	if err != nil {
+		return fmt.Errorf("mark volume %q used: %w", volumeName, err)
+	}
+
+	return nil
+}

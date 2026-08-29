@@ -65,7 +65,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	status, last_error, enrolled_at, last_seen_at, offline_since
 	FROM agents WHERE hostname = ? LIMIT 1`
 
-	row := qrs.sqlDB.QueryRowContext(ctx, q, hostname)
+	row := qrs.raw().QueryRowContext(ctx, q, hostname)
 
 	var gen sqlcgen.Agent
 
@@ -126,7 +126,7 @@ func (qrs *Queries) ReenrollAgent(
 
 	var agentID string
 
-	err := qrs.sqlDB.QueryRowContext(ctx, reenrollQuery,
+	err := qrs.raw().QueryRowContext(ctx, reenrollQuery,
 		params.TokenHash,
 		params.OS,
 		params.Arch,
@@ -171,7 +171,7 @@ func (qrs *Queries) UpdateAgentStatus(ctx context.Context, params UpdateAgentSta
 
 	now := time.Now().UTC().Format(time.RFC3339)
 
-	_, err := qrs.sqlDB.ExecContext(
+	_, err := qrs.raw().ExecContext(
 		ctx, updateStatusQuery, params.Status, lastErr, params.Status, now, params.AgentID,
 	)
 	if err != nil {
@@ -199,7 +199,7 @@ func (qrs *Queries) UpdateAgentEngineInfo(
 ) error {
 	const query = `UPDATE agents SET hostname = ?, os = ?, arch = ?, engine_version = ?, swarm_role = ? WHERE agent_id = ?`
 
-	_, err := qrs.sqlDB.ExecContext(ctx, query,
+	_, err := qrs.raw().ExecContext(ctx, query,
 		params.Hostname, params.OS, params.Arch, params.EngineVersion, params.SwarmRole,
 		params.AgentID,
 	)
@@ -266,7 +266,7 @@ func (qrs *Queries) SetAgentOfflineSince(
 	agentID string,
 	offlineSince time.Time,
 ) error {
-	_, err := qrs.sqlDB.ExecContext(ctx,
+	_, err := qrs.raw().ExecContext(ctx,
 		"UPDATE agents SET offline_since = ? WHERE agent_id = ?",
 		offlineSince.UTC().Format(time.RFC3339), agentID,
 	)
@@ -287,7 +287,7 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
 
-	rows, err := qrs.sqlDB.QueryContext(ctx, query)
+	rows, err := qrs.raw().QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}

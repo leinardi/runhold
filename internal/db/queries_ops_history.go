@@ -126,7 +126,7 @@ func (qrs *Queries) ListOpsRuns(
 	status := toNullString(params.Status)
 	since := nullTimeString(params.Since)
 
-	rows, err := qrs.sqlDB.QueryContext(ctx, opsHistoryListSQL,
+	rows, err := qrs.raw().QueryContext(ctx, opsHistoryListSQL,
 		jobName, jobName,
 		jobType, jobType,
 		status, status,

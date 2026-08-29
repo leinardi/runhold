@@ -672,10 +672,11 @@ last value.
 | Which session currently holds **cluster-wide authority** | `Hub.ClusterAuthorityAgentID()` (`decideClusterWideAuthorityLocked`) | Leadership is re-decided per snapshot from live session state; the confirmed-leader gate is the hub's own, and duplicating it into a column would create a second answer that can disagree with the one the write path actually used |
 
 So the boundary is: **a consumer evaluating coverage needs a hub handle, not only a `*db.Queries`.**
-A database-only reader can compute Step 1's clauses 1, 2 and 5, and no more; it must not treat that
-partial evaluation as an answer. Where the hub is unreachable or the agent has no live session, the
-lookups return "no current session"/"no authority holder", which fails the corresponding clause and
-yields `unknown` — the fail-closed direction, matching the invariant.
+`consumers.SessionSource` is that boundary, and `*transport/hub.Hub` satisfies it. A database-only
+reader can compute Step 1's clauses 1, 2 and 5, and no more; it must not treat that partial
+evaluation as an answer. Where the agent has no live session or nobody holds authority, the lookups
+return false, which fails the corresponding clause and yields `unknown` — the fail-closed
+direction, matching the invariant.
 
 **Step 1 — is a given agent's report of a kind currently usable?**
 
@@ -688,20 +689,60 @@ false; there is no partial credit and no grace period beyond the single threshol
    never usable, no matter how recent — see the fencing rule under Wire fields.
 4. `agents.status = 'online'`. `degraded` (transport reachable, Docker not) and `offline` are both
    unusable: a degraded agent's inventory is stale by definition.
-5. `now - collected_at < inventory.completeness_stale_after`.
+5. `0 <= now - collected_at < inventory.completeness_stale_after`. The lower bound is not
+   redundant: `collected_at` is the agent's own clock, and an agent running fast would otherwise
+   satisfy the window with a negative age forever, no matter how long ago it actually reported —
+   turning stale evidence into `safe`. The opposite skew needs no guard, since an agent running
+   slow only makes its own coverage look older than it is, and erring toward `unknown` is always
+   allowed.
 
 **Step 2 — is the evidence a given question needs covered?** Per the evidence table at the top of
 this section:
 
 | Evidence | Covered when |
 | --- | --- |
-| Config / secret declarations, Swarm service network references | The agent whose session currently holds cluster-wide authority (`decideClusterWideAuthorityLocked`) satisfies `usable(agent, config \| secret \| service)` |
-| Live container→network attachments and volume mounts | For **every** node that `IsCurrentMember` reports as a current member: that node has a `swarm_node` binding in `agent_node_bindings`, and that bound agent satisfies `usable(agent, container)`. A current member with **no** binding is an uncovered node — its containers are unaccounted for |
-| Local networks, volumes | The owning agent (`volumes.agent_id` / the network's own agent) satisfies `usable(agent, network \| volume)` |
+| Config | `usable(leader, service)` (what references it) **and** `usable(leader, config)` (that the row itself is current) |
+| Secret | `usable(leader, service)` **and** `usable(leader, secret)` |
+| `swarm` / `global` network | `usable(leader, service)` for the declared half, **and** the fleet-wide live-attachment requirement below |
+| `local` network | The **owning** agent satisfies `usable(agent, network)` **and** `usable(agent, container)`. A local network exists on one engine, so only that engine's containers can attach and no Swarm service declares it — fleet-wide coverage would let an unrelated node turn it `unknown`, and ignoring the owner would let a retained network from a departed owner read as `safe` |
+| Volume | The **owning** agent satisfies `usable(agent, volume)` **and** `usable(agent, container)`. A volume is node-scoped and only its own node's containers can mount it |
+| Live container attachments (the fleet-wide requirement) | For **every** node that `IsCurrentMember` reports as a current member: that node has a `swarm_node` binding, and that bound agent satisfies `usable(agent, container)`. A current member with **no** binding is an uncovered node. Every agent *not* bound to a Swarm node is required too (a plain Compose host runs containers no node list mentions); an agent bound to a **departed** node is not, or any node removal would pin coverage to incomplete forever |
 
-If the questions a resource's answer depends on are all covered, the projection may answer `safe`
-or `in-use` on the evidence. If any is not, the answer is `unknown` — never `safe`, and never
-`in-use` either, since absence of observed use is exactly what is unproven.
+`leader` above is the agent whose session currently holds cluster-wide authority
+(`decideClusterWideAuthorityLocked`). Its evidence is tracked **per kind, never as one flag**:
+conflating them would let one missing secret inventory turn every network in the deployment
+`unknown`, which is the opposite of a per-evidence-source model.
+
+**Swarm presence is three-valued, and only a definitive report grants vacuous coverage.** Docker
+config and secret objects are Swarm-only and a host outside a Swarm runs no Swarm services, so
+requiring a leader there would pin every network on a plain Compose host to `unknown` forever — but
+"nothing has told us yet" is not "not in a Swarm", and collapsing the two is the conflation the
+binding model forbids:
+
+| State | Established by | Leader evidence |
+| --- | --- | --- |
+| **Present** | A node `IsCurrentMember` still vouches for; **or** any config or secret object; **or** an agent whose binding says `swarm_node` **on its current session** | Required |
+| **Absent** | Every enrolled agent has a `non_swarm` binding **on its current session** | Vacuously covered |
+| **Unknown** | Anything else — an agent that is offline, predates binding reports, or last reported `unknown` | Required (fail-closed) |
+
+Two fences matter here. A retained departed-node row never establishes presence: rows survive
+departure by design, so reading them as current would demand a cluster authority that a deployment
+which has left Swarm can never have again. And a binding is only current evidence **on the session
+that reported it** — a binding outlives its connection, so an unfenced one would keep asserting a
+Swarm long after the agent that claimed it disconnected.
+
+**Coverage gates the verdict outright, positive evidence included.** A retained consumer row under
+failed coverage says "this was attached when we last heard", not "this is attached" — it may be a
+container the agent stopped reporting an hour ago, kept only because nothing could prune it:
+
+| Found a consumer? | Covered? | Answer |
+| --- | --- | --- |
+| Yes | Yes | `in-use` |
+| No | Yes | `safe` |
+| Either | No | `unknown`, with the reason — and with `usedBy` still populated, since a stale list is worth showing beside an explicit unknown |
+
+This is what makes the milestone's acceptance case hold: a container attached to a network and
+mounting a volume makes both `in-use`, and stopping its agent flips both to `unknown`.
 
 **Step 3 — tombstoned consumers never sustain "in use".** `027_resource_tombstones.sql` guards
 service/config/secret rows against stale resurrection. A consumer whose own row is tombstoned is
@@ -726,11 +767,36 @@ falls to `unknown` like any other uncovered case.
 | Agent removed by an admin | `ON DELETE CASCADE` drops its `inventory_coverage` rows and its `agent_node_bindings` row, so 1.1 fails and any node it held becomes an unbound member | Another agent binds that node, or the leader stops listing it |
 | Binding refused (conflict) | The claimant stays `unknown`-state and binds nothing; the node keeps its incumbent. Coverage still requires the incumbent's evidence, which an offline incumbent cannot supply → `unknown` | The 30-minute handoff, or admin revocation |
 
-**Scope of this phase.** This phase lands the schema, wire fields, write path, and the algorithm
-above, plus the two concrete correctness fixes (node membership as a leader-gated state; task
-ingestion against persisted nodes). The read-side *implementation* of Steps 1–3 — the
-`internal/consumers` projection that turns them into a per-resource `safe`/`in-use`/`unknown`
-answer — is built by the consumer-projection phases that follow, against this specification.
+### Reclaim candidacy
+
+A volume is a reclaim candidate only when **every** one of these holds — this is the whole rule,
+and `internal/consumers` is its only implementation:
+
+- its consumer answer is `safe`. `unknown` is never a candidate (that is the invariant), and
+  neither is `in-use`.
+- it is not protected by `runhold.prune.protect`. An operator's explicit protection outranks any
+  inference Runhold makes, so a protected volume is never a candidate however idle it looks.
+- Runhold has **observed** it for at least `resources.reclaim_candidate_after`
+  (`now - volumes.first_seen_at >= threshold`, default 30 days). This is the clause that stops a
+  long-lived, important named volume discovered on this morning's first collection cycle from being
+  reclaimable by lunchtime, when "never seen in use" only means "never seen at all". A missing
+  `first_seen_at` fails it, which is fail-closed.
+- it has gone **unused** for at least that same threshold: `last_seen_used_at` is either older than
+  the threshold, or absent because no container was ever observed mounting it.
+
+`last_seen_used_at` is stamped at ingest, from the snapshot step that runs after the volumes step so
+the row it aims at already exists. A container's mount counts whatever the container's status: a
+stopped container still holds the volume, and removing it would break the container on next start.
+
+**Implementation.** `internal/consumers` is the read side of everything above — Steps 1–3, the
+reclaim rule, and nothing else. It reads its whole input inside one transaction, because sequential
+reads are not snapshot-consistent and an inventory landing mid-pass could otherwise produce a
+`safe` answer assembled from two different states of the world.
+
+**Still to come.** A Compose network declared by a project whose containers are all stopped has no
+live attachment and no Swarm declaration, so it currently reads as unused. Phase 6.2 adds the
+project-level declared-resource publisher that closes this; the projection already accepts declared
+references from a second source, so that lands as an addition rather than a rework.
 
 ---
 

@@ -189,6 +189,8 @@ maintenance:
       on_failure: true
 inventory:
   completeness_stale_after: 15m
+resources:
+  reclaim_candidate_after: 720h
 events:
   retention: 168h
   prune_interval: 1h
@@ -243,6 +245,21 @@ type InventoryConfig struct {
 	// disconnected agent's inventory read as current indefinitely, violating the invariant that
 	// stale, incomplete, offline, or degraded inventory reports unknown, never safe.
 	CompletenessStaleAfter time.Duration `koanf:"completeness_stale_after"`
+}
+
+// ResourcesConfig controls the consumer projection's reclaim-candidacy judgement
+// (docs/features/data-model.md, internal/consumers).
+type ResourcesConfig struct {
+	// ReclaimCandidateAfter is the single threshold behind reclaim candidacy, and it gates two
+	// separate things: how long Runhold must have *observed* a volume before judging it at all,
+	// and how long the volume must have gone unused. Default 30 days (720h).
+	//
+	// The observation-age half is the important one. Without it, "never seen in use" is
+	// indistinguishable from "never seen at all", so a long-lived, important named volume that
+	// Runhold has only just discovered would be marked reclaimable on its very first collection
+	// cycle. 0 does not disable the check — it would remove that guard entirely — so it is
+	// rejected at load.
+	ReclaimCandidateAfter time.Duration `koanf:"reclaim_candidate_after"`
 }
 
 // TasksConfig controls retention of completed/failed Swarm task rows (data-model.md "tasks":
@@ -603,6 +620,7 @@ type Config struct {
 	Terminal             TerminalConfig             `koanf:"terminal"`
 	Maintenance          MaintenanceConfig          `koanf:"maintenance"`
 	Inventory            InventoryConfig            `koanf:"inventory"`
+	Resources            ResourcesConfig            `koanf:"resources"`
 	Events               EventsConfig               `koanf:"events"`
 	Tasks                TasksConfig                `koanf:"tasks"`
 	ServiceUpdateHistory ServiceUpdateHistoryConfig `koanf:"service_update_history"`
@@ -651,6 +669,11 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	err = validateInventory(&cfg.Inventory)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateResources(&cfg.Resources)
 	if err != nil {
 		return nil, err
 	}
@@ -802,6 +825,20 @@ func validateInventory(cfg *InventoryConfig) error {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config
 			"inventory.completeness_stale_after %q: must be a positive duration",
 			cfg.CompletenessStaleAfter,
+		)
+	}
+
+	return nil
+}
+
+// validateResources rejects a non-positive reclaim_candidate_after. 0 is not "disabled": it would
+// remove the observation-age guard that stops a just-discovered volume being judged reclaimable
+// because Runhold has never seen it in use — see ResourcesConfig's doc.
+func validateResources(cfg *ResourcesConfig) error {
+	if cfg.ReclaimCandidateAfter <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"resources.reclaim_candidate_after %q: must be a positive duration",
+			cfg.ReclaimCandidateAfter,
 		)
 	}
 
