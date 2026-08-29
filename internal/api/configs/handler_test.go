@@ -25,10 +25,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/configs"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 )
 
@@ -45,7 +47,7 @@ func TestConfigsResponse_NoValueField(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	hdl := configs.New(queries)
+	hdl := configs.New(queries, testProjector(queries))
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -88,7 +90,7 @@ func TestConfigsResponse_NoValueField(t *testing.T) {
 
 func TestConfigsGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := configs.New(queries)
+	hdl := configs.New(queries, testProjector(queries))
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -129,3 +131,15 @@ func withChi(req *http.Request, key, value string) *http.Request {
 
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }
+
+// testProjector builds the consumer projector these handlers now need. The sessions source reports
+// nothing, which is the fail-closed direction: every resource answers "unknown" unless a test sets
+// up real coverage, so a handler test can never accidentally assert on a spuriously "safe" answer.
+func testProjector(queries *db.Queries) *consumers.Projector {
+	return consumers.New(queries, noSessions{}, time.Minute, time.Hour)
+}
+
+type noSessions struct{}
+
+func (noSessions) CurrentSessionID(string) (string, bool)  { return "", false }
+func (noSessions) ClusterAuthorityAgentID() (string, bool) { return "", false }

@@ -91,6 +91,8 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		maintenanceCfg,
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		nil,

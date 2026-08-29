@@ -27,12 +27,17 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/removal"
 )
 
 const contentTypeJSON = "application/json"
 
 type networkJSON struct {
+	consumerview.Fields
+
 	NetworkID   string           `json:"networkId"`
 	AgentID     *string          `json:"agentId"`
 	Name        string           `json:"name"`
@@ -53,12 +58,32 @@ type networkListResponse struct {
 
 // Handler provides HTTP handlers for /api/networks.
 type Handler struct {
-	queries *db.Queries
+	queries   *db.Queries
+	projector *consumers.Projector
 }
 
-// New returns a Handler.
-func New(queries *db.Queries) *Handler {
-	return &Handler{queries: queries}
+// New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers).
+func New(queries *db.Queries, projector *consumers.Projector) *Handler {
+	return &Handler{queries: queries, projector: projector}
+}
+
+// consumerFields returns the shared consumer/removal block for one network.
+//
+// The projection is computed per request rather than cached: it is one transaction over the
+// inventory tables, and a cache would have to be invalidated on every snapshot from every agent —
+// a stale "safe" is precisely the answer this feature must never give.
+func consumerFields(
+	projection *consumers.Projection,
+	row *db.Network,
+) consumerview.Fields {
+	rem := removal.Network(row.Name, row.Driver, row.Scope, row.Ingress)
+
+	verdict, ok := projection.Networks[row.NetworkID]
+	if !ok {
+		return consumerview.Missing(rem)
+	}
+
+	return consumerview.From(verdict, rem)
 }
 
 // List handles GET /api/networks.
@@ -84,12 +109,19 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project network consumers", err)
+
+		return
+	}
+
 	total := len(rows)
 	page := apierr.Paginate(rows, offset, limit)
 
 	items := make([]networkJSON, 0, len(page))
 	for idx := range page {
-		items = append(items, networkToJSON(&page[idx]))
+		items = append(items, networkToJSON(&page[idx], consumerFields(projection, &page[idx])))
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -117,16 +149,26 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project network consumers", err)
+
+		return
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(networkToJSON(row))
+	encErr := json.NewEncoder(resp).Encode(
+		networkToJSON(row, consumerFields(projection, row)),
+	)
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode network", encErr)
 	}
 }
 
-func networkToJSON(row *db.Network) networkJSON {
+func networkToJSON(row *db.Network, fields consumerview.Fields) networkJSON {
 	rec := networkJSON{
+		Fields:      fields,
 		NetworkID:   row.NetworkID,
 		Name:        row.Name,
 		Driver:      row.Driver,

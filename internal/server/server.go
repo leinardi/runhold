@@ -54,6 +54,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/rbac"
 	"github.com/leinardi/runhold/internal/auth/reverseproxy"
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
@@ -139,6 +140,8 @@ func New(
 	imageCfg config.ImageConfig,
 	terminalCfg config.TerminalConfig,
 	maintenanceCfg config.MaintenanceConfig,
+	inventoryCfg config.InventoryConfig,
+	resourcesCfg config.ResourcesConfig,
 	notificationsCfg config.NotificationsConfig,
 	metricsCfg config.MetricsConfig,
 	registryHosts []string,
@@ -157,10 +160,18 @@ func New(
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
 	tasksHdl := tasks.New(queries)
 	containersHdl := containers.New(queries, agentDispatcher)
-	networksHdl := networks.New(queries)
-	volumesHdl := volumes.New(queries)
-	configsHdl := configs.New(queries)
-	secretsHdl := secrets.New(queries)
+	// One projector shared by all four resource handlers: it holds no mutable state, and the
+	// consumer answer for a network is derived from the same evidence as the one for a volume.
+	consumerProjector := consumers.New(
+		queries,
+		agentHub,
+		inventoryCfg.CompletenessStaleAfter,
+		resourcesCfg.ReclaimCandidateAfter,
+	)
+	networksHdl := networks.New(queries, consumerProjector)
+	volumesHdl := volumes.New(queries, consumerProjector)
+	configsHdl := configs.New(queries, consumerProjector)
+	secretsHdl := secrets.New(queries, consumerProjector)
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)

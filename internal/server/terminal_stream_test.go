@@ -68,6 +68,8 @@ func newTerminalTestServer(
 		config.ImageConfig{},
 		terminalCfg,
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		nil,

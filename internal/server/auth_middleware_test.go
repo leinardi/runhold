@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -64,6 +65,8 @@ func newAuthTestServer(t *testing.T, authCfg config.AuthConfig) *httptest.Server
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		nil,

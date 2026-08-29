@@ -139,7 +139,7 @@ components:
 
     Agent:
       type: object
-      required: [agentId, displayName, hostname, os, arch, engineVersion, status, enrolledAt]
+      required: [agentId, hostname, os, arch, engineVersion, status, enrolledAt]
       properties:
         agentId:
           type: string
@@ -157,7 +157,11 @@ components:
         swarmRole:
           type: string
           nullable: true
-          enum: [manager, worker, null]
+          # `none` is what a standalone (non-Swarm) host reports: dockerclient.resolveSwarmRole
+          # returns it whenever Swarm state is not active, the agent sends it at enrollment, and
+          # migration 017's CHECK stores it. The enum omitted it, so GET /api/agents violated its
+          # own schema on every non-Swarm deployment.
+          enum: [manager, worker, none, null]
         nodeId:
           type: string
           nullable: true
@@ -210,6 +214,7 @@ components:
           nullable: true
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
         cpuCount:
@@ -283,6 +288,7 @@ components:
           nullable: true
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
         flags:
@@ -382,10 +388,12 @@ components:
           nullable: true
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
         ports:
           type: array
+          nullable: true
           items:
             type: object
         createdAt:
@@ -412,9 +420,36 @@ components:
 
     # --- Network ---
 
+    # --- Consumer inventory (v0.6) ---
+
+    ResourceConsumer:
+      type: object
+      description: >-
+        One thing using a resource, by identity only. Heterogeneous by design: a container is
+        observed use, a service is declared use (a service scaled to zero still holds its configs
+        and secrets).
+      required: [type, id, name]
+      properties:
+        type:
+          type: string
+          enum: [container, service]
+        id:
+          type: string
+        name:
+          type: string
+
+    SafeToRemove:
+      type: string
+      description: >-
+        Whether anything is using the resource. `unknown` means the inventory needed to prove
+        nothing is using it was stale, incomplete, or from an offline or degraded agent — never
+        that the answer is probably safe. Distinct from removalEligible, which is about whether
+        Runhold supports removing this kind of resource at all.
+      enum: [safe, in-use, unknown]
+
     Network:
       type: object
-      required: [networkId, name, driver, scope]
+      required: [networkId, name, driver, scope, usedBy, safeToRemove, removalEligible]
       properties:
         networkId:
           type: string
@@ -431,14 +466,51 @@ components:
           type: boolean
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
+        usedBy:
+          type: array
+          description: >-
+            Every consumer observed. May be incomplete, and is still reported, when safeToRemove
+            is unknown — a stale list is better context than none.
+          items:
+            $ref: "#/components/schemas/ResourceConsumer"
+        safeToRemove:
+          $ref: "#/components/schemas/SafeToRemove"
+        unknownReason:
+          type: string
+          nullable: true
+          description: What evidence was missing. Present only when safeToRemove is unknown.
+        removalEligible:
+          type: boolean
+          description: >-
+            Whether Runhold supports removing this resource at all — a driver/scope policy
+            question, independent of whether anything is currently using it.
+        removalBlockedReason:
+          type: string
+          nullable: true
+          description: >-
+            Why removal is unsupported. Present only when removalEligible is false. The UI renders
+            this; it never re-derives the policy.
 
     # --- Volume ---
 
     Volume:
       type: object
-      required: [volumeName, agentId, driver, scope]
+      description: >-
+        Volume identity is (volumeName, agentId): the same name can exist independently on every
+        node, so a bare name is ambiguous.
+      required:
+        - volumeName
+        - agentId
+        - driver
+        - scope
+        - usedBy
+        - safeToRemove
+        - removalEligible
+        - protected
+        - reclaimCandidate
       properties:
         volumeName:
           type: string
@@ -452,17 +524,49 @@ components:
           enum: [local, global]
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
         mountPoint:
           type: string
           nullable: true
+        usedBy:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourceConsumer"
+        safeToRemove:
+          $ref: "#/components/schemas/SafeToRemove"
+        unknownReason:
+          type: string
+          nullable: true
+        removalEligible:
+          type: boolean
+        removalBlockedReason:
+          type: string
+          nullable: true
+        lastSeenUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Most recent time a container was observed mounting this volume. Null when never
+            observed in use.
+        protected:
+          type: boolean
+          description: Whether the runhold.prune.protect label is set.
+        reclaimCandidate:
+          type: boolean
+          description: >-
+            True only when safeToRemove is safe, the volume is unprotected, Runhold has observed
+            it for at least resources.reclaim_candidate_after, and it has gone unused for at least
+            that long. The observation-age clause is what stops a long-lived volume Runhold has
+            only just discovered being offered for reclaim on its first collection cycle.
 
     # --- Config ---
 
     SwarmConfig:
       type: object
-      required: [configId, name]
+      required: [configId, name, usedBy, safeToRemove, removalEligible]
       properties:
         configId:
           type: string
@@ -470,8 +574,26 @@ components:
           type: string
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
+        usedBy:
+          type: array
+          description: >-
+            Swarm services declaring this config. Complete by construction: config objects are
+            Swarm-only, so nothing outside a service can hold one.
+          items:
+            $ref: "#/components/schemas/ResourceConsumer"
+        safeToRemove:
+          $ref: "#/components/schemas/SafeToRemove"
+        unknownReason:
+          type: string
+          nullable: true
+        removalEligible:
+          type: boolean
+        removalBlockedReason:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -485,7 +607,7 @@ components:
 
     SwarmSecret:
       type: object
-      required: [secretId, name]
+      required: [secretId, name, usedBy, safeToRemove, removalEligible]
       properties:
         secretId:
           type: string
@@ -493,8 +615,26 @@ components:
           type: string
         labels:
           type: object
+          nullable: true
           additionalProperties:
             type: string
+        usedBy:
+          type: array
+          description: >-
+            Swarm services declaring this secret. Identity only — secret values are never stored
+            and never serialized.
+          items:
+            $ref: "#/components/schemas/ResourceConsumer"
+        safeToRemove:
+          $ref: "#/components/schemas/SafeToRemove"
+        unknownReason:
+          type: string
+          nullable: true
+        removalEligible:
+          type: boolean
+        removalBlockedReason:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time

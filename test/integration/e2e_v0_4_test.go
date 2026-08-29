@@ -154,6 +154,8 @@ func newMaintenanceControllerWithNotifications(
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		maintCfg,
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		notifCfg,
 		config.MetricsConfig{},
 		nil,

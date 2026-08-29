@@ -27,13 +27,18 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/removal"
 )
 
 const contentTypeJSON = "application/json"
 
 // configJSON is the JSON response for a config. Values are never included — metadata only.
 type configJSON struct {
+	consumerview.Fields
+
 	ConfigID    string           `json:"configId"`
 	AgentID     *string          `json:"agentId"`
 	Name        string           `json:"name"`
@@ -50,12 +55,29 @@ type configListResponse struct {
 
 // Handler provides HTTP handlers for /api/configs.
 type Handler struct {
-	queries *db.Queries
+	queries   *db.Queries
+	projector *consumers.Projector
 }
 
-// New returns a Handler.
-func New(queries *db.Queries) *Handler {
-	return &Handler{queries: queries}
+// New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers).
+//
+// A config's consumers are the Swarm services declaring it, and that answer is complete by
+// construction: Docker config objects are Swarm-only, so nothing outside a service can hold one —
+// including a service scaled to zero, which still owns what it declares.
+func New(queries *db.Queries, projector *consumers.Projector) *Handler {
+	return &Handler{queries: queries, projector: projector}
+}
+
+// consumerFields returns the shared consumer/removal block for one config.
+func consumerFields(projection *consumers.Projection, id string) consumerview.Fields {
+	rem := removal.SwarmObject()
+
+	verdict, ok := projection.Configs[id]
+	if !ok {
+		return consumerview.Missing(rem)
+	}
+
+	return consumerview.From(verdict, rem)
 }
 
 // List handles GET /api/configs.
@@ -84,9 +106,18 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	total := len(rows)
 	page := apierr.Paginate(rows, offset, limit)
 
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project config consumers", err)
+
+		return
+	}
+
 	items := make([]configJSON, 0, len(page))
+
 	for idx := range page {
-		items = append(items, configToJSON(&page[idx]))
+		fields := consumerFields(projection, page[idx].ConfigID)
+		items = append(items, configToJSON(&page[idx], fields))
 	}
 
 	resp.Header().Set("Content-Type", contentTypeJSON)
@@ -114,19 +145,29 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project config consumers", err)
+
+		return
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(configToJSON(row))
+	encErr := json.NewEncoder(resp).Encode(
+		configToJSON(row, consumerFields(projection, row.ConfigID)),
+	)
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode config", encErr)
 	}
 }
 
-func configToJSON(row *db.Config) configJSON {
+func configToJSON(row *db.Config, fields consumerview.Fields) configJSON {
 	rec := configJSON{
 		ConfigID:    row.ConfigID,
 		Name:        row.Name,
 		CollectedAt: row.CollectedAt,
+		Fields:      fields,
 	}
 
 	if row.AgentID.Valid {

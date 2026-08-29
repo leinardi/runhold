@@ -23,7 +23,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK | Rowid alias. |
 | `agent_id` | TEXT | NOT NULL UNIQUE | Stable opaque ID assigned at enrollment (UUID v4). |
-| `display_name` | TEXT | NOT NULL | Human label (defaults to hostname). |
+| `display_name` | TEXT | NOT NULL | **Not implemented.** Planned human label defaulting to hostname; present in no migration, and the API has never emitted it (the `Agent` schema's `displayName` is correspondingly optional). The UI falls back to `hostname`. |
 | `token_hash` | TEXT | NOT NULL | bcrypt hash of the persistent agent token. |
 | `node_id` | TEXT |  | Docker Swarm node ID; NULL on standalone hosts. |
 | `hostname` | TEXT | NOT NULL | As reported by Docker `Info.Name`. |

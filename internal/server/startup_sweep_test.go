@@ -164,6 +164,8 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		maintenanceCfg,
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		notificationsCfg,
 		config.MetricsConfig{},
 		nil,
@@ -314,6 +316,8 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 			DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
 			ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *", StaleAfter: time.Hour},
 		},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		[]string{"ghrc.io"}, // registryHosts: a typo'd host that matches no tracked image

@@ -34,6 +34,8 @@ type Service = components['schemas']['Service']
 type Task = components['schemas']['Task']
 type Container = components['schemas']['Container']
 type Network = components['schemas']['Network']
+type ResourceConsumer = components['schemas']['ResourceConsumer']
+type SafeToRemove = components['schemas']['SafeToRemove']
 type Volume = components['schemas']['Volume']
 type SwarmConfig = components['schemas']['SwarmConfig']
 type SwarmSecret = components['schemas']['SwarmSecret']
@@ -274,6 +276,37 @@ function toContainer(c: (typeof DL.containers)[number]): Container {
   }
 }
 
+
+/**
+ * The demo dataset records how many things use each resource, not which — the design mock is a
+ * count. Synthesize that many consumers deterministically so the UI has real rows to render, and
+ * derive the two independent answers the API now carries: `safeToRemove` is about whether anything
+ * is using it, `removalEligible` about whether Runhold supports removing that kind at all.
+ */
+function demoConsumers(resource: string, count: number): ResourceConsumer[] {
+  return Array.from({ length: count }, (_, i) => ({
+    type: 'container' as const,
+    id: `${resource}-consumer-${i + 1}`,
+    name: `${resource}-consumer-${i + 1}`,
+  }))
+}
+
+function demoSafety(usedBy: number): SafeToRemove {
+  return usedBy > 0 ? 'in-use' : 'safe'
+}
+
+function demoRemoval(removable: boolean): {
+  removalEligible: boolean
+  removalBlockedReason?: string
+} {
+  return removable
+    ? { removalEligible: true }
+    : {
+        removalEligible: false,
+        removalBlockedReason: 'Runhold does not support removing this resource',
+      }
+}
+
 function toNetwork(n: (typeof DL.resources.networks)[number]): Network {
   return {
     networkId: networkId(n.name),
@@ -283,6 +316,9 @@ function toNetwork(n: (typeof DL.resources.networks)[number]): Network {
     attachable: n.attachable,
     internal: n.internal,
     labels: {},
+    usedBy: demoConsumers(n.name, n.usedBy),
+    safeToRemove: demoSafety(n.usedBy),
+    ...demoRemoval(n.removable),
   }
 }
 
@@ -294,6 +330,12 @@ function toVolume(v: (typeof DL.resources.volumes)[number]): Volume {
     scope: 'local',
     labels: {},
     mountPoint: v.mountpoint,
+    usedBy: demoConsumers(v.name, v.usedBy),
+    safeToRemove: demoSafety(v.usedBy),
+    ...demoRemoval(v.driver === 'local'),
+    lastSeenUsedAt: relativeToISO(v.lastUsed),
+    protected: v.protected,
+    reclaimCandidate: v.reclaim,
   }
 }
 
@@ -310,6 +352,9 @@ function toConfig(c: (typeof DL.resources.configs)[number]): SwarmConfig {
     labels,
     createdAt: relativeToISO(c.created),
     updatedAt: relativeToISO(c.created),
+    usedBy: demoConsumers(c.name, c.usedBy),
+    safeToRemove: demoSafety(c.usedBy),
+    ...demoRemoval(c.removable),
   }
 }
 
@@ -320,6 +365,9 @@ function toSecret(s: (typeof DL.resources.secrets)[number]): SwarmSecret {
     labels: {},
     createdAt: relativeToISO(s.created),
     updatedAt: relativeToISO(s.created),
+    usedBy: demoConsumers(s.name, s.usedBy),
+    safeToRemove: demoSafety(s.usedBy),
+    ...demoRemoval(s.removable),
   }
 }
 

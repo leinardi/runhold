@@ -128,6 +128,8 @@ func run() error {
 		cfg.Image,
 		cfg.Terminal,
 		cfg.Maintenance,
+		cfg.Inventory,
+		cfg.Resources,
 		cfg.Notifications,
 		cfg.Metrics,
 		registryHosts,

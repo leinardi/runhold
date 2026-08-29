@@ -29,6 +29,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
@@ -87,12 +88,17 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 	}
 
 	queries := db.New(sqlDB)
+
+	seedOpenAPIFixtures(t, queries)
+
 	srv := server.New(
 		config.ServerConfig{Addr: ":0"},
 		config.AuthConfig{},
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
 		nil,
@@ -102,6 +108,156 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 	)
 
 	return srv.Handler()
+}
+
+// seedOpenAPIFixtures puts one row behind every list endpoint TestOpenAPIResponses exercises.
+//
+// Without it every list endpoint answers `{"items":[],"total":0}`, which satisfies the envelope
+// while validating no item schema at all — so a handler could disagree with the spec about a field
+// name indefinitely and this test would still pass. It did: Volume.mountPoint was serialized as
+// `mountpoint` and nothing caught it. One row per kind is enough to schema-check every property the
+// handler actually emits.
+func seedOpenAPIFixtures(t *testing.T, queries *db.Queries) {
+	t.Helper()
+
+	ctx := context.Background()
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	// Pre-computed bcrypt hash at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	const agentID = "11111111-1111-4111-8111-111111111111"
+
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      "fixture-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		// "none" on purpose: it is what every standalone host reports, and it is the value a
+		// Swarm-flavored fixture would never exercise — see the swarmRole enum in the spec.
+		SwarmRole:  "none",
+		EnrolledAt: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("seed agent: %v", err)
+	}
+
+	agentRef := sql.NullString{String: agentID, Valid: true}
+
+	err = queries.UpsertNetwork(ctx, &db.UpsertNetworkParams{
+		NetworkID:   "net-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture_backend",
+		Driver:      "overlay",
+		Scope:       "swarm",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed network: %v", err)
+	}
+
+	err = queries.UpsertVolume(ctx, &db.UpsertVolumeParams{
+		VolumeName:  "vol-fixture",
+		AgentID:     agentRef,
+		Driver:      "local",
+		Scope:       "local",
+		Mountpoint:  sql.NullString{String: "/var/lib/docker/volumes/vol-fixture", Valid: true},
+		CollectedAt: now,
+		FirstSeenAt: sql.NullString{String: now, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seed volume: %v", err)
+	}
+
+	err = queries.UpsertConfig(ctx, &db.UpsertConfigParams{
+		ConfigID:    "cfg-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture-conf",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+
+	err = queries.UpsertSecret(ctx, &db.UpsertSecretParams{
+		SecretID:    "sec-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture-secret",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed secret: %v", err)
+	}
+
+	seedOpenAPIWorkloadFixtures(t, queries, agentRef, now)
+}
+
+// seedOpenAPIWorkloadFixtures covers the remaining list endpoints TestOpenAPIResponses exercises.
+// Split out only to keep each function readable; the reason is the same as seedOpenAPIFixtures'.
+func seedOpenAPIWorkloadFixtures(
+	t *testing.T,
+	queries *db.Queries,
+	agentRef sql.NullString,
+	now string,
+) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	err := queries.UpsertNode(ctx, &db.UpsertNodeParams{
+		NodeID:        "node-fixture",
+		Hostname:      "fixture-node.local",
+		Role:          "manager",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+		CollectedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("seed node: %v", err)
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture-svc",
+		Mode:        "replicated",
+		ImageRef:    "nginx:1.27",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed service: %v", err)
+	}
+
+	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
+		TaskID:       "task-fixture",
+		ServiceID:    sql.NullString{String: "svc-fixture", Valid: true},
+		NodeID:       sql.NullString{String: "node-fixture", Valid: true},
+		AgentID:      agentRef,
+		ImageRef:     "nginx:1.27",
+		CurrentState: "running",
+		DesiredState: "running",
+		CollectedAt:  now,
+	})
+	if err != nil {
+		t.Fatalf("seed task: %v", err)
+	}
+
+	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: "ctr-fixture",
+		AgentID:     agentRef,
+		Name:        "fixture-ctr",
+		ImageRef:    "nginx:1.27",
+		Status:      "running",
+		CollectedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed container: %v", err)
+	}
 }
 
 func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
@@ -114,6 +270,8 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
 		nil,

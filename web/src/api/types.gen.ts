@@ -2293,13 +2293,13 @@ export interface components {
         Agent: {
             /** Format: uuid */
             agentId: string;
-            displayName: string;
+            displayName?: string;
             hostname: string;
             os: string;
             arch: string;
             engineVersion: string;
             /** @enum {string|null} */
-            swarmRole?: "manager" | "worker" | null;
+            swarmRole?: "manager" | "worker" | "none" | null;
             /** @description Swarm node ID; null on non-Swarm hosts. */
             nodeId?: string | null;
             /** @enum {string} */
@@ -2327,7 +2327,7 @@ export interface components {
             addr?: string | null;
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
             cpuCount?: number | null;
             /** Format: int64 */
             memBytes?: number | null;
@@ -2366,7 +2366,7 @@ export interface components {
             stackName?: string | null;
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
             /** @description Runtime drift condition badges (v0.5). Services never carry orphaned-compose-container. */
             flags?: ("image-digest-drift" | "rollback-detected" | "unmanaged-resource" | "agent-offline")[];
             /** Format: date-time */
@@ -2408,8 +2408,8 @@ export interface components {
             composeService?: string | null;
             labels?: {
                 [key: string]: string;
-            };
-            ports?: Record<string, never>[];
+            } | null;
+            ports?: Record<string, never>[] | null;
             /** Format: date-time */
             createdAt?: string | null;
             /** Format: date-time */
@@ -2421,6 +2421,18 @@ export interface components {
             /** @description Runtime drift condition badges (v0.5). Containers never carry image-digest-drift or rollback-detected (owning-service concerns). */
             flags?: ("unmanaged-resource" | "orphaned-compose-container" | "agent-offline")[];
         };
+        /** @description One thing using a resource, by identity only. Heterogeneous by design: a container is observed use, a service is declared use (a service scaled to zero still holds its configs and secrets). */
+        ResourceConsumer: {
+            /** @enum {string} */
+            type: "container" | "service";
+            id: string;
+            name: string;
+        };
+        /**
+         * @description Whether anything is using the resource. `unknown` means the inventory needed to prove nothing is using it was stale, incomplete, or from an offline or degraded agent — never that the answer is probably safe. Distinct from removalEligible, which is about whether Runhold supports removing this kind of resource at all.
+         * @enum {string}
+         */
+        SafeToRemove: "safe" | "in-use" | "unknown";
         Network: {
             networkId: string;
             name: string;
@@ -2431,8 +2443,18 @@ export interface components {
             internal?: boolean;
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
+            /** @description Every consumer observed. May be incomplete, and is still reported, when safeToRemove is unknown — a stale list is better context than none. */
+            usedBy: components["schemas"]["ResourceConsumer"][];
+            safeToRemove: components["schemas"]["SafeToRemove"];
+            /** @description What evidence was missing. Present only when safeToRemove is unknown. */
+            unknownReason?: string | null;
+            /** @description Whether Runhold supports removing this resource at all — a driver/scope policy question, independent of whether anything is currently using it. */
+            removalEligible: boolean;
+            /** @description Why removal is unsupported. Present only when removalEligible is false. The UI renders this; it never re-derives the policy. */
+            removalBlockedReason?: string | null;
         };
+        /** @description Volume identity is (volumeName, agentId): the same name can exist independently on every node, so a bare name is ambiguous. */
         Volume: {
             volumeName: string;
             /** Format: uuid */
@@ -2442,15 +2464,35 @@ export interface components {
             scope: "local" | "global";
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
             mountPoint?: string | null;
+            usedBy: components["schemas"]["ResourceConsumer"][];
+            safeToRemove: components["schemas"]["SafeToRemove"];
+            unknownReason?: string | null;
+            removalEligible: boolean;
+            removalBlockedReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Most recent time a container was observed mounting this volume. Null when never observed in use.
+             */
+            lastSeenUsedAt?: string | null;
+            /** @description Whether the runhold.prune.protect label is set. */
+            protected: boolean;
+            /** @description True only when safeToRemove is safe, the volume is unprotected, Runhold has observed it for at least resources.reclaim_candidate_after, and it has gone unused for at least that long. The observation-age clause is what stops a long-lived volume Runhold has only just discovered being offered for reclaim on its first collection cycle. */
+            reclaimCandidate: boolean;
         };
         SwarmConfig: {
             configId: string;
             name: string;
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
+            /** @description Swarm services declaring this config. Complete by construction: config objects are Swarm-only, so nothing outside a service can hold one. */
+            usedBy: components["schemas"]["ResourceConsumer"][];
+            safeToRemove: components["schemas"]["SafeToRemove"];
+            unknownReason?: string | null;
+            removalEligible: boolean;
+            removalBlockedReason?: string | null;
             /** Format: date-time */
             createdAt?: string | null;
             /** Format: date-time */
@@ -2461,7 +2503,13 @@ export interface components {
             name: string;
             labels?: {
                 [key: string]: string;
-            };
+            } | null;
+            /** @description Swarm services declaring this secret. Identity only — secret values are never stored and never serialized. */
+            usedBy: components["schemas"]["ResourceConsumer"][];
+            safeToRemove: components["schemas"]["SafeToRemove"];
+            unknownReason?: string | null;
+            removalEligible: boolean;
+            removalBlockedReason?: string | null;
             /** Format: date-time */
             createdAt?: string | null;
             /** Format: date-time */

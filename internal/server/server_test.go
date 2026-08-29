@@ -26,6 +26,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
@@ -49,6 +50,8 @@ func newTestServer(t *testing.T) http.Handler {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		nil,
@@ -72,6 +75,8 @@ func TestStartStopNotifications(t *testing.T) {
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		nil,
@@ -165,6 +170,8 @@ func newTestServerWithMetrics(t *testing.T, metricsCfg config.MetricsConfig) htt
 		config.ImageConfig{},
 		config.TerminalConfig{},
 		config.MaintenanceConfig{},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		metricsCfg,
 		nil,

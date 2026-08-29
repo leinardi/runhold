@@ -233,7 +233,9 @@ function fmtDate(dateStr: string | null | undefined): string {
   return new Date(dateStr).toLocaleDateString()
 }
 
-function fmtLabels(labels: Record<string, string> | undefined): string[] {
+// Accepts null as well as undefined: the API emits `labels: null` for a resource that has none,
+// which the schema now declares nullable.
+function fmtLabels(labels: Record<string, string> | null | undefined): string[] {
   if (!labels) return []
   return Object.entries(labels).map(([k, v]) => `${k}=${v}`)
 }
