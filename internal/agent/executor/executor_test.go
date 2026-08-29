@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,10 @@ type mockOps struct {
 	removeContainerFn  func(ctx context.Context, id string) error
 	restartServiceFn   func(ctx context.Context, id string) error
 	removeServiceFn    func(ctx context.Context, id string) error
+	removeNetworkFn    func(ctx context.Context, id string) error
+	removeVolumeFn     func(ctx context.Context, name string) error
+	removeConfigFn     func(ctx context.Context, id string) error
+	removeSecretFn     func(ctx context.Context, id string) error
 	inspectContainerFn func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectServiceFn   func(ctx context.Context, id string) (json.RawMessage, error)
 	inspectNodeFn      func(ctx context.Context, id string) (json.RawMessage, error)
@@ -83,6 +88,38 @@ func (m *mockOps) RestartService(ctx context.Context, id string) error {
 func (m *mockOps) RemoveService(ctx context.Context, id string) error {
 	if m.removeServiceFn != nil {
 		return m.removeServiceFn(ctx, id)
+	}
+
+	return nil
+}
+
+func (m *mockOps) RemoveNetwork(ctx context.Context, id string) error {
+	if m.removeNetworkFn != nil {
+		return m.removeNetworkFn(ctx, id)
+	}
+
+	return nil
+}
+
+func (m *mockOps) RemoveVolume(ctx context.Context, name string) error {
+	if m.removeVolumeFn != nil {
+		return m.removeVolumeFn(ctx, name)
+	}
+
+	return nil
+}
+
+func (m *mockOps) RemoveConfig(ctx context.Context, id string) error {
+	if m.removeConfigFn != nil {
+		return m.removeConfigFn(ctx, id)
+	}
+
+	return nil
+}
+
+func (m *mockOps) RemoveSecret(ctx context.Context, id string) error {
+	if m.removeSecretFn != nil {
+		return m.removeSecretFn(ctx, id)
 	}
 
 	return nil
@@ -600,4 +637,156 @@ func TestExecute_ContainerStats_DoesNotBlockOtherActions(t *testing.T) {
 	}
 
 	close(release)
+}
+
+// TestExecutor_ResourceRemovals_DispatchToTheMatchingOperation pins each removal action to its own
+// operation and target. A switch that sent volume.remove to RemoveNetwork would still "work" for
+// every test that only asserts success, and would delete the wrong object in production.
+func TestExecutor_ResourceRemovals_DispatchToTheMatchingOperation(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name     string
+		action   wire.ActionType
+		targetID string
+		called   func(ops *mockOps, got *string)
+	}{
+		{
+			name:     "network",
+			action:   wire.ActionNetworkRemove,
+			targetID: "net-1",
+			called: func(ops *mockOps, got *string) {
+				ops.removeNetworkFn = func(_ context.Context, id string) error {
+					*got = id
+
+					return nil
+				}
+			},
+		},
+		{
+			name:     "volume",
+			action:   wire.ActionVolumeRemove,
+			targetID: "vol-1",
+			called: func(ops *mockOps, got *string) {
+				ops.removeVolumeFn = func(_ context.Context, name string) error {
+					*got = name
+
+					return nil
+				}
+			},
+		},
+		{
+			name:     "config",
+			action:   wire.ActionConfigRemove,
+			targetID: "cfg-1",
+			called: func(ops *mockOps, got *string) {
+				ops.removeConfigFn = func(_ context.Context, id string) error {
+					*got = id
+
+					return nil
+				}
+			},
+		},
+		{
+			name:     "secret",
+			action:   wire.ActionSecretRemove,
+			targetID: "sec-1",
+			called: func(ops *mockOps, got *string) {
+				ops.removeSecretFn = func(_ context.Context, id string) error {
+					*got = id
+
+					return nil
+				}
+			},
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			var got string
+
+			ops := &mockOps{}
+			testCase.called(ops, &got)
+
+			exec := executor.New(ops, func() {})
+
+			result := exec.Execute(context.Background(), &wire.ActionRequestPayload{
+				OperationID: "op-1",
+				Action:      testCase.action,
+				TargetID:    testCase.targetID,
+			})
+
+			if result.Status != wire.ActionStatusSuccess {
+				t.Fatalf("status = %q (%+v), want success", result.Status, result.Error)
+			}
+
+			if got != testCase.targetID {
+				t.Errorf("operation received target %q, want %q", got, testCase.targetID)
+			}
+		})
+	}
+}
+
+// TestExecutor_ResourceRemoval_UnsupportedIsItsOwnErrorCode: a resource Runhold does not support
+// removing is a policy answer, not a malfunction. Reporting it as internal would tell an operator
+// something went wrong and invite a retry that can never succeed.
+func TestExecutor_ResourceRemoval_UnsupportedIsItsOwnErrorCode(t *testing.T) {
+	t.Parallel()
+
+	ops := &mockOps{
+		removeVolumeFn: func(_ context.Context, _ string) error {
+			return fmt.Errorf("%w: volume driver %q is not one Runhold supports removing",
+				dockerclient.ErrRemovalUnsupported, "some-plugin")
+		},
+	}
+
+	exec := executor.New(ops, func() {})
+
+	result := exec.Execute(context.Background(), &wire.ActionRequestPayload{
+		OperationID: "op-1",
+		Action:      wire.ActionVolumeRemove,
+		TargetID:    "vol-plugin",
+	})
+
+	if result.Status != wire.ActionStatusFailure {
+		t.Fatalf("status = %q, want failure", result.Status)
+	}
+
+	if result.Error == nil || result.Error.Code != wire.ErrorCodeRemovalUnsupported {
+		t.Fatalf("error = %+v, want code %q", result.Error, wire.ErrorCodeRemovalUnsupported)
+	}
+
+	// The reason travels with it: the UI renders it verbatim, so it must not be swallowed.
+	if !strings.Contains(result.Error.Message, "some-plugin") {
+		t.Errorf("message = %q, want it to carry the blocked reason", result.Error.Message)
+	}
+}
+
+// TestExecutor_ResourceRemoval_DaemonRefusalIsAFailure: a resource that is still in use is refused
+// by the daemon, and that is an ordinary failure — the removal is supported, it just did not
+// happen. It must not be reported as unsupported, which would mean "never try this again".
+func TestExecutor_ResourceRemoval_DaemonRefusalIsAFailure(t *testing.T) {
+	t.Parallel()
+
+	ops := &mockOps{
+		removeNetworkFn: func(_ context.Context, _ string) error {
+			return errDockerFail
+		},
+	}
+
+	exec := executor.New(ops, func() {})
+
+	result := exec.Execute(context.Background(), &wire.ActionRequestPayload{
+		OperationID: "op-1",
+		Action:      wire.ActionNetworkRemove,
+		TargetID:    "net-inuse",
+	})
+
+	if result.Status != wire.ActionStatusFailure {
+		t.Fatalf("status = %q, want failure", result.Status)
+	}
+
+	if result.Error == nil || result.Error.Code != wire.ErrorCodeInternal {
+		t.Fatalf("error = %+v, want code %q", result.Error, wire.ErrorCodeInternal)
+	}
 }

@@ -23,6 +23,7 @@ package executor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -45,6 +46,10 @@ type Operations interface {
 	RemoveContainer(ctx context.Context, containerID string) error
 	RestartService(ctx context.Context, serviceID string) error
 	RemoveService(ctx context.Context, serviceID string) error
+	RemoveNetwork(ctx context.Context, networkID string) error
+	RemoveVolume(ctx context.Context, volumeName string) error
+	RemoveConfig(ctx context.Context, configID string) error
+	RemoveSecret(ctx context.Context, secretID string) error
 	RefreshServiceImageDigest(ctx context.Context, serviceID, newDigest string) error
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
@@ -163,6 +168,18 @@ func (ex *Executor) dispatch(
 
 		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
 
+	case wire.ActionNetworkRemove:
+		return removalResult(ex.ops.RemoveNetwork(ctx, req.TargetID), "remove network")
+
+	case wire.ActionVolumeRemove:
+		return removalResult(ex.ops.RemoveVolume(ctx, req.TargetID), "remove volume")
+
+	case wire.ActionConfigRemove:
+		return removalResult(ex.ops.RemoveConfig(ctx, req.TargetID), "remove config")
+
+	case wire.ActionSecretRemove:
+		return removalResult(ex.ops.RemoveSecret(ctx, req.TargetID), "remove secret")
+
 	case wire.ActionInventoryRefresh:
 		ex.refresh()
 
@@ -209,6 +226,32 @@ func (ex *Executor) dispatch(
 			"unknown action %q",
 			req.Action,
 		)
+	}
+}
+
+// removalResult maps a resource removal's error onto the action result.
+//
+// A resource Runhold does not support removing is reported with its own error code rather than as
+// an internal error: nothing malfunctioned and nothing was attempted, the answer is a policy
+// decision the operator should read verbatim, and no amount of retrying will change it. Everything
+// else — including the daemon refusing to remove something still in use — is returned as an error
+// so Execute wraps it the same way every other action's failure is wrapped.
+func removalResult(err error, action string) (wire.ActionResultPayload, error) {
+	switch {
+	case errors.Is(err, dockerclient.ErrRemovalUnsupported):
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeRemovalUnsupported,
+				Message: err.Error(),
+			},
+		}, nil
+
+	case err != nil:
+		return wire.ActionResultPayload{}, fmt.Errorf("%s: %w", action, err)
+
+	default:
+		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
 	}
 }
 

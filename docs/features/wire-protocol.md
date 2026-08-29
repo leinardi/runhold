@@ -146,15 +146,30 @@ semantics, so callers should not rely on the two ever being equal by contract �
 `operationId` being echoed back unchanged in `action.result`.
 
 For mutating actions, dispatched through `Dispatcher.Run` (`internal/dispatcher/dispatcher.go`),
-`operationId` is the audit row UUID and can be looked up in `audit_events`. Read-only actions
-dispatched through `Dispatcher.Call` (used for reads that cannot change engine state, e.g.
-`inspect.*`/`stats.containers`) are not audited — `operationId` there is still a fresh UUID for
-request/reply correlation, but it does not correspond to any `audit_events` row.
+`operationId` is the audit row UUID and can be looked up in `audit_events`. A mutation also holds
+the target's dispatch lease for the duration of the exchange (see `action_intents` in
+[`data-model.md`](data-model.md)), so a second action against the same target is refused while the
+first is in flight.
+
+Reads take neither. `inspect.*` still goes through `Run`, marked read-only, so it is audited — an
+operator reading a spec is worth recording — but it never takes the lease, is never refused because
+the target is quarantined, and a timeout on it is recorded as `failure` rather than
+`indeterminate`, since no mutation was attempted. Actions dispatched through `Dispatcher.Call`
+(e.g. `stats.containers`) are not audited at all: `operationId` there is a fresh UUID for
+request/reply correlation only, and corresponds to no `audit_events` row.
 
 `action` values: `container.restart`, `container.stop`, `container.remove`,
 `service.restart`, `service.remove`, `service.image_digest_refresh`, `logs.start`,
 `logs.stop`, `terminal.start`, `terminal.stop`, `inventory.refresh`, `inspect.container`,
-`inspect.service`, `inspect.node`, `stats.containers`, `node.prune`.
+`inspect.service`, `inspect.node`, `stats.containers`, `node.prune`, and from v0.6
+`network.remove`, `volume.remove`, `config.remove`, `secret.remove`.
+
+Each removal names its object kind rather than sharing one generic action: the audit trail, the
+executor's switch and the agent's routing all need to know which kind was removed, and a single
+action carrying the kind in a param would hide that in a string nobody validates. The agent
+re-checks Runhold's removal allowlist against the object's live facts before acting, so a request
+for something unsupported comes back as `failure` with code `removal_unsupported` and the reason in
+`message` — nothing was attempted, and retrying will not change the answer.
 
 The agent MUST reply with `action.result` using the same `id`.
 
@@ -454,7 +469,7 @@ envelope.
 `status`: `"success"`, `"failure"`, `"partial"`.
 `error`: `null` when `status == "success"`, otherwise a structured object — `{"code": "...",
 "message": "..."}` (see `ErrorCode` in `internal/transport/wire/wire.go`, e.g.
-`docker_unavailable`, `not_found`, `conflict`, `timeout`).
+`docker_unavailable`, `not_found`, `conflict`, `timeout`, `removal_unsupported`).
 `outputRef`: `{"inline": <base64 bytes>}` or `{"url": "..."}` for larger payloads cached
 server-side (v0.5+); `null` when there is no output to return (e.g. a plain restart/remove).
 It is not used for `logs.start`/`terminal.start` — those stream their output over

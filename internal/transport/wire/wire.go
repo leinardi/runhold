@@ -72,6 +72,15 @@ const (
 	ActionTerminalStart        ActionType = "terminal.start"
 	ActionTerminalStop         ActionType = "terminal.stop"
 	ActionNodePrune            ActionType = "node.prune"
+
+	// ActionNetworkRemove and the three removals after it each name their object kind rather than
+	// sharing one generic "resource.remove": the audit trail, the executor's switch and the agent's
+	// routing all need to know which kind was removed, and a single action carrying the kind in a
+	// param would hide that in a string nobody validates.
+	ActionNetworkRemove ActionType = "network.remove"
+	ActionVolumeRemove  ActionType = "volume.remove"
+	ActionConfigRemove  ActionType = "config.remove"
+	ActionSecretRemove  ActionType = "secret.remove"
 )
 
 // ActionStatus is the outcome of an action reported in action.result.
@@ -96,6 +105,11 @@ const (
 	ErrorCodeTimeout              ErrorCode = "timeout"
 	ErrorCodeShellNotFound        ErrorCode = "shell_not_found"
 	ErrorCodeTerminalDisabled     ErrorCode = "terminal_disabled"
+	// ErrorCodeRemovalUnsupported reports a resource Runhold does not support removing -- a plugin
+	// driver, an unrecognized scope, one of Docker's predefined networks. Distinct from
+	// ErrorCodeInternal because nothing went wrong and nothing was attempted: the answer is a
+	// policy decision the UI shows verbatim, and retrying it will never help.
+	ErrorCodeRemovalUnsupported ErrorCode = "removal_unsupported"
 )
 
 // Envelope is the top-level JSON wrapper for all controller↔agent messages.
