@@ -32,8 +32,11 @@ import {
 } from '@lucide/vue'
 import type { AuditEvent } from '@/api/audit'
 import RelTime from './RelTime.vue'
+import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const { t } = useI18n()
+
+const auditResultLabel = useAuditResultLabel()
 
 const props = defineProps<{
   event: AuditEvent
@@ -66,9 +69,15 @@ const iconClass = computed(() => {
   switch (props.event.result) {
     case 'success': return 'act-ic--ok'
     case 'failure': return 'act-ic--danger'
+    // Neutral, not amber: an unresolved outcome is an absence of knowledge, and colouring it like
+    // a warning would suggest the action degraded rather than that nobody knows what it did.
+    case 'indeterminate': return 'act-ic--unknown'
     default: return 'act-ic--warn'
   }
 })
+
+// The icon's colour is not the only carrier of the result — it is also its accessible name.
+const resultLabel = computed(() => auditResultLabel(props.event.result))
 
 const detail = computed(() => {
   const parts = [props.event.targetType, props.event.trigger].filter(Boolean)
@@ -100,6 +109,9 @@ const jumpLabel = computed(() =>
     <span
       class="act-ic"
       :class="iconClass"
+      role="img"
+      :title="resultLabel"
+      :aria-label="resultLabel"
     >
       <component
         :is="iconComponent"
@@ -175,6 +187,11 @@ const jumpLabel = computed(() =>
 .act-ic--warn {
   color: var(--warn);
   background: var(--warn-bg);
+}
+
+.act-ic--unknown {
+  color: var(--fg-subtle);
+  background: var(--surface-2);
 }
 
 .act-actor {

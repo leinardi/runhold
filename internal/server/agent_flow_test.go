@@ -55,6 +55,19 @@ const (
 func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 	t.Helper()
 
+	testSrv, _ := newLiveServerWithQueries(t, bootstrapToken)
+
+	return testSrv
+}
+
+// newLiveServerWithQueries is newLiveServer for tests that also need to seed or inspect
+// controller state the API itself cannot reach.
+func newLiveServerWithQueries(
+	t *testing.T,
+	bootstrapToken string,
+) (*httptest.Server, *db.Queries) {
+	t.Helper()
+
 	sqlDB, err := db.Open(context.Background(), ":memory:")
 	require.NoError(t, err)
 
@@ -104,7 +117,7 @@ func newLiveServer(t *testing.T, bootstrapToken string) *httptest.Server {
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
-	return testSrv
+	return testSrv, queries
 }
 
 // doGet issues a GET request with a context, wrapping any errors.

@@ -42,6 +42,13 @@ describe('eventKind', () => {
     expect(eventKind('failure')).toBe('danger')
   })
 
+  // `indeterminate` must not collapse into the same bucket as `partial`: one says the action
+  // half-worked, the other says nobody knows whether it worked at all.
+  it('returns unknown for indeterminate, distinct from warn', () => {
+    expect(eventKind('indeterminate')).toBe('unknown')
+    expect(eventKind('indeterminate')).not.toBe(eventKind('partial'))
+  })
+
   it('returns warn for any other value', () => {
     expect(eventKind('partial')).toBe('warn')
     expect(eventKind('pending')).toBe('warn')

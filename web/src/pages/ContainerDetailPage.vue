@@ -88,9 +88,12 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
+import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
 const { t } = useI18n()
+
+const auditResultLabel = useAuditResultLabel()
 const router = useRouter()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -1033,6 +1036,9 @@ const runtimeRows = computed((): KVRow[] => {
                 <span
                   class="am-dot"
                   :class="eventKind(event.result)"
+                  role="img"
+                  :title="auditResultLabel(event.result)"
+                  :aria-label="auditResultLabel(event.result)"
                 />
                 <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
                 <span class="am-action">{{ event.action }}</span>

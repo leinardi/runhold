@@ -667,7 +667,7 @@ components:
           type: string
         targetType:
           type: string
-          enum: [service, container, node, agent, job, agent_token]
+          enum: [service, container, node, agent, job, agent_token, network, volume, config, secret, compose_service]
         targetId:
           type: string
         targetName:
@@ -681,7 +681,13 @@ components:
           example: service.restart
         result:
           type: string
-          enum: [success, failure, partial]
+          description: >-
+            `indeterminate` means the mutation may or may not have taken effect — a forced kill, a
+            lost transport, or an intent settled without ever learning the answer. It is a terminal
+            decision about what is knowable, never "still running": an audit event is appended only
+            once an outcome is decided. A target settled this way is quarantined from further
+            dispatch until an operator acknowledges it.
+          enum: [success, failure, partial, indeterminate]
         errorDetails:
           type: string
           nullable: true
@@ -692,6 +698,52 @@ components:
           type: string
           format: date-time
           nullable: true
+
+    # --- Action quarantines (v0.6) ---
+
+    ActionQuarantine:
+      type: object
+      description: >-
+        A target blocked from further dispatch because its last mutation's outcome was never
+        resolved. The mutation may still be in flight, so repeating it could run a second one
+        alongside the first. Cleared only by an audited admin acknowledgement — never automatically,
+        since inventory reporting a plausible state is not evidence the in-flight mutation finished.
+      required: [targetType, targetId, operationId, reason, createdAt]
+      properties:
+        targetType:
+          type: string
+        targetId:
+          type: string
+        operationId:
+          type: string
+          format: uuid
+          description: The operation whose unresolved outcome created this block.
+        reason:
+          type: string
+          enum: [indeterminate_outcome, orphaned_intent]
+        createdAt:
+          type: string
+          format: date-time
+
+    IncompleteRecord:
+      type: object
+      description: >-
+        Returned with 207 when a mutation was performed but its audit record could not be written.
+      required: [operationId, mutationPerformed, code, message]
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        mutationPerformed:
+          type: boolean
+          description: >-
+            Always true. This is the field that tells a client not to retry — the action already
+            took effect, and repeating it would apply it twice.
+        code:
+          type: string
+          enum: [audit_record_incomplete]
+        message:
+          type: string
 
     # --- Action responses ---
 
@@ -1475,6 +1527,23 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    IncompleteRecord:
+      description: >-
+        The action was performed but its audit record could not be written. Neither a success nor a
+        failure: do not retry, since the mutation already took effect. The pending intent is settled
+        automatically by the controller's sweep.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IncompleteRecord"
+    GatewayTimeout:
+      description: >-
+        The agent did not answer within the action budget. For a mutating action this is recorded
+        as an indeterminate outcome, not a failure: the daemon may still have carried it out.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
 
 security:
   - bearerAuth: []
@@ -1725,6 +1794,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/nodes/{nodeId}/prune/plan:
     post:
@@ -1756,6 +1827,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   # ---------- Services ----------
 
@@ -1841,6 +1916,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/services/{serviceId}/inspect:
     get:
@@ -1863,6 +1944,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/services/{serviceId}/restart:
     post:
@@ -1890,6 +1973,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/services/{serviceId}/refresh-digest:
     post:
@@ -1922,8 +2011,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
         "409":
           $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/services/{serviceId}/check:
     post:
@@ -2393,6 +2486,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/containers/{containerId}/inspect:
     get:
@@ -2415,6 +2514,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/containers/{containerId}/stats:
     get:
@@ -2469,6 +2570,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/containers/{containerId}/stop:
     post:
@@ -2494,6 +2601,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "207":
+          $ref: "#/components/responses/IncompleteRecord"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
 
   /api/containers/{containerId}/logs:
     post:
@@ -2573,6 +2686,59 @@ paths:
                 $ref: "#/components/schemas/Network"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---------- Action quarantines ----------
+
+  /api/quarantines:
+    get:
+      tags: [quarantines]
+      summary: List targets blocked after an unresolved action outcome
+      responses:
+        "200":
+          description: Quarantine list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ActionQuarantine"
+                  total:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/quarantines/{targetType}/{targetId}/acknowledge:
+    post:
+      tags: [quarantines]
+      summary: Acknowledge an unresolved outcome and unblock the target
+      description: >-
+        Admin only, and audited under `quarantine.acknowledge` naming the operation being
+        acknowledged. The operator is asserting they have checked what the unresolved mutation
+        actually did, which is itself a decision worth recording.
+      parameters:
+        - name: targetType
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Quarantine cleared
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -2747,7 +2913,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [success, failure, partial]
+            enum: [success, failure, partial, indeterminate]
         - name: run_id
           in: query
           description: Filter to events belonging to a single maintenance run.

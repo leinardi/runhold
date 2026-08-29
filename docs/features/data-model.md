@@ -366,21 +366,101 @@ External sink delivery (v0.5: webhook, syslog) reads from this table.
 | `operation_id` | TEXT | NOT NULL UNIQUE | UUID v4. Stable external reference; included in API responses. |
 | `trigger` | TEXT | NOT NULL | `manual`, `schedule`, `api_token`. |
 | `actor` | TEXT | NOT NULL | Username, token name, or `system`. |
-| `target_type` | TEXT | NOT NULL | `service`, `container`, `node`, `agent`, `job`, `agent_token`. |
+| `target_type` | TEXT | NOT NULL | `service`, `container`, `node`, `agent`, `job`, `agent_token`, and from v0.6 `network`, `volume`, `config`, `secret`, `compose_service`. |
 | `target_id` | TEXT | NOT NULL | Docker ID of the target resource. |
 | `target_name` | TEXT |  | Human-readable name at time of action. |
 | `node_id` | TEXT |  | Node where the action executed (if applicable). |
 | `action` | TEXT | NOT NULL | Canonical action name, e.g. `service.restart`, `container.remove`. |
 | `prev_state` | TEXT |  | JSON snapshot of relevant before-state. |
-| `result` | TEXT | NOT NULL | `success`, `failure`, `partial`. |
+| `result` | TEXT | NOT NULL | `success`, `failure`, `partial`, and from v0.6 `indeterminate`. |
 | `error_details` | TEXT |  | Error message or stack trace excerpt if `result = failure`. |
 | `started_at` | TEXT | NOT NULL |  |
 | `ended_at` | TEXT |  |  |
+| `run_id` | TEXT |  | The maintenance run that produced this event, `NULL` for manual work (v0.4a). |
+
+`indeterminate` (v0.6) is a **terminal** result, not a "still running" one: it records that the
+outcome of a mutation can no longer be learned — a forced kill, a lost transport, or an intent the
+sweep settled — so the action may or may not have taken effect. A row is still appended only once
+an outcome is decided, and is never updated afterwards; in-flight state lives in `action_intents`
+below. A target settled this way is quarantined from further dispatch until an operator
+acknowledges it.
 
 Index: `CREATE UNIQUE INDEX ON audit_events(operation_id)`.
 Index: `CREATE INDEX ON audit_events(started_at)`.
 Index: `CREATE INDEX ON audit_events(target_type, target_id)`.
 Index: `CREATE INDEX ON audit_events(actor)`.
+Index: `CREATE INDEX ON audit_events(run_id)`.
+
+---
+
+## action_intents
+
+In-flight mutations. Introduced in v0.6 (migration `030_action_lifecycle.sql`).
+
+`audit_events` is append-only and external sinks read from it, so an in-flight action cannot be
+represented there as a `pending` row that is later updated — that would break the stated contract
+and leak non-events to sinks. Intent therefore lives in its own table, which is **never exported**:
+a row is inserted before dispatch and deleted in the same transaction that appends the action's one
+terminal audit event.
+
+Insertion is also the **dispatch lease**. The unique index on `(target_type, target_id)` means a
+second action against a target already in flight cannot insert its intent, so it never reaches the
+agent and is rejected with `409 Conflict` naming the operation that holds the lease. Because the
+lease is taken before dispatch and released only by the settling transaction, a target is never
+momentarily unguarded between "action in flight" and "outcome recorded".
+
+If the intent insert fails, the action is **not dispatched** — an unrecordable mutation must not
+happen.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `operation_id` | TEXT | PK | UUID v4, the same ID the eventual audit event carries. |
+| `trigger` | TEXT | NOT NULL | `manual`, `schedule`, `api_token`. |
+| `actor` | TEXT | NOT NULL |  |
+| `target_type` | TEXT | NOT NULL |  |
+| `target_id` | TEXT | NOT NULL |  |
+| `target_name` | TEXT |  |  |
+| `node_id` | TEXT |  |  |
+| `action` | TEXT | NOT NULL |  |
+| `prev_state` | TEXT |  | Carried into the audit event so the before-state survives a crash. |
+| `run_id` | TEXT |  | Captured before the operation detaches from its caller, so scheduled work stays linked to its run. |
+| `started_at` | TEXT | NOT NULL | Age is what the sweep measures. |
+
+Index: `CREATE UNIQUE INDEX idx_action_intents_target ON action_intents(target_type, target_id)`.
+
+A periodic sweep (every minute) settles intents older than 15 minutes — a controller that crashed
+mid-flight leaves one behind — through the *same* claim-append-delete transaction a completing
+action uses, so a late completion and the sweep can never both append for one `operation_id`.
+
+---
+
+## action_quarantines
+
+Targets blocked from further dispatch after an unresolved outcome. Introduced in v0.6 (migration
+`030_action_lifecycle.sql`).
+
+Created in the **same transaction** that appends an `indeterminate` audit event, so a quarantine
+can never be missing for an outcome that demanded one. It blocks manual and scheduled dispatch
+alike: the scheduled digest-refresh job consults it during target resolution and reports the target
+as skipped-with-reason rather than dispatching a second mutation into a daemon that may still be
+running the first.
+
+It is durable rather than in-memory precisely because it must survive a controller restart and an
+agent reconnect, which are among the events that produce it. Nothing automatic clears it — in
+particular no inventory cycle, since inventory reporting a plausible state is not evidence that the
+in-flight mutation finished. Only an admin acknowledgement clears it, and that acknowledgement is
+itself audited under `quarantine.acknowledge`.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `target_type` | TEXT | PK (with `target_id`) |  |
+| `target_id` | TEXT | PK (with `target_type`) |  |
+| `operation_id` | TEXT | NOT NULL | The operation whose unresolved outcome created the block. |
+| `reason` | TEXT | NOT NULL | `indeterminate_outcome` (settled with an unknown outcome) or `orphaned_intent` (settled by the sweep). |
+| `created_at` | TEXT | NOT NULL |  |
+
+Whether an action quarantines on an indeterminate outcome is per-action policy: a Compose refresh
+does, because `up` creates and recreates; actions whose repetition is harmless need not.
 
 ---
 
@@ -817,6 +897,12 @@ references from a second source, so that lands as an addition rather than a rewo
 
 `ops_history` is added in a v0.4a migration (`018_ops_history.sql`, single-file goose).
 `docker_events` is added in a v0.5 migration (`021_docker_events.sql`).
+`action_intents` and `action_quarantines` are added in a v0.6 migration
+(`030_action_lifecycle.sql`), which also rebuilds `audit_events` to widen its `target_type` and
+`result` CHECKs — SQLite cannot alter a CHECK in place. **Rolling that migration back deletes audit
+rows the narrower CHECKs cannot represent** (any `indeterminate` result, any of the five new target
+types). That is deliberate — coercing them to some other value would put a false outcome in an
+immutable log — but it is unrecoverable, so take a database copy before rolling back.
 
 ---
 

@@ -94,10 +94,13 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 import { workloadActions } from '@/actions/actionDefs'
+import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+
+const auditResultLabel = useAuditResultLabel()
 const queryClient = useQueryClient()
 const toast = useToast()
 const { isAdmin } = useSession()
@@ -1281,6 +1284,9 @@ async function handleCopyId() {
                 <span
                   class="am-dot"
                   :class="eventKind(event.result)"
+                  role="img"
+                  :title="auditResultLabel(event.result)"
+                  :aria-label="auditResultLabel(event.result)"
                 />
                 <span class="am-t">{{ fmtEventTime(event.startedAt) }}</span>
                 <span class="am-action">{{ event.action }}</span>

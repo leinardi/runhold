@@ -49,6 +49,14 @@ const (
 	TargetAgent      TargetType = "agent"
 	TargetJob        TargetType = "job"
 	TargetAgentToken TargetType = "agent_token"
+	// TargetNetwork and the three kinds after it are what v0.6 Phase 3 can remove;
+	// TargetComposeService is separate because a Compose refresh targets a whole cmp_ workload
+	// rather than any single container, so it needs a target type of its own -- see migration 030.
+	TargetNetwork        TargetType = "network"
+	TargetVolume         TargetType = "volume"
+	TargetConfig         TargetType = "config"
+	TargetSecret         TargetType = "secret"
+	TargetComposeService TargetType = "compose_service"
 )
 
 // Result records the outcome of an audited operation.
@@ -58,6 +66,12 @@ const (
 	ResultSuccess Result = "success"
 	ResultFailure Result = "failure"
 	ResultPartial Result = "partial"
+	// ResultIndeterminate means the mutation may or may not have taken effect: a forced kill, a
+	// lost transport, or an intent the sweep settled without ever learning the answer. It is a
+	// terminal decision about what is knowable, never a placeholder for "still running" -- an
+	// audit event is appended only once an outcome is decided. A target settled this way is
+	// quarantined from further dispatch until an operator acknowledges it (migration 030).
+	ResultIndeterminate Result = "indeterminate"
 )
 
 // Event carries the data for a single auditable operation.

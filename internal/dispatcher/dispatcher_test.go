@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -45,21 +46,41 @@ import (
 type noopAuditor struct{}
 
 func (noopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
+func (noopAuditor) PublishAudit(_ *audit.Event)                    {}
 
-// recordingAuditor captures every recorded event for assertions.
+// recordingAuditor captures every event the dispatcher announces.
+//
+// The dispatcher appends its audit rows inside the settle transaction rather than through an
+// Auditor, so what this observes is the publication hook — which is what reaches the browser
+// stream, and is published only after a successful claim.
 type recordingAuditor struct {
+	mu     sync.Mutex
 	events []*audit.Event
 }
 
 func (a *recordingAuditor) Record(_ context.Context, evt *audit.Event) error {
-	a.events = append(a.events, evt)
+	a.PublishAudit(evt)
 
 	return nil
 }
 
-// setupHub creates an in-memory DB, migrates, inserts a test agent, and returns
-// a hub with a test HTTP server and the raw token used for auth.
-func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string) {
+func (a *recordingAuditor) PublishAudit(evt *audit.Event) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.events = append(a.events, evt)
+}
+
+func (a *recordingAuditor) recorded() []*audit.Event {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return append([]*audit.Event(nil), a.events...)
+}
+
+// setupQueries returns a migrated in-memory store, for tests that exercise the action-lifecycle
+// tables directly and never dispatch through a hub.
+func setupQueries(t *testing.T) *db.Queries {
 	t.Helper()
 
 	sqlDB, err := db.Open(context.Background(), ":memory:")
@@ -69,21 +90,28 @@ func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 
 	t.Cleanup(func() { sqlDB.Close() })
 
-	ctx := context.Background()
-
-	err = db.Migrate(ctx, sqlDB)
+	err = db.Migrate(context.Background(), sqlDB)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	queries := db.New(sqlDB)
+	return db.New(sqlDB)
+}
+
+// setupHub creates an in-memory DB, migrates, inserts a test agent, and returns
+// a hub with a test HTTP server and the raw token used for auth.
+func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string, *db.Queries) {
+	t.Helper()
+
+	queries := setupQueries(t)
+	ctx := context.Background()
 
 	const (
 		agentID   = "disp-test-agent"
 		tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 	)
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "disp-host",
@@ -105,7 +133,7 @@ func setupHub(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return srv, agentHub, agentID
+	return srv, agentHub, agentID, queries
 }
 
 // dialAgent dials the hub and returns the connection.
@@ -139,10 +167,10 @@ func dialAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Co
 func TestDispatcher_Success(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
-	disp := dispatcher.New(agentHub, noopAuditor{})
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
 	// Simulate agent reading the action.request and replying with action.result.
 	go func() {
@@ -195,10 +223,10 @@ func TestDispatcher_Success(t *testing.T) {
 func TestDispatcher_Timeout(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	_ = dialAgent(t, srv, agentID)
 
-	disp := dispatcher.New(agentHub, noopAuditor{})
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
 	// No agent goroutine replies — timeout fires.
 	ctx := context.Background()
@@ -219,9 +247,9 @@ func TestDispatcher_Timeout(t *testing.T) {
 func TestDispatcher_AgentNotConnected(t *testing.T) {
 	t.Parallel()
 
-	_, agentHub, _ := setupHub(t)
+	_, agentHub, _, queries := setupHub(t)
 
-	disp := dispatcher.New(agentHub, noopAuditor{})
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
 	ctx := context.Background()
 
@@ -243,11 +271,11 @@ func TestDispatcher_AgentNotConnected(t *testing.T) {
 func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
 	auditor := &recordingAuditor{}
-	disp := dispatcher.New(agentHub, auditor)
+	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
 		ctx := context.Background()
@@ -297,11 +325,12 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	if len(auditor.events) != 1 {
-		t.Fatalf("recorded events: got %d, want 1", len(auditor.events))
+	events := auditor.recorded()
+	if len(events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
 
-	if got := auditor.events[0].Trigger; got != audit.TriggerSchedule {
+	if got := events[0].Trigger; got != audit.TriggerSchedule {
 		t.Errorf("Trigger: got %q, want %q", got, audit.TriggerSchedule)
 	}
 }
@@ -312,11 +341,11 @@ func TestDispatcher_SchedulerIdentity_RecordsScheduleTrigger(t *testing.T) {
 func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
 	auditor := &recordingAuditor{}
-	disp := dispatcher.New(agentHub, auditor)
+	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
 		ctx := context.Background()
@@ -362,11 +391,12 @@ func TestDispatcher_RunID_PropagatesFromContext(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	if len(auditor.events) != 1 {
-		t.Fatalf("recorded events: got %d, want 1", len(auditor.events))
+	events := auditor.recorded()
+	if len(events) != 1 {
+		t.Fatalf("recorded events: got %d, want 1", len(events))
 	}
 
-	if got := auditor.events[0].RunID; got != "run-xyz" {
+	if got := events[0].RunID; got != "run-xyz" {
 		t.Errorf("RunID: got %q, want run-xyz", got)
 	}
 }
@@ -385,11 +415,11 @@ func encodePayload(payload any) ([]byte, error) {
 func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
 	auditor := &recordingAuditor{}
-	disp := dispatcher.New(agentHub, auditor)
+	disp := dispatcher.New(agentHub, auditor, queries)
 
 	go func() {
 		ctx := context.Background()
@@ -439,8 +469,8 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 		t.Errorf("status: got %q want success", result.Status)
 	}
 
-	if len(auditor.events) != 0 {
-		t.Errorf("audit events: got %d want 0", len(auditor.events))
+	if len(auditor.recorded()) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.recorded()))
 	}
 }
 
@@ -449,10 +479,10 @@ func TestDispatcher_Call_RecordsNoAudit(t *testing.T) {
 func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 	t.Parallel()
 
-	_, agentHub, agentID := setupHub(t)
+	_, agentHub, agentID, queries := setupHub(t)
 
 	auditor := &recordingAuditor{}
-	disp := dispatcher.New(agentHub, auditor)
+	disp := dispatcher.New(agentHub, auditor, queries)
 
 	_, err := disp.Call(context.Background(), &dispatcher.CallOptions{
 		AgentID:  agentID,
@@ -464,8 +494,8 @@ func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 		t.Fatal("expected an error when the agent is not connected")
 	}
 
-	if len(auditor.events) != 0 {
-		t.Errorf("audit events: got %d want 0", len(auditor.events))
+	if len(auditor.recorded()) != 0 {
+		t.Errorf("audit events: got %d want 0", len(auditor.recorded()))
 	}
 }
 
@@ -494,10 +524,10 @@ func counterValue(t *testing.T, name string) float64 {
 // wired to real dispatches (metrics.md §7.8) and that a restart is not miscounted as a removal.
 // Not parallel: it asserts on a process-global counter.
 func TestDispatcher_ServiceRestart_CountsMetric(t *testing.T) {
-	srv, agentHub, agentID := setupHub(t)
+	srv, agentHub, agentID, queries := setupHub(t)
 	conn := dialAgent(t, srv, agentID)
 
-	disp := dispatcher.New(agentHub, noopAuditor{})
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
 	go replySuccess(t, conn)
 
@@ -532,9 +562,9 @@ func TestDispatcher_ServiceRestart_CountsMetric(t *testing.T) {
 // TestDispatcher_FailedServiceRestart_CountsNothing pins the counter to actual effect: a
 // restart that never reached an agent restarted nothing.
 func TestDispatcher_FailedServiceRestart_CountsNothing(t *testing.T) {
-	_, agentHub, _ := setupHub(t)
+	_, agentHub, _, queries := setupHub(t)
 
-	disp := dispatcher.New(agentHub, noopAuditor{})
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
 
 	before := counterValue(t, "runhold_service_restarts_total")
 

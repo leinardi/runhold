@@ -48,6 +48,7 @@ import (
 type svcNoopAuditor struct{}
 
 func (svcNoopAuditor) Record(_ context.Context, _ *audit.Event) error { return nil }
+func (svcNoopAuditor) PublishAudit(_ *audit.Event)                    {}
 
 // setupActionDB returns a Queries backed by in-memory SQLite with a pre-inserted service and agent.
 func setupActionDB(
@@ -235,7 +236,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	queries := setupActionDB(t, agentID, serviceID, "protected-svc", svcLabels)
 	agentHub := hub.New(queries, nil)
 
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, nil, nil)
 
 	router := chi.NewRouter()
@@ -374,7 +375,7 @@ func TestServiceRestart_Success(t *testing.T) {
 		})
 	}()
 
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, nil, nil)
 
 	router := chi.NewRouter()
@@ -444,7 +445,7 @@ func TestRefreshDigest_HappyPath(t *testing.T) {
 			RemoteDigest: "sha256:new",
 		},
 	}
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, checker, nil)
 
 	router := chi.NewRouter()
@@ -493,7 +494,7 @@ func TestRefreshDigest_RegistryFailure_NeverOverrideEligible(t *testing.T) {
 				},
 			}
 			agentHub := hub.New(queries, nil)
-			disp := dispatcher.New(agentHub, svcNoopAuditor{})
+			disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 			hdl := services.New(queries, disp, checker, nil)
 
 			router := chi.NewRouter()
@@ -594,7 +595,7 @@ func TestRefreshDigest_Override_Pinned_Dispatched(t *testing.T) {
 			RemoteDigest: remoteDigest,
 		},
 	}
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, checker, nil)
 
 	router := chi.NewRouter()
@@ -668,7 +669,7 @@ func TestRefreshDigest_Override_Monitor_Dispatched(t *testing.T) {
 			RemoteDigest: remoteDigest,
 		},
 	}
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, checker, nil)
 
 	router := chi.NewRouter()
@@ -845,7 +846,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 			RemoteDigest: "sha256:new",
 		},
 	}
-	disp := dispatcher.New(agentHub, svcNoopAuditor{})
+	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
 	hdl := services.New(queries, disp, checker, nil)
 
 	router := chi.NewRouter()

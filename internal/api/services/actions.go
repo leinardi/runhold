@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -96,6 +97,8 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		TargetID:   serviceID,
 		TargetType: audit.TargetService,
 		TargetName: svc.Name,
+		// Reads never take the lease: see Options.ReadOnly.
+		ReadOnly: true,
 	})
 	if runErr != nil {
 		writeDispatchError(resp, runErr)
@@ -178,6 +181,11 @@ func (hdl *Handler) Restart(resp http.ResponseWriter, req *http.Request) {
 }
 
 // Remove handles DELETE /api/services/{id}.
+//
+// The removal and its inventory cleanup run on the operation context, which deliberately outlives
+// the request that started them.
+//
+//nolint:contextcheck // detaching from the request context is the point, not an oversight.
 func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -222,7 +230,12 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	prevState := buildServicePrevState(svc)
 
-	result, err := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
+	// The removal and the inventory-row cleanup that follows it are the operation's work, not the
+	// request's: a disconnect must not leave a removed service still listed.
+	operation := opctx.Detach(req.Context(), 0)
+	defer operation.Cancel()
+
+	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
 		AgentID:    svc.AgentID.String,
 		Action:     wire.ActionServiceRemove,
 		TargetID:   serviceID,
@@ -242,7 +255,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	delErr := hdl.queries.DeleteServiceByID(req.Context(), serviceID)
+	delErr := hdl.queries.DeleteServiceByID(operation.Ctx, serviceID)
 	if delErr != nil {
 		logger.L().Warn("delete service row",
 			slog.String("service_id", serviceID),
@@ -265,6 +278,11 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 //
 // Eligibility classification and dispatch are delegated to maintenance.Refresher so this
 // endpoint and the v0.4a scheduled digest-refresh job behave identically (roadmap §16.4a).
+//
+// Dispatch, the audit write and the image-update history row all run on the operation context,
+// which deliberately outlives the request that started them.
+//
+//nolint:contextcheck // detaching from the request context is the point, not an oversight.
 func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
@@ -312,11 +330,18 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		actor = "unknown"
 	}
 
+	// From here on the work is the operation's, not the request's: a browser disconnect must not
+	// cancel the dispatch, the audit write, or the image-update history row that records it. The
+	// context is created here rather than inside the dispatcher because the history write in
+	// Refresher.Apply happens after the dispatcher returns.
+	operation := opctx.Detach(req.Context(), 0)
+	defer operation.Cancel()
+
 	if eval.Class == maintenance.ClassNoRemoteDigest {
 		// Override bypasses policy gates (semver-pinned/monitor) but not registry failures.
 		// A digest refresh requires a resolved remote digest — use the restart endpoint
 		// for a restart-only operation when the registry is unreachable.
-		_ = hdl.refresher.RecordSkip(req.Context(), svc, &eval, actor)
+		_ = hdl.refresher.RecordSkip(operation.Ctx, svc, &eval, actor)
 
 		apierr.WriteError(
 			resp,
@@ -328,7 +353,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	applyResult, err := hdl.refresher.Apply(req.Context(), svc, &eval, actor)
+	applyResult, err := hdl.refresher.Apply(operation.Ctx, svc, &eval, actor)
 	if err != nil {
 		writeDispatchError(resp, err)
 
@@ -455,19 +480,11 @@ func buildServicePrevState(svc *db.Service) string {
 	return string(data)
 }
 
+// writeDispatchError delegates to the shared mapper so every dispatching handler reports the
+// action-lifecycle outcomes identically -- timeout, target busy, target quarantined, and the
+// performed-but-unrecorded case.
 func writeDispatchError(resp http.ResponseWriter, err error) {
-	if errors.Is(err, dispatcher.ErrAgentTimeout) {
-		apierr.WriteError(
-			resp,
-			http.StatusGatewayTimeout,
-			"timeout",
-			"agent did not respond in time",
-		)
-
-		return
-	}
-
-	apierr.WriteInternalError(resp, err)
+	apierr.WriteDispatchError(resp, err)
 }
 
 func writeActionFailure(resp http.ResponseWriter, result wire.ActionResultPayload) {

@@ -430,6 +430,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         put?: never;
@@ -473,9 +474,11 @@ export interface paths {
                         "application/json": components["schemas"]["NodePrunePlan"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         delete?: never;
@@ -587,9 +590,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         options?: never;
@@ -627,6 +633,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         put?: never;
@@ -670,9 +677,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         delete?: never;
@@ -714,10 +724,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         delete?: never;
@@ -1360,9 +1372,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         options?: never;
@@ -1400,6 +1415,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         put?: never;
@@ -1486,9 +1502,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         delete?: never;
@@ -1530,9 +1549,12 @@ export interface paths {
                         "application/json": components["schemas"]["ActionAccepted"];
                     };
                 };
+                207: components["responses"]["IncompleteRecord"];
                 401: components["responses"]["Unauthorized"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         delete?: never;
@@ -1665,6 +1687,89 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quarantines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List targets blocked after an unresolved action outcome */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Quarantine list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ActionQuarantine"][];
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quarantines/{targetType}/{targetId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge an unresolved outcome and unblock the target
+         * @description Admin only, and audited under `quarantine.acknowledge` naming the operation being acknowledged. The operator is asserting they have checked what the unresolved mutation actually did, which is itself a decision worth recording.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    targetType: string;
+                    targetId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Quarantine cleared */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1928,7 +2033,7 @@ export interface paths {
                     targetType?: string;
                     targetId?: string;
                     action?: string;
-                    result?: "success" | "failure" | "partial";
+                    result?: "success" | "failure" | "partial" | "indeterminate";
                     /** @description Filter to events belonging to a single maintenance run. */
                     run_id?: string;
                     since?: string;
@@ -2527,19 +2632,46 @@ export interface components {
             trigger: "manual" | "schedule" | "api_token";
             actor: string;
             /** @enum {string} */
-            targetType: "service" | "container" | "node" | "agent" | "job" | "agent_token";
+            targetType: "service" | "container" | "node" | "agent" | "job" | "agent_token" | "network" | "volume" | "config" | "secret" | "compose_service";
             targetId: string;
             targetName?: string | null;
             nodeId?: string | null;
             /** @example service.restart */
             action: string;
-            /** @enum {string} */
-            result: "success" | "failure" | "partial";
+            /**
+             * @description `indeterminate` means the mutation may or may not have taken effect — a forced kill, a lost transport, or an intent settled without ever learning the answer. It is a terminal decision about what is knowable, never "still running": an audit event is appended only once an outcome is decided. A target settled this way is quarantined from further dispatch until an operator acknowledges it.
+             * @enum {string}
+             */
+            result: "success" | "failure" | "partial" | "indeterminate";
             errorDetails?: string | null;
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
             endedAt?: string | null;
+        };
+        /** @description A target blocked from further dispatch because its last mutation's outcome was never resolved. The mutation may still be in flight, so repeating it could run a second one alongside the first. Cleared only by an audited admin acknowledgement — never automatically, since inventory reporting a plausible state is not evidence the in-flight mutation finished. */
+        ActionQuarantine: {
+            targetType: string;
+            targetId: string;
+            /**
+             * Format: uuid
+             * @description The operation whose unresolved outcome created this block.
+             */
+            operationId: string;
+            /** @enum {string} */
+            reason: "indeterminate_outcome" | "orphaned_intent";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Returned with 207 when a mutation was performed but its audit record could not be written. */
+        IncompleteRecord: {
+            /** Format: uuid */
+            operationId: string;
+            /** @description Always true. This is the field that tells a client not to retry — the action already took effect, and repeating it would apply it twice. */
+            mutationPerformed: boolean;
+            /** @enum {string} */
+            code: "audit_record_incomplete";
+            message: string;
         };
         ActionAccepted: {
             /** Format: uuid */
@@ -2980,6 +3112,24 @@ export interface components {
         };
         /** @description Unexpected server error. */
         InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The action was performed but its audit record could not be written. Neither a success nor a failure: do not retry, since the mutation already took effect. The pending intent is settled automatically by the controller's sweep. */
+        IncompleteRecord: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["IncompleteRecord"];
+            };
+        };
+        /** @description The agent did not answer within the action budget. For a mutating action this is recorded as an indeterminate outcome, not a failure: the daemon may still have carried it out. */
+        GatewayTimeout: {
             headers: {
                 [name: string]: unknown;
             };

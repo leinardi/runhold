@@ -781,6 +781,11 @@ html {
 .am-dot.danger { background: var(--danger); }
 .am-dot.info { background: var(--info); }
 
+/* An `indeterminate` audit result: neutral rather than amber, because it reports an absence of
+   knowledge about what the action did, not a degraded outcome. Every surface using it also carries
+   the result as text (title/aria-label), so the colour is never the only signal. */
+.am-dot.unknown { background: var(--fg-subtle); }
+
 .am-t {
   color: var(--fg-faint);
   flex: none;
@@ -838,6 +843,7 @@ html {
 .tl-row.info .dot { background: var(--info); }
 .tl-row.warn .dot { background: var(--warn); }
 .tl-row.danger .dot { background: var(--danger); }
+.tl-row.unknown .dot { background: var(--fg-subtle); }
 
 .tl-row .tx {
   font-size: var(--text-sm);

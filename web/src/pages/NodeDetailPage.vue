@@ -56,10 +56,13 @@ import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 import { useSession } from '@/composables/useSession'
+import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+
+const auditResultLabel = useAuditResultLabel()
 const toast = useToast()
 const { watchQueryAction } = useConfirmDeepLink()
 const { isAdmin } = useSession()
@@ -561,7 +564,12 @@ async function handleInspect() {
                 :class="eventKind(event.result)"
               >
                 <span class="tm">{{ fmtEventTime(event.startedAt) }}</span>
-                <span class="dot" />
+                <span
+                  class="dot"
+                  role="img"
+                  :title="auditResultLabel(event.result)"
+                  :aria-label="auditResultLabel(event.result)"
+                />
                 <span class="tx">{{ event.action }}</span>
               </div>
             </div>

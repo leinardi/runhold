@@ -90,20 +90,13 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		TargetType: audit.TargetNode,
 		TargetName: row.Hostname,
 		NodeID:     nodeID,
+		// An inspect reads the node's spec and changes nothing, so it must not take the target's
+		// dispatch lease or be refused while the target is quarantined -- inspecting is how an
+		// operator decides whether to acknowledge that quarantine.
+		ReadOnly: true,
 	})
 	if runErr != nil {
-		if errors.Is(runErr, dispatcher.ErrAgentTimeout) {
-			apierr.WriteError(
-				resp,
-				http.StatusGatewayTimeout,
-				"timeout",
-				"agent did not respond in time",
-			)
-
-			return
-		}
-
-		apierr.WriteInternalError(resp, runErr)
+		apierr.WriteDispatchError(resp, runErr)
 
 		return
 	}

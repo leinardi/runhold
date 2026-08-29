@@ -609,15 +609,68 @@ func TestPruner_Prune_DryRun_HasNoSeparatePlan(t *testing.T) {
 
 // scriptedDispatcher returns a fixed result/error, for tests that need to control the exact
 // ActionResultPayload the agent "returned" rather than just its status.
+// TestPruner_Prune_DryRunDispatchesReadOnly: a prune preview asks the agent what would be removed
+// and removes nothing (agent/executor skips the real call for a dry run), so it must not take the
+// node's dispatch lease or be refused while the node is quarantined. Previewing is how an operator
+// decides whether to acknowledge that quarantine in the first place.
+func TestPruner_Prune_DryRunDispatchesReadOnly(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name         string
+		dryRun       bool
+		wantReadOnly bool
+	}{
+		{name: "preview", dryRun: true, wantReadOnly: true},
+		{name: "real prune", dryRun: false, wantReadOnly: false},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			disp := &scriptedDispatcher{result: wire.ActionResultPayload{
+				Status: wire.ActionStatusSuccess,
+			}}
+			pruner := maintenance.NewPruner(disp)
+
+			node := &db.Node{
+				NodeID:   "node-1",
+				Hostname: "node-1.local",
+				AgentID:  sql.NullString{String: "agent-1", Valid: true},
+			}
+
+			pruner.Prune(
+				context.Background(),
+				node,
+				config.PrunePolicyConfig{Containers: true},
+				testCase.dryRun,
+				false,
+			)
+
+			if disp.lastOptions == nil {
+				t.Fatal("nothing was dispatched")
+			}
+
+			if disp.lastOptions.ReadOnly != testCase.wantReadOnly {
+				t.Errorf("ReadOnly = %v, want %v", disp.lastOptions.ReadOnly, testCase.wantReadOnly)
+			}
+		})
+	}
+}
+
 type scriptedDispatcher struct {
 	result wire.ActionResultPayload
 	err    error
+	// lastOptions records what was dispatched, for tests asserting on the dispatch itself rather
+	// than on the outcome.
+	lastOptions *dispatcher.Options
 }
 
 func (sdp *scriptedDispatcher) Run(
 	_ context.Context,
-	_ *dispatcher.Options,
+	opts *dispatcher.Options,
 ) (wire.ActionResultPayload, error) {
+	sdp.lastOptions = opts
+
 	return sdp.result, sdp.err
 }
 
@@ -743,6 +796,87 @@ func TestRunner_PlanNodePrune_ReturnsDryRunTarget(t *testing.T) {
 
 	if got := disp.lastParams["node-1"]["protect_override"]; got != "false" {
 		t.Errorf("protect_override param = %q, want %q (preview never overrides)", got, "false")
+	}
+}
+
+// TestRunner_PlanNodePrune_QuarantinedNodeStillPlans: a quarantine blocks mutations, and a preview
+// is not one. Refusing to preview a quarantined node would withhold exactly the information an
+// operator needs to decide whether to acknowledge the block.
+func TestRunner_PlanNodePrune_QuarantinedNodeStillPlans(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestNode(t, queries, "node-1", "agent-1", "online")
+	seedNodeQuarantine(t, queries, "node-1")
+
+	disp := &fakeDispatcher{}
+	pruner := maintenance.NewPruner(disp)
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil)
+
+	jobs := newTestPruneJobs(t, &config.PruneJobConfig{
+		Enabled:  true,
+		Schedule: "30 4 * * 0",
+		Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+		Policy:   config.PrunePolicyConfig{Containers: true},
+	})
+
+	runner := maintenance.NewRunner(
+		queries, refresher, pruner, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+	)
+
+	target, err := runner.PlanNodePrune(context.Background(), "node-1")
+	if err != nil {
+		t.Fatalf("PlanNodePrune: %v", err)
+	}
+
+	if target.Result != "would_prune" {
+		t.Fatalf("Result = %q (%s), want would_prune", target.Result, target.Detail)
+	}
+}
+
+// seedNodeQuarantine blocks a node the way production does: an intent, then a settle that records
+// an indeterminate outcome and attaches the block in the same transaction.
+func seedNodeQuarantine(t *testing.T, queries *db.Queries, nodeID string) {
+	t.Helper()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	operationID := "op-" + nodeID
+
+	err := queries.AcquireActionIntent(ctx, &db.ActionIntent{
+		OperationID: operationID,
+		Trigger:     string(audit.TriggerSchedule),
+		Actor:       "scheduler",
+		TargetType:  string(audit.TargetNode),
+		TargetID:    nodeID,
+		Action:      "node.prune",
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("acquire intent: %v", err)
+	}
+
+	claimed, err := queries.SettleAction(ctx, &db.SettleActionParams{
+		Audit: db.InsertAuditEventParams{
+			OperationID: operationID,
+			Trigger:     string(audit.TriggerSchedule),
+			Actor:       "scheduler",
+			TargetType:  string(audit.TargetNode),
+			TargetID:    nodeID,
+			Action:      "node.prune",
+			Result:      string(audit.ResultIndeterminate),
+			StartedAt:   now,
+		},
+		Quarantine: &db.ActionQuarantine{
+			TargetType:  string(audit.TargetNode),
+			TargetID:    nodeID,
+			OperationID: operationID,
+			Reason:      "indeterminate_outcome",
+			CreatedAt:   now,
+		},
+	})
+	if err != nil || !claimed {
+		t.Fatalf("seed quarantine: claimed=%v err=%v", claimed, err)
 	}
 }
 

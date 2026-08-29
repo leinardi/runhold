@@ -62,6 +62,13 @@ func startBackgroundWork(ctx context.Context, srv *server.Server, cfg *config.Co
 	// while no agent session can exist yet. See Server.ReconcileAgentLiveness.
 	srv.ReconcileAgentLiveness(ctx)
 
+	// Also before the listener: a crash can leave an action intent holding a target's dispatch
+	// lease, and the startup pass settles every one of them — regardless of age, since none can
+	// belong to this process — into indeterminate outcomes plus quarantines. Running it before
+	// accepting requests means no caller sees a target leased by a dead operation.
+	// See Server.StartIntentSweep.
+	srv.StartIntentSweep(ctx)
+
 	// StartNotifications must run before StartupSweep: the sweep can publish image_check.stale
 	// (images.md §9.10.4) once its timer fires, and the notifier only sees events published after
 	// it has subscribed — the bus has no history/replay, so a sweep that publishes before the

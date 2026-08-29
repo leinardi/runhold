@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -207,10 +208,17 @@ func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
 		TargetType: audit.TargetContainer,
 		TargetName: cont.Name,
 		NodeID:     cont.NodeID.String,
+		// Reads never take the lease: see Options.ReadOnly.
+		ReadOnly: true,
 	})
 }
 
 // Remove handles DELETE /api/containers/{id}.
+//
+// The removal and its inventory cleanup run on the operation context, which deliberately outlives
+// the request that started them.
+//
+//nolint:contextcheck // detaching from the request context is the point, not an oversight.
 func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	containerID := chi.URLParam(req, "id")
 
@@ -262,7 +270,12 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	prevState := buildContainerPrevState(cont)
 
-	result, err := hdl.dispatcher.Run(req.Context(), &dispatcher.Options{
+	// The removal and the inventory-row cleanup that follows it are the operation's work, not the
+	// request's: a disconnect must not leave a removed container still listed.
+	operation := opctx.Detach(req.Context(), 0)
+	defer operation.Cancel()
+
+	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
 		AgentID:    cont.AgentID.String,
 		Action:     wire.ActionContainerRemove,
 		TargetID:   containerID,
@@ -283,7 +296,7 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	delErr := hdl.queries.DeleteContainerByID(req.Context(), containerID)
+	delErr := hdl.queries.DeleteContainerByID(operation.Ctx, containerID)
 	if delErr != nil {
 		logger.L().Warn("delete container row",
 			slog.String("container_id", containerID),
@@ -352,19 +365,11 @@ func buildContainerPrevState(cont *db.Container) string {
 	return string(data)
 }
 
+// writeDispatchError delegates to the shared mapper so every dispatching handler reports the
+// action-lifecycle outcomes identically -- timeout, target busy, target quarantined, and the
+// performed-but-unrecorded case.
 func writeDispatchError(resp http.ResponseWriter, err error) {
-	if errors.Is(err, dispatcher.ErrAgentTimeout) {
-		apierr.WriteError(
-			resp,
-			http.StatusGatewayTimeout,
-			"timeout",
-			"agent did not respond in time",
-		)
-
-		return
-	}
-
-	apierr.WriteInternalError(resp, err)
+	apierr.WriteDispatchError(resp, err)
 }
 
 func writeInspectResult(

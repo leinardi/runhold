@@ -22,6 +22,7 @@ package maintenance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -94,9 +95,21 @@ func (pr *Pruner) Prune(
 		TargetName: node.Hostname,
 		NodeID:     node.NodeID,
 		Params:     prunePolicyParams(policy, dryRun, override),
+		// A dry run asks the agent what a prune would remove and removes nothing, so it must not
+		// take the node's dispatch lease or be refused while the node is quarantined — seeing what
+		// a prune would do is exactly the diagnostic an operator needs before acknowledging one.
+		ReadOnly: dryRun,
 	})
 
 	switch {
+	case errors.Is(err, dispatcher.ErrTargetBusy),
+		errors.Is(err, dispatcher.ErrTargetQuarantined):
+		// A guard doing its job is not a failed prune. Reported as a failure it would set
+		// metrics.RecordPruneRun(true), fire the critical prune.failed notification and raise a
+		// Dashboard problem — paging someone because the controller correctly declined to run a
+		// second prune against a node whose last one is unaccounted for.
+		target.Result = resultSkipped
+		target.Detail = "skipped: " + err.Error()
 	case err != nil:
 		target.Result = resultFailed
 		target.Detail = err.Error()
@@ -111,6 +124,13 @@ func (pr *Pruner) Prune(
 	}
 
 	target.DurationMS = time.Since(start).Milliseconds()
+
+	// A skipped target was never dispatched, so it is not a prune run at all — counting it would
+	// inflate the prune-run total with work that did not happen, and the sibling guard in
+	// Runner.evaluatePruneTarget (which returns before reaching here) records nothing either.
+	if target.Result == resultSkipped {
+		return target
+	}
 
 	metrics.RecordPruneRun(target.Result == resultFailed)
 

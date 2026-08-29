@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
@@ -1022,6 +1023,26 @@ func (rn *Runner) evaluatePruneTarget(
 		}
 	}
 
+	// Same guard as digest refresh: a node whose last prune outcome was never resolved is passed
+	// over with the reason, rather than dispatched a second prune and reported as a failure. A dry
+	// run is exempt — it removes nothing, and a preview of what a prune would do is what an
+	// operator needs in order to decide whether to acknowledge the block.
+	reason, blocked := "", false
+	if !dryRun {
+		reason, blocked = rn.quarantineReason(ctx, string(audit.TargetNode), node.NodeID)
+	}
+
+	if blocked {
+		return TargetResult{
+			ServiceID:  node.NodeID,
+			Service:    node.Hostname,
+			Node:       node.NodeID,
+			Result:     resultSkipped,
+			Detail:     quarantineSkipDetail(reason),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+
 	return rn.pruner.Prune(ctx, node, policy, dryRun, override)
 }
 
@@ -1127,6 +1148,22 @@ func (rn *Runner) evaluateTarget(
 		return target
 	}
 
+	// A quarantined target's last mutation may still be running on the node, so the next cron tick
+	// must not fire a second one alongside it. Consulted here, during target resolution, rather
+	// than left to the dispatcher's lease: a scheduled run reports the target as skipped with the
+	// reason, which is what an operator needs to see in the run report.
+	if reason, blocked := rn.quarantineReason(
+		ctx,
+		string(audit.TargetService),
+		svc.ServiceID,
+	); blocked {
+		target.Result = resultSkipped
+		target.Detail = quarantineSkipDetail(reason)
+		target.DurationMS = time.Since(start).Milliseconds()
+
+		return target
+	}
+
 	eval, err := rn.refresher.Evaluate(ctx, svc, false)
 	if err != nil {
 		target.Result = resultFailed
@@ -1181,6 +1218,13 @@ func (rn *Runner) applyEligibleTarget(
 	applyResult, applyErr := rn.refresher.Apply(ctx, svc, eval, actor)
 
 	switch {
+	case errors.Is(applyErr, dispatcher.ErrTargetBusy),
+		errors.Is(applyErr, dispatcher.ErrTargetQuarantined):
+		// The target became blocked between resolution and dispatch (a manual action won the lease,
+		// or an outcome settled as indeterminate in between). Nothing was dispatched, so this is a
+		// skip, not a failure — reporting it as failed would page someone over a working guard.
+		target.Result = resultSkipped
+		target.Detail = "skipped: " + applyErr.Error()
 	case applyErr != nil:
 		target.Result = resultFailed
 		target.Detail = applyErr.Error()
@@ -1195,6 +1239,37 @@ func (rn *Runner) applyEligibleTarget(
 		target.NewDigest = applyResult.NewDigest
 		target.Detail = "refreshed to new digest"
 	}
+}
+
+// quarantineReason reports whether a service is blocked from dispatch, and why.
+//
+// A lookup failure is deliberately not treated as "blocked": the scheduled path already fails
+// closed at dispatch, where the intent lease and the dispatcher's own quarantine check run inside
+// the same transaction as the mutation. Blocking here on a transient read error would turn a
+// database hiccup into a silently skipped maintenance window.
+func (rn *Runner) quarantineReason(
+	ctx context.Context,
+	targetType, targetID string,
+) (string, bool) {
+	quarantine, err := rn.queries.GetActionQuarantine(ctx, targetType, targetID)
+	if err != nil {
+		if !errors.Is(err, db.ErrNoQuarantine) {
+			logger.L().Warn("check action quarantine",
+				slog.String("target_type", targetType),
+				slog.String("target_id", targetID),
+				slog.String("err", err.Error()))
+		}
+
+		return "", false
+	}
+
+	return quarantine.Reason, true
+}
+
+// quarantineSkipDetail is the run-report text for a target passed over because it is quarantined.
+func quarantineSkipDetail(reason string) string {
+	return "skipped: quarantined after an unresolved outcome (" + reason +
+		"); acknowledge it to unblock"
 }
 
 // registryFailureDetail returns the run-report detail text for a ClassRegistryFailure target.

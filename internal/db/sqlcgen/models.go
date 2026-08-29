@@ -8,6 +8,28 @@ import (
 	"database/sql"
 )
 
+type ActionIntent struct {
+	OperationID string
+	Trigger     string
+	Actor       string
+	TargetType  string
+	TargetID    string
+	TargetName  sql.NullString
+	NodeID      sql.NullString
+	Action      string
+	PrevState   sql.NullString
+	RunID       sql.NullString
+	StartedAt   string
+}
+
+type ActionQuarantine struct {
+	TargetType  string
+	TargetID    string
+	OperationID string
+	Reason      string
+	CreatedAt   string
+}
+
 type Agent struct {
 	AgentID       string
 	TokenHash     string

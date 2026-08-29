@@ -41,6 +41,7 @@ import (
 	apiLogs "github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/api/nodes"
+	"github.com/leinardi/runhold/internal/api/quarantines"
 	"github.com/leinardi/runhold/internal/api/secrets"
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/api/stream"
@@ -99,6 +100,7 @@ type Server struct {
 	volumesHdl         *volumes.Handler
 	configsHdl         *configs.Handler
 	secretsHdl         *secrets.Handler
+	quarantinesHdl     *quarantines.Handler
 	logsHdl            *apiLogs.Handler
 	streamHdl          *stream.Handler
 	terminalHdl        *apiTerminal.Handler
@@ -125,10 +127,19 @@ type busAuditor struct {
 func (ba *busAuditor) Record(ctx context.Context, evt *audit.Event) error {
 	err := ba.inner.Record(ctx, evt)
 	if err == nil {
-		ba.bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent, Payload: *evt})
+		ba.PublishAudit(evt)
 	}
 
 	return err //nolint:wrapcheck // pass-through; the inner auditor already provides error context
+}
+
+// PublishAudit announces an already-recorded audit event, satisfying dispatcher.AuditPublisher.
+//
+// The dispatcher appends its own events inside the settle transaction rather than through Record,
+// so that exactly one event exists per operation even when a completing action races the sweep;
+// this is how those events still reach the browser stream.
+func (ba *busAuditor) PublishAudit(evt *audit.Event) {
+	ba.bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent, Payload: *evt})
 }
 
 // New constructs a Server wired with all routes.
@@ -152,7 +163,7 @@ func New(
 	bus := eventbus.New()
 	agentHub := hub.New(queries, bus)
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
-	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor)
+	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor, queries)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
 	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
@@ -172,6 +183,7 @@ func New(
 	volumesHdl := volumes.New(queries, consumerProjector)
 	configsHdl := configs.New(queries, consumerProjector)
 	secretsHdl := secrets.New(queries, consumerProjector)
+	quarantinesHdl := quarantines.New(queries, wrappedAuditor)
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
@@ -226,6 +238,7 @@ func New(
 		volumesHdl:         volumesHdl,
 		configsHdl:         configsHdl,
 		secretsHdl:         secretsHdl,
+		quarantinesHdl:     quarantinesHdl,
 		logsHdl:            logsHdl,
 		streamHdl:          streamHdl,
 		terminalHdl:        terminalHdl,
@@ -422,6 +435,22 @@ func (srv *Server) StartServiceUpdateHistoryRetention(
 	}()
 }
 
+// StartIntentSweep starts the orphaned-action-intent sweep.
+//
+// Every mutating action writes an intent before dispatching, and that row is the target's dispatch
+// lease. A controller that dies between dispatching and settling therefore leaves the lease held
+// with nobody to release it; the sweep converts such an intent into an indeterminate audit event
+// plus a quarantine, in one transaction, so the target is never momentarily unguarded.
+//
+// The startup pass settles every intent, not just expired ones: this process has not dispatched
+// anything yet, so any intent already in the table was left by a previous controller and no live
+// operation owns it. Waiting out IntentExpiry would instead leave those targets leased — and every
+// caller 409'd — for up to fifteen more minutes after a crash.
+func (srv *Server) StartIntentSweep(ctx context.Context) {
+	srv.dispatcher.SweepAllIntents(ctx, time.Now().UTC())
+	srv.dispatcher.StartIntentSweep(ctx)
+}
+
 // StartMaintenance recovers any run left in "running" status by a previous crash — this must
 // happen before the scheduler starts dispatching, so a crash never leaves a stale row masking a
 // real in-flight run (maintenance.md §10.11) — then starts the maintenance scheduler.
@@ -615,6 +644,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 				srv.imagesHdl.RefreshHistoryFailed,
 			)
 
+			// Action quarantines (v0.6 Phase 3) — reading which targets are blocked is a
+			// diagnostic, so viewer role suffices; clearing one is admin-only, below.
+			protectedRouter.Get("/quarantines", srv.quarantinesHdl.List)
+
 			// Maintenance jobs and run reports (v0.4a) — viewer role sufficient for reads.
 			protectedRouter.Get("/jobs", srv.jobsHdl.List)
 			protectedRouter.Get("/maintenance/runs", srv.jobsHdl.ListRuns)
@@ -627,6 +660,11 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Post("/services/{id}/restart", srv.servicesHdl.Restart)
 				adminRouter.Post("/services/{id}/refresh-digest", srv.servicesHdl.RefreshDigest)
 				adminRouter.Delete("/services/{id}", srv.servicesHdl.Remove)
+				adminRouter.Post(
+					"/quarantines/{targetType}/{targetId}/acknowledge",
+					srv.quarantinesHdl.Acknowledge,
+				)
+
 				adminRouter.Post("/containers/{id}/restart", srv.containersHdl.Restart)
 				adminRouter.Post("/containers/{id}/stop", srv.containersHdl.Stop)
 				adminRouter.Delete("/containers/{id}", srv.containersHdl.Remove)

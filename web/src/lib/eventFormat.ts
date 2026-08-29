@@ -21,8 +21,12 @@ export function fmtEventTime(dateStr: string): string {
   return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-export function eventKind(result: string): 'ok' | 'danger' | 'warn' {
+export function eventKind(result: string): 'ok' | 'danger' | 'warn' | 'unknown' {
   if (result === 'success') return 'ok'
   if (result === 'failure') return 'danger'
+  // `indeterminate` is not a milder failure: it means the mutation may or may not have taken
+  // effect, and the target is blocked until an operator says otherwise. Rendering it as `warn`
+  // alongside `partial` would read as "mostly fine", which is the one thing it is not.
+  if (result === 'indeterminate') return 'unknown'
   return 'warn'
 }

@@ -28,7 +28,7 @@ export interface ListAuditParams {
   targetType?: string
   targetId?: string
   action?: string
-  result?: 'success' | 'failure' | 'partial'
+  result?: 'success' | 'failure' | 'partial' | 'indeterminate'
   runId?: string
   since?: string
   until?: string

@@ -366,6 +366,114 @@ func TestRunner_Run_DigestRefresh_AppliesEligibleService(t *testing.T) {
 	}
 }
 
+// A quarantined target is one whose last mutation's outcome was never resolved, so it may still be
+// running on the node. The next scheduled tick must not fire a second refresh alongside it — and
+// the run report must say why the target was passed over, not silently omit it.
+func TestRunner_Run_DigestRefresh_SkipsQuarantinedService(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-quarantined", "agent-1", nil)
+	seedQuarantine(t, queries, "svc-quarantined")
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-quarantined": {
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}}
+	disp := &fakeDispatcher{}
+	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if disp.calls != 0 {
+		t.Fatalf("dispatcher calls = %d, want 0 — a quarantined target must not be dispatched",
+			disp.calls)
+	}
+
+	if report.Summary.Skipped != 1 || report.Summary.Updated != 0 {
+		t.Fatalf("summary = %+v, want exactly one skipped and nothing updated", report.Summary)
+	}
+
+	if len(report.Targets) != 1 {
+		t.Fatalf("targets = %d, want 1", len(report.Targets))
+	}
+
+	if !strings.Contains(report.Targets[0].Detail, "quarantined") {
+		t.Errorf("detail = %q, want it to name the quarantine as the reason",
+			report.Targets[0].Detail)
+	}
+}
+
+// seedQuarantine blocks a service the way production does: an intent, then a settle that records
+// an indeterminate outcome and attaches the block in the same transaction.
+func seedQuarantine(t *testing.T, queries *db.Queries, serviceID string) {
+	t.Helper()
+
+	ctx := context.Background()
+	now := time.Now().UTC()
+	operationID := "op-" + serviceID
+
+	err := queries.AcquireActionIntent(ctx, &db.ActionIntent{
+		OperationID: operationID,
+		Trigger:     string(audit.TriggerSchedule),
+		Actor:       "scheduler",
+		TargetType:  string(audit.TargetService),
+		TargetID:    serviceID,
+		Action:      "image.digest.refresh",
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("acquire intent: %v", err)
+	}
+
+	claimed, err := queries.SettleAction(ctx, &db.SettleActionParams{
+		Audit: db.InsertAuditEventParams{
+			OperationID: operationID,
+			Trigger:     string(audit.TriggerSchedule),
+			Actor:       "scheduler",
+			TargetType:  string(audit.TargetService),
+			TargetID:    serviceID,
+			Action:      "image.digest.refresh",
+			Result:      string(audit.ResultIndeterminate),
+			StartedAt:   now,
+		},
+		Quarantine: &db.ActionQuarantine{
+			TargetType:  string(audit.TargetService),
+			TargetID:    serviceID,
+			OperationID: operationID,
+			Reason:      "indeterminate_outcome",
+			CreatedAt:   now,
+		},
+	})
+	if err != nil {
+		t.Fatalf("settle indeterminate: %v", err)
+	}
+
+	if !claimed {
+		t.Fatal("seeded settle did not claim its intent")
+	}
+}
+
 func TestRunner_Run_DryRun_NeverDispatches(t *testing.T) {
 	t.Parallel()
 

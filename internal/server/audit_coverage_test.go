@@ -32,6 +32,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -58,7 +60,7 @@ var auditCoverageCases = []struct {
 	// verify overrides the generic 202+operationId assertion below for routes whose response
 	// shape or timing doesn't fit it (e.g. the async maintenance job trigger). When set, the
 	// generic block is skipped entirely and this func is run instead.
-	verify func(t *testing.T, ctx context.Context, testSrvURL string)
+	verify func(t *testing.T, ctx context.Context, testSrvURL string, queries *db.Queries)
 }{
 	{
 		name:       "container restart",
@@ -109,6 +111,14 @@ var auditCoverageCases = []struct {
 		specRoute:  "POST /api/nodes/{nodeId}/prune/plan",
 		wantAction: string(wire.ActionNodePrune),
 		verify:     verifyNodePrunePlanAudit,
+	},
+	{
+		name:       "quarantine acknowledge",
+		method:     http.MethodPost,
+		path:       "/api/quarantines/container/" + auditTestQuarantineID + "/acknowledge",
+		specRoute:  "POST /api/quarantines/{targetType}/{targetId}/acknowledge",
+		wantAction: "quarantine.acknowledge",
+		verify:     verifyQuarantineAcknowledgeAudit,
 	},
 	{
 		// Must run last: relies on the container/service remove cases above having already
@@ -249,7 +259,109 @@ func seedAuditInventory(
 // generic driver above: its response is a single TargetResult (200 OK), not the generic
 // 202+operationId shape — the underlying node.prune dispatch is still audited automatically
 // (dispatcher.Run), so this polls /api/audit the same way verifyMaintenanceJobRunAudit does.
-func verifyNodePrunePlanAudit(t *testing.T, ctx context.Context, testSrvURL string) {
+// auditTestQuarantineID is the target the quarantine-acknowledgement case seeds and clears.
+const auditTestQuarantineID = "ctr-quarantined-fixture"
+
+// verifyQuarantineAcknowledgeAudit seeds a quarantine, acknowledges it through the admin endpoint,
+// and asserts both that the block is gone and that clearing it was audited.
+//
+// The quarantine is seeded directly rather than driven through a real indeterminate outcome: no
+// shipped endpoint sets QuarantineOnIndeterminate yet (Phase 6's Compose refresh is the first), and
+// this case exists to prove the acknowledgement is audited, not to re-test how quarantines arise —
+// internal/dispatcher covers that.
+func verifyQuarantineAcknowledgeAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	queries *db.Queries,
+) {
+	t.Helper()
+
+	// A quarantine only ever exists alongside the audit event that created it, so seed it the way
+	// production does: acquire the intent, then settle it as indeterminate with the block attached.
+	seededAt := time.Now().UTC()
+
+	require.NoError(t, queries.AcquireActionIntent(ctx, &db.ActionIntent{
+		OperationID: "op-quarantine-fixture",
+		Trigger:     string(audit.TriggerManual),
+		Actor:       "fixture",
+		TargetType:  string(audit.TargetContainer),
+		TargetID:    auditTestQuarantineID,
+		Action:      "container.restart",
+		StartedAt:   seededAt,
+	}), "seed intent")
+
+	claimed, err := queries.SettleAction(ctx, &db.SettleActionParams{
+		Audit: db.InsertAuditEventParams{
+			OperationID: "op-quarantine-fixture",
+			Trigger:     string(audit.TriggerManual),
+			Actor:       "fixture",
+			TargetType:  string(audit.TargetContainer),
+			TargetID:    auditTestQuarantineID,
+			Action:      "container.restart",
+			Result:      string(audit.ResultIndeterminate),
+			StartedAt:   seededAt,
+		},
+		Quarantine: &db.ActionQuarantine{
+			TargetType:  string(audit.TargetContainer),
+			TargetID:    auditTestQuarantineID,
+			OperationID: "op-quarantine-fixture",
+			Reason:      "indeterminate_outcome",
+			CreatedAt:   seededAt,
+		},
+	})
+	require.NoError(t, err, "seed quarantine")
+	require.True(t, claimed, "seeded settle must claim its intent")
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/quarantines/container/"+auditTestQuarantineID+"/acknowledge",
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	_, err = queries.GetActionQuarantine(ctx, string(audit.TargetContainer), auditTestQuarantineID)
+	require.ErrorIs(t, err, db.ErrNoQuarantine, "acknowledgement must clear the block")
+
+	require.Eventually(t, func() bool {
+		auditResp, getErr := doGet(
+			ctx, testSrvURL,
+			"/api/audit?target_id="+auditTestQuarantineID+"&action=quarantine.acknowledge",
+		)
+		if getErr != nil {
+			return false
+		}
+
+		defer auditResp.Body.Close()
+
+		var body struct {
+			Events []struct {
+				Action string `json:"action"`
+			} `json:"events"`
+		}
+
+		if json.NewDecoder(auditResp.Body).Decode(&body) != nil {
+			return false
+		}
+
+		return len(body.Events) == 1
+	}, waitTimeout, waitPoll, "clearing a quarantine must be audited")
+}
+
+func verifyNodePrunePlanAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	_ *db.Queries,
+) {
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(
@@ -309,7 +421,12 @@ func nodePruneAuditRecorded(ctx context.Context, testSrvURL string) bool {
 // generic driver above: a real (non-dry-run) trigger responds 202 with a runId, not an
 // operationId, and its job.run audit event is only recorded once the background run finishes —
 // so this polls /api/audit instead of asserting on the initial response body.
-func verifyMaintenanceJobRunAudit(t *testing.T, ctx context.Context, testSrvURL string) {
+func verifyMaintenanceJobRunAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	_ *db.Queries,
+) {
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(
@@ -393,7 +510,7 @@ func apiObjectExists(ctx context.Context, testSrvURL, path string) bool {
 func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 	t.Parallel()
 
-	testSrv := newLiveServer(t, auditBootstrapToken)
+	testSrv, queries := newLiveServerWithQueries(t, auditBootstrapToken)
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, auditBootstrapToken)
 
 	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
@@ -426,7 +543,7 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 	for _, testCase := range auditCoverageCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			if testCase.verify != nil {
-				testCase.verify(t, ctx, testSrv.URL)
+				testCase.verify(t, ctx, testSrv.URL, queries)
 
 				return
 			}
