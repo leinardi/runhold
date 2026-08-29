@@ -28,6 +28,7 @@
      .badge     runtime condition badge (named operational condition tags)
      .typechip  workload type chip (Swarm · Compose · Standalone)
      .stale     stale-data marker
+     .safe      removal-safety answer (safe / in use / unknown)
      .chip      filter chip (list-view filter toggles)
      .qa        quick-action toolbar + .iconact icon buttons
    ============================================================================ */
@@ -201,6 +202,39 @@
 .sbadge .livedot {
   animation: dlpulse 1.9s var(--ease-out) infinite;
   border-radius: 50%;
+}
+
+/* ---- Removal safety — consumer answer (v0.6) ----------------------------
+   Three states, not two. `safe` and `in use` are decided answers; `unknown`
+   means the consumer inventory needed to decide was stale, incomplete, or from
+   an offline or degraded agent, and must never read as either of the others.
+   Global rather than scoped because more than one surface renders it: the
+   Safe-to-remove cell and the volumes Protected chip both use it. */
+.safe {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-caption);
+}
+
+.safe.yes {
+  color: var(--ok-fg);
+}
+
+.safe.no {
+  color: var(--fg-subtle);
+}
+
+.safe.unknown {
+  color: var(--warn-fg);
+}
+
+/* The safety cell's tooltip trigger is focusable, so it shows the ring like any
+   other control. */
+.safe:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 /* ---- Update badge — policy outcome (always with a tooltip) --------------- */

@@ -1974,6 +1974,13 @@ button {
     color: var(--fg-subtle);
 }
 
+/* Consumer inventory can fail to establish either answer: stale, incomplete, offline or degraded
+   agent inventory reports unknown, never safe (resources.md, data-model.md). It gets its own
+   colour so it cannot be mistaken for either of the two decided states. */
+.safe.unknown {
+    color: var(--warn-fg);
+}
+
 /* ---- Settings ----------------------------------------------------------- */
 .settings-grid {
     display: grid;

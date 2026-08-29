@@ -26,8 +26,9 @@ a `.tbl` table. Every `<td>` carries a `data-label` attribute for the mobile `.t
 The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a Remove button gated by the safe-to-remove
 status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
 
-> **Implementation availability:** v0.5 renders Inspect and a blocked Remove affordance; consumer
-> inventory is not yet available, so Show consumers and safety-gated removal become live in v0.6.
+> **Implementation availability:** Show consumers is live as of v0.6. Remove stays disabled until
+> v0.6 Phase 3 ships the removal endpoints, but its tooltip now names the real reason — in use,
+> consumers unknown, or a driver/scope Runhold does not support removing.
 
 ## Filter Bar
 
@@ -43,17 +44,19 @@ Each resource tab has its own filter bar with a consistent structure:
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no rows match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
 
-> **Implementation availability:** v0.5 provides Search and Tally. The **Safe to remove** chip
-> becomes live in v0.6 with consumer inventory; it must not appear from incomplete safety data.
+> **Implementation availability:** live as of v0.6. The **Safe to remove** chip shows only
+> resources whose consumer answer is `safe`; `unknown` is excluded, since it means the evidence
+> needed to prove nothing is using the resource was missing.
 
 ## Networks
 
 Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Actions.
 
-> **Implementation availability:** v0.5 exposes the metadata-backed Name, Driver, Scope,
-> Attachable, and Internal columns. **Used by** and **Safe to remove?** become live in v0.6, after
-> consumer inventory combines container attachments with Swarm and Compose service references.
-> Missing, stale, or offline-agent inventory renders safety as **Unknown**, never as safe.
+> **Implementation availability:** live as of v0.6. **Used by** and **Safe to remove?** combine
+> container attachments with Swarm service references. Missing, stale, or offline-agent inventory
+> renders safety as **Unknown**, never as safe. Compose project-level declarations arrive in
+> v0.6 Phase 6.2, so a network declared only by a fully-stopped Compose project still reads as
+> unused until then.
 
 Actions:
 
@@ -65,10 +68,10 @@ Actions:
 
 Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim candidate?, Actions.
 
-> **Implementation availability:** v0.5 exposes Name, Driver, Scope, and Mountpoint metadata. Scope
-> is retained because volumes are node-scoped in current inventory. **Used by**, **Last seen used**,
-> **Protected?**, and **Reclaim candidate?** become live in v0.6 with volume consumer and usage
-> inventory.
+> **Implementation availability:** live as of v0.6. Scope is retained because volumes are
+> node-scoped; identity is (name, agent). **Used by**, **Last seen used**, **Protected?**, and
+> **Reclaim candidate?** are backed by mount references, the protect label, and the observation
+> and idle thresholds in `resources.reclaim_candidate_after`.
 
 Actions:
 
@@ -84,10 +87,10 @@ network, config, and secret removal.
 
 Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
 
-> **Implementation availability:** v0.5 exposes metadata-backed columns only. **Used by services**
-> and **Safe to remove?** become live in v0.6, when service-reference inventory includes Swarm and
-> Compose services, including scaled-to-zero services. Missing or stale reference data renders
-> safety as **Unknown**, never as safe.
+> **Implementation availability:** live as of v0.6. **Used by services** and **Safe to remove?**
+> come from Swarm service references, including scaled-to-zero services, which still hold what
+> they declare. Config and secret objects are Swarm-only, so that reference set is the complete
+> answer. Missing or stale reference data renders safety as **Unknown**, never as safe.
 >
 > **Metadata only** — secret values are never shown or stored by Runhold. See [Security](../security.md).
 

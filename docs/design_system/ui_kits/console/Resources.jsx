@@ -37,10 +37,18 @@ const RES_TABS = [
   { id: "images", label: "Images", icon: "layers" }
 ];
 
-function SafeCell({ ok }) {
-  return ok
-      ? <span className="safe yes"><Icon name="check" size={13} />Safe to remove</span>
-      : <span className="safe no"><Icon name="lock" size={13} />In use</span>;
+/* Three states, not two. `safe` and `in-use` are decided answers; `unknown` means the consumer
+   inventory needed to decide was stale, incomplete, or from an offline or degraded agent. It must
+   never be rendered as either of the other two — showing it as "safe" is precisely the falsely-safe
+   answer the consumer model exists to prevent. Pass `state` as "safe" | "in-use" | "unknown". */
+function SafeCell({ state }) {
+  if (state === "safe") {
+    return <span className="safe yes"><Icon name="check" size={13} />Safe to remove</span>;
+  }
+  if (state === "in-use") {
+    return <span className="safe no"><Icon name="lock" size={13} />In use</span>;
+  }
+  return <span className="safe unknown"><Icon name="circle-help" size={13} />Unknown</span>;
 }
 
 function Bool({ v }) {
@@ -145,7 +153,7 @@ function Resources({ data, onPreflight }) {
                             <td data-label="Attachable"><Bool v={n.attachable} /></td>
                             <td data-label="Internal"><Bool v={n.internal} /></td>
                             <td data-label="Used by" className="num">{n.usedBy}</td>
-                            <td data-label="Safe to remove?"><SafeCell ok={n.removable} /></td>
+                            <td data-label="Safe to remove?"><SafeCell state={n.removable ? "safe" : "in-use"} /></td>
                             <td className="col-actions"><ResActions removable={n.removable}
                                                                     onRemove={() => onPreflight({ kind: "network", name: n.name })} /></td>
                           </tr>
@@ -202,7 +210,7 @@ function Resources({ data, onPreflight }) {
                             <td data-label="Labels">{c.labels && c.labels.length ? c.labels.map((l) => <span key={l}
                                                                                                              className="label-chip mono">{l}</span>) :
                                 <span className="subtle">—</span>}</td>
-                            <td data-label="Safe to remove?"><SafeCell ok={c.removable} /></td>
+                            <td data-label="Safe to remove?"><SafeCell state={c.removable ? "safe" : "in-use"} /></td>
                             <td className="col-actions"><ResActions removable={c.removable}
                                                                     onRemove={() => onPreflight({ kind: "config", name: c.name })} /></td>
                           </tr>
@@ -228,7 +236,7 @@ function Resources({ data, onPreflight }) {
                               <td data-label="Created" className="subtle">{s.created}</td>
                               <td data-label="Used by services" className="num">{s.usedBy}</td>
                               <td data-label="Labels"><span className="subtle">—</span></td>
-                              <td data-label="Safe to remove?"><SafeCell ok={s.removable} /></td>
+                              <td data-label="Safe to remove?"><SafeCell state={s.removable ? "safe" : "in-use"} /></td>
                               <td className="col-actions"><ResActions removable={s.removable}
                                                                       onRemove={() => onPreflight({ kind: "secret", name: s.name })} /></td>
                             </tr>

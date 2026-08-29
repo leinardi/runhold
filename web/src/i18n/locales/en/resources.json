@@ -21,6 +21,8 @@
         "scope": "Scope",
         "attachable": "Attachable",
         "internal": "Internal",
+        "usedBy": "Used by",
+        "safeToRemove": "Safe to remove?",
         "actions": "Actions"
       },
       "volumes": {
@@ -28,20 +30,30 @@
         "driver": "Driver",
         "scope": "Scope",
         "mountpoint": "Mountpoint",
+        "usedBy": "Used by",
+        "lastSeenUsed": "Last seen used",
+        "protected": "Protected?",
+        "reclaimCandidate": "Reclaim candidate?",
+        "protectedYes": "Protected",
+        "reclaimCandidateYes": "candidate",
         "actions": "Actions"
       },
       "configs": {
         "name": "Name",
         "created": "Created",
+        "usedBy": "Used by services",
         "labels": "Labels",
+        "safeToRemove": "Safe to remove?",
         "actions": "Actions"
       },
       "secrets": {
         "name": "Name",
         "created": "Created",
+        "usedBy": "Used by services",
         "labels": "Labels",
-        "actions": "Actions",
-        "metadataOnly": "Metadata only — secret values are never shown."
+        "safeToRemove": "Safe to remove?",
+        "metadataOnly": "Metadata only — secret values are never shown.",
+        "actions": "Actions"
       }
     },
     "images": {
@@ -75,7 +87,11 @@
     "action": {
       "inspect": "Inspect",
       "remove": "Remove",
-      "usageUnavailable": "Usage information unavailable — removal blocked"
+      "showConsumers": "Show consumers",
+      "removeNotYetAvailable": "Removal arrives in a later release",
+      "removeBlockedInUse": "In use — removal blocked",
+      "removeBlockedUnknown": "Consumers unknown — removal blocked",
+      "removeBlockedInUseNamed": "In use by {names} — removal blocked"
     },
     "empty": {
       "networks": "No networks match this filter.",
@@ -88,6 +104,20 @@
         "heading": "No tracked images yet.",
         "body": "Images appear here once services or containers are discovered and image checks run."
       }
+    },
+    "safety": {
+      "safe": "Safe to remove",
+      "inUse": "In use",
+      "unknown": "Unknown",
+      "unknownFallback": "Consumer inventory is incomplete for this resource",
+      "filterChip": "Safe to remove"
+    },
+    "consumers": {
+      "heading": "Used by {count}",
+      "none": "Nothing is using this resource",
+      "typeContainer": "container",
+      "typeService": "service",
+      "andMore": "{names} +{count} more"
     }
   }
 }

@@ -22,7 +22,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX, RefreshCw } from '@lucide/vue'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX, RefreshCw, Check, Shield } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages } from '@/api/images'
@@ -30,10 +30,15 @@ import { checkImage } from '@/api/mutations'
 import { useToast } from '@/composables/useToast'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import FilterChip from '@/components/FilterChip.vue'
+import SafeToRemoveCell from '@/components/SafeToRemoveCell.vue'
+import ConsumersPopover from '@/components/ConsumersPopover.vue'
+import BlockedBtn from '@/components/BlockedBtn.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import type { components } from '@/api/types.gen'
 import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 
@@ -68,6 +73,9 @@ function searchQueryFromRoute(): string {
 
 const activeTab = ref<ResTab>(tabFromRouteParam(route.params['type']))
 const searchQuery = ref(searchQueryFromRoute())
+// Safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
+// removability there from Used by and Policy instead (resources.md).
+const safeOnly = ref(false)
 const sortKey = ref<string | null>(null)
 const sortDir = ref<SortDir>(null)
 
@@ -76,6 +84,7 @@ watch(
   (value) => {
     activeTab.value = tabFromRouteParam(value)
     searchQuery.value = searchQueryFromRoute()
+    safeOnly.value = false
     sortKey.value = null
     sortDir.value = null
   },
@@ -164,8 +173,32 @@ const filteredImages = computed(() =>
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
 
+type SafeToRemove = components['schemas']['SafeToRemove']
+
+// The chip shows only resources nothing is using. `unknown` is deliberately excluded: it means the
+// evidence needed to prove nothing is using the resource was missing, so including it would be the
+// falsely-safe answer the consumer model exists to prevent.
+function isSafe(row: { safeToRemove: SafeToRemove }): boolean {
+  return row.safeToRemove === 'safe'
+}
+
+function bySafety<T extends { safeToRemove: SafeToRemove }>(rows: T[]): T[] {
+  return safeOnly.value ? rows.filter(isSafe) : rows
+}
+
+// Live count on the chip reflects what turning it on would show, before the search filter — the
+// prototype counts the whole tab, so the number does not move as the user types.
+const safeCounts = computed(() => ({
+  networks: networks.value.filter(isSafe).length,
+  volumes: volumes.value.filter(isSafe).length,
+  configs: configs.value.filter(isSafe).length,
+  secrets: secrets.value.filter(isSafe).length,
+}))
+
+const supportsSafeFilter = computed(() => activeTab.value !== 'images')
+
 const filteredNetworks = computed(() =>
-  networks.value.filter(
+  bySafety(networks.value).filter(
     (n) =>
       !ql.value ||
       n.name.toLowerCase().includes(ql.value) ||
@@ -175,7 +208,7 @@ const filteredNetworks = computed(() =>
 )
 
 const filteredVolumes = computed(() =>
-  volumes.value.filter(
+  bySafety(volumes.value).filter(
     (v) =>
       !ql.value ||
       v.volumeName.toLowerCase().includes(ql.value) ||
@@ -184,24 +217,40 @@ const filteredVolumes = computed(() =>
 )
 
 const filteredConfigs = computed(() =>
-  configs.value.filter((c) => !ql.value || c.name.toLowerCase().includes(ql.value)),
+  bySafety(configs.value).filter((c) => !ql.value || c.name.toLowerCase().includes(ql.value)),
 )
 
 const filteredSecrets = computed(() =>
-  secrets.value.filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
+  bySafety(secrets.value).filter((s) => !ql.value || s.name.toLowerCase().includes(ql.value)),
 )
 
+// "Used by" is a count, and sortRows compares stringified values — String([]) and
+// String([{…}]) are both useless for ordering. Sort that one column on the array length instead,
+// so the canonical numeric SortTh behaves as the prototype specifies.
+function sortResourceRows<T extends { usedBy: unknown[] }>(
+  rows: T[],
+  key: string | null,
+  dir: SortDir,
+): T[] {
+  if (!key || !dir) return rows
+  if (key === 'usedBy') {
+    const factor = dir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => (a.usedBy.length - b.usedBy.length) * factor)
+  }
+  return sortRows(rows, key as keyof T, dir)
+}
+
 const sortedNetworks = computed(() =>
-  sortKey.value ? sortRows(filteredNetworks.value, sortKey.value as keyof typeof filteredNetworks.value[0], sortDir.value) : filteredNetworks.value,
+  sortResourceRows(filteredNetworks.value, sortKey.value, sortDir.value),
 )
 const sortedVolumes = computed(() =>
-  sortKey.value ? sortRows(filteredVolumes.value, sortKey.value as keyof typeof filteredVolumes.value[0], sortDir.value) : filteredVolumes.value,
+  sortResourceRows(filteredVolumes.value, sortKey.value, sortDir.value),
 )
 const sortedConfigs = computed(() =>
-  sortKey.value ? sortRows(filteredConfigs.value, sortKey.value as keyof typeof filteredConfigs.value[0], sortDir.value) : filteredConfigs.value,
+  sortResourceRows(filteredConfigs.value, sortKey.value, sortDir.value),
 )
 const sortedSecrets = computed(() =>
-  sortKey.value ? sortRows(filteredSecrets.value, sortKey.value as keyof typeof filteredSecrets.value[0], sortDir.value) : filteredSecrets.value,
+  sortResourceRows(filteredSecrets.value, sortKey.value, sortDir.value),
 )
 
 // fallow-ignore-next-line complexity
@@ -221,11 +270,51 @@ const totalRows = computed(() => tabCounts.value[activeTab.value])
 function changeTab(id: ResTab) {
   activeTab.value = id
   searchQuery.value = ''
+  safeOnly.value = false
   void router.push(`/resources/${id}`)
 }
 
 function clearFilters() {
   searchQuery.value = ''
+  safeOnly.value = false
+}
+
+// The Used by count is only meaningful when the evidence behind it was complete. Under `unknown`
+// the list may be missing entries, so a bare "0" beside an "Unknown" verdict would read as a
+// settled answer; show an em dash instead and let the popover carry the detail.
+function usedByLabel(row: { usedBy: unknown[]; safeToRemove: SafeToRemove }): string {
+  return row.safeToRemove === 'unknown' ? '—' : String(row.usedBy.length)
+}
+
+// How many consumer names the Remove tooltip spells out before summarising the rest.
+const NAMED_CONSUMERS = 3
+
+// Why the Remove button is disabled, most specific reason first. Removal itself arrives in a later
+// release, but the resource-level reasons are the useful answer today: an operator who sees "in use"
+// learns something the generic message would hide.
+function removeBlockedReason(row: {
+  safeToRemove: SafeToRemove
+  usedBy: { id: string; name: string }[]
+  unknownReason?: string | null
+  removalEligible: boolean
+  removalBlockedReason?: string | null
+}): string {
+  if (!row.removalEligible) {
+    return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
+  }
+  if (row.safeToRemove === 'in-use') {
+    const names = row.usedBy.map((consumer) => consumer.name || consumer.id)
+    if (names.length) {
+      const shown = names.slice(0, NAMED_CONSUMERS).join(', ')
+      const rest = names.length - NAMED_CONSUMERS
+      return t('resources.action.removeBlockedInUseNamed', {
+        names: rest > 0 ? t('resources.consumers.andMore', { names: shown, count: rest }) : shown,
+      })
+    }
+    return t('resources.action.removeBlockedInUse')
+  }
+  if (row.safeToRemove === 'unknown') return t('resources.action.removeBlockedUnknown')
+  return t('resources.action.removeNotYetAvailable')
 }
 
 function fmtDate(dateStr: string | null | undefined): string {
@@ -288,6 +377,15 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
         variant="filter"
         :max-width="240"
       />
+      <FilterChip
+        v-if="supportsSafeFilter"
+        :active="safeOnly"
+        :count="safeCounts[activeTab as keyof typeof safeCounts]"
+        @click="safeOnly = !safeOnly"
+      >
+        <Check :size="13" />
+        {{ t('resources.safety.filterChip') }}
+      </FilterChip>
       <span class="fb-count">{{ currentRows }} {{ t('common.of') }} {{ totalRows }}</span>
     </div>
 
@@ -330,6 +428,16 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                 <th>{{ t('resources.table.networks.scope') }}</th>
                 <th>{{ t('resources.table.networks.attachable') }}</th>
                 <th>{{ t('resources.table.networks.internal') }}</th>
+                <SortTh
+                  sort-key="usedBy"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  numeric
+                  @sort="handleSort"
+                >
+                  {{ t('resources.table.networks.usedBy') }}
+                </SortTh>
+                <th>{{ t('resources.table.networks.safeToRemove') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.networks.actions') }}
                 </th>
@@ -365,6 +473,18 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   <span class="subtle">{{ n.internal ? t('common.yes') : t('common.no') }}</span>
                 </td>
                 <td
+                  :data-label="t('resources.table.networks.usedBy')"
+                  class="num"
+                >
+                  {{ usedByLabel(n) }}
+                </td>
+                <td :data-label="t('resources.table.networks.safeToRemove')">
+                  <SafeToRemoveCell
+                    :safe-to-remove="n.safeToRemove"
+                    :unknown-reason="n.unknownReason"
+                  />
+                </td>
+                <td
                   :data-label="t('resources.table.networks.actions')"
                   class="col-actions"
                 >
@@ -380,15 +500,23 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.usageUnavailable')">
+                    <ConsumersPopover
+                      :used-by="n.usedBy"
+                      :safe-to-remove="n.safeToRemove"
+                      :unknown-reason="n.unknownReason"
+                    />
+                    <BlockedBtn
+                      :reason="removeBlockedReason(n)"
+                      tip-end
+                    >
                       <button
                         class="iconact"
-                        disabled
+                        aria-disabled="true"
                         :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
-                    </span>
+                    </BlockedBtn>
                   </div>
                 </td>
               </tr>
@@ -429,6 +557,18 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                 <th>{{ t('resources.table.volumes.driver') }}</th>
                 <th>{{ t('resources.table.volumes.scope') }}</th>
                 <th>{{ t('resources.table.volumes.mountpoint') }}</th>
+                <SortTh
+                  sort-key="usedBy"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  numeric
+                  @sort="handleSort"
+                >
+                  {{ t('resources.table.volumes.usedBy') }}
+                </SortTh>
+                <th>{{ t('resources.table.volumes.lastSeenUsed') }}</th>
+                <th>{{ t('resources.table.volumes.protected') }}</th>
+                <th>{{ t('resources.table.volumes.reclaimCandidate') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.volumes.actions') }}
                 </th>
@@ -464,6 +604,54 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   {{ v.mountPoint ?? '—' }}
                 </td>
                 <td
+                  :data-label="t('resources.table.volumes.usedBy')"
+                  class="num"
+                >
+                  <!-- Volumes carry no separate safety column (Protected? and Reclaim candidate? are
+                       their safety surface), so the Unknown state has to be explicit here or it would
+                       be indistinguishable from a genuinely unused volume. -->
+                  <SafeToRemoveCell
+                    v-if="v.safeToRemove === 'unknown'"
+                    :safe-to-remove="v.safeToRemove"
+                    :unknown-reason="v.unknownReason"
+                  />
+                  <template v-else>
+                    {{ usedByLabel(v) }}
+                  </template>
+                </td>
+                <td
+                  :data-label="t('resources.table.volumes.lastSeenUsed')"
+                  class="subtle"
+                >
+                  {{ fmtDate(v.lastSeenUsedAt) }}
+                </td>
+                <td :data-label="t('resources.table.volumes.protected')">
+                  <span
+                    v-if="v.protected"
+                    class="safe no"
+                  >
+                    <Shield :size="13" />
+                    {{ t('resources.table.volumes.protectedYes') }}
+                  </span>
+                  <span
+                    v-else
+                    class="subtle"
+                  >—</span>
+                </td>
+                <td :data-label="t('resources.table.volumes.reclaimCandidate')">
+                  <span
+                    v-if="v.reclaimCandidate"
+                    class="ubadge u-avail"
+                  >
+                    <Trash2 :size="12" />
+                    {{ t('resources.table.volumes.reclaimCandidateYes') }}
+                  </span>
+                  <span
+                    v-else
+                    class="subtle"
+                  >—</span>
+                </td>
+                <td
                   :data-label="t('resources.table.volumes.actions')"
                   class="col-actions"
                 >
@@ -479,15 +667,23 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.usageUnavailable')">
+                    <ConsumersPopover
+                      :used-by="v.usedBy"
+                      :safe-to-remove="v.safeToRemove"
+                      :unknown-reason="v.unknownReason"
+                    />
+                    <BlockedBtn
+                      :reason="removeBlockedReason(v)"
+                      tip-end
+                    >
                       <button
                         class="iconact"
-                        disabled
+                        aria-disabled="true"
                         :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
-                    </span>
+                    </BlockedBtn>
                   </div>
                 </td>
               </tr>
@@ -526,7 +722,17 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   {{ t('resources.table.configs.name') }}
                 </SortTh>
                 <th>{{ t('resources.table.configs.created') }}</th>
+                <SortTh
+                  sort-key="usedBy"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  numeric
+                  @sort="handleSort"
+                >
+                  {{ t('resources.table.configs.usedBy') }}
+                </SortTh>
                 <th>{{ t('resources.table.configs.labels') }}</th>
+                <th>{{ t('resources.table.configs.safeToRemove') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.configs.actions') }}
                 </th>
@@ -549,6 +755,12 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                 >
                   {{ fmtDate(c.createdAt) }}
                 </td>
+                <td
+                  :data-label="t('resources.table.configs.usedBy')"
+                  class="num"
+                >
+                  {{ usedByLabel(c) }}
+                </td>
                 <td :data-label="t('resources.table.configs.labels')">
                   <template v-if="fmtLabels(c.labels).length">
                     <span
@@ -561,6 +773,12 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     v-else
                     class="subtle"
                   >—</span>
+                </td>
+                <td :data-label="t('resources.table.configs.safeToRemove')">
+                  <SafeToRemoveCell
+                    :safe-to-remove="c.safeToRemove"
+                    :unknown-reason="c.unknownReason"
+                  />
                 </td>
                 <td
                   :data-label="t('resources.table.configs.actions')"
@@ -578,15 +796,23 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.usageUnavailable')">
+                    <ConsumersPopover
+                      :used-by="c.usedBy"
+                      :safe-to-remove="c.safeToRemove"
+                      :unknown-reason="c.unknownReason"
+                    />
+                    <BlockedBtn
+                      :reason="removeBlockedReason(c)"
+                      tip-end
+                    >
                       <button
                         class="iconact"
-                        disabled
+                        aria-disabled="true"
                         :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
-                    </span>
+                    </BlockedBtn>
                   </div>
                 </td>
               </tr>
@@ -632,7 +858,17 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   {{ t('resources.table.secrets.name') }}
                 </SortTh>
                 <th>{{ t('resources.table.secrets.created') }}</th>
+                <SortTh
+                  sort-key="usedBy"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  numeric
+                  @sort="handleSort"
+                >
+                  {{ t('resources.table.secrets.usedBy') }}
+                </SortTh>
                 <th>{{ t('resources.table.secrets.labels') }}</th>
+                <th>{{ t('resources.table.secrets.safeToRemove') }}</th>
                 <th class="col-actions">
                   {{ t('resources.table.secrets.actions') }}
                 </th>
@@ -655,8 +891,20 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                 >
                   {{ fmtDate(s.createdAt) }}
                 </td>
+                <td
+                  :data-label="t('resources.table.secrets.usedBy')"
+                  class="num"
+                >
+                  {{ usedByLabel(s) }}
+                </td>
                 <td :data-label="t('resources.table.secrets.labels')">
                   <span class="subtle">—</span>
+                </td>
+                <td :data-label="t('resources.table.secrets.safeToRemove')">
+                  <SafeToRemoveCell
+                    :safe-to-remove="s.safeToRemove"
+                    :unknown-reason="s.unknownReason"
+                  />
                 </td>
                 <td
                   :data-label="t('resources.table.secrets.actions')"
@@ -674,15 +922,23 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     >
                       <FileJson :size="15" />
                     </button>
-                    <span :title="t('resources.action.usageUnavailable')">
+                    <ConsumersPopover
+                      :used-by="s.usedBy"
+                      :safe-to-remove="s.safeToRemove"
+                      :unknown-reason="s.unknownReason"
+                    />
+                    <BlockedBtn
+                      :reason="removeBlockedReason(s)"
+                      tip-end
+                    >
                       <button
                         class="iconact"
-                        disabled
+                        aria-disabled="true"
                         :aria-label="t('resources.action.remove')"
                       >
                         <Trash2 :size="15" />
                       </button>
-                    </span>
+                    </BlockedBtn>
                   </div>
                 </td>
               </tr>
