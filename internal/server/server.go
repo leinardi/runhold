@@ -169,9 +169,9 @@ func New(
 	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
 	imagesHdl := apiImages.New(queries, engine)
 	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
-	servicesHdl := services.New(queries, agentDispatcher, engine, bus)
+	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)
 	tasksHdl := tasks.New(queries)
-	containersHdl := containers.New(queries, agentDispatcher)
+	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor)
 	// One projector shared by all four resource handlers: it holds no mutable state, and the
 	// consumer answer for a network is derived from the same evidence as the one for a volume.
 	consumerProjector := consumers.New(
@@ -183,10 +183,34 @@ func New(
 	// Removal dispatch is routed by the object's Docker scope against live session state, never by
 	// the inventory row's agent_id — that column names whoever reported the object last.
 	removalRouter := dispatchroute.New(agentHub)
-	networksHdl := networks.New(queries, consumerProjector, agentDispatcher, removalRouter)
-	volumesHdl := volumes.New(queries, consumerProjector, agentDispatcher, removalRouter)
-	configsHdl := configs.New(queries, consumerProjector, agentDispatcher, removalRouter)
-	secretsHdl := secrets.New(queries, consumerProjector, agentDispatcher, removalRouter)
+	networksHdl := networks.New(
+		queries,
+		consumerProjector,
+		agentDispatcher,
+		removalRouter,
+		wrappedAuditor,
+	)
+	volumesHdl := volumes.New(
+		queries,
+		consumerProjector,
+		agentDispatcher,
+		removalRouter,
+		wrappedAuditor,
+	)
+	configsHdl := configs.New(
+		queries,
+		consumerProjector,
+		agentDispatcher,
+		removalRouter,
+		wrappedAuditor,
+	)
+	secretsHdl := secrets.New(
+		queries,
+		consumerProjector,
+		agentDispatcher,
+		removalRouter,
+		wrappedAuditor,
+	)
 	quarantinesHdl := quarantines.New(queries, wrappedAuditor)
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)

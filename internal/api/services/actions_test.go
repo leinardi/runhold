@@ -157,7 +157,7 @@ func TestServiceRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
 	queries := setupActionDB(t, "agent1", "svc1", "myservice", sql.NullString{})
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -181,7 +181,7 @@ func TestServiceRestart_NoAgent(t *testing.T) {
 
 	// Service with no agent ID.
 	queries := setupActionDB(t, "", "svc-noagent", "orphan", sql.NullString{})
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -205,7 +205,7 @@ func TestServiceRemove_Protected_Rejected(t *testing.T) {
 
 	svcLabels := sql.NullString{String: `{"runhold.prune.protect":"true"}`, Valid: true}
 	queries := setupActionDB(t, "agent1", "svc-protected", "protected-svc", svcLabels)
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -237,7 +237,7 @@ func TestServiceRemove_Protected_WithOverride_BypassesCheck(t *testing.T) {
 	agentHub := hub.New(queries, nil)
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, nil, nil)
+	hdl := services.New(queries, disp, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/services/{id}", hdl.Remove)
@@ -376,7 +376,7 @@ func TestServiceRestart_Success(t *testing.T) {
 	}()
 
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, nil, nil)
+	hdl := services.New(queries, disp, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/restart", hdl.Restart)
@@ -446,7 +446,7 @@ func TestRefreshDigest_HappyPath(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil)
+	hdl := services.New(queries, disp, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -495,7 +495,7 @@ func TestRefreshDigest_RegistryFailure_NeverOverrideEligible(t *testing.T) {
 			}
 			agentHub := hub.New(queries, nil)
 			disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-			hdl := services.New(queries, disp, checker, nil)
+			hdl := services.New(queries, disp, checker, nil, nil)
 
 			router := chi.NewRouter()
 			router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -596,7 +596,7 @@ func TestRefreshDigest_Override_Pinned_Dispatched(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil)
+	hdl := services.New(queries, disp, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -670,7 +670,7 @@ func TestRefreshDigest_Override_Monitor_Dispatched(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil)
+	hdl := services.New(queries, disp, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -710,7 +710,7 @@ func TestRefreshDigest_Override_DigestOnlyPinned_Rejected(t *testing.T) {
 			RemoteDigest: "",
 		},
 	}
-	hdl := services.New(queries, nil, checker, nil)
+	hdl := services.New(queries, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -764,7 +764,7 @@ func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
 			RemoteDigest: "",
 		},
 	}
-	hdl := services.New(queries, nil, checker, nil)
+	hdl := services.New(queries, nil, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)
@@ -847,7 +847,7 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 		},
 	}
 	disp := dispatcher.New(agentHub, svcNoopAuditor{}, queries)
-	hdl := services.New(queries, disp, checker, nil)
+	hdl := services.New(queries, disp, checker, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/services/{id}/refresh-digest", hdl.RefreshDigest)

@@ -29,6 +29,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
@@ -71,14 +72,18 @@ type Handler struct {
 	dispatcher *dispatcher.Dispatcher
 	queries    *db.Queries
 	sampler    *runtimestats.Sampler
+	// auditor records the prune.protect_override event a manual removal must leave behind when an
+	// admin overrides the protect label. The action's own audit event comes from the dispatcher.
+	auditor audit.Auditor
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher) *Handler {
+func New(queries *db.Queries, disp *dispatcher.Dispatcher, auditor audit.Auditor) *Handler {
 	return &Handler{
 		queries:    queries,
 		dispatcher: disp,
 		sampler:    runtimestats.New(disp),
+		auditor:    auditor,
 	}
 }
 

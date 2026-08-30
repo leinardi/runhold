@@ -38,13 +38,11 @@ import (
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/opctx"
+	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
-	headerOverride     = "X-Runhold-Override"
-	queryOverride      = "override"
-	overrideTrue       = "true"
 	actionAccepted     = "accepted"
 	actionAcceptedMsgR = "service restart accepted"
 	actionAcceptedMsgD = "service remove accepted"
@@ -213,19 +211,28 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if isProtected(svc.Labels.String) && !hasOverride(req) {
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"protected",
-			fmt.Sprintf(
-				"service %q has label %s=true; pass X-Runhold-Override: true to proceed",
-				svc.Name,
-				labels.KeyPruneProtect,
-			),
-		)
+	overridden := false
 
-		return
+	if isProtected(svc.Labels.String) {
+		if !protectoverride.Requested(req) {
+			apierr.WriteError(
+				resp,
+				http.StatusConflict,
+				"protected",
+				fmt.Sprintf(
+					"service %q has label %s=true; pass X-Runhold-Override: true to proceed",
+					svc.Name,
+					labels.KeyPruneProtect,
+				),
+			)
+
+			return
+		}
+
+		// Same gap as container removal, and the same fix: an override that leaves no
+		// prune.protect_override event makes the label indistinguishable from one nobody honors.
+		// Recorded below, on the operation context and only once the removal actually proceeds.
+		overridden = true
 	}
 
 	prevState := buildServicePrevState(svc)
@@ -234,6 +241,20 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// request's: a disconnect must not leave a removed service still listed.
 	operation := opctx.Detach(req.Context(), 0)
 	defer operation.Cancel()
+
+	if overridden {
+		// Fails closed, like the container path: an unrecordable override refuses the removal.
+		overrideErr := protectoverride.Record(operation.Ctx, hdl.auditor, protectoverride.Target{
+			Type: audit.TargetService,
+			ID:   serviceID,
+			Name: svc.Name,
+		})
+		if overrideErr != nil {
+			apierr.WriteInternal(resp, "record protect override", overrideErr)
+
+			return
+		}
+	}
 
 	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
 		AgentID:    svc.AgentID.String,
@@ -310,7 +331,7 @@ func (hdl *Handler) RefreshDigest(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	override := hasOverride(req)
+	override := protectoverride.Requested(req)
 
 	eval, err := hdl.refresher.Evaluate(req.Context(), svc, override)
 	if err != nil {
@@ -443,12 +464,6 @@ func isProtected(labelsJSON string) bool {
 	}
 
 	return labels.IsProtected(lbls)
-}
-
-// hasOverride returns true if X-Runhold-Override header or ?override=true is present.
-func hasOverride(req *http.Request) bool {
-	return req.Header.Get(headerOverride) == overrideTrue ||
-		req.URL.Query().Get(queryOverride) == overrideTrue
 }
 
 // buildServicePrevState captures relevant service fields for audit (no spec_json — may reference secrets).

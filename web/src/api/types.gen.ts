@@ -569,10 +569,15 @@ export interface paths {
         /**
          * Remove a service
          * @description Removes the service. Requires admin role. Creates an audit event.
+         *
+         *     A service carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
+                };
                 header?: never;
                 path: {
                     serviceId: string;
@@ -1351,10 +1356,15 @@ export interface paths {
         /**
          * Remove a container
          * @description Requires admin role. Creates an audit event.
+         *
+         *     A container carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event. The same header also allows removing a Swarm-managed container, which is otherwise refused in favour of the service action.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
+                };
                 header?: never;
                 path: {
                     containerId: string;
@@ -1692,10 +1702,15 @@ export interface paths {
          * @description Admin only. Dispatched to the agent that can actually perform it: a `local`-scope network is removed on its owning node, a `swarm`-scope one on a confirmed manager. Creates an audit event.
          *
          *     Refused with 409 when the network is still in use, when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal), or when Runhold does not support removing that kind of network. The client-side check is advisory: this is re-validated here at execution time.
+         *
+         *     A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that for a manual removal by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event naming the resource. Scheduled work never overrides the label.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
+                };
                 header?: never;
                 path: {
                     networkId: string;
@@ -1891,12 +1906,16 @@ export interface paths {
          * @description Admin only. `agentId` is required, not optional: a volume name identifies a volume only together with the node it lives on, and the same name routinely exists on several nodes. A request without it is rejected rather than resolved to whichever row happens to match, which would delete data on the wrong machine.
          *
          *     Refused with 409 when the volume is still mounted, when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal), when it carries the prune-protect label, or when its driver or scope is not one Runhold supports removing. Re-validated here at execution time; the client-side check is advisory.
+         *
+         *     A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that for a manual removal by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event naming the resource. Scheduled work never overrides the label.
          */
         delete: {
             parameters: {
                 query: {
                     /** @description The agent owning the node this volume lives on. */
                     agentId: string;
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
                 };
                 header?: never;
                 path: {
@@ -2009,10 +2028,15 @@ export interface paths {
          * @description Admin only. Configs live in the Raft store, so removal runs on a confirmed manager. Creates an audit event. The config's value is never read.
          *
          *     Refused with 409 when a service still references it, or when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution time; the client-side check is advisory.
+         *
+         *     A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that for a manual removal by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event naming the resource. Scheduled work never overrides the label.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
+                };
                 header?: never;
                 path: {
                     configId: string;
@@ -2123,10 +2147,15 @@ export interface paths {
          * @description Admin only. Secrets live in the Raft store, so removal runs on a confirmed manager. Creates an audit event. The secret's value is never read, logged, or returned — only its ID is used.
          *
          *     Refused with 409 when a service still references it, or when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution time; the client-side check is advisory.
+         *
+         *     A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin may override that for a manual removal by passing `X-Runhold-Override: true` (or `?override=true`), which records an additional `prune.protect_override` audit event naming the resource. Scheduled work never overrides the label.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Admin-only alternative to the `X-Runhold-Override: true` header. Drops `runhold.prune.protect` enforcement for this one manual removal and records a `prune.protect_override` audit event. It overrides only the label: the consumer-safety check and the removal allowlist still apply. */
+                    override?: boolean;
+                };
                 header?: never;
                 path: {
                     secretId: string;

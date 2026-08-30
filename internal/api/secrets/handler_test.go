@@ -47,7 +47,7 @@ func TestSecretsResponse_NoValueField(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	hdl := secrets.New(queries, testProjector(queries), nil, nil)
+	hdl := secrets.New(queries, testProjector(queries), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -90,7 +90,7 @@ func TestSecretsResponse_NoValueField(t *testing.T) {
 
 func TestSecretsGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := secrets.New(queries, testProjector(queries), nil, nil)
+	hdl := secrets.New(queries, testProjector(queries), nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),

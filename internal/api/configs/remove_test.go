@@ -77,6 +77,7 @@ func TestConfigsRemove_UnknownSafetyIsRefused(t *testing.T) {
 		testProjector(queries),
 		disp,
 		dispatchroute.New(presence{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeConfig(t, hdl, "cfg-1")
@@ -108,6 +109,7 @@ func TestConfigsRemove_WithoutAConfirmedManagerIsRefused(t *testing.T) {
 		safeProjector(t, queries),
 		disp,
 		dispatchroute.New(presence{}),
+		nil,
 	)
 
 	rec := removeConfig(t, hdl, "cfg-1")
@@ -133,6 +135,7 @@ func TestConfigsRemove_NotFound(t *testing.T) {
 		testProjector(queries),
 		&recordingDispatcher{},
 		dispatchroute.New(presence{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeConfig(t, hdl, "no-such-config")

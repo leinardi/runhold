@@ -40,6 +40,7 @@ import (
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/protectoverride"
 )
 
 // defaultConcurrency bounds per-target concurrency for jobs that do not configure their own
@@ -778,7 +779,7 @@ func (rn *Runner) recordProtectOverrideAudit(
 		TargetType: audit.TargetJob,
 		TargetID:   jobName,
 		TargetName: jobName,
-		Action:     "prune.protect_override",
+		Action:     protectoverride.Action,
 		Result:     audit.ResultSuccess,
 		StartedAt:  started,
 		EndedAt:    ended,

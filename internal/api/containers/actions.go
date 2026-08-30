@@ -36,14 +36,12 @@ import (
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/opctx"
+	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const (
 	swarmServiceLabel  = "com.docker.swarm.service.id"
-	headerOverride     = "X-Runhold-Override"
-	queryOverride      = "override"
-	overrideTrue       = "true"
 	actionAccepted     = "accepted"
 	msgRestartAccepted = "container restart accepted"
 	msgStopAccepted    = "container stop accepted"
@@ -139,7 +137,7 @@ func (hdl *Handler) Stop(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if isSwarmManaged(cont.Labels.String) && !hasOverride(req) {
+	if isSwarmManaged(cont.Labels.String) && !protectoverride.Requested(req) {
 		apierr.WriteError(resp, http.StatusConflict, "swarm_managed",
 			fmt.Sprintf("container %q is Swarm-managed; use service.* action instead", cont.Name))
 
@@ -246,26 +244,39 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if isSwarmManaged(cont.Labels.String) && !hasOverride(req) {
+	if isSwarmManaged(cont.Labels.String) && !protectoverride.Requested(req) {
 		apierr.WriteError(resp, http.StatusConflict, "swarm_managed",
 			fmt.Sprintf("container %q is Swarm-managed; use service.* action instead", cont.Name))
 
 		return
 	}
 
-	if isProtected(cont.Labels.String) && !hasOverride(req) {
-		apierr.WriteError(
-			resp,
-			http.StatusConflict,
-			"protected",
-			fmt.Sprintf(
-				"container %q has label %s=true; pass X-Runhold-Override: true to proceed",
-				cont.Name,
-				labels.KeyPruneProtect,
-			),
-		)
+	overridden := false
 
-		return
+	if isProtected(cont.Labels.String) {
+		if !protectoverride.Requested(req) {
+			apierr.WriteError(
+				resp,
+				http.StatusConflict,
+				"protected",
+				fmt.Sprintf(
+					"container %q has label %s=true; pass X-Runhold-Override: true to proceed",
+					cont.Name,
+					labels.KeyPruneProtect,
+				),
+			)
+
+			return
+		}
+
+		// Until v0.6 this override was silent: the label was dropped and nothing recorded that
+		// anyone had dropped it, so the only trace of a protected container's removal was the
+		// removal itself. labels.md has always required a prune.protect_override event.
+		//
+		// Recorded below rather than here: an override is only an override once the removal it
+		// authorizes actually goes ahead, and it must be written on the operation context so a
+		// disconnecting client cannot drop the record while the removal proceeds anyway.
+		overridden = true
 	}
 
 	prevState := buildContainerPrevState(cont)
@@ -274,6 +285,22 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	// request's: a disconnect must not leave a removed container still listed.
 	operation := opctx.Detach(req.Context(), 0)
 	defer operation.Cancel()
+
+	if overridden {
+		// Fails closed: dropping a protect label with no record of who dropped it is the one
+		// outcome this must never produce, so an unrecordable override refuses the removal.
+		overrideErr := protectoverride.Record(operation.Ctx, hdl.auditor, protectoverride.Target{
+			Type:   audit.TargetContainer,
+			ID:     containerID,
+			Name:   cont.Name,
+			NodeID: cont.NodeID.String,
+		})
+		if overrideErr != nil {
+			apierr.WriteInternal(resp, "record protect override", overrideErr)
+
+			return
+		}
+	}
 
 	result, err := hdl.dispatcher.Run(operation.Ctx, &dispatcher.Options{
 		AgentID:    cont.AgentID.String,
@@ -337,12 +364,6 @@ func isSwarmManaged(labelsJSON string) bool {
 	}
 
 	return lbls[swarmServiceLabel] != ""
-}
-
-// hasOverride returns true if X-Runhold-Override header or ?override=true is present.
-func hasOverride(req *http.Request) bool {
-	return req.Header.Get(headerOverride) == overrideTrue ||
-		req.URL.Query().Get(queryOverride) == overrideTrue
 }
 
 // buildContainerPrevState captures container fields for audit (no volume data).

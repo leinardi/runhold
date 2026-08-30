@@ -36,7 +36,7 @@ import (
 
 func TestServicesList_Empty(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -68,7 +68,7 @@ func TestServicesList_Empty(t *testing.T) {
 
 func TestServicesGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),
@@ -109,7 +109,7 @@ func TestServicesList_WithData(t *testing.T) {
 		t.Fatalf("upsert image check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -195,7 +195,7 @@ func TestServicesList_MixedPlatformFailure_WorstStateWins(t *testing.T) {
 		t.Fatalf("upsert arm64 check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
@@ -240,7 +240,7 @@ func TestServicesList_SemverPinnedState(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -320,7 +320,7 @@ func TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T
 		t.Fatalf("upsert image check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
@@ -375,7 +375,7 @@ func TestServicesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing
 		t.Fatalf("upsert service: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
@@ -440,7 +440,7 @@ func TestServicesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testin
 		t.Fatalf("upsert image check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
@@ -508,7 +508,7 @@ func TestServicesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *test
 		t.Fatalf("upsert image check: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
 	rec := httptest.NewRecorder()
 	hdl.List(rec, req)
@@ -589,7 +589,7 @@ func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
 		t.Fatalf("upsert task: %v", err)
 	}
 
-	hdl := services.New(queries, nil, nil, nil)
+	hdl := services.New(queries, nil, nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

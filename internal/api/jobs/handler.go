@@ -38,15 +38,10 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/protectoverride"
 )
 
 const contentTypeJSON = "application/json"
-
-const (
-	headerOverride = "X-Runhold-Override"
-	queryOverride  = "override"
-	overrideTrue   = "true"
-)
 
 // scheduler is the subset of *scheduler.Scheduler the handler needs — kept narrow so tests can
 // fake it without constructing a real cron.Cron.
@@ -248,7 +243,7 @@ func (hdl *Handler) Run(resp http.ResponseWriter, req *http.Request) {
 
 	// Protect-label override only ever takes effect for a manual prune run (Runner.runTargets
 	// gates on job.Type == JobTypePrune too); harmless no-op for every other job.
-	override := hasOverride(req)
+	override := protectoverride.Requested(req)
 
 	if body.DryRun {
 		report, err := hdl.runner.Run(req.Context(), jobName, maintenance.RunOptions{
@@ -359,13 +354,6 @@ func (hdl *Handler) GetRun(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	writeJSON(resp, converted)
-}
-
-// hasOverride returns true if X-Runhold-Override header or ?override=true is present (mirrors
-// internal/api/containers and internal/api/services' identical helper).
-func hasOverride(req *http.Request) bool {
-	return req.Header.Get(headerOverride) == overrideTrue ||
-		req.URL.Query().Get(queryOverride) == overrideTrue
 }
 
 func writeRunError(resp http.ResponseWriter, err error) {

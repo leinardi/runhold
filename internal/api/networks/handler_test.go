@@ -35,7 +35,7 @@ import (
 
 func TestNetworksList_Empty(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := networks.New(queries, testProjector(queries), nil, nil)
+	hdl := networks.New(queries, testProjector(queries), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -52,7 +52,7 @@ func TestNetworksList_Empty(t *testing.T) {
 
 func TestNetworksGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := networks.New(queries, testProjector(queries), nil, nil)
+	hdl := networks.New(queries, testProjector(queries), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

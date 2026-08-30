@@ -1904,13 +1904,28 @@ paths:
     delete:
       tags: [services]
       summary: Remove a service
-      description: Removes the service. Requires admin role. Creates an audit event.
+      description: >-
+        Removes the service. Requires admin role. Creates an audit event.
+
+
+        A service carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that by passing `X-Runhold-Override: true` (or `?override=true`), which records
+        an additional `prune.protect_override` audit event.
       parameters:
         - name: serviceId
           in: path
           required: true
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted
@@ -2474,13 +2489,29 @@ paths:
     delete:
       tags: [containers]
       summary: Remove a container
-      description: Requires admin role. Creates an audit event.
+      description: >-
+        Requires admin role. Creates an audit event.
+
+
+        A container carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that by passing `X-Runhold-Override: true` (or `?override=true`), which records
+        an additional `prune.protect_override` audit event. The same header also allows removing a
+        Swarm-managed container, which is otherwise refused in favour of the service action.
       parameters:
         - name: containerId
           in: path
           required: true
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted
@@ -2709,12 +2740,27 @@ paths:
         incomplete (`safeToRemove: unknown` never permits removal), or when Runhold does not support
         removing that kind of network. The client-side check is advisory: this is re-validated here
         at execution time.
+
+
+        A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that for a manual removal by passing `X-Runhold-Override: true` (or
+        `?override=true`), which records an additional `prune.protect_override` audit event naming
+        the resource. Scheduled work never overrides the label.
       parameters:
         - name: networkId
           in: path
           required: true
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted
@@ -2854,6 +2900,12 @@ paths:
         (`safeToRemove: unknown` never permits removal), when it carries the prune-protect label, or
         when its driver or scope is not one Runhold supports removing. Re-validated here at
         execution time; the client-side check is advisory.
+
+
+        A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that for a manual removal by passing `X-Runhold-Override: true` (or
+        `?override=true`), which records an additional `prune.protect_override` audit event naming
+        the resource. Scheduled work never overrides the label.
       parameters:
         - name: volumeName
           in: path
@@ -2866,6 +2918,15 @@ paths:
           description: The agent owning the node this volume lives on.
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted
@@ -2946,12 +3007,27 @@ paths:
         Refused with 409 when a service still references it, or when its consumer inventory is
         incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution
         time; the client-side check is advisory.
+
+
+        A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that for a manual removal by passing `X-Runhold-Override: true` (or
+        `?override=true`), which records an additional `prune.protect_override` audit event naming
+        the resource. Scheduled work never overrides the label.
       parameters:
         - name: configId
           in: path
           required: true
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted
@@ -3029,12 +3105,27 @@ paths:
         Refused with 409 when a service still references it, or when its consumer inventory is
         incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution
         time; the client-side check is advisory.
+
+
+        A resource carrying `runhold.prune.protect=true` is refused with 409 `protected`. An admin
+        may override that for a manual removal by passing `X-Runhold-Override: true` (or
+        `?override=true`), which records an additional `prune.protect_override` audit event naming
+        the resource. Scheduled work never overrides the label.
       parameters:
         - name: secretId
           in: path
           required: true
           schema:
             type: string
+        - name: override
+          in: query
+          description: >-
+            Admin-only alternative to the `X-Runhold-Override: true` header. Drops
+            `runhold.prune.protect` enforcement for this one manual removal and records a
+            `prune.protect_override` audit event. It overrides only the label: the consumer-safety
+            check and the removal allowlist still apply.
+          schema:
+            type: boolean
       responses:
         "202":
           description: Action accepted

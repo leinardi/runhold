@@ -36,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/removal"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -69,6 +70,7 @@ type Handler struct {
 	projector  *consumers.Projector
 	dispatcher resourceremove.Dispatcher
 	router     *dispatchroute.Router
+	auditor    audit.Auditor
 }
 
 // New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers);
@@ -78,12 +80,14 @@ func New(
 	projector *consumers.Projector,
 	disp resourceremove.Dispatcher,
 	router *dispatchroute.Router,
+	auditor audit.Auditor,
 ) *Handler {
 	return &Handler{
 		queries:    queries,
 		projector:  projector,
 		dispatcher: disp,
 		router:     router,
+		auditor:    auditor,
 	}
 }
 
@@ -214,14 +218,30 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	// runhold.prune.protect is a deliberate "do not touch this" from whoever declared the resource,
-	// and labels.md makes it a block on remove actions, not advice. The audited admin override for
-	// manual removal follows in the next item; until it exists the label is simply honored.
-	if protectedByLabel(row.Labels) {
-		apierr.WriteError(resp, http.StatusConflict, "protected",
-			"the network carries the "+labels.KeyPruneProtect+" label")
+	// Set only when an admin actually overrides the label. It runs on the operation context after
+	// every other gate has passed, so a refused removal records nothing.
+	var recordOverride func(ctx context.Context) error
 
-		return
+	// runhold.prune.protect is a deliberate "do not touch this" from whoever declared the resource.
+	// labels.md makes it a block on remove actions that an admin may override for a manual action,
+	// and the override must leave a prune.protect_override event behind — otherwise the label's
+	// only observable effect is that it can be ignored quietly.
+	if protectedByLabel(row.Labels) {
+		if !protectoverride.Requested(req) {
+			apierr.WriteError(resp, http.StatusConflict, "protected",
+				"the network carries the "+labels.KeyPruneProtect+
+					" label; pass X-Runhold-Override: true to proceed")
+
+			return
+		}
+
+		recordOverride = func(ctx context.Context) error {
+			return protectoverride.Record(ctx, hdl.auditor, protectoverride.Target{
+				Type: audit.TargetNetwork,
+				ID:   row.NetworkID,
+				Name: row.Name,
+			})
+		}
 	}
 
 	if !resourceremove.GateSafety(resp, consumerFields(projection, row)) {
@@ -239,13 +259,14 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	resourceremove.Dispatch(resp, req, &resourceremove.Request{
-		Dispatcher: hdl.dispatcher,
-		AgentID:    agentID,
-		Action:     wire.ActionNetworkRemove,
-		TargetID:   row.NetworkID,
-		TargetType: audit.TargetNetwork,
-		TargetName: row.Name,
-		PrevState:  buildPrevState(row),
+		Dispatcher:     hdl.dispatcher,
+		RecordOverride: recordOverride,
+		AgentID:        agentID,
+		Action:         wire.ActionNetworkRemove,
+		TargetID:       row.NetworkID,
+		TargetType:     audit.TargetNetwork,
+		TargetName:     row.Name,
+		PrevState:      buildPrevState(row),
 		Forget: func(ctx context.Context) error {
 			return hdl.queries.ForgetNetwork(ctx, row.NetworkID, row.CollectedAt)
 		},

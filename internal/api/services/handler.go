@@ -33,6 +33,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
@@ -135,6 +136,9 @@ type Handler struct {
 	bus        *eventbus.Bus
 	refresher  *maintenance.Refresher
 	sampler    *runtimestats.Sampler
+	// auditor records the prune.protect_override event a manual removal must leave behind when an
+	// admin overrides the protect label. The action's own audit event comes from the dispatcher.
+	auditor audit.Auditor
 }
 
 // New returns a Handler. RefreshDigest delegates its eligibility check and dispatch to a
@@ -145,6 +149,7 @@ func New(
 	disp *dispatcher.Dispatcher,
 	checker imageChecker,
 	bus *eventbus.Bus,
+	auditor audit.Auditor,
 ) *Handler {
 	return &Handler{
 		queries:    queries,
@@ -153,6 +158,7 @@ func New(
 		bus:        bus,
 		refresher:  maintenance.NewRefresher(queries, checker, disp, bus),
 		sampler:    runtimestats.New(disp),
+		auditor:    auditor,
 	}
 }
 

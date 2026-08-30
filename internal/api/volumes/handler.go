@@ -34,6 +34,8 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/removal"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -78,6 +80,7 @@ type Handler struct {
 	projector  *consumers.Projector
 	dispatcher resourceremove.Dispatcher
 	router     *dispatchroute.Router
+	auditor    audit.Auditor
 }
 
 // New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers);
@@ -87,12 +90,14 @@ func New(
 	projector *consumers.Projector,
 	disp resourceremove.Dispatcher,
 	router *dispatchroute.Router,
+	auditor audit.Auditor,
 ) *Handler {
 	return &Handler{
 		queries:    queries,
 		projector:  projector,
 		dispatcher: disp,
 		router:     router,
+		auditor:    auditor,
 	}
 }
 
@@ -238,14 +243,30 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 
 	verdict, rem := volumeVerdict(projection, row)
 
-	// The prune-protect label is a deliberate "do not touch this" from whoever declared the volume.
-	// Admin override for manual removal arrives with the audited override path; until then the
-	// label is honored.
-	if verdict.Protected {
-		apierr.WriteError(resp, http.StatusConflict, "protected",
-			"the volume carries the runhold.prune.protect label")
+	// Set only when an admin actually overrides the label. It runs on the operation context after
+	// every other gate has passed, so a refused removal records nothing.
+	var recordOverride func(ctx context.Context) error
 
-		return
+	// The prune-protect label is a deliberate "do not touch this" from whoever declared the volume.
+	// An admin may override it for a manual removal, and that override is itself audited — the
+	// event is what makes overriding a decision on the record rather than a silent bypass.
+	if verdict.Protected {
+		if !protectoverride.Requested(req) {
+			apierr.WriteError(resp, http.StatusConflict, "protected",
+				"the volume carries the "+labels.KeyPruneProtect+
+					" label; pass X-Runhold-Override: true to proceed")
+
+			return
+		}
+
+		recordOverride = func(ctx context.Context) error {
+			return protectoverride.Record(ctx, hdl.auditor, protectoverride.Target{
+				Type:   audit.TargetVolume,
+				ID:     volumeTargetID(row.AgentID.String, row.VolumeName),
+				Name:   row.VolumeName,
+				NodeID: hdl.nodeIDForAgent(ctx, row.AgentID.String),
+			})
+		}
 	}
 
 	if !resourceremove.GateSafety(resp, consumerview.From(verdict.Verdict, rem)) {
@@ -262,9 +283,10 @@ func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	resourceremove.Dispatch(resp, req, &resourceremove.Request{
-		Dispatcher: hdl.dispatcher,
-		AgentID:    target,
-		Action:     wire.ActionVolumeRemove,
+		Dispatcher:     hdl.dispatcher,
+		RecordOverride: recordOverride,
+		AgentID:        target,
+		Action:         wire.ActionVolumeRemove,
 		// The leased and audited identity is node-qualified; the agent is asked for the bare name.
 		// The dispatch lease and the quarantine are both keyed on (target_type, target_id), so a
 		// bare name would make two nodes' volumes called "data" one target: removing one would

@@ -82,6 +82,13 @@ type Request struct {
 	TargetName   string
 	NodeID       string
 	PrevState    string
+	// RecordOverride, when set, records the prune.protect_override event for a removal whose
+	// protect label an admin dropped. Called on the operation context immediately before the
+	// dispatch and only once every gate has passed — a removal refused for being in use, for
+	// unknown safety or for having nowhere to run overrode nothing, and must leave no record
+	// claiming otherwise. A failure here refuses the removal: dropping the label unrecorded is the
+	// one outcome this must never produce.
+	RecordOverride func(ctx context.Context) error
 	// Forget removes the resource's inventory row once the agent reports success, so a removed
 	// resource stops being listed before the next collection cycle. Failure to forget is logged,
 	// never surfaced: the resource really is gone, and the next snapshot prunes the row anyway.
@@ -174,6 +181,15 @@ func WriteRouteError(resp http.ResponseWriter, err error) {
 func Dispatch(resp http.ResponseWriter, req *http.Request, removal *Request) {
 	operation := opctx.Detach(req.Context(), 0)
 	defer operation.Cancel()
+
+	if removal.RecordOverride != nil {
+		err := removal.RecordOverride(operation.Ctx)
+		if err != nil {
+			apierr.WriteInternal(resp, "record protect override", err)
+
+			return
+		}
+	}
 
 	result, err := removal.Dispatcher.Run(operation.Ctx, &dispatcher.Options{
 		AgentID:      removal.AgentID,

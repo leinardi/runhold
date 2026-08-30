@@ -77,6 +77,7 @@ func TestSecretsRemove_UnknownSafetyIsRefused(t *testing.T) {
 		testProjector(queries),
 		disp,
 		dispatchroute.New(presence{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeSecret(t, hdl, "sec-1")
@@ -108,6 +109,7 @@ func TestSecretsRemove_WithoutAConfirmedManagerIsRefused(t *testing.T) {
 		safeProjector(t, queries),
 		disp,
 		dispatchroute.New(presence{}),
+		nil,
 	)
 
 	rec := removeSecret(t, hdl, "sec-1")
@@ -133,6 +135,7 @@ func TestSecretsRemove_NotFound(t *testing.T) {
 		testProjector(queries),
 		&recordingDispatcher{},
 		dispatchroute.New(presence{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeSecret(t, hdl, "no-such-secret")

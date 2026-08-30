@@ -63,10 +63,16 @@ func (onlineAgents) ClusterAuthorityAgentID() (string, bool) { return "agent-1",
 // destroy the wrong machine's data.
 func TestVolumesRemove_RequiresAgentID(t *testing.T) {
 	queries := openTestDB(t)
-	seedVolume(t, queries, "vol-1", "agent-1")
+	seedVolume(t, queries, "vol-1")
 
 	disp := &recordingDispatcher{}
-	hdl := volumes.New(queries, testProjector(queries), disp, dispatchroute.New(onlineAgents{}))
+	hdl := volumes.New(
+		queries,
+		testProjector(queries),
+		disp,
+		dispatchroute.New(onlineAgents{}),
+		nil,
+	)
 
 	rec := removeVolume(t, hdl, "vol-1", "")
 
@@ -83,10 +89,16 @@ func TestVolumesRemove_RequiresAgentID(t *testing.T) {
 // answer is `unknown` — never a basis for deleting someone's data.
 func TestVolumesRemove_UnknownSafetyIsRefused(t *testing.T) {
 	queries := openTestDB(t)
-	seedVolume(t, queries, "vol-1", "agent-1")
+	seedVolume(t, queries, "vol-1")
 
 	disp := &recordingDispatcher{}
-	hdl := volumes.New(queries, testProjector(queries), disp, dispatchroute.New(onlineAgents{}))
+	hdl := volumes.New(
+		queries,
+		testProjector(queries),
+		disp,
+		dispatchroute.New(onlineAgents{}),
+		nil,
+	)
 
 	rec := removeVolume(t, hdl, "vol-1", "agent-1")
 
@@ -115,13 +127,14 @@ func TestVolumesRemove_UnknownSafetyIsRefused(t *testing.T) {
 // not a fallback to the volume that does exist somewhere else.
 func TestVolumesRemove_WrongAgentIsNotFound(t *testing.T) {
 	queries := openTestDB(t)
-	seedVolume(t, queries, "vol-1", "agent-1")
+	seedVolume(t, queries, "vol-1")
 
 	hdl := volumes.New(
 		queries,
 		testProjector(queries),
 		&recordingDispatcher{},
 		dispatchroute.New(onlineAgents{}),
+		nil,
 	)
 
 	rec := removeVolume(t, hdl, "vol-1", "agent-2")
@@ -152,8 +165,13 @@ func removeVolume(
 	return rec
 }
 
-func seedVolume(t *testing.T, queries *db.Queries, volumeName, agentID string) {
+// seedVolume inserts one volume owned by coveredAgent, with the agent row its foreign key needs.
+// The owner is fixed: every fixture in this package belongs to the same node, and a volume's
+// identity being (name, node) is exercised by asking for the wrong node, not by seeding two.
+func seedVolume(t *testing.T, queries *db.Queries, volumeName string) {
 	t.Helper()
+
+	agentID := coveredAgent
 
 	// volumes.agent_id is a foreign key, so the owning agent must exist first.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."

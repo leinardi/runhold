@@ -76,6 +76,7 @@ func TestNetworksRemove_UnknownSafetyIsRefused(t *testing.T) {
 		testProjector(queries),
 		disp,
 		dispatchroute.New(onlineAgents{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeNetwork(t, hdl, "net-1")
@@ -106,6 +107,7 @@ func TestNetworksRemove_IneligibleIsRefusedBeforeSafety(t *testing.T) {
 		testProjector(queries),
 		disp,
 		dispatchroute.New(onlineAgents{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeNetwork(t, hdl, "net-bridge")
@@ -152,6 +154,7 @@ func TestNetworksRemove_ProtectedLabelBlocks(t *testing.T) {
 		testProjector(queries),
 		disp,
 		dispatchroute.New(onlineAgents{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeNetwork(t, hdl, "net-protected")
@@ -177,6 +180,7 @@ func TestNetworksRemove_NotFound(t *testing.T) {
 		testProjector(queries),
 		&recordingDispatcher{},
 		dispatchroute.New(onlineAgents{authority: "agent-1"}),
+		nil,
 	)
 
 	rec := removeNetwork(t, hdl, "no-such-network")

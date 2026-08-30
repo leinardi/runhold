@@ -164,6 +164,19 @@ be aimed at an unverified self-claim. With no confirmed authority holder, the re
 rather than guessed at. An offline owning agent is likewise a refusal, never a reason to substitute
 a reachable agent — a volume name means a different volume on a different node.
 
+### 8.10 Protect-label override (v0.6)
+
+A resource labelled `runhold.prune.protect=true` is refused for removal with `409 protected`. An
+admin may override that for a **manual** action by sending `X-Runhold-Override: true` (or
+`?override=true`), which records a `prune.protect_override` audit event naming the resource —
+`labels.md` requires the event, and it is what makes an override a decision on the record rather
+than a silent bypass. Scheduled work never overrides the label.
+
+The override applies to the label and nothing else. An overridden removal still has to pass the
+consumer-safety check (`unknown` still blocks), the removal allowlist, and dispatch routing. It is
+also not an IaC change: the label is still declared, and removing it permanently belongs in the
+deployment definition.
+
 ## Related
 
 - [Security auditability](security.md#56-auditability)
