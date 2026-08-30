@@ -25,6 +25,13 @@ export type ActionAccepted = components['schemas']['ActionAccepted']
 export type ImageCheckResult = components['schemas']['ImageCheckResult']
 export type JobRunAccepted = components['schemas']['JobRunAccepted']
 
+// override drops runhold.prune.protect for one manual removal. It is admin-only server-side and
+// records a prune.protect_override audit event; it overrides nothing else, so an in-use or
+// unknown-safety resource is still refused.
+function overrideHeaders(override: boolean): Record<string, string> {
+  return override ? { 'X-Runhold-Override': 'true' } : {}
+}
+
 export function restartService(serviceId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/restart`, { method: 'POST' })
 }
@@ -41,35 +48,51 @@ export function stopContainer(containerId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/containers/${containerId}/stop`, { method: 'POST' })
 }
 
-export function deleteContainer(containerId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/containers/${containerId}`, { method: 'DELETE' })
+// override drops runhold.prune.protect for this removal, and is audited server-side.
+export function deleteContainer(containerId: string, override = false): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/containers/${containerId}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
 // --- Resource removal (v0.6) -------------------------------------------------------------------
 // Admin-only, and re-validated server-side: whatever safeToRemove this client last saw is advisory,
 // so a 409 here is a real answer about the resource, not a disagreement to retry around.
 
-// fallow-ignore-next-line unused-export
-export function deleteNetwork(networkId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/networks/${networkId}`, { method: 'DELETE' })
+export function deleteNetwork(networkId: string, override = false): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/networks/${networkId}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
 // agentId is required, not optional: a volume name identifies a volume only together with the node
 // it lives on, and the same name routinely exists on several nodes holding different data.
-// fallow-ignore-next-line unused-export
-export function deleteVolume(volumeName: string, agentId: string): Promise<ActionAccepted> {
+export function deleteVolume(
+  volumeName: string,
+  agentId: string,
+  override = false,
+): Promise<ActionAccepted> {
   const q = new URLSearchParams({ agentId })
-  return apiFetch<ActionAccepted>(`/api/volumes/${volumeName}?${q.toString()}`, { method: 'DELETE' })
+  return apiFetch<ActionAccepted>(`/api/volumes/${volumeName}?${q.toString()}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
-// fallow-ignore-next-line unused-export
-export function deleteConfig(configId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/configs/${configId}`, { method: 'DELETE' })
+export function deleteConfig(configId: string, override = false): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/configs/${configId}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
-// fallow-ignore-next-line unused-export
-export function deleteSecret(secretId: string): Promise<ActionAccepted> {
-  return apiFetch<ActionAccepted>(`/api/secrets/${secretId}`, { method: 'DELETE' })
+export function deleteSecret(secretId: string, override = false): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/secrets/${secretId}`, {
+    method: 'DELETE',
+    headers: overrideHeaders(override),
+  })
 }
 
 export function refreshDigest(serviceId: string, override = false): Promise<ActionAccepted> {

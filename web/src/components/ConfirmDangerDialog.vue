@@ -48,6 +48,23 @@ const props = defineProps<{
   /** Presence of both renders an off-by-default opt-in switch (e.g. prune's protect override). */
   optInLabel?: string
   optInDescription?: string
+  /**
+   * A hard block: Runhold does not support removing this resource at all (plugin driver, global
+   * scope, one of Docker's predefined networks). Distinct from `protected`, which an admin may
+   * override — no switch clears this one, so the confirm stays disabled and the reason is shown
+   * verbatim as the server phrased it.
+   */
+  blockedReason?: string | null
+  /**
+   * Where the action lands. `cluster` means every node sees it (an overlay network, a Swarm config
+   * or secret); `node` means one machine, named in `scopeNode`. The distinction is the difference
+   * between "this is gone everywhere" and "this is gone here", which an operator cannot infer from
+   * the resource's name.
+   */
+  scope?: 'cluster' | 'node'
+  scopeNode?: string
+  /** Adds the "IaC may recreate this" line — true for anything a deployment declares. */
+  mayBeRecreated?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -56,10 +73,18 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const isBlocked = computed(() => props.protected === true)
 const isDanger = computed(() => props.danger !== false)
 const showOptIn = computed(() => !!props.optInLabel && !!props.optInDescription)
 const optIn = ref(false)
+
+// A protected resource is blocked unless the dialog offers an override switch and the operator
+// turns it on. Without the switch the label is simply a block, which is what a viewer sees.
+const protectedBlocks = computed(() => props.protected === true && !(showOptIn.value && optIn.value))
+
+// Unsupported removal is not overridable by anyone: no switch, no admin role, nothing clears it.
+const isUnsupported = computed(() => !!props.blockedReason)
+
+const isBlocked = computed(() => isUnsupported.value || protectedBlocks.value)
 
 // The opt-in must never survive a close — the next open (even for the same action) starts unset.
 watch(() => props.open, (isOpen) => {
@@ -184,7 +209,19 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div
-        v-if="isBlocked"
+        v-if="isUnsupported"
+        class="block-notice"
+      >
+        <ShieldAlert
+          :size="14"
+          :stroke-width="2"
+          aria-hidden="true"
+        />
+        <span>{{ blockedReason }}</span>
+      </div>
+
+      <div
+        v-else-if="protectedBlocks"
         class="block-notice"
       >
         <ShieldAlert
@@ -193,21 +230,43 @@ watch(() => props.open, (isOpen) => {
           aria-hidden="true"
         />
         <i18n-t
+          v-if="showOptIn"
+          keypath="dialogs.confirm.protectedOverridable"
+          tag="span"
+          scope="global"
+        >
+          <template #label>
+            <code>runhold.prune.protect=true</code>
+          </template>
+        </i18n-t>
+        <i18n-t
+          v-else
           keypath="dialogs.confirm.protectedNotice"
           tag="span"
           scope="global"
         >
           <template #label>
-            <code>runhold.protect=true</code>
+            <code>runhold.prune.protect=true</code>
           </template>
         </i18n-t>
       </div>
 
       <p
-        v-else
+        v-if="scope"
+        class="pf-scope"
+      >
+        {{
+          scope === 'cluster'
+            ? t('dialogs.confirm.scope.cluster')
+            : t('dialogs.confirm.scope.node', { node: scopeNode ?? t('dialogs.confirm.scope.thisNode') })
+        }}
+      </p>
+
+      <p
+        v-if="!isBlocked"
         class="iac-note"
       >
-        {{ t('dialogs.confirm.iacNote') }}
+        {{ mayBeRecreated ? t('dialogs.confirm.iacRecreate') : t('dialogs.confirm.iacNote') }}
       </p>
 
       <AlertDialogFooter>
@@ -252,6 +311,12 @@ watch(() => props.open, (isOpen) => {
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.pf-scope {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  margin: 0;
 }
 
 .pf-meta-value {

@@ -26,9 +26,18 @@ a `.tbl` table. Every `<td>` carries a `data-label` attribute for the mobile `.t
 The shared **Actions** column for each row contains: Inspect + Show consumers icon buttons, and a Remove button gated by the safe-to-remove
 status. The Remove button is disabled with an explanatory tooltip when the resource is still in use.
 
-> **Implementation availability:** Show consumers is live as of v0.6. Remove stays disabled until
-> v0.6 Phase 3 ships the removal endpoints, but its tooltip now names the real reason — in use,
-> consumers unknown, or a driver/scope Runhold does not support removing.
+> **Implementation availability:** Show consumers and Remove are both live as of v0.6 Phase 3.
+> Remove opens the dangerous-action preflight; when it is disabled the tooltip names the real
+> reason — in use, consumers unknown, or a driver/scope Runhold does not support removing.
+
+A resource carrying `runhold.prune.protect=true` still offers the Remove action: the label blocks
+*inside* the preflight, where an admin can read what they would be overriding and turn on an
+explicit switch. Hiding the action instead would leave the operator with no way to learn why, and
+the override is audited (`prune.protect_override`) precisely so that it can be offered.
+
+The preflight also states the removal's scope, because a name does not reveal it: a Swarm-scoped
+network, config or secret is removed for the whole cluster, while a local network or a volume is
+removed on one node — and another node may hold a different resource of the same name.
 
 ## Filter Bar
 

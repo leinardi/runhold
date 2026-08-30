@@ -88,10 +88,11 @@
       "inspect": "Inspect",
       "remove": "Remove",
       "showConsumers": "Show consumers",
-      "removeNotYetAvailable": "Removal arrives in a later release",
+      "removeNotYetAvailable": "Removal is not available for this resource",
       "removeBlockedInUse": "In use — removal blocked",
       "removeBlockedUnknown": "Consumers unknown — removal blocked",
-      "removeBlockedInUseNamed": "In use by {names} — removal blocked"
+      "removeBlockedInUseNamed": "In use by {names} — removal blocked",
+      "removeAdminOnly": "Requires the admin role"
     },
     "empty": {
       "networks": "No networks match this filter.",
@@ -118,6 +119,27 @@
       "typeContainer": "container",
       "typeService": "service",
       "andMore": "{names} +{count} more"
+    },
+    "removal": {
+      "title": "Remove {kind}",
+      "description": "Remove the {kind} “{name}”? This cannot be undone from Runhold.",
+      "confirm": "Remove",
+      "accepted": "Removal of {name} accepted.",
+      "failed": "The removal could not be completed.",
+      "kind": {
+        "network": "network",
+        "volume": "volume",
+        "config": "config",
+        "secret": "secret"
+      },
+      "happens": {
+        "removed": "The {kind} “{name}” is deleted from Docker",
+        "volumeData": "Any data the volume holds is destroyed with it",
+        "audited": "Audit entry recorded, naming you and the target"
+      },
+      "blocked": {
+        "inUse": "Still in use by the consumers listed above — remove or detach them first."
+      }
     }
   }
 }

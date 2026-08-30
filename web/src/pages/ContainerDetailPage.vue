@@ -208,7 +208,12 @@ const containerNode = computed(() =>
 )
 
 const owner = computed(() => container.value ? ownerType(container.value) : 'Standalone')
-const isProtected = computed(() => container.value?.labels?.['runhold.protect'] === 'true')
+// runhold.prune.protect is the label the backend enforces (internal/labels). This read used to be
+// `runhold.protect`, which matches nothing, so a protected container looked unprotected here and
+// the operator only learned otherwise from a 409.
+const isProtected = computed(() =>
+  container.value?.labels?.['runhold.prune.protect'] === 'true',
+)
 const terminalDisabled = computed(() => isOffline.value || !isAdmin.value || !isRunning.value)
 const terminalReason = computed(() => {
   if (isOffline.value) return t('containers.detail.actionReason.agentOffline')
@@ -247,7 +252,10 @@ const stopReason = computed(() => {
 
 const removeActionDef = containerActions.find((def) => def.id === 'remove')!
 const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
-const removeBlocked = computed(() => !!removeReasonCode.value || isProtected.value)
+// The protect label is deliberately not part of this. Since v0.6 an admin may override it, with an
+// audited prune.protect_override event, and the decision belongs in the preflight where they can
+// read what they are overriding. A viewer is already blocked by removeReasonCode.
+const removeBlocked = computed(() => !!removeReasonCode.value)
 
 // fallow-ignore-next-line complexity
 const swarmTask = computed(() =>
@@ -466,11 +474,11 @@ async function handleStop() {
 }
 
 // fallow-ignore-next-line complexity
-async function handleRemove() {
+async function handleRemove(override: boolean) {
   showRemoveConfirm.value = false
   actionPending.value = true
   try {
-    await deleteContainer(containerId.value)
+    await deleteContainer(containerId.value, override)
     toast.success(t('toast.container.removeSuccess', { name: container.value?.name ?? containerId.value }))
     void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     await router.push('/containers')
@@ -1092,6 +1100,8 @@ const runtimeRows = computed((): KVRow[] => {
     :description="t('containers.dialog.removeDescription', { name: container?.name ?? '' })"
     :confirm-label="t('containers.dialog.removeConfirm')"
     :protected="isProtected"
+    :opt-in-label="isProtected && isAdmin ? t('dialogs.confirm.removal.overrideLabel') : undefined"
+    :opt-in-description="isProtected && isAdmin ? t('dialogs.confirm.removal.overrideDescription') : undefined"
     :used-by="parentService ? [{ id: parentService.serviceId, label: parentService.name, href: `/workloads/${parentService.serviceId}` }] : null"
     :last-seen-used="container?.startedAt ? { timestamp: container.startedAt, relative: formatRelative(container.startedAt) } : null"
     :what-will-happen="[

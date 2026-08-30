@@ -17,12 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { makeTestI18n } from '@/test/i18n'
 import ResourcesPage from './ResourcesPage.vue'
 import ConsumersPopover from '@/components/ConsumersPopover.vue'
+import { deleteNetwork, deleteVolume } from '@/api/mutations'
 
 const push = vi.fn()
 const route = reactive({ params: { type: 'volumes' as string | undefined } })
@@ -49,17 +50,31 @@ vi.mock('@tanstack/vue-query', () => ({
 }))
 
 vi.mock('@/api/swarmResources', () => ({
-  configKeys: { list: () => ['configs', 'list'] },
+  configKeys: { list: () => ['configs', 'list'], all: ['configs'] },
   listConfigs: vi.fn(),
   listNetworks: vi.fn(),
   listSecrets: vi.fn(),
-  networkKeys: { list: () => ['networks', 'list'] },
-  secretKeys: { list: () => ['secrets', 'list'] },
+  networkKeys: { list: () => ['networks', 'list'], all: ['networks'] },
+  secretKeys: { list: () => ['secrets', 'list'], all: ['secrets'] },
 }))
 
 vi.mock('@/api/volumes', () => ({
   listVolumes: vi.fn(),
-  volumeKeys: { list: () => ['volumes', 'list'] },
+  volumeKeys: { list: () => ['volumes', 'list'], all: ['volumes'] },
+}))
+
+const sessionState = vi.hoisted(() => ({ admin: true }))
+
+vi.mock('@/composables/useSession', () => ({
+  useSession: () => ({ isAdmin: computed(() => sessionState.admin) }),
+}))
+
+vi.mock('@/api/mutations', () => ({
+  checkImage: vi.fn(),
+  deleteNetwork: vi.fn(() => Promise.resolve({ operationId: 'op-1', status: 'accepted' })),
+  deleteVolume: vi.fn(() => Promise.resolve({ operationId: 'op-1', status: 'accepted' })),
+  deleteConfig: vi.fn(() => Promise.resolve({ operationId: 'op-1', status: 'accepted' })),
+  deleteSecret: vi.fn(() => Promise.resolve({ operationId: 'op-1', status: 'accepted' })),
 }))
 
 const stubs = {
@@ -122,6 +137,7 @@ beforeEach(() => {
     disconnect() {}
   })
   route.params.type = 'volumes'
+  sessionState.admin = true
   push.mockClear()
   for (const key of Object.keys(queryItems) as (keyof typeof queryItems)[]) queryItems[key] = []
 })
@@ -277,19 +293,46 @@ describe('ResourcesPage consumer safety', () => {
     expect(mountPage().findAll('button.filter-chip')).toHaveLength(0)
   })
 
-  it('explains why Remove is blocked, naming the resource-level reason', () => {
+  // An admin gets the action on every row: the reason a removal cannot proceed belongs in the
+  // preflight, next to the consumers it names, not only in a tooltip.
+  it('offers the action to an admin and states the reason in the preflight', async () => {
     route.params.type = 'networks'
     queryItems.networks = mixedNetworks
+    sessionState.admin = true
 
     const wrapper = mountPage()
-    const reasons = wrapper.findAll('tbody td.col-actions')
-      .map((cell) => cell.findComponent({ name: 'BlockedBtn' }).props('reason'))
+    const cells = wrapper.findAll('tbody td.col-actions')
+
+    expect(cells.every((cell) => cell.find('button.iconact--danger').exists())).toBe(true)
+
+    const reasons: (string | null)[] = []
+
+    for (const cell of cells) {
+      await cell.get('button.iconact--danger').trigger('click')
+      reasons.push(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('blockedReason'))
+      await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('cancel')
+    }
 
     expect(reasons).toEqual([
-      'Removal arrives in a later release',
-      'In use by web — removal blocked',
-      'Consumers unknown — removal blocked',
+      null,
+      'Still in use by the consumers listed above — remove or detach them first.',
+      'agent "agent-1" has no fresh, complete container inventory',
     ])
+  })
+
+  // Every removal endpoint is admin-only, so a viewer is told that up front rather than after
+  // walking a whole preflight into a 403.
+  it('withholds the action from a viewer, naming the role as the reason', () => {
+    route.params.type = 'networks'
+    queryItems.networks = mixedNetworks
+    sessionState.admin = false
+
+    const wrapper = mountPage()
+    const cells = wrapper.findAll('tbody td.col-actions')
+
+    expect(cells.some((cell) => cell.find('button.iconact--danger').exists())).toBe(false)
+    expect(cells[0].findComponent({ name: 'BlockedBtn' }).props('reason'))
+      .toBe('Requires the admin role')
   })
 
   it('prefers the backend removal-blocked reason over the consumer answer', () => {
@@ -307,10 +350,15 @@ describe('ResourcesPage consumer safety', () => {
     }]
 
     const wrapper = mountPage()
-    const reason = wrapper.get('tbody td.col-actions')
-      .findComponent({ name: 'BlockedBtn' }).props('reason')
 
-    expect(reason).toContain('weaveworks/net-plugin')
+    expect(wrapper.get('tbody td.col-actions')
+      .findComponent({ name: 'BlockedBtn' }).exists()).toBe(false)
+
+    return wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click').then(() => {
+      const reason = wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('blockedReason')
+
+      expect(reason).toContain('weaveworks/net-plugin')
+    })
   })
 
   it('matches the canonical volume column order and reclaim rendering', () => {
@@ -416,27 +464,35 @@ describe('ResourcesPage consumer safety', () => {
     expect(counts).toEqual(['0', '1', '—'])
   })
 
-  it('names the actual consumers in the Remove tooltip', () => {
+  it('names the actual consumers of a blocked resource in the preflight', async () => {
     route.params.type = 'networks'
     queryItems.networks = [{
-      networkId: 'net-many',
-      name: 'many',
+      networkId: 'net-busy',
+      name: 'busy-net',
       driver: 'bridge',
       scope: 'local',
       attachable: true,
       internal: false,
-      ...safeConsumerBlock,
+      usedBy: [
+        { type: 'container', id: 'c1', name: 'web' },
+        { type: 'container', id: 'c2', name: 'api' },
+        { type: 'container', id: 'c3', name: 'db' },
+      ],
       safeToRemove: 'in-use',
-      usedBy: ['web', 'api', 'db', 'cache'].map((name, i) => ({
-        type: 'container', id: `c-${i}`, name,
-      })),
+      unknownReason: null,
+      removalEligible: true,
+      removalBlockedReason: null,
     }]
 
-    const reason = mountPage().get('tbody td.col-actions')
-      .findComponent({ name: 'BlockedBtn' }).props('reason')
+    const wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
 
-    expect(reason).toContain('web, api, db')
-    expect(reason).toContain('+1 more')
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('usedBy'))
+      .toEqual([
+        { id: 'c1', label: 'web' },
+        { id: 'c2', label: 'api' },
+        { id: 'c3', label: 'db' },
+      ])
   })
 })
 
@@ -515,5 +571,118 @@ describe('ResourcesPage show consumers', () => {
     } finally {
       wrapper.unmount()
     }
+  })
+})
+
+describe('ResourcesPage removal preflight', () => {
+  it('names the consumers of a blocked resource in the preflight, and removes nothing on open',
+    async () => {
+      route.params.type = 'networks'
+      queryItems.networks = mixedNetworks
+
+      const wrapper = mountPage()
+      // The second network is in use — the case where "used by" has something to say.
+      await wrapper.findAll('tbody td.col-actions')[1]
+        .get('button.iconact--danger').trigger('click')
+
+      expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('usedBy'))
+        .toEqual([{ id: 'ctr-1', label: 'web' }])
+
+      const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+      expect(dialog.exists()).toBe(true)
+      expect(dialog.props('open')).toBe(true)
+      expect(deleteNetwork).not.toHaveBeenCalled()
+    })
+
+  // A local network exists on one node and an overlay exists on all of them. The operator cannot
+  // tell those apart from the name, so the preflight says which it is.
+  it('distinguishes cluster-scoped from node-scoped removal', async () => {
+    route.params.type = 'networks'
+    queryItems.networks = [
+      { ...mixedNetworks[0], networkId: 'net-overlay', name: 'overlay-net', driver: 'overlay', scope: 'swarm' },
+    ]
+
+    let wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('scope')).toBe('cluster')
+
+    queryItems.networks = [mixedNetworks[0]]
+    wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('scope')).toBe('node')
+  })
+
+  // The protect label does not hide the action: it blocks inside the preflight, where an admin can
+  // read what they would be overriding before deciding.
+  it('offers the audited override for a protected resource, to admins only', async () => {
+    route.params.type = 'networks'
+    queryItems.networks = [{
+      ...mixedNetworks[0],
+      networkId: 'net-protected',
+      name: 'protected-net',
+      labels: { 'runhold.prune.protect': 'true' },
+    }]
+
+    sessionState.admin = true
+
+    let wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    expect(dialog.props('protected')).toBe(true)
+    expect(dialog.props('optInLabel')).toBeTruthy()
+
+    // A viewer cannot remove anything, so there is no preflight to offer an override in.
+    sessionState.admin = false
+
+    wrapper = mountPage()
+
+    expect(wrapper.find('tbody td.col-actions button.iconact--danger').exists()).toBe(false)
+  })
+
+  it('removes only on confirm, passing the override the operator chose', async () => {
+    route.params.type = 'networks'
+    // Protected: the only kind of row whose preflight can produce an override at all.
+    queryItems.networks = [{
+      ...mixedNetworks[0],
+      labels: { 'runhold.prune.protect': 'true' },
+    }]
+
+    const wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+
+    await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(deleteNetwork).toHaveBeenCalledWith('net-safe', true)
+  })
+
+  // A volume name means nothing without its node, so the removal call has to carry the agent.
+  it('sends the owning agent when removing a volume', async () => {
+    route.params.type = 'volumes'
+    queryItems.volumes = [{
+      volumeName: 'data',
+      agentId: 'agent-1',
+      driver: 'local',
+      scope: 'local',
+      mountPoint: '/var/lib/docker/volumes/data/_data',
+      createdAt: '2026-01-01T00:00:00Z',
+      lastSeenUsedAt: '2026-01-02T00:00:00Z',
+      protected: false,
+      reclaimCandidate: false,
+      ...safeConsumerBlock,
+    }]
+
+    const wrapper = mountPage()
+    await wrapper.get('tbody td.col-actions button.iconact--danger').trigger('click')
+
+    // "Last seen used" is the decisive fact for a volume removal, so it has to reach the preflight.
+    expect(wrapper.findComponent({ name: 'ConfirmDangerDialog' }).props('lastSeenUsed'))
+      .toMatchObject({ timestamp: '2026-01-02T00:00:00Z' })
+
+    await wrapper.findComponent({ name: 'ConfirmDangerDialog' }).vm.$emit('confirm', false)
+    await flushPromises()
+
+    expect(deleteVolume).toHaveBeenCalledWith('data', 'agent-1', false)
   })
 })

@@ -39,12 +39,19 @@ import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { components } from '@/api/types.gen'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import { useResourceRemoval } from '@/composables/useResourceRemoval'
+import type { RemovalTarget, ResourceKind } from '@/composables/useResourceRemoval'
+import { useSession } from '@/composables/useSession'
+import { formatRelative } from '@/composables/useTimeFormat'
 import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
 const toast = useToast()
+const { isAdmin } = useSession()
+const removal = useResourceRemoval()
 
 type ResTab = 'networks' | 'volumes' | 'configs' | 'secrets' | 'images'
 
@@ -289,9 +296,10 @@ function usedByLabel(row: { usedBy: unknown[]; safeToRemove: SafeToRemove }): st
 // How many consumer names the Remove tooltip spells out before summarising the rest.
 const NAMED_CONSUMERS = 3
 
-// Why the Remove button is disabled, most specific reason first. Removal itself arrives in a later
-// release, but the resource-level reasons are the useful answer today: an operator who sees "in use"
-// learns something the generic message would hide.
+// Why the Remove button is disabled, most specific reason first. The resource-level reason is the
+// useful answer: an operator who sees "in use" learns something a generic message would hide. The
+// protect label is deliberately absent — a protected resource still offers the action, and the
+// preflight explains what overriding it would mean.
 function removeBlockedReason(row: {
   safeToRemove: SafeToRemove
   usedBy: { id: string; name: string }[]
@@ -299,6 +307,9 @@ function removeBlockedReason(row: {
   removalEligible: boolean
   removalBlockedReason?: string | null
 }): string {
+  // Role first: a viewer cannot remove anything, whatever the resource's own state says.
+  if (!isAdmin.value) return t('resources.action.removeAdminOnly')
+
   if (!row.removalEligible) {
     return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
   }
@@ -316,6 +327,118 @@ function removeBlockedReason(row: {
   if (row.safeToRemove === 'unknown') return t('resources.action.removeBlockedUnknown')
   return t('resources.action.removeNotYetAvailable')
 }
+
+// The protect label as the API returns it: raw label JSON on networks, configs and secrets, and a
+// computed flag on volumes (where it is part of the reclaim verdict).
+function isProtectedByLabel(labels: Record<string, string> | null | undefined): boolean {
+  return labels?.['runhold.prune.protect'] === 'true'
+}
+
+// Who gets the Remove button at all. Only an admin: every removal endpoint is admin-only, so
+// offering a viewer a destructive button that ends in a 403 after a full preflight is worse than
+// telling them up front why it is unavailable.
+//
+// Safety and the protect label are deliberately not part of this. Both block *inside* the
+// preflight, where the operator can read the consumers or the server's own reason — which is what
+// the canonical preflight is for. Hiding the action would leave them with the answer "no" and no
+// way to learn why.
+function canAttemptRemoval(): boolean {
+  return isAdmin.value
+}
+
+// The removal's blocking reason, phrased as the preflight will show it, or null when nothing
+// blocks. Distinct from the tooltip: this one an operator reads with the resource's consumers in
+// front of them.
+function removalBlock(row: {
+  safeToRemove: SafeToRemove
+  usedBy: { id: string; name: string }[]
+  unknownReason?: string | null
+  removalEligible: boolean
+  removalBlockedReason?: string | null
+}): string | null {
+  if (!row.removalEligible) {
+    return row.removalBlockedReason ?? t('resources.action.removeNotYetAvailable')
+  }
+  if (row.safeToRemove === 'in-use') return t('resources.removal.blocked.inUse')
+  if (row.safeToRemove === 'unknown') {
+    return row.unknownReason ?? t('resources.action.removeBlockedUnknown')
+  }
+
+  return null
+}
+
+// What the preflight will say the removal affects. Swarm-scoped objects — overlay networks,
+// configs and secrets — are gone everywhere at once; a local network or a volume is gone on one
+// node, and another node may hold a different resource of the same name.
+function removalScope(kind: ResourceKind, dockerScope?: string): 'cluster' | 'node' {
+  if (kind === 'config' || kind === 'secret') return 'cluster'
+  if (kind === 'network') return dockerScope === 'swarm' ? 'cluster' : 'node'
+
+  return 'node'
+}
+
+function openRemoval(target: RemovalTarget): void {
+  removal.open(target)
+}
+
+// Literal keys rather than an interpolated one: the i18n linter can only verify keys it can see,
+// and a dynamic key is exactly how a translation goes missing unnoticed.
+function kindNoun(kind: ResourceKind): string {
+  switch (kind) {
+    case 'network':
+      return t('resources.removal.kind.network')
+    case 'volume':
+      return t('resources.removal.kind.volume')
+    case 'config':
+      return t('resources.removal.kind.config')
+    case 'secret':
+      return t('resources.removal.kind.secret')
+  }
+}
+
+// The dialog's own copy needs a resource-kind noun; the rest of its content is per-row.
+const removalTitle = computed(() => {
+  const target = removal.target.value
+  if (!target) return ''
+
+  return t('resources.removal.title', { kind: kindNoun(target.kind) })
+})
+
+const removalDescription = computed(() => {
+  const target = removal.target.value
+  if (!target) return ''
+
+  return t('resources.removal.description', {
+    kind: kindNoun(target.kind),
+    name: target.name,
+  })
+})
+
+// "What will happen" is written from the resource's own facts rather than a fixed script, because
+// the honest answer differs: a node-scoped removal names its node, and an overridden protect label
+// is worth restating at the moment of confirmation.
+const removalConsequences = computed(() => {
+  const target = removal.target.value
+  if (!target) return []
+
+  const items: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> = [
+    {
+      kind: 'destructive',
+      text: t('resources.removal.happens.removed', {
+        kind: kindNoun(target.kind),
+        name: target.name,
+      }),
+    },
+  ]
+
+  if (target.kind === 'volume') {
+    items.push({ kind: 'destructive', text: t('resources.removal.happens.volumeData') })
+  }
+
+  items.push({ kind: 'info', text: t('resources.removal.happens.audited') })
+
+  return items
+})
 
 function fmtDate(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
@@ -505,7 +628,27 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       :safe-to-remove="n.safeToRemove"
                       :unknown-reason="n.unknownReason"
                     />
+                    <button
+                      v-if="canAttemptRemoval()"
+                      class="iconact iconact--danger"
+                      :aria-label="t('resources.action.remove')"
+                      :title="t('resources.action.remove')"
+                      @click="openRemoval({
+                        kind: 'network',
+                        id: n.networkId,
+                        name: n.name,
+                        scope: removalScope('network', n.scope),
+                        usedBy: n.usedBy,
+                        safeToRemove: n.safeToRemove,
+                        unknownReason: n.unknownReason,
+                        blockedReason: removalBlock(n),
+                        protectedByLabel: isProtectedByLabel(n.labels),
+                      })"
+                    >
+                      <Trash2 :size="15" />
+                    </button>
                     <BlockedBtn
+                      v-else
                       :reason="removeBlockedReason(n)"
                       tip-end
                     >
@@ -672,7 +815,29 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       :safe-to-remove="v.safeToRemove"
                       :unknown-reason="v.unknownReason"
                     />
+                    <button
+                      v-if="canAttemptRemoval()"
+                      class="iconact iconact--danger"
+                      :aria-label="t('resources.action.remove')"
+                      :title="t('resources.action.remove')"
+                      @click="openRemoval({
+                        kind: 'volume',
+                        id: v.volumeName,
+                        name: v.volumeName,
+                        agentId: v.agentId,
+                        scope: removalScope('volume'),
+                        usedBy: v.usedBy,
+                        safeToRemove: v.safeToRemove,
+                        unknownReason: v.unknownReason,
+                        blockedReason: removalBlock(v),
+                        protectedByLabel: v.protected,
+                        lastSeenUsedAt: v.lastSeenUsedAt,
+                      })"
+                    >
+                      <Trash2 :size="15" />
+                    </button>
                     <BlockedBtn
+                      v-else
                       :reason="removeBlockedReason(v)"
                       tip-end
                     >
@@ -801,7 +966,27 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       :safe-to-remove="c.safeToRemove"
                       :unknown-reason="c.unknownReason"
                     />
+                    <button
+                      v-if="canAttemptRemoval()"
+                      class="iconact iconact--danger"
+                      :aria-label="t('resources.action.remove')"
+                      :title="t('resources.action.remove')"
+                      @click="openRemoval({
+                        kind: 'config',
+                        id: c.configId,
+                        name: c.name,
+                        scope: removalScope('config'),
+                        usedBy: c.usedBy,
+                        safeToRemove: c.safeToRemove,
+                        unknownReason: c.unknownReason,
+                        blockedReason: removalBlock(c),
+                        protectedByLabel: isProtectedByLabel(c.labels),
+                      })"
+                    >
+                      <Trash2 :size="15" />
+                    </button>
                     <BlockedBtn
+                      v-else
                       :reason="removeBlockedReason(c)"
                       tip-end
                     >
@@ -927,7 +1112,27 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       :safe-to-remove="s.safeToRemove"
                       :unknown-reason="s.unknownReason"
                     />
+                    <button
+                      v-if="canAttemptRemoval()"
+                      class="iconact iconact--danger"
+                      :aria-label="t('resources.action.remove')"
+                      :title="t('resources.action.remove')"
+                      @click="openRemoval({
+                        kind: 'secret',
+                        id: s.secretId,
+                        name: s.name,
+                        scope: removalScope('secret'),
+                        usedBy: s.usedBy,
+                        safeToRemove: s.safeToRemove,
+                        unknownReason: s.unknownReason,
+                        blockedReason: removalBlock(s),
+                        protectedByLabel: isProtectedByLabel(s.labels),
+                      })"
+                    >
+                      <Trash2 :size="15" />
+                    </button>
                     <BlockedBtn
+                      v-else
                       :reason="removeBlockedReason(s)"
                       tip-end
                     >
@@ -1214,9 +1419,44 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
       </div>
     </template>
   </div>
+  <ConfirmDangerDialog
+    v-if="removal.target.value"
+    :open="removal.isOpen.value"
+    :title="removalTitle"
+    :description="removalDescription"
+    :confirm-label="t('resources.removal.confirm')"
+    :protected="removal.target.value.protectedByLabel"
+    :blocked-reason="removal.target.value.blockedReason"
+    :used-by="removal.target.value.usedBy.map((c) => ({ id: c.id, label: c.name || c.id }))"
+    :last-seen-used="removal.target.value.lastSeenUsedAt
+      ? {
+        timestamp: removal.target.value.lastSeenUsedAt,
+        relative: formatRelative(removal.target.value.lastSeenUsedAt),
+      }
+      : null"
+    :what-will-happen="removalConsequences"
+    :scope="removal.target.value.scope"
+    :scope-node="removal.target.value.nodeName ?? undefined"
+    may-be-recreated
+    :opt-in-label="removal.target.value.protectedByLabel && isAdmin
+      ? t('dialogs.confirm.removal.overrideLabel')
+      : undefined"
+    :opt-in-description="removal.target.value.protectedByLabel && isAdmin
+      ? t('dialogs.confirm.removal.overrideDescription')
+      : undefined"
+    @confirm="removal.confirm"
+    @cancel="removal.close"
+  />
 </template>
 
 <style scoped>
+/* The one action on this page that destroys something reads as destructive on hover, rather than
+   looking like the neutral icon buttons beside it. */
+.iconact--danger:hover {
+  color: var(--danger);
+  border-color: var(--danger-border, var(--danger));
+}
+
 .resources {
   display: flex;
   flex-direction: column;

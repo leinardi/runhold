@@ -39,6 +39,17 @@
           "neverTouches": "Running containers, named volumes (unless enabled), and tagged images are never touched",
           "auditRecorded": "Audit entry recorded with per-node results"
         }
+      },
+      "protectedOverridable": "This resource carries the {label} label. Overriding it removes the resource anyway, and records who did — it does not change your deployment definition.",
+      "iacRecreate": "Runhold won't change your Compose files — but if a deployment declares this resource, the next deploy may recreate it.",
+      "scope": {
+        "cluster": "Cluster-scoped: this removes the resource for every node in the Swarm.",
+        "node": "Node-scoped: this removes the resource on {node} only. Other nodes may hold a different resource of the same name.",
+        "thisNode": "this node"
+      },
+      "removal": {
+        "overrideLabel": "Override the protect label",
+        "overrideDescription": "Removes a resource its owner marked protected. Recorded as a prune.protect_override audit event."
       }
     },
     "digestRefresh": {
