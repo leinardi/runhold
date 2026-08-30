@@ -21,8 +21,19 @@ import type { Container } from '@/api/containers'
 
 export type OwnerType = 'Swarm' | 'Compose' | 'Standalone'
 
+/**
+ * ownerType decides what created a container, which drives the action copy and the recreation
+ * expectation an operator is shown.
+ *
+ * A Compose *service* needs both labels. `com.docker.compose.project` alone says a container was
+ * once associated with a project, not that Compose owns it now: anything can set that label, a
+ * `docker run --label` included, and Compose's own service actions key off the service name. A
+ * container carrying only the project label is therefore standalone — actions apply directly to it,
+ * which is the honest expectation, rather than warning that Compose will recreate something it has
+ * no service entry for.
+ */
 export function ownerType(c: Container): OwnerType {
   if (c.serviceId) return 'Swarm'
-  if (c.composeProject) return 'Compose'
+  if (c.composeProject && c.composeService) return 'Compose'
   return 'Standalone'
 }

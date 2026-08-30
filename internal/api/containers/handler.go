@@ -263,9 +263,22 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 }
 
 // containerLookups holds cross-container/agent state used to compute drift condition flags.
+// composeProjectKey identifies one Compose project on one node.
+//
+// A project name alone is not an identity: two agents each running a project called "media" are
+// running two unrelated projects, and keying by name lets one node's running container vouch for
+// another node's stopped one — or, worse, mark it orphaned because a same-named project elsewhere
+// happens to be down.
+type composeProjectKey struct {
+	agentID string
+	project string
+}
+
 type containerLookups struct {
-	agentStatusByID      map[string]string
-	composeProjectActive map[string]bool
+	agentStatusByID map[string]string
+	// composeProjectMembers counts how many containers each (agent, project) has, which is all
+	// Runhold can honestly say about a project without the configured Compose model.
+	composeProjectMembers map[composeProjectKey]int
 }
 
 // loadContainerLookups builds the lookups needed by containerFlags. It always scans the full
@@ -287,7 +300,7 @@ func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups,
 		return containerLookups{}, fmt.Errorf("list containers: %w", err)
 	}
 
-	projectActive := make(map[string]bool)
+	members := make(map[composeProjectKey]int)
 
 	for idx := range allContainers {
 		cont := &allContainers[idx]
@@ -295,15 +308,50 @@ func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups,
 			continue
 		}
 
-		if cont.Status == "running" {
-			projectActive[cont.ComposeProject.String] = true
-		}
+		members[composeProjectKey{
+			agentID: cont.AgentID.String,
+			project: cont.ComposeProject.String,
+		}]++
 	}
 
 	return containerLookups{
-		agentStatusByID:      agentStatusByID,
-		composeProjectActive: projectActive,
+		agentStatusByID:       agentStatusByID,
+		composeProjectMembers: members,
 	}, nil
+}
+
+// isOrphanedComposeContainer reports whether a container is a leftover from a Compose project.
+//
+// It answers false in every case Runhold cannot prove, which as of v0.6 Phase 4 is all of them.
+// The shipped rule was "no member of this project is running", which called a deliberately stopped
+// project — `docker compose stop`, an every-service-exited project, a project brought down for
+// maintenance — entirely orphaned, and did it for every one of its containers at once. Nothing
+// about a container's own state, or its siblings', distinguishes "the project was stopped on
+// purpose" from "these containers outlived their project": that needs the *declared* project
+// model, which arrives with the agent-side Compose configuration in Phase 6 and is optional even
+// then.
+//
+// So the flag is suppressed rather than guessed. A missing badge understates what Runhold knows;
+// a wrong one tells an operator to delete containers a deployment still owns.
+//
+// The (agent, project) scoping in composeProjectMembers is retained because Phase 6's real rule
+// needs it: project authority is per node, since one agent's configured projects say nothing about
+// another's.
+//
+//nolint:unparam // always false by design until 6.3 supplies project authority; see above.
+func isOrphanedComposeContainer(row *db.Container, lookups containerLookups) bool {
+	if !row.ComposeProject.Valid || row.ComposeProject.String == "" {
+		return false
+	}
+
+	// Deliberately unused until 6.3 supplies project authority: the count proves membership, not
+	// orphanhood.
+	_ = lookups.composeProjectMembers[composeProjectKey{
+		agentID: row.AgentID.String,
+		project: row.ComposeProject.String,
+	}]
+
+	return false
 }
 
 // containerFlags computes the runtime drift condition badges for a container (see
@@ -323,8 +371,7 @@ func containerFlags(row *db.Container, lookups containerLookups) []string {
 		flags = append(flags, "unmanaged-resource")
 	}
 
-	if row.ComposeProject.Valid && row.ComposeProject.String != "" &&
-		!lookups.composeProjectActive[row.ComposeProject.String] {
+	if isOrphanedComposeContainer(row, lookups) {
 		flags = append(flags, "orphaned-compose-container")
 	}
 

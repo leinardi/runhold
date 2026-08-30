@@ -154,11 +154,12 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
     const reason = serviceReasonMap.value.get(container.serviceId)
     return { id: name, routeId: container.serviceId, type: 'swarm', updateStatus, decision, reason }
   }
-  if (container.composeProject) {
-    const name = container.composeService
-      ? `${container.composeProject}/${container.composeService}`
-      : container.composeProject
-    return { id: name, type: 'compose' }
+  // Both labels or neither: com.docker.compose.project alone says a container was once associated
+  // with a project, not that Compose owns it now — anything can set that label. Grouping a
+  // project-label-only container under Compose would promise a service that has no entry to
+  // reconcile it.
+  if (container.composeProject && container.composeService) {
+    return { id: `${container.composeProject}/${container.composeService}`, type: 'compose' }
   }
   return { id: baseWorkloadName(container.name), type: 'standalone' }
 }

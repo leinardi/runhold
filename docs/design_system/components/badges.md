@@ -88,6 +88,11 @@ instead of) the status badge.
 | `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | `unplug` |
 | `agent-offline` | Agent offline | `--badge-agent` | `wifi-off` |
 
+> `orphaned-compose-container` is defined but not currently emitted. Deciding that a container has
+> outlived its Compose project needs the declared project model, which arrives with the agent-side
+> Compose configuration in v0.6 Phase 6; until then Runhold cannot tell a deliberately stopped
+> project from an orphaned one, and a badge that says "safe to delete" must not be guessed.
+
 Anatomy (`.badge` in badges.css): `border-radius: --radius-full`, height 21px,
 IBM Plex Sans Condensed 600, `--text-micro` (11px), `--tracking-caps-tight`,
 icon 12px, `text-transform: uppercase`. Background: soft tinted bg from the
