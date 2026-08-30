@@ -27,7 +27,6 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -37,19 +36,16 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
-	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/rollout"
 	"github.com/leinardi/runhold/internal/runtimestats"
 )
 
 const contentTypeJSON = "application/json"
-
-// rollbackStatePrefix marks the swarm.UpdateState values that indicate an in-progress or
-// completed rollback (rollback_started, rollback_paused, rollback_completed).
-const rollbackStatePrefix = "rollback_"
 
 // maxForensicFailures bounds the per-service failed-task list surfaced in the forensic panel
 // to the most recent entries; older failures remain visible in the Instances table.
@@ -280,40 +276,6 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string][]db.ImageC
 	return result, nil
 }
 
-// worstCheck picks the check row that should drive display state when a resolved reference has
-// multiple platform rows: any recorded failure always outranks a success — a partial failure
-// (e.g. arm64 no_credential while amd64 succeeds in the same scan) must never be hidden behind
-// whichever platform happens to win an arbitrary tie-break. Among multiple failures, the most
-// recently attempted wins; among multiple successes (no failure on any platform), the most
-// recently succeeded wins — mirroring internal/imagecheck.Engine's own per-platform aggregation
-// (statePriority / applyCheckData's bestSuccess).
-func worstCheck(checks []db.ImageCheck) *db.ImageCheck {
-	var worstFailure, bestSuccess *db.ImageCheck
-
-	for idx := range checks {
-		chk := &checks[idx]
-
-		if chk.FailureClass.Valid && chk.FailureClass.String != "" {
-			if worstFailure == nil || chk.LastCheckAt > worstFailure.LastCheckAt {
-				worstFailure = chk
-			}
-
-			continue
-		}
-
-		if chk.LastSuccessAt.Valid &&
-			(bestSuccess == nil || chk.LastSuccessAt.Int64 > bestSuccess.LastSuccessAt.Int64) {
-			bestSuccess = chk
-		}
-	}
-
-	if worstFailure != nil {
-		return worstFailure
-	}
-
-	return bestSuccess
-}
-
 // forensicLookups bundles the cross-service data needed to populate ServiceForensics.Failures
 // (§7.3.1): failed/rejected tasks grouped by service, and node hostnames so failure rows read
 // "task rejected on node pollux" rather than a raw Swarm node ID.
@@ -529,14 +491,14 @@ func serviceToJSON(
 	// silently pull one service's check result (including its no-credential/anonymous state)
 	// onto another's row. Recompute the same resolution the engine performed so the lookup key
 	// matches what was actually persisted.
-	resolvedRefStr := resolvedImageRef(row, defaults)
-	chkPtr := worstCheck(checksByRef[resolvedRefStr])
+	resolvedRefStr := imagestate.ResolvedImageRef(row, defaults)
+	chkPtr := imagestate.WorstCheck(checksByRef[resolvedRefStr])
 
 	if chkPtr != nil && chkPtr.RemoteDigest.Valid && chkPtr.RemoteDigest.String != "" {
 		rec.RemoteDigest = &chkPtr.RemoteDigest.String
 	}
 
-	state, polSrc, rsn := serviceImageState(row, chkPtr, defaults)
+	state, polSrc, rsn := imagestate.Derive(row, chkPtr, defaults)
 
 	if state != "" {
 		rec.UpdateState = &state
@@ -556,154 +518,6 @@ func serviceToJSON(
 	rec.Flags = serviceFlags(row, rec.Forensics, state, lookups)
 
 	return rec
-}
-
-// resolvedImageRef reproduces the same reference the engine actually resolved and persisted
-// image_checks under (engine.go DetermineResolveRef / persistCheck), so a lookup by this value
-// matches the check row for this specific service rather than colliding with another service
-// that happens to share the same declared ImageRef.
-func resolvedImageRef(svc *db.Service, defaults labels.Defaults) string {
-	parsed, _ := image.Parse(svc.ImageRef)
-
-	var lblMap map[string]string
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
-
-	pol := labels.Read(lblMap, defaults)
-	_, resolvedRefStr := imagecheck.DetermineResolveRef(svc, &pol, parsed)
-
-	return resolvedRefStr
-}
-
-// serviceImageState derives (updateState, policySource) from a service row and its
-// latest cached image check. Returns empty strings when state cannot be determined.
-func serviceImageState(
-	svc *db.Service,
-	chk *db.ImageCheck,
-	defaults labels.Defaults,
-) (state, policySource, reason string) {
-	parsed, parseErr := image.Parse(svc.ImageRef)
-
-	var lblMap map[string]string
-
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
-
-	pol := labels.Read(lblMap, defaults)
-	polSrc := string(pol.UpdateSource)
-
-	// Pin classification must use the effective resolved reference (runhold.declared-image label
-	// or DeclaredImageRef override), not the base svc.ImageRef — a pinned base reference with a
-	// floating override is checked against the override (engine.go DetermineResolveRef doc), so
-	// classifying off the base ref alone can call a floating, actively-checked image "pinned" and
-	// hide its real state (including a recorded no-credential/auth failure) entirely.
-	if parseErr == nil {
-		resolveRef, _ := imagecheck.DetermineResolveRef(svc, &pol, parsed)
-
-		pinState, pinReason, isPinned := pinnedRefState(resolveRef)
-		if isPinned {
-			return pinState, pinPolicySource(&pol, polSrc), pinReason
-		}
-	}
-
-	// runhold.update=disabled means "stop observing entirely" — a stale cached failure from
-	// before the label was set must not leak through. This is the one case that legitimately
-	// takes priority over a recorded failure.
-	if pol.Update == labels.UpdateDisabled {
-		return imagecheck.StateMonitor, polSrc, "update checks disabled by runhold.update=disabled label"
-	}
-
-	// A recorded registry failure always surfaces, even under monitor-only policy: monitor mode
-	// still runs checks and depends on registry connectivity, so hiding a no-credential or
-	// auth-failed check behind "monitor" is exactly the silent-degradation images.md §9.10.2
-	// exists to prevent.
-	if chk != nil && chk.FailureClass.Valid && chk.FailureClass.String != "" {
-		return checkFailureState(svc, &pol, parsed, chk.FailureClass.String, polSrc)
-	}
-
-	if pol.Update == labels.UpdateMonitorOnly {
-		return imagecheck.StateMonitor, polSrc, "monitor-only policy; showing status without updating"
-	}
-
-	if chk == nil {
-		return "", polSrc, ""
-	}
-
-	digestState, digestReason := checkDigestState(svc, chk)
-
-	return digestState, polSrc, digestReason
-}
-
-// pinPolicySource mirrors engine.go's Check(): a pin classification only overrides the policy
-// source to "inferred" when the update policy did not come from an explicit runhold.update
-// label — an explicit label's source is preserved even though pin detection itself is structural.
-func pinPolicySource(pol *labels.Policy, polSrc string) string {
-	if pol.UpdateSource != labels.SourceLabel {
-		return string(labels.SourceInferred)
-	}
-
-	return polSrc
-}
-
-// pinnedRefState reports the digest-pinned / semver-pinned state for an already-parsed image
-// reference, and whether either applied.
-func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
-	if image.IsDigestPinned(parsed) {
-		return imagecheck.StatePinned, "image is digest-pinned with an immutable reference", true
-	}
-
-	if image.IsSemverPinned(parsed) {
-		return imagecheck.StateSemverPinned, fmt.Sprintf(
-			"%q is a semver-pinned tag; same-reference digest refresh not applicable",
-			parsed.Tag,
-		), true
-	}
-
-	return "", "", false
-}
-
-// checkDigestState compares a successfully resolved remote digest against the service's running
-// digest. Returns empty strings when the check never resolved a digest (chk.RemoteDigest unset).
-func checkDigestState(svc *db.Service, chk *db.ImageCheck) (state, reason string) {
-	if !chk.RemoteDigest.Valid || chk.RemoteDigest.String == "" {
-		return "", ""
-	}
-
-	runningDigest := ""
-	if svc.ImageDigest.Valid {
-		runningDigest = svc.ImageDigest.String
-	}
-
-	if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
-		return imagecheck.StateCurrent, "running digest matches remote digest; image is up to date"
-	}
-
-	return imagecheck.StateUpdateAvailable, fmt.Sprintf(
-		"%q is a floating tag; remote digest differs from running digest",
-		svc.ImageRef,
-	)
-}
-
-// checkFailureState derives (state, policySource, reason) for a recorded registry-check
-// failure. host is derived the same way the engine resolved it (declared-image override aware),
-// not from svc.ImageRef alone, so a no-credential reason names the registry actually checked
-// rather than whatever registry the base image reference happens to parse to.
-func checkFailureState(
-	svc *db.Service,
-	pol *labels.Policy,
-	parsed image.Ref,
-	failureClass, policySource string,
-) (state, policySourceOut, reason string) {
-	resolveRef, _ := imagecheck.DetermineResolveRef(svc, pol, parsed)
-
-	return imagecheck.FailureState(
-			failureClass,
-		), policySource, imagecheck.FailureReason(
-			failureClass,
-			resolveRef.Registry,
-		)
 }
 
 // serviceForensics builds the update/rollback forensic panel (§7.3.1). Decision is derived
@@ -754,10 +568,11 @@ func applySwarmUpdateStatus(foren *forensicsJSON, svc *db.Service) {
 	if svc.UpdateState.Valid && svc.UpdateState.String != "" {
 		swarmState := svc.UpdateState.String
 		foren.UpdateState = &swarmState
-		foren.Rollback = strings.HasPrefix(swarmState, rollbackStatePrefix)
 
-		if foren.Rollback {
-			phase := strings.TrimPrefix(swarmState, rollbackStatePrefix)
+		phase, rollingBack := rollout.Phase(svc)
+		foren.Rollback = rollingBack
+
+		if rollingBack {
 			foren.RollbackPhase = &phase
 		}
 	}

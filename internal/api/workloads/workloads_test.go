@@ -1,0 +1,772 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package workloads_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/leinardi/runhold/internal/api/workloads"
+	"github.com/leinardi/runhold/internal/db"
+)
+
+type workloadJSON struct {
+	ID              string   `json:"id"`
+	Type            string   `json:"type"`
+	Name            string   `json:"name"`
+	Project         *string  `json:"project"`
+	Status          string   `json:"status"`
+	ReplicasDesired *int64   `json:"replicasDesired"`
+	ReplicasRunning *int64   `json:"replicasRunning"`
+	ImageRef        string   `json:"imageRef"`
+	ImageState      string   `json:"imageState"`
+	ImageRefs       []string `json:"imageRefs"`
+	UpdateState     *string  `json:"updateState"`
+	RefreshBlocked  *string  `json:"refreshBlockedReason"`
+	Flags           []string `json:"flags"`
+	Nodes           []string `json:"nodes"`
+	Stale           bool     `json:"stale"`
+}
+
+type listJSON struct {
+	Items  []workloadJSON `json:"items"`
+	Total  int            `json:"total"`
+	Counts struct {
+		All              int `json:"all"`
+		NeedsAttention   int `json:"needsAttention"`
+		UpdatesAvailable int `json:"updatesAvailable"`
+	} `json:"counts"`
+}
+
+// TestWorkloads_GroupsComposeServicesAndExcludesInstances covers what the projection is for:
+// turning rows into the units an operator deploys, without double-counting.
+//
+// A Swarm task's container is an instance of a service already listed, and a Compose one-off is a
+// command invocation with no desired state — listing either as a workload would show something
+// nobody deployed and offer actions against the wrong thing.
+func TestWorkloads_GroupsComposeServicesAndExcludesInstances(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	// Two containers of one Compose service, one standalone, one Swarm task instance, one one-off.
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-1", name: "media-web-1", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-2", name: "media-web-2", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-task", name: "svc.1.abc", image: "nginx:1", status: "running",
+		swarmServiceID: "svc-1", swarmTaskID: "task-1",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-oneoff", name: "media-migrate-run", project: "media", service: "migrate",
+		image: "migrate:1", status: "exited",
+		labels: `{"com.docker.compose.oneoff":"True"}`,
+	})
+
+	list := listWorkloads(t, queries, "")
+
+	byName := map[string]workloadJSON{}
+	for idx := range list.Items {
+		byName[list.Items[idx].Name] = list.Items[idx]
+	}
+
+	if len(list.Items) != 2 {
+		t.Fatalf("workloads = %d (%v), want 2: one Compose service and one standalone",
+			len(list.Items), namesOf(list.Items))
+	}
+
+	web, ok := byName["web"]
+	if !ok {
+		t.Fatalf("the Compose service is missing: %v", namesOf(list.Items))
+	}
+
+	if web.Type != "compose" || web.Project == nil || *web.Project != "media" {
+		t.Errorf("compose workload = %+v, want type compose in project media", web)
+	}
+
+	if web.ReplicasRunning == nil || *web.ReplicasRunning != 2 {
+		t.Errorf("the two containers must count as two instances of one workload: %+v", web)
+	}
+
+	if _, ok := byName["solo"]; !ok {
+		t.Errorf("the standalone container must be its own workload: %v", namesOf(list.Items))
+	}
+}
+
+// TestWorkloads_MixedImagesBlockRefresh: backing instances can run different images after a partial
+// up or a manual docker run. One imageRef cannot describe that, and picking one would be a
+// confident answer to a question with no answer — so the group reports `mixed`, lists what is
+// actually running, and refuses the refresh that would have no defined target.
+func TestWorkloads_MixedImagesBlockRefresh(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-a", name: "shop-api-1", project: "shop", service: "api",
+		image: "api:previous", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-b", name: "shop-api-2", project: "shop", service: "api",
+		image: "api:1.1", status: "running",
+	})
+
+	list := listWorkloads(t, queries, "")
+
+	if len(list.Items) != 1 {
+		t.Fatalf("workloads = %d, want 1", len(list.Items))
+	}
+
+	item := list.Items[0]
+
+	if item.ImageState != "mixed" {
+		t.Fatalf("imageState = %q, want mixed", item.ImageState)
+	}
+
+	if item.ImageRef != "" {
+		t.Errorf("imageRef = %q, want empty: there is no single current image", item.ImageRef)
+	}
+
+	if len(item.ImageRefs) != 2 {
+		t.Errorf("imageRefs = %v, want both references", item.ImageRefs)
+	}
+
+	if item.RefreshBlocked == nil || !strings.Contains(*item.RefreshBlocked, "different images") {
+		t.Errorf("refreshBlockedReason = %v, want the mixed-image explanation", item.RefreshBlocked)
+	}
+
+	if !containsString(item.Flags, "image-digest-drift") {
+		t.Errorf("flags = %v, want image-digest-drift: the instances disagree", item.Flags)
+	}
+}
+
+// TestWorkloads_StoppedComposeProjectIsExitedNotFailed: a project an operator stopped is not a
+// problem to be surfaced. Calling it failed would park it in the needs-attention chip until someone
+// started it again.
+func TestWorkloads_StoppedComposeProjectIsExitedNotFailed(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-stopped", name: "media-web", project: "media", service: "web",
+		image: "nginx:1", status: "exited",
+	})
+
+	list := listWorkloads(t, queries, "")
+
+	if list.Items[0].Status != "exited" {
+		t.Errorf("status = %q, want exited", list.Items[0].Status)
+	}
+
+	if list.Counts.NeedsAttention != 0 {
+		t.Errorf("needsAttention = %d, want 0: a stopped project is not a failure",
+			list.Counts.NeedsAttention)
+	}
+}
+
+// TestWorkloads_ChipCountsCoverTheWholeFilteredSet: the tallies sit next to the list and have to be
+// true of everything that matches, not of the page that happened to be returned.
+func TestWorkloads_ChipCountsCoverTheWholeFilteredSet(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	for _, spec := range []struct {
+		id, name, status string
+	}{
+		{"ctr-1", "alpha", "running"},
+		{"ctr-2", "beta", "dead"},
+		{"ctr-3", "gamma", "dead"},
+	} {
+		seedContainer(t, queries, &containerSeed{
+			id: spec.id, name: spec.name, image: "nginx:1", status: spec.status,
+		})
+	}
+
+	list := listWorkloads(t, queries, "?limit=1")
+
+	if len(list.Items) != 1 {
+		t.Fatalf("items = %d, want the one-item page", len(list.Items))
+	}
+
+	if list.Total != 3 {
+		t.Errorf("total = %d, want 3 — the whole matching set, not the page", list.Total)
+	}
+
+	if list.Counts.All != 3 || list.Counts.NeedsAttention != 2 {
+		t.Errorf("counts = %+v, want all 3 / needsAttention 2", list.Counts)
+	}
+}
+
+// TestWorkloads_SearchAndFiltersNarrowTheSet covers the server-side filtering the list depends on:
+// the client cannot filter what pagination never sent it.
+func TestWorkloads_SearchAndFiltersNarrowTheSet(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web", name: "media-web", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-db", name: "shop-db", project: "shop", service: "db",
+		image: "postgres:16", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	cases := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{"by type", "?type=standalone", []string{"solo"}},
+		{"by project", "?project=media", []string{"web"}},
+		{"by name substring", "?search=db", []string{"db"}},
+		{"by image", "?search=postgres", []string{"db"}},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := namesOf(listWorkloads(t, queries, testCase.query).Items)
+
+			if strings.Join(got, ",") != strings.Join(testCase.want, ",") {
+				t.Errorf("names = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestWorkloads_GetReturnsOneAndMissesHonestly: a workload id that no longer resolves is a 404, not
+// an empty object a client would render as a real workload.
+func TestWorkloads_GetReturnsOneAndMissesHonestly(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	found := getWorkload(t, queries, "ctr-solo")
+	if found.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (%s)", found.Code, found.Body.String())
+	}
+
+	missing := getWorkload(t, queries, "no-such-workload")
+	if missing.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", missing.Code)
+	}
+}
+
+// TestWorkloads_OfflineAgentMarksStale: actions are unavailable when the agent that would run them
+// is gone, and the projection says so rather than letting the UI offer a button that cannot work.
+func TestWorkloads_OfflineAgentMarksStale(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "offline")
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if !item.Stale {
+		t.Error("a workload whose agent is offline must be stale")
+	}
+
+	if !containsString(item.Flags, "agent-offline") {
+		t.Errorf("flags = %v, want agent-offline", item.Flags)
+	}
+
+	if item.RefreshBlocked == nil {
+		t.Error("refresh must be blocked while the agent is offline")
+	}
+}
+
+// TestWorkloads_SwarmServiceIgnoresRetainedTerminalTasks is the case the Swarm branch gets wrong
+// most easily.
+//
+// Swarm keeps shutdown and replaced tasks in the same table until they age out, so a service that
+// finished a rollout still has its previous image sitting there, and a task that failed days ago
+// still says "failed". Deriving from all of them reports a healthy 2/2 service as failed, running a
+// mixed set of images, with its digest refresh blocked — for a service that is perfectly fine.
+func TestWorkloads_SwarmServiceIgnoresRetainedTerminalTasks(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
+		desired: 2, running: 2,
+	})
+
+	// Two live tasks on the current image.
+	seedTask(t, queries, &taskSeed{
+		id: "task-live-1", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-live-2", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+
+	// Retained history: the previous image, and an old failure. Both are shut down.
+	seedTask(t, queries, &taskSeed{
+		id: "task-old", serviceID: "svc-1", nodeID: "node-1", image: "api:previous",
+		current: "shutdown", desired: "shutdown",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-failed", serviceID: "svc-1", nodeID: "node-1", image: "api:previous",
+		current: "failed", desired: "shutdown",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if item.Status != "running" {
+		t.Errorf("status = %q, want running: the failed task is retained history", item.Status)
+	}
+
+	if item.ImageState != "uniform" || item.ImageRef != "api:stable" {
+		t.Errorf("image = %q/%q, want the one image the live tasks run",
+			item.ImageState, item.ImageRef)
+	}
+
+	if item.RefreshBlocked != nil {
+		t.Errorf("refreshBlockedReason = %q, want none for a healthy uniform service",
+			*item.RefreshBlocked)
+	}
+
+	if containsString(item.Flags, "image-digest-drift") {
+		t.Errorf("flags = %v, want no drift flag", item.Flags)
+	}
+}
+
+// TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent: a task's own agent_id names the agent that
+// reported the snapshot — a manager — not the agent on the node running it. Reading it directly
+// would call a workload reachable while the machine executing it has no agent connected, and the UI
+// would offer actions that cannot run.
+func TestWorkloads_SwarmStaleFollowsTheExecutingNodesAgent(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online") // the reporting manager
+	seedNamedAgent(t, queries, "agent-worker", "worker-host", "offline")
+	seedNode(t, queries, "node-worker", "worker-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:1", desired: 1, running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-worker", image: "api:1",
+		current: "running", desired: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if !item.Stale {
+		t.Error("the executing node's agent is offline, so the workload is stale")
+	}
+
+	if !containsString(item.Flags, "agent-offline") {
+		t.Errorf("flags = %v, want agent-offline", item.Flags)
+	}
+}
+
+// TestWorkloads_GlobalServiceIsNotStopped: a global service has no replica count — Docker schedules
+// one task per eligible node and stores desired as 0. Reading that as "scaled to zero" would report
+// every healthy global service as stopped.
+func TestWorkloads_GlobalServiceIsNotStopped(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-global", name: "node-exporter", mode: "global", image: "exporter:1",
+		desired: 0, running: 3,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-global", nodeID: "node-1", image: "exporter:1",
+		current: "running", desired: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if item.Status != "running" {
+		t.Errorf("status = %q, want running for a healthy global service", item.Status)
+	}
+}
+
+// TestWorkloads_ComposeDetailIsAddressable: an id containing path separators is an id no detail
+// request can reach — chi matches {id} against one segment, and a percent-encoded slash is decoded
+// before routing. The list would show workloads whose detail page always 404s.
+func TestWorkloads_ComposeDetailIsAddressable(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web", name: "media-web", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if strings.ContainsAny(item.ID, "/?#") {
+		t.Fatalf("id = %q, want something addressable in a URL path segment", item.ID)
+	}
+
+	rec := getWorkload(t, queries, item.ID)
+	if rec.Code != http.StatusOK {
+		t.Errorf("detail status = %d, want 200 (%s)", rec.Code, rec.Body.String())
+	}
+}
+
+// TestWorkloads_InstanceStatesAreDistinguished: containers.status is Docker's own state, and the
+// non-running ones mean different things an operator would act on differently. A crash-looping
+// container reported as "exited" says the opposite of what is happening — it is not stopped, it is
+// failing over and over.
+func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		statuses []string
+		want     string
+	}{
+		{"all running", []string{"running", "running"}, "running"},
+		{"one crash-looping", []string{"running", "restarting"}, "restarting"},
+		{"all paused", []string{"paused", "paused"}, "paused"},
+		{"created but not started", []string{"created"}, "pending"},
+		{"partially up", []string{"running", "exited"}, "pending"},
+		{"deliberately stopped", []string{"exited", "exited"}, "exited"},
+		{"one dead", []string{"running", "dead"}, "failed"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := openTestDB(t)
+			seedAgent(t, queries, "online")
+
+			for idx, status := range testCase.statuses {
+				seedContainer(t, queries, &containerSeed{
+					id:      fmt.Sprintf("ctr-%d", idx),
+					name:    fmt.Sprintf("media-web-%d", idx),
+					project: "media",
+					service: "web",
+					image:   "nginx:1",
+					status:  status,
+				})
+			}
+
+			got := listWorkloads(t, queries, "").Items[0].Status
+
+			if got != testCase.want {
+				t.Errorf("status = %q, want %q for instances %v",
+					got, testCase.want, testCase.statuses)
+			}
+		})
+	}
+}
+
+// --- helpers ---------------------------------------------------------------------------------
+
+type containerSeed struct {
+	id             string
+	name           string
+	project        string
+	service        string
+	image          string
+	status         string
+	labels         string
+	swarmServiceID string
+	swarmTaskID    string
+}
+
+func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
+	t.Helper()
+
+	hdl := workloads.New(queries, nil)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/workloads"+query, http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list workloads: status %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	var body listJSON
+
+	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
+		t.Fatalf("decode workload list: %s", rec.Body.String())
+	}
+
+	return body
+}
+
+func getWorkload(t *testing.T, queries *db.Queries, id string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	hdl := workloads.New(queries, nil)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/workloads/"+id, http.NoBody,
+	)
+
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", id)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	rec := httptest.NewRecorder()
+	hdl.Get(rec, req)
+
+	return rec
+}
+
+func openTestDB(t *testing.T) *db.Queries {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { _ = sqlDB.Close() })
+
+	err = db.Migrate(context.Background(), sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	return db.New(sqlDB)
+}
+
+// seedAgent inserts the one agent every fixture in this file belongs to, in the given status.
+func seedAgent(t *testing.T, queries *db.Queries, status string) {
+	t.Helper()
+
+	const agentID = "agent-1"
+
+	ctx := context.Background()
+
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      agentID + "-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent: %v", err)
+	}
+
+	err = queries.UpdateAgentStatus(
+		ctx,
+		db.UpdateAgentStatusParams{AgentID: agentID, Status: status},
+	)
+	if err != nil {
+		t.Fatalf("set agent status: %v", err)
+	}
+}
+
+func seedContainer(t *testing.T, queries *db.Queries, seed *containerSeed) {
+	t.Helper()
+
+	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+		ContainerID:    seed.id,
+		AgentID:        sql.NullString{String: "agent-1", Valid: true},
+		Name:           seed.name,
+		ImageRef:       seed.image,
+		Status:         seed.status,
+		Labels:         sql.NullString{String: seed.labels, Valid: seed.labels != ""},
+		ComposeProject: sql.NullString{String: seed.project, Valid: seed.project != ""},
+		ComposeService: sql.NullString{String: seed.service, Valid: seed.service != ""},
+		SwarmServiceID: sql.NullString{
+			String: seed.swarmServiceID,
+			Valid:  seed.swarmServiceID != "",
+		},
+		SwarmTaskID: sql.NullString{String: seed.swarmTaskID, Valid: seed.swarmTaskID != ""},
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed container %q: %v", seed.id, err)
+	}
+}
+
+func namesOf(items []workloadJSON) []string {
+	names := make([]string, 0, len(items))
+	for idx := range items {
+		names = append(names, items[idx].Name)
+	}
+
+	return names
+}
+
+func containsString(values []string, want string) bool {
+	return slices.Contains(values, want)
+}
+
+type serviceSeed struct {
+	id      string
+	name    string
+	mode    string
+	image   string
+	desired int64
+	running int64
+}
+
+type taskSeed struct {
+	id        string
+	serviceID string
+	nodeID    string
+	image     string
+	current   string
+	desired   string
+}
+
+func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
+	t.Helper()
+
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID:       seed.id,
+		AgentID:         sql.NullString{String: "agent-1", Valid: true},
+		Name:            seed.name,
+		Mode:            seed.mode,
+		ReplicasDesired: sql.NullInt64{Int64: seed.desired, Valid: true},
+		ReplicasRunning: sql.NullInt64{Int64: seed.running, Valid: true},
+		ImageRef:        seed.image,
+		CollectedAt:     time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed service %q: %v", seed.id, err)
+	}
+}
+
+func seedTask(t *testing.T, queries *db.Queries, seed *taskSeed) {
+	t.Helper()
+
+	err := queries.UpsertTask(context.Background(), &db.UpsertTaskParams{
+		TaskID:    seed.id,
+		ServiceID: sql.NullString{String: seed.serviceID, Valid: true},
+		NodeID:    sql.NullString{String: seed.nodeID, Valid: seed.nodeID != ""},
+		// The reporting manager, which is what the hub stamps here — deliberately not the agent on
+		// the executing node, so a test reading this field would see the defect it must not have.
+		AgentID:      sql.NullString{String: "agent-1", Valid: true},
+		ImageRef:     seed.image,
+		CurrentState: seed.current,
+		DesiredState: seed.desired,
+		CollectedAt:  time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed task %q: %v", seed.id, err)
+	}
+}
+
+func seedNode(t *testing.T, queries *db.Queries, nodeID, hostname string) {
+	t.Helper()
+
+	err := queries.UpsertNode(context.Background(), &db.UpsertNodeParams{
+		NodeID:        nodeID,
+		Hostname:      hostname,
+		Role:          "worker",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+		CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed node %q: %v", nodeID, err)
+	}
+}
+
+func seedNamedAgent(t *testing.T, queries *db.Queries, agentID, hostname, status string) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      hostname,
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent %q: %v", agentID, err)
+	}
+
+	err = queries.UpdateAgentStatus(
+		ctx,
+		db.UpdateAgentStatusParams{AgentID: agentID, Status: status},
+	)
+	if err != nil {
+		t.Fatalf("set agent status: %v", err)
+	}
+}

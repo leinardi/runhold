@@ -48,6 +48,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/tasks"
 	apiTerminal "github.com/leinardi/runhold/internal/api/terminal"
 	"github.com/leinardi/runhold/internal/api/volumes"
+	"github.com/leinardi/runhold/internal/api/workloads"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/apitoken"
 	"github.com/leinardi/runhold/internal/auth/identity"
@@ -97,6 +98,7 @@ type Server struct {
 	servicesHdl        *services.Handler
 	tasksHdl           *tasks.Handler
 	containersHdl      *containers.Handler
+	workloadsHdl       *workloads.Handler
 	networksHdl        *networks.Handler
 	volumesHdl         *volumes.Handler
 	configsHdl         *configs.Handler
@@ -171,6 +173,8 @@ func New(
 	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)
 	tasksHdl := tasks.New(queries)
+	// Read-only projection of services, tasks and containers into deployable units (v0.6).
+	workloadsHdl := workloads.New(queries, engine)
 	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor)
 	// One projector shared by all four resource handlers: it holds no mutable state, and the
 	// consumer answer for a network is derived from the same evidence as the one for a volume.
@@ -262,6 +266,7 @@ func New(
 		servicesHdl:        servicesHdl,
 		tasksHdl:           tasksHdl,
 		containersHdl:      containersHdl,
+		workloadsHdl:       workloadsHdl,
 		networksHdl:        networksHdl,
 		volumesHdl:         volumesHdl,
 		configsHdl:         configsHdl,
@@ -630,6 +635,8 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/tasks/{id}", srv.tasksHdl.Get)
 			protectedRouter.Get("/containers", srv.containersHdl.List)
 			protectedRouter.Get("/containers/{id}", srv.containersHdl.Get)
+			protectedRouter.Get("/workloads", srv.workloadsHdl.List)
+			protectedRouter.Get("/workloads/{id}", srv.workloadsHdl.Get)
 			protectedRouter.Get("/networks", srv.networksHdl.List)
 			protectedRouter.Get("/networks/{id}", srv.networksHdl.Get)
 			protectedRouter.Get("/volumes", srv.volumesHdl.List)

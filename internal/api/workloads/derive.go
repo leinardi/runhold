@@ -1,0 +1,599 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package workloads
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagestate"
+	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/rollout"
+)
+
+// Workload types.
+const (
+	typeSwarm      = "swarm"
+	typeCompose    = "compose"
+	typeStandalone = "standalone"
+)
+
+// Aggregate statuses.
+//
+// Every value here is one the UI's status vocabulary already renders (web/src/lib/statusMap.ts).
+// Inventing "partial" or "stopped" would have produced an unlabeled fallback badge, which tells an
+// operator less than the status it replaced.
+const (
+	statusRunning    = "running"
+	statusRestarting = "restarting"
+	statusPaused     = "paused"
+	statusPending    = "pending"
+	statusExited     = "exited"
+	statusFailed     = "failed"
+)
+
+// statusDead is Docker's own container state for a container whose process could not be stopped or
+// whose runtime failed. It is the one container state Runhold reports as a workload failure.
+const statusDead = "dead"
+
+// Image states.
+const (
+	imageUniform = "uniform"
+	imageMixed   = "mixed"
+)
+
+// workload is the internal shape the handler serializes. It is deliberately flat: everything a
+// caller needs about one deployable unit, resolved at projection time rather than left as an ID the
+// client has to join.
+type workload struct {
+	ID              string
+	Type            string
+	Name            string
+	Project         string
+	Status          string
+	ReplicasDesired *int64
+	ReplicasRunning *int64
+	ImageRef        string
+	ImageDigest     string
+	ImageState      string
+	ImageRefs       []string
+	ImageDigests    []string
+	UpdateState     string
+	Flags           []string
+	Nodes           []string
+	AgentIDs        []string
+	Stale           bool
+	CreatedAt       string
+	// RefreshBlockedReason is non-empty when a digest refresh is unavailable, and says why.
+	RefreshBlockedReason string
+}
+
+// derive projects one snapshot into the workload list.
+func derive(snap *snapshot, lkp *lookups) []workload {
+	result := make([]workload, 0, len(snap.services)+len(snap.containers))
+
+	for idx := range snap.services {
+		result = append(result, swarmWorkload(&snap.services[idx], lkp))
+	}
+
+	result = append(result, containerWorkloads(snap, lkp)...)
+
+	return result
+}
+
+// swarmWorkload projects one Swarm service.
+func swarmWorkload(svc *db.Service, lkp *lookups) workload {
+	tasks := lkp.tasksByService[svc.ServiceID]
+
+	// The image-policy state, not svc.UpdateState — that column is Docker's own rollout status
+	// ("updating", "rollback_started"), a different question from whether a newer image exists.
+	// Both are surfaced, but conflating them would report a service mid-rollout as having an
+	// update available, or a genuinely outdated one as "completed".
+	check := imagestate.WorstCheck(
+		lkp.checksByRef[imagestate.ResolvedImageRef(svc, lkp.imageDefaults)],
+	)
+	policyState, _, _ := imagestate.Derive(svc, check, lkp.imageDefaults)
+
+	wkl := workload{
+		ID:          svc.ServiceID,
+		Type:        typeSwarm,
+		Name:        svc.Name,
+		Status:      swarmStatus(svc, tasks),
+		UpdateState: policyState,
+		// The services table has no creation time — Swarm does not report one — so this stays
+		// empty rather than substituting the collection timestamp, which would be a different
+		// fact wearing the same name.
+		CreatedAt: "",
+	}
+
+	if svc.ReplicasDesired.Valid {
+		desired := svc.ReplicasDesired.Int64
+		wkl.ReplicasDesired = &desired
+	}
+
+	if svc.ReplicasRunning.Valid {
+		running := svc.ReplicasRunning.Int64
+		wkl.ReplicasRunning = &running
+	}
+
+	// The images come from the tasks, not the spec: the spec says what was asked for, the tasks say
+	// what is running, and a half-finished rollout is exactly when those differ.
+	refs := make([]string, 0, len(tasks))
+	digests := make([]string, 0, len(tasks))
+
+	for _, task := range tasks {
+		refs = append(refs, task.ImageRef)
+
+		if task.ImageDigest.Valid {
+			digests = append(digests, task.ImageDigest.String)
+		}
+
+		if task.NodeID.Valid {
+			wkl.Nodes = appendUnique(wkl.Nodes, lkp.nodeDisplay(task.NodeID.String))
+			// The agent on the node running the task, not the one that reported the snapshot: a
+			// task's own agent_id is the reporting manager, so using it would call a workload
+			// reachable while the machine executing it has no agent connected.
+			wkl.AgentIDs = appendUnique(wkl.AgentIDs, lkp.nodeAgent[task.NodeID.String])
+		}
+	}
+
+	if len(refs) == 0 {
+		// A service with no running task still declares an image, and reporting nothing there
+		// would read as "no image" rather than "nothing running yet".
+		refs = append(refs, svc.ImageRef)
+
+		if svc.ImageDigest.Valid {
+			digests = append(digests, svc.ImageDigest.String)
+		}
+	}
+
+	applyImages(&wkl, refs, digests)
+
+	// svc.AgentID is deliberately not added: like a task's, it names the agent that reported the
+	// service, which for a Swarm service is a manager rather than any node running it.
+	wkl.Stale = anyAgentOffline(wkl.AgentIDs, lkp)
+	wkl.Flags = serviceFlags(svc, &wkl, lkp)
+	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl)
+
+	return wkl
+}
+
+// containerWorkloads projects the containers that are workloads in their own right.
+//
+// A container backing a Swarm task is an instance of a service already listed, and a Compose
+// one-off is a command invocation rather than a deployment; listing either would double-count what
+// is deployed and offer actions against the wrong thing.
+func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
+	groups := map[string]*group{}
+	order := []string{}
+	result := []workload{}
+
+	for idx := range snap.containers {
+		cont := &snap.containers[idx]
+
+		if cont.SwarmServiceID.Valid && cont.SwarmServiceID.String != "" {
+			continue
+		}
+
+		if cont.SwarmTaskID.Valid && cont.SwarmTaskID.String != "" {
+			continue
+		}
+
+		if isComposeOneOff(containerLabels(cont)) {
+			continue
+		}
+
+		// Both labels or neither: the project label alone does not mean Compose owns the
+		// container — anything can set it — so a project-label-only container is standalone.
+		if !isComposeService(cont) {
+			solo := &group{workload: standaloneWorkload(cont)}
+			solo.add(cont, lkp)
+			result = append(result, solo.finish(lkp))
+
+			continue
+		}
+
+		key := composeKey(cont)
+
+		grp, seen := groups[key]
+		if !seen {
+			grp = &group{workload: newComposeWorkload(cont)}
+			groups[key] = grp
+			order = append(order, key)
+		}
+
+		grp.add(cont, lkp)
+	}
+
+	// Insertion order, so the projection is deterministic before sorting is applied.
+	for _, key := range order {
+		result = append(result, groups[key].finish(lkp))
+	}
+
+	return result
+}
+
+func newComposeWorkload(cont *db.Container) workload {
+	return workload{
+		ID:        composeID(cont),
+		Type:      typeCompose,
+		Name:      cont.ComposeService.String,
+		Project:   cont.ComposeProject.String,
+		CreatedAt: containerCreatedAt(cont),
+	}
+}
+
+// containerCreatedAt is when Docker created the container, not when Runhold last collected it.
+// collected_at changes on every cycle, which would make it useless as a creation time and would
+// collapse a sort by it into "everything in this snapshot is equal".
+func containerCreatedAt(cont *db.Container) string {
+	if cont.CreatedAt.Valid {
+		return cont.CreatedAt.String
+	}
+
+	return ""
+}
+
+func standaloneWorkload(cont *db.Container) workload {
+	return workload{
+		ID:        cont.ContainerID,
+		Type:      typeStandalone,
+		Name:      cont.Name,
+		CreatedAt: containerCreatedAt(cont),
+	}
+}
+
+// group accumulates the containers backing one workload.
+//
+// The per-instance state lives here rather than on the workload itself because it is scaffolding:
+// counts and image lists that exist only long enough to decide the aggregate answers, and would be
+// meaningless in the response.
+type group struct {
+	workload workload
+	refs     []string
+	digests  []string
+	running  int64
+	total    int64
+	failed   bool
+	unmanage bool
+	// states counts the Docker container states in play. The aggregate needs them individually:
+	// containers.status is Docker's State verbatim, and collapsing everything that is not running
+	// into one answer would report a crash-looping container exactly as it reports one an operator
+	// deliberately stopped.
+	states map[string]int64
+}
+
+// add folds one container into the group.
+func (g *group) add(cont *db.Container, lkp *lookups) {
+	g.total++
+	g.refs = append(g.refs, cont.ImageRef)
+
+	if cont.ImageDigest.Valid && cont.ImageDigest.String != "" {
+		g.digests = append(g.digests, cont.ImageDigest.String)
+	}
+
+	if g.states == nil {
+		g.states = map[string]int64{}
+	}
+
+	g.states[cont.Status]++
+
+	switch cont.Status {
+	case statusRunning:
+		g.running++
+	case statusDead:
+		g.failed = true
+	}
+
+	if !labels.Read(containerLabels(cont), labels.Defaults{}).Managed {
+		g.unmanage = true
+	}
+
+	if cont.NodeID.Valid && cont.NodeID.String != "" {
+		g.workload.Nodes = appendUnique(g.workload.Nodes, lkp.nodeDisplay(cont.NodeID.String))
+	}
+
+	if cont.AgentID.Valid {
+		g.workload.AgentIDs = appendUnique(g.workload.AgentIDs, cont.AgentID.String)
+	}
+}
+
+// finish computes the fields that only make sense once every instance has been folded in.
+func (g *group) finish(lkp *lookups) workload {
+	total, running := g.total, g.running
+	g.workload.ReplicasDesired = &total
+	g.workload.ReplicasRunning = &running
+
+	g.workload.Status = g.status()
+
+	applyImages(&g.workload, g.refs, g.digests)
+
+	g.workload.Stale = anyAgentOffline(g.workload.AgentIDs, lkp)
+
+	if g.unmanage {
+		g.workload.Flags = appendUnique(g.workload.Flags, "unmanaged-resource")
+	}
+
+	if g.workload.Stale {
+		g.workload.Flags = appendUnique(g.workload.Flags, "agent-offline")
+	}
+
+	g.workload.RefreshBlockedReason = refreshBlockedReason(&g.workload)
+
+	return g.workload
+}
+
+// status is the aggregate over the group's instances.
+//
+// Each answer is a distinct thing an operator would do something different about, which is why the
+// non-running states are not collapsed together: a crash-looping container needs looking at, a
+// paused one is waiting for someone, and an exited one may be exactly where it was left. Reporting
+// all three as "exited" would say the opposite of what is happening in two of the three cases.
+//
+// "Exited" rather than "failed" when nothing runs: a project an operator stopped on purpose is not
+// a problem to surface, and calling it failed would park it in the needs-attention list until
+// someone started it again.
+func (g *group) status() string {
+	switch {
+	case g.failed:
+		return statusFailed
+	case g.total == 0:
+		return statusExited
+	case g.states[statusRestarting] > 0:
+		// Restarting outranks everything short of dead: a container Docker keeps restarting is the
+		// most common shape of "something is wrong here", and it must not hide behind the state of
+		// its healthier siblings.
+		return statusRestarting
+	case g.states[statusPaused] == g.total:
+		return statusPaused
+	case g.running == 0 && g.states[statusExited] < g.total:
+		// Nothing running, and not everything has exited — containers created but not started, or
+		// on their way out. Pending says "in between", which is what this is.
+		return statusPending
+	case g.running == 0:
+		return statusExited
+	case g.running < g.total:
+		return statusPending
+	default:
+		return statusRunning
+	}
+}
+
+// swarmStatus reports a service's aggregate state from its replica counts.
+//
+// A service with no desired replicas is stopped rather than failed: scaling to zero is a normal
+// thing to do, and calling it a failure would put it in the operator's needs-attention list forever.
+func swarmStatus(svc *db.Service, tasks []*db.Task) string {
+	// tasks is already filtered to live ones (buildLookups): a shutdown task that failed days ago
+	// says nothing about the service running now.
+	for _, task := range tasks {
+		if task.CurrentState == "failed" {
+			return statusFailed
+		}
+	}
+
+	running := svc.ReplicasRunning.Int64
+
+	// A global service has no replica count — Docker schedules one task per eligible node, and the
+	// column is stored as 0. Reading that as "scaled to zero" would report every healthy global
+	// service as stopped.
+	if isGlobalMode(svc) {
+		if running == 0 {
+			return statusExited
+		}
+
+		return statusRunning
+	}
+
+	desired := svc.ReplicasDesired.Int64
+
+	switch {
+	case desired == 0:
+		// Scaled to zero deliberately. Not a failure: it is a state an operator chose.
+		return statusExited
+	case running == 0:
+		return statusFailed
+	case running < desired:
+		return statusPending
+	default:
+		return statusRunning
+	}
+}
+
+// isGlobalMode reports whether a service runs one task per node rather than a replica count.
+func isGlobalMode(svc *db.Service) bool {
+	return strings.HasPrefix(svc.Mode, "global")
+}
+
+// applyImages reports either the one image every instance runs, or the fact that they disagree.
+//
+// A single imageRef cannot describe a group running two of them, and picking one — the first, the
+// most common — would be a confident answer to a question with no answer. `mixed` says so, lists
+// what is actually running, and blocks the refresh that would otherwise have no defined target.
+func applyImages(wkl *workload, refs, digests []string) {
+	uniqueRefs := uniqueSorted(refs)
+	uniqueDigests := uniqueSorted(digests)
+
+	if len(uniqueRefs) <= 1 && len(uniqueDigests) <= 1 {
+		wkl.ImageState = imageUniform
+
+		if len(uniqueRefs) == 1 {
+			wkl.ImageRef = uniqueRefs[0]
+		}
+
+		if len(uniqueDigests) == 1 {
+			wkl.ImageDigest = uniqueDigests[0]
+		}
+
+		return
+	}
+
+	wkl.ImageState = imageMixed
+	wkl.ImageRefs = uniqueRefs
+	wkl.ImageDigests = uniqueDigests
+	wkl.Flags = appendUnique(wkl.Flags, "image-digest-drift")
+}
+
+// refreshBlockedReason states why a digest refresh is unavailable, or empty when it is available.
+func refreshBlockedReason(wkl *workload) string {
+	switch {
+	case wkl.ImageState == imageMixed:
+		return "the backing instances run different images; there is no single current digest to refresh"
+	case wkl.Stale:
+		return "an agent backing this workload is offline"
+	case wkl.UpdateState == imagecheck.StatePinned:
+		return "the image is digest-pinned; there is no mutable tag to re-resolve"
+	case wkl.UpdateState == imagecheck.StateSemverPinned:
+		return "the image is semver-pinned; a refresh needs an explicit override"
+	case wkl.UpdateState == imagecheck.StateMonitor:
+		return "this workload is monitor-only; Runhold reports its state without updating it"
+	case wkl.Type != typeSwarm:
+		// Compose refresh is Phase 6; a standalone container has no declared image to refresh
+		// against at all.
+		return "digest refresh is not available for this workload type"
+	default:
+		return ""
+	}
+}
+
+// serviceFlags computes a Swarm service's condition badges.
+func serviceFlags(svc *db.Service, wkl *workload, lkp *lookups) []string {
+	flags := wkl.Flags
+
+	if wkl.UpdateState == imagecheck.StateUpdateAvailable {
+		flags = appendUnique(flags, "image-digest-drift")
+	}
+
+	// Docker's own rollout state, not the image-policy one: a rollback is Swarm reporting that it
+	// is undoing an update, which is what the badge means. Shared with the services endpoint's
+	// forensics panel so the two cannot disagree about whether a service is rolling back.
+	if rollout.IsRollback(svc) {
+		flags = appendUnique(flags, "rollback-detected")
+	}
+
+	var lblMap map[string]string
+
+	if svc.Labels.Valid {
+		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
+	}
+
+	if !labels.Read(lblMap, labels.Defaults{}).Managed {
+		flags = appendUnique(flags, "unmanaged-resource")
+	}
+
+	if anyAgentOffline(wkl.AgentIDs, lkp) {
+		flags = appendUnique(flags, "agent-offline")
+	}
+
+	return flags
+}
+
+func containerLabels(cont *db.Container) map[string]string {
+	if !cont.Labels.Valid || cont.Labels.String == "" {
+		return nil
+	}
+
+	var lbls map[string]string
+
+	_ = json.Unmarshal([]byte(cont.Labels.String), &lbls)
+
+	return lbls
+}
+
+func isComposeService(cont *db.Container) bool {
+	return cont.ComposeProject.Valid && cont.ComposeProject.String != "" &&
+		cont.ComposeService.Valid && cont.ComposeService.String != ""
+}
+
+// composeKey identifies a Compose service. The agent is part of it: two nodes each running a
+// project called "media" are running two unrelated projects, and merging them would report one
+// workload spanning machines that share nothing but a name.
+func composeKey(cont *db.Container) string {
+	return cont.AgentID.String + "\x00" + cont.ComposeProject.String + "\x00" +
+		cont.ComposeService.String
+}
+
+// composeID is the identity a client sees and sends back on /api/workloads/{id}.
+//
+// It has to survive a URL path segment, which the raw triple does not: chi matches {id} against a
+// single segment, and a percent-encoded slash is decoded into the path before routing, so an id
+// containing separators is an id no detail request can ever address. base64url of the raw key keeps
+// it opaque and path-safe.
+//
+// Phase 4.3 replaces the payload with its versioned identity encoding. Ids are opaque and derived
+// per request — nothing persists them — so that is a one-time break for a captured link, not a
+// migration; the cmp_ prefix is already here so the shape an operator sees does not change again.
+func composeID(cont *db.Container) string {
+	return "cmp_" + base64.RawURLEncoding.EncodeToString([]byte(composeKey(cont)))
+}
+
+func (l *lookups) nodeDisplay(nodeID string) string {
+	if name, ok := l.nodeName[nodeID]; ok && name != "" {
+		return name
+	}
+
+	return nodeID
+}
+
+func anyAgentOffline(agentIDs []string, lkp *lookups) bool {
+	for _, agentID := range agentIDs {
+		if lkp.agentStatus[agentID] == "offline" {
+			return true
+		}
+	}
+
+	return false
+}
+
+func appendUnique(values []string, value string) []string {
+	if value == "" {
+		return values
+	}
+
+	if slices.Contains(values, value) {
+		return values
+	}
+
+	return append(values, value)
+}
+
+func uniqueSorted(values []string) []string {
+	seen := make(map[string]bool, len(values))
+	result := make([]string, 0, len(values))
+
+	for _, value := range values {
+		if value == "" || seen[value] {
+			continue
+		}
+
+		seen[value] = true
+
+		result = append(result, value)
+	}
+
+	sort.Strings(result)
+
+	return result
+}

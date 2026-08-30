@@ -1,0 +1,186 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+// Package workloads projects the inventory tables into the unit an operator actually thinks in: a
+// Swarm service, a Compose service, or a standalone container.
+//
+// It is read-only. Nothing here mutates anything, and the actions a workload offers live on the
+// existing per-resource endpoints — this package answers "what is deployed here", not "do something
+// to it".
+package workloads
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/labels"
+)
+
+// snapshot is every table this projection reads, taken together.
+type snapshot struct {
+	services    []db.Service
+	tasks       []db.Task
+	containers  []db.Container
+	agents      []db.Agent
+	nodes       []db.Node
+	imageChecks []db.ImageCheck
+}
+
+// readSnapshot reads every input table inside one explicit read transaction.
+//
+// Sequential sqlc calls are not snapshot-consistent: between listing services and listing their
+// tasks an agent's inventory write can land, and the projection would then describe a service's
+// replica count from one moment and its instances from another. Consistency is the entire reason
+// this endpoint exists rather than the client joining four list calls itself, so it cannot be
+// assembled from reads that disagree.
+func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
+	readTx, qtx, err := queries.BeginTx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin workload read transaction: %w", err)
+	}
+
+	defer func() { _ = readTx.Rollback() }()
+
+	snap := &snapshot{}
+
+	snap.services, err = qtx.ListServices(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list services: %w", err)
+	}
+
+	snap.tasks, err = qtx.ListTasks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list tasks: %w", err)
+	}
+
+	snap.containers, err = qtx.ListContainers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	snap.agents, err = qtx.ListAgents(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list agents: %w", err)
+	}
+
+	snap.nodes, err = qtx.ListNodes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list nodes: %w", err)
+	}
+
+	snap.imageChecks, err = qtx.ListImageChecks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list image checks: %w", err)
+	}
+
+	err = readTx.Rollback()
+	if err != nil {
+		return nil, fmt.Errorf("close workload read transaction: %w", err)
+	}
+
+	return snap, nil
+}
+
+// lookups are the indexes the derivation needs, built once per request.
+type lookups struct {
+	agentStatus map[string]string
+	nodeName    map[string]string
+	// nodeAgent maps a Swarm node to the agent running on it, matched by hostname.
+	//
+	// A task's own agent_id is the agent that *reported* the snapshot — usually a manager — not
+	// the agent on the node executing the task, so using it would report a workload as reachable
+	// while the machine actually running it has no agent connected.
+	nodeAgent map[string]string
+	// checksByRef is keyed by the *resolved* reference the engine persisted under, not by a
+	// service's declared image: two services can declare the same reference and resolve to
+	// different images through a declared-image override, and a declared-ref lookup would pull one
+	// service's check result — failures included — onto the other's row.
+	checksByRef map[string][]db.ImageCheck
+	// imageDefaults are the configured label defaults the policy read applies.
+	imageDefaults labels.Defaults
+	// tasksByService groups a service's tasks, which is where its instances' images and nodes come
+	// from — the service row carries the spec, the tasks carry what is actually running.
+	tasksByService map[string][]*db.Task
+}
+
+func buildLookups(snap *snapshot, defaults labels.Defaults) *lookups {
+	lkp := &lookups{
+		agentStatus:    make(map[string]string, len(snap.agents)),
+		nodeName:       make(map[string]string, len(snap.nodes)),
+		nodeAgent:      make(map[string]string, len(snap.nodes)),
+		tasksByService: make(map[string][]*db.Task),
+		checksByRef:    make(map[string][]db.ImageCheck),
+		imageDefaults:  defaults,
+	}
+
+	for idx := range snap.imageChecks {
+		ref := snap.imageChecks[idx].ImageRef
+		lkp.checksByRef[ref] = append(lkp.checksByRef[ref], snap.imageChecks[idx])
+	}
+
+	for idx := range snap.agents {
+		lkp.agentStatus[snap.agents[idx].AgentID] = snap.agents[idx].Status
+	}
+
+	agentByHostname := make(map[string]string, len(snap.agents))
+	for idx := range snap.agents {
+		agentByHostname[snap.agents[idx].Hostname] = snap.agents[idx].AgentID
+	}
+
+	for idx := range snap.nodes {
+		lkp.nodeName[snap.nodes[idx].NodeID] = snap.nodes[idx].Hostname
+
+		if agentID, ok := agentByHostname[snap.nodes[idx].Hostname]; ok {
+			lkp.nodeAgent[snap.nodes[idx].NodeID] = agentID
+		}
+	}
+
+	// Only live tasks. Swarm retains shutdown and replaced tasks in the same table until they age
+	// out, so an unfiltered set means a service that finished a rollout still carries its previous
+	// image (reported as a mixed-image group, with refresh blocked), and one failed task from days
+	// ago pins the service at "failed" forever.
+	for idx := range snap.tasks {
+		task := &snap.tasks[idx]
+		if !task.ServiceID.Valid || task.DesiredState != "running" {
+			continue
+		}
+
+		lkp.tasksByService[task.ServiceID.String] = append(
+			lkp.tasksByService[task.ServiceID.String], task,
+		)
+	}
+
+	return lkp
+}
+
+// composeOneOffLabel marks a container started by `docker compose run`. Such a container is a
+// one-shot invocation, not a service instance: it has no desired state to reconcile against and
+// listing it as a workload would show an operator a permanently "stopped" thing they never deployed.
+const composeOneOffLabel = "com.docker.compose.oneoff"
+
+// isComposeOneOff reports whether a container is a Compose one-off.
+//
+// Docker writes "True", capitalised. The comparison is case-insensitive anyway: this is a label
+// Runhold reads rather than writes, and misreading it would silently promote a one-shot command
+// into a workload of its own.
+func isComposeOneOff(lbls map[string]string) bool {
+	return strings.EqualFold(lbls[composeOneOffLabel], "true")
+}

@@ -1,0 +1,397 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package workloads
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/labels"
+)
+
+const contentTypeJSON = "application/json"
+
+// workloadJSON is the API shape. Slices are always emitted, never null: an empty list is a real
+// answer ("no nodes yet"), while null reads as "no information".
+type workloadJSON struct {
+	ID                   string   `json:"id"`
+	Type                 string   `json:"type"`
+	Name                 string   `json:"name"`
+	Project              *string  `json:"project"`
+	Status               string   `json:"status"`
+	ReplicasDesired      *int64   `json:"replicasDesired"`
+	ReplicasRunning      *int64   `json:"replicasRunning"`
+	ImageRef             string   `json:"imageRef"`
+	ImageDigest          *string  `json:"imageDigest"`
+	ImageState           string   `json:"imageState"`
+	ImageRefs            []string `json:"imageRefs,omitempty"`
+	ImageDigests         []string `json:"imageDigests,omitempty"`
+	UpdateState          *string  `json:"updateState"`
+	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
+	Flags                []string `json:"flags"`
+	Nodes                []string `json:"nodes"`
+	AgentIDs             []string `json:"agentIds"`
+	Stale                bool     `json:"stale"`
+	CreatedAt            *string  `json:"createdAt"`
+}
+
+type chipCountsJSON struct {
+	All              int `json:"all"`
+	NeedsAttention   int `json:"needsAttention"`
+	UpdatesAvailable int `json:"updatesAvailable"`
+}
+
+type listResponse struct {
+	Items  []workloadJSON `json:"items"`
+	Total  int            `json:"total"`
+	Counts chipCountsJSON `json:"counts"`
+}
+
+// ImageDefaults supplies the configured label defaults, so a service's update policy is read here
+// exactly as the image-check engine read it when it wrote the check row. Satisfied by
+// *imagecheck.Engine; nil is valid and yields the zero defaults.
+type ImageDefaults interface {
+	Defaults() labels.Defaults
+}
+
+// Handler serves /api/workloads.
+type Handler struct {
+	queries  *db.Queries
+	defaults ImageDefaults
+}
+
+// New returns a Handler.
+func New(queries *db.Queries, defaults ImageDefaults) *Handler {
+	return &Handler{queries: queries, defaults: defaults}
+}
+
+// List handles GET /api/workloads.
+func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
+	all, err := hdl.project(req)
+	if err != nil {
+		apierr.WriteInternal(resp, "project workloads", err)
+
+		return
+	}
+
+	query := req.URL.Query()
+
+	// Search, type and project narrow the set; the chip then filters what remains. The chip counts
+	// are computed over that narrowed set rather than the whole inventory, because that is what the
+	// filter bar shows them next to — a count that ignored the active search would contradict the
+	// list under it.
+	narrowed := applyFilters(all, filters{
+		search:  strings.TrimSpace(query.Get("search")),
+		kind:    query.Get("type"),
+		project: query.Get("project"),
+	})
+
+	counts := countChips(narrowed)
+
+	matched := applyChip(narrowed, query.Get("chip"))
+
+	sortWorkloads(matched, query.Get("sort"), query.Get("dir"))
+
+	limit, offset := apierr.ParsePagination(req)
+	page := apierr.Paginate(matched, offset, limit)
+
+	items := make([]workloadJSON, 0, len(page))
+	for idx := range page {
+		items = append(items, toJSON(&page[idx]))
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+
+	encErr := json.NewEncoder(resp).Encode(listResponse{
+		Items:  items,
+		Total:  len(matched),
+		Counts: counts,
+	})
+	if encErr != nil {
+		apierr.WriteInternal(resp, "encode workloads", encErr)
+	}
+}
+
+// Get handles GET /api/workloads/{id}.
+func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
+	workloadID := chi.URLParam(req, "id")
+
+	all, err := hdl.project(req)
+	if err != nil {
+		apierr.WriteInternal(resp, "project workloads", err)
+
+		return
+	}
+
+	for idx := range all {
+		if all[idx].ID != workloadID {
+			continue
+		}
+
+		resp.Header().Set("Content-Type", contentTypeJSON)
+
+		encErr := json.NewEncoder(resp).Encode(toJSON(&all[idx]))
+		if encErr != nil {
+			apierr.WriteInternal(resp, "encode workload", encErr)
+		}
+
+		return
+	}
+
+	apierr.WriteNotFound(resp)
+}
+
+func (hdl *Handler) imageDefaults() labels.Defaults {
+	if hdl.defaults == nil {
+		return labels.Defaults{}
+	}
+
+	return hdl.defaults.Defaults()
+}
+
+func (hdl *Handler) project(req *http.Request) ([]workload, error) {
+	snap, err := readSnapshot(req.Context(), hdl.queries)
+	if err != nil {
+		return nil, err
+	}
+
+	return derive(snap, buildLookups(snap, hdl.imageDefaults())), nil
+}
+
+// filters are the narrowing query parameters, all optional.
+type filters struct {
+	search  string
+	kind    string
+	project string
+}
+
+func applyFilters(all []workload, flt filters) []workload {
+	result := make([]workload, 0, len(all))
+
+	for idx := range all {
+		wkl := &all[idx]
+
+		if flt.kind != "" && wkl.Type != flt.kind {
+			continue
+		}
+
+		if flt.project != "" && wkl.Project != flt.project {
+			continue
+		}
+
+		if !matchesSearch(wkl, flt.search) {
+			continue
+		}
+
+		result = append(result, *wkl)
+	}
+
+	return result
+}
+
+// matchesSearch matches name, image reference and node name — the three things an operator has in
+// front of them when they go looking for a workload.
+func matchesSearch(wkl *workload, search string) bool {
+	if search == "" {
+		return true
+	}
+
+	needle := strings.ToLower(search)
+
+	// Name, image and node, exactly as ui/workloads.md defines the search box. Not the project:
+	// that is its own filter parameter, and folding it in here would make a project name match
+	// workloads the operator did not search for.
+	haystacks := append([]string{wkl.Name, wkl.ImageRef}, wkl.Nodes...)
+	haystacks = append(haystacks, wkl.ImageRefs...)
+
+	for _, value := range haystacks {
+		if strings.Contains(strings.ToLower(value), needle) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Chip filters, matching the filter bar in ui/workloads.md.
+const (
+	chipAll              = "all"
+	chipNeedsAttention   = "needsAttention"
+	chipUpdatesAvailable = "updatesAvailable"
+)
+
+// needsAttention is the spec's exact formula: failed, or carrying the rollback flag. Deliberately
+// not "anything not running" — a paused or scaled-to-zero workload with no rollback is not a
+// problem, and sweeping it in would make the chip a count nobody can act on.
+func needsAttention(wkl *workload) bool {
+	if wkl.Status == statusFailed {
+		return true
+	}
+
+	return slices.Contains(wkl.Flags, "rollback-detected")
+}
+
+func updatesAvailable(wkl *workload) bool {
+	return wkl.UpdateState == imagecheck.StateUpdateAvailable
+}
+
+func countChips(all []workload) chipCountsJSON {
+	counts := chipCountsJSON{All: len(all)}
+
+	for idx := range all {
+		if needsAttention(&all[idx]) {
+			counts.NeedsAttention++
+		}
+
+		if updatesAvailable(&all[idx]) {
+			counts.UpdatesAvailable++
+		}
+	}
+
+	return counts
+}
+
+func applyChip(all []workload, chip string) []workload {
+	if chip == "" || chip == chipAll {
+		return all
+	}
+
+	result := make([]workload, 0, len(all))
+
+	for idx := range all {
+		wkl := &all[idx]
+
+		switch chip {
+		case chipNeedsAttention:
+			if needsAttention(wkl) {
+				result = append(result, *wkl)
+			}
+		case chipUpdatesAvailable:
+			if updatesAvailable(wkl) {
+				result = append(result, *wkl)
+			}
+		default:
+			// An unrecognized chip filters nothing rather than everything: the alternative is an
+			// empty page that looks like "you have no workloads".
+			result = append(result, *wkl)
+		}
+	}
+
+	return result
+}
+
+// sortWorkloads orders the result. Name is the default and the tie-break for every other key, so
+// the order is total — an unstable list reshuffles under the operator between polls.
+func sortWorkloads(all []workload, key, dir string) {
+	less := func(i, j int) bool { return all[i].Name < all[j].Name }
+
+	switch key {
+	case "status":
+		less = func(i, j int) bool {
+			if all[i].Status != all[j].Status {
+				return all[i].Status < all[j].Status
+			}
+
+			return all[i].Name < all[j].Name
+		}
+	case "type":
+		less = func(i, j int) bool {
+			if all[i].Type != all[j].Type {
+				return all[i].Type < all[j].Type
+			}
+
+			return all[i].Name < all[j].Name
+		}
+	case "updated":
+		less = func(i, j int) bool {
+			if all[i].CreatedAt != all[j].CreatedAt {
+				return all[i].CreatedAt < all[j].CreatedAt
+			}
+
+			return all[i].Name < all[j].Name
+		}
+	}
+
+	if dir == "desc" {
+		inner := less
+		less = func(i, j int) bool { return inner(j, i) }
+	}
+
+	sort.SliceStable(all, less)
+}
+
+func toJSON(wkl *workload) workloadJSON {
+	rec := workloadJSON{
+		ID:              wkl.ID,
+		Type:            wkl.Type,
+		Name:            wkl.Name,
+		Status:          wkl.Status,
+		ReplicasDesired: wkl.ReplicasDesired,
+		ReplicasRunning: wkl.ReplicasRunning,
+		ImageRef:        wkl.ImageRef,
+		ImageState:      wkl.ImageState,
+		ImageRefs:       wkl.ImageRefs,
+		ImageDigests:    wkl.ImageDigests,
+		Flags:           orEmpty(wkl.Flags),
+		Nodes:           orEmpty(wkl.Nodes),
+		AgentIDs:        orEmpty(wkl.AgentIDs),
+		Stale:           wkl.Stale,
+	}
+
+	if wkl.Project != "" {
+		rec.Project = &wkl.Project
+	}
+
+	if wkl.ImageDigest != "" {
+		rec.ImageDigest = &wkl.ImageDigest
+	}
+
+	// Absent rather than defaulted: for a Compose or standalone workload there is no image check
+	// yet (Phase 6 adds them), and reporting "current" would claim an answer nobody computed.
+	if wkl.UpdateState != "" {
+		rec.UpdateState = &wkl.UpdateState
+	}
+
+	if wkl.RefreshBlockedReason != "" {
+		rec.RefreshBlockedReason = &wkl.RefreshBlockedReason
+	}
+
+	if wkl.CreatedAt != "" {
+		rec.CreatedAt = &wkl.CreatedAt
+	}
+
+	return rec
+}
+
+func orEmpty(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+
+	return values
+}

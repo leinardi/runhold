@@ -699,6 +699,122 @@ components:
           format: date-time
           nullable: true
 
+    # --- Workloads (v0.6) ---
+
+    Workload:
+      type: object
+      description: >-
+        One deployable unit as an operator thinks of it: a Swarm service, a Compose service, or a
+        standalone container. It is a projection over the inventory tables, computed inside one read
+        transaction — the whole point of the endpoint is that every field describes the same moment.
+      required: [id, type, name, status, imageRef, imageState, flags, nodes, agentIds, stale]
+      properties:
+        id:
+          type: string
+          description: >-
+            Stable identity for this workload, and always safe to place in a URL path segment. A
+            Swarm service uses its Docker service ID and a standalone workload its container ID.
+            A Compose service has no Docker-assigned identity of its own — it is (node, project,
+            service) — so Runhold derives an opaque `cmp_`-prefixed one. Treat every id as opaque.
+        type:
+          type: string
+          enum: [swarm, compose, standalone]
+        name:
+          type: string
+        project:
+          type: string
+          nullable: true
+          description: Compose project, or null for the other kinds.
+        status:
+          type: string
+          enum: [running, restarting, paused, pending, exited, failed]
+          description: >-
+            Aggregate state across the backing instances, drawn from the same vocabulary the rest of
+            the API uses so a client renders it with the badge it already has. `restarting` means at
+            least one instance is crash-looping and outranks the others; `pending` means some but
+            not all instances are up, or they are created but not started; `exited` covers both a
+            deliberately stopped group and a service scaled to zero, neither of which is a failure.
+        replicasDesired:
+          type: integer
+          nullable: true
+        replicasRunning:
+          type: integer
+          nullable: true
+        imageRef:
+          type: string
+          description: >-
+            The image every backing instance runs. Empty when they disagree — see imageState.
+        imageDigest:
+          type: string
+          nullable: true
+        imageState:
+          type: string
+          enum: [uniform, mixed]
+          description: >-
+            `mixed` means the backing instances do not all run the same image reference or digest —
+            a partial `up`, a manual `docker run`, or a half-finished rollout. There is no single
+            current image to report, so imageRef/imageDigest are empty and imageRefs/imageDigests
+            list what is actually running. A digest refresh is refused while mixed: a heterogeneous
+            group has no well-defined current digest to refresh from.
+        imageRefs:
+          type: array
+          items:
+            type: string
+          description: The distinct image references in play. Present only when imageState is mixed.
+        imageDigests:
+          type: array
+          items:
+            type: string
+          description: The distinct digests in play. Present only when imageState is mixed.
+        updateState:
+          type: string
+          nullable: true
+          description: >-
+            The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6
+            runs image checks against them — unpopulated rather than defaulted, since "no answer" and
+            "up to date" are different facts.
+        refreshBlockedReason:
+          type: string
+          nullable: true
+          description: Why a digest refresh is unavailable for this workload, or null when it is not.
+        flags:
+          type: array
+          items:
+            type: string
+          description: Condition badges, from the fixed vocabulary in the design system.
+        nodes:
+          type: array
+          items:
+            type: string
+        agentIds:
+          type: array
+          items:
+            type: string
+        stale:
+          type: boolean
+          description: True when any agent backing this workload is offline, so actions are unavailable.
+        createdAt:
+          type: string
+          nullable: true
+          description: >-
+            When Docker created the workload. Null for Swarm services: the Engine API reports no
+            creation time for a service, and substituting the collection timestamp would be a
+            different fact wearing this field's name.
+
+    WorkloadChipCounts:
+      type: object
+      description: >-
+        Counts over the whole matching set, not the returned page — the filter bar's tallies have to
+        be true of everything, not of what happened to fit on one page.
+      required: [all, needsAttention, updatesAvailable]
+      properties:
+        all:
+          type: integer
+        needsAttention:
+          type: integer
+        updatesAvailable:
+          type: integer
+
     # --- Action quarantines (v0.6) ---
 
     ActionQuarantine:
@@ -2782,6 +2898,104 @@ paths:
           $ref: "#/components/responses/BadGateway"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
+  # ---------- Workloads ----------
+
+  /api/workloads:
+    get:
+      tags: [workloads]
+      summary: List workloads
+      description: >-
+        Swarm services, Compose services and standalone containers in one list, projected inside a
+        single read transaction so every workload describes the same moment. Containers backing a
+        Swarm task, and Compose one-off containers, are excluded: they are instances of something
+        already listed, not workloads of their own.
+      parameters:
+        - name: search
+          in: query
+          description: Substring match against name, image reference and node name.
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [swarm, compose, standalone]
+        - name: project
+          in: query
+          description: Compose project name.
+          schema:
+            type: string
+        - name: chip
+          in: query
+          description: >-
+            Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed
+            workload or one carrying the rollback flag — deliberately not every non-running state.
+          schema:
+            type: string
+            enum: [all, needsAttention, updatesAvailable]
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, status, type, updated]
+        - name: dir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Workload list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, counts]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Workload"
+                  total:
+                    type: integer
+                    description: Matching workloads, before pagination.
+                  counts:
+                    $ref: "#/components/schemas/WorkloadChipCounts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/workloads/{workloadId}:
+    get:
+      tags: [workloads]
+      summary: Get one workload
+      parameters:
+        - name: workloadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Workload detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ---------- Action quarantines ----------
 
   /api/quarantines:

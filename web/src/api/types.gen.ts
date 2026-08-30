@@ -1742,6 +1742,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workloads
+         * @description Swarm services, Compose services and standalone containers in one list, projected inside a single read transaction so every workload describes the same moment. Containers backing a Swarm task, and Compose one-off containers, are excluded: they are instances of something already listed, not workloads of their own.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Substring match against name, image reference and node name. */
+                    search?: string;
+                    type?: "swarm" | "compose" | "standalone";
+                    /** @description Compose project name. */
+                    project?: string;
+                    /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. */
+                    chip?: "all" | "needsAttention" | "updatesAvailable";
+                    sort?: "name" | "status" | "type" | "updated";
+                    dir?: "asc" | "desc";
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Workload list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Workload"][];
+                            /** @description Matching workloads, before pagination. */
+                            total: number;
+                            counts: components["schemas"]["WorkloadChipCounts"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workloads/{workloadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one workload */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workloadId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Workload detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Workload"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quarantines": {
         parameters: {
             query?: never;
@@ -2817,6 +2914,53 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             endedAt?: string | null;
+        };
+        /** @description One deployable unit as an operator thinks of it: a Swarm service, a Compose service, or a standalone container. It is a projection over the inventory tables, computed inside one read transaction — the whole point of the endpoint is that every field describes the same moment. */
+        Workload: {
+            /** @description Stable identity for this workload, and always safe to place in a URL path segment. A Swarm service uses its Docker service ID and a standalone workload its container ID. A Compose service has no Docker-assigned identity of its own — it is (node, project, service) — so Runhold derives an opaque `cmp_`-prefixed one. Treat every id as opaque. */
+            id: string;
+            /** @enum {string} */
+            type: "swarm" | "compose" | "standalone";
+            name: string;
+            /** @description Compose project, or null for the other kinds. */
+            project?: string | null;
+            /**
+             * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure.
+             * @enum {string}
+             */
+            status: "running" | "restarting" | "paused" | "pending" | "exited" | "failed";
+            replicasDesired?: number | null;
+            replicasRunning?: number | null;
+            /** @description The image every backing instance runs. Empty when they disagree — see imageState. */
+            imageRef: string;
+            imageDigest?: string | null;
+            /**
+             * @description `mixed` means the backing instances do not all run the same image reference or digest — a partial `up`, a manual `docker run`, or a half-finished rollout. There is no single current image to report, so imageRef/imageDigest are empty and imageRefs/imageDigests list what is actually running. A digest refresh is refused while mixed: a heterogeneous group has no well-defined current digest to refresh from.
+             * @enum {string}
+             */
+            imageState: "uniform" | "mixed";
+            /** @description The distinct image references in play. Present only when imageState is mixed. */
+            imageRefs?: string[];
+            /** @description The distinct digests in play. Present only when imageState is mixed. */
+            imageDigests?: string[];
+            /** @description The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6 runs image checks against them — unpopulated rather than defaulted, since "no answer" and "up to date" are different facts. */
+            updateState?: string | null;
+            /** @description Why a digest refresh is unavailable for this workload, or null when it is not. */
+            refreshBlockedReason?: string | null;
+            /** @description Condition badges, from the fixed vocabulary in the design system. */
+            flags: string[];
+            nodes: string[];
+            agentIds: string[];
+            /** @description True when any agent backing this workload is offline, so actions are unavailable. */
+            stale: boolean;
+            /** @description When Docker created the workload. Null for Swarm services: the Engine API reports no creation time for a service, and substituting the collection timestamp would be a different fact wearing this field's name. */
+            createdAt?: string | null;
+        };
+        /** @description Counts over the whole matching set, not the returned page — the filter bar's tallies have to be true of everything, not of what happened to fit on one page. */
+        WorkloadChipCounts: {
+            all: number;
+            needsAttention: number;
+            updatesAvailable: number;
         };
         /** @description A target blocked from further dispatch because its last mutation's outcome was never resolved. The mutation may still be in flight, so repeating it could run a second one alongside the first. Cleared only by an audited admin acknowledgement — never automatically, since inventory reporting a plausible state is not evidence the in-flight mutation finished. */
         ActionQuarantine: {
