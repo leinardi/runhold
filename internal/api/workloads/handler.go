@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/workloadid"
 )
 
 const contentTypeJSON = "application/json"
@@ -148,8 +149,18 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Matched on decoded identity, not on the raw string: two encoders produce these ids (the
+	// server and the browser), and a lookup by byte equality would fail on any difference between
+	// them however semantically identical the identity is.
+	wanted, parseErr := workloadid.Parse(workloadID)
+	if parseErr != nil {
+		apierr.WriteNotFound(resp)
+
+		return
+	}
+
 	for idx := range all {
-		if all[idx].ID != workloadID {
+		if !sameWorkload(all[idx].ID, &wanted) {
 			continue
 		}
 
@@ -172,6 +183,16 @@ func (hdl *Handler) imageDefaults() labels.Defaults {
 	}
 
 	return hdl.defaults.Defaults()
+}
+
+// sameWorkload reports whether an id from the projection denotes the identity the caller asked for.
+func sameWorkload(candidate string, wanted *workloadid.ID) bool {
+	parsed, err := workloadid.Parse(candidate)
+	if err != nil {
+		return false
+	}
+
+	return parsed == *wanted
 }
 
 func (hdl *Handler) project(req *http.Request) ([]workload, error) {

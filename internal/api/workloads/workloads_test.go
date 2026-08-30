@@ -293,7 +293,11 @@ func TestWorkloads_GetReturnsOneAndMissesHonestly(t *testing.T) {
 		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
 	})
 
-	found := getWorkload(t, queries, "ctr-solo")
+	// The id is the encoded identity the list hands out, not the raw container ID: a standalone
+	// container is (node, container), and the node is part of what the detail request must name.
+	standaloneID := listWorkloads(t, queries, "").Items[0].ID
+
+	found := getWorkload(t, queries, standaloneID)
 	if found.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (%s)", found.Code, found.Body.String())
 	}

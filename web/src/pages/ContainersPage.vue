@@ -30,6 +30,7 @@ import ContainerCard from '@/components/ContainerCard.vue'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import { composeWorkloadId } from '@/lib/workloadId'
 
 const { t } = useI18n()
 
@@ -159,7 +160,16 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
   // project-label-only container under Compose would promise a service that has no entry to
   // reconcile it.
   if (container.composeProject && container.composeService) {
-    return { id: `${container.composeProject}/${container.composeService}`, type: 'compose' }
+    // routeId is the encoded identity, not the display label: a Compose service is
+    // (node, project, service), and "media/web" is neither addressable nor unambiguous — two nodes
+    // can each run a project called media. Linking with the label produced a URL that went nowhere.
+    return {
+      id: `${container.composeProject}/${container.composeService}`,
+      routeId: container.agentId
+        ? composeWorkloadId(container.agentId, container.composeProject, container.composeService)
+        : undefined,
+      type: 'compose',
+    }
   }
   return { id: baseWorkloadName(container.name), type: 'standalone' }
 }

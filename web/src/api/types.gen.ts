@@ -2917,7 +2917,13 @@ export interface components {
         };
         /** @description One deployable unit as an operator thinks of it: a Swarm service, a Compose service, or a standalone container. It is a projection over the inventory tables, computed inside one read transaction — the whole point of the endpoint is that every field describes the same moment. */
         Workload: {
-            /** @description Stable identity for this workload, and always safe to place in a URL path segment. A Swarm service uses its Docker service ID and a standalone workload its container ID. A Compose service has no Docker-assigned identity of its own — it is (node, project, service) — so Runhold derives an opaque `cmp_`-prefixed one. Treat every id as opaque. */
+            /**
+             * @description Stable identity for this workload, and always safe to place in a URL path segment.
+             *
+             *     A Swarm service uses its Docker service ID unchanged, so links minted before v0.6 keep resolving. The other two kinds have no Docker-assigned identity of their own — a Compose service is (node, project, service) and a standalone container is (node, container) — so Runhold derives one: `cmp_` or `ctr_` followed by a base64url-encoded versioned identity payload. The prefix, not the string's shape, says which kind it is.
+             *
+             *     Treat every id as opaque and send it back exactly as received.
+             */
             id: string;
             /** @enum {string} */
             type: "swarm" | "compose" | "standalone";

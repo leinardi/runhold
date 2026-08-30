@@ -20,7 +20,6 @@
 package workloads
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"slices"
 	"sort"
@@ -31,6 +30,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/rollout"
+	"github.com/leinardi/runhold/internal/workloadid"
 )
 
 // Workload types.
@@ -117,7 +117,9 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	policyState, _, _ := imagestate.Derive(svc, check, lkp.imageDefaults)
 
 	wkl := workload{
-		ID:          svc.ServiceID,
+		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
+		// the two derived kinds carry a prefix.
+		ID:          workloadid.Swarm(svc.ServiceID),
 		Type:        typeSwarm,
 		Name:        svc.Name,
 		Status:      swarmStatus(svc, tasks),
@@ -237,7 +239,11 @@ func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
 
 func newComposeWorkload(cont *db.Container) workload {
 	return workload{
-		ID:        composeID(cont),
+		ID: workloadid.Compose(
+			cont.AgentID.String,
+			cont.ComposeProject.String,
+			cont.ComposeService.String,
+		),
 		Type:      typeCompose,
 		Name:      cont.ComposeService.String,
 		Project:   cont.ComposeProject.String,
@@ -258,7 +264,7 @@ func containerCreatedAt(cont *db.Container) string {
 
 func standaloneWorkload(cont *db.Container) workload {
 	return workload{
-		ID:        cont.ContainerID,
+		ID:        workloadid.Standalone(cont.AgentID.String, cont.ContainerID),
 		Type:      typeStandalone,
 		Name:      cont.Name,
 		CreatedAt: containerCreatedAt(cont),
@@ -527,26 +533,13 @@ func isComposeService(cont *db.Container) bool {
 		cont.ComposeService.Valid && cont.ComposeService.String != ""
 }
 
-// composeKey identifies a Compose service. The agent is part of it: two nodes each running a
-// project called "media" are running two unrelated projects, and merging them would report one
-// workload spanning machines that share nothing but a name.
+// composeKey groups the containers of one Compose service during derivation.
+//
+// It is not the id a client sees: this is an internal grouping key, and it includes the agent
+// because two nodes each running a project called "media" are running two unrelated projects.
 func composeKey(cont *db.Container) string {
 	return cont.AgentID.String + "\x00" + cont.ComposeProject.String + "\x00" +
 		cont.ComposeService.String
-}
-
-// composeID is the identity a client sees and sends back on /api/workloads/{id}.
-//
-// It has to survive a URL path segment, which the raw triple does not: chi matches {id} against a
-// single segment, and a percent-encoded slash is decoded into the path before routing, so an id
-// containing separators is an id no detail request can ever address. base64url of the raw key keeps
-// it opaque and path-safe.
-//
-// Phase 4.3 replaces the payload with its versioned identity encoding. Ids are opaque and derived
-// per request — nothing persists them — so that is a one-time break for a captured link, not a
-// migration; the cmp_ prefix is already here so the shape an operator sees does not change again.
-func composeID(cont *db.Container) string {
-	return "cmp_" + base64.RawURLEncoding.EncodeToString([]byte(composeKey(cont)))
 }
 
 func (l *lookups) nodeDisplay(nodeID string) string {

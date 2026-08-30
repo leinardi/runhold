@@ -116,8 +116,12 @@ const displayName = computed(() => shortContainerName(props.container.name))
 const uptime = computed(() => formatUptime(props.container.startedAt))
 
 function navigateToWorkload() {
-  if (props.workload && props.workload.type !== 'standalone') {
-    void router.push(`/workloads/${props.workload.routeId ?? props.workload.id}`)
+  // Swarm only, for now. `id` is a display label ("media/web") and pushing it produced a URL that
+  // matched no route; the encoded Compose id does address a real workload, but the detail page is
+  // still typed on services and would render an empty shell while polling a 404. Until it handles
+  // Compose (4.5), opening the container itself is the honest destination.
+  if (props.workload?.type === 'swarm' && props.workload.routeId) {
+    void router.push(`/workloads/${props.workload.routeId}`)
   } else {
     void router.push(`/containers/${props.container.containerId}`)
   }
