@@ -60,3 +60,6 @@ SELECT * FROM secrets WHERE agent_id = ? ORDER BY name ASC;
 
 -- name: DeleteStaleSecrets :exec
 DELETE FROM secrets WHERE collected_at < ?;
+
+-- name: DeleteSecretByID :exec
+DELETE FROM secrets WHERE secret_id = ?;

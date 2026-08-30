@@ -103,3 +103,6 @@ SELECT id, node_id, agent_id, hostname, role, availability, status, manager_stat
        membership_confirmed_at
 FROM nodes
 WHERE node_id = ?;
+
+-- name: GetNodeByAgentID :one
+SELECT * FROM nodes WHERE agent_id = ? LIMIT 1;

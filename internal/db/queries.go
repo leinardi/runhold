@@ -573,6 +573,50 @@ func deleteAndTombstone(
 	return nil
 }
 
+// forgetAndTombstone deletes one resource row and records a tombstone for it, in one transaction.
+//
+// Both halves must land together. The tombstone is what stops a snapshot collected *before* the
+// removal — but delivered after it — from turning the next upsert into a plain INSERT and
+// resurrecting the resource Runhold has just removed (migration 027). A delete that committed
+// without its tombstone would leave exactly that window open.
+func (qrs *Queries) forgetAndTombstone(
+	ctx context.Context,
+	kind, resourceID, collectedAt string,
+	deleteRow func(*Queries) error,
+) error {
+	forgetTx, qtx, err := qrs.BeginTx(ctx)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = forgetTx.Rollback() }()
+
+	err = deleteRow(qtx)
+	if err != nil {
+		return err
+	}
+
+	err = qtx.UpsertResourceTombstone(ctx, &UpsertResourceTombstoneParams{
+		Kind:       kind,
+		ResourceID: resourceID,
+		// Version 0: the tombstone is a permanent per-ID block (Swarm never reuses IDs, and
+		// networks carry no Swarm version at all), not a version race — see
+		// ResourceTombstoneBlocks.
+		Version:     0,
+		CollectedAt: collectedAt,
+	})
+	if err != nil {
+		return err
+	}
+
+	err = forgetTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit forget %s %q: %w", kind, resourceID, err)
+	}
+
+	return nil
+}
+
 // raw returns whatever this Queries' hand-written statements must run against: the transaction when
 // there is one, the pool otherwise.
 //

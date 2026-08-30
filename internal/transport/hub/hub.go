@@ -2618,7 +2618,26 @@ func (hub *Hub) upsertNetwork(ctx context.Context, agentID string, rec *wire.Net
 		collectedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 
-	err = hub.queries.UpsertNetwork(ctx, &db.UpsertNetworkParams{
+	// Same tombstone guard as the cluster-wide kinds, and for the same reason: a swarm-scope
+	// overlay network is reported identically by every node, so a snapshot collected before a
+	// removal — but delivered after it — would otherwise INSERT the network straight back.
+	netTx, qtx, err := hub.queries.BeginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin network upsert transaction %q: %w", rec.NetworkID, err)
+	}
+
+	defer func() { _ = netTx.Rollback() }() // no-op once Commit has succeeded
+
+	blocked, err := qtx.ResourceTombstoneBlocks(ctx, "network", rec.NetworkID)
+	if err != nil {
+		return fmt.Errorf("check network tombstone %q: %w", rec.NetworkID, err)
+	}
+
+	if blocked {
+		return netTx.Commit() //nolint:wrapcheck // nothing was written; the commit closes the read
+	}
+
+	err = qtx.UpsertNetwork(ctx, &db.UpsertNetworkParams{
 		NetworkID:   rec.NetworkID,
 		AgentID:     sql.NullString{String: agentID, Valid: true},
 		Name:        rec.Name,
@@ -2633,6 +2652,11 @@ func (hub *Hub) upsertNetwork(ctx context.Context, agentID string, rec *wire.Net
 	})
 	if err != nil {
 		return fmt.Errorf("upsert network %q: %w", rec.NetworkID, err)
+	}
+
+	err = netTx.Commit()
+	if err != nil {
+		return fmt.Errorf("commit network upsert %q: %w", rec.NetworkID, err)
 	}
 
 	return nil

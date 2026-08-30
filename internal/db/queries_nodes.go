@@ -122,6 +122,19 @@ func (qrs *Queries) GetNodeByID(ctx context.Context, nodeID string) (*Node, erro
 	return &node, nil
 }
 
+// GetNodeByAgentID returns the node an agent is bound to, or a not-found error when the agent has
+// no node binding yet.
+func (qrs *Queries) GetNodeByAgentID(ctx context.Context, agentID string) (*Node, error) {
+	row, err := qrs.generated.GetNodeByAgentID(ctx, sql.NullString{String: agentID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("get node for agent %q: %w", agentID, err)
+	}
+
+	node := nodeFromRow(&row)
+
+	return &node, nil
+}
+
 // nodeFromRow maps sqlcgen's generated row to Node.
 func nodeFromRow(row *sqlcgen.Node) Node {
 	return Node{

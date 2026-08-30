@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteConfigByID = `-- name: DeleteConfigByID :exec
+DELETE FROM configs WHERE config_id = ?
+`
+
+func (q *Queries) DeleteConfigByID(ctx context.Context, configID string) error {
+	_, err := q.db.ExecContext(ctx, deleteConfigByID, configID)
+	return err
+}
+
 const deleteStaleConfigs = `-- name: DeleteStaleConfigs :exec
 DELETE FROM configs WHERE collected_at < ?
 `

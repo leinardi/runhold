@@ -45,6 +45,33 @@ export function deleteContainer(containerId: string): Promise<ActionAccepted> {
   return apiFetch<ActionAccepted>(`/api/containers/${containerId}`, { method: 'DELETE' })
 }
 
+// --- Resource removal (v0.6) -------------------------------------------------------------------
+// Admin-only, and re-validated server-side: whatever safeToRemove this client last saw is advisory,
+// so a 409 here is a real answer about the resource, not a disagreement to retry around.
+
+// fallow-ignore-next-line unused-export
+export function deleteNetwork(networkId: string): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/networks/${networkId}`, { method: 'DELETE' })
+}
+
+// agentId is required, not optional: a volume name identifies a volume only together with the node
+// it lives on, and the same name routinely exists on several nodes holding different data.
+// fallow-ignore-next-line unused-export
+export function deleteVolume(volumeName: string, agentId: string): Promise<ActionAccepted> {
+  const q = new URLSearchParams({ agentId })
+  return apiFetch<ActionAccepted>(`/api/volumes/${volumeName}?${q.toString()}`, { method: 'DELETE' })
+}
+
+// fallow-ignore-next-line unused-export
+export function deleteConfig(configId: string): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/configs/${configId}`, { method: 'DELETE' })
+}
+
+// fallow-ignore-next-line unused-export
+export function deleteSecret(secretId: string): Promise<ActionAccepted> {
+  return apiFetch<ActionAccepted>(`/api/secrets/${secretId}`, { method: 'DELETE' })
+}
+
 export function refreshDigest(serviceId: string, override = false): Promise<ActionAccepted> {
   const headers: Record<string, string> = override ? { 'X-Runhold-Override': 'true' } : {}
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/refresh-digest`, { method: 'POST', headers })

@@ -35,7 +35,7 @@ import (
 
 func TestVolumesList_Empty(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := volumes.New(queries, testProjector(queries))
+	hdl := volumes.New(queries, testProjector(queries), nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -52,7 +52,7 @@ func TestVolumesList_Empty(t *testing.T) {
 
 func TestVolumesGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := volumes.New(queries, testProjector(queries))
+	hdl := volumes.New(queries, testProjector(queries), nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

@@ -47,7 +47,7 @@ func TestConfigsResponse_NoValueField(t *testing.T) {
 		t.Fatalf("upsert: %v", err)
 	}
 
-	hdl := configs.New(queries, testProjector(queries))
+	hdl := configs.New(queries, testProjector(queries), nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -90,7 +90,7 @@ func TestConfigsResponse_NoValueField(t *testing.T) {
 
 func TestConfigsGet_NotFound(t *testing.T) {
 	queries := openTestDB(t)
-	hdl := configs.New(queries, testProjector(queries))
+	hdl := configs.New(queries, testProjector(queries), nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(),

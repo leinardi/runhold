@@ -10,6 +10,40 @@ import (
 	"database/sql"
 )
 
+const getNodeByAgentID = `-- name: GetNodeByAgentID :one
+SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status, engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at, last_prune_at, last_prune_result, collected_at, version, removed_at, membership_confirmed_at FROM nodes WHERE agent_id = ? LIMIT 1
+`
+
+func (q *Queries) GetNodeByAgentID(ctx context.Context, agentID sql.NullString) (Node, error) {
+	row := q.db.QueryRowContext(ctx, getNodeByAgentID, agentID)
+	var i Node
+	err := row.Scan(
+		&i.ID,
+		&i.NodeID,
+		&i.AgentID,
+		&i.Hostname,
+		&i.Role,
+		&i.Availability,
+		&i.Status,
+		&i.ManagerStatus,
+		&i.EngineVersion,
+		&i.Os,
+		&i.Arch,
+		&i.Addr,
+		&i.Labels,
+		&i.CpuCount,
+		&i.MemBytes,
+		&i.LastSeenAt,
+		&i.LastPruneAt,
+		&i.LastPruneResult,
+		&i.CollectedAt,
+		&i.Version,
+		&i.RemovedAt,
+		&i.MembershipConfirmedAt,
+	)
+	return i, err
+}
+
 const getNodeByID = `-- name: GetNodeByID :one
 SELECT id, node_id, agent_id, hostname, role, availability, status, manager_status,
        engine_version, os, arch, addr, labels, cpu_count, mem_bytes, last_seen_at,

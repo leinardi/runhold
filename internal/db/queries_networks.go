@@ -131,6 +131,17 @@ func (qrs *Queries) DeleteNetworkByID(ctx context.Context, networkID string) err
 	return nil
 }
 
+// ForgetNetwork removes a network row and tombstones it, in one transaction.
+//
+// The tombstone matters most for swarm-scope overlay networks: every node reports them,
+// so a snapshot collected before the removal but delivered after it would otherwise INSERT the
+// network straight back.
+func (qrs *Queries) ForgetNetwork(ctx context.Context, networkID, collectedAt string) error {
+	return qrs.forgetAndTombstone(ctx, "network", networkID, collectedAt, func(qtx *Queries) error {
+		return qtx.DeleteNetworkByID(ctx, networkID)
+	})
+}
+
 func networkFromRow(row *sqlcgen.Network) Network {
 	return Network{
 		ID:          row.ID,

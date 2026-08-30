@@ -113,6 +113,26 @@ func (qrs *Queries) DeleteStaleSecrets(ctx context.Context, before string) error
 	return nil
 }
 
+// DeleteSecretByID removes the secret row with the given id.
+func (qrs *Queries) DeleteSecretByID(ctx context.Context, secretID string) error {
+	err := qrs.generated.DeleteSecretByID(ctx, secretID)
+	if err != nil {
+		return fmt.Errorf("delete secret %q: %w", secretID, err)
+	}
+
+	return nil
+}
+
+// ForgetSecret removes a secret row and tombstones it, in one transaction.
+//
+// A manager snapshot collected before the removal can still be in flight, and without the
+// tombstone the next upsert would re-insert the secret Runhold has just removed.
+func (qrs *Queries) ForgetSecret(ctx context.Context, secretID, collectedAt string) error {
+	return qrs.forgetAndTombstone(ctx, "secret", secretID, collectedAt, func(qtx *Queries) error {
+		return qtx.DeleteSecretByID(ctx, secretID)
+	})
+}
+
 func secretFromRow(row *sqlcgen.Secret) Secret {
 	return Secret{
 		ID:          row.ID,

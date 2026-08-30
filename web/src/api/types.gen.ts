@@ -1687,7 +1687,41 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a network
+         * @description Admin only. Dispatched to the agent that can actually perform it: a `local`-scope network is removed on its owning node, a `swarm`-scope one on a confirmed manager. Creates an audit event.
+         *
+         *     Refused with 409 when the network is still in use, when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal), or when Runhold does not support removing that kind of network. The client-side check is advisory: this is re-validated here at execution time.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    networkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Action accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionAccepted"];
+                    };
+                };
+                207: components["responses"]["IncompleteRecord"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1852,7 +1886,45 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a volume
+         * @description Admin only. `agentId` is required, not optional: a volume name identifies a volume only together with the node it lives on, and the same name routinely exists on several nodes. A request without it is rejected rather than resolved to whichever row happens to match, which would delete data on the wrong machine.
+         *
+         *     Refused with 409 when the volume is still mounted, when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal), when it carries the prune-protect label, or when its driver or scope is not one Runhold supports removing. Re-validated here at execution time; the client-side check is advisory.
+         */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description The agent owning the node this volume lives on. */
+                    agentId: string;
+                };
+                header?: never;
+                path: {
+                    volumeName: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Action accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionAccepted"];
+                    };
+                };
+                207: components["responses"]["IncompleteRecord"];
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1932,7 +2004,41 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a Swarm config
+         * @description Admin only. Configs live in the Raft store, so removal runs on a confirmed manager. Creates an audit event. The config's value is never read.
+         *
+         *     Refused with 409 when a service still references it, or when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution time; the client-side check is advisory.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    configId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Action accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionAccepted"];
+                    };
+                };
+                207: components["responses"]["IncompleteRecord"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2012,7 +2118,41 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a Swarm secret
+         * @description Admin only. Secrets live in the Raft store, so removal runs on a confirmed manager. Creates an audit event. The secret's value is never read, logged, or returned — only its ID is used.
+         *
+         *     Refused with 409 when a service still references it, or when its consumer inventory is incomplete (`safeToRemove: unknown` never permits removal). Re-validated here at execution time; the client-side check is advisory.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    secretId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Action accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActionAccepted"];
+                    };
+                };
+                207: components["responses"]["IncompleteRecord"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                502: components["responses"]["BadGateway"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -3126,6 +3266,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["IncompleteRecord"];
+            };
+        };
+        /** @description The action could not be dispatched: no agent owns the resource, the owning agent is not connected, or no confirmed Swarm manager is available to run a cluster-wide removal. */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
             };
         };
         /** @description The agent did not answer within the action budget. For a mutating action this is recorded as an indeterminate outcome, not a failure: the daemon may still have carried it out. */

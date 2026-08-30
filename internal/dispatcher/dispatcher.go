@@ -81,15 +81,23 @@ func (*IncompleteRecordError) Unwrap() error { return ErrAuditIncomplete }
 
 // Options carries the parameters for a single dispatched action.
 type Options struct {
-	AgentID    string
-	Action     wire.ActionType
-	TargetID   string
-	TargetType audit.TargetType
-	TargetName string
-	NodeID     string
-	PrevState  string
-	Params     map[string]string
-	Timeout    time.Duration // 0 uses defaultActionTimeout
+	AgentID string
+	Action  wire.ActionType
+	// TargetID is the target's identity for the dispatch lease, the quarantine and the audit row.
+	// It must be unique per real-world object across the whole cluster.
+	TargetID string
+	// WireTargetID is what the agent is asked to act on, when that differs from TargetID. Volumes
+	// are the case it exists for: a volume's identity is (name, node), but the agent that owns the
+	// node only needs the name — and if the lease used the bare name, two nodes each holding a
+	// volume called "data" would share one lease and one quarantine, so removing one would block
+	// the other and acknowledging either would unblock both. Empty means "same as TargetID".
+	WireTargetID string
+	TargetType   audit.TargetType
+	TargetName   string
+	NodeID       string
+	PrevState    string
+	Params       map[string]string
+	Timeout      time.Duration // 0 uses defaultActionTimeout
 
 	// QuarantineOnIndeterminate blocks further dispatch against this target when the outcome is
 	// indeterminate. Per-action policy, not a global rule: a Compose refresh must quarantine
@@ -108,6 +116,16 @@ type Options struct {
 	// It defaults to false so a new mutating action is guarded unless someone deliberately says
 	// otherwise.
 	ReadOnly bool
+}
+
+// wireTarget is what the agent acts on: WireTargetID when the caller distinguishes it from the
+// leased identity, and TargetID otherwise.
+func (o *Options) wireTarget() string {
+	if o.WireTargetID != "" {
+		return o.WireTargetID
+	}
+
+	return o.TargetID
 }
 
 // AuditPublisher is notified of each audit event this dispatcher appends.
@@ -206,7 +224,7 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 		startedAt:   startedAt,
 		agentID:     opts.AgentID,
 		action:      opts.Action,
-		targetID:    opts.TargetID,
+		targetID:    opts.wireTarget(),
 		params:      opts.Params,
 		timeout:     opts.Timeout,
 	})

@@ -113,6 +113,26 @@ func (qrs *Queries) DeleteStaleConfigs(ctx context.Context, before string) error
 	return nil
 }
 
+// DeleteConfigByID removes the config row with the given id.
+func (qrs *Queries) DeleteConfigByID(ctx context.Context, configID string) error {
+	err := qrs.generated.DeleteConfigByID(ctx, configID)
+	if err != nil {
+		return fmt.Errorf("delete config %q: %w", configID, err)
+	}
+
+	return nil
+}
+
+// ForgetConfig removes a config row and tombstones it, in one transaction.
+//
+// A manager snapshot collected before the removal can still be in flight, and without the
+// tombstone the next upsert would re-insert the config Runhold has just removed.
+func (qrs *Queries) ForgetConfig(ctx context.Context, configID, collectedAt string) error {
+	return qrs.forgetAndTombstone(ctx, "config", configID, collectedAt, func(qtx *Queries) error {
+		return qtx.DeleteConfigByID(ctx, configID)
+	})
+}
+
 func configFromRow(row *sqlcgen.Config) Config {
 	return Config{
 		ID:          row.ID,

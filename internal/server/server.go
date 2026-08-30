@@ -58,6 +58,7 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
+	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
@@ -179,10 +180,13 @@ func New(
 		inventoryCfg.CompletenessStaleAfter,
 		resourcesCfg.ReclaimCandidateAfter,
 	)
-	networksHdl := networks.New(queries, consumerProjector)
-	volumesHdl := volumes.New(queries, consumerProjector)
-	configsHdl := configs.New(queries, consumerProjector)
-	secretsHdl := secrets.New(queries, consumerProjector)
+	// Removal dispatch is routed by the object's Docker scope against live session state, never by
+	// the inventory row's agent_id — that column names whoever reported the object last.
+	removalRouter := dispatchroute.New(agentHub)
+	networksHdl := networks.New(queries, consumerProjector, agentDispatcher, removalRouter)
+	volumesHdl := volumes.New(queries, consumerProjector, agentDispatcher, removalRouter)
+	configsHdl := configs.New(queries, consumerProjector, agentDispatcher, removalRouter)
+	secretsHdl := secrets.New(queries, consumerProjector, agentDispatcher, removalRouter)
 	quarantinesHdl := quarantines.New(queries, wrappedAuditor)
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
@@ -668,6 +672,14 @@ func (srv *Server) buildRouter() *chi.Mux {
 				adminRouter.Post("/containers/{id}/restart", srv.containersHdl.Restart)
 				adminRouter.Post("/containers/{id}/stop", srv.containersHdl.Stop)
 				adminRouter.Delete("/containers/{id}", srv.containersHdl.Remove)
+
+				// Resource removal (v0.6). Routed by Docker scope at dispatch time, and
+				// re-validated server-side against a fresh consumer projection: the client's
+				// safeToRemove is advisory, and `unknown` never permits removal.
+				adminRouter.Delete("/networks/{id}", srv.networksHdl.Remove)
+				adminRouter.Delete("/volumes/{name}", srv.volumesHdl.Remove)
+				adminRouter.Delete("/configs/{id}", srv.configsHdl.Remove)
+				adminRouter.Delete("/secrets/{id}", srv.secretsHdl.Remove)
 
 				// Image check endpoints (v0.2).
 				adminRouter.Post("/images/check", srv.imagesHdl.CheckAll)

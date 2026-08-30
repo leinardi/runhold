@@ -17,10 +17,11 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package volumes implements HTTP handlers for GET /api/volumes.
+// Package volumes implements HTTP handlers for /api/volumes.
 package volumes
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -28,12 +29,21 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/api/resourceremove"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/removal"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const contentTypeJSON = "application/json"
+
+// queryAgentID is the query parameter naming the node a volume lives on, spelled as the OpenAPI
+// contract spells it. Reads accept the legacy agent_id spelling too (see apierr.AgentIDParam);
+// removal does not, because there is no legacy caller of an endpoint that did not exist before.
+const queryAgentID = "agentId"
 
 type volumeJSON struct {
 	consumerview.Fields
@@ -64,13 +74,26 @@ type volumeListResponse struct {
 
 // Handler provides HTTP handlers for /api/volumes.
 type Handler struct {
-	queries   *db.Queries
-	projector *consumers.Projector
+	queries    *db.Queries
+	projector  *consumers.Projector
+	dispatcher resourceremove.Dispatcher
+	router     *dispatchroute.Router
 }
 
-// New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers).
-func New(queries *db.Queries, projector *consumers.Projector) *Handler {
-	return &Handler{queries: queries, projector: projector}
+// New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers);
+// dispatcher and router are only used by Remove and may be nil in read-only tests.
+func New(
+	queries *db.Queries,
+	projector *consumers.Projector,
+	disp resourceremove.Dispatcher,
+	router *dispatchroute.Router,
+) *Handler {
+	return &Handler{
+		queries:    queries,
+		projector:  projector,
+		dispatcher: disp,
+		router:     router,
+	}
 }
 
 // volumeVerdict looks up one volume's answer. Identity is (volumeName, agentId) — the same name can
@@ -95,7 +118,7 @@ func volumeVerdict(
 // List handles GET /api/volumes.
 // Query params: agent_id, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
-	agentID := req.URL.Query().Get("agent_id")
+	agentID := apierr.AgentIDParam(req)
 	limit, offset := apierr.ParsePagination(req)
 
 	var (
@@ -144,7 +167,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 // Query param: agent_id (optional).
 func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	volumeName := chi.URLParam(req, "name")
-	agentID := req.URL.Query().Get("agent_id")
+	agentID := apierr.AgentIDParam(req)
 
 	row, err := hdl.queries.GetVolumeByNameAndAgent(req.Context(), volumeName, agentID)
 	if err != nil {
@@ -174,6 +197,140 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode volume", encErr)
 	}
+}
+
+// Remove handles DELETE /api/volumes/{name}.
+//
+// agentId is required. A volume name identifies a volume only together with the node it lives on —
+// the same name routinely exists on several nodes with entirely different data — so a request that
+// does not say which node it means is rejected rather than resolved to whichever row happens to
+// match first. Guessing here would destroy the wrong machine's data.
+func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
+	volumeName := chi.URLParam(req, "name")
+
+	agentID := req.URL.Query().Get(queryAgentID)
+	if agentID == "" {
+		apierr.WriteError(resp, http.StatusBadRequest, "agent_id_required",
+			"agentId is required: a volume name identifies a volume only together with its node")
+
+		return
+	}
+
+	row, err := hdl.queries.GetVolumeByNameAndAgent(req.Context(), volumeName, agentID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get volume", err)
+
+		return
+	}
+
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project volume consumers", err)
+
+		return
+	}
+
+	verdict, rem := volumeVerdict(projection, row)
+
+	// The prune-protect label is a deliberate "do not touch this" from whoever declared the volume.
+	// Admin override for manual removal arrives with the audited override path; until then the
+	// label is honored.
+	if verdict.Protected {
+		apierr.WriteError(resp, http.StatusConflict, "protected",
+			"the volume carries the runhold.prune.protect label")
+
+		return
+	}
+
+	if !resourceremove.GateSafety(resp, consumerview.From(verdict.Verdict, rem)) {
+		return
+	}
+
+	// Volumes are node-qualified, so there is no scope decision: removal runs on the owning agent,
+	// which the caller has just named explicitly.
+	target, err := hdl.router.Volume(row.AgentID.String)
+	if err != nil {
+		resourceremove.WriteRouteError(resp, err)
+
+		return
+	}
+
+	resourceremove.Dispatch(resp, req, &resourceremove.Request{
+		Dispatcher: hdl.dispatcher,
+		AgentID:    target,
+		Action:     wire.ActionVolumeRemove,
+		// The leased and audited identity is node-qualified; the agent is asked for the bare name.
+		// The dispatch lease and the quarantine are both keyed on (target_type, target_id), so a
+		// bare name would make two nodes' volumes called "data" one target: removing one would
+		// refuse the other as busy, and acknowledging either quarantine would unblock both.
+		TargetID:     volumeTargetID(row.AgentID.String, row.VolumeName),
+		WireTargetID: row.VolumeName,
+		TargetType:   audit.TargetVolume,
+		TargetName:   row.VolumeName,
+		NodeID:       hdl.nodeIDForAgent(req.Context(), row.AgentID.String),
+		PrevState:    buildPrevState(row),
+		Forget: func(ctx context.Context) error {
+			return hdl.queries.DeleteVolumeByNameAndAgent(ctx, &db.DeleteVolumeByNameAndAgentParams{
+				VolumeName: row.VolumeName,
+				AgentID:    row.AgentID.String,
+			})
+		},
+	})
+}
+
+// volumeTargetSeparator joins the two halves of a volume's identity.
+//
+// Not a slash. This string becomes action_quarantines.target_id, and the only way to clear a
+// quarantine is POST /api/quarantines/{targetType}/{targetId}/acknowledge, whose {targetId} matches
+// a single path segment — so a slash would produce a quarantine no API call could address, and a
+// volume blocked from removal until someone edited the database. A colon cannot appear in either
+// half: agent IDs are UUIDs and Docker volume names match [a-zA-Z0-9][a-zA-Z0-9_.-]*.
+const volumeTargetSeparator = ":"
+
+// volumeTargetID is a volume's cluster-wide identity for the action-lifecycle tables and the audit
+// row: the owning agent and the name, which is the only pair that is unique. The bare name is not —
+// the same name routinely names different data on different nodes.
+func volumeTargetID(agentID, volumeName string) string {
+	return agentID + volumeTargetSeparator + volumeName
+}
+
+// nodeIDForAgent resolves the node an agent is bound to, so the audit event can say which machine
+// the data was removed from. Best-effort: an unresolvable node leaves the field empty rather than
+// failing a removal that is otherwise fully authorized.
+func (hdl *Handler) nodeIDForAgent(ctx context.Context, agentID string) string {
+	if agentID == "" {
+		return ""
+	}
+
+	node, err := hdl.queries.GetNodeByAgentID(ctx, agentID)
+	if err != nil {
+		return ""
+	}
+
+	return node.NodeID
+}
+
+// buildPrevState records what the volume was. The mount point matters most: it is the one field
+// that says where the data actually lived, and it is unrecoverable once the volume is gone.
+func buildPrevState(row *db.Volume) string {
+	state, err := json.Marshal(map[string]any{
+		"volumeName": row.VolumeName,
+		"driver":     row.Driver,
+		"scope":      row.Scope,
+		"mountPoint": row.Mountpoint.String,
+		"agentId":    row.AgentID.String,
+	})
+	if err != nil {
+		return ""
+	}
+
+	return string(state)
 }
 
 func volumeToJSON(

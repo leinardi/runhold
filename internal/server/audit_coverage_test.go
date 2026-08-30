@@ -41,6 +41,10 @@ const (
 	auditTestServiceID   = "svc-audit-coverage"
 	auditTestContainerID = "cont-audit-coverage"
 	auditTestNodeID      = "node-audit-coverage"
+	auditTestNetworkID   = "net-audit-coverage"
+	auditTestVolumeName  = "vol-audit-coverage"
+	auditTestConfigID    = "cfg-audit-coverage"
+	auditTestSecretID    = "sec-audit-coverage"
 
 	// Distinct from testBootstrapToken so newLiveServer/enrollTestAgent see more
 	// than one token value across the package (keeps unparam satisfied).
@@ -57,6 +61,9 @@ var auditCoverageCases = []struct {
 	path       string
 	specRoute  string
 	wantAction string
+	// agentScoped appends the enrolled agent's ID to path, for the one endpoint whose target is
+	// identified by (name, agent) rather than by a globally unique Docker ID.
+	agentScoped bool
 	// verify overrides the generic 202+operationId assertion below for routes whose response
 	// shape or timing doesn't fit it (e.g. the async maintenance job trigger). When set, the
 	// generic block is skipped entirely and this func is run instead.
@@ -111,6 +118,36 @@ var auditCoverageCases = []struct {
 		specRoute:  "POST /api/nodes/{nodeId}/prune/plan",
 		wantAction: string(wire.ActionNodePrune),
 		verify:     verifyNodePrunePlanAudit,
+	},
+	{
+		name:       "network remove",
+		method:     http.MethodDelete,
+		path:       "/api/networks/" + auditTestNetworkID,
+		specRoute:  "DELETE /api/networks/{networkId}",
+		wantAction: string(wire.ActionNetworkRemove),
+	},
+	{
+		// agentId is required: a volume name means nothing without the node it lives on.
+		name:        "volume remove",
+		method:      http.MethodDelete,
+		path:        "/api/volumes/" + auditTestVolumeName + "?agentId=",
+		specRoute:   "DELETE /api/volumes/{volumeName}",
+		wantAction:  string(wire.ActionVolumeRemove),
+		agentScoped: true,
+	},
+	{
+		name:       "config remove",
+		method:     http.MethodDelete,
+		path:       "/api/configs/" + auditTestConfigID,
+		specRoute:  "DELETE /api/configs/{configId}",
+		wantAction: string(wire.ActionConfigRemove),
+	},
+	{
+		name:       "secret remove",
+		method:     http.MethodDelete,
+		path:       "/api/secrets/" + auditTestSecretID,
+		specRoute:  "DELETE /api/secrets/{secretId}",
+		wantAction: string(wire.ActionSecretRemove),
 	},
 	{
 		name:       "quarantine acknowledge",
@@ -211,6 +248,22 @@ func seedAuditInventory(
 			wire.KindNode,
 			wire.KindService,
 			wire.KindContainer,
+			wire.KindNetwork,
+			wire.KindVolume,
+			wire.KindConfig,
+			wire.KindSecret,
+		},
+		// Every kind is reported as fully collected, so the consumer projection has the coverage it
+		// needs to answer "safe" rather than "unknown" — which is what the removal endpoints
+		// require, and what they must refuse without.
+		Completeness: map[wire.InventoryKind]bool{
+			wire.KindNode:      true,
+			wire.KindService:   true,
+			wire.KindContainer: true,
+			wire.KindNetwork:   true,
+			wire.KindVolume:    true,
+			wire.KindConfig:    true,
+			wire.KindSecret:    true,
 		},
 		CollectedAt: collectedAt,
 		IsLeader:    true,
@@ -244,14 +297,56 @@ func seedAuditInventory(
 				CollectedAt: collectedAt,
 			},
 		},
+		// Unused, and of the kinds Runhold supports removing: a bridge network at local scope and a
+		// local-driver volume. Anything else would be refused by the removal allowlist before the
+		// audit question this test asks could even arise.
+		Networks: []wire.NetworkRecord{
+			{
+				NetworkID:   auditTestNetworkID,
+				Name:        "audit-coverage-net",
+				Driver:      "bridge",
+				Scope:       "local",
+				CollectedAt: collectedAt,
+			},
+		},
+		Volumes: []wire.VolumeRecord{
+			{
+				VolumeName:  auditTestVolumeName,
+				Driver:      "local",
+				Scope:       "local",
+				CollectedAt: collectedAt,
+			},
+		},
+		Configs: []wire.ConfigRecord{
+			{
+				ConfigID:    auditTestConfigID,
+				Name:        "audit-coverage-cfg",
+				CollectedAt: collectedAt,
+			},
+		},
+		Secrets: []wire.SecretRecord{
+			{
+				SecretID:    auditTestSecretID,
+				Name:        "audit-coverage-sec",
+				CollectedAt: collectedAt,
+			},
+		},
 	}
 
+	sendTestMessage(t, ctx, conn, wire.TypeInventorySnapshot, snapshot)
+
+	// Sent twice: cluster-wide authority is only confirmed after consecutive leader claims from
+	// one session (hub.clusterAuthorityConfirmThreshold), and configs and secrets are cluster-wide
+	// kinds whose coverage — and whose removal routing — depends on a confirmed manager.
 	sendTestMessage(t, ctx, conn, wire.TypeInventorySnapshot, snapshot)
 
 	require.Eventually(t, func() bool {
 		return apiObjectExists(ctx, testSrvURL, "/api/services/"+auditTestServiceID) &&
 			apiObjectExists(ctx, testSrvURL, "/api/containers/"+auditTestContainerID) &&
-			apiObjectExists(ctx, testSrvURL, "/api/nodes/"+auditTestNodeID)
+			apiObjectExists(ctx, testSrvURL, "/api/nodes/"+auditTestNodeID) &&
+			apiObjectExists(ctx, testSrvURL, "/api/networks/"+auditTestNetworkID) &&
+			apiObjectExists(ctx, testSrvURL, "/api/configs/"+auditTestConfigID) &&
+			apiObjectExists(ctx, testSrvURL, "/api/secrets/"+auditTestSecretID)
 	}, waitTimeout, waitPoll)
 }
 
@@ -548,10 +643,15 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 				return
 			}
 
+			path := testCase.path
+			if testCase.agentScoped {
+				path += agentID
+			}
+
 			req, err := http.NewRequestWithContext(
 				ctx,
 				testCase.method,
-				testSrv.URL+testCase.path,
+				testSrv.URL+path,
 				http.NoBody,
 			)
 			require.NoError(t, err)
@@ -579,8 +679,10 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 			require.Equal(t, http.StatusOK, auditResp.StatusCode)
 
 			var event struct {
-				Action string `json:"action"`
-				Result string `json:"result"`
+				Action   string  `json:"action"`
+				Result   string  `json:"result"`
+				TargetID string  `json:"targetId"`
+				NodeID   *string `json:"nodeId"`
 			}
 
 			err = json.NewDecoder(auditResp.Body).Decode(&event)
@@ -588,6 +690,21 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 
 			assert.Equal(t, testCase.wantAction, event.Action)
 			assert.Equal(t, "success", event.Result)
+
+			if testCase.agentScoped {
+				// A volume's identity is (name, node). The audited target — which is also the
+				// dispatch lease and quarantine key — must carry the node, or two nodes' volumes
+				// sharing a name would share one lease, one quarantine and one ambiguous audit
+				// trail that cannot say whose data was destroyed.
+				// Colon-joined, not slash-joined: this same string keys the quarantine, and the
+				// acknowledge route's {targetId} is a single path segment.
+				assert.Equal(t, agentID+":"+auditTestVolumeName, event.TargetID,
+					"the audited volume target must be node-qualified")
+				assert.NotContains(t, event.TargetID, "/",
+					"a target id with a path separator cannot be acknowledged through the API")
+				require.NotNil(t, event.NodeID, "a volume removal must record the node it ran on")
+				assert.Equal(t, auditTestNodeID, *event.NodeID)
+			}
 		})
 	}
 }

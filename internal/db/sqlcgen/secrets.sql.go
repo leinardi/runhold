@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteSecretByID = `-- name: DeleteSecretByID :exec
+DELETE FROM secrets WHERE secret_id = ?
+`
+
+func (q *Queries) DeleteSecretByID(ctx context.Context, secretID string) error {
+	_, err := q.db.ExecContext(ctx, deleteSecretByID, secretID)
+	return err
+}
+
 const deleteStaleSecrets = `-- name: DeleteStaleSecrets :exec
 DELETE FROM secrets WHERE collected_at < ?
 `

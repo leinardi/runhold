@@ -17,11 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package secrets implements HTTP handlers for GET /api/secrets.
+// Package secrets implements HTTP handlers for /api/secrets.
 // Secret values are NEVER exposed — metadata only.
 package secrets
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 
@@ -29,9 +31,14 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/api/resourceremove"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/removal"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 const contentTypeJSON = "application/json"
@@ -56,8 +63,10 @@ type secretListResponse struct {
 
 // Handler provides HTTP handlers for /api/secrets.
 type Handler struct {
-	queries   *db.Queries
-	projector *consumers.Projector
+	queries    *db.Queries
+	projector  *consumers.Projector
+	dispatcher resourceremove.Dispatcher
+	router     *dispatchroute.Router
 }
 
 // New returns a Handler. projector supplies the v0.6 consumer answers (see internal/consumers).
@@ -65,8 +74,18 @@ type Handler struct {
 // A secret's consumers are the Swarm services declaring it, and that answer is complete by
 // construction: Docker secret objects are Swarm-only, so nothing outside a service can hold one —
 // including a service scaled to zero, which still owns what it declares.
-func New(queries *db.Queries, projector *consumers.Projector) *Handler {
-	return &Handler{queries: queries, projector: projector}
+func New(
+	queries *db.Queries,
+	projector *consumers.Projector,
+	disp resourceremove.Dispatcher,
+	router *dispatchroute.Router,
+) *Handler {
+	return &Handler{
+		queries:    queries,
+		projector:  projector,
+		dispatcher: disp,
+		router:     router,
+	}
 }
 
 // consumerFields returns the shared consumer/removal block for one secret.
@@ -84,7 +103,7 @@ func consumerFields(projection *consumers.Projection, id string) consumerview.Fi
 // List handles GET /api/secrets.
 // Query params: agent_id, limit, offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
-	agentID := req.URL.Query().Get("agent_id")
+	agentID := apierr.AgentIDParam(req)
 	limit, offset := apierr.ParsePagination(req)
 
 	var (
@@ -161,6 +180,103 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode secret", encErr)
 	}
+}
+
+// Remove handles DELETE /api/secrets/{id}.
+//
+// Admin-gated at the router, and re-validated here: what the client was told about removability
+// came from a page that may be minutes old, so the check that governs a destructive action is the
+// server's. The secret's value is never read — removal needs its ID and nothing else.
+func (hdl *Handler) Remove(resp http.ResponseWriter, req *http.Request) {
+	secretID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetSecretByID(req.Context(), secretID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get secret", err)
+
+		return
+	}
+
+	projection, err := hdl.projector.Project(req.Context())
+	if err != nil {
+		apierr.WriteInternal(resp, "project secret consumers", err)
+
+		return
+	}
+
+	// runhold.prune.protect is a deliberate "do not touch this" from whoever declared the resource,
+	// and labels.md makes it a block on remove actions, not advice. The audited admin override for
+	// manual removal follows in the next item; until it exists the label is simply honored.
+	if protectedByLabel(row.Labels) {
+		apierr.WriteError(resp, http.StatusConflict, "protected",
+			"the secret carries the "+labels.KeyPruneProtect+" label")
+
+		return
+	}
+
+	if !resourceremove.GateSafety(resp, consumerFields(projection, row.SecretID)) {
+		return
+	}
+
+	// Secrets live in the Raft store, so removal runs on a confirmed manager — never on the
+	// agent that last reported the row, which may be any node in the cluster.
+	agentID, err := hdl.router.SwarmObject()
+	if err != nil {
+		resourceremove.WriteRouteError(resp, err)
+
+		return
+	}
+
+	resourceremove.Dispatch(resp, req, &resourceremove.Request{
+		Dispatcher: hdl.dispatcher,
+		AgentID:    agentID,
+		Action:     wire.ActionSecretRemove,
+		TargetID:   row.SecretID,
+		TargetType: audit.TargetSecret,
+		TargetName: row.Name,
+		PrevState:  buildPrevState(row),
+		Forget: func(ctx context.Context) error {
+			return hdl.queries.ForgetSecret(ctx, row.SecretID, row.CollectedAt)
+		},
+	})
+}
+
+// buildPrevState records the secret's identity — name and creation time only. Its value is not
+// read here and never has been: this package handles metadata, and an audit event is not a place
+// to put a secret.
+func buildPrevState(row *db.Secret) string {
+	state, err := json.Marshal(map[string]any{
+		"name":      row.Name,
+		"createdAt": row.CreatedAt.String,
+	})
+	if err != nil {
+		return ""
+	}
+
+	return string(state)
+}
+
+// protectedByLabel reports whether a resource's stored label JSON marks it prune-protected.
+// Unparseable labels are treated as unprotected — the same reading every other label consumer
+// applies — but the removal still has to pass the consumer-safety gate below it.
+func protectedByLabel(raw sql.NullString) bool {
+	if !raw.Valid || raw.String == "" {
+		return false
+	}
+
+	var lbls map[string]string
+
+	if json.Unmarshal([]byte(raw.String), &lbls) != nil {
+		return false
+	}
+
+	return labels.IsProtected(lbls)
 }
 
 func secretToJSON(row *db.Secret, fields consumerview.Fields) secretJSON {

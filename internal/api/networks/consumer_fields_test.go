@@ -86,7 +86,7 @@ func TestNetworksList_CarriesConsumerAndRemovalFields(t *testing.T) {
 	seedNetwork(t, queries, "net-ok", "app_backend", "overlay", "swarm")
 	seedNetwork(t, queries, "net-plugin", "weave0", "weaveworks/net-plugin", "local")
 
-	hdl := networks.New(queries, testProjector(queries))
+	hdl := networks.New(queries, testProjector(queries), nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/networks", http.NoBody,
 	)
