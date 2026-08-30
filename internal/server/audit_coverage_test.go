@@ -61,6 +61,11 @@ var auditCoverageCases = []struct {
 	path       string
 	specRoute  string
 	wantAction string
+	// wantTargetType is the audit target type the action must be recorded under. Migration 030
+	// widened the CHECK to accept the v0.6 kinds, so a handler recording the wrong one now writes
+	// a legal row that says the wrong thing — which is worse than the constraint violation it
+	// would have been before.
+	wantTargetType audit.TargetType
 	// agentScoped appends the enrolled agent's ID to path, for the one endpoint whose target is
 	// identified by (name, agent) rather than by a globally unique Docker ID.
 	agentScoped bool
@@ -70,46 +75,52 @@ var auditCoverageCases = []struct {
 	verify func(t *testing.T, ctx context.Context, testSrvURL string, queries *db.Queries)
 }{
 	{
-		name:       "container restart",
-		method:     http.MethodPost,
-		path:       "/api/containers/" + auditTestContainerID + "/restart",
-		specRoute:  "POST /api/containers/{containerId}/restart",
-		wantAction: string(wire.ActionContainerRestart),
+		name:           "container restart",
+		method:         http.MethodPost,
+		path:           "/api/containers/" + auditTestContainerID + "/restart",
+		specRoute:      "POST /api/containers/{containerId}/restart",
+		wantAction:     string(wire.ActionContainerRestart),
+		wantTargetType: audit.TargetContainer,
 	},
 	{
-		name:       "container stop",
-		method:     http.MethodPost,
-		path:       "/api/containers/" + auditTestContainerID + "/stop",
-		specRoute:  "POST /api/containers/{containerId}/stop",
-		wantAction: string(wire.ActionContainerStop),
+		name:           "container stop",
+		method:         http.MethodPost,
+		path:           "/api/containers/" + auditTestContainerID + "/stop",
+		specRoute:      "POST /api/containers/{containerId}/stop",
+		wantAction:     string(wire.ActionContainerStop),
+		wantTargetType: audit.TargetContainer,
 	},
 	{
-		name:       "container remove",
-		method:     http.MethodDelete,
-		path:       "/api/containers/" + auditTestContainerID,
-		specRoute:  "DELETE /api/containers/{containerId}",
-		wantAction: string(wire.ActionContainerRemove),
+		name:           "container remove",
+		method:         http.MethodDelete,
+		path:           "/api/containers/" + auditTestContainerID,
+		specRoute:      "DELETE /api/containers/{containerId}",
+		wantAction:     string(wire.ActionContainerRemove),
+		wantTargetType: audit.TargetContainer,
 	},
 	{
-		name:       "service restart",
-		method:     http.MethodPost,
-		path:       "/api/services/" + auditTestServiceID + "/restart",
-		specRoute:  "POST /api/services/{serviceId}/restart",
-		wantAction: string(wire.ActionServiceRestart),
+		name:           "service restart",
+		method:         http.MethodPost,
+		path:           "/api/services/" + auditTestServiceID + "/restart",
+		specRoute:      "POST /api/services/{serviceId}/restart",
+		wantAction:     string(wire.ActionServiceRestart),
+		wantTargetType: audit.TargetService,
 	},
 	{
-		name:       "service refresh digest",
-		method:     http.MethodPost,
-		path:       "/api/services/" + auditTestServiceID + "/refresh-digest",
-		specRoute:  "POST /api/services/{serviceId}/refresh-digest",
-		wantAction: string(wire.ActionServiceDigestRefresh),
+		name:           "service refresh digest",
+		method:         http.MethodPost,
+		path:           "/api/services/" + auditTestServiceID + "/refresh-digest",
+		specRoute:      "POST /api/services/{serviceId}/refresh-digest",
+		wantAction:     string(wire.ActionServiceDigestRefresh),
+		wantTargetType: audit.TargetService,
 	},
 	{
-		name:       "service remove",
-		method:     http.MethodDelete,
-		path:       "/api/services/" + auditTestServiceID,
-		specRoute:  "DELETE /api/services/{serviceId}",
-		wantAction: string(wire.ActionServiceRemove),
+		name:           "service remove",
+		method:         http.MethodDelete,
+		path:           "/api/services/" + auditTestServiceID,
+		specRoute:      "DELETE /api/services/{serviceId}",
+		wantAction:     string(wire.ActionServiceRemove),
+		wantTargetType: audit.TargetService,
 	},
 	{
 		name:       "node prune plan",
@@ -120,34 +131,38 @@ var auditCoverageCases = []struct {
 		verify:     verifyNodePrunePlanAudit,
 	},
 	{
-		name:       "network remove",
-		method:     http.MethodDelete,
-		path:       "/api/networks/" + auditTestNetworkID,
-		specRoute:  "DELETE /api/networks/{networkId}",
-		wantAction: string(wire.ActionNetworkRemove),
+		name:           "network remove",
+		method:         http.MethodDelete,
+		path:           "/api/networks/" + auditTestNetworkID,
+		specRoute:      "DELETE /api/networks/{networkId}",
+		wantAction:     string(wire.ActionNetworkRemove),
+		wantTargetType: audit.TargetNetwork,
 	},
 	{
 		// agentId is required: a volume name means nothing without the node it lives on.
-		name:        "volume remove",
-		method:      http.MethodDelete,
-		path:        "/api/volumes/" + auditTestVolumeName + "?agentId=",
-		specRoute:   "DELETE /api/volumes/{volumeName}",
-		wantAction:  string(wire.ActionVolumeRemove),
-		agentScoped: true,
+		name:           "volume remove",
+		method:         http.MethodDelete,
+		path:           "/api/volumes/" + auditTestVolumeName + "?agentId=",
+		specRoute:      "DELETE /api/volumes/{volumeName}",
+		wantAction:     string(wire.ActionVolumeRemove),
+		wantTargetType: audit.TargetVolume,
+		agentScoped:    true,
 	},
 	{
-		name:       "config remove",
-		method:     http.MethodDelete,
-		path:       "/api/configs/" + auditTestConfigID,
-		specRoute:  "DELETE /api/configs/{configId}",
-		wantAction: string(wire.ActionConfigRemove),
+		name:           "config remove",
+		method:         http.MethodDelete,
+		path:           "/api/configs/" + auditTestConfigID,
+		specRoute:      "DELETE /api/configs/{configId}",
+		wantAction:     string(wire.ActionConfigRemove),
+		wantTargetType: audit.TargetConfig,
 	},
 	{
-		name:       "secret remove",
-		method:     http.MethodDelete,
-		path:       "/api/secrets/" + auditTestSecretID,
-		specRoute:  "DELETE /api/secrets/{secretId}",
-		wantAction: string(wire.ActionSecretRemove),
+		name:           "secret remove",
+		method:         http.MethodDelete,
+		path:           "/api/secrets/" + auditTestSecretID,
+		specRoute:      "DELETE /api/secrets/{secretId}",
+		wantAction:     string(wire.ActionSecretRemove),
+		wantTargetType: audit.TargetSecret,
 	},
 	{
 		name:       "quarantine acknowledge",
@@ -186,6 +201,17 @@ var auditExemptSpecRoutes = map[string]struct{}{
 // action.result, echoing the envelope ID (the hub correlates by envelope ID).
 // It stops on context cancellation or any read/write error.
 func startFakeAgentResponder(ctx context.Context, conn *websocket.Conn) {
+	startRecordingAgentResponder(ctx, conn, nil)
+}
+
+// startRecordingAgentResponder is startFakeAgentResponder that also reports what it was asked to
+// do, for tests asserting on which agent received an action rather than on its outcome. A nil
+// channel records nothing; a full one drops rather than blocking the responder.
+func startRecordingAgentResponder(
+	ctx context.Context,
+	conn *websocket.Conn,
+	received chan<- wire.ActionRequestPayload,
+) {
 	go func() {
 		for {
 			var env wire.Envelope
@@ -204,6 +230,13 @@ func startFakeAgentResponder(ctx context.Context, conn *websocket.Conn) {
 			unmarshalErr := json.Unmarshal(env.Payload, &req)
 			if unmarshalErr != nil {
 				return
+			}
+
+			if received != nil {
+				select {
+				case received <- req:
+				default:
+				}
 			}
 
 			result := wire.ActionResultPayload{
@@ -679,10 +712,11 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 			require.Equal(t, http.StatusOK, auditResp.StatusCode)
 
 			var event struct {
-				Action   string  `json:"action"`
-				Result   string  `json:"result"`
-				TargetID string  `json:"targetId"`
-				NodeID   *string `json:"nodeId"`
+				Action     string  `json:"action"`
+				Result     string  `json:"result"`
+				TargetID   string  `json:"targetId"`
+				TargetType string  `json:"targetType"`
+				NodeID     *string `json:"nodeId"`
 			}
 
 			err = json.NewDecoder(auditResp.Body).Decode(&event)
@@ -690,6 +724,11 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 
 			assert.Equal(t, testCase.wantAction, event.Action)
 			assert.Equal(t, "success", event.Result)
+
+			if testCase.wantTargetType != "" {
+				assert.Equal(t, string(testCase.wantTargetType), event.TargetType,
+					"the action must be audited under its own target type")
+			}
 
 			if testCase.agentScoped {
 				// A volume's identity is (name, node). The audited target — which is also the
