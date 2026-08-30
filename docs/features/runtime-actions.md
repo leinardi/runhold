@@ -137,6 +137,33 @@ Do not support:
 - Editing secrets/configs.
 - Reading secret values.
 
+### 8.9 Removal dispatch authority (v0.6)
+
+A removal has to run where the object actually lives, and the agent recorded on an inventory row is
+not that answer: inventory upserts overwrite `agent_id` with whichever agent reported the object
+last, and every node in a Swarm sees the same overlay network — so an overlay network's recorded
+agent is routinely a worker, which cannot remove it.
+
+Routing is therefore by Docker **scope**, resolved at dispatch time from live session state
+(`internal/dispatchroute`):
+
+| Object | Runs on |
+| --- | --- |
+| `scope = local` networks; volumes (node-qualified by nature) | The owning agent — the only node that can see the object |
+| `scope = swarm` networks, configs, secrets | An agent confirmed to be a Swarm manager |
+
+Scope, not driver: scope is one of `local`/`swarm`/`global`, while drivers are arbitrary strings a
+plugin can supply, so "bridge versus overlay" does not partition the space. Anything outside
+`local`/`swarm` is refused here as well as by the removal allowlist.
+
+"Confirmed manager" means the session currently holding cluster-wide authority — the one that
+reported itself Raft leader on consecutive snapshots, cross-checked and fenced against competing
+claims by the hub. The `agents.swarm_role` column is not used for this: it is self-reported once at
+`hello`, so a demoted manager still claims to be one, and a cluster-wide destructive action must not
+be aimed at an unverified self-claim. With no confirmed authority holder, the removal is refused
+rather than guessed at. An offline owning agent is likewise a refusal, never a reason to substitute
+a reachable agent — a volume name means a different volume on a different node.
+
 ## Related
 
 - [Security auditability](security.md#56-auditability)
