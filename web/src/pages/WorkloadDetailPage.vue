@@ -73,7 +73,6 @@ import NetworksTable from '@/components/detail/NetworksTable.vue'
 import MountsTable from '@/components/detail/MountsTable.vue'
 import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
-import FutureBadge from '@/components/detail/FutureBadge.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
@@ -1364,13 +1363,6 @@ async function handleCopyId() {
                   </tr>
                 </tbody>
               </table>
-            </div>
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge
-                version="v0.6"
-                style="margin-right: var(--space-1)"
-              /> {{ t('workloads.detail.composeV06') }}</span>
             </div>
           </Section>
         </div>

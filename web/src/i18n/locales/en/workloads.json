@@ -198,7 +198,6 @@
         "partial": "CPU and memory cover {sampled} of {total} running replicas — the rest could not be sampled.",
         "unavailable": "CPU and memory are unavailable right now — the last sample attempt failed."
       },
-      "composeV06": "Compose service grouping arrives in v0.6",
       "forensicsEmpty": "No update or rollback history for this workload yet.",
       "forensics": {
         "requestedRef": "Requested ref",

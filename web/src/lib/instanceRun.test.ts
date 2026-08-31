@@ -143,6 +143,46 @@ describe('instance run ordering and outcomes', () => {
     }
   })
 
+  // No rollback, and no compensation: whatever ends the run — a target-local failure, a systemic
+  // abort, or nothing at all — each target is dispatched exactly once and its recorded outcome is
+  // never rewritten afterwards. A compensating action would be a second action wearing the wrong
+  // name, and a rewritten result would be a run reporting something it did not do.
+  it.each([
+    ['a mid-run failure', 'b', 500],
+    ['a systemic abort', 'b', 403],
+    ['nothing going wrong', '', 500],
+  ])('dispatches each target once and never rewrites a settled result (%s)', async (
+    _label,
+    failing,
+    status,
+  ) => {
+    const dispatches = new Map<string, number>()
+    const settled: string[] = []
+
+    const report = await runInstanceAction({
+      targets: [target('a'), target('b'), target('c')],
+      execute: (t) => {
+        dispatches.set(t.id, (dispatches.get(t.id) ?? 0) + 1)
+
+        return t.id === failing
+          ? Promise.reject(new ApiError(status, 'refused', 'refused'))
+          : Promise.resolve()
+      },
+      onProgress: (result) => {
+        expect(settled, `${result.id} settled twice`).not.toContain(result.id)
+        settled.push(result.id)
+      },
+    })
+
+    for (const [id, count] of dispatches) {
+      expect(count, `${id} was dispatched ${count} times`).toBe(1)
+    }
+
+    // 'a' ran before anything went wrong, and stays reported as what it did.
+    expect(report.results[0]).toMatchObject({ id: 'a', outcome: 'succeeded' })
+    expect(settled).toEqual(['a', 'b', 'c'])
+  })
+
   it('reports progress as each target settles', async () => {
     const progress: string[] = []
 

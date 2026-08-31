@@ -221,8 +221,9 @@ badges are v0.5 features — do not implement before this milestone.
 
 Features:
 
-- Compose project grouping.
-- Compose service grouping.
+- Compose project grouping. **Landed (Phase 4).**
+- Compose service grouping. **Landed (Phase 4)** — a Compose service is `(agent, project, service)`,
+  and a container carrying only the project label is standalone, since anything can set that label.
 - Resource consumer inventory for networks, volumes, configs, and secrets. Network usage combines live
   container attachments with Swarm and Compose service references; config/secret usage comes from
   service references, including scaled-to-zero services; volume usage combines mount references
@@ -242,11 +243,15 @@ Features:
   different nodes. Manual removal may override `runhold.prune.protect` with an admin confirmation,
   which emits a `prune.protect_override` audit event — the same rule that already governed
   scheduled prune, now enforced (and recorded) for container and service removal too.
-- Compose container actions (restart, stop, remove).
+- Compose container actions (restart, stop, remove). **Landed (Phase 4)** — instance-scoped by
+  default, each behind the canonical dangerous-action preflight, with "all instances" as a separate
+  confirmed sequential run whose rules (up-front refusal, frozen target set, continue-on-failure,
+  abort on 401/403, `vanished` classification, no rollback, transient client-side lifetime) are in
+  [ui/workloads.md](ui/workloads.md#instance-actions-v06).
 - Compose image status and automated digest refresh (gated on reliable Compose project/service
   identification).
-- Compose logs.
-- Compose terminal.
+- Compose logs. **Landed (Phase 4)** — per instance, through the existing container log stream.
+- Compose terminal. **Landed (Phase 4)** — per instance, through the existing container exec stream.
 - **Registry credential resolution hardening** (see [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)).
   Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
     - Normalize registry hosts on both sides of credential lookup (scheme, case, trailing slash,
@@ -261,10 +266,14 @@ Features:
     `image_scan.completed` regardless of `Summary.Failed`, so a permanently failing registry is
     reported under a success-named event and cannot be routed on.
 
-Note: v0.1 includes standalone containers and Swarm tasks. Compose project grouping and
-Compose-specific actions require v0.6. `ui/workloads.md` shows the combined workload view as a future
-target state. The Workloads card "Stop" overflow action and Compose node chips become reachable once
-Compose and standalone workloads join this view.
+Note: v0.1 included standalone containers and Swarm tasks only. As of Phase 4 the Workloads view is
+the combined one `ui/workloads.md` describes: Swarm services, Compose services and standalone
+containers in one server-side projection, addressed by an opaque workload id. Compose image status
+and digest refresh remain gated on Phase 6 — those workloads carry no `updateState` until image
+checks run against them, and the field is left unpopulated rather than defaulted to "current",
+because "no answer" and "up to date" are different facts. Stop and the other instance actions live
+on the workload's Instances section rather than on the card, whose actions still dispatch to
+service-scoped endpoints.
 
 ### 16.7 Version 0.7: Release Detection
 

@@ -132,9 +132,6 @@
         "notRunning": "Container is not running",
         "agentOffline": "Agent offline — action unavailable"
       },
-      "futureNote": {
-        "composeV06": "Compose service grouping arrives in v0.6"
-      },
       "stats": {
         "unavailable": "CPU and memory could not be sampled from this container."
       },

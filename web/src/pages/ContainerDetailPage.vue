@@ -71,7 +71,6 @@ import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import CopyableId from '@/components/detail/CopyableId.vue'
-import FutureBadge from '@/components/detail/FutureBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import NodeChip from '@/components/NodeChip.vue'
@@ -1011,13 +1010,6 @@ const runtimeRows = computed((): KVRow[] => {
               @open-container="id => router.push({ name: 'container-detail', params: { containerId: id } })"
               @open-task="id => { taskDrawerId = id; taskDrawerTitle = id; showTaskDrawer = true }"
             />
-            <div class="spec-note">
-              <Info :size="13" />
-              <span><FutureBadge
-                version="v0.6"
-                style="margin-right: var(--space-1)"
-              /> {{ t('containers.detail.futureNote.composeV06') }}</span>
-            </div>
           </Section>
         </div>
 

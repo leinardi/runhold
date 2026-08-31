@@ -37,6 +37,13 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 )
 
+// The vocabulary the projection answers in, repeated here so a rename shows up as a failing test
+// rather than as a test asserting a string the code no longer produces.
+const (
+	typeStandalone = "standalone"
+	statusFailed   = "failed"
+)
+
 type workloadJSON struct {
 	ID              string   `json:"id"`
 	Type            string   `json:"type"`
@@ -771,6 +778,133 @@ func TestWorkloads_NodesAreHostnames(t *testing.T) {
 	}
 }
 
+// TestWorkloads_SameProjectOnTwoAgentsStaysSeparate: a project name is not an identity. Two nodes
+// each running a project called "media" are running two unrelated projects, and collapsing them
+// would offer an action against one node's containers from the other node's card.
+func TestWorkloads_SameProjectOnTwoAgentsStaysSeparate(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedNamedAgent(t, queries, "agent-1", "host-1", "online")
+	seedNamedAgent(t, queries, "agent-2", "host-2", "online")
+
+	seedContainerOn(t, queries, "agent-1", &containerSeed{
+		id: "ctr-a", name: "media-web-a", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainerOn(t, queries, "agent-2", &containerSeed{
+		id: "ctr-b", name: "media-web-b", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+
+	items := listWorkloads(t, queries, "").Items
+
+	if len(items) != 2 {
+		t.Fatalf("workloads = %d (%v), want one per agent", len(items), namesOf(items))
+	}
+
+	if items[0].ID == items[1].ID {
+		t.Errorf("two agents' projects share an id (%q): each must address its own containers",
+			items[0].ID)
+	}
+
+	for _, item := range items {
+		if item.ReplicasRunning == nil || *item.ReplicasRunning != 1 {
+			t.Errorf("%s counts %v instances, want 1: the other node's container is not its own",
+				item.Name, item.ReplicasRunning)
+		}
+	}
+}
+
+// TestWorkloads_ProjectLabelOnlyIsStandalone: both labels or neither. A project label alone does
+// not mean Compose owns the container — anything can set it — and treating it as a Compose service
+// would name a service nobody declared.
+func TestWorkloads_ProjectLabelOnlyIsStandalone(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-project-only", name: "media-orphan", project: "media",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-service-only", name: "service-only", service: "web",
+		image: "nginx:1", status: "running",
+	})
+
+	items := listWorkloads(t, queries, "").Items
+
+	if len(items) != 2 {
+		t.Fatalf("workloads = %d (%v), want both as standalone", len(items), namesOf(items))
+	}
+
+	for _, item := range items {
+		if item.Type != typeStandalone {
+			t.Errorf("%s = %q, want standalone: one Compose label is not ownership",
+				item.Name, item.Type)
+		}
+
+		if item.Project != nil {
+			t.Errorf("%s reports project %q: a standalone container has no Compose project",
+				item.Name, *item.Project)
+		}
+	}
+}
+
+// TestWorkloads_ChipFilteringSurvivesPagination: the chip decides the set, the page decides how
+// much of it comes back, and the counts describe the set. Getting that order wrong reports a page
+// as though it were the cluster — the defect the whole endpoint exists to remove.
+func TestWorkloads_ChipFilteringSurvivesPagination(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	for _, spec := range []struct {
+		id, name, status string
+	}{
+		{"ctr-1", "alpha", "dead"},
+		{"ctr-2", "beta", "dead"},
+		{"ctr-3", "gamma", "running"},
+		{"ctr-4", "delta", "running"},
+	} {
+		seedContainer(t, queries, &containerSeed{
+			id: spec.id, name: spec.name, image: "nginx:1", status: spec.status,
+		})
+	}
+
+	page := listWorkloads(t, queries, "?chip=needsAttention&limit=1")
+
+	if len(page.Items) != 1 {
+		t.Fatalf("items = %d, want the one-item page", len(page.Items))
+	}
+
+	if page.Items[0].Status != statusFailed {
+		t.Errorf("status = %q, want a failed workload: the chip filters before the page is cut",
+			page.Items[0].Status)
+	}
+
+	if page.Total != 2 {
+		t.Errorf("total = %d, want 2 — the workloads the chip matched, not the page or everything",
+			page.Total)
+	}
+
+	// The counts sit next to the chips and must describe the same set whichever chip is active.
+	if page.Counts.All != 4 || page.Counts.NeedsAttention != 2 {
+		t.Errorf("counts = %+v, want all 4 / needsAttention 2 regardless of the active chip",
+			page.Counts)
+	}
+
+	// And the second page continues the same filtered set rather than restarting it.
+	second := listWorkloads(t, queries, "?chip=needsAttention&limit=1&offset=1")
+
+	if len(second.Items) != 1 || second.Items[0].ID == page.Items[0].ID {
+		t.Errorf("second page = %v, want the other matching workload", namesOf(second.Items))
+	}
+}
+
 // --- helpers ---------------------------------------------------------------------------------
 
 type containerSeed struct {
@@ -882,9 +1016,15 @@ func seedAgent(t *testing.T, queries *db.Queries, status string) {
 func seedContainer(t *testing.T, queries *db.Queries, seed *containerSeed) {
 	t.Helper()
 
+	seedContainerOn(t, queries, "agent-1", seed)
+}
+
+func seedContainerOn(t *testing.T, queries *db.Queries, agentID string, seed *containerSeed) {
+	t.Helper()
+
 	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
 		ContainerID:    seed.id,
-		AgentID:        sql.NullString{String: "agent-1", Valid: true},
+		AgentID:        sql.NullString{String: agentID, Valid: true},
 		Name:           seed.name,
 		ImageRef:       seed.image,
 		Status:         seed.status,
