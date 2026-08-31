@@ -251,7 +251,8 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 				return nil, callCtx.Err()
 			},
-			Root: t.TempDir(),
+			Root:       t.TempDir(),
+			PluginPath: pluginFixture(t),
 		}).Build(ctx)
 
 		// A timeout says nothing about any project. Answering "ineligible" would show it as a
@@ -276,7 +277,8 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 				return nil, callCtx.Err()
 			},
-			Root: t.TempDir(),
+			Root:       t.TempDir(),
+			PluginPath: pluginFixture(t),
 		}).Build(ctx)
 
 		// An empty project list is normally a complete answer — "nothing configured here" — but not
@@ -302,7 +304,8 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 
 				return []byte("2.40.0\n"), nil
 			},
-			Root: t.TempDir(),
+			Root:       t.TempDir(),
+			PluginPath: pluginFixture(t),
 		}).Build(ctx)
 
 		if len(report.Projects) != 0 {
@@ -376,13 +379,12 @@ func TestBuildAdvertisesOnlyRegistryHostsItCanActuallyAuthenticateTo(t *testing.
 	t.Parallel()
 
 	dir := t.TempDir()
-	path := filepath.Join(dir, "config.json")
 
 	// The helper-backed entry carries no inline material: Runhold does not invoke credential
 	// helpers, so advertising that host would promise a pull that cannot happen.
 	// Three spellings of Docker Hub, which are one registry: folded before the cap, not after, so
 	// they cannot each consume a slot and evict a host that would have fit.
-	write(t, path, `{
+	write(t, filepath.Join(dir, "config.json"), `{
 	  "auths": {
 	    "ghcr.io": {"auth": "dGVzdDp0ZXN0"},
 	    "registry.example": {"username": "u", "password": "p"},
@@ -390,14 +392,16 @@ func TestBuildAdvertisesOnlyRegistryHostsItCanActuallyAuthenticateTo(t *testing.
 	    "index.docker.io": {"auth": "dGVzdDp0ZXN0"},
 	    "https://index.docker.io/v1/": {"auth": "dGVzdDp0ZXN0"},
 	    "helper-only.example": {}
-	  },
-	  "credsStore": "desktop"
+	  }
 	}`)
 
+	_, projects := workingProject(t)
+
 	report := build(t, &composereport.Options{
-		Run:              workingCLI,
-		Root:             t.TempDir(),
-		DockerConfigPath: path,
+		Projects:        projects,
+		Run:             workingCLI,
+		Root:            t.TempDir(),
+		DockerConfigDir: dir,
 	})
 
 	want := []string{"ghcr.io", "index.docker.io", "registry.example"}
@@ -409,6 +413,170 @@ func TestBuildAdvertisesOnlyRegistryHostsItCanActuallyAuthenticateTo(t *testing.
 	if !report.CredentialsComplete {
 		t.Error("a config that was read in full was reported incomplete")
 	}
+
+	// A config carrying nothing but auths is one Runhold will hand to the CLI, so it costs the
+	// project nothing.
+	if len(report.Projects) != 1 || !report.Projects[0].RefreshEligible {
+		t.Errorf("projects = %+v, want the project still eligible", report.Projects)
+	}
+}
+
+func TestBuildRefusesEveryProjectWhenTheDockerConfigCarriesMoreThanAuths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		config string
+		named  string
+	}{
+		{
+			// The hazard this allowlist exists for: the Docker CLI runs the binary this names.
+			name:   "a plugin directory the operator's file chooses",
+			config: `{"auths": {}, "cliPluginsExtraDirs": ["/tmp/plugins"]}`,
+			named:  "cliPluginsExtraDirs",
+		},
+		{
+			// An external executable invoked on the CLI's behalf, in an image with no shell.
+			name:   "a credential store",
+			config: `{"auths": {"ghcr.io": {"auth": "dGVzdDp0ZXN0"}}, "credsStore": "desktop"}`,
+			named:  "credsStore",
+		},
+		{
+			// Environment injected into every recreated container: a spec change wearing a digest
+			// refresh's clothes, and precisely what blocklisting three keys would have let through.
+			name:   "proxy environment",
+			config: `{"auths": {}, "proxies": {"default": {"httpProxy": "http://p:3128"}}}`,
+			named:  "proxies",
+		},
+		{
+			name:   "a field inside an auths entry that is not an inline credential",
+			config: `{"auths": {"ghcr.io": {"auth": "dGVzdDp0ZXN0", "helper": "gcloud"}}}`,
+			named:  "helper",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			write(t, filepath.Join(dir, "config.json"), testCase.config)
+
+			_, projects := workingProject(t)
+
+			report := build(t, &composereport.Options{
+				Projects:        projects,
+				Run:             workingCLI,
+				Root:            t.TempDir(),
+				DockerConfigDir: dir,
+			})
+
+			// The file is handed to every invocation this agent makes, so a file that cannot be
+			// vouched for makes every project unrefreshable — permanently, until it is fixed.
+			if len(report.Projects) != 1 {
+				t.Fatalf("projects = %+v, want one answered project", report.Projects)
+			}
+
+			if report.Projects[0].RefreshEligible {
+				t.Error("a project was reported eligible against a refused Docker config")
+			}
+
+			// Named, because "your Docker config is wrong" is not something an operator can act on.
+			if !strings.Contains(report.Projects[0].Reason, testCase.named) {
+				t.Errorf("reason %q does not name %q", report.Projects[0].Reason, testCase.named)
+			}
+
+			// The host set can only understate what the agent holds now, so it stops being
+			// authoritative rather than being read as "no credentials configured".
+			if report.CredentialsComplete || len(report.CredentialHosts) != 0 {
+				t.Errorf("hosts = %v complete = %v, want no authoritative set",
+					report.CredentialHosts, report.CredentialsComplete)
+			}
+		})
+	}
+}
+
+func TestBuildCarriesBothAgentRefusalsWhenBothHold(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.json"), `{"auths": {}, "credsStore": "desktop"}`)
+
+	_, projects := workingProject(t)
+
+	report := build(t, &composereport.Options{
+		Projects: projects,
+		Run: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, errNoPlugin
+		},
+		Root:            t.TempDir(),
+		DockerConfigDir: dir,
+	})
+
+	if len(report.Projects) != 1 || report.Projects[0].RefreshEligible {
+		t.Fatalf("projects = %+v, want one ineligible project", report.Projects)
+	}
+
+	reason := report.Projects[0].Reason
+
+	// Two refusals hold at once, and an operator who fixed only the one they were told about would
+	// come back to the same disabled refresh. The CLI half is asserted on what the probe reported
+	// rather than on the binary's name, which the resolved path carries either way.
+	for _, want := range []string{"is not a docker command", "credsStore"} {
+		if !strings.Contains(reason, want) {
+			t.Errorf("reason %q does not mention %q", reason, want)
+		}
+	}
+
+	// One line: a joined error is multi-line, and a reason is rendered in a log line, a table cell
+	// and an API field, where the second line simply disappears.
+	if strings.Contains(reason, "\n") {
+		t.Errorf("reason spans more than one line: %q", reason)
+	}
+}
+
+func TestBuildStillAnswersAPermanentConfigRefusalWhenTheCLIProbeTimesOut(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.json"), `{"auths": {}, "credsStore": "desktop"}`)
+
+	_, projects := workingProject(t)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	options := &composereport.Options{
+		Projects: projects,
+		Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
+			return nil, callCtx.Err()
+		},
+		Root:            t.TempDir(),
+		DockerConfigDir: dir,
+		PluginPath:      pluginFixture(t),
+	}
+
+	report := composereport.New(options).Build(ctx)
+
+	// The timeout says nothing about Compose, so the report is incomplete — but the config refusal
+	// is answerable without the CLI and will never resolve on its own. Dropping it would show the
+	// operator capability-not-yet-reported, which reads as transient, for a permanent problem.
+	if report.CapabilityComplete {
+		t.Error("an interrupted probe produced a report marked complete")
+	}
+
+	if len(report.Projects) != 1 || report.Projects[0].RefreshEligible {
+		t.Fatalf("projects = %+v, want the config refusal answered anyway", report.Projects)
+	}
+
+	if !strings.Contains(report.Projects[0].Reason, "credsStore") {
+		t.Errorf("reason %q does not name the refused key", report.Projects[0].Reason)
+	}
+
+	if !strings.Contains(report.CapabilityIncompleteReason, "in time") {
+		t.Errorf("incomplete reason %q no longer says the CLI probe was interrupted",
+			report.CapabilityIncompleteReason)
+	}
 }
 
 func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
@@ -419,9 +587,9 @@ func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
 
 		// A complete answer: the agent holds no credentials.
 		report := build(t, &composereport.Options{
-			Run:              workingCLI,
-			Root:             t.TempDir(),
-			DockerConfigPath: filepath.Join(t.TempDir(), "config.json"),
+			Run:             workingCLI,
+			Root:            t.TempDir(),
+			DockerConfigDir: t.TempDir(),
 		})
 
 		if len(report.CredentialHosts) != 0 || !report.CredentialsComplete {
@@ -433,13 +601,17 @@ func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
 	t.Run("a config that cannot be parsed", func(t *testing.T) {
 		t.Parallel()
 
-		path := filepath.Join(t.TempDir(), "config.json")
-		write(t, path, `{"auths": {"ghcr.io": {"auth": "c3VwZXItc2VjcmV0"}`)
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "config.json"),
+			`{"auths": {"ghcr.io": {"auth": "c3VwZXItc2VjcmV0"}`)
+
+		_, projects := workingProject(t)
 
 		report := build(t, &composereport.Options{
-			Run:              workingCLI,
-			Root:             t.TempDir(),
-			DockerConfigPath: path,
+			Projects:        projects,
+			Run:             workingCLI,
+			Root:            t.TempDir(),
+			DockerConfigDir: dir,
 		})
 
 		// Not a complete answer: the set would understate what the agent has, and an understated
@@ -448,10 +620,11 @@ func TestBuildDistinguishesNoCredentialsFromUnreadableOnes(t *testing.T) {
 			t.Error("an unparseable config produced a set marked complete")
 		}
 
-		// The file holds credentials, so its contents must not travel in the reason.
-		if strings.Contains(report.CredentialsIncompleteReason, "c3VwZXItc2VjcmV0") {
-			t.Errorf("the reason quotes the config's contents: %q",
-				report.CredentialsIncompleteReason)
+		// The file holds credentials, so its contents must not travel in any reason — neither the
+		// credential one nor the project one that now carries the refusal.
+		quoted := report.CredentialsIncompleteReason + " " + report.Projects[0].Reason
+		if strings.Contains(quoted, "c3VwZXItc2VjcmV0") {
+			t.Errorf("a reason quotes the config's contents: %q", quoted)
 		}
 	})
 }
@@ -499,7 +672,27 @@ func TestBuildBoundsWhatItReports(t *testing.T) {
 func build(t *testing.T, options *composereport.Options) *wire.ComposeCapability {
 	t.Helper()
 
+	if options.PluginPath == "" {
+		options.PluginPath = pluginFixture(t)
+	}
+
 	return composereport.New(options).Build(t.Context())
+}
+
+// pluginFixture is a Compose plugin the probe can resolve, so what these tests observe is the
+// builder rather than whichever Compose the machine running them happens to have installed. The
+// runner is stubbed in every one of them, so the file is never executed.
+func pluginFixture(t *testing.T) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "docker-compose")
+
+	err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o700) //nolint:gosec // a fixture, not run
+	if err != nil {
+		t.Fatalf("write plugin fixture: %v", err)
+	}
+
+	return path
 }
 
 // containerRoot is a filesystem root that reads as a container: the marker file Docker leaves, and

@@ -115,9 +115,7 @@ func lookPath(name string) (string, error) {
 
 	for _, dir := range filepath.SplitList(probePath) {
 		candidate := filepath.Join(dir, name)
-
-		info, err := os.Stat(candidate)
-		if err == nil && !info.IsDir() && info.Mode().Perm()&0o111 != 0 {
+		if executableFile(candidate) {
 			return candidate, nil
 		}
 	}
@@ -137,54 +135,130 @@ var versionShape = regexp.MustCompile(`^v?\d+\.\d+`)
 // DefaultPluginPath is where Runhold's own agent image installs the pinned Compose plugin.
 const DefaultPluginPath = "/usr/local/lib/docker/cli-plugins/docker-compose"
 
-// ProbeCLI reports the Compose plugin version the agent can actually invoke.
+// ProbeCLI reports the version of the Compose binary this agent would actually run.
+//
+// One resolver, shared with RequirePlugin, and that is the point: a probe that answered through
+// `docker compose` while a refresh invoked a pinned path would report a version belonging to a
+// different binary than the one that runs, and would advertise a capability the refresh then
+// refuses. Whatever RequirePlugin will not resolve, this reports as unavailable.
 //
 // `version --short` rather than `version`: it is the only form whose output is a bare version, so a
 // changed banner cannot be misread as a changed version.
-//
-// pluginPath is invoked directly when it exists, which is what keeps this probe off the Docker
-// CLI's plugin resolution — resolution consults directories the operator controls, so a probe that
-// used it would be running a binary of someone else's choosing on every heartbeat, and would also
-// be reporting a version for a different binary than a refresh will run. Only when no plugin is
-// installed at that path does this fall back to `docker compose`, which is the honest way to
-// answer "is Compose available at all" on a host that installed it some other way.
 //
 // A timeout is not a refusal. A refusal says the answer will not change; a context that expired
 // says nothing about Compose at all, and reporting it as a refusal would show a slow probe as a
 // settled decision.
 func ProbeCLI(ctx context.Context, run Runner, pluginPath string) (string, error) {
-	name, args := composeCommand(pluginPath)
+	return probeCLI(ctx, run, pluginPath, pluginDirs)
+}
 
-	out, err := run(ctx, name, args...)
+// probeCLI is ProbeCLI with the search directories given, so a test can establish what the probe
+// answers when no Compose is installed anywhere -- unobservable on a machine that has Docker.
+func probeCLI(ctx context.Context, run Runner, pluginPath string, dirs []string) (string, error) {
+	resolved, err := requirePlugin(pluginPath, dirs)
+	if err != nil {
+		return "", err
+	}
+
+	args := []string{"version", "--short"}
+
+	out, err := run(ctx, resolved, args...)
 	if err != nil {
 		ctxErr := ctx.Err()
 		if ctxErr != nil {
 			return "", fmt.Errorf("compose CLI probe interrupted: %w", ctxErr)
 		}
 
-		return "", refuse("`%s %s` failed: %v", name, strings.Join(args, " "), err)
+		return "", refuse("`%s %s` failed: %v", resolved, strings.Join(args, " "), err)
 	}
 
 	version := strings.TrimSpace(string(out))
 	if !versionShape.MatchString(version) {
-		return "", refuse("`docker compose version --short` answered %q, which is not a version",
-			truncate(version))
+		return "", refuse("`%s version --short` answered %q, which is not a version",
+			resolved, truncate(version))
 	}
 
 	return version, nil
 }
 
-// composeCommand chooses how to invoke Compose: the pinned plugin by absolute path when it is
-// installed there, otherwise the CLI's own plugin resolution.
-func composeCommand(pluginPath string) (name string, args []string) {
-	if pluginPath != "" {
-		_, err := os.Stat(pluginPath)
-		if err == nil {
-			return pluginPath, []string{"version", "--short"}
+// pluginDirs are the directories a Docker CLI plugin is installed into. Searched by this package
+// itself, which is the difference that matters: what is forbidden is letting the Docker CLI resolve
+// the plugin, since it consults $DOCKER_CONFIG/cli-plugins and honors cliPluginsExtraDirs from a
+// file the operator mounts — so plugin resolution runs a binary of that file's choosing. Reading
+// these directories directly reaches the same binary without asking operator data where to look.
+var pluginDirs = []string{
+	"/usr/local/lib/docker/cli-plugins",
+	"/usr/local/libexec/docker/cli-plugins",
+	"/usr/lib/docker/cli-plugins",
+	"/usr/libexec/docker/cli-plugins",
+}
+
+// pluginName is the plugin binary's name, which is also the name Compose ships standalone.
+const pluginName = "docker-compose"
+
+// RequirePlugin resolves the Compose binary a mutating invocation may use, as an absolute path.
+//
+// A refresh must never go through `docker compose`: the whole point of pinning a plugin is defeated
+// if the CLI is left to decide which binary that is, and the version an operator was shown would
+// then belong to a different binary than the one that ran. So the answer is always a concrete
+// executable file, and a resolution that cannot produce one refuses rather than falling back to
+// something the CLI would have picked.
+//
+// pluginPath empty means the agent image's own pinned location. A native agent that installed
+// Compose elsewhere — a distribution package, Homebrew, Nix — is still served, by searching the
+// standard plugin directories and then the inherited PATH; what it is not served by is handing the
+// choice to a config file. A relative result is refused: a relative PATH entry resolves against
+// whatever directory the process happens to be in, which is exactly the ambiguity this removes.
+func RequirePlugin(pluginPath string) (string, error) {
+	return requirePlugin(pluginPath, pluginDirs)
+}
+
+// requirePlugin is RequirePlugin with the search directories given, so a test can establish what
+// happens when nothing is installed anywhere — which on a developer's own machine, with Docker and
+// its plugins installed, is otherwise unobservable.
+func requirePlugin(pluginPath string, dirs []string) (string, error) {
+	if pluginPath == "" {
+		pluginPath = DefaultPluginPath
+	}
+
+	if executableFile(pluginPath) {
+		if !filepath.IsAbs(pluginPath) {
+			return "", refuse(
+				"%s is not an absolute path, so which binary it names depends on the "+
+					"working directory",
+				pluginPath,
+			)
+		}
+
+		return pluginPath, nil
+	}
+
+	for _, dir := range dirs {
+		candidate := filepath.Join(dir, pluginName)
+		if executableFile(candidate) {
+			return candidate, nil
 		}
 	}
 
-	return "docker", []string{"compose", "version", "--short"}
+	found, err := exec.LookPath(pluginName)
+	if err != nil || !filepath.IsAbs(found) {
+		return "", refuse(
+			"no Compose binary was found at %s, in %s, or as an absolute path on the agent's own PATH",
+			pluginPath,
+			strings.Join(dirs, ", "),
+		)
+	}
+
+	return found, nil
+}
+
+// executableFile reports whether path is a regular file with an execute bit. A directory or a
+// non-executable placeholder at the pinned location is not a Compose plugin, and treating it as one
+// would report a refusal only once the invocation failed.
+func executableFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0
 }
 
 // ProbeReadable checks that every path the project depends on can be opened.

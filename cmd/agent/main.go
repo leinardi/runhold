@@ -165,10 +165,10 @@ func composeCapability(
 	dockerCli *dockerclient.Client,
 ) agent.CapabilityFunc {
 	builder := composereport.New(&composereport.Options{
-		Projects:         cfg.ComposeProjects,
-		Run:              composeprobe.ExecRunner,
-		Root:             "/",
-		DockerConfigPath: dockerConfigPath(),
+		Projects:        cfg.ComposeProjects,
+		Run:             composeprobe.ExecRunner,
+		Root:            "/",
+		DockerConfigDir: dockerConfigDir(),
 		Mounts: func(ctx context.Context, containerID string) ([]composeprobe.Mount, error) {
 			found, err := dockerCli.ContainerMounts(ctx, containerID)
 			if err != nil {
@@ -191,13 +191,16 @@ func composeCapability(
 	return builder.Build
 }
 
-// dockerConfigPath resolves the operator's Docker config the same way the Docker CLI does. It is
-// read for one thing only — which registry hosts the agent holds an inline credential for — and its
-// contents are never logged, reported, or copied.
-func dockerConfigPath() string {
+// dockerConfigDir resolves the operator's Docker config directory the same way the Docker CLI does.
+//
+// The directory, not the file: it is both what is read — for which registry hosts the agent holds
+// an inline credential — and what a Compose invocation is handed as DOCKER_CONFIG, so the operator's
+// credentials stay in the one place the operator put them and are never copied to a second file.
+// The file's contents are never logged, reported, or persisted.
+func dockerConfigDir() string {
 	dir := os.Getenv("DOCKER_CONFIG")
 	if dir != "" {
-		return filepath.Join(dir, "config.json")
+		return dir
 	}
 
 	home, err := os.UserHomeDir()
@@ -205,7 +208,7 @@ func dockerConfigPath() string {
 		return ""
 	}
 
-	return filepath.Join(home, ".docker", "config.json")
+	return filepath.Join(home, ".docker")
 }
 
 // buildHello constructs the initial hello payload from engine info.

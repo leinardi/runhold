@@ -424,3 +424,125 @@ func TestHoldsCredentialForSeparatesNotKnownToHaveFromKnownNotToHave(t *testing.
 		})
 	}
 }
+
+func TestHoldsCredentialForRefusesToAnswerAboutARegistryNobodyNamed(t *testing.T) {
+	t.Parallel()
+
+	hub := &composecap.Capability{
+		CredentialHosts:     []string{"index.docker.io"},
+		CredentialsComplete: true,
+	}
+
+	// A blank host normalizes to Docker Hub, which is right for an image reference naming no
+	// registry and wrong here: a caller that never determined the registry would be told yes purely
+	// because the agent happens to hold a Hub credential.
+	for _, host := range []string{"", "   "} {
+		held, authoritative := composecap.HoldsCredentialFor(hub, host)
+		if held || authoritative {
+			t.Errorf("HoldsCredentialFor(%q) = (%v, %v), want no answer", host, held, authoritative)
+		}
+	}
+}
+
+func TestTargetAvailabilityKeepsACredentialFactOffAProjectsCapability(t *testing.T) {
+	t.Parallel()
+
+	const live = "session-live"
+
+	eligible := func(hosts []string, complete bool) *composecap.Capability {
+		return &composecap.Capability{
+			Projects: []composecap.Project{
+				{ProjectName: "media", RefreshEligible: true},
+			},
+			CapabilityComplete:  true,
+			CredentialHosts:     hosts,
+			CredentialsComplete: complete,
+		}
+	}
+
+	ineligible := &composecap.Capability{
+		Projects: []composecap.Project{{
+			ProjectName: "media",
+			Reason:      "the Compose CLI is not installed on this agent",
+		}},
+		CapabilityComplete:  true,
+		CredentialsComplete: true,
+	}
+
+	cases := []struct {
+		name       string
+		capability *composecap.Capability
+		target     composecap.Target
+		want       composecap.Availability
+		wantReason string
+	}{
+		{
+			// The common case: a public image needs no credential on the agent, and requiring one
+			// would deny Compose refresh to most of what people run.
+			name:       "an image the controller resolved anonymously",
+			capability: eligible(nil, true),
+			target:     composecap.Target{RegistryHost: "docker.io", AnonymouslyResolved: true},
+			want:       composecap.AvailabilityEligible,
+		},
+		{
+			name:       "a private image on a registry the agent holds a credential for",
+			capability: eligible([]string{"ghcr.io"}, true),
+			target:     composecap.Target{RegistryHost: "ghcr.io"},
+			want:       composecap.AvailabilityEligible,
+		},
+		{
+			// Attached to the workload and naming the host, because capability is project-scoped
+			// and one project routinely mixes public and private images.
+			name:       "a private image on a registry the agent holds nothing for",
+			capability: eligible([]string{"ghcr.io"}, true),
+			target:     composecap.Target{RegistryHost: "https://registry.example/"},
+			want:       composecap.AvailabilityIneligible,
+			wantReason: "the agent holds no registry credential for registry.example",
+		},
+		{
+			// An incomplete host set can only understate what the agent holds, so concluding a
+			// credential is missing would tell an operator to configure what is already there.
+			name:       "a registry missing from a set that is not authoritative",
+			capability: eligible([]string{"ghcr.io"}, false),
+			target:     composecap.Target{RegistryHost: "registry.example"},
+			want:       composecap.AvailabilityNotReported,
+		},
+		{
+			// The separation this function exists for: a project that cannot be refreshed at all is
+			// answered by the project's own reason, which never mentions a registry.
+			name:       "a project that is ineligible in its own right",
+			capability: ineligible,
+			target:     composecap.Target{RegistryHost: "registry.example"},
+			want:       composecap.AvailabilityIneligible,
+			wantReason: "the Compose CLI is not installed on this agent",
+		},
+		{
+			name:       "a target whose registry was never determined",
+			capability: eligible([]string{"index.docker.io"}, true),
+			target:     composecap.Target{},
+			want:       composecap.AvailabilityNotReported,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, reason := composecap.TargetAvailability(composecap.Query{
+				ProtocolVersion: wire.ProtocolVersionComposeCapability,
+				Capability:      testCase.capability,
+				ReportSession:   live,
+				CurrentSession:  live,
+				ProjectName:     "media",
+			}, testCase.target)
+
+			if got != testCase.want {
+				t.Errorf("availability = %q, want %q", got, testCase.want)
+			}
+
+			if reason != testCase.wantReason {
+				t.Errorf("reason = %q, want %q", reason, testCase.wantReason)
+			}
+		})
+	}
+}

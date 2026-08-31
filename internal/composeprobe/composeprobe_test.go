@@ -37,49 +37,14 @@ const containerID = "3f2b1c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e
 // errNoComposePlugin stands in for what exec reports when the plugin is not installed at all.
 var errNoComposePlugin = errors.New(`"compose" is not a docker command`)
 
-func TestProbeCLIReportsTheVersionItCanInvoke(t *testing.T) {
+func TestProbeCLIReportsTheVersionOfTheBinaryARefreshWouldRun(t *testing.T) {
 	t.Parallel()
+
+	pinned := executableFixture(t, "docker-compose", "#!/bin/sh\n")
 
 	var got []string
 
 	version, err := composeprobe.ProbeCLI(t.Context(),
-		func(_ context.Context, name string, args ...string) ([]byte, error) {
-			got = append([]string{name}, args...)
-
-			return []byte("2.40.0\n"), nil
-		}, "")
-	if err != nil {
-		t.Fatalf("ProbeCLI: %v", err)
-	}
-
-	if version != "2.40.0" {
-		t.Errorf("version = %q, want 2.40.0", version)
-	}
-
-	// `version --short` and nothing else: it is the only form whose whole output is a version, so a
-	// changed banner cannot be misread as a changed version.
-	want := "docker compose version --short"
-	if strings.Join(got, " ") != want {
-		t.Errorf("ran %q, want %q", strings.Join(got, " "), want)
-	}
-}
-
-func TestProbeCLIInvokesThePinnedPluginRatherThanResolvingOne(t *testing.T) {
-	t.Parallel()
-
-	// Plugin resolution consults directories the operator controls, so a probe that used it would
-	// run a binary of someone else's choosing — as root, with the Docker socket, every heartbeat —
-	// and would report a version for a different binary than a refresh runs.
-	pinned := filepath.Join(t.TempDir(), "docker-compose")
-
-	err := os.WriteFile(pinned, []byte("#!/bin/sh\n"), 0o700) //nolint:gosec // a fixture, not run
-	if err != nil {
-		t.Fatalf("write: %v", err)
-	}
-
-	var got []string
-
-	_, err = composeprobe.ProbeCLI(t.Context(),
 		func(_ context.Context, name string, args ...string) ([]byte, error) {
 			got = append([]string{name}, args...)
 
@@ -89,30 +54,17 @@ func TestProbeCLIInvokesThePinnedPluginRatherThanResolvingOne(t *testing.T) {
 		t.Fatalf("ProbeCLI: %v", err)
 	}
 
+	if version != "2.40.0" {
+		t.Errorf("version = %q, want 2.40.0", version)
+	}
+
+	// The pinned binary by absolute path, and `version --short` and nothing else. Not
+	// `docker compose`: plugin resolution consults directories the operator controls, so the probe
+	// would be running a binary of someone else\'s choosing on every heartbeat -- and reporting a
+	// version for a different binary than the one a refresh invokes.
 	want := pinned + " version --short"
 	if strings.Join(got, " ") != want {
 		t.Errorf("ran %q, want %q", strings.Join(got, " "), want)
-	}
-}
-
-func TestProbeCLIFallsBackWhenNoPluginIsInstalledThere(t *testing.T) {
-	t.Parallel()
-
-	// A host that installed Compose some other way still deserves an honest "is it available".
-	var got []string
-
-	_, err := composeprobe.ProbeCLI(t.Context(),
-		func(_ context.Context, name string, args ...string) ([]byte, error) {
-			got = append([]string{name}, args...)
-
-			return []byte("2.40.0\n"), nil
-		}, filepath.Join(t.TempDir(), "absent"))
-	if err != nil {
-		t.Fatalf("ProbeCLI: %v", err)
-	}
-
-	if strings.Join(got, " ") != "docker compose version --short" {
-		t.Errorf("ran %q, want the plugin-resolution fallback", strings.Join(got, " "))
 	}
 }
 
@@ -127,7 +79,7 @@ func TestProbeCLIDoesNotCallATimeoutARefusal(t *testing.T) {
 	_, err := composeprobe.ProbeCLI(ctx,
 		func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
 			return nil, callCtx.Err()
-		}, "")
+		}, executableFixture(t, "docker-compose", "#!/bin/sh\n"))
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("ProbeCLI = %v, want the cancellation", err)
@@ -159,7 +111,7 @@ func TestProbeCLIRefusesWhatIsNotAVersion(t *testing.T) {
 			_, err := composeprobe.ProbeCLI(t.Context(),
 				func(context.Context, string, ...string) ([]byte, error) {
 					return []byte(testCase.output), testCase.err
-				}, "")
+				}, executableFixture(t, "docker-compose", "#!/bin/sh\n"))
 			if !errors.Is(err, composeprobe.ErrRefused) {
 				t.Fatalf("ProbeCLI = %v, want a refusal", err)
 			}
@@ -575,4 +527,21 @@ func writeProcFixture(t *testing.T, files map[string]string) string {
 
 func bind(source, destination string) composeprobe.Mount {
 	return composeprobe.Mount{Type: "bind", Source: source, Destination: destination}
+}
+
+func TestRequirePluginInvokesThePinnedBinaryRatherThanLettingTheCLIChoose(t *testing.T) {
+	t.Parallel()
+
+	pinned := executableFixture(t, "docker-compose", "#!/bin/sh\n")
+
+	got, err := composeprobe.RequirePlugin(pinned)
+	if err != nil {
+		t.Fatalf("RequirePlugin: %v", err)
+	}
+
+	// A concrete file, never a command name: `docker compose` would hand the choice of binary to
+	// plugin resolution, which reads a directory the operator mounts.
+	if got != pinned {
+		t.Errorf("resolved %q, want the pinned %q", got, pinned)
+	}
 }

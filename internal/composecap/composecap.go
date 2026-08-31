@@ -275,6 +275,62 @@ func ProjectAvailability(query Query) (availability Availability, reason string)
 	return AvailabilityIneligible, "the agent has no Compose configuration for this project"
 }
 
+// Target is one workload's registry facts, as the controller decided them: the image's normalized
+// registry host, and whether a past controller-side check resolved that image without credentials.
+//
+// AnonymouslyResolved is evidence, not an observation — it comes from image_checks.anonymous, which
+// records the outcome of a registry check the controller performed. Nothing about a running
+// container reveals it, which is why it travels with the decision rather than being re-derived.
+type Target struct {
+	RegistryHost        string
+	AnonymouslyResolved bool
+}
+
+// TargetAvailability answers whether refresh may be offered for one workload on one agent.
+//
+// Two facts of different scope, resolved in the order that keeps them from contaminating each
+// other. Project capability comes first and is answered alone: a project that cannot be refreshed
+// at all is not additionally a credential problem, and a project's reason must never say anything
+// about a registry, since one project routinely mixes public and private images and a
+// project-scoped answer cannot be true of both.
+//
+// Only once the project is eligible does the workload's own registry decide, and a missing
+// credential surfaces here — attached to the workload, naming the host an operator has to configure.
+func TargetAvailability(query Query, target Target) (availability Availability, reason string) {
+	availability, reason = ProjectAvailability(query)
+	if availability != AvailabilityEligible {
+		return availability, reason
+	}
+
+	// A public image needs no credential on the agent, and requiring one would deny refresh to the
+	// common case.
+	if target.AnonymouslyResolved {
+		return AvailabilityEligible, ""
+	}
+
+	// Normalized once, here, so the reason names one registry however the image spelled it -- and
+	// so a host that is not a host is answered before it can be presented as a missing credential.
+	normalized, ok := normalizeHost(target.RegistryHost)
+	if !ok {
+		return AvailabilityNotReported, ""
+	}
+
+	held, authoritative := HoldsCredentialFor(query.Capability, normalized)
+	if held {
+		return AvailabilityEligible, ""
+	}
+
+	// Not known to hold one is not the same as known not to: an incomplete host set can only
+	// understate what the agent has, and presenting that as a missing credential would tell an
+	// operator to configure something that is already there.
+	if !authoritative {
+		return AvailabilityNotReported, ""
+	}
+
+	return AvailabilityIneligible,
+		"the agent holds no registry credential for " + normalized
+}
+
 // HoldsCredentialFor answers whether the agent advertised a credential for a registry.
 //
 // The second return is what keeps an incomplete set from being read as authoritative: false with
@@ -285,8 +341,8 @@ func HoldsCredentialFor(capability *Capability, registryHost string) (held, auth
 		return false, false
 	}
 
-	normalized, err := hostnorm.Normalize(registryHost)
-	if err != nil {
+	normalized, ok := normalizeHost(registryHost)
+	if !ok {
 		return false, false
 	}
 
@@ -297,6 +353,24 @@ func HoldsCredentialFor(capability *Capability, registryHost string) (held, auth
 	}
 
 	return false, capability.CredentialsComplete
+}
+
+// normalizeHost canonicalizes a registry host, and refuses a blank one rather than folding it.
+//
+// A blank host normalizes to Docker Hub, which is right for an image reference naming no registry
+// and wrong for a lookup: a caller that never determined the registry would be answered about one
+// it did not ask about, and answered yes whenever the agent holds a Hub credential.
+func normalizeHost(registryHost string) (normalized string, ok bool) {
+	if strings.TrimSpace(registryHost) == "" {
+		return "", false
+	}
+
+	normalized, err := hostnorm.Normalize(registryHost)
+	if err != nil {
+		return "", false
+	}
+
+	return normalized, true
 }
 
 // incompleteReason keeps the first reason and notes that others followed, rather than growing one

@@ -35,27 +35,21 @@ package composereport
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/composeauth"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/composescan"
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/registry/hostnorm"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// maxProjects and maxCredentialHosts mirror the controller's own bounds. Truncating here rather
-// than letting the controller do it means the agent is the one that knows the report is partial,
-// and can say so.
-const (
-	maxProjects        = 64
-	maxCredentialHosts = 64
-)
+// maxProjects mirrors the controller's own bound. Truncating here rather than letting the
+// controller do it means the agent is the one that knows the report is partial, and can say so.
+const maxProjects = 64
 
 // MountLookup returns the mounts of the agent's own container. It is injected rather than called
 // directly so this package needs no Docker client, and so a native agent — which has no container
@@ -76,9 +70,9 @@ type Options struct {
 	// Mounts inspects the agent's own container. nil means the agent cannot inspect itself, which
 	// is refused rather than assumed safe whenever it is also containerized.
 	Mounts MountLookup
-	// DockerConfigPath is the operator's Docker config, read only for the registry hosts its inline
-	// auths entries name. Its contents are never logged, never reported, and never copied.
-	DockerConfigPath string
+	// DockerConfigDir is the operator's DOCKER_CONFIG directory, read only for the registry hosts
+	// its inline auths entries name. Its contents are never logged, never reported, never copied.
+	DockerConfigDir string
 	// Limits bounds the Compose file scan.
 	Limits composescan.Limits
 }
@@ -117,28 +111,52 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 	cliVersion, cliErr := composeprobe.ProbeCLI(ctx, b.options.Run, b.pluginPath())
 	report.CLIVersion = cliVersion
 
-	// A CLI probe that was interrupted rather than refused says nothing about any project, so no
-	// project is answered at all and the whole report stops being authoritative.
-	if cliErr != nil && !isRefusal(cliErr) {
-		report.CapabilityComplete = false
-		report.CapabilityIncompleteReason = "the Compose CLI could not be probed in time"
-
-		b.reportCredentials(report)
-
-		return report
-	}
-
-	if cliErr != nil {
-		report.CLIReason = cliErr.Error()
-	}
-
-	environment := b.environment(ctx)
+	// Validated once per report, and the refusal it can produce is project-scoped even though the
+	// file is registry-scoped: a config Runhold will not hand to the CLI is a config no invocation
+	// on this agent can use, so every project is genuinely unrefreshable until it is fixed.
+	dockerConfig, configErr := composeauth.Load(b.options.DockerConfigDir)
 
 	// Every reason a report is partial is collected and joined once, rather than each writing the
 	// single reason field: a config that both exceeds the project cap and times out on some of what
 	// it did evaluate has two things wrong with it, and whichever wrote last would be the only one
 	// the operator ever saw.
 	var incomplete []string
+
+	// Both refusals are agent-scoped and both make every project unrefreshable on their own, so
+	// they are joined once and every project carries whichever of them holds.
+	agentErr := errors.Join(cliErr, configErr)
+
+	// A CLI probe that was interrupted rather than refused says nothing about Compose, so it cannot
+	// answer a project on its own -- but a refused Docker config still can, and it is permanent. A
+	// probe that timed out alongside it must not swallow it: the operator would be shown
+	// capability-not-yet-reported, which reads as transient, for something that will never resolve.
+	if cliErr != nil && !isRefusal(cliErr) {
+		report.CapabilityComplete = false
+
+		incomplete = append(incomplete, "the Compose CLI could not be probed in time")
+
+		if configErr == nil {
+			report.CapabilityIncompleteReason = strings.Join(incomplete, "; ")
+
+			reportCredentials(report, dockerConfig, configErr)
+
+			return report
+		}
+
+		// The CLI answer is unknown, so only the config refusal is what each project carries.
+		agentErr = configErr
+	} else if cliErr != nil {
+		report.CLIReason = cliErr.Error()
+	}
+
+	// Probed only when there is something left to prove: an agent-scoped refusal answers every
+	// project without inspecting a single path, and inspecting the agent's own container costs a
+	// call to the daemon.
+	var environment composeprobe.Environment
+
+	if agentErr == nil {
+		environment = b.environment(ctx)
+	}
 
 	// Named, not counted. A project that consistently exceeds the evaluation budget is omitted on
 	// every heartbeat, so its state reads as transient forever; an operator who is never told which
@@ -160,7 +178,7 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 
 		// Evaluated once, not once per field: the checks read files and shell out, and a report
 		// whose flag and reason came from two separate evaluations could disagree with itself.
-		err := b.projectError(ctx, &project, environment, cliErr)
+		err := b.projectError(ctx, &project, environment, agentErr)
 
 		// Only a refusal is an answer. Anything else -- a deadline, a canceled agent shutting down
 		// -- is this evaluation failing, not the project being unrefreshable, and reporting it as
@@ -177,7 +195,7 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 
 		reason := ""
 		if err != nil {
-			reason = err.Error()
+			reason = singleLine(err.Error())
 		}
 
 		report.Projects = append(report.Projects, wire.ComposeProjectCapability{
@@ -194,9 +212,16 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 
 	report.CapabilityIncompleteReason = strings.Join(incomplete, "; ")
 
-	b.reportCredentials(report)
+	reportCredentials(report, dockerConfig, configErr)
 
 	return report
+}
+
+// singleLine keeps a reason to one line. Two refusals can hold at once — a missing CLI and a Docker
+// config that will not be handed to it — and joining them yields a multi-line error, which reads as
+// a truncated sentence everywhere a reason is rendered: a log line, a table cell, an API field.
+func singleLine(reason string) string {
+	return strings.ReplaceAll(reason, "\n", "; ")
 }
 
 // boundedNames keeps a reason readable when many projects time out at once.
@@ -211,10 +236,13 @@ func boundedNames(names []string) []string {
 }
 
 // isRefusal reports whether an error is a decision about the project rather than a failure of this
-// evaluation. Both scan and probe refusals are permanent by construction: they will say the same
-// thing on the next heartbeat, and the project is genuinely unrefreshable until something changes.
+// evaluation. Scan, probe and Docker-config refusals are all permanent by construction: they will
+// say the same thing on the next heartbeat, and the project is genuinely unrefreshable until
+// something changes.
 func isRefusal(err error) bool {
-	return errors.Is(err, composescan.ErrRefused) || errors.Is(err, composeprobe.ErrRefused)
+	return errors.Is(err, composescan.ErrRefused) ||
+		errors.Is(err, composeprobe.ErrRefused) ||
+		errors.Is(err, composeauth.ErrRefused)
 }
 
 // pluginPath is where this agent expects the pinned Compose plugin. Empty in Options means the
@@ -231,16 +259,17 @@ func (b *Builder) pluginPath() string {
 // the project's shape first, since a project Runhold cannot read at all makes the rest moot, then
 // whether its files can be read, then whether they mean the same file to the daemon.
 //
-// A CLI refusal short-circuits all three and is returned per project, because it is what makes that
-// project unrefreshable and there is nowhere else an operator would see it.
+// An agent-scoped refusal — the CLI is missing, or the Docker config will not be handed to it —
+// short-circuits all three and is returned per project, because it is what makes that project
+// unrefreshable and there is nowhere else an operator would see it.
 func (b *Builder) projectError(
 	ctx context.Context,
 	project *config.ComposeProjectConfig,
 	environment composeprobe.Environment,
-	cliErr error,
+	agentErr error,
 ) error {
-	if cliErr != nil {
-		return cliErr
+	if agentErr != nil {
+		return agentErr
 	}
 
 	scan, err := composescan.Scan(ctx, composescan.Project{
@@ -299,102 +328,33 @@ func (b *Builder) environment(ctx context.Context) composeprobe.Environment {
 	return environment
 }
 
-// dockerConfig is the operator's Docker config, read for one thing only.
-//
-// Only `auths` is read, and only its keys. No secret material, no usernames, and nothing else in
-// the file is honored here — credential helpers included, since Runhold does not invoke them and
-// advertising a host it cannot actually authenticate to would offer a refresh that then fails.
-type dockerConfig struct {
-	Auths map[string]struct {
-		Auth          string `json:"auth"`
-		Username      string `json:"username"`
-		Password      string `json:"password"`
-		IdentityToken string `json:"identitytoken"`
-	} `json:"auths"`
-}
-
 // reportCredentials advertises the registry hosts this agent holds an inline credential for.
 //
-// Absence of the file is a complete answer — the agent holds no credentials — while a file that
-// exists and cannot be read is not: the set would understate what the agent has, and a set that
-// understated itself while reading as authoritative would deny a refresh for a registry the agent
-// can in fact reach.
-func (b *Builder) reportCredentials(report *wire.ComposeCapability) {
-	if b.options.DockerConfigPath == "" {
-		return
-	}
-
-	data, err := os.ReadFile(b.options.DockerConfigPath)
-	if errors.Is(err, os.ErrNotExist) {
-		return
-	}
-
-	if err != nil {
+// Absence of the file is a complete answer — the agent holds no credentials — while a config that
+// was refused is not: the set would understate what the agent has, and a set that understated
+// itself while reading as authoritative would deny a refresh for a registry the agent can in fact
+// reach. The refusal is not lost by being kept out of here; it is carried by every project instead,
+// which is where an operator can act on it, since the same file would be handed to every Compose
+// invocation this agent makes.
+func reportCredentials(
+	report *wire.ComposeCapability,
+	dockerConfig *composeauth.Config,
+	configErr error,
+) {
+	if configErr != nil {
 		report.CredentialsComplete = false
-		report.CredentialsIncompleteReason = "the agent's Docker config could not be read"
-
-		return
-	}
-
-	var parsed dockerConfig
-
-	err = json.Unmarshal(data, &parsed)
-	if err != nil {
-		// Deliberately not quoting the parse error: it can echo the file's contents, and the file
-		// holds credentials.
-		report.CredentialsComplete = false
-		report.CredentialsIncompleteReason = "the agent's Docker config is not valid JSON"
+		report.CredentialsIncompleteReason = "the agent's Docker config was refused, so what it " +
+			"holds credentials for could not be established"
 
 		return
 	}
 
-	hosts := make([]string, 0, len(parsed.Auths))
-	seen := make(map[string]bool, len(parsed.Auths))
-	normalizable := true
+	report.CredentialHosts = dockerConfig.Hosts
 
-	for host, entry := range parsed.Auths {
-		// An entry with no inline material is a placeholder — usually a host whose credential lives
-		// in a helper, which Runhold does not invoke. Advertising it would promise a pull that
-		// cannot happen.
-		if entry.Auth == "" && entry.Username == "" && entry.Password == "" &&
-			entry.IdentityToken == "" {
-			continue
-		}
-
-		// Normalized and deduped before the cap, not after: `docker.io`, `index.docker.io` and
-		// `https://index.docker.io/v1/` are one registry, and letting each spelling consume a slot
-		// would evict real hosts from a set that fits comfortably once folded.
-		normalized, err := hostnorm.Normalize(host)
-		if err != nil || strings.TrimSpace(host) == "" {
-			normalizable = false
-
-			continue
-		}
-
-		if seen[normalized] {
-			continue
-		}
-
-		seen[normalized] = true
-
-		hosts = append(hosts, normalized)
-	}
-
-	if !normalizable {
+	if !dockerConfig.Complete {
 		report.CredentialsComplete = false
-		report.CredentialsIncompleteReason = "the agent's Docker config names a registry that is not a host"
+		report.CredentialsIncompleteReason = dockerConfig.IncompleteReason
 	}
-
-	sort.Strings(hosts)
-
-	if len(hosts) > maxCredentialHosts {
-		hosts = hosts[:maxCredentialHosts]
-		report.CredentialsComplete = false
-		report.CredentialsIncompleteReason = fmt.Sprintf(
-			"the agent holds credentials for more than %d registries", maxCredentialHosts)
-	}
-
-	report.CredentialHosts = hosts
 }
 
 func sortedKeys(projects map[string]config.ComposeProjectConfig) []string {
