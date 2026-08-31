@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,8 @@ import (
 const (
 	agentDockerfile        = "../../deployments/docker/agent.Dockerfile"
 	agentComposeDockerfile = "../../deployments/docker/agent-compose.Dockerfile"
+	releaseWorkflow        = "../../.github/workflows/release.yaml"
+	makefilePath           = "../../Makefile"
 )
 
 // TestAgentImagesShareTheSameBuild: `agent-compose` is the agent image plus two tools, and the
@@ -145,6 +148,183 @@ func runtimeFrom(t *testing.T, path string) string {
 	}
 
 	return found[0]
+}
+
+// TestEveryImageIsBuiltAndReleased: an image that nothing builds is an image nobody signs,
+// attests, or discovers is broken. The release workflow's matrix and the Makefile's DOCKER_TARGETS
+// are two hand-maintained lists of the same set, and a new Dockerfile that lands in neither looks
+// finished while being unreachable — which is exactly what agent-compose was between its own phase
+// and this one.
+func TestEveryImageIsBuiltAndReleased(t *testing.T) {
+	t.Parallel()
+
+	images := dockerfileNames(t)
+
+	if len(images) < 3 {
+		t.Fatalf("expected the three shipped images, found %v", images)
+	}
+
+	// Membership in the parsed lists, not a substring search over the files: every one of these
+	// names appears elsewhere in both — the release job's artifact list, the Makefile's per-image
+	// variables — so a free-text search would stay green with a matrix entry deleted. And "agent"
+	// is a substring of "agent-compose", which no such search can tell apart.
+	built := matrixEntries(t, readFile(t, releaseWorkflow), "image:")
+	makefile := readFile(t, makefilePath)
+	targets := makeListEntries(t, makefile, "DOCKER_TARGETS")
+
+	for _, image := range images {
+		if !slices.Contains(built, image) {
+			t.Errorf("%s is not in the release image matrix %v: it would never be built, signed "+
+				"or attested", image, built)
+		}
+
+		if !slices.Contains(targets, image) {
+			t.Errorf("%s is not in DOCKER_TARGETS %v: `make docker-build` iterates that list and "+
+				"would skip it", image, targets)
+		}
+
+		// docker.mk tags from IMAGE_NAME_<t> and builds DOCKERFILE_<t>; a target missing either
+		// builds the wrong file or tags an image whose name is just ":<tag>".
+		for _, prefix := range []string{"IMAGE_NAME_", "DOCKERFILE_"} {
+			if !definesMakeVar(makefile, prefix+image) {
+				t.Errorf("%s%s is not defined; `make docker-build-%s` cannot build correctly",
+					prefix, image, image)
+			}
+		}
+	}
+}
+
+// matrixEntries returns the names in a one-line GitHub Actions matrix (`key: [a, b, c]`).
+func matrixEntries(t *testing.T, workflow, key string) []string {
+	t.Helper()
+
+	line := matrixLine(t, workflow, key)
+
+	start := strings.Index(line, "[")
+	end := strings.LastIndex(line, "]")
+
+	if start < 0 || end < start {
+		t.Fatalf("matrix %q is not a one-line list: %s", key, line)
+	}
+
+	var result []string
+
+	for part := range strings.SplitSeq(line[start+1:end], ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+
+	return result
+}
+
+// makeListEntries returns the values assigned to a `NAME := a b c` Make variable.
+func makeListEntries(t *testing.T, makefile, name string) []string {
+	t.Helper()
+
+	for line := range strings.SplitSeq(makefile, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, name) {
+			continue
+		}
+
+		_, value, found := strings.Cut(trimmed, ":=")
+		if !found {
+			continue
+		}
+
+		return strings.Fields(value)
+	}
+
+	t.Fatalf("%s is not assigned in %s", name, makefilePath)
+
+	return nil
+}
+
+// definesMakeVar reports whether the Makefile assigns exactly this variable — not one whose name
+// merely starts with it, so IMAGE_NAME_agent is not satisfied by IMAGE_NAME_agent-compose.
+func definesMakeVar(makefile, name string) bool {
+	for line := range strings.SplitSeq(makefile, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, name) {
+			continue
+		}
+
+		rest := strings.TrimSpace(strings.TrimPrefix(trimmed, name))
+		if strings.HasPrefix(rest, ":=") || strings.HasPrefix(rest, "?=") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestImageMatrixIsNotTheBinaryMatrix: the release workflow compiles ./cmd/<name> for its binary
+// matrix, and agent-compose has no such command — it is the agent binary plus two tools. Listing it
+// there would fail the build; listing it only there would leave the image unbuilt.
+func TestImageMatrixIsNotTheBinaryMatrix(t *testing.T) {
+	t.Parallel()
+
+	release := readFile(t, releaseWorkflow)
+
+	binaries := matrixEntries(t, release, "binary:")
+	images := matrixEntries(t, release, "image:")
+
+	if slices.Contains(binaries, "agent-compose") {
+		t.Errorf(
+			"agent-compose is in the binary matrix %v, but ./cmd/agent-compose does not exist",
+			binaries,
+		)
+	}
+
+	if !slices.Contains(images, "agent-compose") {
+		t.Errorf("agent-compose is missing from the image matrix %v", images)
+	}
+}
+
+func matrixLine(t *testing.T, workflow, key string) string {
+	t.Helper()
+
+	for line := range strings.SplitSeq(workflow, "\n") {
+		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, key) {
+			return trimmed
+		}
+	}
+
+	t.Fatalf("no %s matrix in %s", key, releaseWorkflow)
+
+	return ""
+}
+
+// dockerfileNames lists the images this repository ships, by Dockerfile name.
+func dockerfileNames(t *testing.T) []string {
+	t.Helper()
+
+	entries, err := os.ReadDir(filepath.Dir(agentDockerfile))
+	if err != nil {
+		t.Fatalf("read deployments/docker: %v", err)
+	}
+
+	var result []string
+
+	for _, entry := range entries {
+		if name, ok := strings.CutSuffix(entry.Name(), ".Dockerfile"); ok {
+			result = append(result, name)
+		}
+	}
+
+	return result
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+
+	return string(data)
 }
 
 // buildInstructions returns the instructions of the deps and build stages, comments and blank lines

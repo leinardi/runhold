@@ -69,7 +69,7 @@ make api-types             # regen TS types from api/openapi.yaml
 make go-test-integration   # DinD integration tests (Docker required; RUN=Test filters)
 make sweep-test-leaks      # GC leaked DinD containers/networks
 make docs-screenshots      # re-render design-system screenshots
-make docker-build          # both container images
+make docker-build          # all three container images
 ```
 
 Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/`. Refresh: `make mk-common-update`.

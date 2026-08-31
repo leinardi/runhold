@@ -38,11 +38,15 @@ IMAGE_REPO ?= ghcr.io/leinardi/runhold
 IMAGE_TAG  ?= $(GIT_VERSION)
 DOCKER_CONTEXT ?= .
 
-DOCKER_TARGETS        := controller agent
-IMAGE_NAME_controller := $(IMAGE_REPO)-controller
-IMAGE_NAME_agent      := $(IMAGE_REPO)-agent
-DOCKERFILE_controller := deployments/docker/controller.Dockerfile
-DOCKERFILE_agent      := deployments/docker/agent.Dockerfile
+# One entry per image, which is not the same list as GO_BINARIES: agent-compose has no cmd package
+# of its own — it is the agent binary plus the Docker CLI and Compose plugin.
+DOCKER_TARGETS             := controller agent agent-compose
+IMAGE_NAME_controller      := $(IMAGE_REPO)-controller
+IMAGE_NAME_agent           := $(IMAGE_REPO)-agent
+IMAGE_NAME_agent-compose   := $(IMAGE_REPO)-agent-compose
+DOCKERFILE_controller      := deployments/docker/controller.Dockerfile
+DOCKERFILE_agent           := deployments/docker/agent.Dockerfile
+DOCKERFILE_agent-compose   := deployments/docker/agent-compose.Dockerfile
 
 # Drop-in runtime defaults for `make go-run` / `make docker-run-*`
 ARGS ?=

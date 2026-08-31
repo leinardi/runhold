@@ -56,10 +56,15 @@ jobs:
               sha:   context.sha
             });
 
-  build:
+  # Two matrices, because they enumerate different things. `binaries` compiles ./cmd/<name>, so its
+  # entries must be real commands; `images` builds deployments/docker/<name>.Dockerfile, and
+  # agent-compose is an image with no command of its own — it ships the agent binary plus the Docker
+  # CLI and Compose plugin. Adding it to the binary matrix would ask Go to build ./cmd/agent-compose,
+  # which does not exist.
+  binaries:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       matrix:
         binary: [controller, agent]
@@ -103,6 +108,23 @@ jobs:
             dist/${{ matrix.binary }}-linux-arm64
             dist/${{ matrix.binary }}-checksums.txt
 
+  # Waits on the binaries too: before the split, a leg that failed to compile never reached its
+  # image push, and without this an image - including its :latest and :major tags - would be
+  # published for a release that is then abandoned, with nothing to untag it.
+  images:
+    needs: [prepare, binaries]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        image: [controller, agent, agent-compose]
+
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -125,7 +147,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: deployments/docker/${{ matrix.binary }}.Dockerfile
+          file: deployments/docker/${{ matrix.image }}.Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
           provenance: mode=max
@@ -135,9 +157,9 @@ jobs:
             COMMIT=${{ needs.prepare.outputs.short_sha }}
             DATE=${{ needs.prepare.outputs.build_date }}
           tags: |
-            ghcr.io/leinardi/runhold-${{ matrix.binary }}:${{ needs.prepare.outputs.version }}
-            ghcr.io/leinardi/runhold-${{ matrix.binary }}:${{ needs.prepare.outputs.major }}
-            ghcr.io/leinardi/runhold-${{ matrix.binary }}:latest
+            ghcr.io/leinardi/runhold-${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+            ghcr.io/leinardi/runhold-${{ matrix.image }}:${{ needs.prepare.outputs.major }}
+            ghcr.io/leinardi/runhold-${{ matrix.image }}:latest
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
@@ -145,17 +167,18 @@ jobs:
       - name: Sign image with cosign (keyless via GitHub OIDC)
         run: |
           cosign sign --yes \
-            ghcr.io/leinardi/runhold-${{ matrix.binary }}@${{ steps.push.outputs.digest }}
+            ghcr.io/leinardi/runhold-${{ matrix.image }}@${{ steps.push.outputs.digest }}
 
       - name: Attest image provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-name: ghcr.io/leinardi/runhold-${{ matrix.binary }}
+          subject-name: ghcr.io/leinardi/runhold-${{ matrix.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  # Both, so a release never publishes binaries whose image failed to build, sign or attest.
   release:
-    needs: [prepare, build]
+    needs: [prepare, binaries, images]
     runs-on: ubuntu-latest
 
     steps:
@@ -180,7 +203,7 @@ jobs:
             dist/agent-checksums.txt
 
   cleanup:
-    needs: [prepare, build, release]
+    needs: [prepare, binaries, images, release]
     if: ${{ failure() || cancelled() }}
     runs-on: ubuntu-latest
 

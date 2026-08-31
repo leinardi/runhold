@@ -127,6 +127,37 @@ jobs:
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
           git diff --exit-code internal/db/sqlcgen
 
+  # The agent-compose image's verify stage asserts that the pinned Docker CLI and Compose plugin
+  # exist for the target architecture and need no dynamic loader. Nothing else runs it: the release
+  # workflow builds images, but a broken pin should fail the pull request that moved it — dependabot
+  # moves both automatically — rather than the release weeks later.
+  #
+  # Only the verify stage is built, and only from public images: the full image needs the private
+  # dhi.io bases, which a pull request from a fork cannot log in to.
+  compose-tool-pins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Verify the pinned Compose tooling for ${{ matrix.platform }}
+        run: |
+          docker buildx build \
+            --target verify \
+            --platform ${{ matrix.platform }} \
+            -f deployments/docker/agent-compose.Dockerfile \
+            --output type=cacheonly \
+            .
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
