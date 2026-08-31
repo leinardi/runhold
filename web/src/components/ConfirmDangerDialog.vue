@@ -33,14 +33,20 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Switch } from '@/components/ui/switch'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   open: boolean
   title: string
   description: string
   confirmLabel?: string
   protected?: boolean
-  /** Non-destructive confirms (e.g. triggering a maintenance job) set this false. Default true. */
-  danger?: boolean
+  /**
+   * Non-destructive confirms (e.g. triggering a maintenance job) set this false. Default true.
+   *
+   * Nullable, and defaulted explicitly, because Vue casts an absent Boolean-typed prop to false:
+   * with a plain optional boolean every caller that simply omitted it — which is most of them,
+   * including container removal — silently got the non-dangerous dialog it never asked for.
+   */
+  danger?: boolean | null
   diff?: { ref: string; from: string; to: string }
   usedBy?: Array<{ id: string; label: string; href?: string }> | null
   lastSeenUsed?: { timestamp: string; relative: string } | null
@@ -65,7 +71,21 @@ const props = defineProps<{
   scopeNode?: string
   /** Adds the "IaC may recreate this" line — true for anything a deployment declares. */
   mayBeRecreated?: boolean
-}>()
+}>(), {
+  // Every optional prop is defaulted explicitly rather than left implicit: the reason danger needed
+  // one at all is that Vue casts an absent Boolean-typed prop to false.
+  confirmLabel: undefined,
+  danger: null,
+  diff: undefined,
+  usedBy: null,
+  lastSeenUsed: null,
+  whatWillHappen: null,
+  optInLabel: undefined,
+  optInDescription: undefined,
+  blockedReason: null,
+  scope: undefined,
+  scopeNode: undefined,
+})
 
 const emit = defineEmits<{
   confirm: [optIn: boolean]

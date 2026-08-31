@@ -129,3 +129,20 @@ describe('ConfirmDangerDialog blocking', () => {
     expect(confirmButton().disabled).toBe(true)
   })
 })
+
+// Vue casts an absent Boolean-typed prop to false, so `danger` declared as a plain optional boolean
+// made every caller that omitted it — container removal among them — render the *non*-dangerous
+// dialog: an info icon and an ordinary confirm button, for an action that destroys a container.
+describe('ConfirmDangerDialog danger default', () => {
+  it('treats an omitted danger prop as dangerous', async () => {
+    await mountDialog({ confirmLabel: 'Remove' })
+
+    expect(document.body.innerHTML).toContain('danger-solid')
+  })
+
+  it('honours an explicit danger=false', async () => {
+    await mountDialog({ confirmLabel: 'Remove', danger: false })
+
+    expect(document.body.innerHTML).not.toContain('danger-solid')
+  })
+})

@@ -21,6 +21,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ContainerWorkloadDetail from './ContainerWorkloadDetail.vue'
+import InstancesSection from './InstancesSection.vue'
 import { makeTestI18n } from '@/test/i18n'
 import type { Container } from '@/api/containers'
 import type { Workload } from '@/api/workloads'
@@ -116,7 +117,10 @@ function mountDetail(
   return mount(ContainerWorkloadDetail, {
     props: { workload: wl, identity, blocked: false },
     global: {
-      stubs: { LogsSupport: true, ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true },
+      stubs: {
+        LogsSupport: true, ChipList: true, PortsTable: true, NetworksTable: true,
+        MountsTable: true, InstancesSection: true,
+      },
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
     },
   })
@@ -151,7 +155,7 @@ describe('ContainerWorkloadDetail instance sourcing', () => {
     expect(api.listContainers).not.toHaveBeenCalled()
   })
 
-  it('renders one instance row per backing container', async () => {
+  it('hands every backing container to the instances section', async () => {
     api.listContainers.mockResolvedValue({
       items: [container(), container({ containerId: 'ctr-2', name: '/media-web-2' })],
       total: 2,
@@ -160,16 +164,19 @@ describe('ContainerWorkloadDetail instance sourcing', () => {
     const wrapper = mountDetail()
     await flushPromises()
 
-    expect(wrapper.findAll('tbody tr.rowlink')).toHaveLength(2)
+    const section = wrapper.findComponent(InstancesSection)
+    expect((section.props('instances') as Container[]).map((c) => c.containerId))
+      .toEqual(['ctr-1', 'ctr-2'])
   })
 
-  // The instances view is the way into Container Detail; a row that does not open it leaves the
-  // operator with no path from the workload to the thing actually running.
-  it('opens Container Detail for the instance a row names', async () => {
+  // The instances view is the way into Container Detail; without this the operator has no path
+  // from the workload to the thing actually running.
+  it('opens Container Detail for the instance the section names', async () => {
     const wrapper = mountDetail()
     await flushPromises()
 
-    await wrapper.find('tbody tr.rowlink').trigger('click')
+    wrapper.findComponent(InstancesSection).vm.$emit('open-instance', 'ctr-1')
+    await flushPromises()
 
     expect(routerMocks.push).toHaveBeenCalledWith({
       name: 'container-detail',
@@ -206,7 +213,10 @@ describe('ContainerWorkloadDetail logs support', () => {
     const wrapper = mount(ContainerWorkloadDetail, {
       props: { workload: workload(), identity: composeIdentity, blocked: false },
       global: {
-        stubs: { ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true },
+        stubs: {
+          ChipList: true, PortsTable: true, NetworksTable: true, MountsTable: true,
+          InstancesSection: true,
+        },
         plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
       },
     })
@@ -215,7 +225,7 @@ describe('ContainerWorkloadDetail logs support', () => {
     // .link-btn is LogsSupport's own "open logs" control, asserted by class so the check does not
     // depend on the label's wording.
     expect(wrapper.find('.logsupport .link-btn').exists()).toBe(false)
-    expect(wrapper.text()).toContain('not available yet')
+    expect(wrapper.text()).toContain('Instances section')
   })
 })
 

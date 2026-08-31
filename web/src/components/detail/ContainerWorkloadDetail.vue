@@ -46,8 +46,8 @@ import {
   inspectPorts,
 } from '@/lib/containerInspect'
 import { formatDigest } from '@/lib/digest'
-import { toStatus } from '@/lib/statusMap'
 import Section from './Section.vue'
+import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
 import ChipList from './ChipList.vue'
 import CopyableId from './CopyableId.vue'
@@ -56,7 +56,6 @@ import MountsTable from './MountsTable.vue'
 import NetworksTable from './NetworksTable.vue'
 import PortsTable from './PortsTable.vue'
 import NodeChip from '../NodeChip.vue'
-import StatusBadge from '../StatusBadge.vue'
 import UpdateBadge from '../UpdateBadge.vue'
 
 const props = defineProps<{
@@ -64,6 +63,12 @@ const props = defineProps<{
   identity: ComposeIdentity | StandaloneIdentity
   blocked: boolean
   blockedReason?: string | undefined
+}>()
+
+// Logs and a terminal are container-scoped, so the page opens its container drawer for whichever
+// instance the row names.
+const emit = defineEmits<{
+  'open-runtime': [payload: { containerId: string; name: string; tab: 'logs' | 'terminal' }]
 }>()
 
 const { t } = useI18n()
@@ -148,6 +153,20 @@ const activityEvents = computed<AuditEvent[]>(() =>
     .slice(0, 5),
 )
 
+// Re-reads the instance list from the server after a multi-instance run, so the run can say which
+// instances appeared or disappeared while it was working rather than absorbing the change.
+async function refreshInstances(): Promise<Container[]> {
+  if (props.identity.kind === 'compose') {
+    const page = await listContainers(listParams.value)
+
+    return page.items
+  }
+
+  const one = await getContainer(standaloneId.value)
+
+  return one ? [one] : []
+}
+
 const envNames = computed(() => inspectEnvNames(inspectData.value))
 const mounts = computed(() => inspectMounts(inspectData.value))
 const networks = computed(() => inspectNetworks(inspectData.value))
@@ -209,32 +228,8 @@ const imageRows = computed(() => {
   return rows
 })
 
-function fmtUptime(startedAt: string | null | undefined): string {
-  if (!startedAt) return '—'
-
-  const ms = Date.now() - new Date(startedAt).getTime()
-  if (ms < 0) return '—'
-
-  const mins = Math.floor(ms / 60000)
-  if (mins < 60) return `${mins}m`
-
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h`
-
-  return `${Math.floor(hours / 24)}d`
-}
-
-function instanceHealth(instance: Container): string {
-  if (instance.healthStatus) return instance.healthStatus
-  if (instance.restartCount > 0) {
-    return t('workloads.detail.instances.restarts', { count: instance.restartCount })
-  }
-
-  return '—'
-}
-
-function openInstance(instance: Container) {
-  void router.push({ name: 'container-detail', params: { containerId: instance.containerId } })
+function openInstance(containerId: string) {
+  void router.push({ name: 'container-detail', params: { containerId } })
 }
 
 function fmtEventTime(value: string): string {
@@ -381,109 +376,33 @@ function fmtEventTime(value: string): string {
         <template #icon>
           <ScrollText :size="16" />
         </template>
-        <!-- Blocked unconditionally, and with no open-logs handler: the runtime drawer that button
-             opens is service-scoped, so on a container-backed workload the click would do nothing.
-             The instance-scoped logs arrive with the instance actions (4.6); until then the section
-             states the driver and says why it cannot open them. -->
+        <!-- Blocked here, and with no open-logs handler: logs for this kind of workload are read
+             from an instance, and the Instances section opens them against the container the row
+             names. A workload-level button would have no stream to attach to. -->
         <LogsSupport
           :driver="logDriver"
           blocked
         />
         <p class="spec-note">
-          {{ t('workloads.detail.actionReason.instanceActionsPending') }}
+          {{ t('workloads.detail.logsFromInstance') }}
         </p>
       </Section>
     </div>
 
-    <!-- Instances -->
+    <!-- Instances, with their own actions: instance-scoped by default, "all instances" as a
+         separate confirmed run. -->
     <div class="col-12">
-      <Section
-        :title="t('workloads.detail.sections.instances')"
-        :count="instances.length"
-        :pad="false"
-      >
-        <template #icon>
-          <Layers :size="16" />
-        </template>
-        <div class="tbl-wrap">
-          <table class="tbl flip instances-tbl">
-            <thead>
-              <tr>
-                <th>{{ t('workloads.detail.tableHeaders.instance') }}</th>
-                <th>{{ t('workloads.detail.tableHeaders.node') }}</th>
-                <th>{{ t('workloads.detail.tableHeaders.state') }}</th>
-                <th>{{ t('workloads.detail.tableHeaders.health') }}</th>
-                <th class="num">
-                  {{ t('workloads.detail.tableHeaders.uptime') }}
-                </th>
-                <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="instance in instances"
-                :key="instance.containerId"
-                class="rowlink"
-                tabindex="0"
-                role="button"
-                @click="openInstance(instance)"
-                @keydown.enter="openInstance(instance)"
-                @keydown.space.prevent="openInstance(instance)"
-              >
-                <th
-                  scope="row"
-                  class="rowhead mono"
-                  :data-label="t('workloads.detail.tableHeaders.instance')"
-                >
-                  {{ instance.name.replace(/^\//, '') }}
-                </th>
-                <td :data-label="t('workloads.detail.tableHeaders.node')">
-                  <NodeChip
-                    v-if="instance.nodeId"
-                    :node-id="instance.nodeId"
-                  />
-                  <span
-                    v-else
-                    class="faint"
-                  >—</span>
-                </td>
-                <td :data-label="t('workloads.detail.tableHeaders.state')">
-                  <StatusBadge :status="toStatus(instance.status)" />
-                </td>
-                <td :data-label="t('workloads.detail.tableHeaders.health')">
-                  {{ instanceHealth(instance) }}
-                </td>
-                <td
-                  class="num"
-                  :data-label="t('workloads.detail.tableHeaders.uptime')"
-                >
-                  {{ fmtUptime(instance.startedAt) }}
-                </td>
-                <td
-                  class="mono dig"
-                  :data-label="t('workloads.detail.tableHeaders.digest')"
-                >
-                  {{ formatDigest(instance.imageDigest) }}
-                </td>
-              </tr>
-              <tr v-if="!instances.length && !instancesPending">
-                <td
-                  colspan="6"
-                  class="empty-cell"
-                >
-                  {{ t('workloads.detail.noInstances') }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p
-          v-if="blocked && blockedReason"
-          class="spec-note"
-        >
-          {{ blockedReason }}
-        </p>
-      </Section>
+      <InstancesSection
+        :workload-name="workload.name"
+        :is-compose="isCompose"
+        :blocked="blocked"
+        :blocked-reason="blockedReason"
+        :instances="instances"
+        :pending="instancesPending"
+        :refresh="refreshInstances"
+        @open-instance="openInstance"
+        @open-runtime="(payload) => emit('open-runtime', payload)"
+      />
     </div>
 
     <!-- Recent activity -->

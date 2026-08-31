@@ -581,21 +581,28 @@ describe('WorkloadDetailPage per-type rendering', () => {
 
   // Every action in the bar posts to /api/services/{id}, and this workload has no service id. An
   // enabled button would send an empty one, which the tasks endpoint reads as "no filter".
-  it.each(['Logs', 'Terminal', 'Restart', 'Refresh digest', 'Inspect'])(
-    'disables %s until the instance actions land',
+  it.each(['Restart', 'Refresh digest', 'Inspect'])(
+    'disables %s, which has no equivalent for this workload type',
     async (label) => {
       sessionMocks.isAdmin.value = true
 
       const wrapper = mountPage()
       await flushPromises()
 
-      expectActionDisabled(
-        wrapper,
-        label,
-        'Instance-level actions for this workload type are not available yet',
-      )
+      expectActionDisabled(wrapper, label, 'Not available for this workload type')
     },
   )
+
+  // Logs and a terminal do exist for these kinds — per instance. The bar points there rather than
+  // reading as "unavailable", which would send the operator looking for a feature that is present.
+  it.each(['Logs', 'Terminal'])('points %s at the per-instance actions', async (label) => {
+    sessionMocks.isAdmin.value = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, label, 'Open this from an instance in the Instances section')
+  })
 
   it('copies the workload id, not the empty service id', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)

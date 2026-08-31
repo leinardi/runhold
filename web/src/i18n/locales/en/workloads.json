@@ -97,6 +97,7 @@
         "timeline": "Event timeline"
       },
       "notFound": "This workload no longer exists, or its link is malformed.",
+      "logsFromInstance": "Logs for this workload are read from an instance — open them from a row in the Instances section.",
       "noInstances": "No instances found.",
       "runtimeFromInstance": "From instance {name}. Other instances of this workload may differ.",
       "emptyPorts": "No published ports.",
@@ -160,7 +161,8 @@
         "agentOffline": "Agent offline — action unavailable",
         "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
-        "instanceActionsPending": "Instance-level actions for this workload type are not available yet",
+        "useInstanceActions": "Open this from an instance in the Instances section",
+        "workloadLevelOnly": "Not available for this workload type",
         "noCheckYet": "No image check has run for this service yet",
         "alreadyCurrent": "Running digest matches remote — no update available",
         "authFailed": "Registry auth failed — fix credentials to enable refresh",
@@ -224,6 +226,52 @@
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
         "exitCode": "exit {code}"
+      }
+    },
+    "instances": {
+      "allInstances": "All instances",
+      "actionsHeader": "Actions",
+      "staleTag": "stale",
+      "running": "Running…",
+      "abortedBy": "Stopped early: {reason}. The remaining instances were not touched.",
+      "driftUnknown": "Could not re-read the instance list after this run, so whether membership changed is unknown.",
+      "drift": "Instances that appeared during this run: {added}. Instances that disappeared: {removed}. Neither was acted on.",
+      "blocked": "Not every instance can take this action — {reasons}",
+      "action": {
+        "restart": "Restart all",
+        "stop": "Stop all",
+        "remove": "Remove all",
+        "restartOne": "Restart this instance",
+        "stopOne": "Stop this instance",
+        "removeOne": "Remove this instance"
+      },
+      "reason": {
+        "protected": "Protected by {label}",
+        "notRunning": "Container is not running"
+      },
+      "confirm": {
+        "title": "{action}: {count} instance of {name} | {action}: {count} instances of {name}",
+        "titleOne": "{action}: {name}",
+        "description": "This acts on every instance of the workload, one at a time.",
+        "descriptionOne": "This acts on this instance only. Other instances of the workload are untouched.",
+        "targets": "Targets, in order: {names}",
+        "sequential": "Instances are acted on one at a time, in the order shown.",
+        "transient": "This run happens in your browser. Closing or reloading this tab stops it where it is — instances already acted on stay as they are.",
+        "noRollback": "Nothing is undone if a later instance fails. Completed actions stay completed."
+      },
+      "outcome": {
+        "pending": "Waiting",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "vanished": "Gone",
+        "skipped": "Skipped",
+        "aborted": "Not attempted"
+      },
+      "aggregate": {
+        "allSucceeded": "All instances succeeded",
+        "partial": "Some instances succeeded",
+        "allFailed": "No instance succeeded",
+        "aborted": "Run stopped early"
       }
     },
     "dialog": {

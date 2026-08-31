@@ -262,10 +262,11 @@ its own grid, built from its backing containers rather than from a service:
 empty.** None of them exists for a Compose service or a standalone container, and an empty panel
 would say Runhold looked and found nothing — a different claim from "this does not apply here".
 
-Every action in the detail action bar dispatches to a service endpoint, which only a Swarm workload
-has an id for, so on the other two kinds they are disabled with that reason until the instance
-actions ship (see [Required Actions](#required-actions)). An id that does not decode, or that no
-workload answers to, renders an explanation rather than an empty page.
+Every action in the detail **action bar** dispatches to a service endpoint, which only a Swarm
+workload has an id for, so on the other two kinds those are disabled with that reason. The actions
+that do exist for a container-backed workload live in the Instances section, scoped to an instance —
+see [Instance actions](#instance-actions-v06). An id that does not decode, or that no workload
+answers to, renders an explanation rather than an empty page.
 
 ### Required Information
 
@@ -338,6 +339,40 @@ Instances interaction rules:
 - Instance-scoped Logs and Terminal actions, when present, open the runtime drawer already scoped to that instance.
 - Offline-agent instances stay visible, are marked stale, and have runtime actions disabled with an explanatory reason.
 - Failed or recently replaced instances remain visible long enough to support update/rollback forensics, following the task retention policy.
+
+### Instance Actions (v0.6)
+
+Actions on a container-backed workload are **instance-scoped by default**. Each instance row carries
+Logs, Terminal, Restart, Stop and Remove, each dispatching against that one container
+(`/api/containers/{id}/…`), with the runtime drawer opening on that instance rather than the
+workload. Restart, Stop and Remove go through the **same dangerous-action preflight** as everywhere
+else — scope does not change the rule that state-changing actions are confirmed, and a single
+misclick must not be able to destroy a running container. Removing a Compose instance also states
+that Runhold does not recreate it.
+
+Every action's outcome is reported: the row does not change until inventory catches up, so a success
+and a failure each surface as a toast, and a multi-instance run also keeps its per-instance table on
+screen.
+
+**"All instances" is a separate, confirmed action**, never the default — the two have different
+blast radii, and an operator who meant one must not get the other. Its rules:
+
+| Rule | Behaviour |
+| --- | --- |
+| Known-ineligible members | Any target already ineligible — offline agent, protect label, not running for Stop, viewer role — blocks the run **up front**, naming each one. A run that starts knowing it will skip or fail partway leaves the operator working out which half of the workload was touched |
+| Target set | Frozen when the run starts. Instances that appear or disappear while it is in flight are **reported afterwards**, never silently acted on or silently ignored |
+| Ordering | Sequential, in the order the table displayed |
+| Target-local failure | The run continues; that instance's outcome is recorded |
+| Systemic failure | A 401 or 403 aborts immediately — it fails every remaining target for the same reason — and the untouched instances are reported as *not attempted*, not as failures |
+| Disappeared target | A 404 is classified `vanished`: neither success (no action ran) nor failure (nothing went wrong) |
+| Aggregate | `all-succeeded` / `partial` / `all-failed` / `aborted`, above a per-instance table |
+| Rollback | None. A completed restart cannot be un-restarted, and an "undo" would be a second action wearing the wrong name |
+| Lifetime | The run is a loop **in the browser**. Closing or reloading the tab stops it where it stands; the confirmation says so rather than implying Runhold will finish on its own |
+
+Offline-agent instances stay visible, marked stale, with their actions disabled and the reason
+shown. Eligibility reads the **agent's status**, not only the `agent-offline` badge: a degraded agent
+is connected and cannot reach Docker, so every dispatch to it fails. The page's own reachability
+verdict — which includes "reachability unknown" after a failed join — disables them too.
 
 ### Relationship To Container Detail
 

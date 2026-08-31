@@ -1,5 +1,9 @@
 {
   "toast": {
+    "instances": {
+      "succeeded": "Action dispatched for {name}",
+      "failed": "Action did not complete for {name} — see the per-instance results"
+    },
     "workload": {
       "restartStarted": "Restarting {name}",
       "restartError": "Failed to restart {name}",

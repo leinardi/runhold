@@ -357,22 +357,27 @@ const blockedReason = computed(() => {
 })
 
 // Every action in this bar dispatches to /api/services/{id}, which only a Swarm workload has an id
-// for. The container-scoped equivalents are the instance actions in 4.6; until they exist these are
-// disabled with that reason rather than sent with an empty id, which the tasks endpoint would read
-// as "no filter" rather than "no service".
+// for. Sending an empty one is not a narrower request but an unfiltered one, so these are disabled
+// instead. Logs and a terminal do exist for the other kinds — per instance, in the Instances
+// section — so those two point there rather than reading as unavailable.
 const swarmOnly = computed(() => !isSwarm.value)
 const swarmOnlyReason = computed(() =>
-  swarmOnly.value ? t('workloads.detail.actionReason.instanceActionsPending') : undefined,
+  swarmOnly.value ? t('workloads.detail.actionReason.workloadLevelOnly') : undefined,
+)
+const instanceScopedReason = computed(() =>
+  swarmOnly.value ? t('workloads.detail.actionReason.useInstanceActions') : undefined,
 )
 
 const logsDisabled = computed(() => swarmOnly.value || isBlocked.value)
-const logsReason = computed(() => swarmOnlyReason.value ?? (isBlocked.value ? blockedReason.value : undefined))
+const logsReason = computed(
+  () => instanceScopedReason.value ?? (isBlocked.value ? blockedReason.value : undefined),
+)
 
 const inspectDisabled = computed(() => swarmOnly.value)
 
 const terminalDisabled = computed(() => swarmOnly.value || isBlocked.value || !isAdmin.value)
 const terminalReason = computed(() => {
-  if (swarmOnly.value) return swarmOnlyReason.value
+  if (swarmOnly.value) return instanceScopedReason.value
   if (isBlocked.value) return blockedReason.value
   if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
   return ''
@@ -779,6 +784,14 @@ async function handleRefreshDigest(override = false) {
   }
 }
 
+// An instance's logs and terminal are the container's, not the service's: the drawer below is
+// opened against that container id rather than the workload.
+const instanceRuntime = ref<{ containerId: string; name: string; tab: 'logs' | 'terminal' } | null>(null)
+
+function openInstanceRuntime(payload: { containerId: string; name: string; tab: 'logs' | 'terminal' }) {
+  instanceRuntime.value = payload
+}
+
 function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
   runtimeTab.value = tab
   showRuntime.value = true
@@ -946,6 +959,7 @@ async function handleCopyId() {
       :identity="containerIdentity"
       :blocked="isBlocked"
       :blocked-reason="blockedReason || undefined"
+      @open-runtime="openInstanceRuntime"
     />
 
     <template v-else-if="service">
@@ -1517,6 +1531,16 @@ async function handleCopyId() {
     :subtitle="service.imageRef"
     :initial-tab="runtimeTab"
     @close="showRuntime = false"
+  />
+
+  <RuntimeDrawer
+    v-if="instanceRuntime"
+    :open="true"
+    target-type="container"
+    :target-id="instanceRuntime.containerId"
+    :title="instanceRuntime.name"
+    :initial-tab="instanceRuntime.tab"
+    @close="instanceRuntime = null"
   />
 
   <RuntimeDrawer
