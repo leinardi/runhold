@@ -38,6 +38,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
+	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
@@ -752,6 +753,17 @@ func (hub *Hub) becomeOnline(ctx context.Context, sess *session) {
 		log.Warn("set agent online", slog.String("err", statusErr.Error()))
 	}
 
+	// A new connection invalidates whatever the previous one said about Compose capability.
+	// Heartbeats are periodic, so without this the console would keep offering a refresh based on
+	// facts from a session that no longer exists -- for up to a heartbeat interval, on an agent
+	// that may have just been restarted precisely because its Compose tooling changed. Cleared
+	// here, inside the same per-agent write lock that installs the session, so no report from the
+	// new session can be overwritten by this clear.
+	clearErr := hub.queries.ClearAgentComposeCapability(ctx, sess.agentID)
+	if clearErr != nil {
+		log.Warn("clear compose capability", slog.String("err", clearErr.Error()))
+	}
+
 	hub.publishAgentStatus(sess.agentID, "online")
 	metrics.SetAgentConnected(sess.agentID, true)
 }
@@ -837,6 +849,15 @@ func (hub *Hub) becomeOfflineIfCurrent(ctx context.Context, sess *session) bool 
 	})
 	if statusErr != nil {
 		log.Warn("set agent offline", slog.String("err", statusErr.Error()))
+	}
+
+	// Capability belongs to a session, and this one has ended. Clearing on connect alone would
+	// leave a disconnected agent carrying a report stamped with a dead session for as long as it
+	// stayed away -- forever, if it never came back -- and a reader that only checked for a
+	// non-NULL report would offer a refresh on an agent that is not there.
+	clearErr := hub.queries.ClearAgentComposeCapability(ctx, sess.agentID)
+	if clearErr != nil {
+		log.Warn("clear compose capability", slog.String("err", clearErr.Error()))
 	}
 
 	hub.publishAgentStatus(sess.agentID, "offline")
@@ -1013,9 +1034,68 @@ func (hub *Hub) handleHeartbeat(ctx context.Context, sess *session, env *wire.En
 			bindState, bindNodeID := deriveHeartbeatNodeBindingState(&heartbeat)
 			hub.bindAgentNode(ctx, sess, bindState, bindNodeID)
 		}
+
+		hub.acceptComposeCapability(ctx, sess, heartbeat.Report.Compose)
 	}
 
 	return nil
+}
+
+// acceptComposeCapability persists one capability report against the session that sent it.
+//
+// An absent report is not an absence of capability and is never written as one: it means this agent
+// has not reported yet, which the stored NULL already says. Only a report this build understands is
+// accepted -- Sanitize refuses a schema version from the future rather than reinterpreting it -- and
+// what is stored is the sanitized form, since every string in it is operator-controlled input from
+// a separate program and it lands in the database and then in an API response.
+func (hub *Hub) acceptComposeCapability(
+	ctx context.Context,
+	sess *session,
+	reported *wire.ComposeCapability,
+) {
+	if reported == nil {
+		return
+	}
+
+	capability, ok := composecap.Sanitize(reported)
+	if !ok {
+		logger.L().Warn("compose capability report rejected",
+			slog.String("agent_id", sess.agentID),
+			slog.Int("version", reported.Version),
+		)
+
+		return
+	}
+
+	// A message from a session that has already been replaced must not resurrect capability the
+	// reconnect just cleared -- the same fencing the inventory snapshot and node binding paths use.
+	if !hub.isCurrentSession(sess) {
+		return
+	}
+
+	encoded, err := json.Marshal(capability)
+	if err != nil {
+		logger.L().Warn("encode compose capability",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", err.Error()),
+		)
+
+		return
+	}
+
+	err = hub.queries.UpdateAgentComposeCapability(ctx, &db.UpdateAgentComposeCapabilityParams{
+		AgentID:        sess.agentID,
+		SessionID:      sess.sessionID,
+		CapabilityJSON: string(encoded),
+		CLIVersion:     capability.CLIVersion,
+		ReportedAt:     time.Now().UTC(),
+	})
+	if err != nil {
+		logger.L().Warn("persist compose capability",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", err.Error()),
+		)
+	}
 }
 
 // handleHello processes a hello envelope: applies the agent's Docker health, refreshes its engine
@@ -1031,6 +1111,16 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 	}
 
 	hub.updateDockerHealth(ctx, sess, hello.DockerAvailable, hello.DockerError)
+
+	// What the agent says about itself, not what it omits: an agent that never sends a capability
+	// report is unsupported if this says so, and merely not-yet-reported if it does not.
+	protocolErr := hub.queries.SetAgentProtocolVersion(ctx, sess.agentID, hello.ProtocolVersion)
+	if protocolErr != nil {
+		logger.L().Warn("set agent protocol version",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", protocolErr.Error()),
+		)
+	}
 
 	if hello.DockerAvailable && hello.EngineVersion != "" {
 		infoErr := hub.queries.UpdateAgentEngineInfo(ctx, &db.UpdateAgentEngineInfoParams{

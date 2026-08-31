@@ -136,7 +136,21 @@ type HelloPayload struct {
 	// completeness". "" on a non-Swarm host. Distinguishing "non-Swarm" from "Docker unavailable"
 	// (and therefore node ID unknown) relies on DockerAvailable, never on SelfNodeID alone.
 	SelfNodeID string `json:"selfNodeId,omitempty"`
+	// ProtocolVersion is what this agent build says it speaks. It exists so "this agent will never
+	// report Compose capability" is something an agent *says* rather than something the controller
+	// infers from an omission: an absent capability object means one thing on a pre-v0.6 agent
+	// (permanently unsupported, upgrade it) and something else entirely on a v0.6 one (not reported
+	// yet, resolves on its own), and those two must never be shown as the same state. 0 — the value
+	// a pre-v0.6 agent's Hello decodes to — means exactly "predates this field".
+	ProtocolVersion int `json:"protocolVersion,omitempty"`
 }
+
+// ProtocolVersion is the protocol version this build's agent advertises in Hello.
+const ProtocolVersion = 1
+
+// ProtocolVersionComposeCapability is the lowest protocol version whose agent reports Compose
+// capability at all. Below it, an absent report is permanent and the answer is to upgrade the agent.
+const ProtocolVersionComposeCapability = 1
 
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on
@@ -162,10 +176,70 @@ type AgentReport struct {
 	// waiting for a reconnect. See HelloPayload.SelfNodeID for the empty-string/DockerAvailable
 	// interaction.
 	SelfNodeID string `json:"selfNodeId,omitempty"`
+	// Compose is this agent's Compose refresh capability, absent when the agent has not reported it
+	// yet. Absence is never read as "not supported" — that is what HelloPayload.ProtocolVersion is
+	// for. Carried on the heartbeat rather than on Hello alone because capability is steady-state
+	// signaling: the CLI can disappear, a file can stop being readable, and a connect-time-only
+	// report would keep claiming otherwise for the life of the session.
+	Compose *ComposeCapability `json:"compose,omitempty"`
 }
 
 // AgentReportVersion is the current AgentReport schema version populated by this build's agent.
 const AgentReportVersion = 1
+
+// ComposeCapability is what an agent can currently do about Compose refresh.
+//
+// Two different scopes live here on purpose, because collapsing them would force a lie. Capability
+// is per project — it answers "can this agent run a refresh for this project at all", from the CLI,
+// the configuration, and the path-identity proof. Credentials are per registry — one project
+// routinely mixes public and private images, so a single per-project flag could not express which
+// of its services the agent can actually pull without being wrong about the others.
+type ComposeCapability struct {
+	// Version is the schema version of this object; ComposeCapabilityVersion is what this build
+	// populates.
+	Version int `json:"version"`
+	// CLIVersion is the Compose plugin version the agent can actually invoke, empty when it cannot
+	// invoke one.
+	CLIVersion string `json:"cliVersion,omitempty"`
+	// CLIReason says why no CLI version could be obtained, empty when one was. It lives at the top
+	// level rather than only in each project's Reason because it is a fact about the agent, and an
+	// agent with no Compose projects configured has no project entry to carry it -- which is
+	// exactly the default image, whose whole answer would otherwise be an empty CLIVersion.
+	CLIReason string `json:"cliReason,omitempty"`
+	// Projects is one entry per configured Compose project.
+	Projects []ComposeProjectCapability `json:"projects,omitempty"`
+	// CapabilityComplete is false when Projects is not the whole set. A truncated set that read as
+	// authoritative would deny refresh for a project the agent can in fact refresh, so an
+	// incomplete report is never treated as authoritative at all.
+	CapabilityComplete bool `json:"capabilityComplete"`
+	// CapabilityIncompleteReason says why, bounded like every other reason here.
+	CapabilityIncompleteReason string `json:"capabilityIncompleteReason,omitempty"`
+	// CredentialHosts are the normalized registry hosts the agent holds credentials for — host
+	// names only. No secret material and no usernames cross this boundary, so the controller can
+	// decide whether a pull is possible without ever learning what the credential is.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
+	// CredentialsComplete is false when CredentialHosts is not the whole set. Same reasoning as
+	// CapabilityComplete, and worse in effect: a silently truncated host set would deny a registry
+	// the agent has a credential for, which reads as a configuration error nobody made.
+	CredentialsComplete bool `json:"credentialsComplete"`
+	// CredentialsIncompleteReason says why.
+	CredentialsIncompleteReason string `json:"credentialsIncompleteReason,omitempty"`
+}
+
+// ComposeProjectCapability is one project's answer.
+//
+// Reason carries only project-scoped causes — no CLI, unreadable file, unprovable path identity, a
+// project shape the scanner refuses. A missing registry credential is never a reason here: it is a
+// property of one workload's image, and reporting it per project would mark a whole project
+// ineligible over one private image among many.
+type ComposeProjectCapability struct {
+	ProjectName     string `json:"projectName"`
+	RefreshEligible bool   `json:"refreshEligible"`
+	Reason          string `json:"reason,omitempty"`
+}
+
+// ComposeCapabilityVersion is the current ComposeCapability schema version populated by this build.
+const ComposeCapabilityVersion = 1
 
 // NodeRecord carries a single Swarm node's state in an inventory snapshot.
 type NodeRecord struct {

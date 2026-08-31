@@ -221,6 +221,38 @@ func containerNetworkRefs(settings *container.NetworkSettingsSummary) []ObjectRe
 	return refs
 }
 
+// BindMount is one container mount with its host source, which MountRef deliberately omits.
+//
+// The source is what the Compose path-identity proof turns on: only a bind whose source and
+// destination are the same path makes a path name one file to both the agent and the daemon. It is
+// read for the agent's *own* container, never projected into inventory — a container's host paths
+// are not something the console shows.
+type BindMount struct {
+	Type        string
+	Source      string
+	Destination string
+}
+
+// ContainerMounts returns one container's mounts, host source included.
+func (cli *Client) ContainerMounts(ctx context.Context, containerID string) ([]BindMount, error) {
+	info, err := cli.docker.ContainerInspect(ctx, containerID)
+	if err != nil {
+		return nil, fmt.Errorf("inspect container %q: %w", containerID, err)
+	}
+
+	mounts := make([]BindMount, 0, len(info.Mounts))
+
+	for idx := range info.Mounts {
+		mounts = append(mounts, BindMount{
+			Type:        string(info.Mounts[idx].Type),
+			Source:      info.Mounts[idx].Source,
+			Destination: info.Mounts[idx].Destination,
+		})
+	}
+
+	return mounts, nil
+}
+
 // containerMountRefs maps the list response's mount points to identity-only refs, dropping the
 // host-side Source path — see MountRef. Order is Docker's own and already stable per container.
 // Never nil, for the same reason as containerNetworkRefs.

@@ -31,18 +31,23 @@ type ActionQuarantine struct {
 }
 
 type Agent struct {
-	AgentID       string
-	TokenHash     string
-	Hostname      string
-	Os            string
-	Arch          string
-	EngineVersion string
-	SwarmRole     string
-	Status        string
-	EnrolledAt    string
-	LastSeenAt    sql.NullString
-	LastError     sql.NullString
-	OfflineSince  sql.NullString
+	AgentID                  string
+	TokenHash                string
+	Hostname                 string
+	Os                       string
+	Arch                     string
+	EngineVersion            string
+	SwarmRole                string
+	Status                   string
+	EnrolledAt               string
+	LastSeenAt               sql.NullString
+	LastError                sql.NullString
+	OfflineSince             sql.NullString
+	ProtocolVersion          int64
+	ComposeCliVersion        sql.NullString
+	ComposeCapability        sql.NullString
+	ComposeCapabilitySession sql.NullString
+	ComposeCapabilityAt      sql.NullString
 }
 
 type AgentNodeBinding struct {

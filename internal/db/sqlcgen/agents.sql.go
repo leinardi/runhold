@@ -10,9 +10,33 @@ import (
 	"database/sql"
 )
 
+const clearAgentComposeCapability = `-- name: ClearAgentComposeCapability :exec
+UPDATE agents
+SET compose_capability         = NULL,
+    compose_capability_session = NULL,
+    compose_capability_at      = NULL,
+    compose_cli_version        = NULL
+WHERE agent_id = ?
+`
+
+// Run on every new agent connection, before anything the new session says is accepted.
+//
+// Heartbeats are periodic, so without this a reconnected agent would keep serving the previous
+// session's persisted capability until its next heartbeat arrived -- a window of up to a full
+// heartbeat interval in which the console would offer a refresh based on facts from a connection
+// that no longer exists, and on an agent that may have been restarted precisely because its Compose
+// tooling changed. Clearing makes that window read as capability-not-yet-reported, which is
+// transient and never offers anything.
+func (q *Queries) ClearAgentComposeCapability(ctx context.Context, agentID string) error {
+	_, err := q.db.ExecContext(ctx, clearAgentComposeCapability, agentID)
+	return err
+}
+
 const getAgentByID = `-- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error, offline_since
+       enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
+       compose_cli_version, compose_capability, compose_capability_session,
+       compose_capability_at
 FROM agents
 WHERE agent_id = ?
 `
@@ -33,6 +57,11 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 		&i.LastSeenAt,
 		&i.LastError,
 		&i.OfflineSince,
+		&i.ProtocolVersion,
+		&i.ComposeCliVersion,
+		&i.ComposeCapability,
+		&i.ComposeCapabilitySession,
+		&i.ComposeCapabilityAt,
 	)
 	return i, err
 }
@@ -101,7 +130,9 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) error 
 
 const listAgents = `-- name: ListAgents :many
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error, offline_since
+       enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
+       compose_cli_version, compose_capability, compose_capability_session,
+       compose_capability_at
 FROM agents
 ORDER BY enrolled_at DESC
 `
@@ -128,6 +159,11 @@ func (q *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 			&i.LastSeenAt,
 			&i.LastError,
 			&i.OfflineSince,
+			&i.ProtocolVersion,
+			&i.ComposeCliVersion,
+			&i.ComposeCapability,
+			&i.ComposeCapabilitySession,
+			&i.ComposeCapabilityAt,
 		); err != nil {
 			return nil, err
 		}
@@ -169,6 +205,55 @@ func (q *Queries) ReconcileAgentLiveness(ctx context.Context, offlineSince sql.N
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setAgentProtocolVersion = `-- name: SetAgentProtocolVersion :exec
+UPDATE agents SET protocol_version = ? WHERE agent_id = ?
+`
+
+type SetAgentProtocolVersionParams struct {
+	ProtocolVersion int64
+	AgentID         string
+}
+
+// The agent's own advertisement, from Hello. Persisted separately from the capability report
+// because it answers a different question: not "what can this agent do right now" but "will this
+// agent ever tell us". An agent that never sends a capability object is unsupported if its protocol
+// version says so, and merely not-yet-reported if it does not.
+func (q *Queries) SetAgentProtocolVersion(ctx context.Context, arg SetAgentProtocolVersionParams) error {
+	_, err := q.db.ExecContext(ctx, setAgentProtocolVersion, arg.ProtocolVersion, arg.AgentID)
+	return err
+}
+
+const updateAgentComposeCapability = `-- name: UpdateAgentComposeCapability :exec
+UPDATE agents
+SET compose_capability         = ?,
+    compose_capability_session = ?,
+    compose_capability_at      = ?,
+    compose_cli_version        = ?
+WHERE agent_id = ?
+`
+
+type UpdateAgentComposeCapabilityParams struct {
+	ComposeCapability        sql.NullString
+	ComposeCapabilitySession sql.NullString
+	ComposeCapabilityAt      sql.NullString
+	ComposeCliVersion        sql.NullString
+	AgentID                  string
+}
+
+// Accept one capability report, stamped with the session that sent it. The session is recorded so a
+// reader can prove the report belongs to the session it is acting on rather than trusting that the
+// clear above ran.
+func (q *Queries) UpdateAgentComposeCapability(ctx context.Context, arg UpdateAgentComposeCapabilityParams) error {
+	_, err := q.db.ExecContext(ctx, updateAgentComposeCapability,
+		arg.ComposeCapability,
+		arg.ComposeCapabilitySession,
+		arg.ComposeCapabilityAt,
+		arg.ComposeCliVersion,
+		arg.AgentID,
+	)
+	return err
 }
 
 const updateAgentLastSeen = `-- name: UpdateAgentLastSeen :exec

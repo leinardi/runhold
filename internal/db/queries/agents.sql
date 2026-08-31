@@ -37,7 +37,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?);
 
 -- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error, offline_since
+       enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
+       compose_cli_version, compose_capability, compose_capability_session,
+       compose_capability_at
 FROM agents
 WHERE agent_id = ?;
 
@@ -66,6 +68,42 @@ WHERE status <> 'offline' OR offline_since IS NULL;
 
 -- name: ListAgents :many
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
-       enrolled_at, last_seen_at, last_error, offline_since
+       enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
+       compose_cli_version, compose_capability, compose_capability_session,
+       compose_capability_at
 FROM agents
 ORDER BY enrolled_at DESC;
+
+-- name: SetAgentProtocolVersion :exec
+-- The agent's own advertisement, from Hello. Persisted separately from the capability report
+-- because it answers a different question: not "what can this agent do right now" but "will this
+-- agent ever tell us". An agent that never sends a capability object is unsupported if its protocol
+-- version says so, and merely not-yet-reported if it does not.
+UPDATE agents SET protocol_version = ? WHERE agent_id = ?;
+
+-- name: ClearAgentComposeCapability :exec
+-- Run on every new agent connection, before anything the new session says is accepted.
+--
+-- Heartbeats are periodic, so without this a reconnected agent would keep serving the previous
+-- session's persisted capability until its next heartbeat arrived -- a window of up to a full
+-- heartbeat interval in which the console would offer a refresh based on facts from a connection
+-- that no longer exists, and on an agent that may have been restarted precisely because its Compose
+-- tooling changed. Clearing makes that window read as capability-not-yet-reported, which is
+-- transient and never offers anything.
+UPDATE agents
+SET compose_capability         = NULL,
+    compose_capability_session = NULL,
+    compose_capability_at      = NULL,
+    compose_cli_version        = NULL
+WHERE agent_id = ?;
+
+-- name: UpdateAgentComposeCapability :exec
+-- Accept one capability report, stamped with the session that sent it. The session is recorded so a
+-- reader can prove the report belongs to the session it is acting on rather than trusting that the
+-- clear above ran.
+UPDATE agents
+SET compose_capability         = ?,
+    compose_capability_session = ?,
+    compose_capability_at      = ?,
+    compose_cli_version        = ?
+WHERE agent_id = ?;

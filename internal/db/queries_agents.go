@@ -61,8 +61,12 @@ func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) 
 
 // GetAgentByHostname returns the agent with the given hostname, or sql.ErrNoRows if not found.
 func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*Agent, error) {
+	// The full column set, because the row is handed to the shared agentFromRow: selecting less
+	// would return an Agent that silently reports protocol version 0 and no capability whatever the
+	// stored row says.
 	const q = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
-	status, last_error, enrolled_at, last_seen_at, offline_since
+	status, last_error, enrolled_at, last_seen_at, offline_since, protocol_version,
+	compose_cli_version, compose_capability, compose_capability_session, compose_capability_at
 	FROM agents WHERE hostname = ? LIMIT 1`
 
 	row := qrs.raw().QueryRowContext(ctx, q, hostname)
@@ -72,7 +76,9 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	err := row.Scan(
 		&gen.AgentID, &gen.TokenHash, &gen.Hostname, &gen.Os, &gen.Arch,
 		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
-		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince,
+		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince, &gen.ProtocolVersion,
+		&gen.ComposeCliVersion, &gen.ComposeCapability, &gen.ComposeCapabilitySession,
+		&gen.ComposeCapabilityAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
@@ -313,6 +319,67 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	return agents, nil
 }
 
+// SetAgentProtocolVersion records what the agent advertises about itself.
+func (qrs *Queries) SetAgentProtocolVersion(
+	ctx context.Context,
+	agentID string,
+	version int,
+) error {
+	err := qrs.generated.SetAgentProtocolVersion(ctx, sqlcgen.SetAgentProtocolVersionParams{
+		AgentID:         agentID,
+		ProtocolVersion: int64(version),
+	})
+	if err != nil {
+		return fmt.Errorf("set agent protocol version: %w", err)
+	}
+
+	return nil
+}
+
+// ClearAgentComposeCapability drops any capability reported by a previous session.
+func (qrs *Queries) ClearAgentComposeCapability(ctx context.Context, agentID string) error {
+	err := qrs.generated.ClearAgentComposeCapability(ctx, agentID)
+	if err != nil {
+		return fmt.Errorf("clear agent compose capability: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateAgentComposeCapabilityParams holds the parameters for UpdateAgentComposeCapability.
+type UpdateAgentComposeCapabilityParams struct {
+	AgentID string
+	// SessionID is the hub session that reported this, and is what fences the row to one connection.
+	SessionID string
+	// CapabilityJSON is the sanitized report. It carries registry host names and never a credential.
+	CapabilityJSON string
+	CLIVersion     string
+	ReportedAt     time.Time
+}
+
+// UpdateAgentComposeCapability accepts one capability report for one session.
+func (qrs *Queries) UpdateAgentComposeCapability(
+	ctx context.Context,
+	params *UpdateAgentComposeCapabilityParams,
+) error {
+	err := qrs.generated.UpdateAgentComposeCapability(ctx,
+		sqlcgen.UpdateAgentComposeCapabilityParams{
+			AgentID:                  params.AgentID,
+			ComposeCapability:        sql.NullString{String: params.CapabilityJSON, Valid: true},
+			ComposeCapabilitySession: sql.NullString{String: params.SessionID, Valid: true},
+			ComposeCapabilityAt: sql.NullString{
+				String: params.ReportedAt.UTC().Format(time.RFC3339),
+				Valid:  true,
+			},
+			ComposeCliVersion: sql.NullString{String: params.CLIVersion, Valid: true},
+		})
+	if err != nil {
+		return fmt.Errorf("update agent compose capability: %w", err)
+	}
+
+	return nil
+}
+
 func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 	enrolledAt, err := time.Parse(time.RFC3339, row.EnrolledAt)
 	if err != nil {
@@ -320,16 +387,32 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 	}
 
 	agent := Agent{
-		AgentID:       row.AgentID,
-		TokenHash:     row.TokenHash,
-		Hostname:      row.Hostname,
-		OS:            row.Os,
-		Arch:          row.Arch,
-		EngineVersion: row.EngineVersion,
-		SwarmRole:     row.SwarmRole,
-		Status:        row.Status,
-		EnrolledAt:    enrolledAt,
-		LastError:     row.LastError,
+		AgentID:                  row.AgentID,
+		TokenHash:                row.TokenHash,
+		Hostname:                 row.Hostname,
+		OS:                       row.Os,
+		Arch:                     row.Arch,
+		EngineVersion:            row.EngineVersion,
+		SwarmRole:                row.SwarmRole,
+		Status:                   row.Status,
+		EnrolledAt:               enrolledAt,
+		LastError:                row.LastError,
+		ProtocolVersion:          int(row.ProtocolVersion),
+		ComposeCLIVersion:        row.ComposeCliVersion,
+		ComposeCapability:        row.ComposeCapability,
+		ComposeCapabilitySession: row.ComposeCapabilitySession,
+	}
+
+	if row.ComposeCapabilityAt.Valid {
+		var reportedAt time.Time
+
+		reportedAt, err = time.Parse(time.RFC3339, row.ComposeCapabilityAt.String)
+		if err != nil {
+			return Agent{}, fmt.Errorf("parse compose_capability_at %q: %w",
+				row.ComposeCapabilityAt.String, err)
+		}
+
+		agent.ComposeCapabilityAt = sql.NullTime{Time: reportedAt, Valid: true}
 	}
 
 	if row.LastSeenAt.Valid {

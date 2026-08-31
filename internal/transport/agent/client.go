@@ -48,6 +48,9 @@ const (
 	heartbeatInterval = 30 * time.Second
 	backoffMin        = 1 * time.Second
 	backoffMax        = 60 * time.Second
+	// composeCapabilityTimeout bounds one capability evaluation. Well under heartbeatInterval, so a
+	// slow evaluation delays a heartbeat rather than displacing the next one.
+	composeCapabilityTimeout = 10 * time.Second
 )
 
 // Client dials the controller and maintains a persistent WebSocket session.
@@ -62,6 +65,11 @@ type Client struct {
 	logMgr        *logstream.Manager
 	termMgr       *termsession.Manager
 	tlsCfg        *tls.Config
+
+	// capability reports Compose refresh capability, nil when this process was not given one to
+	// report. It is re-evaluated per heartbeat rather than cached, because capability decays: a CLI
+	// can go missing and a mount can be removed while the session stays up.
+	capability CapabilityFunc
 
 	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
 	mu       sync.Mutex    // protects concurrent wsjson.Write calls on the same conn
@@ -127,6 +135,20 @@ func New(
 		default:
 		}
 	})
+
+	return cli
+}
+
+// CapabilityFunc evaluates the agent's current Compose capability. Returning nil means "no answer
+// right now", which the controller reads as not-yet-reported — transient, and never as eligible.
+type CapabilityFunc func(ctx context.Context) *wire.ComposeCapability
+
+// WithComposeCapability installs the Compose capability reporter and returns cli, for chaining at
+// construction. Separate from New because most of what New takes is required and this is not: an
+// agent build with no Compose support simply never reports one, which its advertised protocol
+// version — not this — is what tells the controller.
+func (cli *Client) WithComposeCapability(capability CapabilityFunc) *Client {
+	cli.capability = capability
 
 	return cli
 }
@@ -539,6 +561,14 @@ func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 	ticker := time.NewTicker(heartbeatInterval)
 	defer ticker.Stop()
 
+	// Immediately, not on the first tick. The controller clears Compose capability on every
+	// connect, so waiting for the tick would leave a full heartbeat interval in which a perfectly
+	// capable agent reads as not-yet-reported and the console offers nothing.
+	err := cli.sendHeartbeat(ctx, sendFn)
+	if err != nil {
+		return
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -587,6 +617,7 @@ func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) e
 		Report: wire.AgentReport{
 			Version:    wire.AgentReportVersion,
 			SelfNodeID: selfNodeID,
+			Compose:    cli.composeCapability(ctx),
 		},
 	}
 
@@ -597,7 +628,23 @@ func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) e
 		return err
 	}
 
-	_ = ctx // ctx reserved for future timeout use
-
 	return nil
+}
+
+// composeCapability evaluates capability under its own deadline.
+//
+// Bounded because the evaluation touches the filesystem and shells out to the Compose CLI, and a
+// hung probe must not stop the heartbeat itself: an agent that stopped heartbeating would be marked
+// degraded over what is only an unanswerable question about Compose. What the deadline produces is
+// a report the builder marks incomplete — an interrupted evaluation is not a decision about any
+// project — which the controller reads as not-yet-reported and which resolves on the next heartbeat.
+func (cli *Client) composeCapability(ctx context.Context) *wire.ComposeCapability {
+	if cli.capability == nil {
+		return nil
+	}
+
+	capCtx, cancel := context.WithTimeout(ctx, composeCapabilityTimeout)
+	defer cancel()
+
+	return cli.capability(capCtx)
 }

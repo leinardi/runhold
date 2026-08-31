@@ -47,7 +47,7 @@ func TestProbeCLIReportsTheVersionItCanInvoke(t *testing.T) {
 			got = append([]string{name}, args...)
 
 			return []byte("2.40.0\n"), nil
-		})
+		}, "")
 	if err != nil {
 		t.Fatalf("ProbeCLI: %v", err)
 	}
@@ -61,6 +61,80 @@ func TestProbeCLIReportsTheVersionItCanInvoke(t *testing.T) {
 	want := "docker compose version --short"
 	if strings.Join(got, " ") != want {
 		t.Errorf("ran %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
+func TestProbeCLIInvokesThePinnedPluginRatherThanResolvingOne(t *testing.T) {
+	t.Parallel()
+
+	// Plugin resolution consults directories the operator controls, so a probe that used it would
+	// run a binary of someone else's choosing — as root, with the Docker socket, every heartbeat —
+	// and would report a version for a different binary than a refresh runs.
+	pinned := filepath.Join(t.TempDir(), "docker-compose")
+
+	err := os.WriteFile(pinned, []byte("#!/bin/sh\n"), 0o700) //nolint:gosec // a fixture, not run
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	var got []string
+
+	_, err = composeprobe.ProbeCLI(t.Context(),
+		func(_ context.Context, name string, args ...string) ([]byte, error) {
+			got = append([]string{name}, args...)
+
+			return []byte("2.40.0\n"), nil
+		}, pinned)
+	if err != nil {
+		t.Fatalf("ProbeCLI: %v", err)
+	}
+
+	want := pinned + " version --short"
+	if strings.Join(got, " ") != want {
+		t.Errorf("ran %q, want %q", strings.Join(got, " "), want)
+	}
+}
+
+func TestProbeCLIFallsBackWhenNoPluginIsInstalledThere(t *testing.T) {
+	t.Parallel()
+
+	// A host that installed Compose some other way still deserves an honest "is it available".
+	var got []string
+
+	_, err := composeprobe.ProbeCLI(t.Context(),
+		func(_ context.Context, name string, args ...string) ([]byte, error) {
+			got = append([]string{name}, args...)
+
+			return []byte("2.40.0\n"), nil
+		}, filepath.Join(t.TempDir(), "absent"))
+	if err != nil {
+		t.Fatalf("ProbeCLI: %v", err)
+	}
+
+	if strings.Join(got, " ") != "docker compose version --short" {
+		t.Errorf("ran %q, want the plugin-resolution fallback", strings.Join(got, " "))
+	}
+}
+
+func TestProbeCLIDoesNotCallATimeoutARefusal(t *testing.T) {
+	t.Parallel()
+
+	// A refusal says the answer will not change, and the caller records it as the reason Compose
+	// refresh is unavailable. A context that expired says nothing about Compose at all.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := composeprobe.ProbeCLI(ctx,
+		func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
+			return nil, callCtx.Err()
+		}, "")
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ProbeCLI = %v, want the cancellation", err)
+	}
+
+	if errors.Is(err, composeprobe.ErrRefused) {
+		t.Errorf("a canceled probe was reported as a refusal: %v", err)
 	}
 }
 
@@ -85,12 +159,88 @@ func TestProbeCLIRefusesWhatIsNotAVersion(t *testing.T) {
 			_, err := composeprobe.ProbeCLI(t.Context(),
 				func(context.Context, string, ...string) ([]byte, error) {
 					return []byte(testCase.output), testCase.err
-				})
+				}, "")
 			if !errors.Is(err, composeprobe.ErrRefused) {
 				t.Fatalf("ProbeCLI = %v, want a refusal", err)
 			}
 		})
 	}
+}
+
+// TestExecRunnerWithholdsTheOperatorsDockerConfigFromTheChild covers what actually closes the
+// plugin-redirection hazard. DOCKER_CONFIG points at a directory the operator mounts, the Docker
+// CLI searches $DOCKER_CONFIG/cli-plugins ahead of the system plugin directory and honors
+// cliPluginsExtraDirs from the config file there — so a child that inherited it would run a binary
+// of someone else's choosing, as root, with the Docker socket, on every heartbeat.
+func TestExecRunnerWithholdsTheOperatorsDockerConfigFromTheChild(t *testing.T) {
+	script := executableFixture(
+		t,
+		"runhold-env-fixture",
+		"#!/bin/sh\nprintf 'DOCKER_CONFIG=[%s] HOME=[%s] PATH=[%s]' \"$DOCKER_CONFIG\" \"$HOME\" \"$PATH\"\n",
+	)
+
+	t.Setenv("DOCKER_CONFIG", "/mnt/operator/docker")
+	t.Setenv("HOME", "/root")
+
+	out, err := composeprobe.ExecRunner(t.Context(), script)
+	if err != nil {
+		t.Fatalf("ExecRunner: %v", err)
+	}
+
+	if !strings.Contains(string(out), "DOCKER_CONFIG=[] HOME=[]") {
+		t.Errorf("child environment %q carries the operator's Docker config", out)
+	}
+
+	// HOME is withheld for the same reason: it is where the CLI looks when DOCKER_CONFIG is unset.
+	if strings.Contains(string(out), "/mnt/operator/docker") ||
+		strings.Contains(string(out), "/root") {
+		t.Errorf("child environment %q leaked a config location", out)
+	}
+}
+
+// TestExecRunnerFindsACLIOutsideTheStandardDirectories records the other half of that trade. A
+// native agent's Docker CLI may live in a snap, Homebrew or Nix path; refusing to look there would
+// report a permanent "Compose is not available here" on a host that has it, and would defend only
+// against whoever already controls the agent's startup environment.
+func TestExecRunnerFindsACLIOutsideTheStandardDirectories(t *testing.T) {
+	script := executableFixture(t, "runhold-elsewhere-fixture", "#!/bin/sh\nprintf 2.40.0\n")
+
+	t.Setenv("PATH", filepath.Dir(script)+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	out, err := composeprobe.ExecRunner(t.Context(), filepath.Base(script))
+	if err != nil {
+		t.Fatalf("ExecRunner: %v", err)
+	}
+
+	if string(out) != "2.40.0" {
+		t.Errorf("output = %q, want the fixture's answer", out)
+	}
+}
+
+func TestExecRunnerRefusesACommandNothingCanResolve(t *testing.T) {
+	_, err := composeprobe.ExecRunner(t.Context(), "runhold-no-such-command")
+	if !errors.Is(err, composeprobe.ErrRefused) {
+		t.Fatalf("ExecRunner = %v, want a refusal", err)
+	}
+}
+
+// executableFixture writes a runnable script and returns its path.
+func executableFixture(t *testing.T, name, body string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), name)
+
+	err := os.WriteFile(path, []byte(body), 0o600)
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	err = os.Chmod(path, 0o700)
+	if err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+
+	return path
 }
 
 func TestProbeReadableFailsBeforeARefreshRatherThanDuringOne(t *testing.T) {

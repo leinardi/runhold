@@ -32,15 +32,18 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/composereport"
 	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/agentstate"
+	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/logger"
@@ -140,7 +143,7 @@ func run() error {
 		logMgr,
 		termMgr,
 		tlsCfg,
-	)
+	).WithComposeCapability(composeCapability(cfg, dockerCli))
 
 	// Run the health probe in the background for the lifetime of the agent.
 	go probe.Run(ctx)
@@ -150,6 +153,61 @@ func run() error {
 	return nil
 }
 
+// composeCapability returns the reporter the transport calls once per heartbeat.
+//
+// The configuration is captured here, at startup, and never re-read: LoadAgent runs once, so an
+// edited compose_projects takes effect on restart. What is re-evaluated every heartbeat is runtime
+// capability against that captured config — whether the CLI is there, whether the files are still
+// readable, whether the mounts still prove path identity. Reporting on a config the process has not
+// read would be reporting on something that is not running.
+func composeCapability(
+	cfg *config.AgentConfig,
+	dockerCli *dockerclient.Client,
+) agent.CapabilityFunc {
+	builder := composereport.New(&composereport.Options{
+		Projects:         cfg.ComposeProjects,
+		Run:              composeprobe.ExecRunner,
+		Root:             "/",
+		DockerConfigPath: dockerConfigPath(),
+		Mounts: func(ctx context.Context, containerID string) ([]composeprobe.Mount, error) {
+			found, err := dockerCli.ContainerMounts(ctx, containerID)
+			if err != nil {
+				return nil, fmt.Errorf("inspect own container: %w", err)
+			}
+
+			mounts := make([]composeprobe.Mount, 0, len(found))
+			for idx := range found {
+				mounts = append(mounts, composeprobe.Mount{
+					Type:        found[idx].Type,
+					Source:      found[idx].Source,
+					Destination: found[idx].Destination,
+				})
+			}
+
+			return mounts, nil
+		},
+	})
+
+	return builder.Build
+}
+
+// dockerConfigPath resolves the operator's Docker config the same way the Docker CLI does. It is
+// read for one thing only — which registry hosts the agent holds an inline credential for — and its
+// contents are never logged, reported, or copied.
+func dockerConfigPath() string {
+	dir := os.Getenv("DOCKER_CONFIG")
+	if dir != "" {
+		return filepath.Join(dir, "config.json")
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+
+	return filepath.Join(home, ".docker", "config.json")
+}
+
 // buildHello constructs the initial hello payload from engine info.
 // When engineInfo is nil (daemon unreachable), placeholder values are used
 // and DockerAvailable is set to false.
@@ -157,6 +215,9 @@ func buildHello(info *dockerclient.EngineInfo, dockerErr error) *wire.HelloPaylo
 	hello := &wire.HelloPayload{
 		DockerAvailable: info != nil,
 		SwarmRole:       "none",
+		// Said, not inferred: it is what lets the controller tell "this agent will never report
+		// Compose capability" from "it has not reported yet".
+		ProtocolVersion: wire.ProtocolVersion,
 	}
 
 	if info != nil {

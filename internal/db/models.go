@@ -41,6 +41,21 @@ type Agent struct {
 	// OfflineSince is set the instant this agent's WebSocket session disconnects and cleared the
 	// instant it reconnects; NULL whenever Status is not "offline". See migration 029.
 	OfflineSince sql.NullTime
+	// ProtocolVersion is what the agent advertises about itself in Hello. 0 means the agent
+	// predates the field, which is how "will never report Compose capability" is distinguished
+	// from "has not reported it yet". See migration 031.
+	ProtocolVersion int
+	// ComposeCLIVersion is the Compose plugin version the agent reported; NULL when no capability
+	// has been reported for the current session.
+	ComposeCLIVersion sql.NullString
+	// ComposeCapability is the sanitized capability report as JSON (composecap.Capability). NULL
+	// means not reported for the current session -- never "ineligible".
+	ComposeCapability sql.NullString
+	// ComposeCapabilitySession is the hub session that reported it, so a reader can prove the
+	// report belongs to the session it is acting on.
+	ComposeCapabilitySession sql.NullString
+	// ComposeCapabilityAt is when the report was accepted.
+	ComposeCapabilityAt sql.NullTime
 }
 
 // Node mirrors a row in the nodes table.

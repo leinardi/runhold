@@ -30,10 +30,12 @@
 package composeprobe
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -47,22 +49,120 @@ func refuse(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrRefused, fmt.Sprintf(format, args...))
 }
 
-// Runner executes a command and returns its stdout. The agent wires this to os/exec; tests wire it
-// to a stub, so nothing here needs a Compose binary to be exercised.
+// Runner executes a command and returns its stdout. The agent wires this to ExecRunner; tests wire
+// it to a stub, so nothing here needs a Compose binary to be exercised.
 type Runner func(ctx context.Context, name string, args ...string) ([]byte, error)
+
+// probePath is the PATH a probe's child gets, and the first place a command name is looked up.
+const probePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+// probeEnv is the entire environment a probe's child process gets.
+//
+// Constructed rather than inherited, and that is the point. The agent's own environment carries
+// DOCKER_CONFIG, pointing at a directory the operator mounts, and the Docker CLI searches
+// $DOCKER_CONFIG/cli-plugins ahead of the system plugin directory and additionally honors
+// cliPluginsExtraDirs from the config file there. Inheriting it would mean anything able to write
+// that directory gets a binary of its choosing executed by this agent — as root, with the Docker
+// socket, on every heartbeat. HOME is dropped for the same reason: it is the fallback the CLI uses
+// when DOCKER_CONFIG is unset.
+//
+// A version probe needs no registry credentials, so nothing is lost by withholding them.
+var probeEnv = []string{"PATH=" + probePath}
+
+// ExecRunner runs commands for real, in a constructed environment.
+//
+// Only stdout is returned. A failing command's stderr is folded into the error, so a refusal can
+// say what happened without a successful probe's output ever being contaminated by a warning the
+// tool wrote to stderr.
+func ExecRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
+	// Resolved here rather than by os/exec, so the standard directories are consulted first: the
+	// child's PATH governs what the child resolves, not what this process resolves for it.
+	resolved, err := lookPath(name)
+	if err != nil {
+		return nil, err
+	}
+
+	var stderr bytes.Buffer
+
+	cmd := exec.CommandContext(ctx, resolved, args...)
+	cmd.Stderr = &stderr
+	cmd.Env = probeEnv
+
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("run %s: %w: %s", name, err, truncate(stderr.String()))
+	}
+
+	return out, nil
+}
+
+// lookPath resolves a command name: the standard directories first, then the inherited PATH. A name
+// that already carries a separator is taken as given — that is the pinned-plugin case, which names
+// its binary outright.
+//
+// The inherited fallback is deliberate. What closes the plugin-redirection hazard is withholding
+// DOCKER_CONFIG and HOME from the child, since that directory is operator-mounted data that the
+// Docker CLI reads plugin settings out of. Refusing to look outside the standard directories would
+// defend against something else entirely — whoever controls the agent's startup environment, which
+// is whoever starts the agent — and would cost a native agent its Compose: a snap, Homebrew or Nix
+// install of the Docker CLI lives nowhere in that list, and the agent would report a permanent
+// "Compose is not available here" on a host that has it, naming directories the operator cannot
+// change.
+func lookPath(name string) (string, error) {
+	if strings.ContainsRune(name, os.PathSeparator) {
+		return name, nil
+	}
+
+	for _, dir := range filepath.SplitList(probePath) {
+		candidate := filepath.Join(dir, name)
+
+		info, err := os.Stat(candidate)
+		if err == nil && !info.IsDir() && info.Mode().Perm()&0o111 != 0 {
+			return candidate, nil
+		}
+	}
+
+	found, err := exec.LookPath(name)
+	if err != nil {
+		return "", refuse("%s was not found in %s, nor on the agent's own PATH", name, probePath)
+	}
+
+	return found, nil
+}
 
 // versionShape is deliberately loose: it rejects an empty answer, a usage message, or a shell error
 // leaking through, without pretending to know how a future plugin numbers itself.
 var versionShape = regexp.MustCompile(`^v?\d+\.\d+`)
 
+// DefaultPluginPath is where Runhold's own agent image installs the pinned Compose plugin.
+const DefaultPluginPath = "/usr/local/lib/docker/cli-plugins/docker-compose"
+
 // ProbeCLI reports the Compose plugin version the agent can actually invoke.
 //
 // `version --short` rather than `version`: it is the only form whose output is a bare version, so a
 // changed banner cannot be misread as a changed version.
-func ProbeCLI(ctx context.Context, run Runner) (string, error) {
-	out, err := run(ctx, "docker", "compose", "version", "--short")
+//
+// pluginPath is invoked directly when it exists, which is what keeps this probe off the Docker
+// CLI's plugin resolution — resolution consults directories the operator controls, so a probe that
+// used it would be running a binary of someone else's choosing on every heartbeat, and would also
+// be reporting a version for a different binary than a refresh will run. Only when no plugin is
+// installed at that path does this fall back to `docker compose`, which is the honest way to
+// answer "is Compose available at all" on a host that installed it some other way.
+//
+// A timeout is not a refusal. A refusal says the answer will not change; a context that expired
+// says nothing about Compose at all, and reporting it as a refusal would show a slow probe as a
+// settled decision.
+func ProbeCLI(ctx context.Context, run Runner, pluginPath string) (string, error) {
+	name, args := composeCommand(pluginPath)
+
+	out, err := run(ctx, name, args...)
 	if err != nil {
-		return "", refuse("`docker compose version --short` failed: %v", err)
+		ctxErr := ctx.Err()
+		if ctxErr != nil {
+			return "", fmt.Errorf("compose CLI probe interrupted: %w", ctxErr)
+		}
+
+		return "", refuse("`%s %s` failed: %v", name, strings.Join(args, " "), err)
 	}
 
 	version := strings.TrimSpace(string(out))
@@ -72,6 +172,19 @@ func ProbeCLI(ctx context.Context, run Runner) (string, error) {
 	}
 
 	return version, nil
+}
+
+// composeCommand chooses how to invoke Compose: the pinned plugin by absolute path when it is
+// installed there, otherwise the CLI's own plugin resolution.
+func composeCommand(pluginPath string) (name string, args []string) {
+	if pluginPath != "" {
+		_, err := os.Stat(pluginPath)
+		if err == nil {
+			return pluginPath, []string{"version", "--short"}
+		}
+	}
+
+	return "docker", []string{"compose", "version", "--short"}
 }
 
 // ProbeReadable checks that every path the project depends on can be opened.
