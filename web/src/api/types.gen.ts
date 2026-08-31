@@ -1784,6 +1784,8 @@ export interface paths {
                             items: components["schemas"]["Workload"][];
                             /** @description Matching workloads, before pagination. */
                             total: number;
+                            /** @description Every Compose project in the inventory, sorted — not just the ones on this page, so a project picker built from it can still offer the project the current page happens to exclude. */
+                            projects: string[];
                             counts: components["schemas"]["WorkloadChipCounts"];
                         };
                     };
@@ -2951,14 +2953,23 @@ export interface components {
             imageDigests?: string[];
             /** @description The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6 runs image checks against them — unpopulated rather than defaulted, since "no answer" and "up to date" are different facts. */
             updateState?: string | null;
+            /** @description What Runhold would do about updateState — the same decision vocabulary the services endpoint uses (`allowed`, `blocked`, `informational`, `unsafe`, `skipped`, `unknown`). Null whenever updateState is, since a decision about no answer is not an answer. */
+            updateDecision?: string | null;
+            /** @description Operator-facing explanation of updateState, shown in the update badge's tooltip. */
+            updateReason?: string | null;
+            /** @description Docker's own Swarm rollout status verbatim — `updating`, `paused`, `completed`, `rollback_started` and friends — or null when Swarm is reporting no rollout, which is always the case for Compose and standalone workloads. Distinct from updateState: a service can be mid-rollback with a perfectly current image, or outdated with no rollout running. Clients gate overlapping mutations (restart, digest refresh) on this field. */
+            rolloutState?: string | null;
             /** @description Why a digest refresh is unavailable for this workload, or null when it is not. */
             refreshBlockedReason?: string | null;
             /** @description Condition badges, from the fixed vocabulary in the design system. */
             flags: string[];
+            /** @description Node hostnames, already resolved — the projection joins nodes itself, and falls back to the node ID only when no node row carries that ID. */
             nodes: string[];
             agentIds: string[];
             /** @description True when any agent backing this workload is offline, so actions are unavailable. */
             stale: boolean;
+            /** @description True when `runhold.prune.protect` is set on the workload — on any backing instance for Compose services and grouped containers, since removing the group would take the protected instance with it. Removal is refused unless an admin sends an explicit override, which is audited. */
+            protected: boolean;
             /** @description When Docker created the workload. Null for Swarm services: the Engine API reports no creation time for a service, and substituting the collection timestamp would be a different fact wearing this field's name. */
             createdAt?: string | null;
         };

@@ -22,7 +22,6 @@ package workloads
 import (
 	"encoding/json"
 	"net/http"
-	"slices"
 	"sort"
 	"strings"
 
@@ -32,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/rollout"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
 
@@ -53,11 +53,15 @@ type workloadJSON struct {
 	ImageRefs            []string `json:"imageRefs,omitempty"`
 	ImageDigests         []string `json:"imageDigests,omitempty"`
 	UpdateState          *string  `json:"updateState"`
+	UpdateDecision       *string  `json:"updateDecision"`
+	UpdateReason         *string  `json:"updateReason"`
+	RolloutState         *string  `json:"rolloutState"`
 	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
 	Flags                []string `json:"flags"`
 	Nodes                []string `json:"nodes"`
 	AgentIDs             []string `json:"agentIds"`
 	Stale                bool     `json:"stale"`
+	Protected            bool     `json:"protected"`
 	CreatedAt            *string  `json:"createdAt"`
 }
 
@@ -68,9 +72,13 @@ type chipCountsJSON struct {
 }
 
 type listResponse struct {
-	Items  []workloadJSON `json:"items"`
-	Total  int            `json:"total"`
-	Counts chipCountsJSON `json:"counts"`
+	Items []workloadJSON `json:"items"`
+	Total int            `json:"total"`
+	// Projects is every Compose project in the inventory, not just the ones on this page — a project
+	// picker built from the page would lose the option that filters to a project the page does not
+	// contain, which is exactly the option an operator is reaching for.
+	Projects []string       `json:"projects"`
+	Counts   chipCountsJSON `json:"counts"`
 }
 
 // ImageDefaults supplies the configured label defaults, so a service's update policy is read here
@@ -129,9 +137,10 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
 	encErr := json.NewEncoder(resp).Encode(listResponse{
-		Items:  items,
-		Total:  len(matched),
-		Counts: counts,
+		Items:    items,
+		Total:    len(matched),
+		Projects: projectNames(all),
+		Counts:   counts,
 	})
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode workloads", encErr)
@@ -204,6 +213,17 @@ func (hdl *Handler) project(req *http.Request) ([]workload, error) {
 	return derive(snap, buildLookups(snap, hdl.imageDefaults())), nil
 }
 
+// projectNames lists the distinct Compose projects present, sorted so the picker does not reorder
+// itself between polls.
+func projectNames(all []workload) []string {
+	names := make([]string, 0, len(all))
+	for idx := range all {
+		names = append(names, all[idx].Project)
+	}
+
+	return uniqueSorted(names)
+}
+
 // filters are the narrowing query parameters, all optional.
 type filters struct {
 	search  string
@@ -266,15 +286,19 @@ const (
 	chipUpdatesAvailable = "updatesAvailable"
 )
 
-// needsAttention is the spec's exact formula: failed, or carrying the rollback flag. Deliberately
-// not "anything not running" — a paused or scaled-to-zero workload with no rollback is not a
-// problem, and sweeping it in would make the chip a count nobody can act on.
+// needsAttention is the spec's exact formula: failed, or rolling back right now. Deliberately not
+// "anything not running" — a paused or scaled-to-zero workload with no rollback is not a problem,
+// and sweeping it in would make the chip a count nobody can act on.
+//
+// The rollback test is the live state, not the rollback-detected badge: that badge is also raised
+// for "rollback_completed", and counting a finished rollback would park a recovered service in the
+// chip until Docker overwrote the field.
 func needsAttention(wkl *workload) bool {
 	if wkl.Status == statusFailed {
 		return true
 	}
 
-	return slices.Contains(wkl.Flags, "rollback-detected")
+	return rollout.IsActive(wkl.RolloutState)
 }
 
 func updatesAvailable(wkl *workload) bool {
@@ -382,6 +406,7 @@ func toJSON(wkl *workload) workloadJSON {
 		Nodes:           orEmpty(wkl.Nodes),
 		AgentIDs:        orEmpty(wkl.AgentIDs),
 		Stale:           wkl.Stale,
+		Protected:       wkl.Protected,
 	}
 
 	if wkl.Project != "" {
@@ -396,6 +421,20 @@ func toJSON(wkl *workload) workloadJSON {
 	// yet (Phase 6 adds them), and reporting "current" would claim an answer nobody computed.
 	if wkl.UpdateState != "" {
 		rec.UpdateState = &wkl.UpdateState
+	}
+
+	// Only a Swarm service has one at all, and only while Docker is reporting a rollout: an empty
+	// string would read as a rollout state named "", which is not a state Docker has.
+	if wkl.RolloutState != "" {
+		rec.RolloutState = &wkl.RolloutState
+	}
+
+	if wkl.UpdateDecision != "" {
+		rec.UpdateDecision = &wkl.UpdateDecision
+	}
+
+	if wkl.UpdateReason != "" {
+		rec.UpdateReason = &wkl.UpdateReason
 	}
 
 	if wkl.RefreshBlockedReason != "" {

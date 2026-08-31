@@ -18,16 +18,18 @@
   -->
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { useQuery } from '@tanstack/vue-query'
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
 import { Boxes, FilterX } from '@lucide/vue'
-import { serviceKeys, listServices } from '@/api/services'
-import { nodeKeys, listNodes } from '@/api/nodes'
-import { useOfflineAgents } from '@/composables/useOfflineAgents'
-import { useServiceNodes } from '@/composables/useServiceNodes'
-import { isActiveRollback, serviceStatus } from '@/lib/serviceStatus'
+import {
+  listWorkloads,
+  workloadKeys,
+  type ListWorkloadsResponse,
+  type Workload,
+  type WorkloadChip,
+} from '@/api/workloads'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -37,99 +39,148 @@ import FilterChip from '@/components/FilterChip.vue'
 const { t } = useI18n()
 const route = useRoute()
 
-type Filter = 'all' | 'attention' | 'updates'
+// The chip vocabulary is the server's. The page used to compute these itself over the first 200
+// services it happened to fetch, which made every tally a statement about a page rather than about
+// the cluster.
+const VALID_CHIPS = new Set<WorkloadChip>(['all', 'needsAttention', 'updatesAvailable'])
 
-const VALID_FILTERS = new Set<Filter>(['all', 'attention', 'updates'])
-
-function routeFilter(): Filter {
-  const raw = route.query.filter
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value && VALID_FILTERS.has(value as Filter) ? (value as Filter) : 'all'
+// The page shipped with filter=attention/updates in its query vocabulary, so any bookmark carrying
+// the old spelling still lands on the filter it names instead of a silently unfiltered list.
+const CHIP_ALIASES: Record<string, WorkloadChip> = {
+  attention: 'needsAttention',
+  updates: 'updatesAvailable',
 }
 
+function routeChip(): WorkloadChip {
+  const raw = route.query.filter
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (!value) return 'all'
+  if (VALID_CHIPS.has(value as WorkloadChip)) return value as WorkloadChip
+
+  return CHIP_ALIASES[value] ?? 'all'
+}
+
+type TypeFilter = '' | Workload['type']
+
+// One page is a screenful of cards several times over; "Load more" fetches the next one. Pages are
+// requested by offset rather than by a growing limit: the server clamps limit to 500, so a growing
+// window would stop growing at 500 while still offering the button — the same silent truncation
+// this page exists to remove, moved to a larger number.
+const PAGE_SIZE = 60
+
 const searchQuery = ref('')
-const activeFilter = ref<Filter>(routeFilter())
+const debouncedSearch = ref('')
+const activeChip = ref<WorkloadChip>(routeChip())
+const typeFilter = ref<TypeFilter>('')
+const projectFilter = ref('')
 
-const { data, isPending, isError } = useQuery({
-  queryKey: serviceKeys.list(),
-  queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
+// Server-side search means one request per keystroke without this.
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(searchQuery, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    debouncedSearch.value = value.trim()
+  }, 250)
 })
 
-const { offlineAgents } = useOfflineAgents()
-const { byService: nodeMap, reachableByService } = useServiceNodes()
+onBeforeUnmount(() => clearTimeout(searchTimer))
 
-const { data: nodesData } = useQuery({
-  queryKey: nodeKeys.list(),
-  queryFn: ({ signal }) => listNodes({}, signal),
-})
-
-const nodeHostnameById = computed(() => {
-  const m = new Map<string, string>()
-  for (const n of nodesData.value ?? []) m.set(n.nodeId, n.hostname)
-  return m
-})
-
-const services = computed(() => data.value?.items ?? [])
-
-const offlineNodeIds = computed(() => new Set(offlineAgents.value.map((a) => a.nodeId).filter(Boolean)))
-
-// Backend flags is authoritative when present (groupServiceNodeIDs in
-// internal/api/services/handler.go) — checked first so this fails closed while the client-side
-// task/node join below is still pending or has errored (both default to empty arrays, which would
-// otherwise read as "not stale"). The client-side join only considers each service's *current*
-// allocation (reachableByService, desiredState === 'running'), not retained historical tasks —
-// otherwise a service rescheduled off a since-offline node would keep tripping this on its old
-// task history.
-const staleServiceIds = computed(() => {
-  const stale = new Set<string>()
-  for (const service of services.value) {
-    if (service.flags?.includes('agent-offline')) stale.add(service.serviceId)
-  }
-  for (const [serviceId, nodes] of reachableByService.value) {
-    if (nodes.some((n) => offlineNodeIds.value.has(n))) stale.add(serviceId)
-  }
-  return stale
-})
-
-const UPDATE_STATES_AVAILABLE = new Set(['update-available'])
-
-const tallies = computed(() => ({
-  all: services.value.length,
-  attention: services.value.filter(
-    (s) => serviceStatus(s) === 'failed' || isActiveRollback(s),
-  ).length,
-  updates: services.value.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? '')).length,
+// Every narrowing is part of the key, so changing one starts a fresh first page rather than keeping
+// pages fetched under a filter that no longer applies.
+const queryParams = computed(() => ({
+  search: debouncedSearch.value || undefined,
+  type: typeFilter.value || undefined,
+  project: projectFilter.value || undefined,
+  chip: activeChip.value,
+  limit: PAGE_SIZE,
 }))
 
-const filtered = computed(() => {
-  let list = services.value
+const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  queryKey: computed(() => workloadKeys.list(queryParams.value)),
+  queryFn: ({ pageParam, signal }) =>
+    listWorkloads({ ...queryParams.value, offset: pageParam as number }, signal),
+  initialPageParam: 0,
+  getNextPageParam: (lastPage: ListWorkloadsResponse, pages: ListWorkloadsResponse[]) => {
+    const loaded = pages.reduce((count, page) => count + page.items.length, 0)
 
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.trim().toLowerCase()
-    // fallow-ignore-next-line complexity
-    list = list.filter((s) => {
-      if (s.name.toLowerCase().includes(q)) return true
-      if (s.imageRef.toLowerCase().includes(q)) return true
-      if ((s.stackName ?? '').toLowerCase().includes(q)) return true
-      const nodeIds = nodeMap.value.get(s.serviceId) ?? []
-      return nodeIds.some((id) => (nodeHostnameById.value.get(id) ?? '').toLowerCase().includes(q))
-    })
-  }
+    // A page that came back empty ends the list even if total disagrees: the projection is
+    // recomputed per request, so a shrinking inventory must not leave the button asking forever.
+    if (lastPage.items.length === 0 || loaded >= lastPage.total) return undefined
 
-  if (activeFilter.value === 'attention') {
-    list = list.filter(
-      (s) => serviceStatus(s) === 'failed' || isActiveRollback(s),
-    )
-  } else if (activeFilter.value === 'updates') {
-    list = list.filter((s) => UPDATE_STATES_AVAILABLE.has(s.updateState ?? ''))
-  }
-
-  return list
+    return loaded
+  },
+  // Filtering is a narrowing of what is already on screen; replacing the list with skeletons on
+  // every chip click would make the page flicker through a loading state it does not need.
+  placeholderData: keepPreviousData,
 })
+
+// The totals and the project list describe the whole matching set, so the newest page's copy is the
+// current answer — an earlier page's is a snapshot of an older request.
+const latestPage = computed(() => data.value?.pages.at(-1))
+
+const workloads = computed(() => data.value?.pages.flatMap((page) => page.items) ?? [])
+const total = computed(() => latestPage.value?.total ?? 0)
+const counts = computed(
+  () => latestPage.value?.counts ?? { all: 0, needsAttention: 0, updatesAvailable: 0 },
+)
+const projects = computed(() => latestPage.value?.projects ?? [])
+
+const hasMore = computed(() => hasNextPage.value)
+
+// Grouping is over the loaded page, and says so in the heading counts: the server sorts by name, so
+// a project's cards are not guaranteed to be contiguous across pages. Selecting the project itself
+// is the way to see all of it, which is what the heading does.
+type ProjectGroup = { project: string; items: Workload[] }
+
+const grouped = computed<ProjectGroup[]>(() => {
+  const byProject = new Map<string, Workload[]>()
+
+  for (const workload of workloads.value) {
+    const key = workload.project ?? ''
+    const bucket = byProject.get(key)
+    if (bucket) bucket.push(workload)
+    else byProject.set(key, [workload])
+  }
+
+  const projectGroups = [...byProject.entries()]
+    .filter(([project]) => project !== '')
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([project, items]) => ({ project, items }))
+
+  const ungrouped = byProject.get('') ?? []
+
+  // Ungrouped last: Swarm services and standalone containers have no project, and leading with them
+  // would push the projects — the thing the grouping exists to show — below the fold.
+  return ungrouped.length ? [...projectGroups, { project: '', items: ungrouped }] : projectGroups
+})
+
+// A single section is not a grouping; showing one heading over the whole list would be chrome that
+// says nothing.
+const showGroupHeadings = computed(() => grouped.value.length > 1)
+
+const hasFilters = computed(
+  () =>
+    !!searchQuery.value.trim() ||
+    activeChip.value !== 'all' ||
+    typeFilter.value !== '' ||
+    projectFilter.value !== '',
+)
 
 function clearFilters() {
   searchQuery.value = ''
-  activeFilter.value = 'all'
+  debouncedSearch.value = ''
+  activeChip.value = 'all'
+  typeFilter.value = ''
+  projectFilter.value = ''
+}
+
+function selectProject(project: string) {
+  projectFilter.value = projectFilter.value === project ? '' : project
+}
+
+function loadMore() {
+  void fetchNextPage()
 }
 </script>
 
@@ -158,29 +209,89 @@ function clearFilters() {
 
       <div class="filter-chips">
         <FilterChip
-          :active="activeFilter === 'all'"
-          :count="tallies.all"
-          @click="activeFilter = 'all'"
+          :active="activeChip === 'all'"
+          :count="counts.all"
+          @click="activeChip = 'all'"
         >
           {{ t('workloads.page.filter.all') }}
         </FilterChip>
         <FilterChip
-          :active="activeFilter === 'attention'"
-          :count="tallies.attention"
-          @click="activeFilter = 'attention'"
+          :active="activeChip === 'needsAttention'"
+          :count="counts.needsAttention"
+          @click="activeChip = 'needsAttention'"
         >
           {{ t('workloads.page.filter.attention') }}
         </FilterChip>
         <FilterChip
-          :active="activeFilter === 'updates'"
-          :count="tallies.updates"
-          @click="activeFilter = 'updates'"
+          :active="activeChip === 'updatesAvailable'"
+          :count="counts.updatesAvailable"
+          @click="activeChip = 'updatesAvailable'"
         >
           {{ t('workloads.page.filter.updates') }}
         </FilterChip>
       </div>
 
-      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ services.length }}</span>
+      <span class="fb-count">
+        {{ workloads.length }} {{ t('common.of') }} {{ total }}
+      </span>
+    </div>
+
+    <div
+      class="filterbar filterbar--secondary"
+      role="group"
+      :aria-label="t('workloads.page.typeFilterAriaLabel')"
+    >
+      <div class="filter-chips">
+        <FilterChip
+          :active="typeFilter === ''"
+          @click="typeFilter = ''"
+        >
+          {{ t('workloads.page.type.all') }}
+        </FilterChip>
+        <FilterChip
+          :active="typeFilter === 'swarm'"
+          @click="typeFilter = 'swarm'"
+        >
+          {{ t('workloads.page.type.swarm') }}
+        </FilterChip>
+        <FilterChip
+          :active="typeFilter === 'compose'"
+          @click="typeFilter = 'compose'"
+        >
+          {{ t('workloads.page.type.compose') }}
+        </FilterChip>
+        <FilterChip
+          :active="typeFilter === 'standalone'"
+          @click="typeFilter = 'standalone'"
+        >
+          {{ t('workloads.page.type.standalone') }}
+        </FilterChip>
+      </div>
+    </div>
+
+    <div
+      v-if="projects.length"
+      class="filterbar filterbar--secondary"
+      role="group"
+      :aria-label="t('workloads.page.projectFilterAriaLabel')"
+    >
+      <span class="fb-label">{{ t('workloads.page.project.label') }}</span>
+      <div class="filter-chips">
+        <FilterChip
+          :active="projectFilter === ''"
+          @click="projectFilter = ''"
+        >
+          {{ t('workloads.page.project.all') }}
+        </FilterChip>
+        <FilterChip
+          v-for="project in projects"
+          :key="project"
+          :active="projectFilter === project"
+          @click="selectProject(project)"
+        >
+          {{ project }}
+        </FilterChip>
+      </div>
     </div>
 
     <template v-if="isPending">
@@ -199,25 +310,60 @@ function clearFilters() {
       {{ t('workloads.page.error') }}
     </div>
 
-    <template v-else-if="filtered.length">
-      <div
-        class="cardgrid"
-        role="list"
-        :aria-label="t('workloads.page.listAriaLabel')"
+    <template v-else-if="workloads.length">
+      <section
+        v-for="group in grouped"
+        :key="group.project || 'ungrouped'"
+        class="group"
       >
-        <WorkloadCard
-          v-for="service in filtered"
-          :key="service.serviceId"
-          :service="service"
-          :stale="staleServiceIds.has(service.serviceId)"
-          :node-ids="nodeMap.get(service.serviceId) ?? []"
-        />
+        <h2
+          v-if="showGroupHeadings"
+          class="group__head"
+        >
+          <button
+            v-if="group.project"
+            type="button"
+            class="group__filter"
+            :aria-pressed="projectFilter === group.project"
+            @click="selectProject(group.project)"
+          >
+            {{ group.project }}
+          </button>
+          <span v-else>{{ t('workloads.page.project.ungrouped') }}</span>
+          <span class="group__count">{{ group.items.length }}</span>
+        </h2>
+
+        <div
+          class="cardgrid"
+          role="list"
+          :aria-label="group.project || t('workloads.page.listAriaLabel')"
+        >
+          <WorkloadCard
+            v-for="workload in group.items"
+            :key="workload.id"
+            :workload="workload"
+          />
+        </div>
+      </section>
+
+      <div
+        v-if="hasMore"
+        class="loadmore"
+      >
+        <button
+          type="button"
+          class="loadmore__btn"
+          :disabled="isFetchingNextPage"
+          @click="loadMore"
+        >
+          {{ t('workloads.page.loadMore') }}
+        </button>
       </div>
     </template>
 
     <!-- filtered to zero -->
     <EmptyState
-      v-else-if="services.length > 0"
+      v-else-if="hasFilters"
       :heading="t('workloads.page.empty.noMatch.heading')"
       :cta-label="t('workloads.page.empty.noMatch.cta')"
       @cta="clearFilters"
@@ -273,15 +419,94 @@ function clearFilters() {
   flex-wrap: wrap;
 }
 
+.filterbar--secondary {
+  margin-bottom: var(--space-3);
+}
+
 .filter-chips {
   display: flex;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .fb-count {
   font-size: var(--text-caption);
   color: var(--fg-faint);
   margin-left: auto;
+}
+
+.fb-label {
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin-bottom: var(--space-5);
+}
+
+.group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-muted);
+  margin: 0;
+}
+
+.group__filter {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.group__filter:hover {
+  color: var(--fg);
+}
+
+.group__filter:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.group__count {
+  font-size: var(--text-caption);
+  color: var(--fg-faint);
+}
+
+.loadmore {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-5);
+}
+
+.loadmore__btn {
+  height: 30px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.loadmore__btn:hover {
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+
+.loadmore__btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .cardgrid {

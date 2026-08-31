@@ -53,6 +53,15 @@ func Phase(svc *db.Service) (phase string, rollingBack bool) {
 	return strings.TrimPrefix(state, statePrefix), true
 }
 
+// IsActive reports whether a swarm.UpdateState value describes a rollback still in progress.
+//
+// "rollback_completed" is deliberately not one: a rollback that finished is history, and treating it
+// as ongoing would keep a service that recovered hours ago in the operator's needs-attention list
+// forever. The web UI draws the same line (isActiveRollback in web/src/lib/serviceStatus.ts).
+func IsActive(state string) bool {
+	return state == statePrefix+"started" || state == statePrefix+"paused"
+}
+
 // IsRollback reports whether Docker last recorded a rollback for this service.
 func IsRollback(svc *db.Service) bool {
 	_, rollingBack := Phase(svc)

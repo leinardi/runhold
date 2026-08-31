@@ -71,8 +71,11 @@ underlying signals, the following placeholders are used:
 
 **Filter chip definitions at v0.1 vs. target state:**
 
-- **Needs attention** — `status === 'failed' || flags includes 'rollback-detected'`. At v0.1 the rollback flag is
+- **Needs attention** — `status === 'failed' || a rollback is still in progress`. At v0.1 the rollback signal is
   not emitted, so the count reflects only failed services; the full definition is reached in v0.5.
+  A *finished* rollback (`rollback_completed`) does not count: the `rollback-detected` badge is raised
+  for it too, so counting the badge would keep a service that recovered hours ago in this chip until
+  Docker happened to overwrite the field. The chip counts `rollback_started` and `rollback_paused`.
 - **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
   `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
 
@@ -87,13 +90,38 @@ A shared filter bar sits above the grid:
 - **Search** — live substring match against name, image reference, and node name. The `✕` button clears the input.
 - **Chips** — mutually exclusive status filters with live counts:
     - **All** — no filter applied.
-    - **Needs attention** — `status === 'failed' || flags includes 'rollback-detected'` (exact
-      formula above; not every non-running or degraded workload — e.g. a `paused`/`pending`
-      service with no rollback flag does not count).
+    - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
+      above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
+      no rollback does not count).
     - **Updates available** — workloads with a same-reference digest available (update-available state). Release/major detection is v0.7.
-- **Tally** — "X of Y" count updates as filters change.
+- **Type row** (v0.6) — `All types` / `Swarm` / `Compose` / `Standalone`, narrowing the list to one
+  workload kind. Independent of the status chips: the two combine.
+- **Project row** (v0.6) — `All projects` plus one chip per Compose project, from the server's full
+  project list rather than the loaded page, so the chip for a project the current page excludes is
+  still offered. Selecting the active project again clears the filter.
+- **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, counts, sorting
+  and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a
+  client cannot filter, count or order what pagination never sent it.
+- **Load more** — appears while more matches remain, and fetches the next page at a fixed page size
+  by offset. The window is deliberately not grown instead: the server clamps `limit`, so a growing
+  window would stop growing at that clamp while the button kept offering more. A page that comes
+  back empty ends the list whatever the total said. Changing any filter starts again from the first
+  page.
 - **Empty state** — when no cards match, the `<Empty>` component replaces the grid entirely with a "Clear filters" link. See
   [Error, empty, and loading states](error-empty-loading-states.md).
+
+### Project Grouping (v0.6)
+
+`object-model.md` §6.2 makes **Project** a first-class Compose object, so the grid is sectioned by it
+whenever more than one section exists:
+
+- One section per Compose project present on the loaded page, ordered by project name, each headed by
+  the project name and the number of cards in it. The heading is a button that filters to that project.
+- Workloads with no project — Swarm services and standalone containers — form a final `No project`
+  section, last so the projects stay above the fold.
+- A single section renders no heading: one heading over the whole list is chrome that says nothing.
+- Grouping is over the loaded page. The server orders by name, so a large project's cards may span
+  pages; selecting the project is what shows all of it, which is what the heading does.
 
 ## Quick Actions
 

@@ -81,11 +81,24 @@ type workload struct {
 	ImageRefs       []string
 	ImageDigests    []string
 	UpdateState     string
-	Flags           []string
-	Nodes           []string
-	AgentIDs        []string
-	Stale           bool
-	CreatedAt       string
+	// UpdateDecision and UpdateReason explain UpdateState in the badge's own vocabulary — why the
+	// state is what it is, and what Runhold would do about it. Without them the list badge loses the
+	// tooltip the services endpoint has always carried, which is where "why can't I update this?"
+	// gets answered.
+	UpdateDecision string
+	UpdateReason   string
+	// RolloutState is Docker's own swarm rollout status ("updating", "rollback_started"), which is a
+	// different question from UpdateState's image freshness. Clients gate overlapping mutations on
+	// it, so dropping it here would let an operator restart a service mid-rollout.
+	RolloutState string
+	Flags        []string
+	Nodes        []string
+	AgentIDs     []string
+	Stale        bool
+	CreatedAt    string
+	// Protected is true when runhold.prune.protect is set on the workload — on any backing instance
+	// for the grouped kinds, since removing the group would take the protected instance with it.
+	Protected bool
 	// RefreshBlockedReason is non-empty when a digest refresh is unavailable, and says why.
 	RefreshBlockedReason string
 }
@@ -114,20 +127,26 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	check := imagestate.WorstCheck(
 		lkp.checksByRef[imagestate.ResolvedImageRef(svc, lkp.imageDefaults)],
 	)
-	policyState, _, _ := imagestate.Derive(svc, check, lkp.imageDefaults)
+	policyState, _, policyReason := imagestate.Derive(svc, check, lkp.imageDefaults)
 
 	wkl := workload{
 		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
 		// the two derived kinds carry a prefix.
-		ID:          workloadid.Swarm(svc.ServiceID),
-		Type:        typeSwarm,
-		Name:        svc.Name,
-		Status:      swarmStatus(svc, tasks),
-		UpdateState: policyState,
+		ID:           workloadid.Swarm(svc.ServiceID),
+		Type:         typeSwarm,
+		Name:         svc.Name,
+		Status:       swarmStatus(svc, tasks),
+		UpdateState:  policyState,
+		RolloutState: svc.UpdateState.String,
+		UpdateReason: policyReason,
 		// The services table has no creation time — Swarm does not report one — so this stays
 		// empty rather than substituting the collection timestamp, which would be a different
 		// fact wearing the same name.
 		CreatedAt: "",
+	}
+
+	if policyState != "" {
+		wkl.UpdateDecision = string(imagecheck.DecisionForState(policyState, policyReason))
 	}
 
 	if svc.ReplicasDesired.Valid {
@@ -176,6 +195,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	// svc.AgentID is deliberately not added: like a task's, it names the agent that reported the
 	// service, which for a Swarm service is a manager rather than any node running it.
 	wkl.Stale = anyAgentOffline(wkl.AgentIDs, lkp)
+	wkl.Protected = labels.IsProtected(serviceLabels(svc))
 	wkl.Flags = serviceFlags(svc, &wkl, lkp)
 	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl)
 
@@ -313,8 +333,14 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 		g.failed = true
 	}
 
-	if !labels.Read(containerLabels(cont), labels.Defaults{}).Managed {
+	lbls := containerLabels(cont)
+
+	if !labels.Read(lbls, labels.Defaults{}).Managed {
 		g.unmanage = true
+	}
+
+	if labels.IsProtected(lbls) {
+		g.workload.Protected = true
 	}
 
 	if cont.NodeID.Valid && cont.NodeID.String != "" {
@@ -499,13 +525,7 @@ func serviceFlags(svc *db.Service, wkl *workload, lkp *lookups) []string {
 		flags = appendUnique(flags, "rollback-detected")
 	}
 
-	var lblMap map[string]string
-
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
-
-	if !labels.Read(lblMap, labels.Defaults{}).Managed {
+	if !labels.Read(serviceLabels(svc), labels.Defaults{}).Managed {
 		flags = appendUnique(flags, "unmanaged-resource")
 	}
 
@@ -514,6 +534,18 @@ func serviceFlags(svc *db.Service, wkl *workload, lkp *lookups) []string {
 	}
 
 	return flags
+}
+
+func serviceLabels(svc *db.Service) map[string]string {
+	if !svc.Labels.Valid || svc.Labels.String == "" {
+		return nil
+	}
+
+	var lbls map[string]string
+
+	_ = json.Unmarshal([]byte(svc.Labels.String), &lbls)
+
+	return lbls
 }
 
 func containerLabels(cont *db.Container) map[string]string {

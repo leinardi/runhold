@@ -707,7 +707,7 @@ components:
         One deployable unit as an operator thinks of it: a Swarm service, a Compose service, or a
         standalone container. It is a projection over the inventory tables, computed inside one read
         transaction — the whole point of the endpoint is that every field describes the same moment.
-      required: [id, type, name, status, imageRef, imageState, flags, nodes, agentIds, stale]
+      required: [id, type, name, status, imageRef, imageState, flags, nodes, agentIds, stale, protected]
       properties:
         id:
           type: string
@@ -780,6 +780,26 @@ components:
             The image-policy outcome. Absent for Compose and standalone workloads until v0.6 Phase 6
             runs image checks against them — unpopulated rather than defaulted, since "no answer" and
             "up to date" are different facts.
+        updateDecision:
+          type: string
+          nullable: true
+          description: >-
+            What Runhold would do about updateState — the same decision vocabulary the services
+            endpoint uses (`allowed`, `blocked`, `informational`, `unsafe`, `skipped`, `unknown`).
+            Null whenever updateState is, since a decision about no answer is not an answer.
+        updateReason:
+          type: string
+          nullable: true
+          description: Operator-facing explanation of updateState, shown in the update badge's tooltip.
+        rolloutState:
+          type: string
+          nullable: true
+          description: >-
+            Docker's own Swarm rollout status verbatim — `updating`, `paused`, `completed`,
+            `rollback_started` and friends — or null when Swarm is reporting no rollout, which is
+            always the case for Compose and standalone workloads. Distinct from updateState: a
+            service can be mid-rollback with a perfectly current image, or outdated with no rollout
+            running. Clients gate overlapping mutations (restart, digest refresh) on this field.
         refreshBlockedReason:
           type: string
           nullable: true
@@ -793,6 +813,9 @@ components:
           type: array
           items:
             type: string
+          description: >-
+            Node hostnames, already resolved — the projection joins nodes itself, and falls back to
+            the node ID only when no node row carries that ID.
         agentIds:
           type: array
           items:
@@ -800,6 +823,13 @@ components:
         stale:
           type: boolean
           description: True when any agent backing this workload is offline, so actions are unavailable.
+        protected:
+          type: boolean
+          description: >-
+            True when `runhold.prune.protect` is set on the workload — on any backing instance for
+            Compose services and grouped containers, since removing the group would take the
+            protected instance with it. Removal is refused unless an admin sends an explicit
+            override, which is audited.
         createdAt:
           type: string
           nullable: true
@@ -2967,7 +2997,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total, counts]
+                required: [items, total, projects, counts]
                 properties:
                   items:
                     type: array
@@ -2976,6 +3006,14 @@ paths:
                   total:
                     type: integer
                     description: Matching workloads, before pagination.
+                  projects:
+                    type: array
+                    items:
+                      type: string
+                    description: >-
+                      Every Compose project in the inventory, sorted — not just the ones on this
+                      page, so a project picker built from it can still offer the project the
+                      current page happens to exclude.
                   counts:
                     $ref: "#/components/schemas/WorkloadChipCounts"
         "401":

@@ -26,6 +26,7 @@ import { relativeToISO, DEMO_NOW } from './time'
 import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget, DLNodePrune } from './dataset'
 import { DL } from './dataset'
 import { formatPruneResultDetail } from '@/lib/pruneFormat'
+import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 
 type Agent = components['schemas']['Agent']
 type Me = components['schemas']['Me']
@@ -33,6 +34,7 @@ type Node = components['schemas']['Node']
 type Service = components['schemas']['Service']
 type Task = components['schemas']['Task']
 type Container = components['schemas']['Container']
+type Workload = components['schemas']['Workload']
 type Network = components['schemas']['Network']
 type ResourceConsumer = components['schemas']['ResourceConsumer']
 type SafeToRemove = components['schemas']['SafeToRemove']
@@ -772,6 +774,250 @@ export function nodePrunePlanData(id: string): NodePrunePlan | undefined {
     prune,
     prunePolicy,
   }
+}
+
+// ─── Workloads projection ──────────────────────────────────────────────────
+//
+// Mirrors internal/api/workloads: Swarm services, Compose services grouped by (agent, project,
+// service), and the standalone containers that back neither. Demo mode has to project it here for
+// the same reason the server does — there is no workloads table on either side.
+
+function nodeHostname(id: string | null | undefined): string {
+  if (!id) return ''
+
+  return NODE_BY_ID.get(id)?.hostname ?? id
+}
+
+function agentOffline(agentIds: string[]): boolean {
+  return agentIds.some(id => AGENT_BY_ID.get(id)?.status === 'offline')
+}
+
+function serviceWorkloadStatus(svc: Service): Workload['status'] {
+  const desired = svc.replicasDesired ?? 0
+  const running = svc.replicasRunning ?? 0
+  if (svc.mode === 'global') return running === 0 ? 'exited' : 'running'
+  if (desired === 0) return 'exited'
+  if (running === 0) return 'failed'
+
+  return running < desired ? 'pending' : 'running'
+}
+
+const CONTAINER_WORKLOAD_STATUS: Record<string, Workload['status']> = {
+  running: 'running',
+  restarting: 'restarting',
+  paused: 'paused',
+  created: 'pending',
+  exited: 'exited',
+  dead: 'failed',
+}
+
+// The catalog key is runhold.prune.protect (internal/labels), and the projection reads exactly it.
+function isProtectedFixture(labels?: Record<string, string> | null): boolean {
+  return labels?.['runhold.prune.protect'] === 'true'
+}
+
+function uniqueStrings(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values)].filter((v): v is string => !!v)
+}
+
+// Where a service is actually running: its live tasks only, and the agent on the node executing
+// each one — not the manager that reported the task, which is what task.agentId names.
+function servicePlacement(svc: Service): { nodes: string[]; agentIds: string[] } {
+  const live = ALL_TASKS.filter(t => t.serviceId === svc.serviceId && t.desiredState === 'running')
+
+  return {
+    nodes: uniqueStrings(live.map(t => nodeHostname(t.nodeId))),
+    agentIds: uniqueStrings(live.map(t => ALL_AGENTS.find(a => a.nodeId === t.nodeId)?.agentId)),
+  }
+}
+
+// A Swarm service's image and update facts. rolloutState is Docker's own rollout status, which the
+// fixtures carry on the forensics block, and is a different question from image freshness.
+function serviceImageFacts(
+  svc: Service,
+): Pick<Workload, 'imageRef' | 'imageDigest' | 'imageState' | 'updateState' | 'rolloutState'> {
+  return {
+    imageRef: svc.imageRef,
+    imageDigest: svc.imageDigest ?? null,
+    imageState: 'uniform',
+    updateState: svc.updateState ?? null,
+    rolloutState: (svc as { forensics?: DLWorkloadForensics }).forensics?.updateState ?? null,
+  }
+}
+
+function serviceToWorkload(svc: Service): Workload {
+  const { nodes, agentIds } = servicePlacement(svc)
+  const flags = svc.flags ?? []
+  const stale = flags.includes('agent-offline') || agentOffline(agentIds)
+
+  return {
+    ...serviceImageFacts(svc),
+    id: swarmWorkloadId(svc.serviceId),
+    type: 'swarm',
+    name: svc.name,
+    project: null,
+    status: serviceWorkloadStatus(svc),
+    replicasDesired: svc.replicasDesired ?? null,
+    replicasRunning: svc.replicasRunning ?? null,
+    refreshBlockedReason: stale ? 'an agent backing this workload is offline' : null,
+    flags,
+    nodes,
+    agentIds,
+    stale,
+    protected: isProtectedFixture(svc.labels),
+    createdAt: null,
+  }
+}
+
+// The identity of a container-backed workload: a Compose service is (agent, project, service), a
+// standalone container is (agent, container), and its name is the one an operator would recognise.
+function containerIdentity(cont: Container): Pick<Workload, 'id' | 'type' | 'name' | 'project'> {
+  if (cont.composeProject && cont.composeService) {
+    return {
+      id: composeWorkloadId(cont.agentId ?? '', cont.composeProject, cont.composeService),
+      type: 'compose',
+      name: cont.composeService,
+      project: cont.composeProject,
+    }
+  }
+
+  return {
+    id: standaloneWorkloadId(cont.agentId ?? '', cont.containerId),
+    type: 'standalone',
+    name: cont.name.replace(/^\//, ''),
+    project: null,
+  }
+}
+
+function groupStatus(cont: Container, group: Container[], running: number): Workload['status'] {
+  if (running === 0) return CONTAINER_WORKLOAD_STATUS[cont.status] ?? 'pending'
+
+  return running < group.length ? 'pending' : 'running'
+}
+
+// One image or a statement that there is not one. A group can run two references after a partial
+// up, and naming either of them would be a confident answer to a question with no answer.
+function groupImages(group: Container[]): Pick<Workload, 'imageRef' | 'imageState' | 'imageRefs'> {
+  const refs = uniqueStrings(group.map(c => c.imageRef))
+
+  if (refs.length > 1) return { imageRef: '', imageState: 'mixed', imageRefs: refs }
+
+  return { imageRef: refs[0] ?? '', imageState: 'uniform' }
+}
+
+function containerToWorkload(cont: Container, group: Container[]): Workload {
+  const agentIds = uniqueStrings(group.map(c => c.agentId))
+  const running = group.filter(c => c.status === 'running').length
+  const stale = agentOffline(agentIds)
+  const images = groupImages(group)
+
+  return {
+    ...containerIdentity(cont),
+    ...images,
+    status: groupStatus(cont, group, running),
+    replicasDesired: group.length,
+    replicasRunning: running,
+    imageDigest: null,
+    // Compose and standalone image checks are v0.6 Phase 6 — unpopulated rather than defaulted, so
+    // the demo does not claim an answer the product does not have yet.
+    updateState: null,
+    rolloutState: null,
+    refreshBlockedReason: images.imageState === 'mixed'
+      ? 'the backing instances run different images; there is no single current digest to refresh'
+      : 'digest refresh is not available for this workload type',
+    flags: stale ? ['agent-offline'] : [],
+    nodes: uniqueStrings(group.map(c => nodeHostname(c.nodeId))),
+    agentIds,
+    stale,
+    protected: group.some(c => isProtectedFixture(c.labels)),
+    createdAt: cont.createdAt ?? null,
+  }
+}
+
+function containerWorkloads(): Workload[] {
+  const groups = new Map<string, Container[]>()
+  const result: Workload[] = []
+
+  for (const cont of ALL_CONTAINERS) {
+    // A container backing a Swarm task is an instance of a service already listed.
+    if (cont.serviceId || cont.taskId) continue
+
+    if (!cont.composeProject || !cont.composeService) {
+      result.push(containerToWorkload(cont, [cont]))
+      continue
+    }
+
+    const key = `${cont.agentId}\u0000${cont.composeProject}\u0000${cont.composeService}`
+    const bucket = groups.get(key)
+    if (bucket) bucket.push(cont)
+    else groups.set(key, [cont])
+  }
+
+  for (const group of groups.values()) result.push(containerToWorkload(group[0]!, group))
+
+  return result
+}
+
+const ALL_WORKLOADS: Workload[] = [
+  ...ALL_SERVICES.map(serviceToWorkload),
+  ...containerWorkloads(),
+]
+
+function workloadMatchesSearch(w: Workload, search: string): boolean {
+  if (!search) return true
+  const needle = search.toLowerCase()
+
+  return [w.name, w.imageRef, ...w.nodes, ...(w.imageRefs ?? [])]
+    .some(v => v.toLowerCase().includes(needle))
+}
+
+const ACTIVE_ROLLBACK = new Set(['rollback_started', 'rollback_paused'])
+
+function workloadNeedsAttention(w: Workload): boolean {
+  return w.status === 'failed' || ACTIVE_ROLLBACK.has(w.rolloutState ?? '')
+}
+
+function workloadHasUpdate(w: Workload): boolean {
+  return w.updateState === 'update-available'
+}
+
+export function listWorkloadsData(params: URLSearchParams): {
+  items: Workload[]
+  total: number
+  projects: string[]
+  counts: { all: number; needsAttention: number; updatesAvailable: number }
+} {
+  const type = params.get('type')
+  const project = params.get('project')
+  const search = (params.get('search') ?? '').trim()
+
+  const narrowed = ALL_WORKLOADS.filter(w =>
+    (!type || w.type === type) &&
+    (!project || w.project === project) &&
+    workloadMatchesSearch(w, search),
+  )
+
+  const counts = {
+    all: narrowed.length,
+    needsAttention: narrowed.filter(workloadNeedsAttention).length,
+    updatesAvailable: narrowed.filter(workloadHasUpdate).length,
+  }
+
+  const chip = params.get('chip')
+  let matched = narrowed
+  if (chip === 'needsAttention') matched = narrowed.filter(workloadNeedsAttention)
+  else if (chip === 'updatesAvailable') matched = narrowed.filter(workloadHasUpdate)
+
+  const sorted = [...matched].sort((a, b) => a.name.localeCompare(b.name))
+  const page = paginate(sorted, params)
+
+  const projects = [...new Set(ALL_WORKLOADS.map(w => w.project).filter(Boolean) as string[])].sort()
+
+  return { items: page.items, total: page.total, projects, counts }
+}
+
+export function getWorkloadData(id: string): Workload | undefined {
+  return ALL_WORKLOADS.find(w => w.id === id)
 }
 
 export function listServicesData(params: URLSearchParams): { items: Service[]; total: number } {

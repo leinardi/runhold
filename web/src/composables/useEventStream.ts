@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { useAuthToken } from '@/api/auth'
 import { serviceKeys } from '@/api/services'
+import { workloadKeys } from '@/api/workloads'
 import { nodeKeys } from '@/api/nodes'
 import { containerKeys } from '@/api/containers'
 import { agentKeys } from '@/api/agents'
@@ -82,17 +83,26 @@ function buildWsUrl(token: string | null): string {
   return token ? `${base}?token=${encodeURIComponent(token)}` : base
 }
 
+type QueryClient = ReturnType<typeof useQueryClient>
+
+// Three events say the same thing about one service — this service changed, and so did every list
+// that derives from it. Written out three times it was three chances to update two of them.
+function invalidateService(queryClient: QueryClient, serviceId?: string) {
+  if (serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId) })
+  void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+  void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+}
+
 function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
   return {
     'inventory.updated': () => {
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
       void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'service.status_changed': (payload) => {
-      const p = payload as GenericPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
     },
     // A Swarm rollout transition (updating → paused → rollback_*). It feeds both the forensics
     // panel and the timeline's swarm lane, neither of which is refreshed by any other event.
@@ -104,11 +114,13 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       }
       // The rollback-detected condition badge is derived server-side, so the grid is stale too.
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'container.status_changed': (payload) => {
       const p = payload as GenericPayload | undefined
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'agent.status_changed': () => {
       void queryClient.invalidateQueries({ queryKey: agentKeys.all })
@@ -118,6 +130,7 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       // changes — not just the agents/nodes lists themselves.
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     // Audit entries are one of the service timeline's lanes. The payload does not name the
     // service in a stable shape, so every open timeline is refreshed rather than one.
@@ -147,18 +160,15 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       // result, so services/containers go stale too — not just the images list.
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'digest_refresh.applied': (payload) => {
-      const p = payload as GenericPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
       void queryClient.invalidateQueries({ queryKey: imageKeys.all })
       void queryClient.invalidateQueries({ queryKey: auditKeys.all })
     },
     'digest_refresh.skipped': (payload) => {
-      const p = payload as GenericPayload | undefined
-      if (p?.serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(p.serviceId) })
-      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)
     },
     'digest_refresh.failed': (payload) => {
       const p = payload as GenericPayload | undefined
@@ -171,6 +181,7 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       toast.error(`Registry auth failed for ${label}`)
       void queryClient.invalidateQueries({ queryKey: imageKeys.all })
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
     'job.run_started': () => void queryClient.invalidateQueries({ queryKey: maintenanceKeys.all }),
     'job.run_completed': (payload) => {

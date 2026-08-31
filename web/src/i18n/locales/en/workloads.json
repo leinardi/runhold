@@ -11,6 +11,20 @@
         "attention": "Needs attention",
         "updates": "Updates available"
       },
+      "typeFilterAriaLabel": "Filter workloads by type",
+      "projectFilterAriaLabel": "Filter workloads by Compose project",
+      "type": {
+        "all": "All types",
+        "swarm": "Swarm",
+        "compose": "Compose",
+        "standalone": "Standalone"
+      },
+      "project": {
+        "label": "Project",
+        "all": "All projects",
+        "ungrouped": "No project"
+      },
+      "loadMore": "Load more",
       "error": "Failed to load workloads.",
       "empty": {
         "noMatch": {
@@ -33,15 +47,18 @@
         "inspect": "Inspect",
         "copyId": "Copy workload ID",
         "forceRefresh": "Force refresh against policy",
-        "stop": "Stop",
         "remove": "Remove",
         "refreshDigest": "Refresh digest",
         "moreActions": "More actions"
       },
+      "mixedImages": "{count} different images",
       "hint": {
         "agentOffline": "Agent offline",
         "adminOnly": "Admin role required",
-        "inFlight": "Update in progress — wait for completion"
+        "inFlight": "Update in progress — wait for completion",
+        "swarmOnly": "Available for Swarm services only",
+        "mixedImages": "Instances run different images — no single digest to refresh",
+        "protected": "Protected by runhold.prune.protect"
       }
     },
     "detail": {

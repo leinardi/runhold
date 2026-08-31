@@ -22,7 +22,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
-import { Box, Boxes, Copy, MoreHorizontal, RefreshCw, Square } from '@lucide/vue'
+import { Box, Boxes, Copy, MoreHorizontal, RefreshCw } from '@lucide/vue'
 import { workloadActions, type WorkloadActionCtx, type WorkloadActionTarget } from '@/actions/actionDefs'
 import {
   DropdownMenuRoot as RootDropdownMenu,
@@ -32,7 +32,7 @@ import {
   DropdownMenuItem as RootDropdownMenuItem,
   DropdownMenuSeparator as RootDropdownMenuSeparator,
 } from 'reka-ui'
-import type { Service } from '@/api/services'
+import type { Workload } from '@/api/workloads'
 import { serviceKeys } from '@/api/services'
 import { containerKeys } from '@/api/containers'
 import { taskKeys } from '@/api/tasks'
@@ -41,7 +41,6 @@ import { restartService, deleteService, refreshDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import { useSession } from '@/composables/useSession'
-import { serviceStatus } from '@/lib/serviceStatus'
 import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
@@ -54,9 +53,7 @@ import RuntimeDrawer from './RuntimeDrawer.vue'
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 
 const props = defineProps<{
-  service: Service
-  stale?: boolean
-  nodeIds?: string[]
+  workload: Workload
 }>()
 
 const { t } = useI18n()
@@ -69,47 +66,50 @@ const showConfirm = ref(false)
 const showRuntime = ref(false)
 const runtimeTab = ref<RuntimeTab>('inspect')
 
-const isProtected = computed(() => props.service.labels?.['runhold.protect'] === 'true')
-// fallow-ignore-next-line complexity
-const isStandalone = computed(() =>
-  props.service.mode !== 'replicated' &&
-  props.service.mode !== 'global' &&
-  props.service.mode !== 'replicated-job' &&
-  props.service.mode !== 'global-job' &&
-  !props.service.stackName,
-)
+// The server decides the type; the card no longer infers it from a service's mode and stack, which
+// could only ever describe Swarm services and guessed at the other two.
+const workloadType = computed(() => props.workload.type)
+const isStandalone = computed(() => props.workload.type === 'standalone')
+const isSwarm = computed(() => props.workload.type === 'swarm')
 
-// fallow-ignore-next-line complexity
-const workloadType = computed(() => {
-  if (
-    props.service.mode === 'replicated' ||
-    props.service.mode === 'global' ||
-    props.service.mode === 'replicated-job' ||
-    props.service.mode === 'global-job'
-  ) return 'swarm' as const
-  if (props.service.stackName) return 'compose' as const
-  return 'standalone' as const
-})
+// A Swarm workload's id is its service id, unchanged — that is what makes the existing service
+// endpoints reachable from here. The other kinds carry an encoded identity no service endpoint
+// understands, which is why their actions are held until the Compose work lands.
+const serviceId = computed(() => (isSwarm.value ? props.workload.id : ''))
+
+const stale = computed(() => props.workload.stale)
+
+const isProtected = computed(() => props.workload.protected)
 
 const subLine = computed(() => {
-  const r = props.service.replicasRunning ?? 0
-  const d = props.service.replicasDesired ?? 0
-  return `${r}/${d} · —`
+  const running = props.workload.replicasRunning ?? 0
+  const desired = props.workload.replicasDesired ?? 0
+
+  return `${running}/${desired} · —`
 })
 
-const computedStatus = computed(() => serviceStatus(props.service))
+const computedStatus = computed(() => props.workload.status)
 
-const driftFlags = computed(() => props.service.flags ?? [])
+const driftFlags = computed(() => props.workload.flags ?? [])
+
+// Mixed images have no single reference to show. Reporting one of them would be a confident answer
+// to a question with no answer, so the card says so instead.
+const imageLabel = computed(() =>
+  props.workload.imageState === 'mixed'
+    ? t('workloads.card.mixedImages', { count: props.workload.imageRefs?.length ?? 0 })
+    : props.workload.imageRef,
+)
 
 const overridableStates = ['semver-pinned', 'monitor']
 
 const showForceRefresh = computed(() => {
-  const u = props.service.updateState
-  return !!u && overridableStates.includes(u)
+  const state = props.workload.updateState
+
+  return isSwarm.value && !!state && overridableStates.includes(state)
 })
 
 const showRefreshDigest = computed(() =>
-  props.service.updateState === 'update-available',
+  isSwarm.value && props.workload.updateState === 'update-available',
 )
 
 // Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
@@ -118,23 +118,47 @@ const showRefreshDigest = computed(() =>
 // completed/rollback_completed are terminal, not in-flight; an absent updateState means the
 // service has no update history at all.
 const inFlightUpdateStates = new Set(['updating', 'paused', 'rollback_started', 'rollback_paused'])
-const inFlight = computed(() => {
-  const state = props.service.forensics?.updateState
-  return !!state && inFlightUpdateStates.has(state)
-})
+const inFlight = computed(() =>
+  inFlightUpdateStates.has(props.workload.rolloutState ?? ''),
+)
 
 // Refresh digest and Force refresh both dispatch to admin-only endpoints (server.go's adminRouter
 // group), so both must gate on isAdmin too — not just agent-offline/in-flight — or a viewer sees
 // an enabled button that 403s on click.
-const refreshDigestBlocked = computed(() => props.stale === true || !isAdmin.value || inFlight.value)
+// refreshBlockedReason is the server's own answer — mixed images, an offline agent, a pinned or
+// monitor-only policy, or a workload type whose refresh does not exist yet. It is preferred over any
+// reason derived here, because the server is the one that would refuse the request.
+const refreshDigestBlocked = computed(
+  () => !!props.workload.refreshBlockedReason || !isAdmin.value || inFlight.value,
+)
 const refreshDigestBlockedHint = computed(() => {
-  if (props.stale) return staleTooltip
+  if (props.workload.refreshBlockedReason) return props.workload.refreshBlockedReason
   if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+
   return t('workloads.card.hint.inFlight')
 })
 
+// Force refresh overrides a policy, not a fact. The two policy reasons the server sends —
+// "semver-pinned, a refresh needs an explicit override" and "monitor-only" — are exactly what this
+// action exists to override, so gating on them would disable the override with the policy it
+// overrides. Mixed images are not a policy: a group running two images has no single current digest
+// to refresh from, so there is nothing for an override to target and the action stays blocked.
+const isMixedImages = computed(() => props.workload.imageState === 'mixed')
+
+const forceRefreshBlocked = computed(
+  () => stale.value || !isAdmin.value || inFlight.value || isMixedImages.value,
+)
+const forceRefreshHint = computed(() => {
+  if (stale.value) return staleTooltip
+  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+  if (inFlight.value) return t('workloads.card.hint.inFlight')
+  if (isMixedImages.value) return t('workloads.card.hint.mixedImages')
+
+  return null
+})
+
 function navigateToDetail() {
-  void router.push(`/workloads/${props.service.serviceId}`)
+  void router.push(`/workloads/${props.workload.id}`)
 }
 
 function handleKeyDown(e: KeyboardEvent) {
@@ -148,28 +172,28 @@ async function handleRestart(e: Event) {
   e.stopPropagation()
   if (inFlight.value) return
   try {
-    await restartService(props.service.serviceId)
-    toast.success(t('toast.workload.restartStarted', { name: props.service.name }), {
+    await restartService(serviceId.value)
+    toast.success(t('toast.workload.restartStarted', { name: props.workload.name }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.restartError', { name: props.service.name })))
+    toast.error(errorMessage(err, t('toast.workload.restartError', { name: props.workload.name })))
   }
 }
 
 async function handleRemove() {
   try {
-    await deleteService(props.service.serviceId)
-    toast.success(t('toast.workload.removeSuccess', { name: props.service.name }), { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' })
+    await deleteService(serviceId.value)
+    toast.success(t('toast.workload.removeSuccess', { name: props.workload.name }), { actionLabel: t('common.action.viewInActivity'), actionTo: '/activity' })
     void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
     void queryClient.invalidateQueries({ queryKey: containerKeys.all })
     void queryClient.invalidateQueries({ queryKey: taskKeys.all })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.removeError', { name: props.service.name })))
+    toast.error(errorMessage(err, t('toast.workload.removeError', { name: props.workload.name })))
   }
 }
 
@@ -182,7 +206,7 @@ function openRuntime(e: Event, tab: RuntimeTab) {
 async function handleCopyId(e: Event) {
   e.stopPropagation()
   try {
-    await navigator.clipboard.writeText(props.service.serviceId)
+    await navigator.clipboard.writeText(props.workload.id)
     toast.success(t('toast.workload.idCopied'))
   } catch {
     toast.error(t('toast.workload.idCopyError'))
@@ -192,15 +216,15 @@ async function handleCopyId(e: Event) {
 async function doRefreshDigest(force: boolean) {
   if (inFlight.value) return
   try {
-    await refreshDigest(props.service.serviceId, force)
-    toast.success(t('toast.workload.digestRefresh.success', { name: props.service.name }), {
+    await refreshDigest(serviceId.value, force)
+    toast.success(t('toast.workload.digestRefresh.success', { name: props.workload.name }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(props.service.serviceId) })
+    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.service.name })))
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.workload.name })))
   }
 }
 
@@ -222,11 +246,11 @@ const logsIcon = workloadActions.find((def) => def.id === 'logs')!.icon
 const inspectIcon = workloadActions.find((def) => def.id === 'inspect')!.icon
 
 function actionCtx(): WorkloadActionCtx {
-  return { isBlocked: props.stale === true, isAdmin: isAdmin.value }
+  return { isBlocked: props.workload.stale, isAdmin: isAdmin.value }
 }
 
 function actionTarget(): WorkloadActionTarget {
-  return { serviceId: props.service.serviceId, name: props.service.name }
+  return { serviceId: serviceId.value, name: props.workload.name }
 }
 
 // Restart/remove dispatch to admin-only endpoints (server.go's adminRouter group) — gating
@@ -234,8 +258,11 @@ function actionTarget(): WorkloadActionTarget {
 const restartActionDef = workloadActions.find((def) => def.id === 'restart')!
 const restartIcon = restartActionDef.icon
 const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
-const restartDisabled = computed(() => !!restartReasonCode.value || inFlight.value)
+const restartDisabled = computed(
+  () => !isSwarm.value || !!restartReasonCode.value || inFlight.value,
+)
 const restartHint = computed(() => {
+  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (restartReasonCode.value === 'agentOffline') return staleTooltip
   if (restartReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
   if (inFlight.value) return t('workloads.card.hint.inFlight')
@@ -245,20 +272,37 @@ const restartHint = computed(() => {
 const removeActionDef = workloadActions.find((def) => def.id === 'remove')!
 const removeIcon = removeActionDef.icon
 const removeReasonCode = computed(() => removeActionDef.blockedReason(actionTarget(), actionCtx()))
-const removeBlocked = computed(() => !!removeReasonCode.value || isProtected.value)
+const removeBlocked = computed(
+  () => !isSwarm.value || !!removeReasonCode.value || isProtected.value,
+)
 const removeHint = computed(() => {
+  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (removeReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
   if (removeReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
+  if (isProtected.value) return t('workloads.card.hint.protected')
   return null
 })
+
+// Logs, Inspect and Terminal open RuntimeDrawer with target-type="service" and this card's
+// serviceId, which is empty for the two derived kinds. An empty service id is not a narrower
+// request but an unfiltered one — listTasks drops a falsy filter — so Terminal would offer every
+// running task in the cluster and auto-attach when exactly one came back. Their per-kind sources
+// arrive with the instance actions in 4.6.
+const logsDisabled = computed(() => !isSwarm.value || stale.value)
+const logsHint = computed(() =>
+  isSwarm.value ? staleTooltip : t('workloads.card.hint.swarmOnly'),
+)
+
+const inspectDisabled = computed(() => !isSwarm.value)
 
 // Terminal gating sourced from the shared action def (actions/actionDefs.ts) so the card and
 // the command palette never drift on when terminal access is blocked.
 const terminalActionDef = workloadActions.find((def) => def.id === 'terminal')!
 const terminalIcon = terminalActionDef.icon
 const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
-const terminalDisabled = computed(() => !!terminalReasonCode.value)
+const terminalDisabled = computed(() => !isSwarm.value || !!terminalReasonCode.value)
 const terminalHint = computed(() => {
+  if (!isSwarm.value) return t('workloads.card.hint.swarmOnly')
   if (terminalReasonCode.value === 'agentOffline') return t('workloads.card.hint.agentOffline')
   if (terminalReasonCode.value === 'adminOnly') return t('workloads.card.hint.adminOnly')
   return null
@@ -270,7 +314,7 @@ const terminalHint = computed(() => {
     class="wcard"
     role="button"
     tabindex="0"
-    :aria-label="t('workloads.card.openAriaLabel', { name: service.name })"
+    :aria-label="t('workloads.card.openAriaLabel', { name: workload.name })"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >
@@ -285,7 +329,7 @@ const terminalHint = computed(() => {
       </span>
       <div class="wcard-id">
         <div class="nm">
-          {{ service.name }}
+          {{ workload.name }}
         </div>
         <div class="sub faint mono">
           {{ subLine }}
@@ -307,26 +351,26 @@ const terminalHint = computed(() => {
     <!-- Fields -->
     <div class="wcard-fields">
       <span class="fk">{{ t('common.field.image') }}</span>
-      <span class="fv mono img">{{ service.imageRef }}</span>
+      <span class="fv mono img">{{ imageLabel }}</span>
       <span class="fk">{{ t('common.field.update') }}</span>
       <span class="fv">
         <UpdateBadge
-          :update-status="service.updateState ?? 'current'"
-          :decision="service.decision ?? undefined"
-          :reason="service.reason ?? undefined"
+          :update-status="workload.updateState ?? undefined"
+          :decision="workload.updateDecision ?? undefined"
+          :reason="workload.updateReason ?? undefined"
           :stale="stale"
         />
       </span>
       <span class="fk">{{ t('common.field.nodes') }}</span>
       <span class="fv">
         <span
-          v-if="nodeIds && nodeIds.length"
+          v-if="workload.nodes.length"
           class="nodechips"
         >
           <NodeChip
-            v-for="n in nodeIds"
+            v-for="n in workload.nodes"
             :key="n"
-            :node-id="n"
+            :fallback="n"
           />
         </span>
         <span
@@ -344,12 +388,12 @@ const terminalHint = computed(() => {
       <div
         class="qa"
         role="toolbar"
-        :aria-label="t('workloads.card.actionsAriaLabel', { name: service.name })"
+        :aria-label="t('workloads.card.actionsAriaLabel', { name: workload.name })"
       >
         <!-- Logs -->
         <span
-          v-if="stale"
-          :title="staleTooltip"
+          v-if="logsDisabled"
+          :title="logsHint"
         >
           <Button
             variant="card-action"
@@ -425,13 +469,15 @@ const terminalHint = computed(() => {
               :side-offset="6"
               @click.stop
             >
-              <!-- Inspect — always enabled -->
+              <!-- Inspect — Swarm only until the per-kind sources land (4.6) -->
               <RootDropdownMenuItem
                 as-child
+                :disabled="inspectDisabled"
                 @select.prevent
               >
                 <button
                   class="ovf-item"
+                  :disabled="inspectDisabled || undefined"
                   @click="openRuntime($event, 'inspect')"
                 >
                   <component
@@ -439,6 +485,10 @@ const terminalHint = computed(() => {
                     :size="15"
                   />
                   {{ t('workloads.card.action.inspect') }}
+                  <span
+                    v-if="inspectDisabled"
+                    class="ovf-hint"
+                  >{{ t('workloads.card.hint.swarmOnly') }}</span>
                 </button>
               </RootDropdownMenuItem>
 
@@ -483,42 +533,25 @@ const terminalHint = computed(() => {
               <RootDropdownMenuItem
                 v-if="showForceRefresh"
                 as-child
-                :disabled="refreshDigestBlocked"
+                :disabled="forceRefreshBlocked"
                 @select.prevent
               >
                 <button
                   class="ovf-item"
-                  :disabled="refreshDigestBlocked || undefined"
+                  :disabled="forceRefreshBlocked || undefined"
                   @click="handleForceRefresh"
                 >
                   <RefreshCw :size="15" />
                   {{ t('workloads.card.action.forceRefresh') }}
                   <span
-                    v-if="refreshDigestBlocked"
+                    v-if="forceRefreshHint"
                     class="ovf-hint"
-                  >{{ refreshDigestBlockedHint }}</span>
+                  >{{ forceRefreshHint }}</span>
                 </button>
               </RootDropdownMenuItem>
 
-              <!-- Stop — standalone and compose workloads (v0.6+) -->
-              <RootDropdownMenuItem
-                v-if="workloadType !== 'swarm'"
-                as-child
-                :disabled="stale"
-                @select.prevent
-              >
-                <button
-                  class="ovf-item"
-                  :disabled="stale || undefined"
-                >
-                  <Square :size="15" />
-                  {{ t('workloads.card.action.stop') }}
-                  <span
-                    v-if="stale"
-                    class="ovf-hint"
-                  >{{ t('workloads.card.hint.agentOffline') }}</span>
-                </button>
-              </RootDropdownMenuItem>
+              <!-- Stop is an instance action (4.6) and has no dispatch yet, so it is not offered:
+                   an enabled control that does nothing is worse than an absent one. -->
 
               <RootDropdownMenuSeparator class="ovf-sep" />
 
@@ -581,7 +614,7 @@ const terminalHint = computed(() => {
   <ConfirmDangerDialog
     :open="showConfirm"
     :title="t('workloads.dialog.removeTitle')"
-    :description="t('workloads.dialog.removeDescription', { name: service.name })"
+    :description="t('workloads.dialog.removeDescription', { name: workload.name })"
     :confirm-label="t('workloads.dialog.removeConfirm')"
     :protected="isProtected"
     :what-will-happen="[
@@ -596,9 +629,9 @@ const terminalHint = computed(() => {
   <RuntimeDrawer
     :open="showRuntime"
     target-type="service"
-    :target-id="service.serviceId"
-    :title="service.name"
-    :subtitle="service.imageRef"
+    :target-id="serviceId"
+    :title="workload.name"
+    :subtitle="workload.imageRef"
     :initial-tab="runtimeTab"
     @close="showRuntime = false"
   />

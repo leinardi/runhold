@@ -207,6 +207,20 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
   })
 
+  it.each([
+    'inventory.updated',
+    'service.status_changed',
+    'service.update_status_changed',
+    'container.status_changed',
+    'agent.status_changed',
+    'image.check_completed',
+    'digest_refresh.applied',
+    'digest_refresh.skipped',
+  ])('%s invalidates the workloads projection', (type) => {
+    fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
+  })
+
   it('audit.event invalidates audit and every open service timeline', () => {
     fireMessage({ type: 'audit.event' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['audit'] })

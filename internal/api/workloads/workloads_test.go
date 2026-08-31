@@ -49,6 +49,10 @@ type workloadJSON struct {
 	ImageState      string   `json:"imageState"`
 	ImageRefs       []string `json:"imageRefs"`
 	UpdateState     *string  `json:"updateState"`
+	UpdateDecision  *string  `json:"updateDecision"`
+	UpdateReason    *string  `json:"updateReason"`
+	RolloutState    *string  `json:"rolloutState"`
+	Protected       bool     `json:"protected"`
 	RefreshBlocked  *string  `json:"refreshBlockedReason"`
 	Flags           []string `json:"flags"`
 	Nodes           []string `json:"nodes"`
@@ -56,9 +60,10 @@ type workloadJSON struct {
 }
 
 type listJSON struct {
-	Items  []workloadJSON `json:"items"`
-	Total  int            `json:"total"`
-	Counts struct {
+	Items    []workloadJSON `json:"items"`
+	Total    int            `json:"total"`
+	Projects []string       `json:"projects"`
+	Counts   struct {
 		All              int `json:"all"`
 		NeedsAttention   int `json:"needsAttention"`
 		UpdatesAvailable int `json:"updatesAvailable"`
@@ -525,6 +530,247 @@ func TestWorkloads_InstanceStatesAreDistinguished(t *testing.T) {
 	}
 }
 
+// TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks: the rollback-detected badge is also raised
+// for "rollback_completed", so counting the badge would park a service that recovered hours ago in
+// the operator's attention list until Docker happened to overwrite the field.
+func TestWorkloads_NeedsAttentionCountsOnlyLiveRollbacks(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-live", name: "live", mode: "replicated", image: "api:stable",
+		desired: 1, running: 1, rollout: "rollback_paused",
+	})
+	seedService(t, queries, &serviceSeed{
+		id: "svc-done", name: "done", mode: "replicated", image: "api:stable",
+		desired: 1, running: 1, rollout: "rollback_completed",
+	})
+
+	// The read replaces replicas_running with a live task count, so a service with no running task
+	// is failed — which would make both of these need attention for the wrong reason.
+	seedTask(t, queries, &taskSeed{
+		id: "task-live", serviceID: "svc-live", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-done", serviceID: "svc-done", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+
+	list := listWorkloads(t, queries, "")
+
+	if list.Counts.NeedsAttention != 1 {
+		t.Errorf("needsAttention = %d, want 1: only the rollback still in progress",
+			list.Counts.NeedsAttention)
+	}
+
+	got := namesOf(listWorkloads(t, queries, "?chip=needsAttention").Items)
+	if strings.Join(got, ",") != "live" {
+		t.Errorf("chip=needsAttention = %v, want [live]", got)
+	}
+}
+
+// TestWorkloads_RolloutStateIsReportedSeparately: a client gates overlapping mutations on Docker's
+// rollout status, which is a different question from image freshness. Both are reported, because
+// answering one with the other calls a mid-rollout service up to date, or an outdated one busy.
+func TestWorkloads_RolloutStateIsReportedSeparately(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
+		desired: 1, running: 1, rollout: "updating",
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	byName := map[string]workloadJSON{}
+	for _, item := range listWorkloads(t, queries, "").Items {
+		byName[item.Name] = item
+	}
+
+	api := byName["api"]
+	if api.RolloutState == nil || *api.RolloutState != "updating" {
+		t.Errorf("rolloutState = %v, want updating", api.RolloutState)
+	}
+
+	// An in-flight rollout is not an image-policy answer, and reporting it as one would show
+	// "updating" where the update badge belongs.
+	if api.UpdateState != nil {
+		t.Errorf("updateState = %v, want absent: no image check has run", *api.UpdateState)
+	}
+
+	// A container has no Swarm rollout at all, and "" would read as a state Docker does not have.
+	if byName["solo"].RolloutState != nil {
+		t.Errorf("rolloutState = %v, want null for a standalone container",
+			*byName["solo"].RolloutState)
+	}
+}
+
+// TestWorkloads_ProtectLabelIsProjected: removal is refused for a protected workload, so the UI has
+// to know before it offers the button. The label is runhold.prune.protect — the card used to read a
+// runhold.protect that matches nothing, which reported every protected workload as unprotected.
+func TestWorkloads_ProtectLabelIsProjected(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
+		desired: 1, running: 1, labels: `{"runhold.prune.protect":"true"}`,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+	// Only the second instance carries the label: removing the group would take it with them, so
+	// the group is protected.
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-1", name: "media-web-1", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-2", name: "media-web-2", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+		labels: `{"runhold.prune.protect":"true"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	byName := map[string]workloadJSON{}
+	for _, item := range listWorkloads(t, queries, "").Items {
+		byName[item.Name] = item
+	}
+
+	if !byName["api"].Protected {
+		t.Error("a service labeled runhold.prune.protect must be reported as protected")
+	}
+
+	if !byName["web"].Protected {
+		t.Error("a Compose group with one protected instance must be reported as protected")
+	}
+
+	if byName["solo"].Protected {
+		t.Error("an unlabelled container must not be reported as protected")
+	}
+}
+
+// TestWorkloads_ProjectListIsNotLimitedToThePage: the project picker is built from this list, and a
+// list drawn from the page would drop the option that filters to a project the page excludes —
+// exactly the option an operator reaches for.
+func TestWorkloads_ProjectListIsNotLimitedToThePage(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-a", name: "alpha-web", project: "alpha", service: "web",
+		image: "nginx:1", status: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-z", name: "zulu-web", project: "zulu", service: "web",
+		image: "nginx:1", status: "running",
+	})
+
+	list := listWorkloads(t, queries, "?limit=1")
+
+	if len(list.Items) != 1 {
+		t.Fatalf("items = %d, want the one-item page", len(list.Items))
+	}
+
+	if strings.Join(list.Projects, ",") != "alpha,zulu" {
+		t.Errorf("projects = %v, want both projects sorted", list.Projects)
+	}
+
+	// Nor to the filter already applied: a picker rebuilt from the filtered set would collapse to
+	// the project just chosen, leaving no way back to the other one.
+	filtered := listWorkloads(t, queries, "?project=alpha")
+
+	if strings.Join(filtered.Projects, ",") != "alpha,zulu" {
+		t.Errorf("projects under ?project=alpha = %v, want both projects", filtered.Projects)
+	}
+}
+
+// TestWorkloads_UpdateStateCarriesItsExplanation: the badge's tooltip is where "why can't I update
+// this?" is answered. A state with no decision and no reason renders a badge that states a
+// conclusion and refuses to explain it.
+func TestWorkloads_UpdateStateCarriesItsExplanation(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	// Digest-pinned: there is no mutable tag to re-resolve, which is a state the projection can
+	// derive without any image check having run.
+	const pinned = "api@sha256:" +
+		"1111111111111111111111111111111111111111111111111111111111111111"
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: pinned, desired: 1, running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: pinned,
+		current: "running", desired: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if item.UpdateState == nil || *item.UpdateState != "pinned" {
+		t.Fatalf("updateState = %v, want pinned", item.UpdateState)
+	}
+
+	if item.UpdateDecision == nil || *item.UpdateDecision == "" {
+		t.Error("a reported update state must carry the decision the badge labels it with")
+	}
+
+	if item.UpdateReason == nil || *item.UpdateReason == "" {
+		t.Error("a reported update state must carry the reason the badge explains it with")
+	}
+}
+
+// TestWorkloads_NodesAreHostnames: the projection joins nodes so the client does not have to. A
+// bare node ID here would reach the UI as a truncated hex string where a hostname belongs.
+func TestWorkloads_NodesAreHostnames(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedNode(t, queries, "node-1", "worker-alpha-01")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:stable", desired: 1, running: 1,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+
+	item := listWorkloads(t, queries, "").Items[0]
+
+	if strings.Join(item.Nodes, ",") != "worker-alpha-01" {
+		t.Errorf("nodes = %v, want the hostname", item.Nodes)
+	}
+}
+
 // --- helpers ---------------------------------------------------------------------------------
 
 type containerSeed struct {
@@ -677,6 +923,8 @@ type serviceSeed struct {
 	image   string
 	desired int64
 	running int64
+	labels  string
+	rollout string
 }
 
 type taskSeed struct {
@@ -699,6 +947,8 @@ func seedService(t *testing.T, queries *db.Queries, seed *serviceSeed) {
 		ReplicasDesired: sql.NullInt64{Int64: seed.desired, Valid: true},
 		ReplicasRunning: sql.NullInt64{Int64: seed.running, Valid: true},
 		ImageRef:        seed.image,
+		Labels:          sql.NullString{String: seed.labels, Valid: seed.labels != ""},
+		UpdateState:     sql.NullString{String: seed.rollout, Valid: seed.rollout != ""},
 		CollectedAt:     time.Now().UTC().Format(time.RFC3339),
 	})
 	if err != nil {
