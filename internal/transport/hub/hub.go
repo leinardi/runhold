@@ -39,6 +39,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
 	"github.com/leinardi/runhold/internal/composecap"
+	"github.com/leinardi/runhold/internal/composedecl"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/logger"
@@ -997,6 +998,8 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		hub.routeTerminalFrame(ctx, env)
 	case wire.TypeTerminalInput, wire.TypeTerminalResize:
 		// controller→agent only; ignore if agent sends it
+	case wire.TypeComposeProjectsSnapshot:
+		hub.handleComposeDeclarations(ctx, sess, env)
 	case wire.TypeHello:
 		hub.handleHello(ctx, sess, env)
 	case wire.TypeError, wire.TypePing:
@@ -1094,6 +1097,88 @@ func (hub *Hub) acceptComposeCapability(
 		logger.L().Warn("persist compose capability",
 			slog.String("agent_id", sess.agentID),
 			slog.String("err", err.Error()),
+		)
+	}
+}
+
+// handleComposeDeclarations records one whole declared project set against the session that sent it.
+//
+// The envelope carries no agent and no session, and that is deliberate: both are taken from the
+// authenticated connection here. An agent that could name either could overwrite another agent's
+// declarations, or resurrect a set from a session that has already been replaced.
+//
+// Errors are logged rather than returned. A malformed or superseded snapshot is not a reason to
+// drop a session -- what it costs is one refresh of one agent's declarations, and the next
+// publication is minutes away.
+func (hub *Hub) handleComposeDeclarations(ctx context.Context, sess *session, env *wire.Envelope) {
+	var reported wire.ComposeProjectsSnapshot
+
+	jsonErr := json.Unmarshal(env.Payload, &reported)
+	if jsonErr != nil {
+		logger.L().Warn("compose declarations unmarshal",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", jsonErr.Error()),
+		)
+
+		return
+	}
+
+	snapshot, ok := composedecl.Sanitize(&reported)
+	if !ok {
+		// A schema version this build does not understand is refused rather than reinterpreted:
+		// guessing at a newer agent's meaning would silently change which resources are reported as
+		// in use, which is the one thing this data exists to get right.
+		logger.L().Warn("compose declarations rejected",
+			slog.String("agent_id", sess.agentID),
+			slog.Int("version", reported.Version),
+		)
+
+		return
+	}
+
+	// Fenced on the live session, like every other agent-reported fact: a message from a connection
+	// that has already been replaced must not overwrite what the current one said.
+	if !hub.isCurrentSession(sess) {
+		return
+	}
+
+	projects := make([]db.ComposeProjectDeclaration, 0, len(snapshot.Projects))
+	for idx := range snapshot.Projects {
+		projects = append(projects, db.ComposeProjectDeclaration{
+			AgentID:     sess.agentID,
+			Project:     snapshot.Projects[idx].Project,
+			Services:    snapshot.Projects[idx].Services,
+			NetworkKeys: snapshot.Projects[idx].NetworkKeys,
+			VolumeKeys:  snapshot.Projects[idx].VolumeKeys,
+		})
+	}
+
+	now := time.Now().UTC()
+
+	applied, err := hub.queries.ApplyComposeDeclarations(ctx, &db.ComposeDeclarationSnapshot{
+		AgentID:          sess.agentID,
+		SessionID:        sess.sessionID,
+		Generation:       snapshot.Generation,
+		Complete:         snapshot.Complete,
+		IncompleteReason: snapshot.IncompleteReason,
+		CollectedAt:      snapshot.CollectedAt.UTC().Format(time.RFC3339Nano),
+		Projects:         projects,
+	}, now.Format(time.RFC3339Nano))
+	if err != nil {
+		logger.L().Warn("persist compose declarations",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", err.Error()),
+		)
+
+		return
+	}
+
+	if !applied {
+		// Superseded within its own session: a snapshot that arrived out of order would otherwise
+		// resurrect a project set the agent has already replaced.
+		logger.L().Debug("compose declarations superseded",
+			slog.String("agent_id", sess.agentID),
+			slog.Int64("generation", snapshot.Generation),
 		)
 	}
 }

@@ -43,10 +43,16 @@ type snapshot struct {
 	nodes        []db.Node
 	bindings     []db.AgentNodeBinding
 	coverageRows []db.InventoryCoverage
-	containers   []db.Container
-	services     []db.Service
-	volumes      []db.Volume
-	networks     []db.Network
+	// composeDeclarations is what each agent's configured Compose projects declare, and
+	// composeCoverage is whether that statement was whole. Loaded in the same transaction as the
+	// resources they are matched against, so no page can mix a declaration set with an inventory
+	// from a different moment.
+	composeDeclarations []db.ComposeProjectDeclaration
+	composeCoverage     []db.ComposeDeclarationCoverage
+	containers          []db.Container
+	services            []db.Service
+	volumes             []db.Volume
+	networks            []db.Network
 
 	// networkIDs, configIDs and secretIDs preserve the listing order of the rows they came from,
 	// so a projection's map keys are complete and its derived output is deterministic.
@@ -118,6 +124,16 @@ func (prj *Projector) loadSnapshot(ctx context.Context) (*snapshot, error) {
 
 func (snap *snapshot) loadRows(ctx context.Context, qtx *db.Queries) error {
 	var err error
+
+	snap.composeDeclarations, err = qtx.ListComposeProjectDeclarations(ctx)
+	if err != nil {
+		return fmt.Errorf("list compose declarations: %w", err)
+	}
+
+	snap.composeCoverage, err = qtx.ListComposeDeclarationCoverage(ctx)
+	if err != nil {
+		return fmt.Errorf("list compose declaration coverage: %w", err)
+	}
 
 	snap.agents, err = qtx.ListAgents(ctx)
 	if err != nil {

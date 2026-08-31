@@ -304,6 +304,10 @@ type group struct {
 	total    int64
 	failed   bool
 	unmanage bool
+	// labels is the label set of the first instance folded in, read for the runhold.* image policy.
+	// One instance's is enough: they are the project's declaration, identical across replicas, and
+	// a group whose instances disagreed about their image is already reported as mixed.
+	labels string
 	// states counts the Docker container states in play. The aggregate needs them individually:
 	// containers.status is Docker's State verbatim, and collapsing everything that is not running
 	// into one answer would report a crash-looping container exactly as it reports one an operator
@@ -315,6 +319,10 @@ type group struct {
 func (g *group) add(cont *db.Container, lkp *lookups) {
 	g.total++
 	g.refs = append(g.refs, cont.ImageRef)
+
+	if g.labels == "" && cont.Labels.Valid {
+		g.labels = cont.Labels.String
+	}
 
 	if cont.ImageDigest.Valid && cont.ImageDigest.String != "" {
 		g.digests = append(g.digests, cont.ImageDigest.String)
@@ -361,6 +369,7 @@ func (g *group) finish(lkp *lookups) workload {
 	g.workload.Status = g.status()
 
 	applyImages(&g.workload, g.refs, g.digests)
+	g.applyUpdateState(lkp)
 
 	g.workload.Stale = anyAgentOffline(g.workload.AgentIDs, lkp)
 
@@ -375,6 +384,47 @@ func (g *group) finish(lkp *lookups) workload {
 	g.workload.RefreshBlockedReason = refreshBlockedReason(&g.workload)
 
 	return g.workload
+}
+
+// applyUpdateState reads the image status for a container-backed workload from the same cached
+// checks a Swarm service reads, keyed the same way.
+//
+// Only when every instance runs one image: a mixed group has no single reference to be current or
+// outdated against, and answering for one of them would be a confident answer to a question with no
+// answer -- which is why applyImages already blocks refresh in that case.
+//
+// A standalone container is answered too: it runs a reference of its own, and a floating tag on it
+// can fall behind the registry exactly as a service's can. What it does not get is a refresh action
+// -- knowing an image moved is not the same as having somewhere to apply it.
+func (g *group) applyUpdateState(lkp *lookups) {
+	if g.workload.ImageState != imageUniform || g.workload.ImageRef == "" {
+		return
+	}
+
+	target := imagecheck.CheckTarget{
+		ID:            g.workload.ID,
+		Name:          g.workload.Name,
+		ImageRef:      g.workload.ImageRef,
+		RunningDigest: g.workload.ImageDigest,
+		Labels:        g.labels,
+	}
+
+	check := imagestate.WorstCheck(
+		lkp.checksByRef[imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)],
+	)
+
+	state, _, reason := imagestate.DeriveForTarget(&target, check, lkp.imageDefaults)
+
+	g.workload.UpdateState = state
+	g.workload.UpdateReason = reason
+
+	if state != "" {
+		g.workload.UpdateDecision = string(imagecheck.DecisionForState(state, reason))
+	}
+
+	if state == imagecheck.StateUpdateAvailable {
+		g.workload.Flags = appendUnique(g.workload.Flags, "image-digest-drift")
+	}
 }
 
 // status is the aggregate over the group's instances.

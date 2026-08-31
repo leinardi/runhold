@@ -69,11 +69,22 @@ const probePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 // A version probe needs no registry credentials, so nothing is lost by withholding them.
 var probeEnv = []string{"PATH=" + probePath}
 
+// MaxOutputBytes bounds how much of a command's stdout is retained.
+//
+// Not a formality: the Compose CLI's output is not Runhold's to size, and reading it with no bound
+// means an agent's memory is decided by whatever a project's files make the CLI print.
+//
+// The number is above what the declared cardinality caps can produce, not below it: a project at
+// the maximum — 256 services of 256-byte names, one per line — prints just over 64 KiB, and a
+// budget under that would refuse a project the caps explicitly allow and leave it permanently
+// unenumerable. 256 KiB clears every list form with room to spare while still being a bound.
+const MaxOutputBytes = 256 * 1024
+
 // ExecRunner runs commands for real, in a constructed environment.
 //
-// Only stdout is returned. A failing command's stderr is folded into the error, so a refusal can
-// say what happened without a successful probe's output ever being contaminated by a warning the
-// tool wrote to stderr.
+// Only stdout is returned, and only up to MaxOutputBytes of it. A failing command's stderr is
+// folded into the error, so a refusal can say what happened without a successful probe's output
+// ever being contaminated by a warning the tool wrote to stderr.
 func ExecRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
 	// Resolved here rather than by os/exec, so the standard directories are consulted first: the
 	// child's PATH governs what the child resolves, not what this process resolves for it.
@@ -82,18 +93,49 @@ func ExecRunner(ctx context.Context, name string, args ...string) ([]byte, error
 		return nil, err
 	}
 
-	var stderr bytes.Buffer
+	var stdout, stderr bytes.Buffer
 
 	cmd := exec.CommandContext(ctx, resolved, args...)
-	cmd.Stderr = &stderr
+	// One byte past the budget, so an output that exactly fills it can be told apart from one that
+	// overran: the writer stops at the limit either way, and the extra byte is what makes the
+	// overrun observable rather than silently truncating into a shorter list of names.
+	cmd.Stdout = &boundedWriter{into: &stdout, limit: MaxOutputBytes + 1}
+	cmd.Stderr = &boundedWriter{into: &stderr, limit: MaxOutputBytes}
 	cmd.Env = probeEnv
 
-	out, err := cmd.Output()
+	err = cmd.Run()
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w: %s", name, err, truncate(stderr.String()))
 	}
 
-	return out, nil
+	if stdout.Len() > MaxOutputBytes {
+		return nil, refuse("%s produced more than %d bytes of output", name, MaxOutputBytes)
+	}
+
+	return stdout.Bytes(), nil
+}
+
+// boundedWriter keeps a command's output from being sized by the command.
+//
+// It reports every write as accepted while discarding what does not fit, because reporting a short
+// write would make the child fail with a broken pipe -- a failure about Runhold's buffer rather
+// than about the command, and one the caller would then have to explain.
+type boundedWriter struct {
+	into  *bytes.Buffer
+	limit int
+}
+
+func (w *boundedWriter) Write(data []byte) (int, error) {
+	room := w.limit - w.into.Len()
+	if room > 0 {
+		if len(data) < room {
+			room = len(data)
+		}
+
+		w.into.Write(data[:room])
+	}
+
+	return len(data), nil
 }
 
 // lookPath resolves a command name: the standard directories first, then the inherited PATH. A name

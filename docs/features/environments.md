@@ -36,11 +36,19 @@ Required support:
 - Show Compose-created networks and volumes.
     - As of v0.6 these carry consumer inventory like any other resource: a Compose network a
     running container is attached to, or a volume it mounts, reports **in use** and names the
-    container. The honest limit is the stopped case — a network or volume declared only by a
-    Compose project whose containers are all stopped has no live attachment and no Swarm
-    service reference, so it reads as unused. Phase 6.2's project-level declared-resource
-    publisher closes that gap; the projection already accepts declared references from a
-    second source, so it lands as an addition rather than a rework.
+    container. A **configured** project also declares its networks and volumes, so a project
+    whose containers are all stopped keeps them in use — declared like a Swarm service's
+    references rather than observed, and attributed to the project rather than to one of its
+    services. Declared keys are matched to real objects through Compose's own labels, never by
+    assuming the `<project>_<key>` name Compose usually picks, so a `name:` or `external:`
+    resource is not mistaken for one Compose created, and an unrelated object that happens to
+    match the pattern is never claimed. A declared key that matches nothing — which is what an
+    `external:` resource always produces — turns the otherwise-unused resources of that kind on
+    that agent **unknown** rather than safe, since any of them may be the one the project adopted.
+    Excluded from that only where something already uses the resource — Compose labels are not an
+    exclusion, since anything a declaration matched is already in use and a label on what is left
+    says nothing about whether another project adopted it. The limit that remains: a project with no `compose_projects` entry declares
+    nothing Runhold can enumerate, so its stopped-project resources still read as unused.
 - Show logs and inspect data.
 - Allow container-level runtime actions.
 

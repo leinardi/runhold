@@ -1004,8 +1004,10 @@ func TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted(t *testing.T) 
 		t.Fatalf("enable query_only: %v", pragmaErr)
 	}
 
+	target := TargetFromService(svc)
+
 	_, allPersisted := eng.resolvePerPlatform(
-		context.Background(), svc, &policy, resolveRef, infos, &baseResult,
+		context.Background(), &target, &policy, resolveRef, infos, &baseResult,
 	)
 
 	if allPersisted {

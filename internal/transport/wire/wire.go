@@ -49,7 +49,12 @@ const (
 	TypeTerminalStarted   MessageType = "terminal.started"
 	TypeTerminalEnd       MessageType = "terminal.end"
 	TypeError             MessageType = "error"
-	TypePing              MessageType = "ping"
+	// TypeComposeProjectsSnapshot carries the agent's entire configured Compose project set, with
+	// what each project declares. One whole-set envelope rather than a message per project, because
+	// a per-project message cannot express disappearance: a project removed from an agent's config
+	// simply stops producing messages, and nothing would ever retract what it last said.
+	TypeComposeProjectsSnapshot MessageType = "compose.projects_snapshot"
+	TypePing                    MessageType = "ping"
 )
 
 // ActionType identifies the target operation in an action.request envelope.
@@ -152,6 +157,14 @@ const ProtocolVersion = 1
 // capability at all. Below it, an absent report is permanent and the answer is to upgrade the agent.
 const ProtocolVersionComposeCapability = 1
 
+// ProtocolVersionComposeDeclarations is the lowest protocol version whose agent publishes what its
+// Compose projects declare. It is named separately from the capability version, though both are 1
+// today, because the two are read for different decisions: capability decides whether refresh is
+// offered, while this decides whether an agent that has said nothing is an agent with nothing to
+// say -- and reading one as the other is how every network on a node ends up unknown over a report
+// that build never sends.
+const ProtocolVersionComposeDeclarations = 1
+
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on
 // any health transition.
@@ -240,6 +253,56 @@ type ComposeProjectCapability struct {
 
 // ComposeCapabilityVersion is the current ComposeCapability schema version populated by this build.
 const ComposeCapabilityVersion = 1
+
+// ComposeProjectsSnapshot is everything an agent's configured Compose projects declare.
+//
+// It carries no agent or session identity. The hub injects both from the authenticated connection,
+// as it does everywhere else: an agent must not be able to assert which agent it is, or which
+// session its statement belongs to, because either would let one connection overwrite another's.
+//
+// Declarations are project-level on purpose. `config --hash` cannot yield per-service membership,
+// and the only way to get exact per-service edges is to render the full config — which resolves
+// environment values and secrets Runhold has no business reading. So a declared network or volume
+// is reported as used by *the project*, without claiming which service uses it. That over-reports
+// in-use and can never report a false safe-to-remove, which is the direction that matters.
+type ComposeProjectsSnapshot struct {
+	// Version is the schema version of this object; ComposeProjectsSnapshotVersion is what this
+	// build populates. A version this controller does not understand is refused rather than
+	// reinterpreted.
+	Version int `json:"version"`
+	// Generation increases monotonically within one connection and never repeats, so a snapshot
+	// that arrives out of order can be discarded rather than resurrecting a stale project set.
+	// It is meaningful only within the session that produced it.
+	Generation int64 `json:"generation"`
+	// CollectedAt is when the agent gathered this set.
+	CollectedAt time.Time `json:"collectedAt"`
+	// Complete is whether Projects is the agent's whole project set. A complete snapshot replaces
+	// what the agent said before, so a vanished project disappears by absence. An incomplete one
+	// marks coverage unknown and deletes nothing: an acquisition that failed halfway must never be
+	// read as "these projects no longer exist".
+	Complete bool `json:"complete"`
+	// IncompleteReason says why, bounded like every other reason on this wire.
+	IncompleteReason string `json:"incompleteReason,omitempty"`
+	// Projects is one entry per configured project the agent could enumerate.
+	Projects []ComposeProjectDeclarations `json:"projects,omitempty"`
+}
+
+// ComposeProjectDeclarations is what one project declares, as the Compose CLI reports it.
+//
+// The network and volume entries are Compose's *logical model keys*, not Docker resource names.
+// Compose maps a key to a real name by prefixing the project — except for a `name:` or `external:`
+// resource, where it does not — so a consumer must match these through the Compose labels on the
+// real resources and never by assuming a name.
+type ComposeProjectDeclarations struct {
+	Project     string   `json:"project"`
+	Services    []string `json:"services,omitempty"`
+	NetworkKeys []string `json:"networkKeys,omitempty"`
+	VolumeKeys  []string `json:"volumeKeys,omitempty"`
+}
+
+// ComposeProjectsSnapshotVersion is the current ComposeProjectsSnapshot schema version populated by
+// this build.
+const ComposeProjectsSnapshotVersion = 1
 
 // NodeRecord carries a single Swarm node's state in an inventory snapshot.
 type NodeRecord struct {

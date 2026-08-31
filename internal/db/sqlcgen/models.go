@@ -76,6 +76,27 @@ type AuditEvent struct {
 	RunID        sql.NullString
 }
 
+type ComposeDeclarationCoverage struct {
+	AgentID          string
+	SessionID        string
+	Generation       int64
+	Complete         int64
+	IncompleteReason sql.NullString
+	CollectedAt      string
+	UpdatedAt        string
+}
+
+type ComposeProjectDeclaration struct {
+	AgentID     string
+	Project     string
+	Services    string
+	NetworkKeys string
+	VolumeKeys  string
+	CollectedAt string
+	SessionID   string
+	Generation  int64
+}
+
 type Config struct {
 	ID          int64
 	ConfigID    string

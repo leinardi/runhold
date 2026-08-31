@@ -51,6 +51,19 @@ const (
 	// composeCapabilityTimeout bounds one capability evaluation. Well under heartbeatInterval, so a
 	// slow evaluation delays a heartbeat rather than displacing the next one.
 	composeCapabilityTimeout = 10 * time.Second
+	// composeDeclarationsInterval is how often the whole declared project set is republished. Set
+	// to the collector's own resync interval so declarations and the inventory they are matched
+	// against are refreshed on the same cadence -- a declaration set much older than the resources
+	// it is compared with is how a removed volume keeps a project claiming it.
+	composeDeclarationsInterval = 5 * time.Minute
+	// composeDeclarationsRetryInterval is the shorter cadence used after an acquisition that could
+	// not enumerate everything. An incomplete set means coverage is unknown, which suppresses
+	// "safe to remove" answers, so it is worth re-trying sooner than the full interval.
+	composeDeclarationsRetryInterval = 60 * time.Second
+	// composeDeclarationsTimeout bounds one acquisition. It shells out once per project per
+	// subcommand, so it is allowed more than a capability evaluation -- but still finite, since a
+	// hung CLI must delay a snapshot rather than wedge the session.
+	composeDeclarationsTimeout = 60 * time.Second
 )
 
 // Client dials the controller and maintains a persistent WebSocket session.
@@ -70,6 +83,12 @@ type Client struct {
 	// report. It is re-evaluated per heartbeat rather than cached, because capability decays: a CLI
 	// can go missing and a mount can be removed while the session stays up.
 	capability CapabilityFunc
+
+	// declarations produces the agent's whole declared Compose project set, nil when this process
+	// was not given one to produce. Published on its own cadence rather than on the heartbeat: it
+	// is inventory, it is bigger, and it changes on the timescale of a config edit rather than of a
+	// health transition.
+	declarations DeclarationsFunc
 
 	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
 	mu       sync.Mutex    // protects concurrent wsjson.Write calls on the same conn
@@ -149,6 +168,20 @@ type CapabilityFunc func(ctx context.Context) *wire.ComposeCapability
 // version — not this — is what tells the controller.
 func (cli *Client) WithComposeCapability(capability CapabilityFunc) *Client {
 	cli.capability = capability
+
+	return cli
+}
+
+// DeclarationsFunc produces the agent's whole declared Compose project set for one generation.
+// generation is supplied rather than kept by the producer, because it counts within a session and
+// the session belongs to the client.
+type DeclarationsFunc func(ctx context.Context, generation int64) *wire.ComposeProjectsSnapshot
+
+// WithComposeDeclarations installs the declared-project-set publisher and returns cli, for chaining
+// at construction. An agent that was given none simply never publishes, and the controller keeps
+// whatever that agent last said -- which is correct: silence is not evidence that a project is gone.
+func (cli *Client) WithComposeDeclarations(declarations DeclarationsFunc) *Client {
+	cli.declarations = declarations
 
 	return cli
 }
@@ -273,6 +306,11 @@ func (cli *Client) connect(ctx context.Context) error {
 		cli.heartbeatLoop(sessCtx, sendFn)
 		sessCancel()
 	}()
+
+	// Declarations are published per session, starting at generation 1 on this connection: the
+	// counter is only meaningful within a session, and the controller compares generations only
+	// against one from the same session for exactly that reason.
+	go cli.declarationsLoop(sessCtx, sendFn)
 
 	return cli.readLoop(sessCtx, conn, sendFn)
 }
@@ -596,6 +634,68 @@ func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
 			}
 		}
 	}
+}
+
+// declarationsLoop publishes the whole declared project set for the life of one session.
+//
+// Immediately on connect -- which is also every reconnect, since a session is a connection -- then
+// periodically. A set that could not be fully enumerated is retried on a shorter cadence, because
+// until it succeeds the controller treats this agent's coverage as unknown and refuses to call
+// anything safe to remove on its evidence.
+//
+// A send failure ends the loop rather than retrying: the session is going away, and the next
+// connection republishes from generation 1 anyway.
+func (cli *Client) declarationsLoop(ctx context.Context, sendFn collector.SendFn) {
+	if cli.declarations == nil {
+		return
+	}
+
+	var generation int64
+
+	for {
+		generation++
+
+		complete := cli.publishDeclarations(ctx, sendFn, generation)
+
+		wait := composeDeclarationsInterval
+		if !complete {
+			wait = composeDeclarationsRetryInterval
+		}
+
+		timer := time.NewTimer(wait)
+
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+// publishDeclarations acquires one snapshot and sends it, reporting whether it was complete.
+func (cli *Client) publishDeclarations(
+	ctx context.Context,
+	sendFn collector.SendFn,
+	generation int64,
+) bool {
+	declCtx, cancel := context.WithTimeout(ctx, composeDeclarationsTimeout)
+	defer cancel()
+
+	snapshot := cli.declarations(declCtx, generation)
+	if snapshot == nil {
+		return false
+	}
+
+	err := sendFn(wire.TypeComposeProjectsSnapshot, snapshot)
+	if err != nil {
+		logger.L().Warn("compose declarations publish failed", slog.String("err", err.Error()))
+
+		return false
+	}
+
+	return snapshot.Complete
 }
 
 func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) error {

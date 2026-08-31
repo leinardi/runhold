@@ -46,6 +46,13 @@ type coverage struct {
 	// usable is Step 1: whether a given agent's report of a given kind is currently trustworthy.
 	usable map[coverageKey]bool
 
+	// composePublishes is whether an agent advertises a protocol that publishes Compose
+	// declarations at all, and composeCurrent whether its latest envelope is one that may be
+	// relied on. Kept apart because the difference between "never had anything to say" and "had
+	// something to say and we do not have it" is the whole of composeUsable.
+	composePublishes map[string]bool
+	composeCurrent   map[string]bool
+
 	// Leader-supplied evidence, tracked per kind rather than as one flag. Conflating them would
 	// make a missing secret inventory turn every network answer unknown, which is exactly the
 	// per-evidence-source model's opposite: each answer must depend only on the evidence it
@@ -96,10 +103,37 @@ func (prj *Projector) evaluateCoverage(snap *snapshot, now time.Time) *coverage 
 		cov.usable[key] = prj.rowUsable(row, statusByAgent[row.AgentID], now)
 	}
 
+	prj.composeCoverage(snap, cov, now)
 	prj.leaderCoverage(snap, cov)
 	cov.liveAttachments, cov.liveReason = liveCoverage(snap, cov)
 
 	return cov
+}
+
+// composeCoverage decides, per agent, whether its declared Compose project set may be relied on.
+//
+// The clauses mirror rowUsable's, for the same reasons: an incomplete envelope earns no credit, a
+// envelope from a superseded connection is not current however recent it looks, an offline or
+// degraded agent's statement is not current evidence, and a set older than the freshness window
+// says what was true rather than what is.
+func (prj *Projector) composeCoverage(snap *snapshot, cov *coverage, now time.Time) {
+	cov.composePublishes = make(map[string]bool, len(snap.agents))
+	cov.composeCurrent = make(map[string]bool, len(snap.composeCoverage))
+
+	statusByAgent := make(map[string]string, len(snap.agents))
+
+	for idx := range snap.agents {
+		agent := &snap.agents[idx]
+		statusByAgent[agent.AgentID] = agent.Status
+		// What the agent says about itself, not what it omits -- the same rule capability
+		// reporting uses to tell "will never send one" from "has not sent one yet".
+		cov.composePublishes[agent.AgentID] = agent.ProtocolVersion >= wire.ProtocolVersionComposeDeclarations
+	}
+
+	for idx := range snap.composeCoverage {
+		row := &snap.composeCoverage[idx]
+		cov.composeCurrent[row.AgentID] = prj.composeRowUsable(row, statusByAgent[row.AgentID], now)
+	}
 }
 
 // rowUsable is Step 1: every clause must hold, with no partial credit and no grace period beyond
@@ -109,16 +143,60 @@ func (prj *Projector) rowUsable(
 	agentStatus string,
 	now time.Time,
 ) bool {
-	// 1.2 — the agent's own collection of this kind did not complete, so whatever it did include
-	// is applied but earns no coverage credit.
-	if !row.Complete {
+	return prj.reportUsable(&reportedSet{
+		agentID:     row.AgentID,
+		sessionID:   row.SessionID,
+		complete:    row.Complete,
+		collectedAt: row.CollectedAt,
+	}, agentStatus, now)
+}
+
+// composeRowUsable applies the same clauses to a declared-project envelope. It is the same
+// question about a different statement: whether what an agent said about its own state may still
+// be relied on, right now.
+func (prj *Projector) composeRowUsable(
+	row *db.ComposeDeclarationCoverage,
+	agentStatus string,
+	now time.Time,
+) bool {
+	return prj.reportUsable(&reportedSet{
+		agentID:     row.AgentID,
+		sessionID:   row.SessionID,
+		complete:    row.Complete,
+		collectedAt: row.CollectedAt,
+	}, agentStatus, now)
+}
+
+// reportedSet is the part of any agent-reported set the usability clauses actually read: who said
+// it, on which connection, whether they got to the end of it, and when.
+type reportedSet struct {
+	agentID     string
+	sessionID   string
+	complete    bool
+	collectedAt string
+}
+
+// reportUsable decides whether one reported set is current evidence.
+//
+// Shared by inventory coverage and Compose declarations because the clauses are not per-kind
+// reasoning, they are what "still true" means for anything an agent said: a set the agent itself
+// could not finish, a set from a connection that has been replaced, a set from an agent that is no
+// longer healthy, and a set older than the freshness window are all statements about the past.
+func (prj *Projector) reportUsable(
+	report *reportedSet,
+	agentStatus string,
+	now time.Time,
+) bool {
+	// 1.2 — the agent's own collection did not complete, so whatever it did include is applied but
+	// earns no coverage credit.
+	if !report.complete {
 		return false
 	}
 
-	// 1.3 — a row from a superseded connection is never current, however recent its collected_at.
+	// 1.3 — a set from a superseded connection is never current, however recent its collected_at.
 	// "No live session" fails this too, which is the fail-closed direction.
-	current, ok := prj.sessions.CurrentSessionID(row.AgentID)
-	if !ok || current != row.SessionID {
+	current, ok := prj.sessions.CurrentSessionID(report.agentID)
+	if !ok || current != report.sessionID {
 		return false
 	}
 
@@ -128,7 +206,7 @@ func (prj *Projector) rowUsable(
 	}
 
 	// 1.5 — freshness.
-	collectedAt, err := time.Parse(time.RFC3339, row.CollectedAt)
+	collectedAt, err := time.Parse(time.RFC3339, report.collectedAt)
 	if err != nil {
 		// An unparseable timestamp cannot establish freshness, so it does not.
 		return false
@@ -234,30 +312,9 @@ func (prj *Projector) leaderCoverage(snap *snapshot, cov *coverage) {
 // list says that node has left, and requiring evidence from it would pin coverage to "incomplete"
 // forever after any node removal.
 func liveCoverage(snap *snapshot, cov *coverage) (covered bool, reason string) {
-	required := make(map[string]bool)
-
-	for idx := range snap.nodes {
-		node := &snap.nodes[idx]
-		if !node.IsCurrentMember() {
-			continue
-		}
-
-		agentID, bound := snap.agentForNode[node.NodeID]
-		if !bound {
-			return false, fmt.Sprintf(
-				"node %q is a current Swarm member but no agent is bound to it",
-				node.NodeID,
-			)
-		}
-
-		required[agentID] = true
-	}
-
-	for idx := range snap.agents {
-		agentID := snap.agents[idx].AgentID
-		if _, boundToNode := snap.nodeForAgent[agentID]; !boundToNode {
-			required[agentID] = true
-		}
+	required, unbound := requiredAgents(snap)
+	if unbound != "" {
+		return false, unbound
 	}
 
 	// Sorted so the reported reason is deterministic when several agents are uncovered — an
@@ -285,6 +342,108 @@ func liveCoverage(snap *snapshot, cov *coverage) (covered bool, reason string) {
 // never reported the kind at all as unusable — absence of a row is absence of evidence.
 func (cov *coverage) agentKindUsable(agentID string, kind wire.InventoryKind) bool {
 	return cov.usable[coverageKey{agentID: agentID, kind: kind}]
+}
+
+// composeUsable reports whether one agent's Compose declarations may be relied on, and why not.
+//
+// Three states, and the middle one is the reason this exists:
+//
+//   - The agent publishes declarations (it says so through its protocol version) and its latest
+//     envelope is complete, current-session and fresh: its declarations are evidence, and a project
+//     that declares a network or volume makes it in use even while every one of its containers is
+//     stopped.
+//   - The agent publishes declarations and its latest envelope is missing, partial, superseded or
+//     stale: nothing here can distinguish "this project declares nothing" from "we could not ask",
+//     so its resources cannot be called unused. Unknown, with the reason.
+//   - The agent predates declaration publishing: it never had anything to say, so nothing changes
+//     for it. That leaves the old honest limit standing for pre-v0.6 agents — a stopped Compose
+//     project's network reads unused there — rather than turning every resource on every older
+//     agent unknown, which would be strictness with no new evidence behind it.
+func (cov *coverage) composeUsable(agentID string) (usable bool, reason string) {
+	if !cov.composePublishes[agentID] {
+		return true, ""
+	}
+
+	if cov.composeCurrent[agentID] {
+		return true, ""
+	}
+
+	return false, fmt.Sprintf(
+		"the agent %q has not reported a complete, current set of what its Compose projects declare",
+		agentID,
+	)
+}
+
+// composeFleetUsable is composeUsable for an answer no single agent owns.
+//
+// A swarm-scoped network can be declared by a project on any node, so it is only safe to call
+// unused when every agent that could be running one has a current set. One agent that could not
+// report leaves open the possibility that the project declaring this network is exactly the one
+// that is missing.
+//
+// The agent set is the same one live container evidence requires, and for the same reason: an agent
+// bound to a node the leader has marked departed is excluded, because requiring evidence from it
+// would pin every swarm-scoped network to unknown forever after any node removal -- with nothing an
+// operator could do about it short of deleting the agent row.
+func (cov *coverage) composeFleetUsable(snap *snapshot) (usable bool, reason string) {
+	required, unbound := requiredAgents(snap)
+	if unbound != "" {
+		return false, unbound
+	}
+
+	// In agent order, so two identical projections give the same reason rather than whichever the
+	// map happened to yield first.
+	agents := make([]string, 0, len(required))
+	for agentID := range required {
+		agents = append(agents, agentID)
+	}
+
+	sort.Strings(agents)
+
+	for _, agentID := range agents {
+		agentUsable, agentReason := cov.composeUsable(agentID)
+		if !agentUsable {
+			return false, agentReason
+		}
+	}
+
+	return true, ""
+}
+
+// requiredAgents is the set of agents that could be running containers right now, and the reason
+// the set cannot be built when a current member node has no agent bound to it.
+//
+// Derived rather than assumed, because neither "every enrolled agent" nor "every Swarm member node"
+// is right on its own -- see liveCoverage, which this was extracted from so the fleet-wide Compose
+// question asks about the same agents rather than about every row in the agents table.
+func requiredAgents(snap *snapshot) (required map[string]bool, unboundReason string) {
+	required = make(map[string]bool)
+
+	for idx := range snap.nodes {
+		node := &snap.nodes[idx]
+		if !node.IsCurrentMember() {
+			continue
+		}
+
+		agentID, bound := snap.agentForNode[node.NodeID]
+		if !bound {
+			return nil, fmt.Sprintf(
+				"node %q is a current Swarm member but no agent is bound to it",
+				node.NodeID,
+			)
+		}
+
+		required[agentID] = true
+	}
+
+	for idx := range snap.agents {
+		agentID := snap.agents[idx].AgentID
+		if _, boundToNode := snap.nodeForAgent[agentID]; !boundToNode {
+			required[agentID] = true
+		}
+	}
+
+	return required, ""
 }
 
 // swarmKnowledge is what the projection knows about whether this deployment is a Swarm right now.

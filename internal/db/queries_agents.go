@@ -288,7 +288,7 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	const query = `
 		SELECT a.agent_id, a.token_hash, a.hostname, a.os, a.arch, a.engine_version,
 		       a.swarm_role, a.status, a.enrolled_at, a.last_seen_at, a.last_error,
-		       a.offline_since, n.node_id
+		       a.offline_since, a.protocol_version, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
@@ -454,12 +454,18 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		lastSeenAt    sql.NullString
 		lastError     sql.NullString
 		offlineSince  sql.NullString
-		nodeID        sql.NullString
+		// protocolVersion is what the agent advertises about itself. Selected here, not only in
+		// the single-agent reads, because a caller that lists agents to decide what an agent can
+		// be expected to report -- the consumer projection does -- would otherwise see every agent
+		// claiming to speak nothing.
+		protocolVersion int64
+		nodeID          sql.NullString
 	)
 
 	err := row.Scan(
 		&agentID, &tokenHash, &hostname, &agentOS, &arch, &engineVersion,
-		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince, &nodeID,
+		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince,
+		&protocolVersion, &nodeID,
 	)
 	if err != nil {
 		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
@@ -471,17 +477,18 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 	}
 
 	agent := Agent{
-		AgentID:       agentID,
-		TokenHash:     tokenHash,
-		Hostname:      hostname,
-		OS:            agentOS,
-		Arch:          arch,
-		EngineVersion: engineVersion,
-		SwarmRole:     swarmRole,
-		Status:        status,
-		EnrolledAt:    enrolledAt,
-		LastError:     lastError,
-		NodeID:        nodeID,
+		AgentID:         agentID,
+		TokenHash:       tokenHash,
+		Hostname:        hostname,
+		OS:              agentOS,
+		Arch:            arch,
+		EngineVersion:   engineVersion,
+		SwarmRole:       swarmRole,
+		Status:          status,
+		EnrolledAt:      enrolledAt,
+		LastError:       lastError,
+		ProtocolVersion: int(protocolVersion),
+		NodeID:          nodeID,
 	}
 
 	if lastSeenAt.Valid {

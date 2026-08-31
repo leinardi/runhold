@@ -22,21 +22,33 @@ package consumers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"sort"
 
+	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // consumerIndex maps each resource to everything observed using it.
 //
-// Two sources feed it, and the split is deliberate: containers supply *observed* use (this is
-// attached right now), Swarm services supply *declared* use (this is held whether or not a task is
-// running — a service scaled to zero still owns its configs). Phase 6.2 adds a third, Compose
-// project-level declarations, and it plugs in as another declared source rather than a rework.
+// Three sources feed it, and the split is deliberate: containers supply *observed* use (this is
+// attached right now), while Swarm services and configured Compose projects supply *declared* use
+// (this is held whether or not anything is running — a service scaled to zero still owns its
+// configs, and a stopped project still declares its network).
 type consumerIndex struct {
 	networks map[string][]Consumer
 	volumes  map[VolumeKey][]Consumer
 	configs  map[string][]Consumer
 	secrets  map[string][]Consumer
+
+	// composeUnmatched records, per agent and per kind, why a declared key could not be resolved to
+	// a real object. A key that matches nothing is not an absence of use -- an `external:` network
+	// or volume is declared by the project and created by someone else, so Compose never labels it
+	// and nothing here can prove which object it is.
+	//
+	// Kept per kind because the two are separate questions: an unresolved volume key says nothing
+	// about any network, and one string for both would let either poison the other.
+	composeUnmatched map[unmatchedKey]string
 
 	// seen deduplicates: the same consumer can reach one resource by more than one route (a
 	// service declaring a network by name that also resolves through an endpoint, say).
@@ -52,17 +64,257 @@ type dedupKey struct {
 // resolve to a real resource.
 func buildConsumerIndex(snap *snapshot) *consumerIndex {
 	idx := &consumerIndex{
-		networks: make(map[string][]Consumer),
-		volumes:  make(map[VolumeKey][]Consumer),
-		configs:  make(map[string][]Consumer),
-		secrets:  make(map[string][]Consumer),
-		seen:     make(map[dedupKey]bool),
+		networks:         make(map[string][]Consumer),
+		volumes:          make(map[VolumeKey][]Consumer),
+		configs:          make(map[string][]Consumer),
+		secrets:          make(map[string][]Consumer),
+		composeUnmatched: make(map[unmatchedKey]string),
+		seen:             make(map[dedupKey]bool),
 	}
 
 	idx.addContainerConsumers(snap)
 	idx.addServiceConsumers(snap)
+	idx.addComposeConsumers(snap)
 
 	return idx
+}
+
+// Compose stamps these on the resources it creates. They are how a declared model key is matched to
+// a real object; nothing here matches by name.
+const (
+	labelComposeProject = "com.docker.compose.project"
+	labelComposeNetwork = "com.docker.compose.network"
+	labelComposeVolume  = "com.docker.compose.volume"
+)
+
+// addComposeConsumers attributes what an agent's configured Compose projects declare.
+//
+// Project-level, not per service: `config --hash` cannot yield membership, and the only way to get
+// exact per-service edges is to render the full config, which resolves environment values and
+// secrets Runhold has no business reading. So a declared network or volume is used by *the
+// project*. That over-reports which consumer holds a resource and can never report a false safe,
+// which is the only direction that matters here.
+//
+// **Matching is through Compose's own labels, never by name.** `config --networks` and
+// `--volumes` return Compose's logical model keys, and Compose maps a key to a real Docker name by
+// prefixing the project — except for a `name:` or `external:` resource, where it does not. Guessing
+// "<project>_<key>" would attribute the wrong object in one direction and miss the right one in the
+// other; worse, it would let an unrelated resource that happens to match the pattern be marked in
+// use. A key whose real object cannot be proven through the labels attributes nothing and stays
+// unknown, which is the honest answer and the one the spec commits to.
+func (idx *consumerIndex) addComposeConsumers(snap *snapshot) {
+	networks, volumes := composeLabelIndex(snap)
+
+	for dIdx := range snap.composeDeclarations {
+		declared := &snap.composeDeclarations[dIdx]
+
+		consumer := Consumer{
+			Type: ConsumerComposeProject,
+			// Scoped by agent, because two agents may each run a project of the same name and they
+			// are different projects: one node's `media` is not the other's.
+			ID:   declared.AgentID + "/" + declared.Project,
+			Name: declared.Project,
+		}
+
+		for _, networkKey := range declared.NetworkKeys {
+			matched := idx.matchNetworks(networks, declared, networkKey, consumer)
+			if !matched {
+				idx.unmatched(declared, kindNetwork, networkKey)
+			}
+		}
+
+		for _, volumeKey := range declared.VolumeKeys {
+			// A volume is node-scoped, so only the declaring agent's own volumes can be the ones
+			// this project means.
+			key := composeKey{
+				agentID: declared.AgentID,
+				project: declared.Project,
+				name:    volumeKey,
+			}
+
+			names := volumes[key]
+			if len(names) == 0 {
+				idx.unmatched(declared, kindVolume, volumeKey)
+
+				continue
+			}
+
+			for _, volumeName := range names {
+				idx.addVolume(
+					VolumeKey{VolumeName: volumeName, AgentID: declared.AgentID},
+					consumer,
+				)
+			}
+		}
+	}
+}
+
+// matchNetworks attributes one declared network key, and reports whether anything matched.
+//
+// Two lookups, because a Compose network is not always node-local: an `overlay` network on a Swarm
+// host is swarm-scoped and therefore cluster-wide, and the agent on its row is only the last agent
+// to report it — which may be a worker that has nothing to do with the project. Scoping that
+// lookup by agent would silently fail to match whenever another node reported the network last.
+func (idx *consumerIndex) matchNetworks(
+	networks map[composeKey][]string,
+	declared *db.ComposeProjectDeclaration,
+	networkKey string,
+	consumer Consumer,
+) bool {
+	lookups := []composeKey{
+		{agentID: declared.AgentID, project: declared.Project, name: networkKey},
+		{cluster: true, project: declared.Project, name: networkKey},
+	}
+
+	matched := false
+
+	for _, key := range lookups {
+		for _, networkID := range networks[key] {
+			idx.addNetwork(networkID, consumer)
+
+			matched = true
+		}
+	}
+
+	return matched
+}
+
+// unmatched records that a declared key names an object nothing here can identify.
+//
+// The reachable case is `external: true`, and any resource a project adopts rather than creates:
+// Compose lists the key but never labels the object, so no label can prove which one it means. What
+// follows from that is narrow and deliberate: an unlabeled resource of the same kind on the same
+// agent might be the one the project uses, so those cannot be called unused. A resource that
+// carries Compose labels is already identified and cannot be the unresolved one, and a resource
+// something else uses is in use regardless.
+func (idx *consumerIndex) unmatched(
+	declared *db.ComposeProjectDeclaration,
+	kind resourceKind,
+	name string,
+) {
+	key := unmatchedKey{agentID: declared.AgentID, kind: kind}
+	if idx.composeUnmatched[key] != "" {
+		return
+	}
+
+	idx.composeUnmatched[key] = fmt.Sprintf(
+		"the Compose project %q declares a %s (%q) that no Compose-labeled resource matches, so an "+
+			"unlabeled %s here may be the one it uses",
+		declared.Project,
+		kind,
+		name,
+		kind,
+	)
+}
+
+// unmatchedFor reports why one agent's declarations of one kind are unresolved, empty when they all
+// resolved.
+func (idx *consumerIndex) unmatchedFor(agentID string, kind resourceKind) string {
+	return idx.composeUnmatched[unmatchedKey{agentID: agentID, kind: kind}]
+}
+
+// unmatchedAnywhere reports the same for the cluster-wide answers no single agent owns, in agent
+// order so two identical projections produce the same reason rather than whichever the map yielded
+// first.
+func (idx *consumerIndex) unmatchedAnywhere(kind resourceKind) string {
+	agents := make([]string, 0, len(idx.composeUnmatched))
+
+	for key := range idx.composeUnmatched {
+		if key.kind == kind {
+			agents = append(agents, key.agentID)
+		}
+	}
+
+	if len(agents) == 0 {
+		return ""
+	}
+
+	sort.Strings(agents)
+
+	return idx.composeUnmatched[unmatchedKey{agentID: agents[0], kind: kind}]
+}
+
+// resourceKind names the two kinds a Compose project declares.
+type resourceKind string
+
+const (
+	kindNetwork resourceKind = "network"
+	kindVolume  resourceKind = "volume"
+)
+
+// unmatchedKey scopes an unresolved declaration to one agent and one kind.
+type unmatchedKey struct {
+	agentID string
+	kind    resourceKind
+}
+
+// composeKey identifies one declared model key within one project, on one agent or cluster-wide.
+//
+// cluster is its own field rather than an empty agentID, because a *local* network can also have no
+// agent -- its owner was removed, and the column was nulled. Folding that into the cluster-wide
+// bucket would let any node's project of the same name claim it, which is exactly the cross-node
+// attribution the scoping exists to prevent.
+type composeKey struct {
+	agentID string
+	cluster bool
+	project string
+	name    string
+}
+
+// composeLabelIndex maps Compose's model keys to the real objects that carry its labels.
+//
+// Scoped by the agent that reported the object, because a Compose project belongs to one engine: a
+// network on another node whose labels happen to name the same project is a different project's
+// network, and attributing it would report a resource as held by a project that cannot reach it.
+func composeLabelIndex(snap *snapshot) (
+	networks map[composeKey][]string,
+	volumes map[composeKey][]string,
+) {
+	networks = make(map[composeKey][]string, len(snap.networks))
+	volumes = make(map[composeKey][]string, len(snap.volumes))
+
+	for idx := range snap.networks {
+		net := &snap.networks[idx]
+
+		labels := decodeLabels(net.Labels)
+		if labels[labelComposeProject] == "" || labels[labelComposeNetwork] == "" {
+			continue
+		}
+
+		// A local network belongs to the engine that reported it; a swarm-scoped one is
+		// cluster-wide and its agent column names only the last reporter, so it is matched by
+		// project and key alone.
+		key := composeKey{
+			agentID: net.AgentID.String,
+			cluster: net.Scope != dockerLocalScope,
+			project: labels[labelComposeProject],
+			name:    labels[labelComposeNetwork],
+		}
+
+		if key.cluster {
+			key.agentID = ""
+		}
+
+		networks[key] = append(networks[key], net.NetworkID)
+	}
+
+	for idx := range snap.volumes {
+		vol := &snap.volumes[idx]
+
+		labels := decodeLabels(vol.Labels)
+		if labels[labelComposeProject] == "" || labels[labelComposeVolume] == "" {
+			continue
+		}
+
+		key := composeKey{
+			agentID: vol.AgentID.String,
+			project: labels[labelComposeProject],
+			name:    labels[labelComposeVolume],
+		}
+		volumes[key] = append(volumes[key], vol.VolumeName)
+	}
+
+	return networks, volumes
 }
 
 // addContainerConsumers attributes live container attachments and mounts.

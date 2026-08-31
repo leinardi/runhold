@@ -399,3 +399,29 @@ type ImageUpdateHistory struct {
 	StartedAt     int64         // Unix seconds
 	FinishedAt    sql.NullInt64 // Unix seconds
 }
+
+// ComposeProjectDeclaration mirrors a row in compose_project_declarations -- see migration 033.
+// The network and volume entries are Compose *model keys*, not Docker resource names: Compose maps
+// a key to a real name by prefixing the project, except where a `name:` or `external:` resource
+// says otherwise, so nothing may match these to a real object by name.
+type ComposeProjectDeclaration struct {
+	AgentID     string
+	Project     string
+	Services    []string
+	NetworkKeys []string
+	VolumeKeys  []string
+	CollectedAt string // RFC 3339 UTC
+}
+
+// ComposeDeclarationCoverage mirrors a row in compose_declaration_coverage -- see migration 033.
+// Complete false means the agent could not enumerate everything, so an absent project is not
+// evidence that the project is gone.
+type ComposeDeclarationCoverage struct {
+	AgentID          string
+	SessionID        string
+	Generation       int64
+	Complete         bool
+	IncompleteReason string
+	CollectedAt      string // RFC 3339 UTC
+	UpdatedAt        string // RFC 3339 UTC
+}

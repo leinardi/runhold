@@ -28,6 +28,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"sort"
+	"strings"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -116,8 +119,12 @@ const (
 	prioPinned          = 0
 )
 
-// Result is the outcome of checking one service's image.
+// Result is the outcome of checking one target's image.
 type Result struct {
+	// ServiceID and ServiceName carry the target's identity, which for a Compose workload is its
+	// container's rather than a service's. The names are the Swarm-shaped ones this type has always
+	// used; Phase 6.8 replaces them with the generic {targetType, targetId, targetName} triple that
+	// the history and notification chains also move to.
 	ServiceID     string
 	ServiceName   string
 	ImageRef      string
@@ -171,12 +178,101 @@ type platformInfo struct {
 	runningDigest string
 }
 
+// TargetPlatform is one platform a target runs on, with the digest it is running there.
+type TargetPlatform struct {
+	Platform      registry.Platform
+	RunningDigest string
+}
+
+// CheckTarget is anything whose image can be checked against a registry.
+//
+// An image check is about an image reference, a declared override, a label set and a platform set.
+// None of those is peculiar to a Swarm service, but the engine used to be typed on one — so a
+// Compose service, which has all four and no Swarm task to infer platforms from, had no way in.
+// Both paths now build one of these; what differs is where the platform set comes from.
+type CheckTarget struct {
+	// ID identifies the target in results, events and logs. A Swarm service's is its service ID.
+	ID string
+	// Name is the display name carried through to the result.
+	Name string
+	// ImageRef is the reference the target declares.
+	ImageRef string
+	// RunningDigest is the digest the target is running, empty when unknown. It is the fallback
+	// comparison when a platform carries no digest of its own.
+	RunningDigest string
+	// DeclaredRef is the spec-level declared-image override, empty when none. The
+	// runhold.declared-image label still outranks it.
+	DeclaredRef string
+	// Labels is the target's label set as stored, read for the runhold.* update policy.
+	Labels string
+
+	// Platforms, when non-empty, is the platform set to check and is used exactly as given: the
+	// target knows what it runs. Empty means the engine infers the set from the target's current
+	// Swarm tasks, which only a Swarm service has.
+	Platforms []TargetPlatform
+	// PlatformsComplete says whether a supplied Platforms set covers everything the target runs.
+	// It gates reconciliation: a set that is not the whole truth still checks and persists, but it
+	// cannot be used to decide that some other platform's row is obsolete.
+	PlatformsComplete bool
+}
+
+// TargetFromService builds the target for a Swarm service. Its platform set is left empty, so the
+// engine infers it from the service's running tasks and the nodes hosting them.
+func TargetFromService(svc *db.Service) CheckTarget {
+	return CheckTarget{
+		ID:            svc.ServiceID,
+		Name:          svc.Name,
+		ImageRef:      svc.ImageRef,
+		RunningDigest: svc.ImageDigest.String,
+		DeclaredRef:   svc.DeclaredImageRef.String,
+		Labels:        svc.Labels.String,
+	}
+}
+
+// TargetFromContainer builds the target for one container -- a Compose instance or a standalone.
+//
+// The platform comes from the container itself rather than from inference: a container runs on
+// exactly one node, whose OS and architecture the agent collected alongside it, so there is nothing
+// to infer and no task to infer it from. A container whose platform was not collected supplies no
+// platform set at all — the engine then falls back to the default platform, and the set is not
+// authoritative, which is what keeps reconciliation from deleting a row on a guess.
+func TargetFromContainer(cont *db.Container) CheckTarget {
+	target := CheckTarget{
+		ID:            cont.ContainerID,
+		Name:          cont.Name,
+		ImageRef:      cont.ImageRef,
+		RunningDigest: cont.ImageDigest.String,
+		Labels:        cont.Labels.String,
+	}
+
+	if cont.PlatformOS.Valid && cont.PlatformArch.Valid &&
+		cont.PlatformOS.String != "" && cont.PlatformArch.String != "" {
+		target.Platforms = []TargetPlatform{{
+			Platform: registry.Platform{
+				OS:   cont.PlatformOS.String,
+				Arch: cont.PlatformArch.String,
+			},
+			RunningDigest: cont.ImageDigest.String,
+		}}
+		// One container is one platform, and it is the whole truth about this target — but not
+		// about the image_checks rows for its reference, which a Swarm service may share. Nothing
+		// reconciles from a supplied set for that reason; see checkTarget.
+		target.PlatformsComplete = true
+	}
+
+	return target
+}
+
 // Queries is the persistence surface the engine needs. It is declared here, rather than the engine
 // taking *db.Queries directly, so tests can interpose on the list-then-delete sequence platform
 // reconciliation depends on and exercise a concurrent refresh landing between the two.
 // *db.Queries satisfies it as-is.
 type Queries interface {
 	ListServices(ctx context.Context) ([]db.Service, error)
+	// ListContainers supplies the Compose half of the target set. Compose workloads have no Swarm
+	// task and no service row, so without this the engine could only ever answer for half of what
+	// a v0.6 deployment runs.
+	ListContainers(ctx context.Context) ([]db.Container, error)
 	ListCurrentTasksByService(ctx context.Context, serviceID string) ([]db.Task, error)
 	GetNodeByID(ctx context.Context, nodeID string) (*db.Node, error)
 	UpsertImageCheck(ctx context.Context, params *db.UpsertImageCheckParams) error
@@ -235,28 +331,38 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 		return Summary{}, fmt.Errorf("list services: %w", err)
 	}
 
+	targets := make([]CheckTarget, 0, len(svcs))
+	for idx := range svcs {
+		targets = append(targets, TargetFromService(&svcs[idx]))
+	}
+
+	// Compose workloads are checked in the same sweep, from the same table image_checks is keyed
+	// by. Leaving them out would mean a Compose service never has an image status at all, which is
+	// the whole reason the engine stopped being typed on a Swarm service.
+	targets = append(targets, eng.containerTargets(ctx)...)
+
 	// Captured before any check runs: reconciliation only deletes rows last written before the
 	// sweep began, so a row written while it was running — by one of these workers, or by a
 	// concurrent Check for a service this snapshot never saw — is never taken for a leftover.
 	sweepStart := time.Now().UTC().Unix()
 
-	results := make([]Result, len(svcs))
-	outcomes := make([]checkOutcome, len(svcs))
+	results := make([]Result, len(targets))
+	outcomes := make([]checkOutcome, len(targets))
 
 	grp, gCtx := errgroup.WithContext(ctx)
 	grp.SetLimit(checkConcurrency)
 
-	for idx := range svcs {
-		svcIdx := idx
+	for idx := range targets {
+		targetIdx := idx
 
 		grp.Go(func() error {
-			res, outcome, checkErr := eng.checkService(gCtx, &svcs[svcIdx], false)
-			results[svcIdx] = res
-			outcomes[svcIdx] = outcome
+			res, outcome, checkErr := eng.checkTarget(gCtx, &targets[targetIdx], false)
+			results[targetIdx] = res
+			outcomes[targetIdx] = outcome
 
 			if checkErr != nil {
 				logger.L().Warn("image check failed",
-					slog.String("service", svcs[svcIdx].ServiceID),
+					slog.String("target", targets[targetIdx].ID),
 					slog.String("err", checkErr.Error()))
 			}
 
@@ -293,25 +399,38 @@ func (eng *Engine) CheckAll(ctx context.Context) (Summary, error) {
 	return sum, nil
 }
 
-// CheckByRef checks all tracked services whose ImageRef matches the given ref.
-// Registry errors are captured per-result; the returned error covers infrastructure failures.
+// CheckByRef checks everything tracked whose ImageRef matches the given ref -- Swarm services and
+// Compose workloads alike. Registry errors are captured per-result; the returned error covers
+// infrastructure failures.
+//
+// Both kinds, because this backs the per-image check on the Images tab and an image that only a
+// Compose project runs would otherwise answer with nothing at all: the button would appear to work
+// and do nothing.
 func (eng *Engine) CheckByRef(ctx context.Context, imageRef string) ([]Result, error) {
 	svcs, err := eng.queries.ListServices(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list services: %w", err)
 	}
 
-	var results []Result
+	targets := make([]CheckTarget, 0, len(svcs))
 
 	for idx := range svcs {
-		if svcs[idx].ImageRef != imageRef {
+		targets = append(targets, TargetFromService(&svcs[idx]))
+	}
+
+	targets = append(targets, eng.containerTargets(ctx)...)
+
+	var results []Result
+
+	for idx := range targets {
+		if targets[idx].ImageRef != imageRef {
 			continue
 		}
 
-		res, checkErr := eng.Check(ctx, &svcs[idx])
+		res, checkErr := eng.CheckImage(ctx, &targets[idx])
 		if checkErr != nil {
 			logger.L().Warn("image check by ref failed",
-				slog.String("service", svcs[idx].ServiceID),
+				slog.String("target", targets[idx].ID),
 				slog.String("err", checkErr.Error()))
 		}
 
@@ -325,7 +444,15 @@ func (eng *Engine) CheckByRef(ctx context.Context, imageRef string) ([]Result, e
 // Registry errors are recorded in Result.FailureClass; the returned error covers
 // infrastructure failures (e.g., DB unavailable, unparseable image ref).
 func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
-	result, _, err := eng.checkService(ctx, svc, true)
+	target := TargetFromService(svc)
+
+	return eng.CheckImage(ctx, &target)
+}
+
+// CheckImage is Check for any target, Swarm service or not. Both paths run the same code from here
+// down; what a Compose target brings instead of tasks is its own platform set.
+func (eng *Engine) CheckImage(ctx context.Context, target *CheckTarget) (Result, error) {
+	result, _, err := eng.checkTarget(ctx, target, true)
 
 	return result, err
 }
@@ -337,26 +464,33 @@ func (eng *Engine) Check(ctx context.Context, svc *db.Service) (Result, error) {
 // (StatePinned or StateMonitor) after resolution so the caller knows which gate was
 // bypassed; per-platform image_checks rows record the live registry comparison result.
 func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, error) {
+	target := TargetFromService(svc)
+
+	return eng.CheckImageForce(ctx, &target)
+}
+
+// CheckImageForce is CheckForce for any target.
+func (eng *Engine) CheckImageForce(ctx context.Context, target *CheckTarget) (Result, error) {
 	metrics.RecordImageScan()
 
 	result := Result{
-		ServiceID:   svc.ServiceID,
-		ServiceName: svc.Name,
-		ImageRef:    svc.ImageRef,
-		ResolvedRef: svc.ImageRef,
+		ServiceID:   target.ID,
+		ServiceName: target.Name,
+		ImageRef:    target.ImageRef,
+		ResolvedRef: target.ImageRef,
 		CheckedAt:   time.Now().UTC(),
 	}
 
-	ref, parseErr := image.Parse(svc.ImageRef)
+	ref, parseErr := image.Parse(target.ImageRef)
 	if parseErr != nil {
-		return result, fmt.Errorf("parse image ref %q: %w", svc.ImageRef, parseErr)
+		return result, fmt.Errorf("parse image ref %q: %w", target.ImageRef, parseErr)
 	}
 
-	lblMap := parseLabels(svc.Labels)
+	lblMap := parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""})
 	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
-	resolveRef, resolvedRefStr := DetermineResolveRef(svc, &policy, ref)
+	resolveRef, resolvedRefStr := DetermineResolveRefForTarget(target, &policy, ref)
 	result.ResolvedRef = resolvedRefStr
 
 	// Note the policy gate that would normally short-circuit this service, so it can
@@ -404,14 +538,21 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 		result.Reason = reasonUpdateDisabled
 	}
 
-	infos, platformsAuthoritative := eng.inferPlatformsOrDefault(ctx, svc)
+	infos, platformsAuthoritative := eng.platformsFor(ctx, target)
 
-	aggregate, allPersisted := eng.resolvePerPlatform(ctx, svc, &policy, resolveRef, infos, &result)
+	aggregate, allPersisted := eng.resolvePerPlatform(
+		ctx,
+		target,
+		&policy,
+		resolveRef,
+		infos,
+		&result,
+	)
 
 	if platformsAuthoritative && allPersisted {
 		eng.reconcilePlatforms(
 			ctx,
-			svc.ServiceID,
+			target.ID,
 			aggregate.ResolvedRef,
 			infos,
 			result.CheckedAt.Unix(),
@@ -429,6 +570,158 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 	return aggregate, nil
 }
 
+// containerTargets builds one target per distinct container image, platform and update policy.
+//
+// Deduplicated, because image_checks is keyed by (reference, platform): a project with six replicas
+// of one image would otherwise write the same row six times, count six checks in the sweep summary,
+// and — since the registry client caches successes but not failures — make six real attempts
+// against a registry that is rate-limiting or refusing credentials, which is exactly the case where
+// amplification hurts.
+//
+// The key is the *resolved* reference, the platform, and only the runhold.* labels, because those
+// are the three things that decide what gets asked and what gets written. Every other label differs
+// per container by construction — Compose stamps a container number and a config hash on each one —
+// so keying on the whole label set would dedupe nothing at all.
+//
+// Skipped: one-off containers, which `docker compose run` leaves behind and nobody deployed, and
+// containers backed by a Swarm task, which the service path already answers for — the workloads
+// projection draws the same line for the same reason.
+//
+// A list failure yields no Compose targets rather than aborting the sweep. Half a sweep is worse
+// than a Swarm-only one: the services still get checked, and the next sweep retries.
+func (eng *Engine) containerTargets(ctx context.Context) []CheckTarget {
+	containers, err := eng.queries.ListContainers(ctx)
+	if err != nil {
+		logger.L().Warn("list containers for image checks failed",
+			slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	var (
+		targets []CheckTarget
+		seen    = make(map[string]bool, len(containers))
+	)
+
+	for idx := range containers {
+		cont := &containers[idx]
+		if !checkableContainer(cont) {
+			continue
+		}
+
+		target := TargetFromContainer(cont)
+
+		key := eng.targetKey(&target)
+		if seen[key] {
+			continue
+		}
+
+		seen[key] = true
+
+		targets = append(targets, target)
+	}
+
+	return targets
+}
+
+// checkableContainer reports whether a container's image is this path's to answer for.
+//
+// Compose instances and standalone containers both are: each declares an image reference of its
+// own, and a floating tag on either can fall behind the registry. A Swarm task's container is not —
+// its service already answers, and checking it here would count the same image twice — and neither
+// is a `docker compose run` leftover, which is not part of what anybody deployed. The workloads
+// projection draws exactly these lines, for the same reasons.
+func checkableContainer(cont *db.Container) bool {
+	if cont.SwarmServiceID.Valid && cont.SwarmServiceID.String != "" {
+		return false
+	}
+
+	if cont.SwarmTaskID.Valid && cont.SwarmTaskID.String != "" {
+		return false
+	}
+
+	if namesNoRepository(cont) {
+		return false
+	}
+
+	return !isComposeOneOff(cont)
+}
+
+// bareImageID matches a reference that is an image ID rather than a name, with or without its
+// algorithm prefix and at either the short or the full length Docker prints.
+var bareImageID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{12,64}$`)
+
+// namesNoRepository reports whether a container's reference names no image anyone could pull.
+//
+// Docker reports the image *ID* in a container's summary whenever its image no longer resolves to a
+// repository tag -- the ordinary state after a rebuild or a re-pull that untags the old image. That
+// string parses, and parses badly: `sha256:<hex>` has no slash, so the reference grammar reads
+// `sha256` as the repository and the hex as a tag, and normalization turns it into
+// `docker.io/library/sha256:<hex>`. It is not digest-pinned either, so no policy gate stops it.
+// Checking it would ask Docker Hub about a repository that does not exist, on every sweep, and then
+// show the 404 as a registry failure on a container that is perfectly healthy.
+//
+// An image nobody can name is not a check that can succeed. Answering nothing is the honest result;
+// answering with a fabricated question is a confidently wrong one.
+func namesNoRepository(cont *db.Container) bool {
+	if cont.ImageID.Valid && cont.ImageID.String != "" && cont.ImageRef == cont.ImageID.String {
+		return true
+	}
+
+	return bareImageID.MatchString(cont.ImageRef)
+}
+
+// targetKey renders what makes two targets the same question.
+//
+// A reference that will not parse keys on itself rather than being dropped: the check then fails
+// the way a service's does, with a result and a logged reason, instead of the container quietly
+// vanishing from image status with nothing to tell an operator why.
+func (eng *Engine) targetKey(target *CheckTarget) string {
+	parsed, err := image.Parse(target.ImageRef)
+	if err != nil {
+		return target.ImageRef + "\x00" + platformKey(target)
+	}
+
+	policy := labels.Read(
+		parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""}),
+		eng.Defaults(),
+	)
+
+	_, resolvedRef := DetermineResolveRefForTarget(target, &policy, parsed)
+
+	return resolvedRef + "\x00" + platformKey(target) + "\x00" + policyKey(&policy)
+}
+
+// policyKey renders the update policy, which is the rest of what decides the answer: two containers
+// of one image under different runhold.* labels are two questions, not one.
+func policyKey(policy *labels.Policy) string {
+	return string(policy.Update) + "\x00" + policy.DeclaredImage
+}
+
+// composeOneOffLabel marks a container `docker compose run` created rather than one the project
+// declares.
+const composeOneOffLabel = "com.docker.compose.oneoff"
+
+func isComposeOneOff(cont *db.Container) bool {
+	value := parseLabels(cont.Labels)[composeOneOffLabel]
+
+	return strings.EqualFold(value, "true")
+}
+
+// platformKey renders a target's platform set for deduplication. An empty set is its own key: two
+// containers whose platform was never collected ask the same question, and both fall back to the
+// default platform.
+func platformKey(target *CheckTarget) string {
+	parts := make([]string, 0, len(target.Platforms))
+	for _, supplied := range target.Platforms {
+		parts = append(parts, supplied.Platform.String())
+	}
+
+	sort.Strings(parts)
+
+	return strings.Join(parts, ",")
+}
+
 // checkService is the shared implementation behind Check and CheckAll's per-service worker. When
 // reconcileInline is true (the Check path) it reconciles this service's resolved reference
 // on-demand, on the spot, looking up sibling services as needed. When false (the CheckAll path)
@@ -440,35 +733,35 @@ func (eng *Engine) CheckForce(ctx context.Context, svc *db.Service) (Result, err
 // or update-disabled service records a single default-platform row regardless of what it runs on,
 // so reporting its inferred running platforms instead would leave the row it just wrote outside
 // the union and get it deleted immediately.
-func (eng *Engine) checkService(
+func (eng *Engine) checkTarget(
 	ctx context.Context,
-	svc *db.Service,
+	target *CheckTarget,
 	reconcileInline bool,
 ) (Result, checkOutcome, error) {
 	metrics.RecordImageScan()
 
 	result := Result{
-		ServiceID:   svc.ServiceID,
-		ServiceName: svc.Name,
-		ImageRef:    svc.ImageRef,
-		ResolvedRef: svc.ImageRef,
+		ServiceID:   target.ID,
+		ServiceName: target.Name,
+		ImageRef:    target.ImageRef,
+		ResolvedRef: target.ImageRef,
 		CheckedAt:   time.Now().UTC(),
 	}
 
-	ref, parseErr := image.Parse(svc.ImageRef)
+	ref, parseErr := image.Parse(target.ImageRef)
 	if parseErr != nil {
 		return result,
 			checkOutcome{resolvedRef: result.ResolvedRef},
-			fmt.Errorf("parse image ref %q: %w", svc.ImageRef, parseErr)
+			fmt.Errorf("parse image ref %q: %w", target.ImageRef, parseErr)
 	}
 
-	lblMap := parseLabels(svc.Labels)
+	lblMap := parseLabels(sql.NullString{String: target.Labels, Valid: target.Labels != ""})
 	policy := labels.Read(lblMap, eng.Defaults())
 	result.PolicySource = string(policy.UpdateSource)
 
 	// Determine the resolution target first — the label override (runhold.declared-image)
 	// or the spec-level DeclaredImageRef can change whether the ref is pinned or floating.
-	resolveRef, resolvedRefStr := DetermineResolveRef(svc, &policy, ref)
+	resolveRef, resolvedRefStr := DetermineResolveRefForTarget(target, &policy, ref)
 	result.ResolvedRef = resolvedRefStr
 
 	defaultPlatStr := defaultPlatformOS + "/" + defaultPlatformArch
@@ -514,11 +807,11 @@ func (eng *Engine) checkService(
 		return result, outcome, nil
 	}
 
-	infos, platformsAuthoritative := eng.inferPlatformsOrDefault(ctx, svc)
+	infos, platformsAuthoritative := eng.platformsFor(ctx, target)
 
 	checkResult, allPersisted := eng.resolvePerPlatform(
 		ctx,
-		svc,
+		target,
 		&policy,
 		resolveRef,
 		infos,
@@ -534,7 +827,7 @@ func (eng *Engine) checkService(
 	if reconcileInline && outcome.authoritative {
 		eng.reconcilePlatforms(
 			ctx,
-			svc.ServiceID,
+			target.ID,
 			checkResult.ResolvedRef,
 			infos,
 			result.CheckedAt.Unix(),
@@ -596,6 +889,19 @@ func DetermineResolveRef(
 	policy *labels.Policy,
 	defaultRef image.Ref,
 ) (resolveRef image.Ref, resolvedRefStr string) {
+	target := TargetFromService(svc)
+
+	return DetermineResolveRefForTarget(&target, policy, defaultRef)
+}
+
+// DetermineResolveRefForTarget is DetermineResolveRef for any target. The precedence is the
+// target's own: a runhold.declared-image label outranks a spec-level declared reference, which
+// outranks what the target runs.
+func DetermineResolveRefForTarget(
+	target *CheckTarget,
+	policy *labels.Policy,
+	defaultRef image.Ref,
+) (resolveRef image.Ref, resolvedRefStr string) {
 	if policy.DeclaredImage != "" {
 		labelRef, parseErr := image.Parse(policy.DeclaredImage)
 		if parseErr == nil {
@@ -604,19 +910,19 @@ func DetermineResolveRef(
 
 		logger.L().
 			Warn("runhold.declared-image label could not be parsed; falling back to ImageRef",
-				slog.String("service", svc.ServiceID),
+				slog.String("target", target.ID),
 				slog.String("declared", policy.DeclaredImage),
 				slog.String("err", parseErr.Error()))
 	}
 
-	if svc.DeclaredImageRef.Valid && svc.DeclaredImageRef.String != "" {
-		declaredRef, parseErr := image.Parse(svc.DeclaredImageRef.String)
+	if target.DeclaredRef != "" {
+		declaredRef, parseErr := image.Parse(target.DeclaredRef)
 		if parseErr == nil {
-			return declaredRef, svc.DeclaredImageRef.String
+			return declaredRef, target.DeclaredRef
 		}
 	}
 
-	return defaultRef, svc.ImageRef
+	return defaultRef, target.ImageRef
 }
 
 // resolvePerPlatform resolves and persists a check result for every platform in infos. The
@@ -626,7 +932,7 @@ func DetermineResolveRef(
 // actually still current but simply weren't (yet) written.
 func (eng *Engine) resolvePerPlatform(
 	ctx context.Context,
-	svc *db.Service,
+	target *CheckTarget,
 	policy *labels.Policy,
 	resolveRef image.Ref,
 	infos []platformInfo,
@@ -655,14 +961,14 @@ func (eng *Engine) resolvePerPlatform(
 			// the service-level digest when no task digest is available.
 			runningDigest := info.runningDigest
 			if runningDigest == "" {
-				runningDigest = svc.ImageDigest.String
+				runningDigest = target.RunningDigest
 			}
 
 			platResult.UpdateState, platResult.Reason = computeState(
 				policy,
 				runningDigest,
 				remote.Digest,
-				svc.ImageRef,
+				target.ImageRef,
 			)
 		}
 
@@ -680,7 +986,7 @@ func (eng *Engine) resolvePerPlatform(
 			eng.bus.Publish(eventbus.Event{
 				Type: eventbus.EventRegistryAuthFailed,
 				Payload: map[string]string{
-					"imageRef": svc.ImageRef,
+					"imageRef": target.ImageRef,
 					"registry": resolveRef.Registry,
 				},
 			})
@@ -726,19 +1032,33 @@ func computeState(
 // set is the service's authoritative current platform set — false when inference failed, and also
 // when it succeeded but could not resolve every running task. Callers must not reconcile (delete
 // cached platform rows) against a set that isn't authoritative.
-func (eng *Engine) inferPlatformsOrDefault(
+func (eng *Engine) platformsFor(
 	ctx context.Context,
-	svc *db.Service,
+	target *CheckTarget,
 ) ([]platformInfo, bool) {
-	infos, complete, err := eng.inferPlatforms(ctx, svc.ServiceID)
+	// A target that knows its own platforms is taken at its word: a container runs on exactly one
+	// node, whose platform the agent collected with it, and there are no tasks to infer from.
+	if len(target.Platforms) > 0 {
+		infos := make([]platformInfo, 0, len(target.Platforms))
+		for _, supplied := range target.Platforms {
+			infos = append(infos, platformInfo{
+				platform:      supplied.Platform,
+				runningDigest: supplied.RunningDigest,
+			})
+		}
+
+		return infos, target.PlatformsComplete
+	}
+
+	infos, complete, err := eng.inferPlatforms(ctx, target.ID)
 	if err != nil {
 		logger.L().Warn("platform inference failed; using default",
-			slog.String("service", svc.ServiceID),
+			slog.String("service", target.ID),
 			slog.String("err", err.Error()))
 
 		return []platformInfo{{
 			platform:      registry.Platform{OS: defaultPlatformOS, Arch: defaultPlatformArch},
-			runningDigest: svc.ImageDigest.String,
+			runningDigest: target.RunningDigest,
 		}}, false
 	}
 
@@ -1021,6 +1341,83 @@ func platformGroupsFromOutcomes(outcomes []checkOutcome) map[string]*platformUni
 	return groups
 }
 
+// addComposePlatforms unions the platforms of every Compose target that resolves to resolvedRef,
+// and reports whether that set is trustworthy.
+//
+// Without this, reconciliation is asymmetric: a Compose target never deletes anything, but a
+// service sharing its resolved reference would delete the Compose rows, because they sit outside a
+// union computed from services alone. The status of a Compose workload would then vanish on every
+// sweep and come back on the next one.
+//
+// A container whose platform was never collected makes the union untrustworthy rather than absent:
+// the row it wrote is under the default platform, and it cannot be told apart from a row nothing
+// owns any more.
+func (eng *Engine) addComposePlatforms(
+	ctx context.Context,
+	resolvedRef string,
+	shared map[string]struct{},
+) bool {
+	containers, err := eng.queries.ListContainers(ctx)
+	if err != nil {
+		logger.L().Warn("list containers for platform reconciliation failed",
+			slog.String("image", resolvedRef),
+			slog.String("err", err.Error()))
+
+		return false
+	}
+
+	complete := true
+
+	for idx := range containers {
+		cont := &containers[idx]
+
+		if !checkableContainer(cont) {
+			continue
+		}
+
+		target := TargetFromContainer(cont)
+
+		parsed, parseErr := image.Parse(target.ImageRef)
+		if parseErr != nil {
+			if target.ImageRef == resolvedRef {
+				complete = false
+			}
+
+			continue
+		}
+
+		policy := labels.Read(parseLabels(cont.Labels), eng.Defaults())
+
+		otherResolveRef, otherResolvedRef := DetermineResolveRefForTarget(&target, &policy, parsed)
+		if otherResolvedRef != resolvedRef {
+			continue
+		}
+
+		// A policy-gated target records one default-platform row whatever it runs on, exactly as a
+		// gated service does.
+		if isPolicyGated(otherResolveRef, &policy) {
+			shared[defaultPlatformOS+"/"+defaultPlatformArch] = struct{}{}
+
+			continue
+		}
+
+		if len(target.Platforms) == 0 || !target.PlatformsComplete {
+			// The row it wrote is under the default platform, and the set is a guess: keep the
+			// platform, and say the union cannot be trusted for deletions.
+			shared[defaultPlatformOS+"/"+defaultPlatformArch] = struct{}{}
+			complete = false
+
+			continue
+		}
+
+		for _, supplied := range target.Platforms {
+			shared[supplied.Platform.String()] = struct{}{}
+		}
+	}
+
+	return complete
+}
+
 // reconcilePlatformGroup deletes any image_checks row for resolvedRef whose platform is not in
 // group.platforms — the union of the platforms every service sharing that reference just wrote,
 // assembled by platformGroupsFromOutcomes. Skips deletion entirely when group.complete is false,
@@ -1073,7 +1470,7 @@ func (eng *Engine) sharedResolvedRefPlatforms(
 		return shared, false
 	}
 
-	complete := true
+	complete := eng.addComposePlatforms(ctx, resolvedRef, shared)
 
 	for idx := range svcs {
 		other := &svcs[idx]

@@ -873,10 +873,60 @@ reclaim rule, and nothing else. It reads its whole input inside one transaction,
 reads are not snapshot-consistent and an inventory landing mid-pass could otherwise produce a
 `safe` answer assembled from two different states of the world.
 
-**Still to come.** A Compose network declared by a project whose containers are all stopped has no
-live attachment and no Swarm declaration, so it currently reads as unused. Phase 6.2 adds the
-project-level declared-resource publisher that closes this; the projection already accepts declared
-references from a second source, so that lands as an addition rather than a rework.
+**Compose declarations (v0.6 Phase 6.2).** A third evidence source feeds the same index: what an
+agent's configured Compose projects declare. It closes the stopped-project case — a network or
+volume a project declares stays in use with no container attached to it — and it is declared
+evidence, like a Swarm service's references rather than a live attachment.
+
+- **Transport is one whole-set envelope** (`compose.projects_snapshot`), not a message per project,
+  because only a whole set can express *disappearance*: a project removed from an agent's
+  configuration simply stops being enumerated, and no per-project message could ever retract what it
+  last said. The envelope carries no agent and no session — the hub injects both from the
+  authenticated connection, as it does everywhere else.
+- **Storage is migration 033**: `compose_project_declarations` (one row per agent and project) and
+  `compose_declaration_coverage` (one row per agent, recording whether the set was whole). A
+  *complete* envelope atomically replaces that agent's whole set, so a vanished project disappears by
+  absence; an *incomplete* one writes what it carries, **deletes nothing**, and marks coverage
+  unknown.
+- **Fencing is by session**, exactly as inventory coverage is: a generation is monotonic within one
+  connection and meaningless across connections, so a snapshot is compared only against a generation
+  from the same session, and a reconnect restarts the comparison. That is also why no tombstones are
+  needed, and why a project name may legitimately reappear later.
+- **Coverage gates it** on the same clauses as every other reported set — complete, current session,
+  agent online, fresher than `inventory.completeness_stale_after`. An agent that *publishes*
+  declarations (it says so through its advertised protocol version) but has no usable set makes its
+  own networks and volumes **unknown** rather than safe: nothing can then tell "this project declares
+  nothing" from "we could not ask". An agent that predates declaration publishing is unaffected.
+- **Declarations are project-level.** `config --hash` cannot yield per-service membership, and the
+  only way to get exact per-service edges is to render the full config — which resolves environment
+  values and file-backed secrets Runhold has no business reading. Over-reporting which consumer holds
+  a resource is acceptable; a false `safe` is not.
+- **Matching is by Compose's labels, never by name.** `config --networks` and `--volumes` return
+  Compose *model keys*, and Compose maps a key to a real Docker name by prefixing the project —
+  except for a `name:` or `external:` resource, where it does not. A declared key whose real object
+  cannot be proven through `com.docker.compose.project` plus `com.docker.compose.network` /
+  `.volume` attributes nothing, and turns to `unknown` exactly the resources that could be the one it
+  means: **unlabelled, otherwise-unused** resources of that kind on that agent. The trigger is
+  ordinary rather than exotic — `external:` resources are never labelled by Compose, a downed
+  project's `default` network no longer exists, and a declared-but-unused volume is never created —
+  so the penalty is scoped rather than blanket: it applies only to resources of that kind, on that
+  agent, that nothing already uses, and an unresolved *volume* key says nothing about any network.
+  Compose labels are deliberately **not** an exclusion. Everything a declaration matched is already
+  `in-use` by the time this applies, so a labelled resource reaching it is one nothing matched — a
+  leftover whose key was renamed out of a file, say — and its labels then say nothing about whether
+  another project adopted it through `external:`. Excluding it would produce a confident `safe` over
+  a network the fleet routes through. A swarm-scoped network is
+  matched cluster-wide instead of per agent, since its `agent_id` names only the last agent to report
+  it, and both the coverage requirement and the unresolved-declaration check there are fleet-wide for
+  the same reason: any node's project could be the one that declared it.
+- **Caps**, all of which degrade to `complete: false` rather than truncating into something that
+  reads as authoritative: 64 projects per envelope, 256 services and 128 networks and 128 volumes per
+  project, 256 bytes per name, and 1 MiB per encoded envelope — a quarter of the 4 MiB wire limit,
+  since both ends read-limit there and an oversized envelope drops the connection rather than
+  arriving short.
+
+**Still to come.** A Compose project with no `compose_projects` entry declares nothing Runhold can
+enumerate, so a stopped project the operator has not configured still reads as unused.
 
 ---
 

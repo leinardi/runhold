@@ -132,6 +132,12 @@ func run() error {
 		slog.Bool("docker_available", engineInfo != nil),
 	)
 
+	// One builder for both Compose reports: capability, on every heartbeat, and the declared
+	// project set, on its own slower cadence. They read the same configuration and run the same
+	// probes, so building them from two objects would let the two answers describe different
+	// configurations of the same agent.
+	composeBuilder := composeReporter(cfg, dockerCli)
+
 	agentClient := agent.New(
 		cfg.Controller.URL,
 		state.AgentID,
@@ -143,7 +149,8 @@ func run() error {
 		logMgr,
 		termMgr,
 		tlsCfg,
-	).WithComposeCapability(composeCapability(cfg, dockerCli))
+	).WithComposeCapability(composeBuilder.Build).
+		WithComposeDeclarations(composeBuilder.Declarations)
 
 	// Run the health probe in the background for the lifetime of the agent.
 	go probe.Run(ctx)
@@ -153,18 +160,19 @@ func run() error {
 	return nil
 }
 
-// composeCapability returns the reporter the transport calls once per heartbeat.
+// composeReporter builds the agent's Compose reporter: capability once per heartbeat, and the
+// declared project set on its own cadence.
 //
 // The configuration is captured here, at startup, and never re-read: LoadAgent runs once, so an
 // edited compose_projects takes effect on restart. What is re-evaluated every heartbeat is runtime
 // capability against that captured config — whether the CLI is there, whether the files are still
 // readable, whether the mounts still prove path identity. Reporting on a config the process has not
 // read would be reporting on something that is not running.
-func composeCapability(
+func composeReporter(
 	cfg *config.AgentConfig,
 	dockerCli *dockerclient.Client,
-) agent.CapabilityFunc {
-	builder := composereport.New(&composereport.Options{
+) *composereport.Builder {
+	return composereport.New(&composereport.Options{
 		Projects:        cfg.ComposeProjects,
 		Run:             composeprobe.ExecRunner,
 		Root:            "/",
@@ -187,8 +195,6 @@ func composeCapability(
 			return mounts, nil
 		},
 	})
-
-	return builder.Build
 }
 
 // dockerConfigDir resolves the operator's Docker config directory the same way the Docker CLI does.

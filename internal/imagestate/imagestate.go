@@ -76,17 +76,34 @@ func WorstCheck(checks []db.ImageCheck) *db.ImageCheck {
 // matches the check row for this specific service rather than colliding with another service
 // that happens to share the same declared ImageRef.
 func ResolvedImageRef(svc *db.Service, defaults labels.Defaults) string {
-	parsed, _ := image.Parse(svc.ImageRef)
+	target := imagecheck.TargetFromService(svc)
 
-	var lblMap map[string]string
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
+	return ResolvedRefForTarget(&target, defaults)
+}
 
-	pol := labels.Read(lblMap, defaults)
-	_, resolvedRefStr := imagecheck.DetermineResolveRef(svc, &pol, parsed)
+// ResolvedRefForTarget is ResolvedImageRef for any check target, so a Compose workload looks its
+// cached check up under the same key the engine wrote it under.
+func ResolvedRefForTarget(target *imagecheck.CheckTarget, defaults labels.Defaults) string {
+	parsed, _ := image.Parse(target.ImageRef)
+	pol := labels.Read(decodeLabels(target.Labels), defaults)
+
+	_, resolvedRefStr := imagecheck.DetermineResolveRefForTarget(target, &pol, parsed)
 
 	return resolvedRefStr
+}
+
+// decodeLabels reads a stored label set. Malformed content yields no labels, which means the
+// controller-wide defaults apply -- the same answer as a target carrying none.
+func decodeLabels(raw string) map[string]string {
+	if raw == "" {
+		return nil
+	}
+
+	var lblMap map[string]string
+
+	_ = json.Unmarshal([]byte(raw), &lblMap)
+
+	return lblMap
 }
 
 // Derive derives (updateState, policySource) from a service row and its
@@ -96,15 +113,23 @@ func Derive(
 	chk *db.ImageCheck,
 	defaults labels.Defaults,
 ) (state, policySource, reason string) {
-	parsed, parseErr := image.Parse(svc.ImageRef)
+	target := imagecheck.TargetFromService(svc)
 
-	var lblMap map[string]string
+	return DeriveForTarget(&target, chk, defaults)
+}
 
-	if svc.Labels.Valid {
-		_ = json.Unmarshal([]byte(svc.Labels.String), &lblMap)
-	}
+// DeriveForTarget is Derive for any check target. A Compose workload has an image reference, a
+// label set and a running digest, which is everything this derivation reads -- so the answer is
+// computed the same way for both kinds rather than by a second implementation that could disagree
+// with the engine about what a pin is.
+func DeriveForTarget(
+	target *imagecheck.CheckTarget,
+	chk *db.ImageCheck,
+	defaults labels.Defaults,
+) (state, policySource, reason string) {
+	parsed, parseErr := image.Parse(target.ImageRef)
 
-	pol := labels.Read(lblMap, defaults)
+	pol := labels.Read(decodeLabels(target.Labels), defaults)
 	polSrc := string(pol.UpdateSource)
 
 	// Pin classification must use the effective resolved reference (runhold.declared-image label
@@ -113,7 +138,7 @@ func Derive(
 	// classifying off the base ref alone can call a floating, actively-checked image "pinned" and
 	// hide its real state (including a recorded no-credential/auth failure) entirely.
 	if parseErr == nil {
-		resolveRef, _ := imagecheck.DetermineResolveRef(svc, &pol, parsed)
+		resolveRef, _ := imagecheck.DetermineResolveRefForTarget(target, &pol, parsed)
 
 		pinState, pinReason, isPinned := pinnedRefState(resolveRef)
 		if isPinned {
@@ -133,7 +158,7 @@ func Derive(
 	// auth-failed check behind "monitor" is exactly the silent-degradation images.md §9.10.2
 	// exists to prevent.
 	if chk != nil && chk.FailureClass.Valid && chk.FailureClass.String != "" {
-		return checkFailureState(svc, &pol, parsed, chk.FailureClass.String, polSrc)
+		return checkFailureState(target, &pol, parsed, chk.FailureClass.String, polSrc)
 	}
 
 	if pol.Update == labels.UpdateMonitorOnly {
@@ -144,7 +169,7 @@ func Derive(
 		return "", polSrc, ""
 	}
 
-	digestState, digestReason := checkDigestState(svc, chk)
+	digestState, digestReason := checkDigestState(target, chk)
 
 	return digestState, polSrc, digestReason
 }
@@ -179,15 +204,12 @@ func pinnedRefState(parsed image.Ref) (state, reason string, ok bool) {
 
 // checkDigestState compares a successfully resolved remote digest against the service's running
 // digest. Returns empty strings when the check never resolved a digest (chk.RemoteDigest unset).
-func checkDigestState(svc *db.Service, chk *db.ImageCheck) (state, reason string) {
+func checkDigestState(target *imagecheck.CheckTarget, chk *db.ImageCheck) (state, reason string) {
 	if !chk.RemoteDigest.Valid || chk.RemoteDigest.String == "" {
 		return "", ""
 	}
 
-	runningDigest := ""
-	if svc.ImageDigest.Valid {
-		runningDigest = svc.ImageDigest.String
-	}
+	runningDigest := target.RunningDigest
 
 	if runningDigest != "" && runningDigest == chk.RemoteDigest.String {
 		return imagecheck.StateCurrent, "running digest matches remote digest; image is up to date"
@@ -195,21 +217,21 @@ func checkDigestState(svc *db.Service, chk *db.ImageCheck) (state, reason string
 
 	return imagecheck.StateUpdateAvailable, fmt.Sprintf(
 		"%q is a floating tag; remote digest differs from running digest",
-		svc.ImageRef,
+		target.ImageRef,
 	)
 }
 
 // checkFailureState derives (state, policySource, reason) for a recorded registry-check
 // failure. host is derived the same way the engine resolved it (declared-image override aware),
-// not from svc.ImageRef alone, so a no-credential reason names the registry actually checked
+// not from the target's base image reference alone, so a no-credential reason names the registry actually checked
 // rather than whatever registry the base image reference happens to parse to.
 func checkFailureState(
-	svc *db.Service,
+	target *imagecheck.CheckTarget,
 	pol *labels.Policy,
 	parsed image.Ref,
 	failureClass, policySource string,
 ) (state, policySourceOut, reason string) {
-	resolveRef, _ := imagecheck.DetermineResolveRef(svc, pol, parsed)
+	resolveRef, _ := imagecheck.DetermineResolveRefForTarget(target, pol, parsed)
 
 	return imagecheck.FailureState(
 			failureClass,

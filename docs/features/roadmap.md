@@ -275,10 +275,13 @@ Features:
 
 Note: v0.1 included standalone containers and Swarm tasks only. As of Phase 4 the Workloads view is
 the combined one `ui/workloads.md` describes: Swarm services, Compose services and standalone
-containers in one server-side projection, addressed by an opaque workload id. Compose image status
-and digest refresh remain gated on Phase 6 — those workloads carry no `updateState` until image
-checks run against them, and the field is left unpopulated rather than defaulted to "current",
-because "no answer" and "up to date" are different facts. Stop and the other instance actions live
+containers in one server-side projection, addressed by an opaque workload id. As of Phase 6.2 a
+Compose workload and a standalone container both carry `updateState` like a Swarm service does: the
+image scan builds a check target for every distinct container image, platform and update policy, and
+the projection reads the same cached checks under the same key. What a standalone container does not
+get is a refresh action — knowing an image moved is not the same as having somewhere to apply it —
+and where no check has run the field stays unpopulated rather than defaulting to "current", because
+"no answer" and "up to date" are different facts. Stop and the other instance actions live
 on the workload's Instances section rather than on the card, whose actions still dispatch to
 service-scoped endpoints.
 

@@ -64,6 +64,13 @@ const (
 	// a service scaled to zero still holds its configs and secrets, and removing them would
 	// break it the moment it scales up.
 	ConsumerService ConsumerType = "service"
+	// ConsumerComposeProject is a configured Compose project that declares the resource. Declared
+	// like a service's, and for the same reason: a project whose containers are all stopped still
+	// declares its network and its volume, and removing either would break the project the moment
+	// it comes back up. Project-level rather than per service, because establishing which service
+	// uses what would mean rendering the full config -- which resolves environment values and
+	// secrets Runhold has no business reading.
+	ConsumerComposeProject ConsumerType = "compose-project"
 )
 
 // Consumer is one thing using a resource, by identity only.
@@ -225,36 +232,47 @@ const dockerLocalScope = "local"
 //     needs both halves: container evidence from every agent that could be running containers, and
 //     the leader's service inventory for the declared half.
 //
-// Honest limit, carried forward: a Compose network declared by a project whose containers are all
-// stopped has no live attachment and no Swarm declaration, so it reads as unused. Phase 6.2 adds
-// the project-level declared-resource publisher that closes this; the index already accepts
-// declared references from a second source so that lands as an addition, not a rework.
+// A third evidence source now feeds the local case: what an agent's configured Compose projects
+// declare. A project whose containers are all stopped still declares its network, so it is no
+// longer read as unused — provided the declaring agent's set is current. Where it is not, the
+// answer is unknown rather than safe, because nothing can then distinguish "this project declares
+// nothing" from "we could not ask". The limit that remains, and that the docs state rather than
+// paper over: a Compose project with no `compose_projects` entry declares nothing Runhold can
+// enumerate, so its stopped-project resources still read as unused.
 func networkVerdicts(snap *snapshot, cov *coverage, used *consumerIndex) map[string]Verdict {
 	verdicts := make(map[string]Verdict, len(snap.networks))
 
 	for idx := range snap.networks {
 		net := &snap.networks[idx]
 
-		covered, reason := networkCoverage(net, cov)
-		verdicts[net.NetworkID] = verdictFor(used.networks[net.NetworkID], covered, reason)
+		covered, reason := networkCoverage(net, cov, snap)
+		verdict := verdictFor(used.networks[net.NetworkID], covered, reason)
+		verdicts[net.NetworkID] = withUnresolvedDeclarations(
+			verdict, used, net.Scope, net.AgentID.String, kindNetwork)
 	}
 
 	return verdicts
 }
 
 // networkCoverage picks the evidence one network's answer rests on — see networkVerdicts.
-func networkCoverage(net *db.Network, cov *coverage) (covered bool, reason string) {
+func networkCoverage(
+	net *db.Network,
+	cov *coverage,
+	snap *snapshot,
+) (covered bool, reason string) {
 	if net.Scope == dockerLocalScope {
 		agentID := net.AgentID.String
-		if cov.agentKindUsable(agentID, wire.KindNetwork) &&
-			cov.agentKindUsable(agentID, wire.KindContainer) {
-			return true, ""
+		if !cov.agentKindUsable(agentID, wire.KindNetwork) ||
+			!cov.agentKindUsable(agentID, wire.KindContainer) {
+			return false, fmt.Sprintf(
+				"the owning agent %q has no fresh, complete network and container inventory",
+				agentID,
+			)
 		}
 
-		return false, fmt.Sprintf(
-			"the owning agent %q has no fresh, complete network and container inventory",
-			agentID,
-		)
+		// A local network is exactly what a Compose project creates on its own node, so a project
+		// set this agent could not report is missing evidence for this network specifically.
+		return cov.composeUsable(agentID)
 	}
 
 	if !cov.liveAttachments {
@@ -265,7 +283,49 @@ func networkCoverage(net *db.Network, cov *coverage) (covered bool, reason strin
 		return false, cov.leaderReason[wire.KindService]
 	}
 
-	return true, ""
+	// A swarm-scoped network is cluster-wide: any node's project could be the one declaring it, so
+	// every publishing agent has to have answered before it can be called unused.
+	return cov.composeFleetUsable(snap)
+}
+
+// withUnresolvedDeclarations degrades a `safe` answer to `unknown` when an unresolved Compose
+// declaration could plausibly be about this very resource.
+//
+// Narrow on purpose, because the trigger is ordinary rather than exceptional: an `external:`
+// resource is never labeled by Compose, a downed project's `default` network no longer exists, and
+// a declared-but-unused volume is never created — so a blanket penalty would turn a whole node
+// permanently unknown with nothing an operator could do about it, and unknown blocks removal.
+//
+// One exclusion, and it is the only sound one: a resource something already uses is in use whatever
+// any declaration says, which the guard below reads off the verdict. Compose labels are deliberately
+// not a second exclusion. By the time this runs, every resource a declaration matched is already
+// in-use, so anything reaching here is one nothing matched -- and its labels then prove nothing
+// about whether an unresolved key adopted it. A leftover of a currently-declaring project, whose key
+// was renamed out of the file and which another project now adopts through `external:`, carries that
+// project's labels and is exactly the object at stake. Excluding it would produce the one thing this
+// model must never produce: a confident `safe` over a network the fleet routes through.
+func withUnresolvedDeclarations(
+	verdict Verdict,
+	used *consumerIndex,
+	scope, agentID string,
+	kind resourceKind,
+) Verdict {
+	if verdict.SafeToRemove != SafetySafe {
+		return verdict
+	}
+
+	// A swarm-scoped network can be adopted by a project on any node, so any agent's unresolved
+	// declaration is a candidate explanation for it.
+	reason := used.unmatchedFor(agentID, kind)
+	if kind == kindNetwork && scope != dockerLocalScope {
+		reason = used.unmatchedAnywhere(kind)
+	}
+
+	if reason == "" {
+		return verdict
+	}
+
+	return Verdict{SafeToRemove: SafetyUnknown, UsedBy: verdict.UsedBy, UnknownReason: reason}
 }
 
 // objectVerdicts answers for the cluster-wide objects whose only consumer source is Swarm service
@@ -318,15 +378,28 @@ func (prj *Projector) volumeVerdicts(
 		covered := cov.agentKindUsable(agentID, wire.KindVolume) &&
 			cov.agentKindUsable(agentID, wire.KindContainer)
 
+		// Same as for a local network: a volume is node-scoped and a Compose project on that node
+		// declares it, so a declaration set the agent could not report leaves this unanswerable
+		// rather than unused.
+		composeUsable, composeReason := cov.composeUsable(agentID)
+		covered = covered && composeUsable
+
 		reason := ""
-		if !covered {
+
+		switch {
+		case covered:
+		case !composeUsable:
+			// Named for what is actually missing: an operator told to check inventory freshness
+			// when the gap is a Compose declaration set has been sent to the wrong place.
+			reason = composeReason
+		default:
 			reason = fmt.Sprintf(
 				"the owning agent %q has no fresh, complete volume and container inventory",
 				agentID,
 			)
 		}
 
-		verdicts[key] = prj.volumeVerdict(vol, used.volumes[key], covered, reason, now)
+		verdicts[key] = prj.volumeVerdict(vol, used, key, covered, reason, now)
 	}
 
 	return verdicts
@@ -348,15 +421,21 @@ func (prj *Projector) volumeVerdicts(
 //     observed longer ago than the threshold.
 func (prj *Projector) volumeVerdict(
 	vol *db.Volume,
-	consumers []Consumer,
+	used *consumerIndex,
+	key VolumeKey,
 	covered bool,
 	reason string,
 	now time.Time,
 ) VolumeVerdict {
+	volumeLabels := decodeLabels(vol.Labels)
+
 	verdict := VolumeVerdict{
-		Verdict:        verdictFor(consumers, covered, reason),
+		Verdict: withUnresolvedDeclarations(
+			verdictFor(used.volumes[key], covered, reason),
+			used, vol.Scope, key.AgentID, kindVolume,
+		),
 		LastSeenUsedAt: vol.LastSeenUsedAt.String,
-		Protected:      labels.IsProtected(decodeLabels(vol.Labels)),
+		Protected:      labels.IsProtected(volumeLabels),
 	}
 
 	verdict.ReclaimCandidate = verdict.SafeToRemove == SafetySafe &&
