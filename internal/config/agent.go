@@ -19,7 +19,17 @@
 
 package config
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"sort"
+)
+
+// ErrInvalidComposeProject is returned for any compose_projects entry that cannot mean what it
+// says. It is a startup error: the agent does not come up with a Compose capability it could not
+// honor.
+var ErrInvalidComposeProject = errors.New("invalid compose project")
 
 const defaultAgentConfigYAML = `
 controller:
@@ -50,11 +60,39 @@ type ControllerConnectionConfig struct {
 	TLS            ControllerTLSConfig `koanf:"tls"`
 }
 
+// ComposeProjectConfig describes one Compose project this agent may refresh.
+//
+// Its presence is the authority: a Compose workload with no entry here is observed but never
+// refreshed, whatever labels its containers carry. Labels can be set by anything, so they
+// corroborate identity — they do not establish it.
+type ComposeProjectConfig struct {
+	// ProjectName is the Compose project name, as Compose itself knows it. It is matched against
+	// the com.docker.compose.project label, so a mismatch means this entry describes a different
+	// project than the containers do.
+	ProjectName string `koanf:"project_name"`
+	// WorkingDir is the absolute directory Compose is invoked from. Absolute because a relative
+	// one would resolve against whatever the agent's working directory happens to be, which is not
+	// a property of the project.
+	WorkingDir string `koanf:"working_dir"`
+	// ConfigFiles are the project's Compose files, relative to WorkingDir.
+	ConfigFiles []string `koanf:"config_files"`
+	// EnvFiles are the project's env files, relative to WorkingDir. Their contents are never read
+	// by Runhold — only their paths matter, and only to prove the agent and the daemon see the
+	// same files.
+	EnvFiles []string `koanf:"env_files"`
+	// Profiles are the Compose profiles to activate.
+	Profiles []string `koanf:"profiles"`
+}
+
 // AgentConfig is the root configuration for the agent binary.
 type AgentConfig struct {
 	Controller ControllerConnectionConfig `koanf:"controller"`
 	Log        LogConfig                  `koanf:"log"`
 	DataDir    string                     `koanf:"data_dir"`
+	// ComposeProjects is keyed by an operator-chosen name; the project it describes is
+	// ProjectName. Empty by default — Compose refresh is opt-in, per project, and unconfigured
+	// projects stay observation-only.
+	ComposeProjects map[string]ComposeProjectConfig `koanf:"compose_projects"`
 }
 
 // LoadAgent builds an AgentConfig from defaults, an optional YAML file, and environment variables.
@@ -71,5 +109,102 @@ func LoadAgent(configPath string) (*AgentConfig, error) {
 		return nil, fmt.Errorf("unmarshal agent config: %w", err)
 	}
 
+	err = validateComposeProjects(cfg.ComposeProjects)
+	if err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+// validateComposeProjects rejects a Compose project entry that cannot mean what it says.
+//
+// Everything here is refused at load rather than at refresh time on purpose: a malformed entry
+// discovered during a refresh is discovered while an operator is waiting for one, and an agent that
+// starts with it has already advertised a capability it cannot honor.
+func validateComposeProjects(projects map[string]ComposeProjectConfig) error {
+	seen := make(map[string]string, len(projects))
+
+	for _, key := range sortedKeys(projects) {
+		project := projects[key]
+
+		if project.ProjectName == "" {
+			return fmt.Errorf("%w: compose_projects.%s: project_name is required",
+				ErrInvalidComposeProject, key)
+		}
+
+		// Two entries naming one project would each claim to describe it, and nothing decides
+		// which one a refresh should use.
+		if first, duplicate := seen[project.ProjectName]; duplicate {
+			return fmt.Errorf(
+				"%w: compose_projects.%s: project_name %q is already declared by compose_projects.%s",
+				ErrInvalidComposeProject,
+				key,
+				project.ProjectName,
+				first,
+			)
+		}
+
+		seen[project.ProjectName] = key
+
+		if !filepath.IsAbs(project.WorkingDir) {
+			return fmt.Errorf(
+				"%w: compose_projects.%s: working_dir %q must be absolute — a relative one resolves "+
+					"against the agent's working directory, which is not a property of the project",
+				ErrInvalidComposeProject,
+				key,
+				project.WorkingDir,
+			)
+		}
+
+		if len(project.ConfigFiles) == 0 {
+			return fmt.Errorf("%w: compose_projects.%s: config_files must name at least one file",
+				ErrInvalidComposeProject, key)
+		}
+
+		err := validateProjectPaths(key, "config_files", project.ConfigFiles)
+		if err != nil {
+			return err
+		}
+
+		err = validateProjectPaths(key, "env_files", project.EnvFiles)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// validateProjectPaths enforces the one-path-root policy at its earliest point: every configured
+// path is relative, so it can only ever resolve beneath working_dir. An absolute entry is refused
+// here rather than canonicalized and checked later — there is no branch in this design that accepts
+// a path outside the project root.
+func validateProjectPaths(key, field string, paths []string) error {
+	for _, path := range paths {
+		if path == "" {
+			return fmt.Errorf("%w: compose_projects.%s: %s contains an empty entry",
+				ErrInvalidComposeProject, key, field)
+		}
+
+		if filepath.IsAbs(path) {
+			return fmt.Errorf(
+				"%w: compose_projects.%s: %s entry %q must be relative to working_dir",
+				ErrInvalidComposeProject, key, field, path,
+			)
+		}
+	}
+
+	return nil
+}
+
+func sortedKeys(projects map[string]ComposeProjectConfig) []string {
+	keys := make([]string, 0, len(projects))
+	for key := range projects {
+		keys = append(keys, key)
+	}
+
+	sort.Strings(keys)
+
+	return keys
 }

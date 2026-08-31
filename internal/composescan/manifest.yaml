@@ -1,0 +1,161 @@
+# Classification manifest for the pinned Compose plugin.
+#
+# The Compose Spec no longer carries a meaningful `version:` key, so there is nothing in a project's
+# own file to assert a schema against. The contract is bound instead to the plugin build pinned in
+# `deployments/docker/agent-compose.Dockerfile` — named here by exact version and image digest — and
+# every key of that build's schema is classified below.
+#
+# The three classes mean different things:
+#
+#   accept — the key can carry a local path, and the scanner reads it. Adding a key here without
+#            teaching the scanner to read it would claim coverage that does not exist.
+#   deny   — the key's presence refuses the project. Either it names sources this scanner does not
+#            follow (include, extends, build), or it introduces a second image (image-backed mounts).
+#   inert  — the key exists and the scanner ignores it, which is a *semantic* claim: it cannot make
+#            the agent read a local file, invoke an external provider, introduce an additional
+#            image, or change what `up` recreates.
+#
+# What the tests beside this file prove, and what they do not, are different things and worth being
+# exact about. They prove the scanner behaves as classified — a `deny` key refuses, an `accept` key
+# is read, an `inert` key is ignored even when its value is shaped like a path — and they prove no
+# key the scanner acts on is missing from this file. They cannot prove the *semantic* half: that a
+# key classified `inert` is one Compose itself gives no path-bearing or image-bearing meaning to.
+# That half is a human reading of the pinned plugin's schema, and this file is where that reading is
+# recorded so the next person can check it rather than re-derive it.
+#
+# What keeps that human half from silently rotting is testdata/plugin-schema-v2.40.0.yaml: the key
+# list of the pinned build, checked in beside this file and diffed against it in both directions. A
+# key the plugin has and this file does not is a key nobody classified — which is how `models`, an
+# image source neither the deny set nor the image-mount check would have caught, would have entered
+# as inert. A plugin bump therefore fails the suite twice over: the pin test fails until the digest
+# above is updated, and the completeness test fails until the new schema's keys are extracted and
+# every added key classified here with its behaviour test. That is the review gate: "unknown implies
+# inert" stays true only because someone checked.
+#
+# Two inert entries are worth their reasoning, since neither is obviously inert:
+#
+#   volumes (top level) — a named volume can be bind-backed via `driver_opts.device`, which is a
+#     local path. It is inert here because it is the *daemon* that reads it, never the agent, and a
+#     refresh does not recreate volumes: nothing about it can make the agent and the daemon disagree
+#     about a file, which is the only thing the path proof exists to establish.
+#   configs / secrets (under a service) — these reference a top-level definition by name; the
+#     `file:` that names a path lives in that top-level definition, which is classified `accept`.
+#
+# And two `deny` entries whose reason is not the usual one. `models` — at both scopes — names an OCI
+# artifact that `up` resolves and pulls: a second image source that is neither `services.*.image`
+# nor an image-backed mount, and so one that the dispatch binding, the credential check, the audit
+# record and the postcondition would all miss. `provider` names a service materialised by an
+# external binary Runhold neither ships nor reasons about, and which names no image to refresh.
+
+plugin:
+  version: v2.40.0
+  image: docker.io/docker/compose-bin
+  digest: sha256:2e23c7afaab8d4c8bff007913298cb3d26bc8212f212b7513ea8e9783bcab252
+
+topLevel:
+  include: deny
+  models: deny
+  services: accept
+  configs: accept
+  secrets: accept
+  networks: inert
+  volumes: inert
+  name: inert
+  version: inert
+
+service:
+  extends: deny
+  build: deny
+  models: deny
+  provider: deny
+  image: accept
+  env_file: accept
+  label_file: accept
+  volumes: accept
+
+  # Everything below is inert: present in the schema, ignored by the scanner, and covered by a
+  # behaviour test proving that ignoring it is safe.
+  annotations: inert
+  attach: inert
+  blkio_config: inert
+  cap_add: inert
+  cap_drop: inert
+  cgroup: inert
+  cgroup_parent: inert
+  command: inert
+  configs: inert
+  container_name: inert
+  cpu_count: inert
+  cpu_percent: inert
+  cpu_period: inert
+  cpu_quota: inert
+  cpu_rt_period: inert
+  cpu_rt_runtime: inert
+  cpu_shares: inert
+  cpus: inert
+  cpuset: inert
+  credential_spec: inert
+  depends_on: inert
+  deploy: inert
+  develop: inert
+  device_cgroup_rules: inert
+  devices: inert
+  dns: inert
+  dns_opt: inert
+  dns_search: inert
+  domainname: inert
+  entrypoint: inert
+  environment: inert
+  expose: inert
+  external_links: inert
+  extra_hosts: inert
+  gpus: inert
+  group_add: inert
+  healthcheck: inert
+  hostname: inert
+  init: inert
+  ipc: inert
+  isolation: inert
+  labels: inert
+  links: inert
+  logging: inert
+  mac_address: inert
+  mem_limit: inert
+  mem_reservation: inert
+  mem_swappiness: inert
+  memswap_limit: inert
+  network_mode: inert
+  networks: inert
+  oom_kill_disable: inert
+  oom_score_adj: inert
+  pid: inert
+  pids_limit: inert
+  platform: inert
+  ports: inert
+  post_start: inert
+  pre_stop: inert
+  privileged: inert
+  profiles: inert
+  pull_policy: inert
+  pull_refresh_after: inert
+  read_only: inert
+  restart: inert
+  runtime: inert
+  scale: inert
+  secrets: inert
+  security_opt: inert
+  shm_size: inert
+  stdin_open: inert
+  stop_grace_period: inert
+  stop_signal: inert
+  storage_opt: inert
+  sysctls: inert
+  tmpfs: inert
+  tty: inert
+  ulimits: inert
+  use_api_socket: inert
+  user: inert
+  userns_mode: inert
+  uts: inert
+  volumes_from: inert
+  working_dir: inert

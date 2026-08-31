@@ -22,6 +22,7 @@ package config_test
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/config"
@@ -103,6 +104,192 @@ controller:
 
 	if !cfg.Controller.TLS.SkipVerify {
 		t.Error("TLS.SkipVerify should be true")
+	}
+}
+
+func TestLoadAgent_ComposeProjects(t *testing.T) {
+	t.Parallel()
+
+	yaml := `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: /srv/compose/media
+    config_files: [compose.yaml, compose.prod.yaml]
+    env_files: [.env]
+    profiles: [gpu]
+`
+
+	tmp := t.TempDir() + "/agent.yaml"
+
+	err := writeFile(tmp, yaml)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.LoadAgent(tmp)
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	project, ok := cfg.ComposeProjects["media"]
+	if !ok {
+		t.Fatalf("compose_projects = %v, want an entry keyed media", cfg.ComposeProjects)
+	}
+
+	if project.ProjectName != "media" || project.WorkingDir != "/srv/compose/media" {
+		t.Errorf("project = %+v, want project_name media in /srv/compose/media", project)
+	}
+
+	if len(project.ConfigFiles) != 2 || project.ConfigFiles[0] != "compose.yaml" {
+		t.Errorf("config_files = %v, want both files in order", project.ConfigFiles)
+	}
+
+	if len(project.EnvFiles) != 1 || project.EnvFiles[0] != ".env" {
+		t.Errorf("env_files = %v, want [.env]", project.EnvFiles)
+	}
+
+	if len(project.Profiles) != 1 || project.Profiles[0] != "gpu" {
+		t.Errorf("profiles = %v, want [gpu]", project.Profiles)
+	}
+}
+
+func TestLoadAgent_DefaultsToNoComposeProjects(t *testing.T) {
+	t.Parallel()
+
+	// Compose refresh is opt-in per project: an agent that was never told about a project observes
+	// it and refreshes nothing.
+	cfg, err := config.LoadAgent("")
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if len(cfg.ComposeProjects) != 0 {
+		t.Errorf("compose_projects = %v, want none by default", cfg.ComposeProjects)
+	}
+}
+
+// TestLoadAgent_RejectsUnusableComposeProjects checks each rule at load rather than at refresh
+// time: an agent that started with a malformed entry has already advertised a capability it cannot
+// honor, and the operator finds out while waiting on a refresh.
+func TestLoadAgent_RejectsUnusableComposeProjects(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		yaml     string
+		contains string
+	}{
+		{
+			name: "no project name",
+			yaml: `
+compose_projects:
+  media:
+    working_dir: /srv/compose/media
+    config_files: [compose.yaml]
+`,
+			contains: "project_name is required",
+		},
+		{
+			// Two entries naming one project would each claim to describe it, and nothing decides
+			// which one a refresh uses.
+			name: "two entries claiming the same project",
+			yaml: `
+compose_projects:
+  a:
+    project_name: media
+    working_dir: /srv/compose/a
+    config_files: [compose.yaml]
+  b:
+    project_name: media
+    working_dir: /srv/compose/b
+    config_files: [compose.yaml]
+`,
+			contains: "already declared",
+		},
+		{
+			// A relative working_dir resolves against wherever the agent happens to have been
+			// started, which is not a property of the project.
+			name: "a relative working_dir",
+			yaml: `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: compose/media
+    config_files: [compose.yaml]
+`,
+			contains: "must be absolute",
+		},
+		{
+			name: "no config files",
+			yaml: `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: /srv/compose/media
+    config_files: []
+`,
+			contains: "at least one file",
+		},
+		{
+			// The one-path-root policy at its earliest enforceable point: an absolute entry is
+			// rejected here rather than canonicalized and checked later.
+			name: "an absolute config file",
+			yaml: `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: /srv/compose/media
+    config_files: [/etc/compose.yaml]
+`,
+			contains: "must be relative",
+		},
+		{
+			name: "an absolute env file",
+			yaml: `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: /srv/compose/media
+    config_files: [compose.yaml]
+    env_files: [/etc/media.env]
+`,
+			contains: "must be relative",
+		},
+		{
+			name: "an empty path entry",
+			yaml: `
+compose_projects:
+  media:
+    project_name: media
+    working_dir: /srv/compose/media
+    config_files: [compose.yaml, ""]
+`,
+			contains: "empty entry",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/agent.yaml"
+
+			err := writeFile(tmp, testCase.yaml)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = config.LoadAgent(tmp)
+			if err == nil {
+				t.Fatal("LoadAgent accepted a compose project it cannot use")
+			}
+
+			if !strings.Contains(err.Error(), testCase.contains) {
+				t.Errorf("error %q does not mention %q, so an operator is not told what to change",
+					err, testCase.contains)
+			}
+		})
 	}
 }
 
