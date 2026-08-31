@@ -23,9 +23,12 @@ Resolved and removed:
   `Provider` interface in `internal/testenv`. Resolved during harness implementation.
 
 - _Should prune require a dry-run preview before first real run?_ **Yes** — answered by maintenance §10.6 (Prune Plan Preview).
-- _Should Compose digest refresh be supported in v1, or only status/visibility?_ **Yes — both, in v0.6**, gated on Runhold being able to reliably
-  identify the Compose project, service, working directory, and configuration files. See [Environments §3.2](environments.md#32-docker-compose) and
-  [Roadmap §16.6](roadmap.md#166-version-06-compose-runtime-support).
+- _Should Compose digest refresh be supported in v1, or only status/visibility?_ **Yes — both, in v0.6.** The gate is an explicit `compose_projects`
+  entry in the agent's configuration. Compose's own `working_dir` and `config_files` labels are not a substitute — they are self-asserted by whatever
+  set them, grant no permission to read the paths they name, and record neither env files nor profiles — so labels corroborate identity during
+  preflight and never establish it. Unconfigured projects keep full observability with image
+  status informational-only. Resolved during v0.6 Phase 6. See [Environments §3.2](environments.md#32-docker-compose),
+  [Edge cases §15.8](edge-cases.md#158-compose-update-safety) and [Roadmap §16.6](roadmap.md#166-version-06-compose-runtime-support).
 - _Should scheduled digest refresh require explicit `runhold.managed` labels, or should it default to inferred eligibility?_ **Inferred eligibility,
   all services by default** — the scheduled `digest_refresh` job runs against every service through the existing v0.2 policy engine (pinned/semver
   /monitor/registry-failure services are still skipped by policy gates); optional `include_labels`/`exclude_labels` narrow the target set. No

@@ -89,11 +89,19 @@ Recommendation:
 
 Compose automated refresh is tricky because Runhold may not know the correct Compose working directory, env files, profiles, or project options.
 
-Recommendation:
+Decided (v0.6):
 
-- Start with Compose observability and manual container actions.
-- Add Compose refresh only when project metadata is explicitly configured.
-- Prefer showing the command/IaC hook rather than guessing.
+- **An explicit `compose_projects` entry in the agent's configuration is the sole identity gate for refresh.** It names the project, its absolute
+  working directory, its config and env files, and its profiles. Compose does stamp `com.docker.compose.project.working_dir` and `.config_files` on
+  the containers it creates, but those are self-asserted values from an untrusted source; the entry is the only authenticated statement of them, it is
+  what grants the agent permission to read those paths, and it carries the env files and profiles no label records.
+- **Labels corroborate, never establish.** Preflight requires the container's `com.docker.compose.project` and `com.docker.compose.service` to match
+  the configured entry, and refuses on a mismatch. A label alone nominates nothing: anything can set one with `docker run --label`.
+- Compose observability and manual container actions need no configuration and are unaffected.
+- **Show the command, do not guess at it.** The refresh preflight displays the exact `docker compose … up` argv that will run, and any action that
+  removes or recreates a container states that IaC — the Compose files themselves — is what recreates it.
+- Without an entry, image status stays informational-only and the refresh action is shown disabled with its reason, rather than guessed at or hidden.
+  See [Environments §3.2](environments.md#32-docker-compose).
 
 ### 15.9 Prune vs Active Updates
 

@@ -29,7 +29,8 @@ Compose should be supported as a runtime-observability target.
 
 Required support:
 
-- Detect Compose projects from Docker labels.
+- Detect Compose projects from Docker labels — for **observation**. Labels group and describe what is running; they never authorize a mutation, since
+  anything can set one.
 - Group containers by Compose project.
 - Group containers by Compose service.
 - Show Compose-created networks and volumes.
@@ -43,15 +44,33 @@ Required support:
 - Show logs and inspect data.
 - Allow container-level runtime actions.
 
-Compose digest refresh — both status/visibility and automated refresh — lands in v0.6, gated on Runhold being able to reliably identify the Compose
-project, service, working directory, and configuration files. Until those fields are resolved, digest refresh is skipped and the UI shows the
-image status as informational only.
+Compose digest refresh — both status/visibility and automated refresh — lands in v0.6, behind one gate:
+
+> **Explicit per-project operator configuration is the authoritative gate for Compose digest refresh.** A `compose_projects` entry in the agent's own
+> configuration — naming the project, its absolute working directory, and its config and env files — is what makes a project refreshable. Labels
+> corroborate identity during preflight and are never sufficient alone. Without a matching entry, Compose image status is informational-only and
+> refresh is unavailable.
+
+The reason is not that the information is unavailable elsewhere. Compose stamps `com.docker.compose.project.working_dir` and
+`.config_files` on the containers it creates, and `docker compose ls` reports the same. The reason is that those are **self-asserted values from an
+untrusted source**: every Compose label is an ordinary label that anything can set with `docker run --label`, so a refresh driven by them would let a
+container nominate its own project, its own directory, and its own files for a mutation Runhold performs with the Docker socket.
+
+The operator's entry is the only *authenticated* statement of those facts, and it does more than assert them: it is what grants the agent permission
+to read those paths at all, and it carries what no label records — the env files a project loads and the profiles it runs under, both of which change
+what Compose considers part of the project.
+
+Preflight still checks the labels, in the other direction: the container's `com.docker.compose.project` and `com.docker.compose.service` must match the
+configured entry, and a mismatch refuses. Corroboration narrows what a configured entry may act on; it never widens it.
+
+An unconfigured project stays fully observable — grouping, logs, terminal, image status — with refresh visibly unavailable and the reason given, rather
+than silently missing.
 
 Sequencing:
 
 - Swarm digest refresh: v0.2.
 - Compose runtime observability (project/service grouping, logs, terminal): v0.6.
-- Compose image status and automated digest refresh: v0.6, gated on project/service identification.
+- Compose image status and automated digest refresh: v0.6, gated on an explicit `compose_projects` entry per project.
 
 ### 3.3 Single-Node Docker
 

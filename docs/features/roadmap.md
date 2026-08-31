@@ -248,8 +248,15 @@ Features:
   confirmed sequential run whose rules (up-front refusal, frozen target set, continue-on-failure,
   abort on 401/403, `vanished` classification, no rollback, transient client-side lifetime) are in
   [ui/workloads.md](ui/workloads.md#instance-actions-v06).
-- Compose image status and automated digest refresh (gated on reliable Compose project/service
-  identification).
+- Compose image status and automated digest refresh, gated on an **explicit `compose_projects` entry
+  in the agent's configuration** — the sole identity gate. The entry names the project, its absolute
+  working directory, its config and env files, and its profiles. Compose's own
+  `com.docker.compose.project.working_dir` and `.config_files` labels are not a substitute: they are
+  self-asserted by whatever set them, so they cannot authorize a mutation, cannot grant the agent
+  permission to read those paths, and record neither env files nor profiles. Labels corroborate during
+  preflight: the container's `com.docker.compose.project` and `com.docker.compose.service` must match
+  the configured entry, and a mismatch refuses. An unconfigured project stays fully observable, with
+  image status informational-only and the refresh action disabled with its reason.
 - Compose logs. **Landed (Phase 4)** — per instance, through the existing container log stream.
 - Compose terminal. **Landed (Phase 4)** — per instance, through the existing container exec stream.
 - **Registry credential resolution hardening** (see [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)).
