@@ -18,7 +18,13 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from './workloadId'
+import {
+  composeWorkloadId,
+  parseWorkloadId,
+  standaloneWorkloadId,
+  swarmWorkloadId,
+  workloadKind,
+} from './workloadId'
 
 describe('workload ids', () => {
   // The same literal internal/workloadid asserts on. These are two implementations of one wire
@@ -65,6 +71,40 @@ describe('workload ids', () => {
     for (const id of ids) {
       expect(id).not.toMatch(/[/?#%]/)
     }
+  })
+
+  // A page decides which endpoints to call from the id alone, so a round trip through the encoder
+  // and back has to return the identity that went in — not a shape that merely looks plausible.
+  it('round-trips every kind', () => {
+    expect(parseWorkloadId(composeWorkloadId('agent-1', 'media', 'web'))).toEqual({
+      kind: 'compose', agentId: 'agent-1', project: 'media', service: 'web',
+    })
+    expect(parseWorkloadId(standaloneWorkloadId('agent-1', 'ctr-abc'))).toEqual({
+      kind: 'standalone', agentId: 'agent-1', containerId: 'ctr-abc',
+    })
+    expect(parseWorkloadId(swarmWorkloadId('abc123'))).toEqual({
+      kind: 'swarm', serviceId: 'abc123',
+    })
+  })
+
+  it('reads the kind from the prefix', () => {
+    expect(workloadKind(composeWorkloadId('a', 'p', 's'))).toBe('compose')
+    expect(workloadKind(standaloneWorkloadId('a', 'c'))).toBe('standalone')
+    expect(workloadKind('abc123')).toBe('swarm')
+  })
+
+  // A malformed payload must not become a request built from whichever fields happened to decode:
+  // that would point an action at a different object, which is what the prefix scheme exists to
+  // prevent.
+  it.each([
+    ['not base64', 'cmp_!!!!'],
+    ['not an object', 'cmp_' + btoa('42').replace(/=+$/, '')],
+    ['wrong version', 'cmp_' + btoa('{"v":2,"agentId":"a","project":"p","service":"s"}').replace(/=+$/, '')],
+    ['missing service', 'cmp_' + btoa('{"v":1,"agentId":"a","project":"p"}').replace(/=+$/, '')],
+    ['missing container', 'ctr_' + btoa('{"v":1,"agentId":"a"}').replace(/=+$/, '')],
+    ['empty id', ''],
+  ])('refuses a malformed id (%s)', (_label, id) => {
+    expect(parseWorkloadId(id)).toBeNull()
   })
 
   // btoa throws on non-Latin-1 input, so the encoder goes through UTF-8 first: a project named in

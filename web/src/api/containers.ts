@@ -28,6 +28,9 @@ export interface ListContainersParams {
   nodeId?: string
   serviceId?: string
   status?: string
+  /** Compose project and service, which narrow whichever source filter is also set. */
+  composeProject?: string
+  composeService?: string
   limit?: number
   offset?: number
 }
@@ -50,6 +53,8 @@ export function listContainers(params: ListContainersParams = {}, signal?: Abort
   if (params.nodeId) q.set('node_id', params.nodeId)
   if (params.serviceId) q.set('service_id', params.serviceId)
   if (params.status) q.set('status', params.status)
+  if (params.composeProject) q.set('compose_project', params.composeProject)
+  if (params.composeService) q.set('compose_service', params.composeService)
   appendListParams(q, params)
   return apiFetch<ListContainersResponse>(listUrl('/api/containers', q), { signal })
 }

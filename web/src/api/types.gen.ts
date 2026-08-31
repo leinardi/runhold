@@ -1279,7 +1279,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List containers */
+        /**
+         * List containers
+         * @description `agentId`, `nodeId` and `serviceId` are accepted in either camelCase (as documented) or snake_case (`agent_id`, `node_id`, `service_id`), which is what the shipped web client sends. Both spellings work: the spec declared one and the handler read the other, so a generated client's filters were silently ignored and it got the whole inventory back. Neither spelling is being removed, because that would break whichever callers use it.
+         */
         get: {
             parameters: {
                 query?: {
@@ -1287,6 +1290,10 @@ export interface paths {
                     nodeId?: string;
                     serviceId?: string;
                     status?: string;
+                    /** @description Compose project label. Combines with the other filters rather than replacing them, so a workload's instances can be asked for as (agent, project, service) — the tuple that identifies a Compose service, since none of its parts is unique on its own. */
+                    compose_project?: string;
+                    /** @description Compose service label. Combines with the other filters. */
+                    compose_service?: string;
                     limit?: number;
                     offset?: number;
                 };

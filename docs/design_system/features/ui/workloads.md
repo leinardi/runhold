@@ -242,6 +242,31 @@ full sequence, backed by `service_update_transitions`), and dispatched-notificat
 row per channel delivery attempt, sanitized summary only). The separate **Recent activity**
 section still reads `listAuditEvents` directly and is unaffected.
 
+#### Per-type section rendering (v0.6)
+
+The section grid above describes a Swarm service. A Compose service or standalone container renders
+its own grid, built from its backing containers rather than from a service:
+
+| Section | Container-backed workload |
+| --- | --- |
+| Image & update | The workload's image, or every image in play when the instances disagree, plus the server's reason when a digest refresh is unavailable |
+| Identity & ownership | Compose project and service, or the container name; ownership; a copyable container ID |
+| Placement | The nodes its instances run on |
+| Runtime resources | Ports, networks and mounts from **one** instance, named in the section — inspecting every backing container would fan a request per instance out on each page load. CPU and memory are sampled per container by Container Detail, which the instance rows link to |
+| Configuration metadata | Container labels and environment variable **names** |
+| Logs support | The instance's log driver |
+| Instances | One row per backing container; a row opens Container Detail |
+| Recent activity | Runhold actions recorded against the backing containers |
+
+**Update & rollback forensics, digest refresh history and placement constraints are absent, not
+empty.** None of them exists for a Compose service or a standalone container, and an empty panel
+would say Runhold looked and found nothing — a different claim from "this does not apply here".
+
+Every action in the detail action bar dispatches to a service endpoint, which only a Swarm workload
+has an id for, so on the other two kinds they are disabled with that reason until the instance
+actions ship (see [Required Actions](#required-actions)). An id that does not decode, or that no
+workload answers to, renders an explanation rather than an empty page.
+
 ### Required Information
 
 | Information group | Swarm service | Compose service | Standalone container workload |

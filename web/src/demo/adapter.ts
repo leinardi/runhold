@@ -232,10 +232,11 @@ function mapContainerPorts(publishedPorts?: { published: number; target: number;
   })) as unknown as Record<string, never>[]
 }
 
+// serviceId is the Swarm service a container is a task of. A Compose container has none — it is
+// identified by its project and service labels — and giving it one made the projection treat every
+// Compose container as a Swarm task instance, so demo mode minted no Compose workload at all.
 function getServiceId(c: (typeof DL.containers)[number]): string | null {
-  return (c.owner === 'Swarm service' || c.owner === 'Compose service')
-    ? serviceId(c.workload)
-    : null
+  return c.owner === 'Swarm service' ? serviceId(c.workload) : null
 }
 
 function getContainerName(c: (typeof DL.containers)[number]): string {
@@ -650,7 +651,10 @@ const NODE_SLUGS = new Set(DL.nodes.map(n => n.id))
 
 const ALL_AGENTS: Agent[] = DL.nodes.map(toAgent)
 const ALL_NODES: Node[] = DL.nodes.map(toNode)
-const ALL_SERVICES: Service[] = DL.workloads.map(toService)
+// Swarm fixtures only. The dataset describes Compose and standalone apps as workloads too, but a
+// controller's /api/services never contains them — they exist there as containers — and serving
+// them here as services minted ids that link to a workload nothing can resolve.
+const ALL_SERVICES: Service[] = DL.workloads.filter(w => w.type === 'Swarm').map(toService)
 
 const ALL_TASKS: Task[] = Object.entries(DL.tasks).flatMap(([wid, tasks]) =>
   tasks.map(t => toTask(t, wid)),
@@ -958,6 +962,8 @@ function containerWorkloads(): Workload[] {
   return result
 }
 
+// ALL_SERVICES holds Swarm fixtures only, so a Compose or standalone app is projected exactly once
+// — from its containers, the way the server does it.
 const ALL_WORKLOADS: Workload[] = [
   ...ALL_SERVICES.map(serviceToWorkload),
   ...containerWorkloads(),
@@ -1128,10 +1134,17 @@ export function listContainersData(params: URLSearchParams): { items: Container[
   const svcId = params.get('service_id') ?? params.get('serviceId')
   const nId = params.get('node_id') ?? params.get('nodeId')
   const aId = params.get('agent_id') ?? params.get('agentId')
+  const project = params.get('compose_project')
+  const service = params.get('compose_service')
   let base = ALL_CONTAINERS
   if (svcId) base = base.filter(c => c.serviceId === svcId)
   if (nId) base = base.filter(c => c.nodeId === nId)
   if (aId) base = base.filter(c => c.agentId === aId)
+  // The Compose filters narrow whatever the others returned, exactly as the server combines them:
+  // a workload's instances are (agent, project, service), and any looser answer is another
+  // workload's containers rendered as this one's.
+  if (project) base = base.filter(c => c.composeProject === project)
+  if (service) base = base.filter(c => c.composeService === service)
   return paginate(base, params)
 }
 

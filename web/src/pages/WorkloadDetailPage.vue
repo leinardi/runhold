@@ -51,6 +51,8 @@ import {
   getServiceStats,
 } from '@/api/services'
 import { taskKeys, listTasks } from '@/api/tasks'
+import { getWorkload, workloadKeys } from '@/api/workloads'
+import { parseWorkloadId } from '@/lib/workloadId'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
@@ -72,6 +74,7 @@ import MountsTable from '@/components/detail/MountsTable.vue'
 import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import FutureBadge from '@/components/detail/FutureBadge.vue'
+import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -106,7 +109,20 @@ const toast = useToast()
 const { isAdmin } = useSession()
 const { watchQueryAction } = useConfirmDeepLink()
 
-const serviceId = computed(() => route.params['workloadId'] as string)
+const workloadId = computed(() => route.params['workloadId'] as string)
+
+// The id says what this workload is before any request is made, which is what decides the endpoints
+// below: a Compose or standalone id resolves on none of the /api/services routes, so asking them is
+// four guaranteed 404s and an empty page.
+const identity = computed(() => parseWorkloadId(workloadId.value))
+const isSwarm = computed(() => identity.value?.kind === 'swarm')
+const containerIdentity = computed(() =>
+  identity.value && identity.value.kind !== 'swarm' ? identity.value : null,
+)
+
+// Swarm keeps its own id: every service endpoint takes it unchanged. The other kinds have none, and
+// an empty string here would make each of those requests an unfiltered one rather than a narrower.
+const serviceId = computed(() => (isSwarm.value ? workloadId.value : ''))
 const showRestartConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showRefreshConfirm = ref(false)
@@ -118,35 +134,48 @@ const taskDrawerId = ref('')
 const taskDrawerTitle = ref('')
 const actionPending = ref(false)
 
+// The projection: the only source that answers for all three kinds, and what the header, the
+// signals and the per-type sections read. The Swarm-specific queries below add what it does not
+// carry — inspect, tasks, rollout forensics, refresh history — and only for a Swarm workload.
+const { data: workload, isPending: workloadPending, isError: workloadErrored } = useQuery({
+  queryKey: computed(() => workloadKeys.detail(workloadId.value)),
+  queryFn: ({ signal }) => getWorkload(workloadId.value, signal),
+  enabled: computed(() => !!identity.value),
+})
+
 // Service detail
-const { data: service, isPending: servicePending } = useQuery({
+const { data: service } = useQuery({
   queryKey: computed(() => serviceKeys.detail(serviceId.value)),
   queryFn: ({ signal }) => getService(serviceId.value, signal),
+  enabled: isSwarm,
 })
 
 // Service inspect — non-blocking, for extended fields
 const { data: serviceInspect } = useQuery({
   queryKey: computed(() => [...serviceKeys.detail(serviceId.value), 'inspect']),
   queryFn: ({ signal }) => inspectService(serviceId.value, signal),
+  enabled: isSwarm,
 })
 
 // Tasks for this service
 const { data: tasksData, isError: tasksErrored } = useQuery({
   queryKey: computed(() => taskKeys.list({ serviceId: serviceId.value })),
   queryFn: ({ signal }) => listTasks({ serviceId: serviceId.value, limit: 50 }, signal),
+  enabled: isSwarm,
 })
 
 // Audit events — "Recent activity" only; the event timeline has its own merged endpoint.
 const { data: auditData } = useQuery({
   queryKey: computed(() => auditKeys.list({ targetId: serviceId.value, limit: 20 })),
   queryFn: ({ signal }) => listAuditEvents({ targetId: serviceId.value, limit: 20 }, signal),
+  enabled: isSwarm,
 })
 
 // Combined event timeline: audit + task transitions + Docker events + Swarm rollout milestones.
 const { data: timelineData, isPending: timelinePending, isError: timelineErrored } = useQuery({
   queryKey: computed(() => serviceKeys.timeline(serviceId.value)),
   queryFn: ({ signal }) => listServiceTimeline(serviceId.value, signal),
-  enabled: computed(() => !!serviceId.value),
+  enabled: isSwarm,
 })
 
 // On-demand CPU/Mem (v0.5): the agents sample the running replicas per request, so this exists
@@ -156,7 +185,7 @@ const STATS_POLL_MS = 5000
 const { data: statsData, isPending: statsPending, isError: statsErrored } = useQuery({
   queryKey: computed(() => serviceKeys.stats(serviceId.value)),
   queryFn: ({ signal }) => getServiceStats(serviceId.value, signal),
-  enabled: computed(() => !!serviceId.value),
+  enabled: isSwarm,
   refetchInterval: STATS_POLL_MS,
 })
 
@@ -169,7 +198,7 @@ useQuery({
 const { data: refreshHistoryData } = useQuery({
   queryKey: computed(() => serviceKeys.refreshHistory(serviceId.value)),
   queryFn: ({ signal }) => listServiceRefreshHistory(serviceId.value, signal),
-  enabled: computed(() => !!serviceId.value),
+  enabled: isSwarm,
 })
 
 // Nodes for hostname lookup
@@ -278,14 +307,25 @@ const reachableTaskNodeNames = computed(() => {
 // straight off the service query) — must take priority over reachabilityUnknown: a query failure
 // elsewhere in this page must never *downgrade* an already-confirmed offline state to merely
 // "unknown".
-const confirmedOffline = computed(() => service.value?.flags?.includes('agent-offline') ?? false)
+const confirmedOffline = computed(() =>
+  isSwarm.value
+    ? service.value?.flags?.includes('agent-offline') ?? false
+    // Container-backed workloads have no tasks/nodes join to do here: the projection already
+    // resolved every backing container's agent, and stale is that answer.
+    : workload.value?.stale ?? false,
+)
 
 // A genuine fetch failure (as opposed to still loading) leaves tasks/nodes at their default `[]`
 // fallback below, which would otherwise read as "no offline nodes found" — i.e. reachable.
 // Reachability is simply unknown in that case, distinct from the backend confirming a node's
 // agent is actually offline — see reachabilityUnknown's use in the reason computeds below, which
 // must not claim "agent offline" for a state that's merely unconfirmed.
-const reachabilityUnknown = computed(() => tasksErrored.value || nodesErrored.value)
+// Only the Swarm shape derives reachability from the tasks/nodes join, so only there can that join
+// fail. For a container-backed workload the projection is the whole answer, and reporting "unknown"
+// because an unrelated query failed would block actions on a workload nothing is wrong with.
+const reachabilityUnknown = computed(
+  () => isSwarm.value && (tasksErrored.value || nodesErrored.value),
+)
 
 // Is any agent running on a currently-desired task node offline? Checked first so the gate fails
 // closed on the backend's authoritative flag (groupServiceNodeIDs in
@@ -316,8 +356,23 @@ const blockedReason = computed(() => {
     : t('workloads.detail.actionReason.agentOffline')
 })
 
-const terminalDisabled = computed(() => isBlocked.value || !isAdmin.value)
+// Every action in this bar dispatches to /api/services/{id}, which only a Swarm workload has an id
+// for. The container-scoped equivalents are the instance actions in 4.6; until they exist these are
+// disabled with that reason rather than sent with an empty id, which the tasks endpoint would read
+// as "no filter" rather than "no service".
+const swarmOnly = computed(() => !isSwarm.value)
+const swarmOnlyReason = computed(() =>
+  swarmOnly.value ? t('workloads.detail.actionReason.instanceActionsPending') : undefined,
+)
+
+const logsDisabled = computed(() => swarmOnly.value || isBlocked.value)
+const logsReason = computed(() => swarmOnlyReason.value ?? (isBlocked.value ? blockedReason.value : undefined))
+
+const inspectDisabled = computed(() => swarmOnly.value)
+
+const terminalDisabled = computed(() => swarmOnly.value || isBlocked.value || !isAdmin.value)
 const terminalReason = computed(() => {
+  if (swarmOnly.value) return swarmOnlyReason.value
   if (isBlocked.value) return blockedReason.value
   if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
   return ''
@@ -333,8 +388,11 @@ const restartReasonCode = computed(() =>
     { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
   ),
 )
-const restartBlocked = computed(() => !!restartReasonCode.value || inFlight.value || actionPending.value)
+const restartBlocked = computed(
+  () => swarmOnly.value || !!restartReasonCode.value || inFlight.value || actionPending.value,
+)
 const restartReason = computed(() => {
+  if (swarmOnly.value) return swarmOnlyReason.value
   if (restartReasonCode.value === 'agentOffline') {
     return blockedReason.value
   }
@@ -350,8 +408,9 @@ const removeReasonCode = computed(() =>
     { isBlocked: isBlocked.value, isAdmin: isAdmin.value },
   ),
 )
-const removeBlocked = computed(() => !!removeReasonCode.value)
+const removeBlocked = computed(() => swarmOnly.value || !!removeReasonCode.value)
 const removeReason = computed(() => {
+  if (swarmOnly.value) return swarmOnlyReason.value
   if (removeReasonCode.value === 'agentOffline') return blockedReason.value
   if (removeReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')
   return undefined
@@ -370,12 +429,20 @@ const forceRefreshReason = computed(() => {
 })
 
 // Replica display text
-// fallow-ignore-next-line complexity
 const replicaText = computed(() => {
-  const r = service.value?.replicasRunning ?? 0
-  const d = service.value?.replicasDesired ?? 0
-  return `${r}/${d}`
+  const running = workload.value?.replicasRunning ?? 0
+  const desired = workload.value?.replicasDesired ?? 0
+
+  return `${running}/${desired}`
 })
+
+// Mixed images have no single reference to name, so the header says how many are in play instead of
+// picking one of them.
+const imageLabel = computed(() =>
+  workload.value?.imageState === 'mixed'
+    ? t('workloads.card.mixedImages', { count: workload.value.imageRefs?.length ?? 0 })
+    : workload.value?.imageRef ?? '',
+)
 
 // Derive service status from replicas + updateState
 // fallow-ignore-next-line complexity
@@ -571,6 +638,8 @@ const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor
 
 // fallow-ignore-next-line complexity
 const refreshBlocked = computed(() => {
+  if (workload.value?.refreshBlockedReason) return workload.value.refreshBlockedReason
+
   // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) — without
   // this check the button renders enabled for a viewer, who then gets a 403 on click.
   if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
@@ -716,7 +785,9 @@ function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
 }
 
 async function handleCopyId() {
-  await navigator.clipboard.writeText(serviceId.value)
+  // The workload id, not the service id: for the two derived kinds the service id is empty, and
+  // this id is what every link and future endpoint takes.
+  await navigator.clipboard.writeText(workloadId.value)
   toast.success(t('toast.workload.idCopied'))
 }
 
@@ -733,54 +804,56 @@ async function handleCopyId() {
         <ChevronLeft :size="15" /> {{ t('workloads.detail.back') }}
       </button>
       <div class="detail-head">
+        <!-- The header reads the projection, which answers for all three kinds. The Swarm sections
+             below still read the service, which only a Swarm workload has. -->
         <div
-          v-if="service"
+          v-if="workload"
           class="dh-main"
         >
           <h1>
-            {{ service.name }}
+            {{ workload.name }}
             <TypeChip
-              workload-type="swarm"
+              :workload-type="workload.type"
               size="lg"
             />
           </h1>
           <div class="wl-substatus">
-            <StatusBadge :status="serviceStatus" />
+            <StatusBadge :status="workload.status" />
             <span class="sep">·</span>
             <span class="mono">{{ replicaText }}</span>
             <span class="sep">·</span>
-            <span class="mono img">{{ service.imageRef }}</span>
+            <span class="mono img">{{ imageLabel }}</span>
             <UpdateBadge
-              :update-status="service.updateState ?? undefined"
-              :decision="service.decision ?? undefined"
-              :reason="service.reason ?? undefined"
+              :update-status="workload.updateState ?? undefined"
+              :decision="workload.updateDecision ?? undefined"
+              :reason="workload.updateReason ?? undefined"
             />
             <ConditionBadge
-              v-for="flag in service.flags ?? []"
+              v-for="flag in workload.flags"
               :key="flag"
               :type="flag"
             />
             <StaleMarker
-              :last-seen-at="service.collectedAt"
+              :last-seen-at="service?.collectedAt"
               :stale="isBlocked"
             />
           </div>
         </div>
         <div
-          v-else-if="servicePending"
+          v-else-if="workloadPending"
           class="title-skel"
         />
 
-        <!-- Action bar (only when service loaded) -->
+        <!-- Action bar -->
         <DetailActionBar
-          v-if="service"
-          :label="t('workloads.detail.actionsAriaLabel', { name: service.name })"
+          v-if="workload"
+          :label="t('workloads.detail.actionsAriaLabel', { name: workload.name })"
         >
           <ActionBtn
             :icon="ScrollText"
             :label="t('workloads.detail.action.logs')"
-            :disabled="isBlocked"
-            :reason="blockedReason"
+            :disabled="logsDisabled"
+            :reason="logsReason"
             @click="openRuntime('logs')"
           />
           <ActionBtn
@@ -801,13 +874,15 @@ async function handleCopyId() {
             :icon="RefreshCw"
             :label="t('workloads.detail.action.refreshDigest')"
             primary
-            :disabled="!!refreshBlocked || isBlocked || actionPending"
-            :reason="refreshBlocked ?? (isBlocked ? blockedReason : undefined)"
+            :disabled="swarmOnly || !!refreshBlocked || isBlocked || actionPending"
+            :reason="swarmOnlyReason ?? refreshBlocked ?? (isBlocked ? blockedReason : undefined)"
             @click="showRefreshConfirm = true"
           />
           <ActionBtn
             :icon="FileJson"
             :label="t('workloads.detail.action.inspect')"
+            :disabled="inspectDisabled"
+            :reason="swarmOnlyReason"
             @click="openRuntime('inspect')"
           />
           <DropdownMenu>
@@ -847,10 +922,30 @@ async function handleCopyId() {
       </div>
     </div>
 
+    <!-- An id that does not decode, or one no workload answers to any more. Checked before the
+         loading state: a malformed id never starts a request, so its query stays "pending" forever
+         and would leave a skeleton spinning at a page that is never going to load. -->
+    <div
+      v-if="!identity || workloadErrored"
+      class="wd-missing"
+    >
+      {{ t('workloads.detail.notFound') }}
+    </div>
+
     <!-- Loading -->
     <div
-      v-if="servicePending"
+      v-else-if="workloadPending"
       class="skel-page"
+    />
+
+    <!-- Compose service or standalone container: its own grid, reading containers rather than a
+         service. -->
+    <ContainerWorkloadDetail
+      v-else-if="containerIdentity && workload"
+      :workload="workload"
+      :identity="containerIdentity"
+      :blocked="isBlocked"
+      :blocked-reason="blockedReason || undefined"
     />
 
     <template v-else-if="service">

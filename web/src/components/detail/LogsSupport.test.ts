@@ -1,0 +1,55 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import LogsSupport from './LogsSupport.vue'
+import { makeTestI18n } from '@/test/i18n'
+
+function mountLogs(props: Record<string, unknown>) {
+  return mount(LogsSupport, { props, global: { plugins: [makeTestI18n()] } })
+}
+
+describe('LogsSupport availability', () => {
+  // Vue casts an absent Boolean-typed prop to false, so `available` defaulting to false made every
+  // caller — none of them passes it — report "Unsupported" for a driver nobody had looked up yet,
+  // and hid the logs button behind a claim the page had no evidence for.
+  it('reports unknown, not unsupported, when nothing says whether logs work', () => {
+    const wrapper = mountLogs({ driver: null })
+
+    expect(wrapper.find('.ls-no').exists()).toBe(false)
+    expect(wrapper.find('.ls-yes').exists()).toBe(false)
+    expect(wrapper.find('.link-btn').exists()).toBe(true)
+  })
+
+  it('reports a supported driver as available', () => {
+    expect(mountLogs({ driver: 'json-file' }).find('.ls-yes').exists()).toBe(true)
+  })
+
+  it('reports a driver that cannot stream as unsupported, with no logs button', () => {
+    const wrapper = mountLogs({ driver: 'awslogs' })
+
+    expect(wrapper.find('.ls-no').exists()).toBe(true)
+    expect(wrapper.find('.link-btn').exists()).toBe(false)
+  })
+
+  it('offers no logs button while blocked', () => {
+    expect(mountLogs({ driver: 'json-file', blocked: true }).find('.link-btn').exists()).toBe(false)
+  })
+})

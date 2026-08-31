@@ -95,6 +95,153 @@ func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 	}
 }
 
+// TestContainersList_ComposeFiltersNarrowByIdentity: a Compose service is (agent, project,
+// service), and its detail page asks for exactly that tuple. Filtering on any part of it alone
+// would return another node's project or another project's service — and filtering client-side
+// would silently drop whatever pagination did not send.
+func TestContainersList_ComposeFiltersNarrowByIdentity(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	now := time.Now().UTC()
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-wanted-1", name: "media-web-1", project: "media",
+		service: "web", status: "running", createdAt: now,
+	})
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-wanted-2", name: "media-web-2", project: "media",
+		service: "web", status: "running", createdAt: now,
+	})
+	// Same project, different service.
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-other-service", name: "media-db", project: "media",
+		service: "db", status: "running", createdAt: now,
+	})
+	// Same project and service name on another node: a different project entirely.
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-2", id: "ctr-other-agent", name: "media-web-b", project: "media",
+		service: "web", status: "running", createdAt: now,
+	})
+	// No Compose labels at all: matches neither filter.
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-standalone", name: "solo", status: "running", createdAt: now,
+	})
+
+	body := listContainers(
+		t,
+		queries,
+		"?agent_id=agent-1&compose_project=media&compose_service=web",
+	)
+
+	got := containerIDs(body)
+	if strings.Join(got, ",") != "ctr-wanted-1,ctr-wanted-2" {
+		t.Errorf("ids = %v, want only agent-1's media/web containers", got)
+	}
+
+	// total describes the matching set, not the inventory: a total that counted everything would
+	// make "showing 2 of 5" a statement about the wrong set.
+	if body.Total != 2 {
+		t.Errorf("total = %d, want 2", body.Total)
+	}
+}
+
+// TestContainersList_ComposeFilterCountsBeforePagination: the filter has to run before the page is
+// cut, or a page of unrelated containers comes back filtered to nothing while total claims matches.
+func TestContainersList_ComposeFilterCountsBeforePagination(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	now := time.Now().UTC()
+	for _, id := range []string{"ctr-a", "ctr-b", "ctr-c"} {
+		seedComposeContainer(t, queries, &composeSeed{
+			agentID: "agent-1", id: id, name: id, project: "media", service: "web",
+			status: "running", createdAt: now,
+		})
+	}
+
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-z", name: "other", project: "shop", service: "web",
+		status: "running", createdAt: now,
+	})
+
+	body := listContainers(t, queries, "?compose_project=media&limit=1")
+
+	if len(body.Items) != 1 {
+		t.Fatalf("items = %d, want the one-item page", len(body.Items))
+	}
+
+	if body.Total != 3 {
+		t.Errorf("total = %d, want 3 — the matching set, not the page or the inventory", body.Total)
+	}
+}
+
+// TestContainersList_AcceptsBothParamSpellings: the OpenAPI document declared camelCase while the
+// handler read snake_case, so a client generated from the spec sent filters that were ignored and
+// got the whole inventory back — a wrong answer shaped exactly like a right one.
+func TestContainersList_AcceptsBothParamSpellings(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	now := time.Now().UTC()
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-1", id: "ctr-a", name: "a", status: "running", createdAt: now,
+	})
+	seedComposeContainer(t, queries, &composeSeed{
+		agentID: "agent-2", id: "ctr-b", name: "b", status: "running", createdAt: now,
+	})
+
+	for _, query := range []string{"?agent_id=agent-1", "?agentId=agent-1"} {
+		got := containerIDs(listContainers(t, queries, query))
+
+		if strings.Join(got, ",") != "ctr-a" {
+			t.Errorf("%s: ids = %v, want only agent-1's container", query, got)
+		}
+	}
+}
+
+type containerListJSON struct {
+	Items []struct {
+		ContainerID string `json:"containerId"`
+	} `json:"items"`
+	Total int `json:"total"`
+}
+
+func listContainers(t *testing.T, queries *db.Queries, query string) containerListJSON {
+	t.Helper()
+
+	hdl := containers.New(queries, nil, nil)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/containers"+query, http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list containers: status %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	var body containerListJSON
+
+	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
+		t.Fatalf("decode container list: %s", rec.Body.String())
+	}
+
+	return body
+}
+
+func containerIDs(body containerListJSON) []string {
+	ids := make([]string, 0, len(body.Items))
+	for _, item := range body.Items {
+		ids = append(ids, item.ContainerID)
+	}
+
+	return ids
+}
+
 type composeSeed struct {
 	agentID   string
 	id        string

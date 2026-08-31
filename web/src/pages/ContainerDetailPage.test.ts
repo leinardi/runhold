@@ -24,6 +24,9 @@ import ContainerDetailPage from './ContainerDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeTestI18n } from '@/test/i18n'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import SiblingList from '@/components/detail/SiblingList.vue'
+import { composeWorkloadId } from '@/lib/workloadId'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Container } from '@/api/containers'
 import type { Agent } from '@/api/agents'
@@ -77,6 +80,7 @@ const onlineAgentFixture = vi.hoisted(() => ([{
 
 vi.mock('@/api/containers', () => ({
   containerKeys: {
+    all: ['containers'],
     detail: (id: string) => ['containers', 'detail', id],
     list: (params?: unknown) => ['containers', 'list', params ?? {}],
     stats: (id: string) => ['containers', 'stats', id],
@@ -345,5 +349,108 @@ describe('ContainerDetailPage on-demand CPU/Mem', () => {
 
     expect(kvValue(wrapper, 'CPU')).toBe('—')
     expect(kvValue(wrapper, 'Memory')).toBe('—')
+  })
+})
+
+
+// Container Detail is the instance view of a workload, and the spec requires the link back
+// whenever ownership can be derived. Only Swarm containers had one: a Compose container's
+// ownership signal named its project and offered no way to reach it.
+describe('ContainerDetailPage parent workload link', () => {
+  const composeContainer = {
+    ...containerFixture,
+    containerId: 'ctr-compose',
+    name: 'media-web-1',
+    serviceId: null,
+    agentId: 'agent-1',
+    composeProject: 'media',
+    composeService: 'web',
+  } as unknown as Container
+
+  beforeEach(() => {
+    routeMocks.query = {}
+    routerMocks.push.mockClear()
+  })
+
+  it('links a Compose container to its parent workload by encoded identity', async () => {
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(composeContainer)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const link = wrapper.findAllComponents(ActionBtn).find((b) => b.props('label') === 'web')
+    expect(link, 'the ownership signal must offer a way to the parent workload').toBeTruthy()
+
+    await link!.find('button').trigger('click')
+
+    expect(routerMocks.push).toHaveBeenCalledWith({
+      name: 'workload-detail',
+      params: { workloadId: composeWorkloadId('agent-1', 'media', 'web') },
+    })
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+  })
+
+  // The sibling list is the other half of the same relationship: from one instance to the rest of
+  // the workload's. A Compose container's siblings are its project's, not the whole node's.
+  it('asks for Compose siblings by the whole project identity', async () => {
+    const { getContainer, listContainers } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(composeContainer)
+    vi.mocked(listContainers).mockClear()
+
+    mountPage()
+    await flushPromises()
+
+    expect(listContainers).toHaveBeenCalledWith(
+      { agentId: 'agent-1', composeProject: 'media', composeService: 'web' },
+      expect.anything(),
+    )
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+  })
+
+  // A disabled query does not fetch, but it still reads whatever is cached under its key. The
+  // Compose sibling query was keyed on the unfiltered container list, which the dashboard and the
+  // containers page fill, so a non-Compose container's sibling strip listed the whole cluster.
+  // Both caches are seeded here, so the guard holds whichever way the wiring regresses.
+  it('takes siblings from the owning workload, not from another query\'s cache', async () => {
+    const unrelated = {
+      items: [
+        { containerId: 'ctr-unrelated-1', name: 'unrelated-1' },
+        { containerId: 'ctr-unrelated-2', name: 'unrelated-2' },
+      ],
+      total: 2,
+    }
+
+    const { getContainer, listContainers } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue({
+      ...containerFixture, serviceId: 'svc-1',
+    } as unknown as Container)
+    vi.mocked(listContainers).mockResolvedValue({
+      items: [{ containerId: 'ctr-1', name: 'api.1.abcdef123456' }],
+      total: 1,
+    } as never)
+
+    const wrapper = mountPage((queryClient) => {
+      queryClient.setQueryData(['containers', 'list', {}], unrelated)
+      queryClient.setQueryData(['containers', 'siblings', 'compose', null], unrelated)
+    })
+    await flushPromises()
+
+    vi.mocked(getContainer).mockResolvedValue(containerFixture)
+    vi.mocked(listContainers).mockResolvedValue({ items: [], total: 0 } as never)
+
+    const rendered = wrapper.findComponent(SiblingList).props('siblings') as Array<{ id: string }>
+
+    expect(rendered.map((s) => s.id)).toEqual(['ctr-1'])
+  })
+
+  it('offers no parent link when ownership cannot be derived', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const labels = wrapper.findAllComponents(ActionBtn).map((b) => b.props('label'))
+    expect(labels).not.toContain('web')
   })
 })

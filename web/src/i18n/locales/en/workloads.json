@@ -96,7 +96,24 @@
         "activity": "Recent activity",
         "timeline": "Event timeline"
       },
+      "notFound": "This workload no longer exists, or its link is malformed.",
+      "noInstances": "No instances found.",
+      "runtimeFromInstance": "From instance {name}. Other instances of this workload may differ.",
+      "emptyPorts": "No published ports.",
+      "emptyNetworks": "No networks reported.",
+      "emptyMounts": "No mounts.",
+      "ownership": {
+        "compose": "Compose service",
+        "standalone": "Standalone container"
+      },
       "fields": {
+        "image": "Image",
+        "imageNth": "Image {n} of {total}",
+        "networks": "Networks",
+        "containerId": "Container ID",
+        "containerName": "Container name",
+        "instanceCount": "Instances",
+        "ownership": "Ownership",
         "declaredRef": "Declared ref",
         "noDeclaredRef": "— (no declared reference)",
         "running": "Running digest",
@@ -134,7 +151,7 @@
         "forceRefresh": "Force refresh against policy",
         "inspect": "Inspect",
         "moreActions": "More actions",
-        "copyId": "Copy service ID",
+        "copyId": "Copy workload ID",
         "remove": "Remove"
       },
       "actionReason": {
@@ -143,6 +160,7 @@
         "agentOffline": "Agent offline — action unavailable",
         "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
+        "instanceActionsPending": "Instance-level actions for this workload type are not available yet",
         "noCheckYet": "No image check has run for this service yet",
         "alreadyCurrent": "Running digest matches remote — no update available",
         "authFailed": "Registry auth failed — fix credentials to enable refresh",
@@ -193,6 +211,8 @@
         "scopeNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it exposes no arbitrary service-update controls and does not change your IaC."
       },
       "config": {
+        "noLabels": "No labels.",
+        "noEnv": "No environment variables.",
         "labelsHeading": "Labels",
         "envHeading": "Environment variables",
         "envRedactedNote": "· values redacted",
@@ -200,6 +220,7 @@
         "configsSecretsNote": "· name / ID only"
       },
       "instances": {
+        "restarts": "{count} restarts",
         "taskBadge": "task",
         "desiredDiff": "→ {state}",
         "exitCode": "exit {code}"

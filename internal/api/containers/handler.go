@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -88,12 +89,14 @@ func New(queries *db.Queries, disp *dispatcher.Dispatcher, auditor audit.Auditor
 }
 
 // List handles GET /api/containers.
-// Query params: agent_id, node_id, service_id, status, limit, offset.
+// Query params: agent_id, node_id, service_id, status, compose_project, compose_service, limit,
+// offset.
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
-	agentID := req.URL.Query().Get("agent_id")
-	nodeID := req.URL.Query().Get("node_id")
-	serviceID := req.URL.Query().Get("service_id")
-	status := req.URL.Query().Get("status")
+	query := req.URL.Query()
+	agentID := firstParam(query, "agent_id", "agentId")
+	nodeID := firstParam(query, "node_id", "nodeId")
+	serviceID := firstParam(query, "service_id", "serviceId")
+	status := query.Get("status")
 	limit, offset := apierr.ParsePagination(req)
 
 	rows, err := hdl.fetchContainers(req, agentID, nodeID, serviceID, status)
@@ -102,6 +105,11 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 
 		return
 	}
+
+	// The Compose labels narrow whatever the row source returned, because a Compose service is
+	// (agent, project, service) and no single one of those is a row source of its own. Applied
+	// before pagination, so total counts the matches rather than the page.
+	rows = filterCompose(rows, query.Get("compose_project"), query.Get("compose_service"))
 
 	lookups, lookupsErr := hdl.loadContainerLookups(req.Context())
 	if lookupsErr != nil {
@@ -187,6 +195,48 @@ func (hdl *Handler) fetchContainers(
 	}
 
 	return rows, nil
+}
+
+// firstParam reads the first of several spellings that is present.
+//
+// The shipped clients send snake_case while the OpenAPI document has always declared camelCase, so
+// a client generated from the spec sent filters this handler ignored and got the whole inventory
+// back — a wrong answer that looks like a complete one. Both are accepted rather than either being
+// renamed, because renaming breaks whichever half of the callers uses the other spelling.
+func firstParam(query url.Values, names ...string) string {
+	for _, name := range names {
+		if value := query.Get(name); value != "" {
+			return value
+		}
+	}
+
+	return ""
+}
+
+// filterCompose narrows rows to a Compose project and/or service. An empty filter matches
+// everything; a container with no Compose labels matches neither.
+func filterCompose(rows []db.Container, project, service string) []db.Container {
+	if project == "" && service == "" {
+		return rows
+	}
+
+	result := make([]db.Container, 0, len(rows))
+
+	for idx := range rows {
+		row := &rows[idx]
+
+		if project != "" && row.ComposeProject.String != project {
+			continue
+		}
+
+		if service != "" && row.ComposeService.String != service {
+			continue
+		}
+
+		result = append(result, *row)
+	}
+
+	return result
 }
 
 func containerToJSON(row *db.Container, lookups containerLookups) containerJSON {

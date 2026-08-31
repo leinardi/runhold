@@ -22,11 +22,18 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle, AlertCircle } from '@lucide/vue'
 
-const props = defineProps<{
+// available is `boolean | null` rather than an optional boolean on purpose: Vue casts an absent
+// Boolean-typed prop to false, so a caller that simply does not know — every one of them, since
+// availability is derived from the driver — was reporting "Unsupported" and hiding the logs button.
+// A nullable type disables that casting, and an absent value stays unknown.
+const props = withDefaults(defineProps<{
   driver?: string | null
-  available?: boolean
+  available?: boolean | null
   blocked?: boolean
-}>()
+}>(), {
+  driver: null,
+  available: null,
+})
 
 const emit = defineEmits<{ 'open-logs': [] }>()
 

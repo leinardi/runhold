@@ -24,12 +24,18 @@ import WorkloadDetailPage from './WorkloadDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
+import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
+import { composeWorkloadId } from '@/lib/workloadId'
 import { makeTestI18n } from '@/test/i18n'
 import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Service } from '@/api/services'
+import type { Workload } from '@/api/workloads'
 
 const sessionMocks = vi.hoisted(() => ({ isAdmin: { value: false } }))
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+const routeMocks = vi.hoisted(() => ({
+  query: {} as Record<string, string>,
+  params: { workloadId: 'svc-1' } as Record<string, string>,
+}))
 const routerMocks = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
 vi.mock('@/composables/useSession', () => ({
@@ -37,7 +43,7 @@ vi.mock('@/composables/useSession', () => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { workloadId: 'svc-1' }, query: routeMocks.query }),
+  useRoute: () => ({ params: routeMocks.params, query: routeMocks.query }),
   useRouter: () => routerMocks,
 }))
 
@@ -90,19 +96,65 @@ vi.mock('@/api/services', () => ({
   }),
 }))
 
+// The projection answers for all three workload kinds, and the page reads its header, signals and
+// per-type sections from it. The Swarm fixture above supplies what only a service carries.
+const workloadFixture = vi.hoisted(() => ({
+  id: 'svc-1' as string,
+  type: 'swarm' as Workload['type'],
+  name: 'my-service',
+  project: null as string | null,
+  status: 'running' as Workload['status'],
+  replicasRunning: 1,
+  replicasDesired: 1,
+  imageRef: 'registry.example/api:latest',
+  imageDigest: 'sha256:running',
+  imageState: 'uniform' as Workload['imageState'],
+  updateState: 'current' as string | null,
+  updateDecision: 'informational',
+  updateReason: null,
+  rolloutState: null,
+  refreshBlockedReason: null as string | null,
+  flags: [] as string[],
+  nodes: [] as string[],
+  agentIds: [] as string[],
+  stale: false,
+  protected: false,
+  createdAt: null,
+}))
+
+vi.mock('@/api/workloads', () => ({
+  workloadKeys: {
+    all: ['workloads'],
+    list: (params?: unknown) => ['workloads', 'list', params ?? {}],
+    detail: (id: string) => ['workloads', 'detail', id],
+  },
+  getWorkload: vi.fn().mockImplementation(() => Promise.resolve(workloadFixture)),
+}))
+
 vi.mock('@/api/tasks', () => ({
   taskKeys: { list: (params?: unknown) => ['tasks', 'list', params ?? {}] },
   listTasks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
 }))
 
 vi.mock('@/api/audit', () => ({
-  auditKeys: { list: (params?: unknown) => ['audit', 'list', params ?? {}] },
+  auditKeys: { all: ['audit'], list: (params?: unknown) => ['audit', 'list', params ?? {}] },
   listAuditEvents: vi.fn().mockResolvedValue({ events: [], total: 0 }),
 }))
 
 vi.mock('@/api/agents', () => ({
   agentKeys: { list: () => ['agents', 'list'] },
   listAgents: vi.fn().mockResolvedValue([]),
+}))
+
+vi.mock('@/api/containers', () => ({
+  containerKeys: {
+    all: ['containers'],
+    list: (params?: unknown) => ['containers', 'list', params ?? {}],
+    detail: (id: string) => ['containers', 'detail', id],
+  },
+  listContainers: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  getContainer: vi.fn().mockResolvedValue(null),
+  inspectContainer: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/api/nodes', () => ({
@@ -141,6 +193,7 @@ function mountPage() {
 describe('WorkloadDetailPage terminal action gating', () => {
   beforeEach(() => {
     routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
     routerMocks.push.mockClear()
     routerMocks.replace.mockClear()
   })
@@ -479,5 +532,107 @@ describe('WorkloadDetailPage event timeline', () => {
     expect(wrapper.findAll('.tl-row').length).toBeGreaterThan(0)
     expect(wrapper.find('.tl-skel-tm').exists()).toBe(true)
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
+  })
+})
+
+
+// A Compose or standalone id resolves on none of the /api/services routes. Before this the page
+// asked them anyway — four guaranteed 404s — and rendered nothing at all.
+describe('WorkloadDetailPage per-type rendering', () => {
+  const composeId = composeWorkloadId('agent-1', 'media', 'web')
+
+  beforeEach(async () => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: composeId }
+    routerMocks.push.mockClear()
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      id: composeId,
+      type: 'compose',
+      name: 'web',
+      project: 'media',
+      updateState: null,
+      refreshBlockedReason: 'digest refresh is not available for this workload type',
+    })
+  })
+
+  afterEach(async () => {
+    routeMocks.params = { workloadId: 'svc-1' }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+  })
+
+  it('renders the container-backed grid and asks no service endpoint', async () => {
+    const { getService } = await import('@/api/services')
+    const { listTasks } = await import('@/api/tasks')
+    vi.mocked(getService).mockClear()
+    vi.mocked(listTasks).mockClear()
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(true)
+    expect(getService).not.toHaveBeenCalled()
+    expect(listTasks).not.toHaveBeenCalled()
+  })
+
+  // Every action in the bar posts to /api/services/{id}, and this workload has no service id. An
+  // enabled button would send an empty one, which the tasks endpoint reads as "no filter".
+  it.each(['Logs', 'Terminal', 'Restart', 'Refresh digest', 'Inspect'])(
+    'disables %s until the instance actions land',
+    async (label) => {
+      sessionMocks.isAdmin.value = true
+
+      const wrapper = mountPage()
+      await flushPromises()
+
+      expectActionDisabled(
+        wrapper,
+        label,
+        'Instance-level actions for this workload type are not available yet',
+      )
+    },
+  )
+
+  it('copies the workload id, not the empty service id', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const copyItem = wrapper.findAllComponents(DropdownMenuItem)[0]
+    await copyItem.trigger('click')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledWith(composeId)
+
+    vi.unstubAllGlobals()
+  })
+
+  it('says so plainly when the id does not decode', async () => {
+    routeMocks.params = { workloadId: 'cmp_!!!!' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('no longer exists')
+    expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
+  })
+
+  it('keeps the Swarm grid for a Swarm id', async () => {
+    routeMocks.params = { workloadId: 'svc-1' }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(ContainerWorkloadDetail).exists()).toBe(false)
+    expect(wrapper.text()).toContain('my-service')
   })
 })

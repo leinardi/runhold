@@ -58,6 +58,7 @@ import { toStatus } from '@/lib/statusMap'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory } from '@/lib/statsFormat'
 import { ownerType } from '@/components/detail/ownerType'
+import { composeWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
@@ -84,6 +85,14 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import DropdownMenuSeparator from '@/components/ui/dropdown-menu/DropdownMenuSeparator.vue'
 import { useToast } from '@/composables/useToast'
 import { formatRelative } from '@/composables/useTimeFormat'
+import {
+  inspectEnvNames,
+  inspectLogDriver,
+  inspectMounts,
+  inspectNetworks,
+  inspectPath,
+  inspectPorts,
+} from '@/lib/containerInspect'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
@@ -157,14 +166,59 @@ const { data: nodesData } = useQuery({
 
 const parentServiceId = computed(() => container.value?.serviceId ?? null)
 
+// The parent of a Compose container is a Compose service workload, whose identity is
+// (agent, project, service) — the same tuple the workloads projection groups on. Without this the
+// ownership signal named the parent and offered no way to reach it, and only Swarm containers had
+// a link back at all.
+const parentWorkloadId = computed(() => {
+  const cont = container.value
+  if (!cont) return null
+
+  if (cont.serviceId) return swarmWorkloadId(cont.serviceId)
+
+  if (cont.agentId && cont.composeProject && cont.composeService) {
+    return composeWorkloadId(cont.agentId, cont.composeProject, cont.composeService)
+  }
+
+  return null
+})
+
+const parentWorkloadName = computed(() =>
+  parentService.value?.name ?? container.value?.composeService ?? null,
+)
+
+// Siblings of a Compose container are the other containers of the same Compose service — the same
+// question the parent workload's instances view answers, asked from the instance side.
+const composeSiblingParams = computed(() => {
+  const cont = container.value
+
+  return cont?.agentId && cont.composeProject && cont.composeService && !cont.serviceId
+    ? {
+        agentId: cont.agentId,
+        composeProject: cont.composeProject,
+        composeService: cont.composeService,
+      }
+    : null
+})
+
+const { data: composeSiblingsData } = useQuery({
+  queryKey: computed(() => [...containerKeys.all, 'siblings', 'compose', composeSiblingParams.value]),
+  queryFn: ({ signal }) => listContainers(composeSiblingParams.value ?? {}, signal),
+  enabled: computed(() => !!composeSiblingParams.value),
+})
+
 const { data: parentService } = useQuery({
   queryKey: computed(() => parentServiceId.value ? serviceKeys.detail(parentServiceId.value) : ['noop']),
   queryFn: ({ signal }) => parentServiceId.value ? getService(parentServiceId.value, signal) : Promise.resolve(null),
   enabled: computed(() => !!parentServiceId.value),
 })
 
+// Namespaced away from containerKeys.list: with no parent the params hash to {}, which is the key
+// the dashboard and the containers page fill with the whole container list. A disabled query does
+// not fetch but still reads whatever sits under its key, so sharing it would render every container
+// in the cluster as this one's siblings.
 const { data: siblingsData } = useQuery({
-  queryKey: computed(() => containerKeys.list({ serviceId: parentServiceId.value ?? undefined })),
+  queryKey: computed(() => [...containerKeys.all, 'siblings', 'service', parentServiceId.value ?? '']),
   queryFn: ({ signal }) => listContainers({ serviceId: parentServiceId.value ?? undefined }, signal),
   enabled: computed(() => !!parentServiceId.value),
 })
@@ -269,7 +323,13 @@ const siblings = computed(() => {
   const c = container.value
   if (!c) return []
   const result: Array<{ id: string; label: string; isCurrent: boolean; hasContainer: boolean }> = []
-  for (const sibling of siblingsData.value?.items ?? []) {
+  // Swarm siblings come from the service's containers, Compose siblings from the project's. Which
+  // list to read is decided by the container's own ownership, not by which query is enabled: a
+  // disabled query still hands back whatever is cached under its key.
+  const peers = composeSiblingParams.value
+    ? composeSiblingsData.value?.items ?? []
+    : siblingsData.value?.items ?? []
+  for (const sibling of peers) {
     result.push({
       id: sibling.containerId,
       label: sibling.name.length > 20 ? sibling.name.slice(0, 20) + '…' : sibling.name,
@@ -293,20 +353,10 @@ const siblings = computed(() => {
 
 // fallow-ignore-next-line complexity
 function inspectGet<T>(path: string[]): T | undefined {
-  if (!containerInspect.value) return undefined
-  let cur: unknown = containerInspect.value
-  for (const key of path) {
-    if (cur == null || typeof cur !== 'object') return undefined
-    cur = (cur as Record<string, unknown>)[key]
-  }
-  return cur as T
+  return inspectPath<T>(containerInspect.value, path)
 }
 
-const envNames = computed((): string[] => {
-  const envArr = inspectGet<string[]>(['Config', 'Env'])
-  if (!Array.isArray(envArr)) return []
-  return envArr.map(e => e.split('=')[0]).filter(Boolean)
-})
+const envNames = computed(() => inspectEnvNames(containerInspect.value))
 
 const entrypoint = computed(() => {
   const ep = inspectGet<string | string[]>(['Config', 'Entrypoint'])
@@ -322,7 +372,7 @@ const command = computed(() => {
 
 const workdir = computed(() => inspectGet<string>(['Config', 'WorkingDir']) ?? null)
 
-const logDriver = computed(() => inspectGet<string>(['HostConfig', 'LogConfig', 'Type']) ?? null)
+const logDriver = computed(() => inspectLogDriver(containerInspect.value))
 
 const cpuLimit = computed(() => {
   const quota = inspectGet<number>(['HostConfig', 'CpuQuota'])
@@ -340,39 +390,11 @@ const memLimit = computed(() => {
   return `${(b / 1024 / 1024 / 1024).toFixed(1)}GB`
 })
 
-const mounts = computed(() => {
-  const ms = inspectGet<unknown[]>(['Mounts']) ?? []
-  // fallow-ignore-next-line complexity
-  return ms.map((m: unknown) => {
-    const obj = m as Record<string, unknown>
-    return {
-      type: obj['Type'] as string | undefined,
-      src: obj['Source'] as string | undefined,
-      dest: obj['Destination'] as string | undefined,
-      ro: !(obj['RW'] as boolean ?? true),
-    }
-  })
-})
+const mounts = computed(() => inspectMounts(containerInspect.value))
 
-const networks = computed(() => {
-  const nets = inspectGet<Record<string, unknown>>(['NetworkSettings', 'Networks']) ?? {}
-  return Object.entries(nets).map(([name, info]) => {
-    const obj = info as Record<string, unknown>
-    return { name, ip: obj['IPAddress'] as string | null | undefined }
-  })
-})
+const networks = computed(() => inspectNetworks(containerInspect.value))
 
-const publishedPorts = computed(() => {
-  const bindings = inspectGet<Record<string, unknown>>(['HostConfig', 'PortBindings']) ?? {}
-  // fallow-ignore-next-line complexity
-  return Object.entries(bindings).flatMap(([portProto, binds]) => {
-    const [targetStr, proto] = portProto.split('/')
-    const target = parseInt(targetStr, 10)
-    const bindArr = binds as Array<Record<string, string>> | null
-    if (!bindArr) return []
-    return bindArr.map(b => ({ published: parseInt(b['HostPort'], 10), target, proto }))
-  })
-})
+const publishedPorts = computed(() => inspectPorts(containerInspect.value))
 
 const repoDigests = computed(() => inspectGet<string[]>(['RepoDigests']) ?? [])
 
@@ -745,13 +767,13 @@ const runtimeRows = computed((): KVRow[] => {
         >
           {{ ownerSignal.body }}
           <template
-            v-if="owner === 'Swarm' && parentService"
+            v-if="parentWorkloadId && parentWorkloadName"
             #action
           >
             <ActionBtn
               :icon="Boxes"
-              :label="parentService.name"
-              @click="router.push({ name: 'workload-detail', params: { workloadId: parentService.serviceId } })"
+              :label="parentWorkloadName"
+              @click="router.push({ name: 'workload-detail', params: { workloadId: parentWorkloadId } })"
             />
           </template>
         </Signal>

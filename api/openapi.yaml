@@ -2572,6 +2572,12 @@ paths:
     get:
       tags: [containers]
       summary: List containers
+      description: >-
+        `agentId`, `nodeId` and `serviceId` are accepted in either camelCase (as documented) or
+        snake_case (`agent_id`, `node_id`, `service_id`), which is what the shipped web client
+        sends. Both spellings work: the spec declared one and the handler read the other, so a
+        generated client's filters were silently ignored and it got the whole inventory back.
+        Neither spelling is being removed, because that would break whichever callers use it.
       parameters:
         - name: agentId
           in: query
@@ -2588,6 +2594,19 @@ paths:
             type: string
         - name: status
           in: query
+          schema:
+            type: string
+        - name: compose_project
+          in: query
+          description: >-
+            Compose project label. Combines with the other filters rather than replacing them, so
+            a workload's instances can be asked for as (agent, project, service) — the tuple that
+            identifies a Compose service, since none of its parts is unique on its own.
+          schema:
+            type: string
+        - name: compose_service
+          in: query
+          description: Compose service label. Combines with the other filters.
           schema:
             type: string
         - name: limit
