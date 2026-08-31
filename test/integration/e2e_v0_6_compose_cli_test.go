@@ -129,6 +129,10 @@ type composeFixture struct {
 	name    string
 	files   map[string]string
 	dockerd string
+	// dockerConfig is the config.json the plugin is given as DOCKER_CONFIG, empty when it gets
+	// none. It is copied into the plugin container rather than bound from the host, so a case can
+	// hand the plugin a credential without the test needing a writable path on the node.
+	dockerConfig string
 }
 
 // newComposeFixture prepares a project and guarantees its teardown.
@@ -227,7 +231,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 		Entrypoint: []string{"/docker-compose"},
 		Cmd:        argv,
 		WorkingDir: "/project",
-		Env:        []string{"DOCKER_HOST=" + fix.dockerd},
+		Env:        fix.env(),
 		Labels:     map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID},
 	}, &container.HostConfig{
 		Binds: []string{"/var/run/docker.sock:/var/run/docker.sock"},
@@ -288,6 +292,23 @@ func (fix *composeFixture) mustRun(t *testing.T, args ...string) composeResult {
 	return res
 }
 
+// env is the environment the plugin container runs with. DOCKER_CONFIG is set only when a case
+// gave the fixture one, which is what makes "no credential configured" and "this credential
+// configured" two different invocations of the same argv.
+func (fix *composeFixture) env() []string {
+	env := []string{"DOCKER_HOST=" + fix.dockerd}
+	if fix.dockerConfig != "" {
+		env = append(env, "DOCKER_CONFIG="+composeConfigDir)
+	}
+
+	return env
+}
+
+// composeConfigDir is where a fixture's Docker config lands inside the plugin container. It is a
+// directory, not a file, because DOCKER_CONFIG names the directory the CLI reads config.json from —
+// the same shape the agent hands a refresh.
+const composeConfigDir = "/docker-config"
+
 // copyProject writes the project's files into the plugin container before it starts.
 func (fix *composeFixture) copyProject(t *testing.T, containerID string) error {
 	t.Helper()
@@ -309,6 +330,22 @@ func (fix *composeFixture) copyProject(t *testing.T, containerID string) error {
 		_, err = writer.Write([]byte(content))
 		if err != nil {
 			return fmt.Errorf("write %q into the project archive: %w", name, err)
+		}
+	}
+
+	if fix.dockerConfig != "" {
+		err := writer.WriteHeader(&tar.Header{
+			Name: strings.TrimPrefix(composeConfigDir, "/") + "/config.json",
+			Mode: 0o600,
+			Size: int64(len(fix.dockerConfig)),
+		})
+		if err != nil {
+			return fmt.Errorf("write tar header for the Docker config: %w", err)
+		}
+
+		_, err = writer.Write([]byte(fix.dockerConfig))
+		if err != nil {
+			return fmt.Errorf("write the Docker config into the archive: %w", err)
 		}
 	}
 

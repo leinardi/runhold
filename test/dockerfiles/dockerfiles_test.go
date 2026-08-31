@@ -28,12 +28,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/leinardi/runhold/internal/composeprobe"
 )
 
 const (
 	agentDockerfile        = "../../deployments/docker/agent.Dockerfile"
 	agentComposeDockerfile = "../../deployments/docker/agent-compose.Dockerfile"
 	releaseWorkflow        = "../../.github/workflows/release.yaml"
+	ciWorkflow             = "../../.github/workflows/ci.yaml"
 	makefilePath           = "../../Makefile"
 )
 
@@ -393,4 +396,110 @@ func readLines(t *testing.T, path string) []string {
 	}
 
 	return strings.Split(string(data), "\n")
+}
+
+// TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt binds the image to the constant the
+// agent resolves with. They are two hand-maintained halves of one fact, and moving either alone is
+// silent: the agent falls back to searching the standard plugin directories and the inherited PATH,
+// so it would report a version for a binary nobody pinned, or report Compose unavailable on an
+// image that ships it — and the pin, the digest, and the verify stage would all still pass.
+func TestAgentComposeInstallsThePluginWhereTheAgentLooksForIt(t *testing.T) {
+	t.Parallel()
+
+	want := composeprobe.DefaultPluginPath
+	runtime := runtimeStage(t, agentComposeDockerfile)
+
+	for _, line := range runtime {
+		if strings.HasPrefix(line, "COPY ") && strings.HasSuffix(line, want) {
+			return
+		}
+	}
+
+	t.Errorf("no COPY in the runtime stage installs the Compose plugin at %s, which is where "+
+		"composeprobe.DefaultPluginPath says it is:\n%s", want, strings.Join(runtime, "\n"))
+}
+
+// TestDefaultAgentShipsNoComposeTooling: Compose refresh is opt-in, and the opt-in is the image.
+// An operator who has not asked for it must get no new binaries in their runtime — the reason two
+// agent images exist at all rather than one that grew a Docker CLI.
+func TestDefaultAgentShipsNoComposeTooling(t *testing.T) {
+	t.Parallel()
+
+	tooling := regexp.MustCompile(`[\s/]docker:\S+|compose-bin:\S+|cli-plugins`)
+
+	for _, line := range readLines(t, agentDockerfile) {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") || trimmed == "" {
+			continue
+		}
+
+		if tooling.MatchString(trimmed) {
+			t.Errorf("the default agent image references Compose tooling, which belongs only to "+
+				"agent-compose: %s", trimmed)
+		}
+	}
+}
+
+// TestBothArchitecturesArePinCheckedInCI: the pinned tools are cross-copied from images built for
+// the target architecture, and an arm64-only breakage — a tool with no arm64 build, or one that
+// needs a dynamic loader the runtime does not have — would otherwise surface at release rather
+// than on the dependabot pull request that moved the pin.
+func TestBothArchitecturesArePinCheckedInCI(t *testing.T) {
+	t.Parallel()
+
+	workflow := readFile(t, ciWorkflow)
+
+	platforms := matrixEntries(t, workflow, "platform:")
+	for _, want := range []string{"linux/amd64", "linux/arm64"} {
+		if !slices.Contains(platforms, want) {
+			t.Errorf("%s is not in the CI platform matrix %v", want, platforms)
+		}
+	}
+
+	// The matrix proves nothing on its own: it has to be the verify stage of this image that is
+	// built for each platform, since that stage is where the architecture and the loader are
+	// asserted.
+	for _, want := range []string{"--target verify", "agent-compose.Dockerfile"} {
+		if !strings.Contains(workflow, want) {
+			t.Errorf(
+				"the CI workflow no longer builds %q; the platform matrix guards nothing",
+				want,
+			)
+		}
+	}
+}
+
+// runtimeStage returns the instructions of the stage the image ships, comments removed.
+func runtimeStage(t *testing.T, path string) []string {
+	t.Helper()
+
+	var (
+		result  []string
+		inStage bool
+	)
+
+	for _, line := range readLines(t, path) {
+		trimmed := strings.TrimSpace(line)
+
+		if strings.HasPrefix(trimmed, "#") || trimmed == "" {
+			continue
+		}
+
+		if strings.HasPrefix(trimmed, "FROM ") {
+			// Identified by having no alias, for the same reason runtimeFrom does: taking the last
+			// stage positionally would quietly follow anything appended after it.
+			inStage = !strings.Contains(strings.ToUpper(trimmed), " AS ")
+			result = nil
+		}
+
+		if inStage {
+			result = append(result, trimmed)
+		}
+	}
+
+	if len(result) == 0 {
+		t.Fatalf("%s: no runtime stage found", path)
+	}
+
+	return result
 }

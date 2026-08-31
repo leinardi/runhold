@@ -496,6 +496,91 @@ func TestBuildRefusesEveryProjectWhenTheDockerConfigCarriesMoreThanAuths(t *test
 	}
 }
 
+func TestBuildOnTheDefaultImageIsUnavailableAndNothingElse(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.json"), `{"auths": {"ghcr.io": {"auth": "dGVzdDp0ZXN0"}}}`)
+
+	_, projects := workingProject(t)
+
+	// The default agent image ships no Docker CLI and no Compose plugin: refresh is opt-in, and the
+	// opt-in is the other image. Nothing is installed at the pinned path here either.
+	report := build(t, &composereport.Options{
+		Projects: projects,
+		Run: func(context.Context, string, ...string) ([]byte, error) {
+			return nil, errNoPlugin
+		},
+		Root:            t.TempDir(),
+		DockerConfigDir: dir,
+	})
+
+	if len(report.Projects) != 1 || report.Projects[0].RefreshEligible {
+		t.Fatalf("projects = %+v, want one ineligible project", report.Projects)
+	}
+
+	// Unavailable is a decision, not a failure: it is complete, permanent, and says why. An
+	// incomplete report would read as capability-not-yet-reported and keep an operator waiting for
+	// an answer that has already arrived.
+	if !report.CapabilityComplete || report.CapabilityIncompleteReason != "" {
+		t.Errorf("complete = %v reason = %q, want a complete answer",
+			report.CapabilityComplete, report.CapabilityIncompleteReason)
+	}
+
+	if report.CLIReason == "" || report.CLIVersion != "" {
+		t.Errorf("cli version = %q reason = %q, want no version and a reason",
+			report.CLIVersion, report.CLIReason)
+	}
+
+	// Otherwise operational: the rest of the report is still answered. An agent with no Compose is
+	// a normal agent, not a broken one.
+	if !slices.Equal(report.CredentialHosts, []string{"ghcr.io"}) || !report.CredentialsComplete {
+		t.Errorf("hosts = %v complete = %v, want the credential half unaffected",
+			report.CredentialHosts, report.CredentialsComplete)
+	}
+
+	if report.Version != wire.ComposeCapabilityVersion {
+		t.Errorf("version = %d, want a report this build's schema", report.Version)
+	}
+}
+
+func TestBuildNeverMakesAMissingCredentialAProjectsProblem(t *testing.T) {
+	t.Parallel()
+
+	// A project whose every check passes, on an agent holding no registry credentials at all.
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "config.json"), `{"auths": {}}`)
+
+	_, projects := workingProject(t)
+
+	report := build(t, &composereport.Options{
+		Projects:        projects,
+		Run:             workingCLI,
+		Root:            t.TempDir(),
+		DockerConfigDir: dir,
+	})
+
+	// Capability is project-scoped and credentials are registry-scoped, so this project stays
+	// eligible: one project routinely mixes public and private images, and whether a credential is
+	// needed is a fact about one workload's image that the controller decides per workload.
+	if len(report.Projects) != 1 || !report.Projects[0].RefreshEligible {
+		t.Fatalf("projects = %+v, want the project eligible", report.Projects)
+	}
+
+	for _, word := range []string{"credential", "registry", "auth"} {
+		if strings.Contains(strings.ToLower(report.Projects[0].Reason), word) {
+			t.Errorf("the project reason mentions %q: %q", word, report.Projects[0].Reason)
+		}
+	}
+
+	// An empty set that is complete is an answer the controller can act on: it means the agent
+	// holds nothing, so a private image is refused by name rather than left pending.
+	if len(report.CredentialHosts) != 0 || !report.CredentialsComplete {
+		t.Errorf("hosts = %v complete = %v, want an empty complete set",
+			report.CredentialHosts, report.CredentialsComplete)
+	}
+}
+
 func TestBuildCarriesBothAgentRefusalsWhenBothHold(t *testing.T) {
 	t.Parallel()
 
