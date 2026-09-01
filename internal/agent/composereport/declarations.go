@@ -22,6 +22,7 @@ package composereport
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -254,6 +255,13 @@ const allProfiles = "*"
 
 // projectArgs is the argv prefix every enumeration shares: the project's own identity and files,
 // from structured configuration and never from free text.
+//
+// Every file path is made absolute. The configuration stores them relative to `working_dir`, but
+// Compose resolves `--file` and `--env-file` against the *process* working directory —
+// `--project-directory` only rebases the relative paths inside the model — and the agent's own
+// working directory is not the project's (it is `/` in the documented container deployment). A
+// relative `--file compose.yaml` therefore reads `/compose.yaml`, and every project would report as
+// unenumerable.
 func projectArgs(project *config.ComposeProjectConfig, subcommand string) []string {
 	args := []string{
 		"--project-name", project.ProjectName,
@@ -261,11 +269,11 @@ func projectArgs(project *config.ComposeProjectConfig, subcommand string) []stri
 	}
 
 	for _, file := range project.ConfigFiles {
-		args = append(args, "--file", file)
+		args = append(args, "--file", filepath.Join(project.WorkingDir, file))
 	}
 
 	for _, envFile := range project.EnvFiles {
-		args = append(args, "--env-file", envFile)
+		args = append(args, "--env-file", filepath.Join(project.WorkingDir, envFile))
 	}
 
 	args = append(args, "--profile", allProfiles)

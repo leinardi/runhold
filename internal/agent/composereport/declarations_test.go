@@ -21,6 +21,7 @@ package composereport_test
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,9 +129,15 @@ func TestDeclarationsArgvCarriesTheProjectsOwnIdentity(t *testing.T) {
 	// operator who started a profile the agent entry does not list would otherwise leave a running
 	// service undeclared, and both readers of this set treat absence as a fact: its network and
 	// volume would read as unused, and its containers as orphans safe to delete.
+	// The files are absolute, and that is not cosmetic: Compose resolves --file and --env-file
+	// against the *process* working directory, which for a containerized agent is `/` and never the
+	// project's. A relative "--file compose.yaml" would read `/compose.yaml` and every project would
+	// report as unenumerable.
 	for _, want := range []string{
 		"--project-name media", "--project-directory " + dir,
-		"--file compose.yaml", "--env-file web.env", `--profile *`,
+		"--file " + filepath.Join(dir, "compose.yaml"),
+		"--env-file " + filepath.Join(dir, "web.env"),
+		`--profile *`,
 	} {
 		if !strings.Contains(argv, want) {
 			t.Errorf("argv %q is missing %q", argv, want)

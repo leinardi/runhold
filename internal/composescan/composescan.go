@@ -42,6 +42,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,6 +98,16 @@ type Result struct {
 	// Images maps a service to the single image reference it names. A service that named more than
 	// one image source would have been refused, so this is one entry per service or none.
 	Images map[string]string
+	// ExternalNetworks and ExternalVolumes map a declared model key to the real Docker name the
+	// project expects to find, for resources declared `external: true`.
+	//
+	// They exist because Compose treats these differently in the one way that matters downstream:
+	// it does not create them and does not stamp its own labels on them, so nothing may prove one
+	// exists by looking for a Compose label. The name is the identity, which is exactly what
+	// Compose itself matches on — and an external resource that is absent makes `up` fail rather
+	// than making it create anything.
+	ExternalNetworks map[string]string
+	ExternalVolumes  map[string]string
 }
 
 // ErrRefused is the class of every refusal: the project is a shape this scanner does not support,
@@ -135,10 +146,14 @@ func Scan(ctx context.Context, project Project, limits Limits) (*Result, error) 
 	defer cancel()
 
 	scan := &scanner{
-		project:      project,
-		limits:       limits,
-		parent:       parent,
-		result:       &Result{Images: map[string]string{}},
+		project: project,
+		limits:  limits,
+		parent:  parent,
+		result: &Result{
+			Images:           map[string]string{},
+			ExternalNetworks: map[string]string{},
+			ExternalVolumes:  map[string]string{},
+		},
 		seen:         map[string]bool{},
 		seenServices: map[string]bool{},
 	}
@@ -402,6 +417,11 @@ func (s *scanner) inspectTopLevel(doc *yaml.Node, rel string) error {
 			if err != nil {
 				return err
 			}
+		case "networks", "volumes":
+			err := s.inspectDeclaredResources(entry.key, entry.value)
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -605,7 +625,14 @@ func (s *scanner) addEnvFileEntry(service string, entry *yaml.Node) error {
 		// not make the project permanently unrefreshable. A present one is proven like any other —
 		// where it resolves still matters.
 		add := s.addLiteralPath
-		if required := fields["required"]; required != nil && required.Value == "false" {
+
+		required, boolErr := yamlBool(fields["required"])
+		if boolErr != nil {
+			return refuse("service %q has an env_file entry whose `required:` is not a boolean",
+				service)
+		}
+
+		if required != nil && !*required {
 			add = s.addOptionalPath
 		}
 
@@ -645,6 +672,123 @@ func (s *scanner) inspectFileBacked(kind string, node *yaml.Node) error {
 	}
 
 	return nil
+}
+
+// inspectDeclaredResources records which of a project's declared networks and volumes are external.
+//
+// Only that distinction is taken from here. Everything else about a top-level `networks:` or
+// `volumes:` entry is inert for a digest refresh: it names no local path, introduces no image, and
+// changes nothing about what `up` recreates.
+//
+// A Compose-managed resource needs no entry — Compose creates it and labels it, and the label is
+// how it is later proven to exist. An external one is never labeled, so its real name is recorded
+// instead; absent a `name:` override, Compose uses the key itself.
+func (s *scanner) inspectDeclaredResources(kind string, node *yaml.Node) error {
+	// `networks:` with nothing under it is legal and declares nothing.
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+
+	for _, entry := range mappingPairs(node) {
+		key, body := entry.key, entry.value
+
+		// `front:` with an empty body is a Compose-managed resource, which is the common case.
+		if body.Kind != yaml.MappingNode {
+			continue
+		}
+
+		external, name, err := externalDeclaration(kind, key, body)
+		if err != nil {
+			return err
+		}
+
+		if !external {
+			continue
+		}
+
+		if kind == "networks" {
+			s.result.ExternalNetworks[key] = name
+		} else {
+			s.result.ExternalVolumes[key] = name
+		}
+	}
+
+	return nil
+}
+
+// yamlBool reads a YAML boolean, or reports that the node is not one.
+//
+// The written spelling is not the value. yaml.v3 resolves `true`, `True` and `TRUE` all to `!!bool`
+// while keeping whichever was written in Node.Value, and compose-go decodes the same file with the
+// same library — so comparing the raw text against "true" would agree with Compose for one spelling
+// of three. Where that mattered most, an `external: True` network would have been read as
+// Compose-managed, and the refresh's existence gate would then have demanded a Compose label on a
+// resource Compose never creates or labels, refusing the project permanently and untruthfully.
+//
+// A nil node means the key is absent, which is not the same as false and is left to the caller.
+func yamlBool(node *yaml.Node) (*bool, error) {
+	if node == nil {
+		return nil, nil //nolint:nilnil // absent is a third answer, distinct from true and false
+	}
+
+	if node.Kind != yaml.ScalarNode || node.Tag != "!!bool" {
+		return nil, errNotBoolean
+	}
+
+	value, err := strconv.ParseBool(node.Value)
+	if err != nil {
+		return nil, errNotBoolean
+	}
+
+	return &value, nil
+}
+
+// errNotBoolean is internal: every caller turns it into its own refusal, naming the key it read.
+var errNotBoolean = errors.New("not a YAML boolean")
+
+// externalDeclaration reads one declared resource's `external:` and `name:` fields.
+//
+// `external:` must be a plain boolean. Compose v2 removed the legacy `external: {name: …}` mapping
+// and errors on it, so accepting it here would mean this scanner understood a project the CLI does
+// not — and an interpolated name is one nothing can resolve without rendering the project, which is
+// the one thing this scanner will not do.
+func externalDeclaration(
+	kind, key string,
+	body *yaml.Node,
+) (external bool, name string, err error) {
+	fields := mappingEntries(body)
+
+	declared, boolErr := yamlBool(fields["external"])
+	if boolErr != nil {
+		return false, "", refuse("%s %q declares `external:` in a form Compose v2 does not accept",
+			kind, key)
+	}
+
+	if declared == nil || !*declared {
+		return false, "", nil
+	}
+
+	name = key
+
+	override := fields["name"]
+	if override != nil {
+		if override.Kind != yaml.ScalarNode {
+			return false, "", refuse("external %s %q has a non-literal name", kind, key)
+		}
+
+		nameErr := rejectInterpolation(override.Value, "external "+kind+" "+key+" name")
+		if nameErr != nil {
+			return false, "", nameErr
+		}
+
+		name = override.Value
+	}
+
+	if name == "" {
+		return false, "", refuse("external %s %q names nothing", kind, key)
+	}
+
+	return true, name, nil
 }
 
 func (s *scanner) addStringOrList(node *yaml.Node, what string) error {

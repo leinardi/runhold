@@ -553,6 +553,60 @@ func TestScanProvesAnOptionalEnvFileOnlyWhenItIsThere(t *testing.T) {
 	})
 }
 
+// TestScanReadsBooleansAsYAMLDoes: the written spelling is not the value.
+//
+// yaml.v3 resolves `true`, `True` and `TRUE` all to !!bool while keeping whichever was written, and
+// compose-go decodes the same file with the same library — so a raw text compare against "true"
+// would agree with Compose for one spelling of three. The consequence is not cosmetic: an
+// `external: True` network read as Compose-managed makes the refresh's existence gate demand a
+// Compose label on a resource Compose never creates or labels, refusing the project permanently
+// with a reason that is untrue.
+func TestScanReadsBooleansAsYAMLDoes(t *testing.T) {
+	t.Parallel()
+
+	for _, spelling := range []string{"true", "True", "TRUE"} {
+		t.Run("external "+spelling, func(t *testing.T) {
+			t.Parallel()
+
+			project := newProject(t, map[string]string{
+				"compose.yaml": baseCompose +
+					"networks:\n  shared:\n    external: " + spelling + "\n",
+			})
+
+			result := mustScan(t, project)
+
+			if result.ExternalNetworks["shared"] != "shared" {
+				t.Errorf("external networks = %v, want the declaration recorded",
+					result.ExternalNetworks)
+			}
+		})
+	}
+
+	for _, spelling := range []string{"false", "False", "FALSE"} {
+		t.Run("required "+spelling, func(t *testing.T) {
+			t.Parallel()
+
+			// Compose carries on without the file, so an absent one must not refuse the project.
+			project := newProject(t, map[string]string{
+				"compose.yaml": baseCompose +
+					"    env_file:\n      - path: absent.env\n        required: " + spelling + "\n",
+			})
+
+			wantPaths(t, project, mustScan(t, project), "compose.yaml")
+		})
+	}
+
+	t.Run("a value that is not a boolean at all", func(t *testing.T) {
+		t.Parallel()
+
+		project := newProject(t, map[string]string{
+			"compose.yaml": baseCompose + "networks:\n  shared:\n    external: yes-please\n",
+		})
+
+		wantRefusal(t, project, "does not accept")
+	})
+}
+
 func TestScanReportsACallerGoingAwayAsInterruptedRatherThanRefused(t *testing.T) {
 	t.Parallel()
 

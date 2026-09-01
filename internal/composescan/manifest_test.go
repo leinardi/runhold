@@ -46,6 +46,10 @@ var acceptFixtures = map[string]struct {
 	compose   string
 	wantPath  string
 	wantImage string
+	// wantExternal is what an external network or volume declaration must have produced. Networks
+	// and volumes name no path and no image: what the scanner takes from them is which resources
+	// Compose will not create, and what they are really called.
+	wantExternal *externalWant
 }{
 	"topLevel.services": {compose: baseCompose, wantImage: "nginx:1.29"},
 	"topLevel.configs": {
@@ -63,6 +67,25 @@ var acceptFixtures = map[string]struct {
 		compose:  baseCompose + "    volumes:\n      - ./web.env:/etc/app.env\n",
 		wantPath: "web.env",
 	},
+	"topLevel.networks": {
+		compose: baseCompose + "networks:\n  shared:\n    external: true\n    name: proxy\n",
+		wantExternal: &externalWant{
+			kind: "network", key: "shared", name: "proxy",
+		},
+	},
+	"topLevel.volumes": {
+		compose: baseCompose + "volumes:\n  data:\n    external: true\n",
+		// No `name:` override, so the key is the name — which is what Compose itself looks for.
+		wantExternal: &externalWant{kind: "volume", key: "data", name: "data"},
+	},
+}
+
+// externalWant is one expected external declaration: which kind, the model key the project uses,
+// and the real Docker name that key resolves to.
+type externalWant struct {
+	kind string
+	key  string
+	name string
 }
 
 // denyFixtures exercise each `deny` key: its presence alone must refuse the project.
@@ -204,8 +227,31 @@ func TestManifestAcceptKeysAreActuallyRead(t *testing.T) {
 				if fixture.wantImage != "" && result.Images["web"] != fixture.wantImage {
 					t.Errorf("image = %q, want %q", result.Images["web"], fixture.wantImage)
 				}
+
+				if fixture.wantExternal != nil {
+					wantExternal(t, result, fixture.wantExternal)
+				}
 			})
 		}
+	}
+}
+
+// wantExternal asserts one external declaration reached the result under the right kind.
+func wantExternal(t *testing.T, result *composescan.Result, want *externalWant) {
+	t.Helper()
+
+	declared := result.ExternalNetworks
+	if want.kind == "volume" {
+		declared = result.ExternalVolumes
+	}
+
+	got, ok := declared[want.key]
+	if !ok {
+		t.Fatalf("external %s %q was not recorded (%v)", want.kind, want.key, declared)
+	}
+
+	if got != want.name {
+		t.Errorf("external %s %q resolves to %q, want %q", want.kind, want.key, got, want.name)
 	}
 }
 

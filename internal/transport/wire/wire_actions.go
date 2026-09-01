@@ -27,6 +27,54 @@ type ActionRequestPayload struct {
 	Action      ActionType        `json:"action"`
 	TargetID    string            `json:"targetId"`
 	Params      map[string]string `json:"params,omitempty"`
+	// ComposeRefresh carries the target and the dispatch binding for a Compose digest refresh, and
+	// is absent for every other action.
+	//
+	// Typed rather than folded into Params, because the agent re-verifies most of it against what
+	// it observes and refuses on any mismatch. A comparison that decides whether a mutation may run
+	// cannot rest on an untyped string map where a missing key and an empty value look the same and
+	// a misspelled one silently disables the check.
+	ComposeRefresh *ComposeRefreshRequest `json:"composeRefresh,omitempty"`
+}
+
+// ComposeRefreshRequestVersion is the schema version of ComposeRefreshRequest this build sends. An
+// agent that does not understand a version refuses the operation rather than interpreting the parts
+// it recognizes: a binding half-understood is a mutation decided against facts nobody checked.
+const ComposeRefreshRequestVersion = 1
+
+// ComposeRefreshRequest is what a Compose digest refresh is about: which service, and the facts the
+// controller decided against.
+type ComposeRefreshRequest struct {
+	Version int    `json:"version"`
+	Project string `json:"project"`
+	Service string `json:"service"`
+	// Binding is re-verified agent-side. See ComposeRefreshBinding.
+	Binding ComposeRefreshBinding `json:"binding"`
+}
+
+// ComposeRefreshBinding is the controller's evaluated view of the target, carried so the agent
+// checks the same facts the controller decided on rather than re-deriving its own.
+//
+// The fields split by what an agent can actually verify. ImageRef, the platform and RegistryHost
+// are all observable on the node and are compared against what is running; a mismatch refuses the
+// operation, because the controller decided against a different world than the one that is here
+// now. AnonymouslyResolved is not observable and is consumed as policy only — see its comment.
+type ComposeRefreshBinding struct {
+	// ImageRef is the reference the controller resolved and checked.
+	ImageRef string `json:"imageRef"`
+	// PlatformOS and PlatformArch are the platform the image was checked for. Compared against the
+	// container's own platform, never the node's: a node can run containers of another platform
+	// under emulation.
+	PlatformOS   string `json:"platformOs"`
+	PlatformArch string `json:"platformArch"`
+	// RegistryHost is the normalized registry the pull will contact, which is what decides the
+	// credential the operation needs.
+	RegistryHost string `json:"registryHost"`
+	// AnonymouslyResolved records that a controller-side registry check succeeded with no
+	// credential matched (image_checks.anonymous). It is trusted controller evidence rather than an
+	// observable runtime fact: nothing the agent can see would establish it, so the agent treats it
+	// as policy input and never pretends to re-derive it.
+	AnonymouslyResolved bool `json:"anonymouslyResolved,omitempty"`
 }
 
 // OutputRef describes where action output (e.g. inspect JSON) can be found.
