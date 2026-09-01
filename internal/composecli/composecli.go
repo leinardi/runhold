@@ -136,6 +136,16 @@ const (
 	ReasonDeclaredResourceMissing Reason = "declared-resource-missing"
 	// ReasonCLIFailed means an allowlisted Compose invocation did not produce a usable answer.
 	ReasonCLIFailed Reason = "compose-cli-failed"
+	// ReasonRefreshInFlight means this node is already running a refresh for the same service. The
+	// duplicate is refused rather than queued: waiting behind the first would start it at the worst
+	// possible instant, right after the first was force-killed and while the daemon may still be
+	// finishing it.
+	ReasonRefreshInFlight Reason = "refresh-in-flight"
+	// ReasonDaemonEndpointUnsupported means the agent's Docker endpoint is not one a child process
+	// can be pinned to. v0.6 supports a unix socket only; reconstructing a TCP or TLS endpoint and
+	// its material for a child is later work, and falling back to the default socket would mutate a
+	// different engine than the one Runhold inspected.
+	ReasonDaemonEndpointUnsupported Reason = "daemon-endpoint-unsupported"
 )
 
 // RefusalError is one refusal: why, and a detail built only from validated derived values.

@@ -320,6 +320,40 @@ func ProbeReadable(paths []string) error {
 	return nil
 }
 
+// unixScheme is the only Docker endpoint form a Compose refresh supports.
+const unixScheme = "unix://"
+
+// ProbeDaemonEndpoint reports whether a Compose child process can be pinned to the daemon this
+// agent is talking to.
+//
+// It has to be pinned rather than left to its defaults, because the agent's own client is built
+// from the environment and may be on a non-default socket: a child that fell back to the standard
+// one would mutate a different engine than the one Runhold inspected. Comparing daemon identities
+// afterwards is not an option either — none of the allowlisted Compose subcommands reports one, and
+// widening the allowlist to `docker info` reintroduces exactly the surface the allowlist removes.
+// So the two are made the same daemon by construction, and an endpoint that cannot be reproduced
+// for a child is refused here rather than silently swapped for the default socket.
+//
+// Only `unix://` in v0.6. Reconstructing a TCP or TLS endpoint and its material for a child process
+// is later work.
+//
+// Probed where capability is decided, not only where the child is built: an agent on a TCP endpoint
+// must report its projects ineligible with this reason, rather than advertising a refresh that
+// fails after it is dispatched.
+func ProbeDaemonEndpoint(host string) error {
+	trimmed := strings.TrimSpace(host)
+	if trimmed == "" {
+		return refuse("the agent's Docker endpoint is not known, so a child cannot be pinned to it")
+	}
+
+	if !strings.HasPrefix(trimmed, unixScheme) || trimmed == unixScheme {
+		return refuse("Compose refresh supports a unix:// Docker endpoint only, not %s",
+			truncate(trimmed))
+	}
+
+	return nil
+}
+
 // Mount is one entry from the agent's own container inspect.
 type Mount struct {
 	Type        string

@@ -233,6 +233,43 @@ agent unrefreshable, with the offending key named in the reason. Two consequence
 Credentials are never logged, never persisted, and never copied to a second file — the mounted directory is used where it is. The agent advertises
 only the set of registry hosts it holds a credential for; no usernames and no secret material cross the wire.
 
+#### The Docker endpoint
+
+A refresh runs a child process, and that process is pinned to the **same daemon the agent itself is connected to**: `DOCKER_HOST` is set explicitly
+on the child from the endpoint the agent's own Docker client resolved. Dropping it would leave the child on the default socket while the agent talks
+to another one — mutating a different engine than the one Runhold inspected — and comparing daemon identities afterwards is not possible through the
+allowlisted Compose subcommands, none of which reports one.
+
+**Only a `unix://` endpoint is supported.** An agent reaching its daemon over TCP, TLS, or a Docker context reports **every** configured project as
+refresh-ineligible with that reason — in its capability report, so the console shows the action as unavailable rather than offering one that fails
+after it is dispatched. Reconstructing a remote endpoint and its material for a child process is later work.
+
+The rest of the child's environment is **constructed, not inherited**. `COMPOSE_FILE` and `COMPOSE_PROFILES` in the agent's own environment would
+silently redirect the operation to another project or another set of services, and `DOCKER_CONTEXT` would send it to another daemon; none of them
+reaches the child. `PATH` is fixed, and `DOCKER_CONFIG` is passed through as configured.
+
+#### What a refresh does about time
+
+| Bound | Value |
+| --- | --- |
+| `compose up` budget | 10 min — a cold pull of a large image over a slow link is minutes, and killing work that was going to succeed is the expensive mistake here |
+| SIGTERM → SIGKILL grace | 10 s |
+| Reap wait after SIGKILL | 5 s |
+| Post-kill quiescence window | 60 s, judged over 3 consecutive 5 s samples |
+
+The whole process **group** is signalled, not just the plugin process: Compose does its work through descendants, and signalling the parent alone can
+leave a `compose up` still pulling and recreating.
+
+A forced termination always reports **unknown**, never "failed". Killing the client does not stop the daemon — a pull already in flight and a create
+already queued carry on — and a container sample that looks stable only shows that nothing has changed *yet*. The quiescence window therefore bounds
+how long the agent waits and nothing more; it never upgrades a forced kill into a known outcome. An unknown outcome quarantines that workload until an
+operator acknowledges it, because retrying into an operation that may still be running is how one ambiguous timeout becomes two concurrent mutations.
+
+Compose's own error text is never logged, sanitized or otherwise: it is arbitrary and can quote the very values that must not escape — an interpolated
+environment value, a registry URL with embedded credentials. It is read once in memory, reduced to a fixed classification (`registry-auth`,
+`image-not-found`, `registry-unreachable`, `service-not-found`, `daemon-unreachable`, `timeout`, `unclassified`), and dropped. The classification and
+the exit code are what an operator sees.
+
 #### Config changes require a restart
 
 `compose_projects` is read once, at startup. Editing it has no effect until the agent process restarts, and the agent honestly reports on the

@@ -207,6 +207,42 @@ func TestBuildReportsWhyAProjectCannotBeRefreshed(t *testing.T) {
 	}
 }
 
+// TestBuildReportsAnUnpinnableDaemonEndpoint: a refresh pins its child process to the endpoint the
+// agent's own client resolved, and v0.6 can only do that for a unix socket. An agent on a TCP or TLS
+// endpoint must say so here — advertising the project as eligible and failing after dispatch would
+// tell the operator the action is available when it never was.
+func TestBuildReportsAnUnpinnableDaemonEndpoint(t *testing.T) {
+	t.Parallel()
+
+	for _, host := range []string{"", "tcp://10.0.0.1:2376"} {
+		_, projects := workingProject(t)
+
+		// New directly rather than through build, which defaults an unset endpoint — and an unset
+		// endpoint is one of the two cases under test.
+		report := composereport.New(&composereport.Options{
+			Projects:   projects,
+			Run:        workingCLI,
+			Root:       t.TempDir(),
+			PluginPath: pluginFixture(t),
+			DockerHost: host,
+		}).Build(t.Context())
+
+		if len(report.Projects) != 1 {
+			t.Fatalf("host %q: projects = %v, want one", host, report.Projects)
+		}
+
+		project := report.Projects[0]
+		if project.RefreshEligible {
+			t.Fatalf("host %q: project %+v was reported eligible", host, project)
+		}
+
+		if !strings.Contains(project.Reason, "unix://") &&
+			!strings.Contains(project.Reason, "not known") {
+			t.Errorf("host %q: reason %q does not name the endpoint problem", host, project.Reason)
+		}
+	}
+}
+
 func TestBuildProvesPathIdentityForAContainerizedAgent(t *testing.T) {
 	t.Parallel()
 
@@ -253,6 +289,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			},
 			Root:       t.TempDir(),
 			PluginPath: pluginFixture(t),
+			DockerHost: testDockerHost,
 		}).Build(ctx)
 
 		// A timeout says nothing about any project. Answering "ineligible" would show it as a
@@ -264,6 +301,43 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 		if report.CapabilityComplete || report.CapabilityIncompleteReason == "" {
 			t.Errorf("complete = %v reason = %q, want an incomplete report with a reason",
 				report.CapabilityComplete, report.CapabilityIncompleteReason)
+		}
+	})
+
+	t.Run("the CLI probe was interrupted while a permanent refusal stands", func(t *testing.T) {
+		t.Parallel()
+
+		_, projects := workingProject(t)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		report := composereport.New(&composereport.Options{
+			Projects: projects,
+			Run: func(callCtx context.Context, _ string, _ ...string) ([]byte, error) {
+				return nil, callCtx.Err()
+			},
+			Root:       t.TempDir(),
+			PluginPath: pluginFixture(t),
+			// An endpoint no child can be pinned to: permanent, and it does not become transient
+			// because something else timed out alongside it.
+			DockerHost: "tcp://10.0.0.1:2376",
+		}).Build(ctx)
+
+		if len(report.Projects) != 1 {
+			t.Fatalf("projects = %+v, want the project answered by the permanent refusal",
+				report.Projects)
+		}
+
+		project := report.Projects[0]
+		if project.RefreshEligible {
+			t.Fatalf("project %+v was reported eligible", project)
+		}
+
+		// Not capability-not-yet-reported, which reads as "wait and it resolves": this one resolves
+		// only when an operator changes the endpoint and restarts the agent.
+		if !strings.Contains(project.Reason, "unix://") {
+			t.Errorf("reason %q does not name the endpoint refusal", project.Reason)
 		}
 	})
 
@@ -279,6 +353,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			},
 			Root:       t.TempDir(),
 			PluginPath: pluginFixture(t),
+			DockerHost: testDockerHost,
 		}).Build(ctx)
 
 		// An empty project list is normally a complete answer — "nothing configured here" — but not
@@ -306,6 +381,7 @@ func TestBuildDoesNotReportAnInterruptedEvaluationAsADecision(t *testing.T) {
 			},
 			Root:       t.TempDir(),
 			PluginPath: pluginFixture(t),
+			DockerHost: testDockerHost,
 		}).Build(ctx)
 
 		if len(report.Projects) != 0 {
@@ -754,11 +830,20 @@ func TestBuildBoundsWhatItReports(t *testing.T) {
 	}
 }
 
+// testDockerHost is an endpoint a Compose child can be pinned to. Every test that is not about the
+// endpoint uses it, so those tests keep observing what they are about rather than the refusal an
+// unset endpoint now produces.
+const testDockerHost = "unix:///var/run/docker.sock"
+
 func build(t *testing.T, options *composereport.Options) *wire.ComposeCapability {
 	t.Helper()
 
 	if options.PluginPath == "" {
 		options.PluginPath = pluginFixture(t)
+	}
+
+	if options.DockerHost == "" {
+		options.DockerHost = testDockerHost
 	}
 
 	return composereport.New(options).Build(t.Context())

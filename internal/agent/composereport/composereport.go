@@ -73,6 +73,10 @@ type Options struct {
 	// DockerConfigDir is the operator's DOCKER_CONFIG directory, read only for the registry hosts
 	// its inline auths entries name. Its contents are never logged, never reported, never copied.
 	DockerConfigDir string
+	// DockerHost is the endpoint the agent's own Docker client resolved. A refresh pins its child
+	// process to it, so an endpoint no child can be pinned to makes every project on this agent
+	// ineligible — reported here rather than discovered after a dispatch that then fails.
+	DockerHost string
 	// Limits bounds the Compose file scan.
 	Limits composescan.Limits
 }
@@ -122,9 +126,11 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 	// the operator ever saw.
 	var incomplete []string
 
-	// Both refusals are agent-scoped and both make every project unrefreshable on their own, so
+	// Three agent-scoped refusals, each of which makes every project unrefreshable on its own, so
 	// they are joined once and every project carries whichever of them holds.
-	agentErr := errors.Join(cliErr, configErr)
+	endpointErr := composeprobe.ProbeDaemonEndpoint(b.options.DockerHost)
+
+	agentErr := errors.Join(cliErr, configErr, endpointErr)
 
 	// A CLI probe that was interrupted rather than refused says nothing about Compose, so it cannot
 	// answer a project on its own -- but a refused Docker config still can, and it is permanent. A
@@ -135,7 +141,10 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 
 		incomplete = append(incomplete, "the Compose CLI could not be probed in time")
 
-		if configErr == nil {
+		// Every *permanent* refusal has to survive this branch. Bailing out while one is standing
+		// would report it as capability-not-yet-reported — transient, resolves on its own — for a
+		// condition that resolves only when an operator changes something and restarts the agent.
+		if configErr == nil && endpointErr == nil {
 			report.CapabilityIncompleteReason = strings.Join(incomplete, "; ")
 
 			reportCredentials(report, dockerConfig, configErr)
@@ -143,8 +152,8 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 			return report
 		}
 
-		// The CLI answer is unknown, so only the config refusal is what each project carries.
-		agentErr = configErr
+		// The CLI answer is unknown, so only the permanent refusals are what each project carries.
+		agentErr = errors.Join(configErr, endpointErr)
 	} else if cliErr != nil {
 		report.CLIReason = cliErr.Error()
 	}

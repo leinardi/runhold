@@ -177,6 +177,10 @@ func composeReporter(
 		Run:             composeprobe.ExecRunner,
 		Root:            "/",
 		DockerConfigDir: dockerConfigDir(),
+		// The endpoint this agent's own client resolved. A refresh pins its child process to it, so
+		// an endpoint no child can be pinned to is reported as a capability answer rather than
+		// discovered after a dispatch that then fails.
+		DockerHost: dockerCli.DaemonHost(),
 		Mounts: func(ctx context.Context, containerID string) ([]composeprobe.Mount, error) {
 			found, err := dockerCli.ContainerMounts(ctx, containerID)
 			if err != nil {

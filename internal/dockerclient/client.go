@@ -69,6 +69,17 @@ func NewWithHost(host string) (*Client, error) {
 	return &Client{docker: docker}, nil
 }
 
+// DaemonHost is the endpoint this client actually resolved, in Docker's own URL form
+// (unix:///var/run/docker.sock, tcp://…).
+//
+// It exists so a child process can be pointed at the *same* daemon rather than left to its own
+// defaults. The SDK is built with client.FromEnv, so the agent may be talking to a non-default
+// socket; a child that inherited nothing would fall back to the default one and mutate a different
+// engine than the one Runhold inspected.
+func (cli *Client) DaemonHost() string {
+	return cli.docker.DaemonHost()
+}
+
 // Close releases the underlying connection.
 func (cli *Client) Close() error {
 	err := cli.docker.Close()
