@@ -28,6 +28,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
@@ -92,11 +93,15 @@ type ImageDefaults interface {
 type Handler struct {
 	queries  *db.Queries
 	defaults ImageDefaults
+	// projector supplies the declared Compose project model that orphan classification rests on.
+	// Nil is valid and means there is no declaration authority at all, which suppresses the
+	// orphaned-compose-container flag entirely — the same answer every unprovable case gives.
+	projector *consumers.Projector
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, defaults ImageDefaults) *Handler {
-	return &Handler{queries: queries, defaults: defaults}
+func New(queries *db.Queries, defaults ImageDefaults, projector *consumers.Projector) *Handler {
+	return &Handler{queries: queries, defaults: defaults, projector: projector}
 }
 
 // List handles GET /api/workloads.
@@ -210,7 +215,16 @@ func (hdl *Handler) project(req *http.Request) ([]workload, error) {
 		return nil, err
 	}
 
-	return derive(snap, buildLookups(snap, hdl.imageDefaults())), nil
+	lkp := buildLookups(snap, hdl.imageDefaults())
+
+	// Built from rows the snapshot already read, so the orphan flag describes the same moment as
+	// every other field. The freshness and session rules stay the projector's — this only decides
+	// where the rows come from.
+	if hdl.projector != nil {
+		lkp.composeAuthority = hdl.projector.BuildComposeAuthority(&snap.composeRows)
+	}
+
+	return derive(snap, lkp), nil
 }
 
 // projectNames lists the distinct Compose projects present, sorted so the picker does not reorder

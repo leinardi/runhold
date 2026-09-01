@@ -107,7 +107,7 @@ func newContAdminCtx() context.Context {
 func TestContainerRestart_NotFound(t *testing.T) {
 	t.Parallel()
 
-	hdl := containers.New(openTestDB(t), nil, nil)
+	hdl := containers.New(openTestDB(t), nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/containers/{id}/restart", hdl.Restart)
@@ -134,7 +134,7 @@ func TestContainerStop_SwarmManaged_Rejected(t *testing.T) {
 		Valid:  true,
 	}
 	queries := setupContainerDB(t, "agent1", "c-swarm", "swarm-container", labels)
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/containers/{id}/stop", hdl.Stop)
@@ -161,7 +161,7 @@ func TestContainerRemove_Protected_Rejected(t *testing.T) {
 		Valid:  true,
 	}
 	queries := setupContainerDB(t, "agent1", "c-protected", "protected-c", labels)
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/containers/{id}", hdl.Remove)
@@ -200,7 +200,7 @@ func TestContainerRemove_ProtectOverride_IsAudited(t *testing.T) {
 	// and then fails to reach an agent, which is a response rather than a panic — so this test can
 	// assert on the status as well as on what was recorded.
 	disp := dispatcher.New(hub.New(queries, nil), contNoopAuditor{}, queries)
-	hdl := containers.New(queries, disp, auditor)
+	hdl := containers.New(queries, disp, auditor, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/containers/{id}", hdl.Remove)
@@ -253,7 +253,7 @@ func TestContainerRemove_ProtectedWithoutOverride_RecordsNothing(t *testing.T) {
 	queries := setupContainerDB(t, "agent-refused", "c-refused", "refused-c", labels)
 
 	auditor := &recordingAuditor{}
-	hdl := containers.New(queries, nil, auditor)
+	hdl := containers.New(queries, nil, auditor, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/containers/{id}", hdl.Remove)
@@ -316,7 +316,7 @@ func TestContainerRemove_SwarmManaged_WithOverride_BypassesCheck(t *testing.T) {
 		Valid:  true,
 	}
 	queries := setupContainerDB(t, "agent2", "c-swarm-override", "swarm-c", labels)
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Delete("/containers/{id}", hdl.Remove)
@@ -346,7 +346,7 @@ func TestContainerStop_NoAgent(t *testing.T) {
 	t.Parallel()
 
 	queries := setupContainerDB(t, "", "c-noagent", "orphan-c", sql.NullString{})
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, nil)
 
 	router := chi.NewRouter()
 	router.Post("/containers/{id}/stop", hdl.Stop)

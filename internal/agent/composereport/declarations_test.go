@@ -123,16 +123,23 @@ func TestDeclarationsArgvCarriesTheProjectsOwnIdentity(t *testing.T) {
 
 	argv := strings.Join(recorded[0], " ")
 
-	// The profiles especially: a service behind a profile is *absent* from the project without
-	// them, so enumerating without the configured profiles would report a project smaller than the
-	// one that runs — and the resources of the missing services would read as unused.
+	// The profiles especially: a service behind a profile is *absent* from the project without it,
+	// so the enumeration enables every profile the project defines — not the configured ones. An
+	// operator who started a profile the agent entry does not list would otherwise leave a running
+	// service undeclared, and both readers of this set treat absence as a fact: its network and
+	// volume would read as unused, and its containers as orphans safe to delete.
 	for _, want := range []string{
 		"--project-name media", "--project-directory " + dir,
-		"--file compose.yaml", "--env-file web.env", "--profile heavy",
+		"--file compose.yaml", "--env-file web.env", `--profile *`,
 	} {
 		if !strings.Contains(argv, want) {
 			t.Errorf("argv %q is missing %q", argv, want)
 		}
+	}
+
+	// And specifically not the configured subset, which would be the smaller-than-reality answer.
+	if strings.Contains(argv, "--profile heavy") {
+		t.Errorf("argv %q enumerates the configured profiles rather than every profile", argv)
 	}
 }
 

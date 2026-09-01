@@ -236,10 +236,24 @@ func limitFor(subcommand string) int {
 	}
 }
 
+// allProfiles enables every profile the project defines, whether or not the agent's configuration
+// lists it.
+//
+// The configured profiles are deliberately *not* what this enumeration uses. A service behind a
+// profile is absent from the project without it, and an operator who ran `docker compose --profile
+// gpu up` against a project whose agent entry names no profiles would leave that service running
+// and undeclared. Two readers treat a declaration set as authoritative, and both would then be
+// confidently wrong: the resource projection would call the profiled service's network and volume
+// unused, and orphan classification would report its live containers as leftovers safe to delete.
+//
+// Enumerating every profile can only over-report — a declared service that is not running is not a
+// claim that it is — and over-reporting is the direction this whole model is allowed to be wrong in.
+// The configured profiles still decide the refresh argv, where they mean something else entirely:
+// which services `up` may touch.
+const allProfiles = "*"
+
 // projectArgs is the argv prefix every enumeration shares: the project's own identity and files,
-// from structured configuration and never from free text. Profiles are included because a service
-// behind a profile is *absent* from the project without them — enumerating without the configured
-// profiles would report a project smaller than the one that runs.
+// from structured configuration and never from free text.
 func projectArgs(project *config.ComposeProjectConfig, subcommand string) []string {
 	args := []string{
 		"--project-name", project.ProjectName,
@@ -254,9 +268,7 @@ func projectArgs(project *config.ComposeProjectConfig, subcommand string) []stri
 		args = append(args, "--env-file", envFile)
 	}
 
-	for _, profile := range project.Profiles {
-		args = append(args, "--profile", profile)
-	}
+	args = append(args, "--profile", allProfiles)
 
 	return append(args, "config", subcommand)
 }

@@ -241,7 +241,7 @@ key), never colour alone — so the headline status stays the headline. Each has
 | `image-digest-drift` | Digest drift | warn | The declared tag now resolves to a newer digest. |
 | `rollback-detected` | Rollback detected | danger | Swarm rolled back from a newer service spec. |
 | `unmanaged-resource` | Unmanaged | neutral | Resource exists without expected management labels. |
-| `orphaned-compose-container` | Orphaned container | neutral | Compose metadata exists, but the project is no longer active. |
+| `orphaned-compose-container` | Orphaned container | neutral | The container's configured Compose project no longer declares its service. |
 | `agent-offline` | Agent offline | warn | Node-local state may be stale — the agent is disconnected. |
 
 > **Retired:** `manual-runtime-action`. A past operator action (restart / remove / refresh) is **not a

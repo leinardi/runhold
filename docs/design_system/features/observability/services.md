@@ -103,7 +103,7 @@ Recommended badges:
 | `image-digest-drift` | The declared tag now resolves to a newer digest. |
 | `rollback-detected` | Swarm rolled back from a newer service spec. |
 | `unmanaged-resource` | Resource exists without expected management labels. |
-| `orphaned-compose-container` | Compose metadata exists, but the project is no longer active. |
+| `orphaned-compose-container` | The container's configured Compose project no longer declares its service. |
 | `manual-runtime-action` | Restart/remove/update was performed through Runhold. |
 | `agent-offline` | Node-local state may be stale because the agent is disconnected. |
 

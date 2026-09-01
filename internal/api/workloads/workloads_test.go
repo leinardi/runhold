@@ -922,7 +922,7 @@ type containerSeed struct {
 func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
 	t.Helper()
 
-	hdl := workloads.New(queries, nil)
+	hdl := workloads.New(queries, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/workloads"+query, http.NoBody,
@@ -946,7 +946,7 @@ func listWorkloads(t *testing.T, queries *db.Queries, query string) listJSON {
 func getWorkload(t *testing.T, queries *db.Queries, id string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	hdl := workloads.New(queries, nil)
+	hdl := workloads.New(queries, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/workloads/"+id, http.NoBody,

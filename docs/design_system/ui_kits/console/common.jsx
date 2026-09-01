@@ -183,7 +183,7 @@ const BADGE_MAP = {
     cls: "orphaned",
     icon: "unplug",
     label: "Orphaned container",
-    tip: "A Compose container whose project is no longer declared."
+    tip: "The container's configured Compose project no longer declares its service."
   },
   "agent-offline": { cls: "agent", icon: "wifi-off", label: "Agent offline", tip: "The node's agent is unreachable; state may be stale." }
   // "manual-runtime-action" removed — a past operator action is an Activity-log

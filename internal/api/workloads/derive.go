@@ -241,7 +241,14 @@ func containerWorkloads(snap *snapshot, lkp *lookups) []workload {
 
 		grp, seen := groups[key]
 		if !seen {
-			grp = &group{workload: newComposeWorkload(cont)}
+			grp = &group{
+				workload: newComposeWorkload(cont),
+				// The group is keyed by agent, so every instance in it shares this one. Kept
+				// explicitly rather than read back off AgentIDs, because orphan classification is
+				// per node and must not be asked of whichever agent happened to land first in a
+				// list that other code is free to reorder.
+				composeAgentID: cont.AgentID.String,
+			}
 			groups[key] = grp
 			order = append(order, key)
 		}
@@ -308,6 +315,10 @@ type group struct {
 	// One instance's is enough: they are the project's declaration, identical across replicas, and
 	// a group whose instances disagreed about their image is already reported as mixed.
 	labels string
+	// composeAgentID is the node this Compose service runs on, empty for every other kind. It is
+	// what orphan classification is asked against: one agent's configured projects say nothing
+	// about another's.
+	composeAgentID string
 	// states counts the Docker container states in play. The aggregate needs them individually:
 	// containers.status is Docker's State verbatim, and collapsing everything that is not running
 	// into one answer would report a crash-looping container exactly as it reports one an operator
@@ -379,6 +390,16 @@ func (g *group) finish(lkp *lookups) workload {
 
 	if g.workload.Stale {
 		g.workload.Flags = appendUnique(g.workload.Flags, "agent-offline")
+	}
+
+	// Only the configured project model can settle this; every unprovable case answers false. See
+	// consumers.ComposeAuthority.
+	if lkp.composeAuthority.OrphanedComposeContainer(
+		g.composeAgentID,
+		g.workload.Project,
+		g.workload.Name,
+	) {
+		g.workload.Flags = appendUnique(g.workload.Flags, "orphaned-compose-container")
 	}
 
 	g.workload.RefreshBlockedReason = refreshBlockedReason(&g.workload)

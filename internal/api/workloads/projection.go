@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
 )
@@ -42,6 +43,11 @@ type snapshot struct {
 	agents      []db.Agent
 	nodes       []db.Node
 	imageChecks []db.ImageCheck
+	// composeRows are the declared Compose project model and the coverage envelope it arrived in,
+	// read here rather than through a second transaction of their own: `flags` is one of the fields
+	// this endpoint promises describes the same moment as the rest, and orphan classification is
+	// one of the flags.
+	composeRows consumers.ComposeAuthorityRows
 }
 
 // readSnapshot reads every input table inside one explicit read transaction.
@@ -91,6 +97,18 @@ func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
 		return nil, fmt.Errorf("list image checks: %w", err)
 	}
 
+	snap.composeRows.Agents = snap.agents
+
+	snap.composeRows.Declarations, err = qtx.ListComposeProjectDeclarations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list compose declarations: %w", err)
+	}
+
+	snap.composeRows.Coverage, err = qtx.ListComposeDeclarationCoverage(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list compose declaration coverage: %w", err)
+	}
+
 	err = readTx.Rollback()
 	if err != nil {
 		return nil, fmt.Errorf("close workload read transaction: %w", err)
@@ -119,6 +137,9 @@ type lookups struct {
 	// tasksByService groups a service's tasks, which is where its instances' images and nodes come
 	// from — the service row carries the spec, the tasks carry what is actually running.
 	tasksByService map[string][]*db.Task
+	// composeAuthority is what each node's configured Compose projects declare. Nil when no
+	// declaration authority is available, which suppresses the orphan flag rather than guessing.
+	composeAuthority *consumers.ComposeAuthority
 }
 
 func buildLookups(snap *snapshot, defaults labels.Defaults) *lookups {

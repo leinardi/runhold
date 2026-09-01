@@ -752,6 +752,36 @@ func TestE2E_V0_6_ComposeProfiledServiceIsAbsentWithoutItsProfile(t *testing.T) 
 		"enabling the configured profile did not bring the service back")
 }
 
+// TestE2E_V0_6_ComposeWildcardProfileEnumeratesEveryService measures the wildcard the declaration
+// publisher depends on (internal/agent/composereport.allProfiles).
+//
+// The declared set must never be smaller than the project that actually runs. An operator can start
+// a profile the agent's configuration does not list, and the two readers of a declaration set both
+// treat absence as a fact: the resource projection would call that service's network and volume
+// unused, and orphan classification would report its live containers as leftovers safe to delete.
+// So the publisher enumerates with every profile enabled, and this asserts the pinned plugin
+// actually understands that — a bump that changes it fails here rather than silently narrowing the
+// declared set.
+func TestE2E_V0_6_ComposeWildcardProfileEnumeratesEveryService(t *testing.T) {
+	requireCluster(t)
+
+	fix := newComposeFixture(t, map[string]string{
+		"compose.yaml": baseProject + `  gated:
+    image: ` + composeAppImage + `
+    command: ["sleep", "600"]
+    profiles: [manual]
+`,
+	})
+
+	assert.Equal(t, []string{"web"},
+		nonEmptyLines(fix.mustRun(t, "config", "--services").stdout),
+		"config --services listed a profiled service nobody enabled")
+
+	assert.ElementsMatch(t, []string{"gated", "web"},
+		nonEmptyLines(fix.mustRun(t, "--profile", "*", "config", "--services").stdout),
+		`--profile "*" did not enumerate every service the project defines`)
+}
+
 // TestE2E_V0_6_ComposeUpCreatesMissingProjectResources measures what `up <service>` does about
 // project-level networks and volumes that are not there.
 //

@@ -34,7 +34,7 @@
       },
       "orphaned": {
         "label": "Orphaned container",
-        "title": "A Compose container whose project is no longer declared."
+        "title": "The container's configured Compose project no longer declares its service."
       }
     },
     "update": {

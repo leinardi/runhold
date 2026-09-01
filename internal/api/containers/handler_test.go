@@ -32,7 +32,7 @@ import (
 )
 
 func TestContainersList_Empty(t *testing.T) {
-	hdl := containers.New(openTestDB(t), nil, nil)
+	hdl := containers.New(openTestDB(t), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
@@ -48,7 +48,7 @@ func TestContainersList_Empty(t *testing.T) {
 }
 
 func TestContainersGet_NotFound(t *testing.T) {
-	hdl := containers.New(openTestDB(t), nil, nil)
+	hdl := containers.New(openTestDB(t), nil, nil, nil)
 	req := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,

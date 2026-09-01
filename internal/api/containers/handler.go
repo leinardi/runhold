@@ -31,6 +31,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/labels"
@@ -76,15 +77,25 @@ type Handler struct {
 	// auditor records the prune.protect_override event a manual removal must leave behind when an
 	// admin overrides the protect label. The action's own audit event comes from the dispatcher.
 	auditor audit.Auditor
+	// projector supplies the declared Compose project model that orphan classification rests on.
+	// Nil is valid and means there is no declaration authority at all, which suppresses the
+	// orphaned-compose-container flag entirely — the same answer every unprovable case gives.
+	projector *consumers.Projector
 }
 
 // New returns a Handler.
-func New(queries *db.Queries, disp *dispatcher.Dispatcher, auditor audit.Auditor) *Handler {
+func New(
+	queries *db.Queries,
+	disp *dispatcher.Dispatcher,
+	auditor audit.Auditor,
+	projector *consumers.Projector,
+) *Handler {
 	return &Handler{
 		queries:    queries,
 		dispatcher: disp,
 		sampler:    runtimestats.New(disp),
 		auditor:    auditor,
+		projector:  projector,
 	}
 }
 
@@ -313,27 +324,15 @@ func containerToJSON(row *db.Container, lookups containerLookups) containerJSON 
 }
 
 // containerLookups holds cross-container/agent state used to compute drift condition flags.
-// composeProjectKey identifies one Compose project on one node.
-//
-// A project name alone is not an identity: two agents each running a project called "media" are
-// running two unrelated projects, and keying by name lets one node's running container vouch for
-// another node's stopped one — or, worse, mark it orphaned because a same-named project elsewhere
-// happens to be down.
-type composeProjectKey struct {
-	agentID string
-	project string
-}
-
 type containerLookups struct {
 	agentStatusByID map[string]string
-	// composeProjectMembers counts how many containers each (agent, project) has, which is all
-	// Runhold can honestly say about a project without the configured Compose model.
-	composeProjectMembers map[composeProjectKey]int
+	// composeAuthority is what each node's configured Compose projects declare, and it is the only
+	// thing that can settle whether a Compose container is an orphan. Nil when no declaration
+	// authority is available, which suppresses the flag rather than falling back to a guess.
+	composeAuthority *consumers.ComposeAuthority
 }
 
-// loadContainerLookups builds the lookups needed by containerFlags. It always scans the full
-// container inventory (not the filtered/paginated result set) so orphaned-compose-container is
-// judged against every container sharing a Compose project, not just the current page.
+// loadContainerLookups builds the lookups needed by containerFlags.
 func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups, error) {
 	agents, err := hdl.queries.ListAgents(ctx)
 	if err != nil {
@@ -345,63 +344,38 @@ func (hdl *Handler) loadContainerLookups(ctx context.Context) (containerLookups,
 		agentStatusByID[agents[idx].AgentID] = agents[idx].Status
 	}
 
-	allContainers, err := hdl.queries.ListContainers(ctx)
+	lookups := containerLookups{agentStatusByID: agentStatusByID}
+
+	if hdl.projector == nil {
+		return lookups, nil
+	}
+
+	lookups.composeAuthority, err = hdl.projector.ComposeAuthority(ctx)
 	if err != nil {
-		return containerLookups{}, fmt.Errorf("list containers: %w", err)
+		return containerLookups{}, fmt.Errorf("load compose project authority: %w", err)
 	}
 
-	members := make(map[composeProjectKey]int)
-
-	for idx := range allContainers {
-		cont := &allContainers[idx]
-		if !cont.ComposeProject.Valid || cont.ComposeProject.String == "" {
-			continue
-		}
-
-		members[composeProjectKey{
-			agentID: cont.AgentID.String,
-			project: cont.ComposeProject.String,
-		}]++
-	}
-
-	return containerLookups{
-		agentStatusByID:       agentStatusByID,
-		composeProjectMembers: members,
-	}, nil
+	return lookups, nil
 }
 
 // isOrphanedComposeContainer reports whether a container is a leftover from a Compose project.
 //
-// It answers false in every case Runhold cannot prove, which as of v0.6 Phase 4 is all of them.
-// The shipped rule was "no member of this project is running", which called a deliberately stopped
-// project — `docker compose stop`, an every-service-exited project, a project brought down for
-// maintenance — entirely orphaned, and did it for every one of its containers at once. Nothing
-// about a container's own state, or its siblings', distinguishes "the project was stopped on
-// purpose" from "these containers outlived their project": that needs the *declared* project
-// model, which arrives with the agent-side Compose configuration in Phase 6 and is optional even
-// then.
+// The rule is the declared project model and nothing else: the container's project must be
+// configured on the node it runs on, that node's declarations must be current, and the project must
+// no longer declare the container's service. See consumers.ComposeAuthority for every case that
+// answers false, and why each one is a case Runhold cannot prove rather than one it decided against.
 //
-// So the flag is suppressed rather than guessed. A missing badge understates what Runhold knows;
-// a wrong one tells an operator to delete containers a deployment still owns.
-//
-// The (agent, project) scoping in composeProjectMembers is retained because Phase 6's real rule
-// needs it: project authority is per node, since one agent's configured projects say nothing about
-// another's.
-//
-//nolint:unparam // always false by design until 6.3 supplies project authority; see above.
+// What this replaced is worth remembering, because it is the failure this badge invites: the v0.5
+// rule was "no member of this project is running", which reported a deliberately stopped project —
+// `docker compose stop`, a project brought down for maintenance — as entirely orphaned, and did it
+// for every one of its containers at once. A container's own state says nothing about whether its
+// project still wants it.
 func isOrphanedComposeContainer(row *db.Container, lookups containerLookups) bool {
-	if !row.ComposeProject.Valid || row.ComposeProject.String == "" {
-		return false
-	}
-
-	// Deliberately unused until 6.3 supplies project authority: the count proves membership, not
-	// orphanhood.
-	_ = lookups.composeProjectMembers[composeProjectKey{
-		agentID: row.AgentID.String,
-		project: row.ComposeProject.String,
-	}]
-
-	return false
+	return lookups.composeAuthority.OrphanedComposeContainer(
+		row.AgentID.String,
+		row.ComposeProject.String,
+		row.ComposeService.String,
+	)
 }
 
 // containerFlags computes the runtime drift condition badges for a container (see

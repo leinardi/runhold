@@ -173,17 +173,19 @@ func New(
 	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)
 	tasksHdl := tasks.New(queries)
-	// Read-only projection of services, tasks and containers into deployable units (v0.6).
-	workloadsHdl := workloads.New(queries, engine)
-	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor)
-	// One projector shared by all four resource handlers: it holds no mutable state, and the
-	// consumer answer for a network is derived from the same evidence as the one for a volume.
+	// One projector shared by the four resource handlers and by both container-workload views: it
+	// holds no mutable state, the consumer answer for a network is derived from the same evidence
+	// as the one for a volume, and the declared Compose project model behind orphan classification
+	// is fenced by the same session-and-freshness rules.
 	consumerProjector := consumers.New(
 		queries,
 		agentHub,
 		inventoryCfg.CompletenessStaleAfter,
 		resourcesCfg.ReclaimCandidateAfter,
 	)
+	// Read-only projection of services, tasks and containers into deployable units (v0.6).
+	workloadsHdl := workloads.New(queries, engine, consumerProjector)
+	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor, consumerProjector)
 	// Removal dispatch is routed by the object's Docker scope against live session state, never by
 	// the inventory row's agent_id — that column names whoever reported the object last.
 	removalRouter := dispatchroute.New(agentHub)

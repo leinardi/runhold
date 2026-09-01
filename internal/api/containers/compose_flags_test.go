@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/containers"
+	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 )
 
@@ -40,7 +41,11 @@ import (
 // project an operator had deliberately stopped reported every one of its containers as
 // `orphaned-compose-container` — the badge that tells someone these are leftovers safe to delete.
 // Nothing about a stopped container distinguishes "the project was stopped on purpose" from "this
-// outlived its project"; that needs the declared Compose model, which arrives in Phase 6.
+// outlived its project".
+//
+// With no declaration authority wired at all — the case here — that is still the whole story, and
+// the answer stays no. TestOrphanFlag_StoppedProjectStillDeclaredIsNotOrphaned covers the same
+// stopped project once the declared model can actually speak to it.
 func TestContainerFlags_StoppedComposeProjectIsNotOrphaned(t *testing.T) {
 	t.Parallel()
 
@@ -55,9 +60,9 @@ func TestContainerFlags_StoppedComposeProjectIsNotOrphaned(t *testing.T) {
 		createdAt: time.Now().UTC(),
 	})
 
-	flags := containerFlagsFor(t, queries, "ctr-stopped")
+	flags := containerFlagsFor(t, queries, nil, "ctr-stopped")
 
-	if contains(flags, "orphaned-compose-container") {
+	if slices.Contains(flags, orphanFlag) {
 		t.Errorf(
 			"a deliberately stopped Compose project must not be reported as orphaned: %v",
 			flags,
@@ -67,7 +72,8 @@ func TestContainerFlags_StoppedComposeProjectIsNotOrphaned(t *testing.T) {
 
 // TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate: a project name is not an identity.
 // Two agents each running "media" are running two unrelated projects, and one node's containers
-// must never decide anything about the other's.
+// must never decide anything about the other's. TestOrphanFlag_AuthorityIsPerNode is the same
+// question asked of the declared model, where one node's declarations exist and the other's do not.
 func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 	t.Parallel()
 
@@ -83,9 +89,9 @@ func TestContainerFlags_SameProjectNameOnTwoAgentsStaysSeparate(t *testing.T) {
 	})
 
 	for _, id := range []string{"ctr-a", "ctr-b"} {
-		flags := containerFlagsFor(t, queries, id)
+		flags := containerFlagsFor(t, queries, nil, id)
 
-		if contains(flags, "orphaned-compose-container") {
+		if slices.Contains(flags, orphanFlag) {
 			t.Errorf(
 				"%s: a same-named project on another node must not affect this one: %v",
 				id,
@@ -212,7 +218,7 @@ type containerListJSON struct {
 func listContainers(t *testing.T, queries *db.Queries, query string) containerListJSON {
 	t.Helper()
 
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, nil)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/containers"+query, http.NoBody,
@@ -253,11 +259,17 @@ type composeSeed struct {
 }
 
 // containerFlagsFor reads one container's condition badges back through the list endpoint, which
-// is where the flags are computed.
-func containerFlagsFor(t *testing.T, queries *db.Queries, containerID string) []string {
+// is where the flags are computed. A nil projector is the no-declaration-authority case: nothing
+// can prove a container is an orphan, so nothing may claim it is.
+func containerFlagsFor(
+	t *testing.T,
+	queries *db.Queries,
+	projector *consumers.Projector,
+	containerID string,
+) []string {
 	t.Helper()
 
-	hdl := containers.New(queries, nil, nil)
+	hdl := containers.New(queries, nil, nil, projector)
 
 	req := httptest.NewRequestWithContext(
 		context.Background(), http.MethodGet, "/api/containers", http.NoBody,
@@ -326,8 +338,4 @@ func seedComposeContainer(t *testing.T, queries *db.Queries, seed *composeSeed) 
 	if err != nil {
 		t.Fatalf("seed container: %v", err)
 	}
-}
-
-func contains(values []string, want string) bool {
-	return slices.Contains(values, want)
 }

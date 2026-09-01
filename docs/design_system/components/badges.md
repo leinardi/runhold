@@ -88,10 +88,12 @@ instead of) the status badge.
 | `orphaned-compose-container` | Orphaned container | `--badge-orphaned` | `unplug` |
 | `agent-offline` | Agent offline | `--badge-agent` | `wifi-off` |
 
-> `orphaned-compose-container` is defined but not currently emitted. Deciding that a container has
-> outlived its Compose project needs the declared project model, which arrives with the agent-side
-> Compose configuration in v0.6 Phase 6; until then Runhold cannot tell a deliberately stopped
-> project from an orphaned one, and a badge that says "safe to delete" must not be guessed.
+> `orphaned-compose-container` is emitted from the declared Compose project model only: the
+> container's project must be configured on the node it runs on (`compose_projects`), that node's
+> declarations must be current, and the project must no longer declare the container's service.
+> Every other case — an unconfigured project, a stale or partial declaration set, an offline agent —
+> shows no badge, because none of them can tell a deliberately stopped project from an orphaned one,
+> and a badge that says "safe to delete" must not be guessed.
 
 Anatomy (`.badge` in badges.css): `border-radius: --radius-full`, height 21px,
 IBM Plex Sans Condensed 600, `--text-micro` (11px), `--tracking-caps-tight`,
