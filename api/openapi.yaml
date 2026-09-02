@@ -1140,10 +1140,18 @@ components:
         newDigest:
           type: string
           nullable: true
-          description: Digest after the refresh; null on failure or skipped.
+          description: |
+            Digest after the refresh; null unless the refresh is known to have landed it — a
+            `timeout` records no digest, because the mutation may or may not have taken effect.
         outcome:
           type: string
-          enum: [applied, skipped, failed]
+          enum: [applied, skipped, failed, partial, timeout]
+          description: |
+            What the refresh did. `partial` is an observation — some instances came back on a new
+            digest and some did not — while `timeout` is the absence of one: a force-killed
+            command, a lost transport, or a postcondition that could not be evaluated. The two are
+            kept apart because "we saw a mixed result" and "we could not see" are different facts;
+            the audit event beside a `timeout` records `indeterminate` for the same reason.
         decision:
           type: string
           enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
@@ -2385,12 +2393,16 @@ paths:
   /api/images/refresh-history/failed:
     get:
       tags: [images]
-      summary: Most recent failed digest-refresh runs across all services
+      summary: Most recent digest-refresh runs that need attention
+      description: >
+        Runs whose outcome was `failed`, `partial` or `timeout` — everything that needs someone to
+        look at it. A half-landed refresh and one Runhold could not account for belong here as much
+        as a clean failure, not less.
       security:
         - bearerAuth: []
       responses:
         "200":
-          description: List of failed refresh runs (up to 50, most recent first)
+          description: List of runs needing attention (up to 50, most recent first)
           content:
             application/json:
               schema:

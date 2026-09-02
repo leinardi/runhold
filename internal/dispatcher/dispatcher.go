@@ -32,6 +32,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
@@ -630,7 +631,18 @@ func wrapExchangeErr(agentID string, err error) error {
 }
 
 // auditOutcome maps an agent's action status onto the audit result and error detail.
+//
+// An action that reports a terminal state of its own is read from that state instead of from the
+// status, because the status cannot carry the distinction: `partial` is both "some instances
+// refreshed and some did not" — audited `partial` — and "the agent could not tell what happened" —
+// audited `indeterminate`, which is what quarantines the target. Collapsing the two would either
+// let an unknown outcome be retried straight into an in-flight daemon operation, or quarantine a
+// workload whose state Runhold can see perfectly well.
 func auditOutcome(result wire.ActionResultPayload) (outcome audit.Result, errorDetails string) {
+	if result.ComposeRefresh != nil {
+		return composeAuditResult(result.ComposeRefresh)
+	}
+
 	switch result.Status {
 	case wire.ActionStatusFailure:
 		if result.Error != nil {
@@ -645,4 +657,29 @@ func auditOutcome(result wire.ActionResultPayload) (outcome audit.Result, errorD
 	}
 
 	return audit.ResultSuccess, ""
+}
+
+// composeAuditResult reads the audit result out of a Compose refresh's own terminal state.
+//
+// The mapping lives in composecli, beside the postcondition check that produced the
+// determination, so the agent's verdict and the controller's record cannot drift apart. A
+// determination this build cannot interpret is `indeterminate` rather than a failure: a result it
+// cannot read is a result it does not have, and the honest record of that is the one value that
+// says so.
+func composeAuditResult(
+	result *wire.ComposeRefreshResult,
+) (outcome audit.Result, errorDetails string) {
+	// The refusal reason when the operation never ran, the cause otherwise: both are closed
+	// vocabularies the agent derived from validated values, never text the Compose CLI produced.
+	details := result.Cause
+	if result.Refusal != "" {
+		details = result.Refusal
+	}
+
+	state, known := composecli.TerminalStateOfResult(result)
+	if !known {
+		return audit.ResultIndeterminate, details
+	}
+
+	return audit.Result(state.Audit), details
 }

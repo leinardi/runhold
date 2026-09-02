@@ -47,10 +47,6 @@ const (
 	actionAcceptedMsgR = "service restart accepted"
 	actionAcceptedMsgD = "service remove accepted"
 	actionAcceptedMsgF = "service image digest refresh accepted"
-
-	outcomeApplied = "applied"
-	outcomeFailed  = "failed"
-	outcomeSkipped = "skipped"
 )
 
 // actionAcceptedResponse is the 202 body for async actions.

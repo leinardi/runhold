@@ -297,6 +297,13 @@
         "oldDigest": "Old digest",
         "newDigest": "New digest",
         "detail": "Detail"
+      },
+      "outcome": {
+        "applied": "Every instance is running the new digest.",
+        "skipped": "Nothing to do: the tag already resolves to what is deployed.",
+        "failed": "The refresh did not happen; the workload is unchanged.",
+        "partial": "Some instances came back on the new digest and some did not.",
+        "timeout": "Runhold could not establish what happened. The next inventory cycle shows the real state."
       }
     }
   }

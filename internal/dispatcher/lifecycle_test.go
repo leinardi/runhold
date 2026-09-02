@@ -65,6 +65,119 @@ func replyOnce(conn *websocket.Conn) {
 	}()
 }
 
+// replyCompose answers one request with a Compose refresh result carrying the given
+// determination, which is how an agent reports what its postcondition check actually established.
+func replyCompose(conn *websocket.Conn, status wire.ActionStatus, determination string) {
+	go func() {
+		ctx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		if wsjson.Read(ctx, conn, &reqEnv) != nil {
+			return
+		}
+
+		payload, err := encodePayload(wire.ActionResultPayload{
+			Status: status,
+			ComposeRefresh: &wire.ComposeRefreshResult{
+				Version:       wire.ComposeRefreshResultVersion,
+				Determination: determination,
+				Cause:         "node-unobservable",
+			},
+		})
+		if err != nil {
+			return
+		}
+
+		_ = wsjson.Write(ctx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+}
+
+// TestDispatcher_ComposeTerminalStateDecidesTheAuditResult: a `partial` wire status is two very
+// different outcomes wearing one word. "Some instances refreshed and some did not" is an
+// observation and audits as `partial`; "the agent could not tell what happened" audits as
+// `indeterminate` and quarantines the target. Reading only the status would either retry straight
+// into an in-flight `compose up` or block a workload whose state Runhold can see perfectly well.
+func TestDispatcher_ComposeTerminalStateDecidesTheAuditResult(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name          string
+		determination string
+		want          audit.Result
+		quarantined   bool
+	}{
+		{
+			name:          "an observed mixed result",
+			determination: "mixed",
+			want:          audit.ResultPartial,
+		},
+		{
+			name:          "a postcondition that could not be evaluated",
+			determination: "unevaluated",
+			want:          audit.ResultIndeterminate,
+			quarantined:   true,
+		},
+		{
+			name:          "a determination this build does not understand",
+			determination: "something-newer",
+			want:          audit.ResultIndeterminate,
+			quarantined:   true,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, agentHub, agentID, queries := setupHub(t)
+			conn := dialAgent(t, srv, agentID)
+
+			disp := dispatcher.New(agentHub, noopAuditor{}, queries)
+
+			replyCompose(conn, wire.ActionStatusPartial, testCase.determination)
+
+			targetID := "cmp_" + testCase.determination
+
+			_, err := disp.Run(context.Background(), &dispatcher.Options{
+				AgentID:                   agentID,
+				Action:                    wire.ActionContainerRestart,
+				TargetID:                  targetID,
+				TargetType:                audit.TargetComposeService,
+				Timeout:                   3 * time.Second,
+				QuarantineOnIndeterminate: true,
+			})
+			if err != nil {
+				t.Fatalf("run: %v", err)
+			}
+
+			events, err := queries.ListAuditEvents(context.Background(), db.ListAuditEventsParams{
+				Limit: 10,
+			})
+			if err != nil || len(events) != 1 {
+				t.Fatalf("audit events: %d (%v)", len(events), err)
+			}
+
+			if events[0].Result != string(testCase.want) {
+				t.Errorf("audit result = %q, want %q", events[0].Result, testCase.want)
+			}
+
+			_, err = queries.GetActionQuarantine(
+				context.Background(), string(audit.TargetComposeService), targetID,
+			)
+
+			quarantined := err == nil
+			if quarantined != testCase.quarantined {
+				t.Errorf("quarantined = %v, want %v (%v)", quarantined, testCase.quarantined, err)
+			}
+		})
+	}
+}
+
 // TestDispatcher_LeaseBlocksConcurrentDispatch covers the window quarantine alone cannot: a
 // quarantine only exists once a result has settled, so between dispatch and settlement a second
 // request would otherwise sail through and run a concurrent mutation against the same target. The

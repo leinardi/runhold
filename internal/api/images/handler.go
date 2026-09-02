@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
+	"github.com/leinardi/runhold/internal/maintenance"
 )
 
 const (
@@ -513,12 +514,15 @@ func (hdl *Handler) serveRefreshHistory(
 
 // refreshRunJSON is the JSON shape for a single digest-refresh history entry.
 type refreshRunJSON struct {
-	ID            string  `json:"id"`
-	ServiceID     string  `json:"serviceId"`
-	ImageRef      string  `json:"imageRef"`
-	OldDigest     *string `json:"oldDigest,omitempty"`
-	NewDigest     *string `json:"newDigest,omitempty"`
-	Outcome       string  `json:"outcome"`
+	ID        string  `json:"id"`
+	ServiceID string  `json:"serviceId"`
+	ImageRef  string  `json:"imageRef"`
+	OldDigest *string `json:"oldDigest,omitempty"`
+	NewDigest *string `json:"newDigest,omitempty"`
+	Outcome   string  `json:"outcome"`
+	// Decision is the policy-decision class the outcome maps to. Required by the contract, and
+	// derived through the one mapping both history endpoints share rather than restated here.
+	Decision      string  `json:"decision"`
 	FailureClass  *string `json:"failureClass,omitempty"`
 	FailureDetail *string `json:"failureDetail,omitempty"`
 	Actor         string  `json:"actor"`
@@ -532,6 +536,7 @@ func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
 		ServiceID: run.ServiceID,
 		ImageRef:  run.ImageRef,
 		Outcome:   run.Outcome,
+		Decision:  maintenance.DecisionOfOutcome(run.Outcome),
 		Actor:     run.Actor,
 		StartedAt: time.Unix(run.StartedAt, 0).UTC().Format(time.RFC3339),
 	}

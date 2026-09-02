@@ -214,15 +214,42 @@ var terminal = map[Determination]TerminalState{ //nolint:gochecknoglobals // a c
 	},
 }
 
-// TerminalStateOf reports what a determination maps to, and whether it is one this table knows.
+// TerminalStateOfResult resolves a result that crossed the wire to the same terminal state the
+// agent decided on.
 //
-// Exported because the controller has to write the same audit result, history outcome and summary
-// tally the agent decided on, and a lookup it can call is what keeps that from becoming a second
-// copy of the table on the other side of the wire.
-func TerminalStateOf(determination Determination) (TerminalState, bool) {
-	state, known := terminal[determination]
+// It exists because the determination is not sufficient on its own: `unchanged` after a *failed*
+// command is a failure, not a no-op, and a controller that looked the determination up in the
+// table would record success and `skipped` for a refresh the agent called a failure. The exit code
+// travels with the determination precisely so this override can be re-applied on the other side,
+// rather than the table being consulted twice and answering differently each time.
+func TerminalStateOfResult(result *wire.ComposeRefreshResult) (TerminalState, bool) {
+	if result == nil {
+		return TerminalState{}, false
+	}
 
-	return state, known
+	return resolveTerminal(Determination(result.Determination), result.ExitCode)
+}
+
+// resolveTerminal is the single place the table and its one override live.
+//
+// The override: every instance healthy on the digest it already had means "already current" after
+// a clean `up`, and after a failed one it is the proof that the command changed nothing. Same
+// observation, opposite verdicts, decided by the exit status — the one input that does change the
+// answer rather than merely informing it.
+func resolveTerminal(determination Determination, exitCode int) (TerminalState, bool) {
+	state, known := terminal[determination]
+	if !known {
+		return TerminalState{}, false
+	}
+
+	if determination == DeterminationUnchanged && exitCode != 0 {
+		return TerminalState{
+			Status: wire.ActionStatusFailure, Audit: AuditFailure,
+			History: HistoryFailed, Count: CountFailed, Notify: true,
+		}, true
+	}
+
+	return state, true
 }
 
 // Outcome is the terminal state of one refresh: what happened, why, and what every surface
@@ -278,19 +305,6 @@ func Decide(execution *Execution, post *Postcondition) *Outcome {
 
 	determination := post.Determination
 
-	// The one place a clean exit and a failed one part company. Every instance is healthy on the
-	// digest it already had: after a successful `up` that is "already current", and after a failed
-	// one it is the proof that the command changed nothing.
-	if determination == DeterminationUnchanged && execution.ExitCode != 0 {
-		outcome := newOutcome(DeterminationUnchanged, post.Cause, execution, post)
-		outcome.TerminalState = TerminalState{
-			Status: wire.ActionStatusFailure, Audit: AuditFailure,
-			History: HistoryFailed, Count: CountFailed, Notify: true,
-		}
-
-		return outcome
-	}
-
 	outcome := newOutcome(determination, post.Cause, execution, post)
 
 	// A refresh that landed despite a failing command is a success the operator should still be
@@ -323,10 +337,12 @@ func newOutcome(
 	execution *Execution,
 	post *Postcondition,
 ) *Outcome {
+	state, _ := resolveTerminal(determination, execution.ExitCode)
+
 	outcome := &Outcome{
 		Determination: determination,
 		Cause:         cause,
-		TerminalState: terminal[determination],
+		TerminalState: state,
 		ExitCode:      execution.ExitCode,
 		Failure:       execution.Failure,
 	}

@@ -22,8 +22,10 @@ package maintenance_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/maintenance"
@@ -364,6 +366,161 @@ func TestRefresher_Apply_AgentReportedFailure_RecordsFailedOutcome(t *testing.T)
 
 	if result.NewDigest != "" {
 		t.Errorf("NewDigest = %q, want empty when the agent reports failure", result.NewDigest)
+	}
+}
+
+// TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome covers the row the three-value vocabulary
+// got wrong.
+//
+// An agent that stops answering says nothing about whether the daemon carried out the mutation.
+// The audit event already recorded `indeterminate` for exactly that reason, while the history row
+// beside it said `failed` — asserting the refresh did not happen, which nobody knows. `timeout` is
+// the history value that agrees with the audit record instead of contradicting it.
+func TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	disp := &fakeDispatcher{err: fmt.Errorf("dispatch: %w", dispatcher.ErrAgentTimeout)}
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, nil)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, _ := refresher.Apply(context.Background(), svc, eval, "roberto")
+
+	if result.Outcome != maintenance.OutcomeTimeout {
+		t.Errorf("Outcome = %q, want %q", result.Outcome, maintenance.OutcomeTimeout)
+	}
+
+	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-1")
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("history rows = %d (%v)", len(runs), err)
+	}
+
+	if runs[0].Outcome != maintenance.OutcomeTimeout {
+		t.Errorf("history outcome = %q, want %q", runs[0].Outcome, maintenance.OutcomeTimeout)
+	}
+
+	// No digest is recorded: the mutation may or may not have taken effect, and writing the digest
+	// anyway would turn "may have" into a record saying it did.
+	if runs[0].NewDigest.Valid {
+		t.Errorf("history new digest = %q, want none for an unknown outcome",
+			runs[0].NewDigest.String)
+	}
+}
+
+// TestRefresher_Apply_ComposeNothingToDo_RecordsSkipped: the agent looked and saw every instance
+// already running what the tag resolves to. The wire says success, and recording that as `applied`
+// would claim a digest moved that did not — so the outcome comes from the terminal state the agent
+// reported, and the announcement follows it rather than the status.
+func TestRefresher_Apply_ComposeNothingToDo_RecordsSkipped(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	disp := &fakeDispatcher{
+		status: wire.ActionStatusSuccess,
+		compose: &wire.ComposeRefreshResult{
+			Version:       wire.ComposeRefreshResultVersion,
+			Determination: "unchanged",
+		},
+	}
+	bus := eventbus.New()
+	sub := bus.Subscribe()
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, bus)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, err := refresher.Apply(context.Background(), svc, eval, "roberto")
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	if result.Outcome != maintenance.OutcomeSkipped {
+		t.Errorf("Outcome = %q, want %q", result.Outcome, maintenance.OutcomeSkipped)
+	}
+
+	if result.NewDigest != "" {
+		t.Errorf("NewDigest = %q, want empty when nothing changed", result.NewDigest)
+	}
+
+	select {
+	case evt := <-sub.C():
+		if evt.Type != eventbus.EventDigestRefreshSkipped {
+			t.Errorf("event type = %q, want %q", evt.Type, eventbus.EventDigestRefreshSkipped)
+		}
+	default:
+		t.Error("expected an EventDigestRefreshSkipped event to be published")
+	}
+}
+
+// TestRefresher_Apply_ComposeUnchangedAfterAFailedCommand_RecordsFailed: the same determination,
+// the opposite verdict. Every instance healthy on the digest it already had is "already current"
+// after a clean `up`, and after a failed one it is the proof the command changed nothing — which
+// is why the exit code travels with the determination and is re-applied here rather than the
+// controller reading the determination on its own.
+func TestRefresher_Apply_ComposeUnchangedAfterAFailedCommand_RecordsFailed(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-1", "agent-1", nil)
+
+	svc, err := queries.GetServiceByID(context.Background(), "svc-1")
+	if err != nil {
+		t.Fatalf("GetService: %v", err)
+	}
+
+	disp := &fakeDispatcher{
+		status: wire.ActionStatusFailure,
+		compose: &wire.ComposeRefreshResult{
+			Version:       wire.ComposeRefreshResultVersion,
+			Determination: "unchanged",
+			ExitCode:      1,
+		},
+	}
+
+	refresher := maintenance.NewRefresher(queries, &fakeChecker{}, disp, nil)
+
+	eval := &maintenance.Evaluation{
+		Class: maintenance.ClassEligible,
+		Check: imagecheck.Result{
+			UpdateState:  imagecheck.StateUpdateAvailable,
+			RemoteDigest: "sha256:new",
+		},
+	}
+
+	result, err := refresher.Apply(context.Background(), svc, eval, "roberto")
+	if err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	if result.Outcome != maintenance.OutcomeFailed {
+		t.Errorf("Outcome = %q, want %q", result.Outcome, maintenance.OutcomeFailed)
 	}
 }
 

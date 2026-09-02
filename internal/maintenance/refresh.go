@@ -43,10 +43,6 @@ import (
 )
 
 const (
-	outcomeApplied = "applied"
-	outcomeFailed  = "failed"
-	outcomeSkipped = "skipped"
-
 	paramDigest = "digest"
 
 	failureClassNoRemoteDigest = "no_remote_digest"
@@ -174,9 +170,13 @@ func classifyUpdateState(state string, override bool) EligibilityClass {
 
 // ApplyResult carries the outcome of Apply.
 type ApplyResult struct {
-	Outcome   string // applied / failed
-	Result    wire.ActionResultPayload
-	NewDigest string // empty when Outcome == failed
+	// Outcome is one of the durable vocabulary's five values — see outcome.go.
+	Outcome string
+	Result  wire.ActionResultPayload
+	// NewDigest is set only for `applied`. Empty for every other outcome, including `timeout`,
+	// where the digest may well have landed: reporting one there would turn "may have" into a
+	// record saying it did.
+	NewDigest string
 }
 
 // Apply dispatches the same-reference digest refresh to the owning agent and records the
@@ -207,28 +207,29 @@ func (ref *Refresher) Apply(
 		Params:     map[string]string{paramDigest: eval.Check.RemoteDigest},
 	})
 
-	outcome, failureDetail := outcomeApplied, ""
+	outcome := OutcomeOfDispatch(result, err)
+	failureDetail := ""
 	newDigest := sql.NullString{String: eval.Check.RemoteDigest, Valid: true}
 
-	if err != nil {
-		outcome = outcomeFailed
-		failureDetail = err.Error()
+	if outcome != OutcomeApplied {
+		// The digest is only recorded when the refresh is known to have landed it. A timeout is the
+		// case this guards: the mutation may well have taken effect, and writing the digest anyway
+		// would turn "may have" into a record saying it did.
 		newDigest = sql.NullString{}
-	} else if result.Status == wire.ActionStatusFailure {
-		outcome = outcomeFailed
 
-		if result.Error != nil {
+		switch {
+		case err != nil:
+			failureDetail = err.Error()
+		case result.Error != nil:
 			failureDetail = result.Error.Message
 		}
-
-		newDigest = sql.NullString{}
 	}
 
-	metrics.RecordDigestRefresh(outcome == outcomeFailed)
+	metrics.RecordDigestRefresh(NeedsAttention(outcome))
 
 	histFailureClass := sql.NullString{}
 
-	if outcome == outcomeFailed {
+	if NeedsAttention(outcome) {
 		cls := failureClassRefreshError
 		if eval.Check.FailureClass != "" {
 			cls = eval.Check.FailureClass
@@ -261,7 +262,7 @@ func (ref *Refresher) Apply(
 	ref.publishOutcome(svc, outcome, actor)
 
 	applyResult := ApplyResult{Outcome: outcome, Result: result}
-	if outcome == outcomeApplied {
+	if outcome == OutcomeApplied {
 		applyResult.NewDigest = eval.Check.RemoteDigest
 	}
 
@@ -301,7 +302,7 @@ func (ref *Refresher) RecordSkip(
 		ServiceID:    svc.ServiceID,
 		ImageRef:     svc.ImageRef,
 		OldDigest:    oldDigest,
-		Outcome:      outcomeSkipped,
+		Outcome:      OutcomeSkipped,
 		FailureClass: sql.NullString{String: failClass, Valid: true},
 		FailureDetail: sql.NullString{
 			String: "registry unreachable; remote digest could not be resolved",
@@ -323,9 +324,16 @@ func (ref *Refresher) publishOutcome(svc *db.Service, outcome, actor string) {
 		return
 	}
 
+	// One event per outcome family: anything that needs an operator's attention — a failure, a
+	// half-landed refresh, one nobody can account for — announces itself as a failure, and the
+	// outcome travels in the payload so a subscriber that cares which it was can tell.
 	evtType := eventbus.EventDigestRefreshApplied
-	if outcome == outcomeFailed {
+
+	switch {
+	case NeedsAttention(outcome):
 		evtType = eventbus.EventDigestRefreshFailed
+	case outcome == OutcomeSkipped:
+		evtType = eventbus.EventDigestRefreshSkipped
 	}
 
 	ref.bus.Publish(eventbus.Event{

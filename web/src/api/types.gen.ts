@@ -1016,7 +1016,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Most recent failed digest-refresh runs across all services */
+        /**
+         * Most recent digest-refresh runs that need attention
+         * @description Runs whose outcome was `failed`, `partial` or `timeout` — everything that needs someone to look at it. A half-landed refresh and one Runhold could not account for belong here as much as a clean failure, not less.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1026,7 +1029,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description List of failed refresh runs (up to 50, most recent first) */
+                /** @description List of runs needing attention (up to 50, most recent first) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3127,10 +3130,20 @@ export interface components {
             imageRef: string;
             /** @description Digest before the refresh; null if unknown. */
             oldDigest?: string | null;
-            /** @description Digest after the refresh; null on failure or skipped. */
+            /**
+             * @description Digest after the refresh; null unless the refresh is known to have landed it — a
+             *     `timeout` records no digest, because the mutation may or may not have taken effect.
+             */
             newDigest?: string | null;
-            /** @enum {string} */
-            outcome: "applied" | "skipped" | "failed";
+            /**
+             * @description What the refresh did. `partial` is an observation — some instances came back on a new
+             *     digest and some did not — while `timeout` is the absence of one: a force-killed
+             *     command, a lost transport, or a postcondition that could not be evaluated. The two are
+             *     kept apart because "we saw a mixed result" and "we could not see" are different facts;
+             *     the audit event beside a `timeout` records `indeterminate` for the same reason.
+             * @enum {string}
+             */
+            outcome: "applied" | "skipped" | "failed" | "partial" | "timeout";
             /**
              * @description Policy decision class derived from the refresh outcome.
              * @enum {string}

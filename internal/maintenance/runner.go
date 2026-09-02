@@ -1226,20 +1226,80 @@ func (rn *Runner) applyEligibleTarget(
 		// skip, not a failure — reporting it as failed would page someone over a working guard.
 		target.Result = resultSkipped
 		target.Detail = "skipped: " + applyErr.Error()
+	case NeedsAttention(applyResult.Outcome):
+		// A partial or timed-out refresh counts as failed here, and deliberately so: the summary's
+		// buckets answer "did this run need someone", and both of those do. The outcome itself is
+		// on the history row, where the difference between a mixed result and an unknown one is
+		// preserved.
+		//
+		// Ahead of the generic error branch, because an agent timeout arrives as both — an error
+		// and an unresolved outcome — and the error's own text ("agent action timed out") is the
+		// one thing that does not say what an operator needs to know about it.
+		target.Result = resultFailed
+		target.Detail = attentionDetail(&applyResult, applyErr)
+	case applyResult.Outcome == OutcomeSkipped:
+		// Nothing to do, for one of two very different reasons — and the report has to say which.
+		// "Already current" and "the agent refused to run it" are both skips, but only the first
+		// means the deployed digest is what the tag resolves to; saying that of a refusal would
+		// describe a workload that may be arbitrarily stale as up to date.
+		target.Result = resultSkipped
+		target.Detail = skipDetail(&applyResult)
 	case applyErr != nil:
+		// Unreachable today: every error Apply returns maps to an outcome the branches above
+		// classify. Kept so that a future mapping which leaves an error unclassified cannot have
+		// it fall through to the success branch below.
 		target.Result = resultFailed
 		target.Detail = applyErr.Error()
-	case applyResult.Outcome == outcomeFailed:
-		target.Result = resultFailed
-
-		if applyResult.Result.Error != nil {
-			target.Detail = applyResult.Result.Error.Message
-		}
 	default:
 		target.Result = resultUpdated
 		target.NewDigest = applyResult.NewDigest
 		target.Detail = "refreshed to new digest"
 	}
+}
+
+// skipDetail says why a dispatched refresh did nothing.
+//
+// A refusal carries its own reason from the agent — a closed vocabulary value plus a sentence
+// built from validated facts — and that reason is the whole content of the report line: an
+// operator reading "skipped" needs to know whether the workload is current or whether Runhold
+// declined to touch it.
+func skipDetail(result *ApplyResult) string {
+	compose := result.Result.ComposeRefresh
+	if compose != nil && compose.Refusal != "" {
+		if compose.Detail != "" {
+			return "skipped: " + compose.Refusal + ": " + compose.Detail
+		}
+
+		return "skipped: " + compose.Refusal
+	}
+
+	return "no change: the deployed digest is already what the tag resolves to"
+}
+
+// attentionDetail is the sentence a target that needs looking at carries into the run report.
+//
+// An unresolved outcome is stated in words before anything else, because the mechanical text that
+// produced it — "agent action timed out" — is the one thing that does not say what an operator
+// needs to know: that the refresh may have taken effect anyway. Everything else prefers the
+// specific message over a generic sentence, since a real failure usually explains itself.
+func attentionDetail(result *ApplyResult, applyErr error) string {
+	if result.Outcome == OutcomeTimeout {
+		return "outcome unknown: the refresh may or may not have taken effect"
+	}
+
+	if result.Result.Error != nil && result.Result.Error.Message != "" {
+		return result.Result.Error.Message
+	}
+
+	if applyErr != nil {
+		return applyErr.Error()
+	}
+
+	if result.Outcome == OutcomePartial {
+		return "partially applied: some instances refreshed and some did not"
+	}
+
+	return "the refresh did not happen"
 }
 
 // quarantineReason reports whether a service is blocked from dispatch, and why.

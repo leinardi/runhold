@@ -177,11 +177,14 @@ func (q *Queries) ListImageUpdateRunsByService(ctx context.Context, serviceID st
 
 const listRecentFailedImageUpdateRuns = `-- name: ListRecentFailedImageUpdateRuns :many
 SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
-WHERE outcome = 'failed'
+WHERE outcome IN ('failed', 'partial', 'timeout')
 ORDER BY started_at DESC
 LIMIT ?
 `
 
+// `partial` and `timeout` belong here with `failed`: this is what the dashboard and the problems
+// feed read as "refreshes that need looking at", and a run that half-landed or that Runhold could
+// not account for needs looking at more than one that cleanly failed, not less.
 func (q *Queries) ListRecentFailedImageUpdateRuns(ctx context.Context, limit int64) ([]ImageUpdateHistory, error) {
 	rows, err := q.db.QueryContext(ctx, listRecentFailedImageUpdateRuns, limit)
 	if err != nil {

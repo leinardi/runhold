@@ -41,6 +41,21 @@ function fmtDetail(detail: string | null | undefined): string {
 }
 
 const rows = computed(() => props.runs)
+
+// The chip's word is the outcome itself; the hint is what an operator has to know to act on it.
+// `timeout` is the one that most needs saying out loud: it does not mean the refresh failed, it
+// means nobody can say what it did.
+const outcomeHints = computed<Record<string, string>>(() => ({
+  applied: t('workloads.refreshHistory.outcome.applied'),
+  skipped: t('workloads.refreshHistory.outcome.skipped'),
+  failed: t('workloads.refreshHistory.outcome.failed'),
+  partial: t('workloads.refreshHistory.outcome.partial'),
+  timeout: t('workloads.refreshHistory.outcome.timeout'),
+}))
+
+function outcomeHint(outcome: string): string | undefined {
+  return outcomeHints.value[outcome]
+}
 </script>
 
 <template>
@@ -80,6 +95,7 @@ const rows = computed(() => props.runs)
             <span
               class="outcome-chip"
               :class="`outcome--${run.outcome}`"
+              :title="outcomeHint(run.outcome)"
             >{{ run.outcome }}</span>
           </td>
           <td :data-label="t('workloads.refreshHistory.col.actor')">
@@ -148,6 +164,24 @@ const rows = computed(() => props.runs)
 .outcome--failed {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+/* A mixed result is a degradation Runhold observed: part of the workload moved and part did not. */
+.outcome--partial {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+/*
+ * Neutral, not amber, and the difference is deliberate: a timeout is the absence of knowledge, not
+ * a degraded outcome, and colouring it like a warning would claim the refresh went badly rather
+ * than that nobody knows what it did. The neutral chip background is the one `skipped` already
+ * uses; the subtler foreground is what tells the two apart, the same way ActivityRow renders an
+ * indeterminate audit result.
+ */
+.outcome--timeout {
+  background: var(--surface-3);
+  color: var(--fg-subtle);
 }
 
 .dig {

@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -82,6 +83,9 @@ type fakeDispatcher struct {
 	// lastParams captures the most recent call's Params, keyed by TargetID, so tests can assert
 	// on wire-action params (e.g. protect_override) without a dedicated scripted double.
 	lastParams map[string]map[string]string
+	// compose is the terminal state an agent reports for a Compose refresh, when the case under
+	// test is one only that carries — a determination the wire status cannot express on its own.
+	compose *wire.ComposeRefreshResult
 }
 
 func (fdp *fakeDispatcher) Run(
@@ -109,7 +113,11 @@ func (fdp *fakeDispatcher) Run(
 		status = wire.ActionStatusSuccess
 	}
 
-	return wire.ActionResultPayload{OperationID: "op-" + opts.TargetID, Status: status}, nil
+	return wire.ActionResultPayload{
+		OperationID:    "op-" + opts.TargetID,
+		Status:         status,
+		ComposeRefresh: fdp.compose,
+	}, nil
 }
 
 func newTestQueries(t *testing.T) *db.Queries {
@@ -363,6 +371,130 @@ func TestRunner_Run_DigestRefresh_AppliesEligibleService(t *testing.T) {
 
 	if run.Trigger != "schedule" {
 		t.Errorf("persisted trigger = %q, want schedule", run.Trigger)
+	}
+}
+
+// TestRunner_Run_DigestRefresh_UnresolvedOutcomeCountsAsFailed: the summary's buckets are what the
+// notification is derived from — one notification per run, from Summary.Failed — so a refresh
+// nobody can account for has to land in that bucket or a run where every target ended unknown
+// would announce itself as a clean success.
+func TestRunner_Run_DigestRefresh_UnresolvedOutcomeCountsAsFailed(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+	}}
+	// The agent stopped answering: the mutation may or may not have taken effect.
+	disp := &fakeDispatcher{err: fmt.Errorf("dispatch: %w", dispatcher.ErrAgentTimeout)}
+	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Summary.Failed != 1 || report.Summary.Updated != 0 {
+		t.Errorf("summary = %+v, want the target counted as failed", report.Summary)
+	}
+
+	if len(report.Targets) != 1 {
+		t.Fatalf("targets = %d, want 1", len(report.Targets))
+	}
+
+	// A sentence, not the bare outcome word: this column sits beside details like "registry
+	// unreachable", and "timeout" alone says neither what happened nor that the refresh may have
+	// taken effect anyway.
+	if !strings.Contains(report.Targets[0].Detail, "may or may not") {
+		t.Errorf("detail = %q, want it to say the outcome is unknown", report.Targets[0].Detail)
+	}
+
+	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-eligible")
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("history rows = %d (%v)", len(runs), err)
+	}
+
+	if runs[0].Outcome != maintenance.OutcomeTimeout {
+		t.Errorf("history outcome = %q, want %q", runs[0].Outcome, maintenance.OutcomeTimeout)
+	}
+}
+
+// TestRunner_Run_DigestRefresh_RefusalIsReportedAsItsReason: a refusal and an already-current
+// workload are both skips, and only one of them means the deployed digest is what the tag resolves
+// to. Reporting a refusal with the "no change" sentence would describe a workload that may be
+// arbitrarily stale as up to date — the silently-missed update this milestone exists to prevent.
+func TestRunner_Run_DigestRefresh_RefusalIsReportedAsItsReason(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-eligible", "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-eligible": {UpdateState: imagecheck.StateUpdateAvailable, RemoteDigest: "sha256:new"},
+	}}
+	disp := &fakeDispatcher{
+		status: wire.ActionStatusFailure,
+		compose: &wire.ComposeRefreshResult{
+			Version:       wire.ComposeRefreshResultVersion,
+			Determination: "refused",
+			Refusal:       "no-registry-credential",
+			Detail:        "no usable Docker config on this node",
+		},
+	}
+	refresher := maintenance.NewRefresher(queries, checker, disp, nil)
+	runner := maintenance.NewRunner(
+		queries,
+		refresher,
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{
+			Trigger: audit.TriggerSchedule, Actor: "scheduler", Persist: true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Summary.Skipped != 1 || report.Summary.Updated != 0 {
+		t.Errorf("summary = %+v, want the target counted as skipped", report.Summary)
+	}
+
+	if len(report.Targets) != 1 {
+		t.Fatalf("targets = %d, want 1", len(report.Targets))
+	}
+
+	detail := report.Targets[0].Detail
+	if !strings.Contains(detail, "no-registry-credential") {
+		t.Errorf("detail = %q, want the refusal reason", detail)
+	}
+
+	if strings.Contains(detail, "no change") {
+		t.Errorf("detail = %q, want it not to claim the workload is already current", detail)
 	}
 }
 

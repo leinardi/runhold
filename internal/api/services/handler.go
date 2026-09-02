@@ -685,24 +685,13 @@ func taskFailures(serviceID string, lookups forensicLookups) []failureJSON {
 	return failures
 }
 
-func refreshRunDecision(outcome string) string {
-	switch outcome {
-	case outcomeApplied:
-		return string(imagecheck.DecisionApplied)
-	case outcomeFailed:
-		return string(imagecheck.DecisionUnknown)
-	default: // skipped
-		return string(imagecheck.DecisionSkipped)
-	}
-}
-
 func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
 	rec := refreshRunJSON{
 		ID:        run.ID,
 		ServiceID: run.ServiceID,
 		ImageRef:  run.ImageRef,
 		Outcome:   run.Outcome,
-		Decision:  refreshRunDecision(run.Outcome),
+		Decision:  maintenance.DecisionOfOutcome(run.Outcome),
 		Actor:     run.Actor,
 		StartedAt: formatUnixSec(run.StartedAt),
 	}

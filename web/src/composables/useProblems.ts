@@ -160,6 +160,33 @@ function refreshFailureUpdateState(failureClass: string | null | undefined): str
   }
 }
 
+// This feed lists every refresh that needs looking at, which since the outcome vocabulary grew is
+// no longer only the failures. A `timeout` is precisely the case where Runhold cannot say the
+// refresh failed — it may well have taken effect — and a `partial` half-landed, so both get their
+// own words rather than being announced as failures on the one surface an operator reads first.
+function refreshOutcomeKind(outcome: string): string {
+  switch (outcome) {
+    case 'partial': return 'refresh partially applied'
+    case 'timeout': return 'refresh outcome unknown'
+    default: return 'refresh failed'
+  }
+}
+
+function refreshOutcomeDetail(
+  outcome: string,
+  failureClass: string | null | undefined,
+  failureDetail: string | null | undefined,
+): string {
+  // A timeout is the one outcome whose recorded detail is the mechanical text that produced it
+  // ("agent action timed out"), which is exactly what does not tell an operator what they need to
+  // know — that the refresh may have taken effect anyway. Everywhere else the recorded detail is
+  // the specific one and wins.
+  if (outcome === 'timeout') return 'the refresh may or may not have taken effect'
+  if (failureDetail) return failureDetail
+  if (outcome === 'partial') return 'some instances refreshed and some did not'
+  return `digest refresh failed (${failureClass ?? 'unknown'})`
+}
+
 function imageRefreshFailureProblems(
   history: RefreshHistoryList | undefined,
   navigate: () => void,
@@ -185,14 +212,14 @@ function imageRefreshFailureProblems(
       return true
     })
     .map((run) => {
-      const base = run.failureDetail ?? `digest refresh failed (${run.failureClass ?? 'unknown'})`
+      const base = refreshOutcomeDetail(run.outcome, run.failureClass, run.failureDetail)
       const detail = run.startedAt ? `${base} · ${formatRelative(run.startedAt)}` : base
       return {
         icon: ImageOff,
         severity: 'warn' as const,
         title: run.imageRef,
         detail,
-        kind: 'refresh failed',
+        kind: refreshOutcomeKind(run.outcome),
         navigate,
       }
     })
