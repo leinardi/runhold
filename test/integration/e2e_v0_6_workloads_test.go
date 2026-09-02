@@ -93,12 +93,16 @@ func TestE2E_V0_6_ComposeWorkloads(t *testing.T) {
 	// third is the case the grouping rule turns on: a project label alone does not mean Compose
 	// owns the container — anything can set it — so it must stay standalone rather than joining a
 	// service it is not part of.
+	pullTestImage(t, rawCli, fixtures.NginxReplicatedImage)
+
 	firstID := createComposeContainer(t, rawCli,
-		testenv.ResourceName(cluster.Spec.EnvID, "media-web-1"), project, "web")
+		testenv.ResourceName(cluster.Spec.EnvID, "media-web-1"), project, "web",
+		fixtures.NginxReplicatedImage)
 	createComposeContainer(t, rawCli,
-		testenv.ResourceName(cluster.Spec.EnvID, "media-web-2"), project, "web")
+		testenv.ResourceName(cluster.Spec.EnvID, "media-web-2"), project, "web",
+		fixtures.NginxReplicatedImage)
 	orphanName := testenv.ResourceName(cluster.Spec.EnvID, "media-orphan")
-	createComposeContainer(t, rawCli, orphanName, project, "")
+	createComposeContainer(t, rawCli, orphanName, project, "", fixtures.NginxReplicatedImage)
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -250,14 +254,16 @@ func findWorkload(t *testing.T, list workloadListJSON, name string) workloadJSON
 //
 // An empty service label leaves the container carrying the project label only — which is a
 // container anything could have labelled, not a member of a Compose service.
+//
+// The image is the caller's, because it is not incidental: the refresh matrix answers on the
+// image's own update policy before it answers on anything Compose-shaped, so a case about Compose
+// identity has to run on a tag no policy rule preempts.
 func createComposeContainer(
 	t *testing.T,
 	cli *dockerclient.Client,
-	name, project, service string,
+	name, project, service, image string,
 ) string {
 	t.Helper()
-
-	pullTestImage(t, cli, fixtures.NginxReplicatedImage)
 
 	labels := map[string]string{"com.docker.compose.project": project}
 	if service != "" {
@@ -266,7 +272,7 @@ func createComposeContainer(
 
 	resp, err := cli.ContainerCreate(
 		t.Context(),
-		&container.Config{Image: fixtures.NginxReplicatedImage, Labels: labels},
+		&container.Config{Image: image, Labels: labels},
 		&container.HostConfig{},
 		nil,
 		nil,

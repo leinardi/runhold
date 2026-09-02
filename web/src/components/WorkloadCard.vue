@@ -37,8 +37,10 @@ import { serviceKeys } from '@/api/services'
 import { containerKeys } from '@/api/containers'
 import { taskKeys } from '@/api/tasks'
 import { auditKeys } from '@/api/audit'
-import { restartService, deleteService, refreshDigest } from '@/api/mutations'
+import { workloadKeys } from '@/api/workloads'
+import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
+import { refreshGate } from '@/lib/refreshGate'
 import { useToast } from '@/composables/useToast'
 import { useSession } from '@/composables/useSession'
 import { Button } from '@/components/ui/button'
@@ -48,6 +50,7 @@ import UpdateBadge from './UpdateBadge.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
+import ComposeRefreshDialog from './ComposeRefreshDialog.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
@@ -63,6 +66,7 @@ const toast = useToast()
 const { isAdmin } = useSession()
 
 const showConfirm = ref(false)
+const showComposeRefresh = ref(false)
 const showRuntime = ref(false)
 const runtimeTab = ref<RuntimeTab>('inspect')
 
@@ -71,6 +75,7 @@ const runtimeTab = ref<RuntimeTab>('inspect')
 const workloadType = computed(() => props.workload.type)
 const isStandalone = computed(() => props.workload.type === 'standalone')
 const isSwarm = computed(() => props.workload.type === 'swarm')
+const isCompose = computed(() => props.workload.type === 'compose')
 
 // A Swarm workload's id is its service id, unchanged — that is what makes the existing service
 // endpoints reachable from here. The other kinds carry an encoded identity no service endpoint
@@ -108,8 +113,12 @@ const showForceRefresh = computed(() => {
   return isSwarm.value && !!state && overridableStates.includes(state)
 })
 
+// The primary refresh button appears when there is something to refresh to. A Compose workload
+// reaches that state exactly as a Swarm service does — Phase 6.2 runs image checks against both —
+// so the condition is the update state, not the kind. What differs is the endpoint behind it, which
+// is what the gate below decides.
 const showRefreshDigest = computed(() =>
-  isSwarm.value && props.workload.updateState === 'update-available',
+  (isSwarm.value || isCompose.value) && props.workload.updateState === 'update-available',
 )
 
 // Is an update/rollback in flight? Gates Restart and Refresh digest (ui/workloads.md: "disabled
@@ -122,20 +131,32 @@ const inFlight = computed(() =>
   inFlightUpdateStates.has(props.workload.rolloutState ?? ''),
 )
 
-// Refresh digest and Force refresh both dispatch to admin-only endpoints (server.go's adminRouter
-// group), so both must gate on isAdmin too — not just agent-offline/in-flight — or a viewer sees
-// an enabled button that 403s on click.
-// refreshBlockedReason is the server's own answer — mixed images, an offline agent, a pinned or
-// monitor-only policy, or a workload type whose refresh does not exist yet. It is preferred over any
-// reason derived here, because the server is the one that would refuse the request.
-const refreshDigestBlocked = computed(
-  () => !!props.workload.refreshBlockedReason || !isAdmin.value || inFlight.value,
-)
-const refreshDigestBlockedHint = computed(() => {
-  if (props.workload.refreshBlockedReason) return props.workload.refreshBlockedReason
-  if (!isAdmin.value) return t('workloads.card.hint.adminOnly')
+// Whether a refresh may be offered, and which operation it would be — decided by the shared gate so
+// this card and the detail page cannot disagree about it. The server's own sentence wins over
+// anything derived here: it already covers mixed images, an offline agent, a policy pin, a node with
+// no Compose CLI and a missing registry credential, and it is what would refuse the request.
+const gate = computed(() => refreshGate({
+  workload: props.workload,
+  isAdmin: isAdmin.value,
+  inFlight: inFlight.value,
+}))
 
-  return t('workloads.card.hint.inFlight')
+const refreshDigestBlocked = computed(() => gate.value.blocked)
+const refreshDigestBlockedHint = computed(() => {
+  switch (gate.value.code) {
+    case 'server':
+      return gate.value.serverReason ?? ''
+    case 'adminOnly':
+      return t('workloads.card.hint.adminOnly')
+    case 'inFlight':
+      return t('workloads.card.hint.inFlight')
+    case 'noCommand':
+      return t('workloads.card.hint.refreshNoCommand')
+    case 'unsupportedType':
+      return t('workloads.card.hint.refreshUnsupported')
+    default:
+      return t('workloads.card.action.refreshDigest')
+  }
 })
 
 // Force refresh overrides a policy, not a fact. The two policy reasons the server sends —
@@ -213,23 +234,57 @@ async function handleCopyId(e: Event) {
   }
 }
 
+// force is the policy override, which is deliberately not gated on the refresh gate: the two policy
+// reasons it exists to override are reasons the gate reports as blocking, so consulting it here
+// would disable the override with the very policy it overrides.
 async function doRefreshDigest(force: boolean) {
   if (inFlight.value) return
+
+  if (!force && refreshDigestBlocked.value) return
+
   try {
-    await refreshDigest(serviceId.value, force)
+    // Two operations behind one label. A Swarm refresh re-resolves the tag into the service spec
+    // Docker then rolls out; a Compose one runs the pinned plugin on the node that owns the project,
+    // and its id resolves on no service endpoint at all.
+    if (gate.value.kind === 'compose') {
+      await refreshWorkloadDigest(props.workload.id)
+    } else {
+      await refreshDigest(serviceId.value, force)
+    }
+
     toast.success(t('toast.workload.digestRefresh.success', { name: props.workload.name }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+
+    if (serviceId.value) {
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+    }
+
+    void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
     toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: props.workload.name })))
   }
 }
 
+// A Compose refresh is confirmed first: it starts a child process on an operator's node against
+// their own files, so it goes through the same dangerous-action preflight the detail page uses —
+// and the preflight's whole content is the command that will run.
 async function handleRefreshDigest(e: Event) {
   e.stopPropagation()
+
+  if (gate.value.kind === 'compose') {
+    showComposeRefresh.value = true
+
+    return
+  }
+
+  await doRefreshDigest(false)
+}
+
+async function confirmComposeRefresh() {
+  showComposeRefresh.value = false
   await doRefreshDigest(false)
 }
 
@@ -624,6 +679,13 @@ const terminalHint = computed(() => {
     ]"
     @confirm="handleRemove"
     @cancel="showConfirm = false"
+  />
+
+  <ComposeRefreshDialog
+    :open="showComposeRefresh"
+    :workload="workload"
+    @confirm="confirmComposeRefresh"
+    @cancel="showComposeRefresh = false"
   />
 
   <RuntimeDrawer

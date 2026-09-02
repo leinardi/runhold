@@ -42,7 +42,8 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
 - **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`).
 - **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node(s) (node chips).
 - **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
-  Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available.
+  Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available — for a Swarm service and, since
+  v0.6 Phase 6, for a Compose service too, which confirms through the command its node reported before anything is dispatched.
 
 Use badges instead of plain text for states such as Running, Update available, Rollback detected, Registry auth failed, Agent offline, Monitor
 only, and Pinned. Major available is a v0.7 state (release detection) — not present in v0.2.
@@ -176,7 +177,7 @@ Right side action bar (`role="toolbar"`), in render order:
 | Logs | Agent-gated | Opens log drawer; disabled-with-reason when the agent is offline. |
 | Terminal | Runtime-gated | Enabled when a task is running; disabled-with-reason when offline (`Agent offline`), distroless (`no shell to attach`), or there is no running task. Not a milestone stub. |
 | Restart | Agent-gated + update-gated | Dangerous-action confirmation; disabled while an update/rollback is in flight. |
-| Refresh digest | Update-state-gated | Primary button. Enabled only when `update === 'available'`; otherwise stays **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). |
+| Refresh digest | Update-state-gated (Swarm) / server-gated (Compose) | Primary button. For a Swarm service, enabled only when `update === 'available'`; otherwise **visible-but-disabled** with a reason from the refresh matrix (already current / semver-pinned / digest-pinned / monitor-only / major needs IaC / registry auth failed / agent offline / update in progress). For a Compose service (v0.6 Phase 6) the operation is a different one — the pinned Compose plugin on the owning node — and its availability is the server's `refreshBlockedReason`, shown verbatim when set. A standalone container has no refresh at all. |
 | Inspect | Enabled | Opens `RuntimeDrawer`. |
 | ⋯ Copy service name | Enabled | Copies the service (or container) **name**, not the ID. |
 | ⋯ Force refresh against policy | Conditional | Shown when updateState is `semver-pinned` or `monitor`; agent-gated. Digest-only pinned and registry-failure states do not show this action. |
@@ -262,11 +263,14 @@ its own grid, built from its backing containers rather than from a service:
 empty.** None of them exists for a Compose service or a standalone container, and an empty panel
 would say Runhold looked and found nothing — a different claim from "this does not apply here".
 
-Every action in the detail **action bar** dispatches to a service endpoint, which only a Swarm
-workload has an id for, so on the other two kinds those are disabled with that reason. The actions
-that do exist for a container-backed workload live in the Instances section, scoped to an instance —
-see [Instance actions](#instance-actions-v06). An id that does not decode, or that no workload
-answers to, renders an explanation rather than an empty page.
+Every action in the detail **action bar** except Refresh digest dispatches to a service endpoint,
+which only a Swarm workload has an id for, so on the other two kinds those are disabled with that
+reason. **Refresh digest is the exception as of v0.6 Phase 6**: a Compose service dispatches to
+`POST /api/workloads/{id}/refresh-digest`, which takes the workload id, and its confirmation shows
+the exact command the node will run. The remaining actions for a container-backed workload live in
+the Instances section, scoped to an instance — see [Instance actions](#instance-actions-v06). An id
+that does not decode, or that no workload answers to, renders an explanation rather than an empty
+page.
 
 ### Required Information
 
@@ -292,7 +296,7 @@ only. Any field that is unavailable from the Docker API or not yet collected sho
 | Logs | Service/task aggregated logs when supported; can scope to an instance | Container logs for one or more backing containers | Container logs |
 | Terminal | Opens into a selected running task container | Opens into a selected running container | Opens into the container when running |
 | Restart | Service-level rolling task recreation; explain that service definition is not semantically changed | Container-level restart for backing containers | Container restart |
-| Refresh digest | Allowed only for same-reference digest refresh when policy and implementation support it | Only when Compose metadata/configuration is explicit enough to do this safely | Usually unavailable/monitor-only unless an explicit policy supports it |
+| Refresh digest | Allowed only for same-reference digest refresh when policy and implementation support it | Allowed only for a project with an explicit `compose_projects` entry on its node, whose agent reports the CLI, the readable paths and any credential the pull needs; otherwise disabled with the server's reason | Unavailable — nothing declares a standalone container, so a re-resolved digest has nowhere to land |
 | Inspect | Service inspect plus related task/container inspect entry points | Container/Compose-label inspect entry points | Container inspect |
 | Stop | Not a service-level action | Container-level action, with Compose/IaC recreation warning | Container-level action |
 | Remove | Service remove with dangerous-action preflight | Container-level remove with Compose/IaC recreation warning | Container remove with dangerous-action preflight |

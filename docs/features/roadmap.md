@@ -217,20 +217,21 @@ Features:
 Note: sections in `observability/services.md` covering rollback forensics, event timeline, and drift
 badges are v0.5 features — do not implement before this milestone.
 
-### 16.6 Version 0.6: Compose Runtime Support
+### 16.6 Version 0.6: Compose Runtime Support ✅ **Done**
 
 Features:
 
 - Compose project grouping. **Landed (Phase 4).**
 - Compose service grouping. **Landed (Phase 4)** — a Compose service is `(agent, project, service)`,
   and a container carrying only the project label is standalone, since anything can set that label.
-- Resource consumer inventory for networks, volumes, configs, and secrets. Network usage combines live
+- Resource consumer inventory for networks, volumes, configs, and secrets. **Landed (Phase 2)** —
+  network usage combines live
   container attachments with Swarm and Compose service references; config/secret usage comes from
   service references, including scaled-to-zero services; volume usage combines mount references
   with last-used and protection metadata. This enables the Resources table's
   **Used by** and **Safe to remove?** columns, safe-only filter, and Show consumers action. Stale,
   incomplete, or offline-agent inventory reports removal safety as **Unknown**, never safe.
-- **Resource removal** for networks, volumes, configs, and secrets — admin-only, audited, and
+- **Resource removal** for networks, volumes, configs, and secrets. **Landed (Phase 3)** — admin-only, audited, and
   re-validated server-side at execution time (the client's `safeToRemove` is advisory, and
   **Unknown** never permits removal). Removability is an explicit allowlist: built-in network
   drivers at `local`/`swarm` scope, `local`-driver volumes at `local` scope, and Swarm configs and
@@ -248,8 +249,8 @@ Features:
   confirmed sequential run whose rules (up-front refusal, frozen target set, continue-on-failure,
   abort on 401/403, `vanished` classification, no rollback, transient client-side lifetime) are in
   [ui/workloads.md](ui/workloads.md#instance-actions-v06).
-- Compose image status and automated digest refresh, gated on an **explicit `compose_projects` entry
-  in the agent's configuration** — the sole identity gate. The entry names the project, its absolute
+- Compose image status and automated digest refresh. **Landed (Phases 5 and 6.)** Gated on an
+  **explicit `compose_projects` entry in the agent's configuration** — the sole identity gate. The entry names the project, its absolute
   working directory, its config and env files, and its profiles. Compose's own
   `com.docker.compose.project.working_dir` and `.config_files` labels are not a substitute: they are
   self-asserted by whatever set them, so they cannot authorize a mutation, cannot grant the agent
@@ -260,7 +261,7 @@ Features:
 - Compose logs. **Landed (Phase 4)** — per instance, through the existing container log stream.
 - Compose terminal. **Landed (Phase 4)** — per instance, through the existing container exec stream.
 - **Registry credential resolution hardening** (see [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards)).
-  Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
+  **Landed (Phase 1).** Closes three silent-failure gaps in the v0.2 image-intelligence implementation:
     - Normalize registry hosts on both sides of credential lookup (scheme, case, trailing slash,
     Docker Hub aliases), and reject an unparseable `registries[].host` at config load. Today
     `CredentialStore.AuthFor` falls back to `authn.Anonymous` on any lookup miss, so a mistyped
@@ -281,9 +282,11 @@ image scan builds a check target for every distinct container image, platform an
 the projection reads the same cached checks under the same key. What a standalone container does not
 get is a refresh action — knowing an image moved is not the same as having somewhere to apply it —
 and where no check has run the field stays unpopulated rather than defaulting to "current", because
-"no answer" and "up to date" are different facts. Stop and the other instance actions live
-on the workload's Instances section rather than on the card, whose actions still dispatch to
-service-scoped endpoints.
+"no answer" and "up to date" are different facts. Stop, restart and remove remain instance actions, living on the
+workload's Instances section rather than on the card, whose remaining actions dispatch to
+service-scoped endpoints. Refresh digest is the one exception: as of Phase 6 a Compose service's
+refresh is a workload-scoped action on both the card and the detail action bar, confirmed through a
+preflight that shows the exact command the owning node will run.
 
 ### 16.7 Version 0.7: Release Detection
 

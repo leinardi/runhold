@@ -56,9 +56,10 @@ import { parseWorkloadId } from '@/lib/workloadId'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
-import { restartService, deleteService, refreshDigest } from '@/api/mutations'
+import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } from '@/api/mutations'
 import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
+import { refreshGate } from '@/lib/refreshGate'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
 import { useToast } from '@/composables/useToast'
@@ -85,6 +86,7 @@ import StaleMarker from '@/components/StaleMarker.vue'
 import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
+import ComposeRefreshDialog from '@/components/ComposeRefreshDialog.vue'
 import { formatDigest } from '@/lib/digest'
 import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
 import DropdownMenu from '@/components/ui/dropdown-menu/DropdownMenu.vue'
@@ -125,6 +127,7 @@ const serviceId = computed(() => (isSwarm.value ? workloadId.value : ''))
 const showRestartConfirm = ref(false)
 const showRemoveConfirm = ref(false)
 const showRefreshConfirm = ref(false)
+const showComposeRefresh = ref(false)
 const showForceRefreshConfirm = ref(false)
 const showRuntime = ref(false)
 const runtimeTab = ref<'logs' | 'terminal' | 'inspect'>('inspect')
@@ -640,14 +643,44 @@ const placementRows = computed(() => {
 
 const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor'])
 
+// Which refresh operation this workload gets and whether it may be offered — the same gate the
+// workload card runs, so the two surfaces cannot disagree about a refusal or dispatch to different
+// endpoints. Everything after the gate is the Swarm update-state matrix, which has no Compose
+// analogue: a Compose refresh is refused by facts about the node, all of which the server already
+// stated.
+const gate = computed(() => (workload.value
+  ? refreshGate({
+    workload: workload.value,
+    isAdmin: isAdmin.value,
+    inFlight: inFlight.value,
+  })
+  : null))
+
 // fallow-ignore-next-line complexity
 const refreshBlocked = computed(() => {
-  if (workload.value?.refreshBlockedReason) return workload.value.refreshBlockedReason
+  // Nothing has been projected yet, so there is nothing to authorize. The action bar this gates is
+  // not rendered either, but a deep link can reach the confirmation before the query resolves.
+  if (!gate.value) return t('workloads.detail.actionReason.notLoaded')
 
-  // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) — without
-  // this check the button renders enabled for a viewer, who then gets a 403 on click.
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
-  if (inFlight.value) return t('workloads.detail.actionReason.inFlight')
+  switch (gate.value.code) {
+    case 'server':
+      return gate.value.serverReason
+    // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) — without
+    // this check the button renders enabled for a viewer, who then gets a 403 on click.
+    case 'adminOnly':
+      return t('workloads.detail.actionReason.adminOnlyAction')
+    case 'inFlight':
+      return t('workloads.detail.actionReason.inFlight')
+    case 'noCommand':
+      return t('workloads.detail.actionReason.refreshNoCommand')
+    case 'unsupportedType':
+      return t('workloads.detail.actionReason.workloadLevelOnly')
+    default:
+      break
+  }
+
+  if (gate.value.kind === 'compose') return null
+
   const state = service.value?.updateState
   if (!state) return t('workloads.detail.actionReason.noCheckYet')
   if (state === 'update-available') return null
@@ -675,11 +708,34 @@ function parseConfirmAction(raw: string): ConfirmAction | null {
 // this page (restart/remove/refresh-digest) dispatches to an admin-only endpoint (server.go's
 // adminRouter group), so the whole watch is gated on isAdmin — a pasted/bookmarked link must
 // not open a confirmation a viewer's Confirm click would just 403 on.
-watchQueryAction('confirm', parseConfirmAction, () => !!service.value && isAdmin.value, (action) => {
-  if (action === 'refresh-digest' && !refreshBlocked.value && !isBlocked.value) showRefreshConfirm.value = true
+// A deep-linked action opens the same confirmation the action bar would, or nothing at all when
+// that action is unavailable — it never silently degrades into a different one.
+function openDeepLinkedConfirm(action: ConfirmAction) {
+  if (action === 'refresh-digest') {
+    if (!refreshBlocked.value && !isBlocked.value) openRefreshConfirm()
+
+    return
+  }
+
+  // Restart and remove still dispatch to service endpoints, so both need a service id.
+  if (!service.value) return
+
   if (action === 'restart' && !isBlocked.value && !inFlight.value) showRestartConfirm.value = true
   if (action === 'remove') showRemoveConfirm.value = true
-})
+}
+
+// Ready when everything the handler above reads has arrived: the projection always, and the service
+// as well for a Swarm workload, whose restart, remove and refresh all still read it. Waiting on the
+// service unconditionally would leave a Compose workload's refresh link doing nothing forever, since
+// no service is coming; not waiting on it at all is worse than it looks — the two queries race, and
+// a link that fires first opens nothing while useConfirmDeepLink strips the param regardless, so the
+// action is lost with no retry and a reload cannot repeat it.
+watchQueryAction(
+  'confirm',
+  parseConfirmAction,
+  () => !!workload.value && (!isSwarm.value || !!service.value) && isAdmin.value,
+  openDeepLinkedConfirm,
+)
 
 type RuntimeParam = 'logs' | 'terminal' | 'inspect'
 
@@ -758,6 +814,8 @@ async function handleRemove() {
   }
 }
 
+const refreshName = computed(() => workload.value?.name ?? service.value?.name ?? workloadId.value)
+
 // fallow-ignore-next-line complexity
 async function handleRefreshDigest(override = false) {
   if (override) {
@@ -768,19 +826,51 @@ async function handleRefreshDigest(override = false) {
   if (inFlight.value) return
   actionPending.value = true
   try {
-    await refreshDigest(serviceId.value, override)
-    toast.success(t('toast.workload.digestRefresh.success', { name: service.value?.name ?? serviceId.value }), {
+    // Two operations behind one label: a Swarm refresh re-resolves the tag into the service spec
+    // Docker then rolls out, a Compose one runs the pinned plugin on the node that owns the project.
+    // A Compose workload's id resolves on no service endpoint, so the branch is not cosmetic.
+    if (gate.value?.kind === 'compose') {
+      await refreshWorkloadDigest(workloadId.value)
+    } else {
+      await refreshDigest(serviceId.value, override)
+    }
+
+    toast.success(t('toast.workload.digestRefresh.success', { name: refreshName.value }), {
       actionLabel: t('common.action.viewInActivity'),
       actionTo: '/activity',
     })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
-    void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
+
+    if (serviceId.value) {
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId.value) })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(serviceId.value) })
+    }
+
+    void queryClient.invalidateQueries({ queryKey: workloadKeys.detail(workloadId.value) })
     void queryClient.invalidateQueries({ queryKey: auditKeys.all })
   } catch (err) {
-    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: service.value?.name ?? serviceId.value })))
+    toast.error(errorMessage(err, t('toast.workload.digestRefresh.failed', { name: refreshName.value })))
   } finally {
     actionPending.value = false
   }
+}
+
+// The Compose confirmation is a separate surface from the Swarm one: what it shows is the exact
+// command the node will run, which the Swarm dialog has no analogue for.
+async function confirmComposeRefresh() {
+  showComposeRefresh.value = false
+  await handleRefreshDigest(false)
+}
+
+// Which confirmation the Refresh digest button opens. Both are dangerous-action preflights; they
+// differ in what they can honestly state, because the two operations differ.
+function openRefreshConfirm() {
+  if (gate.value?.kind === 'compose') {
+    showComposeRefresh.value = true
+
+    return
+  }
+
+  showRefreshConfirm.value = true
 }
 
 // An instance's logs and terminal are the container's, not the service's: the drawer below is
@@ -886,9 +976,9 @@ async function handleCopyId() {
             :icon="RefreshCw"
             :label="t('workloads.detail.action.refreshDigest')"
             primary
-            :disabled="swarmOnly || !!refreshBlocked || isBlocked || actionPending"
-            :reason="swarmOnlyReason ?? refreshBlocked ?? (isBlocked ? blockedReason : undefined)"
-            @click="showRefreshConfirm = true"
+            :disabled="!!refreshBlocked || isBlocked || actionPending"
+            :reason="refreshBlocked ?? (isBlocked ? blockedReason : undefined)"
+            @click="openRefreshConfirm"
           />
           <ActionBtn
             :icon="FileJson"
@@ -1478,6 +1568,13 @@ async function handleCopyId() {
     ]"
     @confirm="confirmRestart"
     @cancel="showRestartConfirm = false"
+  />
+
+  <ComposeRefreshDialog
+    :open="showComposeRefresh"
+    :workload="workload ?? null"
+    @confirm="confirmComposeRefresh"
+    @cancel="showComposeRefresh = false"
   />
 
   <DigestRefreshDialog

@@ -243,7 +243,7 @@ collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id
 | `collected_at` | TEXT | NOT NULL | When this snapshot was taken. |
 | `networks_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{id, name}` — the networks this container is attached to. |
 | `mounts_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{type, name, destination, driver}`. **The host-side source path is deliberately not carried** — see `wire.MountRef`. |
-| `platform_os` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own OS. Empty string = reported, unknown. NULL = not reported. |
+| `platform_os` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own OS, read from the list response's image manifest descriptor where the daemon populates one (containerd image store) and otherwise from the inspect of the image the container runs — never from the node. Empty string = reported, unknown. NULL = not reported. |
 | `platform_arch` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own architecture, not its node's. Same empty-versus-NULL rule. |
 
 `networks_json` and `mounts_json` are the *live* half of the v0.6 consumer projection, taken from

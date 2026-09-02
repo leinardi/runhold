@@ -21,7 +21,8 @@ import { expect } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 
-function actionButton(wrapper: VueWrapper, label: string) {
+/** The action-bar button carrying this label, for assertions and for clicking it. */
+export function actionButton(wrapper: VueWrapper, label: string) {
   return wrapper.findAllComponents(ActionBtn).find((c) => c.props('label') === label)!
 }
 

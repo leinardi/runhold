@@ -18,10 +18,19 @@
  */
 
 import { apiFetch } from './client'
-import type { components } from './types.gen'
+import type { components, paths } from './types.gen'
 import type { MaintenanceRun, NodePrunePlan } from './maintenance'
 
 export type ActionAccepted = components['schemas']['ActionAccepted']
+
+/**
+ * The Compose refresh's own 202 body: an ActionAccepted plus the argv the node will run.
+ *
+ * Its own type rather than ActionAccepted, because `command` is the whole point — the response is
+ * the record of what was authorized, and it has to be the same string the confirmation showed.
+ */
+export type ComposeRefreshAccepted =
+  paths['/api/workloads/{workloadId}/refresh-digest']['post']['responses']['202']['content']['application/json']
 export type ImageCheckResult = components['schemas']['ImageCheckResult']
 export type JobRunAccepted = components['schemas']['JobRunAccepted']
 
@@ -98,6 +107,20 @@ export function deleteSecret(secretId: string, override = false): Promise<Action
 export function refreshDigest(serviceId: string, override = false): Promise<ActionAccepted> {
   const headers: Record<string, string> = override ? { 'X-Runhold-Override': 'true' } : {}
   return apiFetch<ActionAccepted>(`/api/services/${serviceId}/refresh-digest`, { method: 'POST', headers })
+}
+
+/**
+ * A Compose workload's digest refresh — a different operation from the Swarm one above, behind a
+ * different endpoint.
+ *
+ * No override parameter: the Swarm override exists to bypass an image *policy* gate, and every
+ * reason a Compose refresh is refused is a fact about the node — no CLI, an unreadable path, a
+ * missing credential, instances that disagree — which nothing an operator can send would change.
+ */
+export function refreshWorkloadDigest(workloadId: string): Promise<ComposeRefreshAccepted> {
+  return apiFetch<ComposeRefreshAccepted>(`/api/workloads/${workloadId}/refresh-digest`, {
+    method: 'POST',
+  })
 }
 
 // fallow-ignore-next-line unused-export

@@ -219,8 +219,9 @@ window.DL = (function() {
       releases: ["5.1.5 available", "5.2.0 available"]
     }),
     wl({
-      id: "jellyfin", type: "Compose", status: "running", update: "current", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
-      declared: "sha256:7d10ba22c…91fe", running: "sha256:7d10ba22c…91fe", cpu: 0.087, mem: "164 MiB", lastAction: "shell opened 31m ago",
+      id: "jellyfin", type: "Compose", status: "running", update: "available", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
+      declared: "sha256:7d10ba22c…91fe", running: "sha256:7d10ba22c…91fe", remote: "sha256:0c4ee81fa…35b7",
+      cpu: 0.087, mem: "164 MiB", lastAction: "shell opened 31m ago",
       compose: "media", composeService: "jellyfin", created: "2026-01-22",
       imageId: "sha256:b1d7e9…", ports: [{ published: 8096, target: 8096, proto: "tcp" }], networks: ["media_default"],
       mounts: [{ type: "volume", src: "jellyfin_config", dest: "/config", ro: false }, { type: "bind", src: "/srv/media", dest: "/media", ro: true }],

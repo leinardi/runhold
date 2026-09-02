@@ -75,9 +75,11 @@ type ContainerInfo struct {
 
 	// PlatformOS and PlatformArch are this container's own platform, not its node's: a node can
 	// run containers of another platform under emulation, and a Compose service's instances can
-	// straddle nodes. Both are empty when Docker does not report one — older daemons, and image
-	// stores that leave Summary.ImageManifestDescriptor unset. Empty means unknown, which later
-	// phases treat as "cannot refresh", never as a default guess.
+	// straddle nodes. Read from the list response's image manifest descriptor when the daemon
+	// populates it, and otherwise from the inspect of the image this container runs — that inspect
+	// already happens for RepoDigests, so the fallback costs nothing and is still the *image's* own
+	// platform rather than the node's. Both stay empty when neither source answers, and empty means
+	// unknown, which the refresh path treats as "cannot refresh", never as a default guess.
 	PlatformOS   string
 	PlatformArch string
 }
@@ -99,20 +101,23 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 		}
 	}
 
-	// repoDigestsFor maps image ID → RepoDigests from image inspect.
-	repoDigestsFor := make(map[string][]string, len(imageIDs))
+	// factsFor maps image ID → what one inspect of that image tells us: its repo digests, and the
+	// platform it was built for.
+	factsFor := make(map[string]imageFacts, len(imageIDs))
 	for imageID := range imageIDs {
 		insp, inspErr := cli.docker.ImageInspect(ctx, imageID)
 		if inspErr != nil {
-			logger.L().Warn("image inspect failed; digest fields will be empty",
+			logger.L().Warn("image inspect failed; digest and platform fields will be empty",
 				slog.String("imageID", imageID),
 				slog.String("err", inspErr.Error()))
 
 			continue
 		}
 
-		if len(insp.RepoDigests) > 0 {
-			repoDigestsFor[imageID] = insp.RepoDigests
+		factsFor[imageID] = imageFacts{
+			repoDigests: insp.RepoDigests,
+			os:          insp.Os,
+			arch:        insp.Architecture,
 		}
 	}
 
@@ -121,13 +126,46 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 
 	for idx := range containers {
 		info := containerInfoFromSummary(&containers[idx], now)
-		digests := repoDigestsFor[containers[idx].ImageID]
-		info.RepoDigests = digests
-		info.ImageDigest = pickMatchingDigest(info.ImageRef, digests)
+		applyImageFacts(&info, factsFor[containers[idx].ImageID])
 		result = append(result, info)
 	}
 
 	return result, nil
+}
+
+// imageFacts is what one image inspect answers about the image a container runs.
+//
+// Both answers come from the same call because both are about the same image and neither is worth a
+// second round trip per unique image per collection cycle.
+type imageFacts struct {
+	repoDigests []string
+	os          string
+	arch        string
+}
+
+// applyImageFacts folds what the image inspect said into one container's record.
+//
+// The platform is a fallback, not an override: the list response's descriptor describes the
+// manifest this container was created from, which is the more specific answer wherever a daemon
+// reports one. A half-answer is discarded whole — an OS without an architecture names no platform,
+// and pairing one source's OS with the other's architecture would invent a third answer.
+func applyImageFacts(info *ContainerInfo, facts imageFacts) {
+	if len(facts.repoDigests) > 0 {
+		info.RepoDigests = facts.repoDigests
+		info.ImageDigest = pickMatchingDigest(info.ImageRef, facts.repoDigests)
+	}
+
+	if info.PlatformOS != "" && info.PlatformArch != "" {
+		return
+	}
+
+	if facts.os == "" || facts.arch == "" {
+		info.PlatformOS, info.PlatformArch = "", ""
+
+		return
+	}
+
+	info.PlatformOS, info.PlatformArch = facts.os, facts.arch
 }
 
 // pickMatchingDigest returns the first RepoDigest entry whose registry/repository
@@ -272,8 +310,12 @@ func containerMountRefs(mounts []container.MountPoint) []MountRef {
 }
 
 // containerPlatform reads the container's own platform from the list response's image manifest
-// descriptor. Absent on older daemons and on image stores that do not populate it, in which case
-// both values are empty — "unknown", never inferred from the node.
+// descriptor.
+//
+// The descriptor is only populated by daemons using the containerd image store; a classic
+// graphdriver daemon leaves it unset, which is the common case rather than an exotic one. Both
+// values are empty there, and ListContainers falls back to the platform of the image itself — never
+// to the node's, which is the answer this must not invent.
 func containerPlatform(summary *container.Summary) (osName, arch string) {
 	if summary.ImageManifestDescriptor == nil ||
 		summary.ImageManifestDescriptor.Platform == nil {

@@ -58,6 +58,8 @@
         "inFlight": "Update in progress — wait for completion",
         "swarmOnly": "Available for Swarm services only",
         "mixedImages": "Instances run different images — no single digest to refresh",
+        "refreshUnsupported": "Digest refresh is not available for this workload type",
+        "refreshNoCommand": "This node has not reported the command a refresh would run",
         "protected": "Protected by runhold.prune.protect"
       }
     },
@@ -168,7 +170,9 @@
         "authFailed": "Registry auth failed — fix credentials to enable refresh",
         "policyPin": "Policy pin active — use Force refresh to bypass",
         "digestPinned": "Digest-only pin — refresh not permitted for this service",
-        "notOverrideEligible": "Registry error state — resolve the registry issue to enable refresh"
+        "notOverrideEligible": "Registry error state — resolve the registry issue to enable refresh",
+        "refreshNoCommand": "This node has not reported the command a refresh would run",
+        "notLoaded": "Still loading this workload"
       },
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "signals": {

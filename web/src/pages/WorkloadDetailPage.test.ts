@@ -27,7 +27,7 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { makeTestI18n } from '@/test/i18n'
-import { expectActionDisabled, expectActionEnabled } from '@/test/actions'
+import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Service } from '@/api/services'
 import type { Workload } from '@/api/workloads'
 
@@ -60,6 +60,7 @@ vi.mock('@/api/mutations', () => ({
   restartService: vi.fn(),
   deleteService: vi.fn(),
   refreshDigest: vi.fn(),
+  refreshWorkloadDigest: vi.fn(),
 }))
 
 const serviceFixture = vi.hoisted(() => ({
@@ -345,6 +346,40 @@ describe('WorkloadDetailPage command palette deep links', () => {
     expect(dialogs[dialogs.length - 1]!.props('open')).toBe(true)
   })
 
+  // The projection and the service are two queries and they race. A watcher that fired on the
+  // projection alone would find no service, open nothing, and still have the ?confirm= param
+  // stripped underneath it — so the link would be silently lost and a reload could not repeat it.
+  it('waits for the service before acting on a Swarm deep link', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { confirm: 'restart' }
+
+    const { getService } = await import('@/api/services')
+
+    let releaseService: (svc: Service) => void = () => {}
+    vi.mocked(getService).mockImplementationOnce(
+      () => new Promise<Service>((resolve) => {
+        releaseService = resolve
+      }),
+    )
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // The projection has resolved and the service has not: nothing may open, and nothing may be
+    // consumed either.
+    for (const dialog of wrapper.findAllComponents(ConfirmDangerDialog)) {
+      expect(dialog.props('open')).toBe(false)
+    }
+
+    expect(routerMocks.replace).not.toHaveBeenCalled()
+
+    releaseService(serviceFixture)
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ConfirmDangerDialog)[0]!.props('open')).toBe(true)
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
   it('never executes restart directly from a deep link — it only opens the confirmation', async () => {
     sessionMocks.isAdmin.value = true
     routeMocks.query = { confirm: 'restart' }
@@ -554,7 +589,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
       name: 'web',
       project: 'media',
       updateState: null,
-      refreshBlockedReason: 'digest refresh is not available for this workload type',
+      refreshBlockedReason: 'this node cannot refresh this Compose project',
     })
   })
 
@@ -579,9 +614,9 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(listTasks).not.toHaveBeenCalled()
   })
 
-  // Every action in the bar posts to /api/services/{id}, and this workload has no service id. An
+  // Restart and Inspect post to /api/services/{id}, and this workload has no service id. An
   // enabled button would send an empty one, which the tasks endpoint reads as "no filter".
-  it.each(['Restart', 'Refresh digest', 'Inspect'])(
+  it.each(['Restart', 'Inspect'])(
     'disables %s, which has no equivalent for this workload type',
     async (label) => {
       sessionMocks.isAdmin.value = true
@@ -592,6 +627,56 @@ describe('WorkloadDetailPage per-type rendering', () => {
       expectActionDisabled(wrapper, label, 'Not available for this workload type')
     },
   )
+
+  // Refresh digest does have an equivalent as of v0.6 Phase 6 — a workload-scoped endpoint — so
+  // when it is unavailable the bar states the server's own reason rather than the workload kind.
+  it('disables Refresh digest with the reason the server gave', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Refresh digest', 'this node cannot refresh this Compose project')
+  })
+
+  // The refresh that does exist goes to the workload endpoint, behind the confirmation that shows
+  // the exact command — sending a `cmp_` id to /api/services/{id} would address nothing.
+  it('dispatches a Compose refresh to the workload endpoint after confirmation', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      id: composeId,
+      type: 'compose',
+      name: 'web',
+      project: 'media',
+      updateState: 'update-available',
+      refreshBlockedReason: null,
+      refreshCommand: ['/usr/local/lib/docker/cli-plugins/docker-compose', 'up', '--detach'],
+    })
+
+    const { refreshDigest, refreshWorkloadDigest } = await import('@/api/mutations')
+    vi.mocked(refreshDigest).mockClear()
+    vi.mocked(refreshWorkloadDigest).mockClear().mockResolvedValue({
+      operationId: 'op-1',
+      status: 'accepted',
+      message: 'compose digest refresh accepted',
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await actionButton(wrapper, 'Refresh digest').find('button').trigger('click')
+
+    expect(refreshWorkloadDigest).not.toHaveBeenCalled()
+
+    wrapper.findComponent({ name: 'ComposeRefreshDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(refreshWorkloadDigest).toHaveBeenCalledWith(composeId)
+    expect(refreshDigest).not.toHaveBeenCalled()
+  })
 
   // Logs and a terminal do exist for these kinds — per instance. The bar points there rather than
   // reading as "unavailable", which would send the operator looking for a feature that is present.

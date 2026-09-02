@@ -17,8 +17,8 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import WorkloadCard from './WorkloadCard.vue'
 import UpdateBadge from './UpdateBadge.vue'
 import type { Workload } from '@/api/workloads'
@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   invalidateQueries: vi.fn(),
   isAdmin: { value: false },
+  refreshDigest: vi.fn(),
+  refreshWorkloadDigest: vi.fn(),
 }))
 
 vi.mock('@/composables/useSession', () => ({
@@ -55,7 +57,8 @@ vi.mock('@/api/client', () => ({
 vi.mock('@/api/mutations', () => ({
   restartService: vi.fn(),
   deleteService: vi.fn(),
-  refreshDigest: vi.fn(),
+  refreshDigest: mocks.refreshDigest,
+  refreshWorkloadDigest: mocks.refreshWorkloadDigest,
 }))
 
 vi.mock('@/api/services', () => ({
@@ -74,9 +77,19 @@ vi.mock('@/api/audit', () => ({
   auditKeys: { all: ['audit'] },
 }))
 
-vi.mock('reka-ui', () => {
+vi.mock('@/api/workloads', () => ({
+  workloadKeys: { all: ['workloads'] },
+}))
+
+// Partially mocked: the card's own dropdown is replaced with pass-through elements so the overflow
+// menu's items are assertable without a portal, while everything else — the AlertDialog primitives
+// the Compose refresh confirmation is built from — stays real. Replacing the whole module made the
+// card unmountable the moment it gained a dialog.
+vi.mock('reka-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('reka-ui')>()
   const passThrough = { template: '<div><slot /></div>' }
   return {
+    ...actual,
     DropdownMenuRoot: passThrough,
     DropdownMenuTrigger: passThrough,
     DropdownMenuPortal: passThrough,
@@ -123,6 +136,15 @@ const stubs = {
   UpdateBadge: true,
 }
 
+// One mount, so every case differs only in the workload it is given — thirty copies of the same
+// options object made the interesting line hard to find and drifted whenever the stubs changed.
+function mountCard(target: Workload = workload) {
+  return mount(WorkloadCard, {
+    props: { workload: target },
+    global: { stubs, plugins: [makeTestI18n()] },
+  })
+}
+
 function terminalItem(wrapper: ReturnType<typeof mount>) {
   return wrapper.findAll('button.ovf-item').find((b) => b.text().includes('Terminal'))!
 }
@@ -151,10 +173,7 @@ describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -164,10 +183,7 @@ describe('WorkloadCard terminal action gating', () => {
   it('enables the Terminal menu item for an admin when the agent is online', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeUndefined()
@@ -176,10 +192,7 @@ describe('WorkloadCard terminal action gating', () => {
   it('disables the Terminal menu item when the agent is offline, regardless of role', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ stale: true, refreshBlockedReason: 'an agent backing this workload is offline' }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ stale: true, refreshBlockedReason: 'an agent backing this workload is offline' }))
 
     const item = terminalItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -193,10 +206,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
   it('disables Restart for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
@@ -206,10 +216,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
   it('enables Restart for an admin when the agent is online', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('disabled')).toBeUndefined()
@@ -218,10 +225,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
   it('disables the Remove menu item for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const item = removeItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -231,10 +235,7 @@ describe('WorkloadCard restart/remove admin gating', () => {
   it('enables the Remove menu item for an admin on an unprotected, online service', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const item = removeItem(wrapper)
     expect(item.attributes('disabled')).toBeUndefined()
@@ -251,16 +252,13 @@ describe('WorkloadCard Swarm-only action gating', () => {
     name: 'web',
     project: 'media',
     updateState: 'update-available',
-    refreshBlockedReason: 'digest refresh is not available for this workload type',
+    refreshBlockedReason: 'this node cannot refresh this Compose project',
   })
 
   it('disables Restart on a Compose workload and says why', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
@@ -272,25 +270,25 @@ describe('WorkloadCard Swarm-only action gating', () => {
   it('disables Remove on a Compose workload and says why', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
     const item = removeItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
     expect(item.text()).toContain('Available for Swarm services only')
   })
 
-  it('offers no digest refresh on a Compose workload', () => {
+  // A Compose workload's refresh is disabled by whatever the server said about it, verbatim — not
+  // by "Swarm services only", which stopped being true in v0.6 Phase 6.
+  it('shows the server\u2019s own reason when a Compose refresh is unavailable', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
-    expect(wrapper.findAll('button').some((b) => b.text().includes('Refresh digest'))).toBe(false)
+    const btn = refreshDigestButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+      'this node cannot refresh this Compose project',
+    )
   })
 
   // Logs, Inspect and Terminal open the runtime drawer against a *service* id, which a Compose or
@@ -303,10 +301,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
   ])('disables %s on a Compose workload', (_label, find) => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
     const el = find(wrapper)
     expect(el.attributes('disabled')).toBeDefined()
@@ -322,10 +317,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
   ])('%s', (_label, updateState, expected) => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ type: 'compose', updateState }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ type: 'compose', updateState }))
 
     expect(wrapper.findComponent(UpdateBadge).props('updateStatus')).toBe(expected)
   })
@@ -338,10 +330,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText } })
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
     await copyIdItem(wrapper).trigger('click')
 
@@ -355,10 +344,7 @@ describe('WorkloadCard Swarm-only action gating', () => {
   it('offers no Stop action yet', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: composeWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(composeWorkload)
 
     expect(wrapper.findAll('button.ovf-item').some((b) => b.text().includes('Stop'))).toBe(false)
   })
@@ -376,10 +362,7 @@ describe('WorkloadCard force refresh override', () => {
   it('stays available for an admin on a semver-pinned workload', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: semverPinned },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(semverPinned)
 
     expect(forceRefreshItem(wrapper).attributes('disabled')).toBeUndefined()
   })
@@ -387,10 +370,7 @@ describe('WorkloadCard force refresh override', () => {
   it('is blocked while the agent is offline', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: { ...semverPinned, stale: true } },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard({ ...semverPinned, stale: true })
 
     expect(forceRefreshItem(wrapper).attributes('disabled')).toBeDefined()
   })
@@ -398,10 +378,7 @@ describe('WorkloadCard force refresh override', () => {
   it('is blocked for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: semverPinned },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(semverPinned)
 
     expect(forceRefreshItem(wrapper).attributes('disabled')).toBeDefined()
   })
@@ -412,19 +389,14 @@ describe('WorkloadCard force refresh override', () => {
   it('is blocked while the instances run different images', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: {
-        workload: {
+    const wrapper = mountCard({
           ...semverPinned,
           imageState: 'mixed',
           imageRef: '',
           imageRefs: ['api:1.2', 'api:1.3'],
           refreshBlockedReason:
             'the backing instances run different images; there is no single current digest to refresh',
-        },
-      },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+        })
 
     const item = forceRefreshItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -456,10 +428,7 @@ describe('WorkloadCard protected workloads', () => {
   it('blocks Remove on a protected workload and names the label', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ protected: true }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ protected: true }))
 
     const item = removeItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
@@ -473,16 +442,11 @@ describe('WorkloadCard mixed images', () => {
   it('says how many images are in play instead of picking one', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: {
-        workload: withWorkload({
+    const wrapper = mountCard(withWorkload({
           imageRef: '',
           imageState: 'mixed',
           imageRefs: ['nginx:1.27', 'nginx:1.28'],
-        }),
-      },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+        }))
 
     expect(wrapper.find('.img').text()).toBe('2 different images')
   })
@@ -507,10 +471,7 @@ describe('WorkloadCard in-flight update gating', () => {
   it('disables Restart while an update is in flight', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: inFlightWorkload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(inFlightWorkload)
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
@@ -522,10 +483,7 @@ describe('WorkloadCard in-flight update gating', () => {
   it('enables Restart when no update is in flight', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard()
 
     const btn = restartButton(wrapper)
     expect(btn.attributes('disabled')).toBeUndefined()
@@ -539,10 +497,7 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
   it('disables Refresh digest for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ updateState: 'update-available' }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
@@ -552,12 +507,7 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
   it('disables Refresh digest while an update is in flight', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: {
-        workload: withWorkload({ rolloutState: 'updating', updateState: 'update-available' }),
-      },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ rolloutState: 'updating', updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
     expect(btn.attributes('disabled')).toBeDefined()
@@ -569,10 +519,7 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
   it('enables Refresh digest for an admin with no blockers', () => {
     mocks.isAdmin.value = true
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ updateState: 'update-available' }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ updateState: 'update-available' }))
 
     const btn = refreshDigestButton(wrapper)
     expect(btn.attributes('disabled')).toBeUndefined()
@@ -581,13 +528,70 @@ describe('WorkloadCard refresh-digest admin and in-flight gating', () => {
   it('disables the Force refresh menu item for a viewer', () => {
     mocks.isAdmin.value = false
 
-    const wrapper = mount(WorkloadCard, {
-      props: { workload: withWorkload({ updateState: 'semver-pinned' }) },
-      global: { stubs, plugins: [makeTestI18n()] },
-    })
+    const wrapper = mountCard(withWorkload({ updateState: 'semver-pinned' }))
 
     const item = forceRefreshItem(wrapper)
     expect(item.attributes('disabled')).toBeDefined()
     expect(item.text()).toContain('Admin role required')
+  })
+})
+
+// A Compose workload's refresh is a different operation behind the same label: it runs the pinned
+// plugin on the node that owns the project, through an endpoint keyed on the workload id. Sending
+// it to /api/services/{id} would address a service that does not exist.
+describe('WorkloadCard Compose digest refresh', () => {
+  const refreshable = withWorkload({
+    id: 'cmp_media_web',
+    type: 'compose',
+    name: 'web',
+    project: 'media',
+    updateState: 'update-available',
+    refreshBlockedReason: null,
+    refreshCommand: ['/usr/local/lib/docker/cli-plugins/docker-compose', 'up', '--detach'],
+  })
+
+  beforeEach(() => {
+    mocks.refreshDigest.mockReset().mockResolvedValue({})
+    mocks.refreshWorkloadDigest.mockReset().mockResolvedValue({})
+  })
+
+  it('offers the refresh when the node reported a command', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(refreshable)
+
+    expect(refreshDigestButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  // Without a command there is nothing for the confirmation to show, and a preflight that cannot
+  // say what will run is worse than an absent action.
+  it('refuses the refresh when the node reported no command', () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard({ ...refreshable, refreshCommand: undefined })
+
+    const btn = refreshDigestButton(wrapper)
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.element.parentElement?.getAttribute('title')).toBe(
+      'This node has not reported the command a refresh would run',
+    )
+  })
+
+  // The click opens the confirmation; it does not dispatch. A `compose up` on someone's node is
+  // exactly the class of action the dangerous-action preflight exists for.
+  it('confirms before dispatching, then calls the workload endpoint', async () => {
+    mocks.isAdmin.value = true
+
+    const wrapper = mountCard(refreshable)
+
+    await refreshDigestButton(wrapper).trigger('click')
+
+    expect(mocks.refreshWorkloadDigest).not.toHaveBeenCalled()
+
+    wrapper.findComponent({ name: 'ComposeRefreshDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.refreshWorkloadDigest).toHaveBeenCalledWith('cmp_media_web')
+    expect(mocks.refreshDigest).not.toHaveBeenCalled()
   })
 })

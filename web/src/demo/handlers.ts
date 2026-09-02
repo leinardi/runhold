@@ -64,6 +64,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/nodes\/([^/]+)$/, m => req(adapter.getNodeData(m[1]), 'node', m[1])],
   // Workloads
   ['GET', /^\/api\/workloads$/, (_, p) => adapter.listWorkloadsData(p)],
+  ['POST', /^\/api\/workloads\/([^/]+)\/refresh-digest$/, m => adapter.demoComposeRefreshData(m[1])],
   ['GET', /^\/api\/workloads\/([^/]+)$/, m => req(adapter.getWorkloadData(m[1]), 'workload', m[1])],
   // Services
   ['GET', /^\/api\/services$/, (_, p) => adapter.listServicesData(p)],

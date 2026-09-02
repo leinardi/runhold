@@ -24,6 +24,7 @@ import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
 import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget, DLNodePrune } from './dataset'
+import { ApiError } from '@/api/errors'
 import { DL } from './dataset'
 import { formatPruneResultDetail } from '@/lib/pruneFormat'
 import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
@@ -697,6 +698,15 @@ const NODE_BY_ID = new Map(ALL_NODES.map(n => [n.nodeId, n]))
 const SERVICE_BY_ID = new Map(ALL_SERVICES.map(s => [s.serviceId, s]))
 const TASK_BY_ID = new Map(ALL_TASKS.map(t => [t.taskId, t]))
 const CONTAINER_BY_ID = new Map(ALL_CONTAINERS.map(c => [c.containerId, c]))
+
+// Which fixture workload a container backs, by the container's own API id.
+//
+// Built from the dataset's explicit `workload` field rather than matched on names: a standalone
+// container's name and the workload it backs are routinely different (`open-speed-test` backs
+// `speedtest`), and a name match would silently drop that workload's image-policy state.
+const DL_WORKLOAD_BY_CONTAINER_ID = new Map(
+  DL.containers.map(c => [containerId(c.id), DL.workloads.find(w => w.id === c.workload)]),
+)
 const NETWORK_BY_ID = new Map(ALL_NETWORKS.map(n => [n.networkId, n]))
 const CONFIG_BY_ID = new Map(ALL_CONFIGS.map(c => [c.configId, c]))
 const SECRET_BY_ID = new Map(ALL_SECRETS.map(s => [s.secretId, s]))
@@ -917,26 +927,94 @@ function groupImages(group: Container[]): Pick<Workload, 'imageRef' | 'imageStat
   return { imageRef: refs[0] ?? '', imageState: 'uniform' }
 }
 
+// COMPOSE_REFRESH_UNCONFIGURED are the fixture projects the agent has no compose_projects entry
+// for, so the node reports it cannot refresh them.
+//
+// The refusal is per project rather than per node: an explicit configuration entry is the sole
+// identity gate (roadmap §16.6), and a project nobody configured stays fully observable with the
+// action disabled and its reason shown — which is the state most Compose projects are actually in.
+const COMPOSE_REFRESH_UNCONFIGURED = new Set(['infra'])
+
+// composeRefreshCommand is the argv the node would report for a configured project — the same shape
+// internal/composecli builds, since the dialog that authorizes a refresh shows exactly this.
+function composeRefreshCommand(project: string, service: string, scale: number): string[] {
+  return [
+    '/usr/local/lib/docker/cli-plugins/docker-compose',
+    '--project-name', project,
+    '--project-directory', `/srv/compose/${project}`,
+    '--file', `/srv/compose/${project}/compose.yaml`,
+    'up', '--detach', '--pull', 'always', '--no-deps', '--no-build',
+    '--scale', `${service}=${scale}`,
+    service,
+  ]
+}
+
+// composeRefreshAvailability answers, for a Compose workload, what the server's projection would:
+// either the sentence explaining why a refresh is unavailable, or the command a refresh would run.
+function composeRefreshAvailability(
+  workload: Pick<Workload, 'type' | 'project' | 'name' | 'imageState'>,
+  stale: boolean,
+  running: number,
+): Pick<Workload, 'refreshBlockedReason' | 'refreshCommand'> {
+  if (workload.imageState === 'mixed') {
+    return {
+      refreshBlockedReason:
+        'the backing instances run different images; there is no single current digest to refresh',
+    }
+  }
+
+  if (stale) return { refreshBlockedReason: 'an agent backing this workload is offline' }
+
+  if (workload.type !== 'compose' || !workload.project) {
+    // A standalone container has no declaration for a re-resolved digest to land in, so knowing its
+    // image moved is as far as Runhold goes.
+    return { refreshBlockedReason: 'digest refresh is not available for this workload type' }
+  }
+
+  if (COMPOSE_REFRESH_UNCONFIGURED.has(workload.project)) {
+    return { refreshBlockedReason: 'this node cannot refresh this Compose project' }
+  }
+
+  if (running < 1) {
+    // `--scale` is pinned to what is running, so there is nothing to pin and nothing to refresh —
+    // the same answer derive.go gives below one instance.
+    return { refreshBlockedReason: 'this workload has no running instance to refresh' }
+  }
+
+  return {
+    refreshBlockedReason: null,
+    refreshCommand: composeRefreshCommand(workload.project, workload.name, running),
+  }
+}
+
 function containerToWorkload(cont: Container, group: Container[]): Workload {
   const agentIds = uniqueStrings(group.map(c => c.agentId))
   const running = group.filter(c => c.status === 'running').length
   const stale = agentOffline(agentIds)
   const images = groupImages(group)
+  const identity = containerIdentity(cont)
+
+  // The fixture workload behind this group, which is where its image-policy state lives. As of
+  // v0.6 Phase 6.2 a Compose service and a standalone container both carry one, exactly as a Swarm
+  // service does — the scan builds a check target per distinct image, platform and policy.
+  const declared = DL_WORKLOAD_BY_CONTAINER_ID.get(cont.containerId)
 
   return {
-    ...containerIdentity(cont),
+    ...identity,
     ...images,
+    ...composeRefreshAvailability(
+      { ...identity, imageState: images.imageState },
+      stale,
+      running,
+    ),
     status: groupStatus(cont, group, running),
     replicasDesired: group.length,
     replicasRunning: running,
     imageDigest: null,
-    // Compose and standalone image checks are v0.6 Phase 6 — unpopulated rather than defaulted, so
-    // the demo does not claim an answer the product does not have yet.
-    updateState: null,
+    updateState: images.imageState === 'mixed'
+      ? null
+      : getServiceUpdateState('', declared?.update ?? ''),
     rolloutState: null,
-    refreshBlockedReason: images.imageState === 'mixed'
-      ? 'the backing instances run different images; there is no single current digest to refresh'
-      : 'digest refresh is not available for this workload type',
     flags: stale ? ['agent-offline'] : [],
     nodes: uniqueStrings(group.map(c => nodeHostname(c.nodeId))),
     agentIds,
@@ -1402,6 +1480,26 @@ export function demoActionData(): ActionAccepted {
     status: 'accepted',
     message: 'Demo mode — no action taken',
   }
+}
+
+// The Compose refresh's 202 echoes back the argv the node will run, so the dialog that authorized
+// it and the response describing it cannot disagree.
+//
+// A workload the projection refuses is refused here too, with that same sentence and the same 409
+// the real endpoint answers — demo mode is where the refusal path is looked at, and answering
+// "accepted" for something the product declines would teach the wrong thing about it.
+export function demoComposeRefreshData(
+  workloadId: string,
+): ActionAccepted & { command?: string[] } {
+  const workload = getWorkloadData(workloadId)
+
+  if (!workload) throw new ApiError(404, 'not_found', `demo: workload '${workloadId}' not found`)
+
+  if (workload.refreshBlockedReason) {
+    throw new ApiError(409, 'refresh_blocked', workload.refreshBlockedReason)
+  }
+
+  return { ...demoActionData(), command: workload.refreshCommand }
 }
 
 function demoRefreshRuns(id: string): RefreshRun[] {

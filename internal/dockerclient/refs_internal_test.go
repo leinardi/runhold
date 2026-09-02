@@ -169,6 +169,62 @@ func TestContainerPlatform(t *testing.T) {
 	}
 }
 
+// TestApplyImageFacts covers the platform fallback that makes a Compose digest refresh reachable on
+// a classic-graphdriver daemon.
+//
+// Only a daemon using the containerd image store populates Summary.ImageManifestDescriptor, so on
+// the more common configuration the container's platform is unknown — and an unknown platform
+// refuses every refresh, because the image check it was made against cannot be tied to what is
+// running. The image's own inspect answers the same question about the same image.
+func TestApplyImageFacts(t *testing.T) {
+	t.Parallel()
+
+	// The descriptor answered, so the image inspect must not overwrite it.
+	info := ContainerInfo{PlatformOS: "linux", PlatformArch: "arm64"}
+	applyImageFacts(&info, imageFacts{os: "linux", arch: "amd64"})
+
+	if info.PlatformOS != "linux" || info.PlatformArch != "arm64" {
+		t.Errorf("descriptor overridden: got %q/%q, want linux/arm64",
+			info.PlatformOS, info.PlatformArch)
+	}
+
+	// The descriptor said nothing, so the image's own platform stands in.
+	info = ContainerInfo{}
+	applyImageFacts(&info, imageFacts{os: "linux", arch: "amd64"})
+
+	if info.PlatformOS != "linux" || info.PlatformArch != "amd64" {
+		t.Errorf("fallback: got %q/%q, want linux/amd64", info.PlatformOS, info.PlatformArch)
+	}
+
+	// Neither source answered: unknown, never the node's platform.
+	info = ContainerInfo{}
+	applyImageFacts(&info, imageFacts{})
+
+	if info.PlatformOS != "" || info.PlatformArch != "" {
+		t.Errorf("no source: got %q/%q, want empty/empty", info.PlatformOS, info.PlatformArch)
+	}
+
+	// A half-answer names no platform, and keeping the half would be reported as a known one.
+	info = ContainerInfo{PlatformOS: "linux"}
+	applyImageFacts(&info, imageFacts{os: "", arch: "amd64"})
+
+	if info.PlatformOS != "" || info.PlatformArch != "" {
+		t.Errorf("half answer: got %q/%q, want empty/empty", info.PlatformOS, info.PlatformArch)
+	}
+
+	// The digests still come from the inspect, and an image with none leaves them empty.
+	info = ContainerInfo{ImageRef: "registry.example/app:1"}
+	applyImageFacts(&info, imageFacts{
+		repoDigests: []string{"registry.example/app@sha256:abc"},
+		os:          "linux",
+		arch:        "amd64",
+	})
+
+	if info.ImageDigest != "registry.example/app@sha256:abc" {
+		t.Errorf("digest: got %q", info.ImageDigest)
+	}
+}
+
 // TestResolveServiceNetworkRefs_IDsAndNamesNotGuessed is the core of ObjectRef's contract: a
 // declared network target may be an ID or a name, and only the ones Docker resolved into an
 // endpoint carry a definite ID. An unresolvable target must be reported as a name, never as an ID

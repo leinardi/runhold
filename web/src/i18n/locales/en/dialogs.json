@@ -72,6 +72,19 @@
         "monitor": "policy: monitor-only",
         "disabled": "policy: do-not-auto-update"
       }
+    },
+    "composeRefresh": {
+      "title": "Refresh digest for {name}?",
+      "description": "Runhold runs the pinned Compose plugin on the node that owns this project, re-resolving the same image tag against its registry. Your Compose files are not edited.",
+      "project": "Project",
+      "instancesLabel": "Instances",
+      "instances": "{count} running instance(s)",
+      "instancesOnNodes": "{count} running instance(s) on {nodes}",
+      "image": "Image",
+      "willHappen": "Compose pulls the tag again and recreates the service at {count} instance(s). Dependencies and builds stay off, so only the resolved digest changes.",
+      "commandLabel": "Command the node will run",
+      "scope": "Runtime action — the declared deployment is not changed.",
+      "confirm": "Refresh digest"
     }
   }
 }
