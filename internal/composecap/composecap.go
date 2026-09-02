@@ -51,6 +51,16 @@ const (
 	MaxReasonBytes = 512
 	// MaxProjectNameBytes bounds a project name, which is likewise operator-controlled.
 	MaxProjectNameBytes = 255
+	// MaxCommandArgs and MaxCommandArgBytes bound the reported command. The argv is built from
+	// operator-configured paths, so both its length and each element are that operator's to choose
+	// and neither is this controller's to store unbounded. A command past either bound is dropped
+	// rather than truncated: half a command shown in a confirmation dialog would describe an
+	// operation nobody is about to run.
+	MaxCommandArgs     = 64
+	MaxCommandArgBytes = 512
+	// MaxInvocationBytes bounds one project's whole invocation, so the per-element limits cannot
+	// multiply into a report no connection can carry.
+	MaxInvocationBytes = 8 * 1024
 )
 
 // errBlankHost marks an advertised credential with no host. It is never returned to a caller — it
@@ -91,6 +101,20 @@ type Project struct {
 	ProjectName     string `json:"projectName"`
 	RefreshEligible bool   `json:"refreshEligible"`
 	Reason          string `json:"reason,omitempty"`
+	// Invocation is what the agent would run this project with, absent only the service and its
+	// instance count. It is what a confirmation dialog's command is rendered from — through the
+	// same argv builder the child process is started with, so the two cannot describe different
+	// commands.
+	Invocation *Invocation `json:"invocation,omitempty"`
+}
+
+// Invocation is the project half of a refresh command, as the agent reported it.
+type Invocation struct {
+	Plugin      string   `json:"plugin"`
+	WorkingDir  string   `json:"workingDir"`
+	ConfigFiles []string `json:"configFiles,omitempty"`
+	EnvFiles    []string `json:"envFiles,omitempty"`
+	Profiles    []string `json:"profiles,omitempty"`
 }
 
 // Sanitize turns what an agent sent into what the controller is willing to store.
@@ -147,12 +171,61 @@ func Sanitize(report *wire.ComposeCapability) (*Capability, bool) {
 			ProjectName:     name,
 			RefreshEligible: project.RefreshEligible,
 			Reason:          truncate(project.Reason, MaxReasonBytes),
+			Invocation:      sanitizeInvocation(project.Invocation),
 		})
 	}
 
 	sanitizeCredentials(capability, report.CredentialHosts)
 
 	return capability, true
+}
+
+// sanitizeInvocation bounds the reported invocation, or drops it whole.
+//
+// Dropped rather than trimmed, and that is the difference that matters: this is rendered to an
+// operator as "here is what will run", and an invocation missing one of its config files would
+// describe a different command than the one being authorized. An absent one costs the dialog a
+// detail; a wrong one costs it its only purpose.
+func sanitizeInvocation(reported *wire.ComposeProjectInvocation) *Invocation {
+	if reported == nil {
+		return nil
+	}
+
+	total := 0
+
+	for _, list := range [][]string{
+		{reported.Plugin, reported.WorkingDir},
+		reported.ConfigFiles,
+		reported.EnvFiles,
+		reported.Profiles,
+	} {
+		if len(list) > MaxCommandArgs {
+			return nil
+		}
+
+		for _, value := range list {
+			if value == "" || utf8.RuneCountInString(value) > MaxCommandArgBytes {
+				return nil
+			}
+
+			total += len(value)
+		}
+	}
+
+	// A whole-invocation bound on top of the per-element one. Sixty-four projects each at the
+	// element limits would be a report far past what one message may carry, and a report that large
+	// does not get refused politely — it drops the connection.
+	if total > MaxInvocationBytes {
+		return nil
+	}
+
+	return &Invocation{
+		Plugin:      reported.Plugin,
+		WorkingDir:  reported.WorkingDir,
+		ConfigFiles: slices.Clone(reported.ConfigFiles),
+		EnvFiles:    slices.Clone(reported.EnvFiles),
+		Profiles:    slices.Clone(reported.Profiles),
+	}
 }
 
 // sanitizeCredentials normalizes the advertised registry hosts and drops what cannot be one.

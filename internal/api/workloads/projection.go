@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
@@ -117,10 +118,32 @@ func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
 	return snap, nil
 }
 
+// SessionSource reports an agent's live hub session.
+//
+// A stored capability report is current only when it belongs to the connection that is up now, so
+// this is what turns a present report into an authoritative one. Satisfied by *hub.Hub; nil is
+// valid and means nothing is eligible, since a report that cannot be tied to a live connection is
+// not evidence about now.
+type SessionSource interface {
+	CurrentSessionID(agentID string) (string, bool)
+}
+
 // lookups are the indexes the derivation needs, built once per request.
 type lookups struct {
 	agentStatus map[string]string
-	nodeName    map[string]string
+	// agentProtocol is what each agent advertises about itself, which is how "this agent will never
+	// report Compose capability" is told apart from "it has not reported yet".
+	agentProtocol map[string]int
+	// composeCapability is each agent's stored capability report, absent for an agent that has not
+	// sent one for its current session. Absence is never read as ineligible.
+	composeCapability map[string]*composecap.Capability
+	// composeReportSession is the hub session each stored report was made on, and composeSession is
+	// the agent's live one. Both, because the fence is enforced in two places: the hub clears the
+	// column on connect, and a reader still compares — a clear that failed and was logged, or a row
+	// read concurrently with a reconnect, must not be able to produce an eligible answer.
+	composeReportSession map[string]string
+	composeSession       map[string]string
+	nodeName             map[string]string
 	// nodeAgent maps a Swarm node to the agent running on it, matched by hostname.
 	//
 	// A task's own agent_id is the agent that *reported* the snapshot — usually a manager — not
@@ -142,14 +165,18 @@ type lookups struct {
 	composeAuthority *consumers.ComposeAuthority
 }
 
-func buildLookups(snap *snapshot, defaults labels.Defaults) *lookups {
+func buildLookups(snap *snapshot, defaults labels.Defaults, presence SessionSource) *lookups {
 	lkp := &lookups{
-		agentStatus:    make(map[string]string, len(snap.agents)),
-		nodeName:       make(map[string]string, len(snap.nodes)),
-		nodeAgent:      make(map[string]string, len(snap.nodes)),
-		tasksByService: make(map[string][]*db.Task),
-		checksByRef:    make(map[string][]db.ImageCheck),
-		imageDefaults:  defaults,
+		agentStatus:          make(map[string]string, len(snap.agents)),
+		agentProtocol:        make(map[string]int, len(snap.agents)),
+		composeCapability:    composeCapabilities(snap.agents),
+		composeReportSession: make(map[string]string, len(snap.agents)),
+		composeSession:       make(map[string]string, len(snap.agents)),
+		nodeName:             make(map[string]string, len(snap.nodes)),
+		nodeAgent:            make(map[string]string, len(snap.nodes)),
+		tasksByService:       make(map[string][]*db.Task),
+		checksByRef:          make(map[string][]db.ImageCheck),
+		imageDefaults:        defaults,
 	}
 
 	for idx := range snap.imageChecks {
@@ -158,7 +185,21 @@ func buildLookups(snap *snapshot, defaults labels.Defaults) *lookups {
 	}
 
 	for idx := range snap.agents {
-		lkp.agentStatus[snap.agents[idx].AgentID] = snap.agents[idx].Status
+		agent := &snap.agents[idx]
+
+		lkp.agentStatus[agent.AgentID] = agent.Status
+		lkp.agentProtocol[agent.AgentID] = agent.ProtocolVersion
+
+		if agent.ComposeCapabilitySession.Valid {
+			lkp.composeReportSession[agent.AgentID] = agent.ComposeCapabilitySession.String
+		}
+
+		if presence != nil {
+			session, connected := presence.CurrentSessionID(agent.AgentID)
+			if connected {
+				lkp.composeSession[agent.AgentID] = session
+			}
+		}
 	}
 
 	agentByHostname := make(map[string]string, len(snap.agents))
@@ -190,6 +231,17 @@ func buildLookups(snap *snapshot, defaults labels.Defaults) *lookups {
 	}
 
 	return lkp
+}
+
+// composeQuery is what the capability decision is made from, assembled per agent and project.
+func (lkp *lookups) composeQuery(agentID, project string) composecap.Query {
+	return composecap.Query{
+		ProtocolVersion: lkp.agentProtocol[agentID],
+		Capability:      lkp.composeCapability[agentID],
+		ReportSession:   lkp.composeReportSession[agentID],
+		CurrentSession:  lkp.composeSession[agentID],
+		ProjectName:     project,
+	}
 }
 
 // composeOneOffLabel marks a container started by `docker compose run`. Such a container is a

@@ -30,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -67,12 +68,28 @@ type Operations interface {
 // RefreshTrigger is a function the executor calls to request an immediate inventory refresh.
 type RefreshTrigger func()
 
+// ComposeRefresher runs a dispatched Compose digest refresh.
+//
+// Nil is a valid state: an executor built without one refuses the action rather than pretending to
+// have run it. Production wires it on every agent image, since whether Compose can actually run is
+// the refresher's own answer — a plugin that is not installed is a refusal with that reason, which
+// is more useful than an action the executor claims not to know.
+//
+// A function rather than an Operations method because it is not a Docker call: it runs a bounded
+// child process with its own preflight, postcondition and terminal state, and the interface every
+// other action shares has nowhere to put any of that.
+type ComposeRefresher func(
+	ctx context.Context,
+	request *wire.ComposeRefreshRequest,
+) (*wire.ComposeRefreshResult, error)
+
 // Executor dispatches action.request payloads to the local Docker engine.
 // A single mutex serializes all action executions so the Docker engine sees
 // at most one concurrent action per agent.
 type Executor struct {
 	ops     Operations
 	refresh RefreshTrigger
+	compose ComposeRefresher
 	mu      sync.Mutex
 }
 
@@ -82,6 +99,14 @@ func New(ops Operations, refresh RefreshTrigger) *Executor {
 		ops:     ops,
 		refresh: refresh,
 	}
+}
+
+// WithComposeRefresh wires the Compose digest refresh. An executor without one refuses the action,
+// which is the honest answer for an agent image that ships no Compose plugin.
+func (ex *Executor) WithComposeRefresh(refresher ComposeRefresher) *Executor {
+	ex.compose = refresher
+
+	return ex
 }
 
 // Execute runs the action described by req and returns a result payload.
@@ -167,6 +192,9 @@ func (ex *Executor) dispatch(
 		}
 
 		return wire.ActionResultPayload{Status: wire.ActionStatusSuccess}, nil
+
+	case wire.ActionComposeDigestRefresh:
+		return ex.dispatchComposeRefresh(ctx, req)
 
 	case wire.ActionNetworkRemove:
 		return removalResult(ex.ops.RemoveNetwork(ctx, req.TargetID), "remove network")
@@ -261,8 +289,58 @@ func removalResult(err error, action string) (wire.ActionResultPayload, error) {
 // agent at a time. Container stats sampling is the exception: it is read-only and deliberately
 // slow (the Docker stats endpoint returns the second of two collection cycles, ~1 s), so holding
 // the mutex for it would park restarts and removals behind a detail page's polling.
+// serializedAction says which actions take the executor's single mutex.
+//
+// Two do not. Stats is a read. A Compose refresh is excluded for the opposite reason: it can run
+// for minutes, and holding the mutex for that long would block every restart, stop and removal on
+// the node behind one image pull. Its own duplicate protection is stronger than the mutex anyway --
+// a second refresh of the same target is refused outright rather than queued, because waiting would
+// start it at the worst possible instant.
 func serializedAction(action wire.ActionType) bool {
-	return action != wire.ActionStatsContainers
+	return action != wire.ActionStatsContainers && action != wire.ActionComposeDigestRefresh
+}
+
+// dispatchComposeRefresh runs a Compose digest refresh and reports its terminal state.
+//
+// The result carries its own verdict, which is why the status here is read from it rather than
+// decided here: `partial` on the wire is both "some instances refreshed and some did not" and "the
+// agent could not tell", and only the result can say which.
+func (ex *Executor) dispatchComposeRefresh(
+	ctx context.Context,
+	req *wire.ActionRequestPayload,
+) (wire.ActionResultPayload, error) {
+	if ex.compose == nil {
+		return wire.ActionResultPayload{
+			Status: wire.ActionStatusFailure,
+			Error: &wire.ErrorPayload{
+				Code:    wire.ErrorCodeInternal,
+				Message: "this agent cannot run Compose refreshes",
+			},
+		}, nil
+	}
+
+	result, err := ex.compose(ctx, req.ComposeRefresh)
+	if err != nil {
+		return wire.ActionResultPayload{}, fmt.Errorf("compose digest refresh: %w", err)
+	}
+
+	return wire.ActionResultPayload{
+		Status:         composeStatus(result),
+		ComposeRefresh: result,
+	}, nil
+}
+
+// composeStatus is the wire status the agent's own terminal state calls for.
+func composeStatus(result *wire.ComposeRefreshResult) wire.ActionStatus {
+	state, known := composecli.TerminalStateOfResult(result)
+	if !known {
+		// A determination this build cannot resolve is not a success. The controller reads the
+		// determination itself and records `indeterminate`; `partial` is the status that does not
+		// claim more than that.
+		return wire.ActionStatusPartial
+	}
+
+	return state.Status
 }
 
 // statsParamContainerIDs is the stats.containers wire action's Params key: a comma-separated

@@ -1851,6 +1851,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workloads/{workloadId}/refresh-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-resolve a Compose workload's image tag against its registry
+         * @description Runs the pinned Compose plugin on the node that owns the workload, re-resolving its image tag to whatever the registry now serves. Compose workloads only: a Swarm service has `/api/services/{serviceId}/refresh-digest`, and a standalone container has no declaration for a re-resolved digest to land in.
+         *
+         *     The declared deployment is never edited. `up` runs with the instance count the node observed pinned, with dependencies and builds off, so the only thing that changes is which digest the same tag resolves to.
+         *
+         *     Accepted rather than completed: a cold pull takes minutes, so the response returns as soon as the operation is authorized and dispatched. Follow it through the audit event named by `operationId`, or through the workload's refresh history. `command` is exactly what the node will run — the same argv the child process is started with — so a confirmation dialog and the operation cannot describe different things.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workloadId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Refresh accepted and dispatched */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Audit row UUID for the dispatched action. */
+                            operationId: string;
+                            /** @enum {string} */
+                            status: "accepted";
+                            message: string;
+                            /** @description The exact command the node will run, argv element by argv element. Absent when the agent did not report an invocation for the project. */
+                            command?: string[];
+                        };
+                    };
+                };
+                /** @description Not a Compose workload. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description The refresh cannot run: the workload's instances disagree about their image, its node's agent is offline or cannot refresh the project, another operation holds the target, or an unresolved earlier outcome has quarantined it. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This controller cannot dispatch actions. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quarantines": {
         parameters: {
             query?: never;
@@ -2969,6 +3052,8 @@ export interface components {
             updateReason?: string | null;
             /** @description Docker's own Swarm rollout status verbatim — `updating`, `paused`, `completed`, `rollback_started` and friends — or null when Swarm is reporting no rollout, which is always the case for Compose and standalone workloads. Distinct from updateState: a service can be mid-rollback with a perfectly current image, or outdated with no rollout running. Clients gate overlapping mutations (restart, digest refresh) on this field. */
             rolloutState?: string | null;
+            /** @description The exact command a digest refresh of this workload would run on its node, argv element by argv element — what a confirmation dialog shows before authorizing it. Present only for a Compose workload whose node reported one; absent when a refresh is unavailable or the node has not said what it would run. */
+            refreshCommand?: string[];
             /** @description Why a digest refresh is unavailable for this workload, or null when it is not. */
             refreshBlockedReason?: string | null;
             /** @description Condition badges, from the fixed vocabulary in the design system. */

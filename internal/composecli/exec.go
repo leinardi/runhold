@@ -235,31 +235,45 @@ var serviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 // `--force-recreate`, `--remove-orphans` or a different `--scale` through, and each of those turns
 // this into a different operation than the one the preflight authorized.
 func upArgs(inv *Invocation) ([]string, error) {
-	if strings.TrimSpace(inv.Service) == "" {
+	return RefreshArgs(&inv.Project, inv.Service, inv.Scale)
+}
+
+// RefreshArgs is the argv of a Compose digest refresh, without the plugin itself.
+//
+// Exported because the operator has to be shown the exact command before authorizing it, and the
+// only way for the dialog and the child process to agree is for both to come from here. A second
+// renderer written for the UI would drift the moment either changes, and a preflight that shows a
+// command other than the one that runs is worse than showing none.
+func RefreshArgs(
+	project *config.ComposeProjectConfig,
+	service string,
+	scale int,
+) ([]string, error) {
+	if strings.TrimSpace(service) == "" {
 		return nil, refuse(ReasonNoTargetService, "the invocation names no Compose service")
 	}
 
 	// Compose's own name shape. The service is the argv's last bare positional, so a value starting
 	// with `-` would land as a flag-shaped token — which is precisely the "there is no argv left to
 	// widen" property this function's whole design rests on.
-	if !serviceNamePattern.MatchString(inv.Service) {
+	if !serviceNamePattern.MatchString(service) {
 		return nil, refuse(ReasonNoTargetService,
-			"%q is not a Compose service name", safeName(inv.Service))
+			"%q is not a Compose service name", safeName(service))
 	}
 
-	if inv.Scale < 1 {
+	if scale < 1 {
 		return nil, refuse(ReasonCLIFailed,
-			"the invocation carries no frozen instance count for %q", safeName(inv.Service))
+			"the invocation carries no frozen instance count for %q", safeName(service))
 	}
 
-	return projectArgs(&inv.Project,
+	return projectArgs(project,
 		"up",
 		"--detach",
 		"--pull", "always",
 		"--no-deps",
 		"--no-build",
-		"--scale", inv.Service+"="+strconv.Itoa(inv.Scale),
-		inv.Service,
+		"--scale", service+"="+strconv.Itoa(scale),
+		service,
 	), nil
 }
 

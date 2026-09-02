@@ -86,6 +86,14 @@ const (
 	ActionVolumeRemove  ActionType = "volume.remove"
 	ActionConfigRemove  ActionType = "config.remove"
 	ActionSecretRemove  ActionType = "secret.remove"
+
+	// ActionComposeDigestRefresh re-resolves one Compose service's tag against its registry by
+	// running the pinned Compose plugin on the owning node. It is its own action rather than a
+	// variant of service.image_digest_refresh: the Swarm one is a spec update the daemon
+	// reconciles, this one is a bounded child process with a preflight, a postcondition and a
+	// terminal state of its own -- and the two share neither their target vocabulary nor their
+	// time budget.
+	ActionComposeDigestRefresh ActionType = "compose.image_digest_refresh"
 )
 
 // ActionStatus is the outcome of an action reported in action.result.
@@ -249,6 +257,32 @@ type ComposeProjectCapability struct {
 	ProjectName     string `json:"projectName"`
 	RefreshEligible bool   `json:"refreshEligible"`
 	Reason          string `json:"reason,omitempty"`
+	// Invocation is what this agent would run the project with, absent only the service and its
+	// instance count — which belong to a workload rather than to a project.
+	//
+	// Reported rather than assumed because only the agent knows it: the plugin's pinned path, the
+	// project's working directory, its config and env files, its profiles. A controller rendering
+	// an approximation would show an operator a command that is not the one being authorized,
+	// which is worse than showing none — a dangerous-action preflight is only worth anything if
+	// the thing described is the thing that happens.
+	Invocation *ComposeProjectInvocation `json:"invocation,omitempty"`
+}
+
+// ComposeProjectInvocation is the project half of a refresh command.
+//
+// Paths, not a rendered string: the controller renders the command through the same argv builder
+// the child process is started with, so the two cannot drift. A rendered string would have to be
+// re-parsed to be extended with the service and count, and re-parsing an argv is how a quoted path
+// becomes two arguments.
+type ComposeProjectInvocation struct {
+	// Plugin is the absolute path of the pinned Compose plugin this agent would execute.
+	Plugin string `json:"plugin"`
+	// WorkingDir is the project directory; ConfigFiles and EnvFiles are relative to it, as the
+	// agent's own configuration stores them.
+	WorkingDir  string   `json:"workingDir"`
+	ConfigFiles []string `json:"configFiles,omitempty"`
+	EnvFiles    []string `json:"envFiles,omitempty"`
+	Profiles    []string `json:"profiles,omitempty"`
 }
 
 // ComposeCapabilityVersion is the current ComposeCapability schema version populated by this build.

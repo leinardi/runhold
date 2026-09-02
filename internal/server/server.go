@@ -183,7 +183,10 @@ func New(
 		inventoryCfg.CompletenessStaleAfter,
 		resourcesCfg.ReclaimCandidateAfter,
 	)
-	// Read-only projection of services, tasks and containers into deployable units (v0.6).
+	// Projection of services, tasks and containers into deployable units (v0.6), plus the one
+	// mutation a workload has of its own: the Compose digest refresh, which no other resource
+	// endpoint can express because its target is a project's service rather than any single
+	// container.
 	workloadsHdl := workloads.New(queries, engine, consumerProjector)
 	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor, consumerProjector)
 	// Removal dispatch is routed by the object's Docker scope against live session state, never by
@@ -236,6 +239,11 @@ func New(
 	}
 
 	refresher := maintenance.NewRefresher(queries, engine, agentDispatcher, bus)
+
+	// The workload handler dispatches Compose refreshes through the same dispatcher every other
+	// mutation uses and records them through the same refresher the scheduler writes with, so a
+	// manual Compose refresh and a scheduled one leave the same trail.
+	workloadsHdl.WithRefresh(agentDispatcher, refresher, agentHub)
 	pruner := maintenance.NewPruner(agentDispatcher)
 	locks := maintenance.NewLockManager()
 	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
@@ -696,6 +704,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 				adminRouter.Post("/services/{id}/restart", srv.servicesHdl.Restart)
 				adminRouter.Post("/services/{id}/refresh-digest", srv.servicesHdl.RefreshDigest)
+				adminRouter.Post(
+					"/workloads/{id}/refresh-digest",
+					srv.workloadsHdl.RefreshDigest,
+				)
 				adminRouter.Delete("/services/{id}", srv.servicesHdl.Remove)
 				adminRouter.Post(
 					"/quarantines/{targetType}/{targetId}/acknowledge",

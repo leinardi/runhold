@@ -288,7 +288,8 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	const query = `
 		SELECT a.agent_id, a.token_hash, a.hostname, a.os, a.arch, a.engine_version,
 		       a.swarm_role, a.status, a.enrolled_at, a.last_seen_at, a.last_error,
-		       a.offline_since, a.protocol_version, n.node_id
+		       a.offline_since, a.protocol_version, a.compose_capability,
+		       a.compose_capability_session, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
 		ORDER BY a.enrolled_at DESC`
@@ -459,13 +460,23 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		// be expected to report -- the consumer projection does -- would otherwise see every agent
 		// claiming to speak nothing.
 		protocolVersion int64
-		nodeID          sql.NullString
+		// composeCapability is the sanitized report for the agent's current session, NULL when it
+		// has not reported one. Selected here for the same reason protocolVersion is: a caller
+		// listing agents to decide what a node can be asked to do -- whether a Compose refresh may
+		// be offered at all -- would otherwise see every agent as having reported nothing.
+		composeCapability sql.NullString
+		// composeCapabilitySession is the hub session the report was made on. Selected with the
+		// report itself, because a report that cannot be tied to the agent's live session is not
+		// evidence about now -- and a reader that had the report but not its session would have to
+		// treat the fence as someone else's problem.
+		composeCapabilitySession sql.NullString
+		nodeID                   sql.NullString
 	)
 
 	err := row.Scan(
 		&agentID, &tokenHash, &hostname, &agentOS, &arch, &engineVersion,
 		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince,
-		&protocolVersion, &nodeID,
+		&protocolVersion, &composeCapability, &composeCapabilitySession, &nodeID,
 	)
 	if err != nil {
 		return Agent{}, fmt.Errorf("scan agent join row: %w", err)
@@ -477,18 +488,20 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 	}
 
 	agent := Agent{
-		AgentID:         agentID,
-		TokenHash:       tokenHash,
-		Hostname:        hostname,
-		OS:              agentOS,
-		Arch:            arch,
-		EngineVersion:   engineVersion,
-		SwarmRole:       swarmRole,
-		Status:          status,
-		EnrolledAt:      enrolledAt,
-		LastError:       lastError,
-		ProtocolVersion: int(protocolVersion),
-		NodeID:          nodeID,
+		AgentID:                  agentID,
+		TokenHash:                tokenHash,
+		Hostname:                 hostname,
+		OS:                       agentOS,
+		Arch:                     arch,
+		EngineVersion:            engineVersion,
+		SwarmRole:                swarmRole,
+		Status:                   status,
+		EnrolledAt:               enrolledAt,
+		LastError:                lastError,
+		ProtocolVersion:          int(protocolVersion),
+		ComposeCapability:        composeCapability,
+		ComposeCapabilitySession: composeCapabilitySession,
+		NodeID:                   nodeID,
 	}
 
 	if lastSeenAt.Valid {

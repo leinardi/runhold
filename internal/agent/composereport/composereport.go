@@ -211,6 +211,7 @@ func (b *Builder) Build(ctx context.Context) *wire.ComposeCapability {
 			ProjectName:     project.ProjectName,
 			RefreshEligible: reason == "",
 			Reason:          reason,
+			Invocation:      b.invocation(&project),
 		})
 	}
 
@@ -303,38 +304,36 @@ func (b *Builder) projectError(
 	return nil
 }
 
-// environment establishes once per report where this agent runs.
+// invocation is what this agent would run the project with, reported so an operator is shown the
+// real command rather than a controller-side approximation of it.
 //
-// A failed self-inspection leaves ContainerID empty on purpose: ProvePathIdentity refuses a
-// containerized agent that cannot identify itself, which is the honest answer. Substituting "assume
-// native" here would silently skip the proof for exactly the case it exists for.
-func (b *Builder) environment(ctx context.Context) composeprobe.Environment {
-	environment := composeprobe.Environment{
-		Containerized: composeprobe.DetectContainerized(b.options.Root),
-	}
-
-	if !environment.Containerized {
-		return environment
-	}
-
-	environment.ContainerID = composeprobe.DetectContainerID(b.options.Root)
-	if environment.ContainerID == "" || b.options.Mounts == nil {
-		return environment
-	}
-
-	mounts, err := b.options.Mounts(ctx, environment.ContainerID)
+// Paths rather than a rendered command: the controller renders through composecli's own argv
+// builder, the same code the child process is started with, so a preflight cannot describe a
+// command other than the one that runs.
+//
+// The plugin is reported at the path the agent would actually execute. A project whose plugin
+// cannot be resolved reports none, which is the honest answer for a project no invocation could be
+// built for.
+func (b *Builder) invocation(project *config.ComposeProjectConfig) *wire.ComposeProjectInvocation {
+	plugin, err := composeprobe.RequirePlugin(b.pluginPath())
 	if err != nil {
-		// The container is identified but its mounts could not be read, so nothing can be proven
-		// about any path. Clearing the ID routes this into the same refusal, with the same reason:
-		// the agent cannot show that what it reads is what the daemon reads.
-		environment.ContainerID = ""
-
-		return environment
+		return nil
 	}
 
-	environment.Mounts = mounts
+	return &wire.ComposeProjectInvocation{
+		Plugin:      plugin,
+		WorkingDir:  project.WorkingDir,
+		ConfigFiles: project.ConfigFiles,
+		EnvFiles:    project.EnvFiles,
+		Profiles:    project.Profiles,
+	}
+}
 
-	return environment
+// environment establishes once per report where this agent runs. See DetectEnvironment: the
+// refresh that acts on a capability judges path identity against the same answer.
+func (b *Builder) environment(ctx context.Context) composeprobe.Environment {
+	return composeprobe.DetectEnvironment(
+		ctx, b.options.Root, composeprobe.MountLookup(b.options.Mounts))
 }
 
 // reportCredentials advertises the registry hosts this agent holds an inline credential for.

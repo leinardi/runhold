@@ -22,6 +22,7 @@ package server_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -35,6 +36,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/workloadid"
 )
 
 const (
@@ -45,6 +47,12 @@ const (
 	auditTestVolumeName  = "vol-audit-coverage"
 	auditTestConfigID    = "cfg-audit-coverage"
 	auditTestSecretID    = "sec-audit-coverage"
+
+	// The Compose workload the digest-refresh case acts on: a project this agent reports it can
+	// refresh, and one running container labeled into it.
+	auditTestComposeProject   = "audit-compose"
+	auditTestComposeService   = "web"
+	auditTestComposeContainer = "cont-audit-compose"
 
 	// Distinct from testBootstrapToken so newLiveServer/enrollTestAgent see more
 	// than one token value across the package (keeps unparam satisfied).
@@ -173,6 +181,15 @@ var auditCoverageCases = []struct {
 		verify:     verifyQuarantineAcknowledgeAudit,
 	},
 	{
+		name:           "compose workload refresh digest",
+		method:         http.MethodPost,
+		path:           "/api/workloads/compose/refresh-digest",
+		specRoute:      "POST /api/workloads/{workloadId}/refresh-digest",
+		wantAction:     string(wire.ActionComposeDigestRefresh),
+		wantTargetType: audit.TargetComposeService,
+		verify:         verifyComposeRefreshAudit,
+	},
+	{
 		// Must run last: relies on the container/service remove cases above having already
 		// deleted the seeded inventory, so the digest-refresh job discovers zero targets and
 		// its async run completes almost immediately.
@@ -264,6 +281,163 @@ func startRecordingAgentResponder(
 	}()
 }
 
+// seedComposeCapability makes the agent say it can refresh the seeded Compose project.
+//
+// Capability is the agent's own statement about itself, and the controller refuses a refresh
+// without it — so a test that skipped this would be testing the refusal, not the dispatch.
+func seedComposeCapability(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	conn *websocket.Conn,
+) {
+	t.Helper()
+
+	sendTestMessage(t, ctx, conn, wire.TypeHeartbeat, wire.HeartbeatPayload{
+		DockerAvailable: true,
+		Report: wire.AgentReport{
+			Version: wire.AgentReportVersion,
+			// Repeated from Hello: a heartbeat's report is what the node binding is re-derived
+			// from, so one that omitted it would unbind this agent from the node it is on and take
+			// the prune case's dispatch with it.
+			SelfNodeID: auditTestNodeID,
+			Compose: &wire.ComposeCapability{
+				Version:             wire.ComposeCapabilityVersion,
+				CLIVersion:          "v2.40.0",
+				CapabilityComplete:  true,
+				CredentialsComplete: true,
+				// The registry the seeded image comes from: without a credential for it — or a
+				// past check that resolved the image anonymously — the controller refuses the
+				// refresh rather than dispatching one the node would fail.
+				CredentialHosts: []string{"docker.io"},
+				Projects: []wire.ComposeProjectCapability{{
+					ProjectName:     auditTestComposeProject,
+					RefreshEligible: true,
+					Invocation: &wire.ComposeProjectInvocation{
+						Plugin:      "/usr/libexec/docker/cli-plugins/docker-compose",
+						WorkingDir:  "/srv/compose/audit",
+						ConfigFiles: []string{"compose.yaml"},
+					},
+				}},
+			},
+		},
+	})
+
+	// The declared project model, published the way an agent with a configured project publishes
+	// it. Without it the fleet has a Compose container whose project nothing declares, which is
+	// exactly the state the consumer projection refuses to call safe — so every removal endpoint in
+	// this table would start answering "unknown" instead of acting.
+	sendTestMessage(t, ctx, conn, wire.TypeComposeProjectsSnapshot, wire.ComposeProjectsSnapshot{
+		Version:     wire.ComposeProjectsSnapshotVersion,
+		Generation:  1,
+		CollectedAt: time.Now().UTC(),
+		Complete:    true,
+		Projects: []wire.ComposeProjectDeclarations{{
+			Project:  auditTestComposeProject,
+			Services: []string{auditTestComposeService},
+		}},
+	})
+
+	require.Eventually(t, func() bool {
+		return apiObjectExists(ctx, testSrvURL, "/api/workloads/"+auditComposeWorkloadID())
+	}, waitTimeout, waitPoll)
+}
+
+// auditComposeAgentID is the enrolled agent this run's Compose workload belongs to.
+//
+// A variable because the ID is assigned at enrollment, and a package-level one because the verify
+// hook's signature is fixed by the case table. Written once, before any case runs, and read only by
+// the Compose case within the same test.
+var auditComposeAgentID string
+
+// auditComposeWorkloadID is the seeded Compose workload's identity, built the same way the
+// projection builds it — a Compose workload is scoped to its node, so the agent is part of it.
+func auditComposeWorkloadID() string {
+	return workloadid.Compose(
+		auditComposeAgentID, auditTestComposeProject, auditTestComposeService)
+}
+
+// verifyComposeRefreshAudit covers the one mutating route whose work outlives its request: a cold
+// pull takes minutes, so the response is an acceptance and the audit event lands when the operation
+// ends rather than before the response is written.
+func verifyComposeRefreshAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	_ *db.Queries,
+) {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/workloads/"+auditComposeWorkloadID()+"/refresh-digest",
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equalf(t, http.StatusAccepted, resp.StatusCode, "body: %s", body)
+
+	var accepted struct {
+		OperationID string   `json:"operationId"`
+		Command     []string `json:"command"`
+	}
+
+	require.NoError(t, json.Unmarshal(body, &accepted))
+	require.NotEmpty(t, accepted.OperationID)
+
+	// The exact command, from the agent's reported invocation through the same argv builder the
+	// child process is started with: a preflight that showed anything else would be describing a
+	// different operation than the one being authorized.
+	require.Equal(t, []string{
+		"/usr/libexec/docker/cli-plugins/docker-compose",
+		"--project-name", auditTestComposeProject,
+		"--project-directory", "/srv/compose/audit",
+		"--file", "/srv/compose/audit/compose.yaml",
+		"up", "--detach", "--pull", "always", "--no-deps", "--no-build",
+		"--scale", auditTestComposeService + "=1", auditTestComposeService,
+	}, accepted.Command)
+
+	require.Eventually(t, func() bool {
+		return composeRefreshAuditRecorded(ctx, testSrvURL)
+	}, waitTimeout, waitPoll)
+}
+
+// composeRefreshAuditRecorded reports whether the dispatched refresh has been audited under the
+// Compose target type.
+func composeRefreshAuditRecorded(ctx context.Context, testSrvURL string) bool {
+	auditResp, err := doGet(ctx, testSrvURL,
+		"/api/audit?target_id="+auditComposeWorkloadID()+
+			"&action="+string(wire.ActionComposeDigestRefresh))
+	if err != nil {
+		return false
+	}
+
+	defer auditResp.Body.Close()
+
+	var list struct {
+		Events []struct {
+			TargetType string `json:"targetType"`
+			TargetName string `json:"targetName"`
+		} `json:"events"`
+	}
+
+	if json.NewDecoder(auditResp.Body).Decode(&list) != nil {
+		return false
+	}
+
+	return len(list.Events) == 1 &&
+		list.Events[0].TargetType == string(audit.TargetComposeService) &&
+		list.Events[0].TargetName == auditTestComposeProject+"/"+auditTestComposeService
+}
+
 // seedAuditInventory pushes one service and one container owned by the test
 // agent and waits until both are visible through the API.
 func seedAuditInventory(
@@ -327,6 +501,31 @@ func seedAuditInventory(
 				Name:        "audit-coverage-cont",
 				ImageRef:    "nginx:1",
 				Status:      "running",
+				CollectedAt: collectedAt,
+			},
+			{
+				// The Compose workload's one instance. Its platform is reported because the
+				// dispatch binding names one, and a controller that could not tie the image check
+				// to what is running refuses rather than guessing.
+				ContainerID:    auditTestComposeContainer,
+				Name:           "audit-compose-web-1",
+				ImageRef:       "nginx:1",
+				ImageDigest:    "nginx@sha256:" + strings.Repeat("a", 64),
+				Status:         "running",
+				PlatformOS:     "linux",
+				PlatformArch:   "amd64",
+				ComposeProject: auditTestComposeProject,
+				ComposeService: auditTestComposeService,
+				// Empty rather than omitted: an agent that reports the consumer evidence block
+				// always sends both lists, and their presence is what tells the receiver the
+				// platform strings beside them are reported rather than unknown.
+				Networks: []wire.ObjectRef{},
+				Mounts:   []wire.MountRef{},
+				Labels: map[string]string{
+					"com.docker.compose.project":          auditTestComposeProject,
+					"com.docker.compose.service":          auditTestComposeService,
+					"com.docker.compose.container-number": "1",
+				},
 				CollectedAt: collectedAt,
 			},
 		},
@@ -640,6 +839,7 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 
 	testSrv, queries := newLiveServerWithQueries(t, auditBootstrapToken)
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, auditBootstrapToken)
+	auditComposeAgentID = agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
 	defer cancel()
@@ -660,9 +860,14 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 		// dispatch node.prune to the right agent) comes from that binding, not from merely
 		// reporting the node's facts.
 		SelfNodeID: auditTestNodeID,
+		// Said rather than inferred: without it the controller cannot tell an agent that will never
+		// report Compose capability from one that has not reported yet, and the Compose refresh
+		// case needs the second answer.
+		ProtocolVersion: wire.ProtocolVersion,
 	})
 
 	seedAuditInventory(t, ctx, testSrv.URL, conn)
+	seedComposeCapability(t, ctx, testSrv.URL, conn)
 
 	// Started only after the last sendTestMessage: coder/websocket allows a
 	// single concurrent writer, and the responder writes replies on conn.
@@ -694,14 +899,15 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 
 			defer resp.Body.Close()
 
-			require.Equal(t, http.StatusAccepted, resp.StatusCode)
+			body, readErr := io.ReadAll(resp.Body)
+			require.NoError(t, readErr)
+			require.Equalf(t, http.StatusAccepted, resp.StatusCode, "body: %s", body)
 
 			var accepted struct {
 				OperationID string `json:"operationId"`
 			}
 
-			err = json.NewDecoder(resp.Body).Decode(&accepted)
-			require.NoError(t, err)
+			require.NoError(t, json.Unmarshal(body, &accepted))
 			require.NotEmpty(t, accepted.OperationID)
 
 			auditResp, err := doGet(ctx, testSrv.URL, "/api/audit/"+accepted.OperationID)

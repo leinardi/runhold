@@ -281,6 +281,118 @@ func (ref *Refresher) Apply(
 	return applyResult, nil
 }
 
+// DispatchRecord is one dispatched refresh, as its caller observed it.
+//
+// It exists so a caller that dispatches its own action — a Compose refresh, whose binding, timeout
+// and quarantine policy are nothing like a Swarm service update's — still records the attempt the
+// way every other refresh is recorded. The alternative is a second history writer, which is how
+// two surfaces end up disagreeing about the same operation.
+type DispatchRecord struct {
+	// Target is what was refreshed.
+	Target TargetRef
+	// ImageRef and OldDigest are what the target ran before the dispatch.
+	ImageRef  string
+	OldDigest string
+	Actor     string
+	// StartedAt is when the dispatch began, captured by the caller before it. Taken from the
+	// caller rather than from the clock here because this runs after the operation ends, and for
+	// the one action that routinely takes minutes a start time read at the end would record every
+	// refresh as instantaneous.
+	StartedAt time.Time
+	// Result and Err are how the dispatch ended: both, because a timeout is an error whose result
+	// is empty and an agent-reported failure is a result with no error, and the outcome vocabulary
+	// distinguishes them.
+	Result wire.ActionResultPayload
+	Err    error
+}
+
+// RecordDispatch writes the history row and announcement for a refresh someone else dispatched.
+//
+// The outcome comes from the same mapping the Swarm path uses, so an unresolved outcome is
+// `timeout` here too rather than a failure claiming the refresh did not happen. The digest is
+// recorded only when the agent observed one: history says what is running, never what was expected.
+func (ref *Refresher) RecordDispatch(ctx context.Context, record *DispatchRecord) error {
+	outcome := OutcomeOfDispatch(record.Result, record.Err)
+
+	newDigest := sql.NullString{}
+	if compose := record.Result.ComposeRefresh; compose != nil && compose.Digest != "" {
+		newDigest = sql.NullString{String: compose.Digest, Valid: true}
+	}
+
+	detail := dispatchDetail(record)
+
+	startedAt := record.StartedAt
+	if startedAt.IsZero() {
+		startedAt = time.Now().UTC()
+	}
+
+	metrics.RecordDigestRefresh(NeedsAttention(outcome))
+
+	err := ref.queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:            uuid.New().String(),
+		TargetType:    string(record.Target.Type),
+		TargetID:      record.Target.ID,
+		TargetName:    sql.NullString{String: record.Target.Name, Valid: record.Target.Name != ""},
+		ImageRef:      record.ImageRef,
+		OldDigest:     sql.NullString{String: record.OldDigest, Valid: record.OldDigest != ""},
+		NewDigest:     newDigest,
+		Outcome:       outcome,
+		FailureClass:  dispatchFailureClass(record, outcome),
+		FailureDetail: sql.NullString{String: detail, Valid: detail != ""},
+		Actor:         record.Actor,
+		StartedAt:     startedAt.UTC().Unix(),
+		FinishedAt:    sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("record image update run: %w", err)
+	}
+
+	ref.publishOutcome(record.Target, record.ImageRef, outcome, record.Actor)
+
+	return nil
+}
+
+// dispatchDetail is the sentence the history row carries, built only from closed vocabularies and
+// error text Runhold produced — never from the Compose CLI's own output, which never leaves the
+// agent.
+func dispatchDetail(record *DispatchRecord) string {
+	if compose := record.Result.ComposeRefresh; compose != nil {
+		switch {
+		case compose.Refusal != "" && compose.Detail != "":
+			return compose.Refusal + ": " + compose.Detail
+		case compose.Refusal != "":
+			return compose.Refusal
+		case compose.Cause != "":
+			return compose.Cause
+		}
+	}
+
+	if record.Err != nil {
+		return record.Err.Error()
+	}
+
+	if record.Result.Error != nil {
+		return record.Result.Error.Message
+	}
+
+	return ""
+}
+
+// dispatchFailureClass classifies an outcome that needs looking at, from the agent's own fixed
+// classification where there is one.
+func dispatchFailureClass(record *DispatchRecord, outcome string) sql.NullString {
+	if !NeedsAttention(outcome) {
+		return sql.NullString{}
+	}
+
+	class := failureClassRefreshError
+	if compose := record.Result.ComposeRefresh; compose != nil && compose.Failure != "" {
+		class = compose.Failure
+	}
+
+	return sql.NullString{String: class, Valid: true}
+}
+
 // RecordSkip records a digest-refresh attempt that could not proceed because the registry was
 // unreachable (eval.Class == ClassNoRemoteDigest). Unlike Apply, it never dispatches to an agent.
 func (ref *Refresher) RecordSkip(

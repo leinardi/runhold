@@ -34,7 +34,10 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/workloads"
+	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/transport/wire"
+	"github.com/leinardi/runhold/internal/workloadid"
 )
 
 // The vocabulary the projection answers in, repeated here so a rename shows up as a failing test
@@ -61,6 +64,7 @@ type workloadJSON struct {
 	RolloutState    *string  `json:"rolloutState"`
 	Protected       bool     `json:"protected"`
 	RefreshBlocked  *string  `json:"refreshBlockedReason"`
+	RefreshCommand  []string `json:"refreshCommand"`
 	Flags           []string `json:"flags"`
 	Nodes           []string `json:"nodes"`
 	Stale           bool     `json:"stale"`
@@ -1163,4 +1167,360 @@ func seedNamedAgent(t *testing.T, queries *db.Queries, agentID, hostname, status
 	if err != nil {
 		t.Fatalf("set agent status: %v", err)
 	}
+}
+
+// TestComposeRefreshAvailability walks the answers a Compose workload's node can give about
+// whether it can refresh it.
+//
+// The three ways a capability report can be missing stay three different answers: an agent too old
+// to report is permanent and actionable, one that has not reported for its live session is
+// transient and resolves on its own, and one that reported and said no has a reason worth showing.
+// Collapsing them would tell an operator to fix something that is about to fix itself.
+func TestComposeRefreshAvailability(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		protocol   int
+		capability *composecap.Capability
+		// reportSession and liveSession are the fence: a report from a replaced connection
+		// describes a session that no longer exists.
+		reportSession string
+		liveSession   string
+		wantReason    string
+	}{
+		{
+			name:          "eligible",
+			protocol:      wire.ProtocolVersionComposeCapability,
+			capability:    eligibleCapability(),
+			reportSession: "session-1",
+			liveSession:   "session-1",
+			wantReason:    "",
+		},
+		{
+			name:          "an agent that predates capability reporting",
+			protocol:      0,
+			capability:    nil,
+			reportSession: "",
+			liveSession:   "session-1",
+			wantReason:    "this node's agent predates Compose refresh; upgrade the agent",
+		},
+		{
+			name:          "an agent that has not reported yet",
+			protocol:      wire.ProtocolVersionComposeCapability,
+			capability:    nil,
+			reportSession: "",
+			liveSession:   "session-1",
+			wantReason:    "this node's agent has not reported its Compose capability yet",
+		},
+		{
+			name:          "a report from a replaced connection",
+			protocol:      wire.ProtocolVersionComposeCapability,
+			capability:    eligibleCapability(),
+			reportSession: "session-old",
+			liveSession:   "session-1",
+			wantReason:    "this node's agent has not reported its Compose capability yet",
+		},
+		{
+			name:     "a project the node says it cannot refresh",
+			protocol: wire.ProtocolVersionComposeCapability,
+			capability: &composecap.Capability{
+				CapabilityComplete:  true,
+				CredentialsComplete: true,
+				// Normalized, the way composecap.Sanitize stores what an agent advertises: the lookup
+				// is by canonical host, and Docker Hub's is index.docker.io however an image spelled it.
+				CredentialHosts: []string{"index.docker.io"},
+				Projects: []composecap.Project{{
+					ProjectName: "media",
+					Reason:      "the pinned Compose plugin is not usable",
+				}},
+			},
+			reportSession: "session-1",
+			liveSession:   "session-1",
+			wantReason:    "the pinned Compose plugin is not usable",
+		},
+		{
+			// Absent from a *complete* report: the node has no configuration for it, and the
+			// configured entry is the authoritative gate.
+			name:     "a project the node has no configuration for",
+			protocol: wire.ProtocolVersionComposeCapability,
+			capability: &composecap.Capability{
+				CapabilityComplete:  true,
+				CredentialsComplete: true,
+				// Normalized, the way composecap.Sanitize stores what an agent advertises: the lookup
+				// is by canonical host, and Docker Hub's is index.docker.io however an image spelled it.
+				CredentialHosts: []string{"index.docker.io"},
+			},
+			reportSession: "session-1",
+			liveSession:   "session-1",
+			wantReason:    "the agent has no Compose configuration for this project",
+		},
+		{
+			// Absent from an *incomplete* one says nothing at all, and presenting a truncation as a
+			// decision would tell an operator to configure something that is already there.
+			name:     "a project missing from a truncated report",
+			protocol: wire.ProtocolVersionComposeCapability,
+			capability: &composecap.Capability{
+				CapabilityComplete:  false,
+				CredentialsComplete: true,
+				// Normalized, the way composecap.Sanitize stores what an agent advertises: the lookup
+				// is by canonical host, and Docker Hub's is index.docker.io however an image spelled it.
+				CredentialHosts: []string{"index.docker.io"},
+			},
+			reportSession: "session-1",
+			liveSession:   "session-1",
+			wantReason:    "this node's agent has not reported its Compose capability yet",
+		},
+		{
+			// The image is private as far as the controller knows, and the node advertises no
+			// credential for its registry. Dispatching would fail on the node.
+			name:     "an image whose registry the node holds no credential for",
+			protocol: wire.ProtocolVersionComposeCapability,
+			capability: &composecap.Capability{
+				CapabilityComplete:  true,
+				CredentialsComplete: true,
+				Projects: []composecap.Project{{
+					ProjectName: "media", RefreshEligible: true,
+				}},
+			},
+			reportSession: "session-1",
+			liveSession:   "session-1",
+			wantReason:    "the agent holds no registry credential for index.docker.io",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := openTestDB(t)
+			seedAgent(t, queries, "online")
+			seedComposeCapabilityRow(t, queries, testCase.protocol,
+				testCase.capability, testCase.reportSession)
+			seedContainer(t, queries, &containerSeed{
+				id: "cont-1", name: "media-web-1", project: "media", service: "web",
+				image: "nginx:1", status: "running",
+			})
+
+			hdl := workloads.New(queries, nil, nil).
+				WithRefresh(nil, nil, fakePresence{"agent-1": testCase.liveSession})
+
+			wkl := getWorkloadJSON(t, hdl, workloadid.Compose("agent-1", "media", "web"))
+
+			got := ""
+			if wkl.RefreshBlocked != nil {
+				got = *wkl.RefreshBlocked
+			}
+
+			if got != testCase.wantReason {
+				t.Errorf("blocked reason = %q, want %q", got, testCase.wantReason)
+			}
+		})
+	}
+}
+
+// eligibleCapability is a node that says yes to the media project and holds the credential its
+// image would need.
+func eligibleCapability() *composecap.Capability {
+	return &composecap.Capability{
+		CapabilityComplete:  true,
+		CredentialsComplete: true,
+		// Normalized, the way composecap.Sanitize stores what an agent advertises: the lookup is by
+		// canonical host, and Docker Hub's is index.docker.io however an image spelled it.
+		CredentialHosts: []string{"index.docker.io"},
+		Projects: []composecap.Project{{
+			ProjectName:     "media",
+			RefreshEligible: true,
+			Invocation: &composecap.Invocation{
+				Plugin:      "/usr/libexec/docker/cli-plugins/docker-compose",
+				WorkingDir:  "/srv/compose/media",
+				ConfigFiles: []string{"compose.yaml"},
+			},
+		}},
+	}
+}
+
+// TestComposeRefreshCommandIsTheOneThatWillRun: the confirmation an operator authorizes has to be
+// the command the node runs, so it is rendered from the invocation that node reported through the
+// same argv builder the child process is started with.
+func TestComposeRefreshCommandIsTheOneThatWillRun(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedComposeCapabilityRow(t, queries,
+		wire.ProtocolVersionComposeCapability, eligibleCapability(), "session-1")
+
+	for _, id := range []string{"cont-1", "cont-2"} {
+		seedContainer(t, queries, &containerSeed{
+			id: id, name: "media-web-" + id, project: "media", service: "web",
+			image: "nginx:1", status: "running",
+		})
+	}
+
+	// A one-off `compose run` container carries the project's labels without being one of its
+	// instances. Counting it would pin `--scale` to a number that is not what is deployed.
+	seedContainer(t, queries, &containerSeed{
+		id: "cont-oneoff", name: "media-web-run", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+		labels: `{"com.docker.compose.oneoff":"True"}`,
+	})
+
+	hdl := workloads.New(queries, nil, nil).
+		WithRefresh(nil, nil, fakePresence{"agent-1": "session-1"})
+
+	wkl := getWorkloadJSON(t, hdl, workloadid.Compose("agent-1", "media", "web"))
+
+	want := []string{
+		"/usr/libexec/docker/cli-plugins/docker-compose",
+		"--project-name", "media",
+		"--project-directory", "/srv/compose/media",
+		"--file", "/srv/compose/media/compose.yaml",
+		"up", "--detach", "--pull", "always", "--no-deps", "--no-build",
+		"--scale", "web=2", "web",
+	}
+
+	if !slices.Equal(wkl.RefreshCommand, want) {
+		t.Errorf("command =\n%v\nwant\n%v", wkl.RefreshCommand, want)
+	}
+}
+
+// fakePresence answers which session an agent is connected on.
+type fakePresence map[string]string
+
+func (p fakePresence) CurrentSessionID(agentID string) (string, bool) {
+	session, connected := p[agentID]
+
+	return session, connected
+}
+
+// seedComposeCapabilityRow stores a capability report the way the hub stores one.
+func seedComposeCapabilityRow(
+	t *testing.T,
+	queries *db.Queries,
+	protocol int,
+	capability *composecap.Capability,
+	session string,
+) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	err := queries.SetAgentProtocolVersion(ctx, "agent-1", protocol)
+	if err != nil {
+		t.Fatalf("set protocol version: %v", err)
+	}
+
+	if capability == nil {
+		return
+	}
+
+	encoded, err := json.Marshal(capability)
+	if err != nil {
+		t.Fatalf("encode capability: %v", err)
+	}
+
+	err = queries.UpdateAgentComposeCapability(ctx, &db.UpdateAgentComposeCapabilityParams{
+		AgentID:        "agent-1",
+		SessionID:      session,
+		CapabilityJSON: string(encoded),
+		ReportedAt:     time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("store capability: %v", err)
+	}
+}
+
+// getWorkloadJSON reads one workload through the handler.
+func getWorkloadJSON(t *testing.T, hdl *workloads.Handler, id string) workloadJSON {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodGet, "/api/workloads/"+id, http.NoBody,
+	)
+
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", id)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	rec := httptest.NewRecorder()
+	hdl.Get(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get workload: status %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	var body workloadJSON
+
+	if json.Unmarshal(rec.Body.Bytes(), &body) != nil {
+		t.Fatalf("decode workload: %s", rec.Body.String())
+	}
+
+	return body
+}
+
+// TestRefreshDigestRejectsANonComposeTarget: this endpoint is for Compose workloads. A Swarm
+// service has its own, with a different operation behind it, and a standalone container has no
+// declaration for a re-resolved digest to land in — so a request for either is a request Runhold
+// cannot honestly accept, not one it should silently reroute.
+func TestRefreshDigestRejectsANonComposeTarget(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	for _, testCase := range []struct {
+		name string
+		id   string
+	}{
+		{name: "a Swarm service", id: "svc-1"},
+		{name: "a standalone container", id: workloadid.Standalone("agent-1", "cont-1")},
+		{name: "not an identity at all", id: "cmp_not-base64"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := postRefreshDigest(t, queries, testCase.id)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400 (%s)", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+// TestRefreshDigestNeedsADispatcher: a controller with no dispatcher cannot run anything on a node,
+// and says so rather than accepting an operation that would never happen.
+func TestRefreshDigestNeedsADispatcher(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	rec := postRefreshDigest(t, queries, workloadid.Compose("agent-1", "media", "web"))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want 503 (%s)", rec.Code, rec.Body.String())
+	}
+}
+
+func postRefreshDigest(
+	t *testing.T,
+	queries *db.Queries,
+	id string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+
+	hdl := workloads.New(queries, nil, nil)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(), http.MethodPost, "/api/workloads/"+id+"/refresh-digest", http.NoBody,
+	)
+
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", id)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	rec := httptest.NewRecorder()
+	hdl.RefreshDigest(rec, req)
+
+	return rec
 }

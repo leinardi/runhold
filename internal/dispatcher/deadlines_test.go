@@ -43,11 +43,20 @@ func TestComposeRefreshDeadlinesAreOrdered(t *testing.T) {
 	inner := composecli.CLIBudget + composecli.TerminateGrace +
 		composecli.ReapWait + composecli.PostconditionWait
 
-	rungs := []struct {
+	type rung struct {
 		name  string
 		below time.Duration
 		above time.Duration
-	}{
+	}
+
+	// The rung underneath all the documented ones: the operation context the wait and the settle
+	// both run on. The default backstop is five minutes, so an operation that took its budget from
+	// that would stop waiting a third of the way into a cold pull, record a refresh that succeeded
+	// as indeterminate, quarantine its target, and then fail to write even that — the settle would
+	// run on the same expired context.
+	operation := dispatcher.OperationBudgetFor(dispatcher.ComposeRefreshTimeout)
+
+	rungs := []rung{
 		{
 			name:  "the agent's budget covers the command and the postcondition wait",
 			below: inner,
@@ -64,6 +73,18 @@ func TestComposeRefreshDeadlinesAreOrdered(t *testing.T) {
 			// So the sweep never settles an action that is still live.
 			name:  "an intent outlives the dispatch it leases",
 			below: dispatcher.ComposeRefreshTimeout,
+			above: dispatcher.IntentExpiry,
+		},
+		{
+			name:  "the operation outlives the wait it contains",
+			below: dispatcher.ComposeRefreshTimeout,
+			above: operation,
+		},
+		{
+			// So an operation that does hit its own budget still settles itself rather than being
+			// settled by the sweep.
+			name:  "and is still settled before the sweep would settle it",
+			below: operation,
 			above: dispatcher.IntentExpiry,
 		},
 	}

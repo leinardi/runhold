@@ -123,7 +123,10 @@ type Options struct {
 	NodeID       string
 	PrevState    string
 	Params       map[string]string
-	Timeout      time.Duration // 0 uses defaultActionTimeout
+	// ComposeRefresh is the typed binding a Compose digest refresh carries, and is nil for every
+	// other action.
+	ComposeRefresh *wire.ComposeRefreshRequest
+	Timeout        time.Duration // 0 uses defaultActionTimeout
 
 	// QuarantineOnIndeterminate blocks further dispatch against this target when the outcome is
 	// indeterminate. Per-action policy, not a global rule: a Compose refresh must quarantine
@@ -187,31 +190,57 @@ func New(agentHub *hub.Hub, publisher AuditPublisher, queries *db.Queries) *Disp
 // Run dispatches an action to the target agent, records exactly one audit event for it, and
 // returns the result.
 //
-// The lifecycle is deliberately not the caller's to cancel. Before anything is sent, an intent row
-// is written: that row is both the record that a mutation is about to happen and the target's
-// dispatch lease, so a second concurrent request for the same target fails here and never reaches
-// the agent. If the intent cannot be written, nothing is dispatched — an unrecordable mutation must
-// not happen.
+// It is Begin and Wait, called in order: the claim that guards the target, then the part that takes
+// time. Callers that must answer a client before the operation finishes call the two themselves —
+// see Begin — and everything else uses this.
+func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResultPayload, error) {
+	pending, err := disp.Begin(ctx, opts)
+	if err != nil {
+		return wire.ActionResultPayload{}, err
+	}
+
+	return pending.Wait()
+}
+
+// PendingAction is a claimed action: its target is guarded and its audit row is spoken for, and
+// what remains is the part that takes time.
 //
-// Once the action is handed to the hub the wait, the audit append and the metric all run on an
-// operation-owned context (see internal/opctx). A browser disconnect used to cancel the wait,
-// unregister the result waiter and silently drop the audit write while the agent carried on
-// mutating; it now changes nothing about what gets recorded.
+// It exists for the one caller whose operation outlives its request. A Compose refresh can run for
+// minutes, so its HTTP handler answers as soon as the action is admitted — and an answer is only
+// worth anything if the guards have already run. Splitting the claim from the wait is what lets a
+// blocked target be a 409 instead of an "accepted" that quietly did nothing.
+type PendingAction struct {
+	disp      *Dispatcher
+	opts      *Options
+	operation *opctx.Op
+	intent    *db.ActionIntent
+	startedAt time.Time
+	// OperationID is the audit row this action will settle into. Known before the agent is even
+	// contacted, so a caller can hand it to a client that will follow the outcome there.
+	OperationID string
+}
+
+// Begin claims the target and reserves the operation, without contacting the agent.
 //
-// The operation context deliberately does not inherit the caller's cancellation: that is the
-// defect this whole path exists to fix.
+// Everything that can refuse the action happens here: the quarantine that blocks a target whose
+// last outcome was never resolved, and the lease that blocks one whose current action is still in
+// flight. Both are fast, local writes, which is why a caller can afford to do them before
+// answering its own client.
+//
+// The returned PendingAction owns an operation context detached from ctx, and Wait must be called
+// — it is what releases the lease and appends the audit event. A claim nobody waits on leaves the
+// target leased until the sweep settles it.
 //
 //nolint:contextcheck // detaching from the caller's context is the point, not an oversight.
-func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResultPayload, error) {
+func (disp *Dispatcher) Begin(ctx context.Context, opts *Options) (*PendingAction, error) {
 	if disp.queries == nil {
-		return wire.ActionResultPayload{}, errNoLifecycleStore
+		return nil, errNoLifecycleStore
 	}
 
 	operationID := uuid.New().String()
 	startedAt := time.Now().UTC()
 
-	operation := opctx.Detach(ctx, 0)
-	defer operation.Cancel()
+	operation := opctx.Detach(ctx, OperationBudgetFor(opts.Timeout))
 
 	// Quarantine and lease are both checked before dispatch. Quarantine covers a target whose
 	// previous outcome was never resolved; the lease covers one whose current action is still in
@@ -220,7 +249,9 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 	if !opts.ReadOnly {
 		err := disp.checkQuarantine(operation.Ctx, opts)
 		if err != nil {
-			return wire.ActionResultPayload{}, err
+			operation.Cancel()
+
+			return nil, err
 		}
 	}
 
@@ -241,23 +272,47 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 	if !opts.ReadOnly {
 		err := disp.queries.AcquireActionIntent(operation.Ctx, intent)
 		if err != nil {
-			return wire.ActionResultPayload{}, disp.describeBusy(operation.Ctx, opts, err)
+			busy := disp.describeBusy(operation.Ctx, opts, err)
+
+			operation.Cancel()
+
+			return nil, busy
 		}
 	}
 
-	result, exchangeErr := disp.exchange(operation.Ctx, &exchangeRequest{
-		operationID: operationID,
+	return &PendingAction{
+		disp:        disp,
+		opts:        opts,
+		operation:   operation,
+		intent:      intent,
 		startedAt:   startedAt,
-		agentID:     opts.AgentID,
-		action:      opts.Action,
-		targetID:    opts.wireTarget(),
-		params:      opts.Params,
-		timeout:     opts.Timeout,
+		OperationID: operationID,
+	}, nil
+}
+
+// Wait sends the action, waits for the agent, and settles the outcome.
+//
+// It uses the operation's own context rather than any caller's: a browser that disconnects must not
+// cancel a mutation already in flight, which is the defect this whole path exists to fix.
+func (pending *PendingAction) Wait() (wire.ActionResultPayload, error) {
+	disp, opts := pending.disp, pending.opts
+
+	defer pending.operation.Cancel()
+
+	result, exchangeErr := disp.exchange(pending.operation.Ctx, &exchangeRequest{
+		operationID:    pending.OperationID,
+		startedAt:      pending.startedAt,
+		agentID:        opts.AgentID,
+		action:         opts.Action,
+		targetID:       opts.wireTarget(),
+		params:         opts.Params,
+		composeRefresh: opts.ComposeRefresh,
+		timeout:        opts.Timeout,
 	})
 
 	outcome := classifyOutcome(result, exchangeErr, opts.ReadOnly)
 
-	settleErr := disp.settle(operation, opts, intent, outcome)
+	settleErr := disp.settle(pending.operation, opts, pending.intent, outcome)
 
 	recordActionMetric(opts.Action, outcome.result)
 
@@ -265,11 +320,11 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 		// The mutation may well have happened; only its record did not land. Say so rather than
 		// reporting a plain failure the caller would reasonably retry.
 		logger.L().Error("dispatcher: settling action failed",
-			slog.String("operation_id", operationID),
+			slog.String("operation_id", pending.OperationID),
 			slog.String("err", settleErr.Error()),
 		)
 
-		return wire.ActionResultPayload{}, &IncompleteRecordError{OperationID: operationID}
+		return wire.ActionResultPayload{}, &IncompleteRecordError{OperationID: pending.OperationID}
 	}
 
 	if exchangeErr != nil {
@@ -277,6 +332,33 @@ func (disp *Dispatcher) Run(ctx context.Context, opts *Options) (wire.ActionResu
 	}
 
 	return result, nil
+}
+
+// settleHeadroom is what the operation gets on top of the time it may wait for the agent.
+//
+// The wait is not the whole operation: the outcome still has to be classified, the audit event
+// appended and any quarantine written, all on this same context. Without headroom the settle would
+// run on a context that expired at the very moment the wait gave up — losing the record of the one
+// outcome most worth recording, since a wait that ran out is exactly the case that quarantines a
+// target.
+const settleHeadroom = 30 * time.Second
+
+// OperationBudgetFor bounds a detached operation, sized from what it is allowed to wait for.
+//
+// The default backstop is far shorter than the longest action this dispatcher sends: a Compose
+// refresh may wait 14 minutes for a cold pull, and an operation context that expired at five would
+// stop waiting early, record a successful refresh as indeterminate, quarantine its target, and then
+// fail to write even that because the settle would run on the same expired context. An action that
+// names its own timeout gets a budget built from it; everything else keeps the default.
+// It is exported because this rung sits underneath every other one, and a ladder test that could
+// not see it would be checking the three documented numbers while missing the one that actually cut
+// the operation short.
+func OperationBudgetFor(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return 0
+	}
+
+	return timeout + settleHeadroom
 }
 
 // errNoLifecycleStore guards a Dispatcher built without the lifecycle tables. Refusing is the only
@@ -542,13 +624,14 @@ func recordActionMetric(action wire.ActionType, result audit.Result) {
 
 // exchangeRequest describes one request/response round trip with an agent.
 type exchangeRequest struct {
-	operationID string
-	startedAt   time.Time
-	agentID     string
-	action      wire.ActionType
-	targetID    string
-	params      map[string]string
-	timeout     time.Duration
+	operationID    string
+	startedAt      time.Time
+	agentID        string
+	action         wire.ActionType
+	targetID       string
+	params         map[string]string
+	composeRefresh *wire.ComposeRefreshRequest
+	timeout        time.Duration
 }
 
 // exchange sends the action envelope and waits for the correlated result. It records nothing:
@@ -566,10 +649,11 @@ func (disp *Dispatcher) exchange(
 	}
 
 	req := &wire.ActionRequestPayload{
-		OperationID: exc.operationID,
-		Action:      exc.action,
-		TargetID:    exc.targetID,
-		Params:      exc.params,
+		OperationID:    exc.operationID,
+		Action:         exc.action,
+		TargetID:       exc.targetID,
+		Params:         exc.params,
+		ComposeRefresh: exc.composeRefresh,
 	}
 
 	payload, err := json.Marshal(req)

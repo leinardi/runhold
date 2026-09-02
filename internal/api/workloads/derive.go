@@ -25,10 +25,13 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/registry/hostnorm"
 	"github.com/leinardi/runhold/internal/rollout"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
@@ -101,6 +104,20 @@ type workload struct {
 	Protected bool
 	// RefreshBlockedReason is non-empty when a digest refresh is unavailable, and says why.
 	RefreshBlockedReason string
+	// RefreshCommand is the exact command a refresh would run on this workload's node, empty when
+	// there is nothing to show. It exists because the confirmation that authorizes a child process
+	// on someone's machine should say what that process is, and the only honest source for it is
+	// the node itself — see composecap.Invocation.
+	RefreshCommand []string
+	// registryHost, anonymouslyResolved and platform are the registry facts a refresh is
+	// authorized against, derived once here and carried rather than re-derived by the endpoint:
+	// the availability decision and the dispatch binding must rest on the same row of image_checks,
+	// or a workload could be offered a refresh the agent then refuses.
+	//
+	// Unexported: they are inputs to a decision, not part of the projection's contract.
+	registryHost        string
+	anonymouslyResolved bool
+	platform            string
 }
 
 // derive projects one snapshot into the workload list.
@@ -197,7 +214,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	wkl.Stale = anyAgentOffline(wkl.AgentIDs, lkp)
 	wkl.Protected = labels.IsProtected(serviceLabels(svc))
 	wkl.Flags = serviceFlags(svc, &wkl, lkp)
-	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl)
+	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl, lkp)
 
 	return wkl
 }
@@ -319,6 +336,9 @@ type group struct {
 	// what orphan classification is asked against: one agent's configured projects say nothing
 	// about another's.
 	composeAgentID string
+	// platformSeen is whether any instance has been folded in yet, so the first one's platform is
+	// adopted rather than compared against a zero value that would read as a disagreement.
+	platformSeen bool
 	// states counts the Docker container states in play. The aggregate needs them individually:
 	// containers.status is Docker's State verbatim, and collapsing everything that is not running
 	// into one answer would report a crash-looping container exactly as it reports one an operator
@@ -369,6 +389,31 @@ func (g *group) add(cont *db.Container, lkp *lookups) {
 	if cont.AgentID.Valid {
 		g.workload.AgentIDs = appendUnique(g.workload.AgentIDs, cont.AgentID.String)
 	}
+
+	g.foldPlatform(cont)
+}
+
+// foldPlatform keeps the platform the instances agree on, and empties it when they do not.
+//
+// An image check is keyed by (reference, platform), so the wrong platform's row answers a different
+// question than the one being asked: whether *this* workload's image moved, and whether the check
+// that decided it needed a credential. A group whose instances straddle platforms — possible under
+// emulation — has no single answer, and an empty value is what says so.
+func (g *group) foldPlatform(cont *db.Container) {
+	platform := ""
+	if cont.PlatformOS.Valid && cont.PlatformArch.Valid &&
+		cont.PlatformOS.String != "" && cont.PlatformArch.String != "" {
+		platform = cont.PlatformOS.String + "/" + cont.PlatformArch.String
+	}
+
+	if g.platformSeen && g.workload.platform != platform {
+		g.workload.platform = ""
+
+		return
+	}
+
+	g.platformSeen = true
+	g.workload.platform = platform
 }
 
 // finish computes the fields that only make sense once every instance has been folded in.
@@ -402,9 +447,60 @@ func (g *group) finish(lkp *lookups) workload {
 		g.workload.Flags = appendUnique(g.workload.Flags, "orphaned-compose-container")
 	}
 
-	g.workload.RefreshBlockedReason = refreshBlockedReason(&g.workload)
+	g.applyRegistryFacts(lkp)
+
+	g.workload.RefreshBlockedReason = refreshBlockedReason(&g.workload, lkp)
+
+	if g.workload.RefreshBlockedReason == "" && g.workload.Type == typeCompose {
+		g.workload.RefreshCommand = composeRefreshCommand(&g.workload, lkp, running)
+	}
 
 	return g.workload
+}
+
+// applyRegistryFacts records which registry this workload pulls from, and whether the check that
+// last resolved its image needed a credential.
+//
+// Both come from the same image_checks row the update state was derived from — resolved reference,
+// this workload's platform, and only a check that actually succeeded, since `anonymous` says
+// nothing after a failed one. A row from another platform would answer a different question than
+// the one being asked, and answering it would either send the agent to pull without a credential it
+// needs or demand one for an image that resolves without.
+func (g *group) applyRegistryFacts(lkp *lookups) {
+	ref, err := image.Parse(g.workload.ImageRef)
+	if err != nil {
+		return
+	}
+
+	host, err := hostnorm.Normalize(ref.Registry)
+	if err != nil {
+		return
+	}
+
+	g.workload.registryHost = host
+
+	if g.workload.platform == "" || g.workload.ImageState != imageUniform {
+		return
+	}
+
+	target := imagecheck.CheckTarget{
+		ID:            g.workload.ID,
+		Name:          g.workload.Name,
+		ImageRef:      g.workload.ImageRef,
+		RunningDigest: g.workload.ImageDigest,
+		Labels:        g.labels,
+	}
+
+	resolved := imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)
+
+	checks := lkp.checksByRef[resolved]
+	for idx := range checks {
+		if checks[idx].Platform == g.workload.platform && checks[idx].LastSuccessAt.Valid {
+			g.workload.anonymouslyResolved = checks[idx].Anonymous
+
+			return
+		}
+	}
 }
 
 // applyUpdateState reads the image status for a container-backed workload from the same cached
@@ -560,7 +656,7 @@ func applyImages(wkl *workload, refs, digests []string) {
 }
 
 // refreshBlockedReason states why a digest refresh is unavailable, or empty when it is available.
-func refreshBlockedReason(wkl *workload) string {
+func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 	switch {
 	case wkl.ImageState == imageMixed:
 		return "the backing instances run different images; there is no single current digest to refresh"
@@ -572,13 +668,82 @@ func refreshBlockedReason(wkl *workload) string {
 		return "the image is semver-pinned; a refresh needs an explicit override"
 	case wkl.UpdateState == imagecheck.StateMonitor:
 		return "this workload is monitor-only; Runhold reports its state without updating it"
+	case wkl.Type == typeCompose:
+		return composeRefreshBlockedReason(wkl, lkp)
 	case wkl.Type != typeSwarm:
-		// Compose refresh is Phase 6; a standalone container has no declared image to refresh
-		// against at all.
+		// A standalone container has no declared image to refresh against: nothing owns it, so
+		// there is no declaration for a re-resolved digest to land in.
 		return "digest refresh is not available for this workload type"
 	default:
 		return ""
 	}
+}
+
+// composeRefreshBlockedReason answers for a Compose workload, from what its own node reported.
+//
+// Capability is the agent's statement about itself, and the three ways it can be absent are three
+// different answers rather than one: an agent too old to report is a permanent, actionable state
+// (upgrade it), an agent that has not reported yet is transient and resolves on its own, and an
+// agent that reported and said no has a reason worth showing. Collapsing them would tell an
+// operator to fix something that is about to fix itself, or leave them waiting on something that
+// never will.
+func composeRefreshBlockedReason(wkl *workload, lkp *lookups) string {
+	if len(wkl.AgentIDs) != 1 {
+		// A Compose workload is scoped to one node by construction (see workloadid.Compose), so
+		// this is a projection that no longer describes one workload rather than a state to act on.
+		return "this workload's instances are not all on one node"
+	}
+
+	if wkl.registryHost == "" {
+		// Permanent, and said as such: an image reference nothing can parse a registry out of will
+		// not start working, and routing it through the capability answer would report it as
+		// "waiting for the agent" forever.
+		return "this workload's image reference names no usable registry"
+	}
+
+	availability, reason := composecap.TargetAvailability(
+		lkp.composeQuery(wkl.AgentIDs[0], wkl.Project),
+		composecap.Target{
+			RegistryHost:        wkl.registryHost,
+			AnonymouslyResolved: wkl.anonymouslyResolved,
+		},
+	)
+
+	switch availability {
+	case composecap.AvailabilityEligible:
+		return ""
+	case composecap.AvailabilityIneligible:
+		if reason != "" {
+			return reason
+		}
+
+		return "this node cannot refresh this Compose project"
+	case composecap.AvailabilityUnsupported:
+		return "this node's agent predates Compose refresh; upgrade the agent"
+	case composecap.AvailabilityNotReported:
+		return "this node's agent has not reported its Compose capability yet"
+	default:
+		return "this node's agent has not reported its Compose capability yet"
+	}
+}
+
+// composeRefreshCommand is what a refresh of this workload would run.
+//
+// Rendered from the invocation its own node reported, through composecli's own argv builder — the
+// same code the child process is started with — so the confirmation dialog and the operation cannot
+// describe different things. The instance count is what is running now, which is what the refresh
+// pins the service to.
+func composeRefreshCommand(wkl *workload, lkp *lookups, running int64) []string {
+	if len(wkl.AgentIDs) != 1 || running < 1 {
+		return nil
+	}
+
+	return refreshCommand(
+		projectInvocation(lkp.composeCapability[wkl.AgentIDs[0]], wkl.Project),
+		wkl.Project,
+		wkl.Name,
+		int(running),
+	)
 }
 
 // serviceFlags computes a Swarm service's condition badges.

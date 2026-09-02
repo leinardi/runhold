@@ -37,12 +37,14 @@ import (
 	"syscall"
 
 	"github.com/leinardi/runhold/internal/agent/collector"
+	"github.com/leinardi/runhold/internal/agent/composerefresh"
 	"github.com/leinardi/runhold/internal/agent/composereport"
 	"github.com/leinardi/runhold/internal/agent/dockerhealth"
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/agentstate"
+	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/dockerclient"
@@ -123,7 +125,8 @@ func run() error {
 	}
 
 	coll := collector.New(dockerCli, probe)
-	exec := executor.New(dockerCli, coll.TriggerRefresh)
+	exec := executor.New(dockerCli, coll.TriggerRefresh).
+		WithComposeRefresh(composeRefresher(cfg, dockerCli).Handle)
 	logMgr := logstream.New(dockerCli)
 	termMgr := termsession.New(dockerCli)
 
@@ -181,24 +184,89 @@ func composeReporter(
 		// an endpoint no child can be pinned to is reported as a capability answer rather than
 		// discovered after a dispatch that then fails.
 		DockerHost: dockerCli.DaemonHost(),
-		Mounts: func(ctx context.Context, containerID string) ([]composeprobe.Mount, error) {
-			found, err := dockerCli.ContainerMounts(ctx, containerID)
-			if err != nil {
-				return nil, fmt.Errorf("inspect own container: %w", err)
-			}
+		Mounts:     composereport.MountLookup(agentMounts(dockerCli)),
+	})
+}
 
-			mounts := make([]composeprobe.Mount, 0, len(found))
-			for idx := range found {
-				mounts = append(mounts, composeprobe.Mount{
-					Type:        found[idx].Type,
-					Source:      found[idx].Source,
-					Destination: found[idx].Destination,
-				})
-			}
+// composeRefresher builds the agent's dispatched-refresh entry point.
+//
+// It reads the same configuration the capability reporter does, and deliberately so: capability is
+// the promise and this is what keeps it. An agent that advertised a project as refreshable and then
+// ran against a different configuration would be reporting on something it does not do.
+func composeRefresher(
+	cfg *config.AgentConfig,
+	dockerCli *dockerclient.Client,
+) *composerefresh.Refresher {
+	return composerefresh.New(&composerefresh.Options{
+		Projects:        cfg.ComposeProjects,
+		Run:             composeprobe.ExecRunner,
+		Root:            "/",
+		DockerConfigDir: dockerConfigDir(),
+		DockerHost:      dockerCli.DaemonHost(),
+		Mounts:          agentMounts(dockerCli),
+		Node: &composecli.Node{
+			Observe: func(ctx context.Context) (*composecli.Facts, error) {
+				return observeEngine(ctx, dockerCli)
+			},
+			Health: func(ctx context.Context, containerID string) (composecli.Health, error) {
+				health, err := dockerCli.InspectContainerHealth(ctx, containerID)
+				if err != nil {
+					return composecli.Health{}, fmt.Errorf("inspect container health: %w", err)
+				}
 
-			return mounts, nil
+				return composecli.Health{
+					Configured: health.Configured,
+					Status:     health.Status,
+					Running:    health.Running,
+				}, nil
+			},
 		},
 	})
+}
+
+// observeEngine is one look at this node: the containers, networks and volumes a refresh is judged
+// against, all read at the same moment so two checks cannot disagree about the world.
+func observeEngine(
+	ctx context.Context,
+	dockerCli *dockerclient.Client,
+) (*composecli.Facts, error) {
+	containers, err := dockerCli.ListContainers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+
+	networks, err := dockerCli.ListNetworks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list networks: %w", err)
+	}
+
+	volumes, err := dockerCli.ListVolumes(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list volumes: %w", err)
+	}
+
+	return &composecli.Facts{Containers: containers, Networks: networks, Volumes: volumes}, nil
+}
+
+// agentMounts reads the agent's own container mounts, for the path-identity proof.
+func agentMounts(dockerCli *dockerclient.Client) composeprobe.MountLookup {
+	return func(ctx context.Context, containerID string) ([]composeprobe.Mount, error) {
+		found, err := dockerCli.ContainerMounts(ctx, containerID)
+		if err != nil {
+			return nil, fmt.Errorf("inspect own container: %w", err)
+		}
+
+		mounts := make([]composeprobe.Mount, 0, len(found))
+		for idx := range found {
+			mounts = append(mounts, composeprobe.Mount{
+				Type:        found[idx].Type,
+				Source:      found[idx].Source,
+				Destination: found[idx].Destination,
+			})
+		}
+
+		return mounts, nil
+	}
 }
 
 // dockerConfigDir resolves the operator's Docker config directory the same way the Docker CLI does.

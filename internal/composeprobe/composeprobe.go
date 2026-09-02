@@ -471,6 +471,49 @@ var cgroupContainerID = regexp.MustCompile(`(?:^|[/-])([0-9a-f]{64})(?:[/.]|\s|$
 // case the caller refuses rather than guesses at.
 var cgroupContainerSlice = regexp.MustCompile(`/(?:kubepods|libpod|lxc)`)
 
+// MountLookup reads the mounts of the agent's own container.
+//
+// A function rather than a Docker client because this package must not depend on one: the mounts
+// come from an inspect the caller already has a client for, and a native agent -- which has no
+// container to inspect -- simply passes nil.
+type MountLookup func(ctx context.Context, containerID string) ([]Mount, error)
+
+// DetectEnvironment establishes where this agent runs.
+//
+// One implementation, called by everything that needs the answer: capability reporting and the
+// refresh that acts on it must judge path identity against the same environment, and two copies of
+// this would eventually disagree about whether a proof is even possible.
+//
+// A failed self-inspection leaves ContainerID empty on purpose. ProvePathIdentity refuses a
+// containerized agent that cannot identify itself, which is the honest answer; substituting "assume
+// native" here would silently skip the proof for exactly the case it exists for.
+func DetectEnvironment(ctx context.Context, root string, mounts MountLookup) Environment {
+	environment := Environment{Containerized: DetectContainerized(root)}
+
+	if !environment.Containerized {
+		return environment
+	}
+
+	environment.ContainerID = DetectContainerID(root)
+	if environment.ContainerID == "" || mounts == nil {
+		return environment
+	}
+
+	found, err := mounts(ctx, environment.ContainerID)
+	if err != nil {
+		// The container is identified but its mounts could not be read, so nothing can be proven
+		// about any path. Clearing the ID routes this into the same refusal, with the same reason:
+		// the agent cannot show that what it reads is what the daemon reads.
+		environment.ContainerID = ""
+
+		return environment
+	}
+
+	environment.Mounts = found
+
+	return environment
+}
+
 // DetectContainerized reports whether the agent runs inside a container, judged from root (`/` in
 // production; a fixture directory in tests).
 //

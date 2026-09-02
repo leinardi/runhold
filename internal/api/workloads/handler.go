@@ -30,8 +30,10 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
+	"github.com/leinardi/runhold/internal/maintenance"
 	"github.com/leinardi/runhold/internal/rollout"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
@@ -58,6 +60,7 @@ type workloadJSON struct {
 	UpdateReason         *string  `json:"updateReason"`
 	RolloutState         *string  `json:"rolloutState"`
 	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
+	RefreshCommand       []string `json:"refreshCommand,omitempty"`
 	Flags                []string `json:"flags"`
 	Nodes                []string `json:"nodes"`
 	AgentIDs             []string `json:"agentIds"`
@@ -97,11 +100,35 @@ type Handler struct {
 	// Nil is valid and means there is no declaration authority at all, which suppresses the
 	// orphaned-compose-container flag entirely — the same answer every unprovable case gives.
 	projector *consumers.Projector
+	// dispatcher and refresher are the mutating half: the first sends the action and writes its
+	// audit event, the second records the attempt in the refresh history the same way every other
+	// refresh is recorded. Both nil on a read-only handler, which refuses the action rather than
+	// dispatching into nothing.
+	dispatcher *dispatcher.Dispatcher
+	refresher  *maintenance.Refresher
+	// presence reports each agent's live hub session, which is what makes a stored capability
+	// report current. Nil means nothing can be shown as refreshable, which is the honest answer for
+	// a controller that cannot tell which agents are connected.
+	presence SessionSource
 }
 
-// New returns a Handler.
+// New returns a read-only Handler.
 func New(queries *db.Queries, defaults ImageDefaults, projector *consumers.Projector) *Handler {
 	return &Handler{queries: queries, defaults: defaults, projector: projector}
+}
+
+// WithRefresh wires the Compose digest refresh. A handler without it serves the projection and
+// refuses the action, which is what a controller with no dispatcher can honestly offer.
+func (hdl *Handler) WithRefresh(
+	disp *dispatcher.Dispatcher,
+	refresher *maintenance.Refresher,
+	presence SessionSource,
+) *Handler {
+	hdl.dispatcher = disp
+	hdl.refresher = refresher
+	hdl.presence = presence
+
+	return hdl
 }
 
 // List handles GET /api/workloads.
@@ -215,7 +242,17 @@ func (hdl *Handler) project(req *http.Request) ([]workload, error) {
 		return nil, err
 	}
 
-	lkp := buildLookups(snap, hdl.imageDefaults())
+	lkp := hdl.lookups(snap)
+
+	return derive(snap, lkp), nil
+}
+
+// lookups assembles the projection's side tables from one snapshot.
+//
+// Shared by every path that derives workloads, so the refresh gate reads the same projection the
+// list endpoint serves rather than a slightly different one.
+func (hdl *Handler) lookups(snap *snapshot) *lookups {
+	lkp := buildLookups(snap, hdl.imageDefaults(), hdl.presence)
 
 	// Built from rows the snapshot already read, so the orphan flag describes the same moment as
 	// every other field. The freshness and session rules stay the projector's — this only decides
@@ -224,7 +261,7 @@ func (hdl *Handler) project(req *http.Request) ([]workload, error) {
 		lkp.composeAuthority = hdl.projector.BuildComposeAuthority(&snap.composeRows)
 	}
 
-	return derive(snap, lkp), nil
+	return lkp
 }
 
 // projectNames lists the distinct Compose projects present, sorted so the picker does not reorder
@@ -454,6 +491,8 @@ func toJSON(wkl *workload) workloadJSON {
 	if wkl.RefreshBlockedReason != "" {
 		rec.RefreshBlockedReason = &wkl.RefreshBlockedReason
 	}
+
+	rec.RefreshCommand = wkl.RefreshCommand
 
 	if wkl.CreatedAt != "" {
 		rec.CreatedAt = &wkl.CreatedAt
