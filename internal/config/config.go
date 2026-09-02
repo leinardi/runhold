@@ -43,17 +43,18 @@ const (
 	envHierarchySep = "__"
 )
 
-// errComposeTargetsUnsupported is returned when maintenance.digest_refresh.targets.compose_containers
-// is enabled — Compose project/service grouping does not exist until v0.6 (roadmap §16.6).
-var errComposeTargetsUnsupported = errors.New(
-	"maintenance.digest_refresh.targets.compose_containers: not supported yet — Swarm services only",
-)
-
-// errSwarmTargetsDisabled is returned when maintenance.digest_refresh.targets.swarm_services is
-// disabled — with compose_containers unsupported (see errComposeTargetsUnsupported above), that
-// would leave the job with no eligible target kind at all.
-var errSwarmTargetsDisabled = errors.New(
-	"maintenance.digest_refresh.targets.swarm_services.enabled: must be true — it is the only supported target kind",
+// errNoDigestRefreshTargets is returned when the digest-refresh job has no target kind enabled.
+//
+// One rule, not two: both kinds are supported now, so what matters is that at least one is on. The
+// pair of independent checks this replaces made a Compose-only configuration impossible to load —
+// each was written when the other kind did not exist, and together they demanded Swarm services
+// specifically rather than something to act on.
+//
+// A job with neither kind enabled is refused rather than allowed to run empty. It would succeed on
+// every tick while doing nothing, which is the shape of a maintenance job an operator believes is
+// keeping their images current.
+var errNoDigestRefreshTargets = errors.New(
+	"maintenance.digest_refresh.targets: enable swarm_services, compose_containers, or both",
 )
 
 // pruneVolumeAcknowledgement is the exact string operators must set in
@@ -425,8 +426,9 @@ type TargetSelectorConfig struct {
 }
 
 // TargetsConfig lists the target kinds a digest-refresh job may scope to.
-// ComposeContainers is accepted for forward-compatibility with v0.6 Compose support but must be
-// disabled — Compose grouping does not exist yet (roadmap §16.6).
+//
+// Both kinds are real targets, and a job may enable either or both — a Compose-only deployment is
+// as valid a configuration as a Swarm-only one. What it may not do is enable neither.
 type TargetsConfig struct {
 	SwarmServices     TargetSelectorConfig `koanf:"swarm_services"`
 	ComposeContainers TargetSelectorConfig `koanf:"compose_containers"`
@@ -931,12 +933,9 @@ func validateMaintenance(cfg *MaintenanceConfig) error {
 		}
 	}
 
-	if cfg.DigestRefresh.Targets.ComposeContainers.Enabled {
-		return errComposeTargetsUnsupported
-	}
-
-	if !cfg.DigestRefresh.Targets.SwarmServices.Enabled {
-		return errSwarmTargetsDisabled
+	if !cfg.DigestRefresh.Targets.SwarmServices.Enabled &&
+		!cfg.DigestRefresh.Targets.ComposeContainers.Enabled {
+		return errNoDigestRefreshTargets
 	}
 
 	if cfg.DigestRefresh.Concurrency < 1 {

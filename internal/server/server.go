@@ -248,6 +248,10 @@ func New(
 	locks := maintenance.NewLockManager()
 	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
 	runner.SetRegistryHosts(registryHosts)
+	// What the Compose half of a digest-refresh job needs beyond the runner's own tables: the label
+	// policy an image state is read with, and which agents are connected right now — a capability
+	// report that cannot be tied to a live connection is not evidence about the node.
+	runner.SetComposeInputs(engine, agentHub)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
 	nodesHdl := nodes.New(queries, agentDispatcher, runner)

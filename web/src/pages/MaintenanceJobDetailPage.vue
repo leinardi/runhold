@@ -164,7 +164,11 @@ const signals = computed(() => {
       variant: 'warn',
       title: t('maintenance.detail.signals.targetNodeUnreachable.title'),
       body: t('maintenance.detail.signals.targetNodeUnreachable.body', { hosts: hostnames }),
-      actionTo: offlineJobTargets.value.length === 1 ? `/nodes/${offlineJobTargets.value[0]!.nodeId}` : undefined,
+      // Only when there is a node page to send them to: a Compose workload on a plain Docker host
+      // has no Swarm node, and a link built from its agent ID would resolve to nothing.
+      actionTo: offlineJobTargets.value.length === 1 && offlineJobTargets.value[0]!.nodeId
+        ? `/nodes/${offlineJobTargets.value[0]!.nodeId}`
+        : undefined,
       actionLabel: t('maintenance.detail.signals.targetNodeUnreachable.viewNode'),
     })
   }

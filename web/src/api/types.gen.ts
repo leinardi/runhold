@@ -3427,7 +3427,10 @@ export interface components {
             targetNodes: components["schemas"]["JobTargetNode"][];
         };
         JobTargetNode: {
+            /** @description The Swarm node this target runs on, empty when its host is not one — a plain Docker host has no node. `agentId` names the host in that case, and exactly one of the two is set, so an agent ID is never handed to a client that would resolve it as a node. */
             nodeId: string;
+            /** @description The agent that owns this target, present only when `nodeId` is empty. */
+            agentId?: string;
             hostname: string;
             /**
              * @description Mirrors agents.status; "none" means no agent is enrolled for the node.

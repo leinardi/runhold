@@ -31,6 +31,7 @@ import (
 	"strings"
 
 	"github.com/leinardi/runhold/internal/composecap"
+	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/labels"
@@ -169,7 +170,7 @@ func buildLookups(snap *snapshot, defaults labels.Defaults, presence SessionSour
 	lkp := &lookups{
 		agentStatus:          make(map[string]string, len(snap.agents)),
 		agentProtocol:        make(map[string]int, len(snap.agents)),
-		composeCapability:    composeCapabilities(snap.agents),
+		composeCapability:    composeplan.Capabilities(snap.agents),
 		composeReportSession: make(map[string]string, len(snap.agents)),
 		composeSession:       make(map[string]string, len(snap.agents)),
 		nodeName:             make(map[string]string, len(snap.nodes)),

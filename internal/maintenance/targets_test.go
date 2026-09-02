@@ -233,6 +233,140 @@ func TestResolveJobTargets_DigestRefresh_NodesHostingFilteredServices(t *testing
 	}
 }
 
+// TestResolveJobTargets_DigestRefresh_ByTargetKind: the nodes a job is reported as reaching are the
+// nodes its enabled kinds resolve to.
+//
+// A Compose-only job described as covering every Swarm-service node would advertise work it will
+// never do, and a Compose workload on a standalone Docker host — which has no Swarm node row at all
+// — would leave that same job looking like it reaches nothing.
+func TestResolveJobTargets_DigestRefresh_ByTargetKind(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name    string
+		swarm   bool
+		compose bool
+		want    []string
+	}{
+		{name: "swarm only", swarm: true, want: []string{"node-swarm"}},
+		{name: "compose only", compose: true, want: []string{"agent-standalone"}},
+		{
+			name: "both kinds", swarm: true, compose: true,
+			want: []string{"node-swarm", "agent-standalone"},
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			queries := newTestQueries(t)
+			insertTestNode(t, queries, "node-swarm", "agent-swarm", "online")
+			upsertServiceForAgent(t, queries, "svc-1", "agent-swarm")
+			insertStandaloneAgent(t, queries, "agent-standalone")
+			upsertComposeContainer(t, queries, "agent-standalone")
+
+			jobs, err := maintenance.JobsFromConfig(&config.MaintenanceConfig{
+				Timezone: "UTC",
+				DigestRefresh: config.DigestRefreshJobConfig{
+					Enabled:     true,
+					Schedule:    "0 4 * * *",
+					Concurrency: 1,
+					Targets: config.TargetsConfig{
+						SwarmServices: config.TargetSelectorConfig{Enabled: testCase.swarm},
+						ComposeContainers: config.TargetSelectorConfig{
+							Enabled: testCase.compose,
+						},
+					},
+				},
+			})
+			if err != nil {
+				t.Fatalf("JobsFromConfig: %v", err)
+			}
+
+			runner := maintenance.NewRunner(
+				queries,
+				maintenance.NewRefresher(queries, &fakeChecker{}, &fakeDispatcher{}, nil),
+				nil, noopAuditor{}, nil, maintenance.NewLockManager(), jobs,
+			)
+
+			targets, err := runner.ResolveJobTargets(context.Background())
+			if err != nil {
+				t.Fatalf("ResolveJobTargets: %v", err)
+			}
+
+			// Whichever identity the target carries: a Swarm node has a node ID, a plain Docker host
+			// has only its agent, and the two are deliberately different fields so a client never
+			// resolves one as the other.
+			seen := make([]string, 0, len(targets[maintenance.JobNameDigestRefresh]))
+			for _, node := range targets[maintenance.JobNameDigestRefresh] {
+				if node.NodeID != "" {
+					seen = append(seen, node.NodeID)
+
+					continue
+				}
+
+				seen = append(seen, node.AgentID)
+			}
+
+			if len(seen) != len(testCase.want) {
+				t.Fatalf("target nodes = %v, want %v", seen, testCase.want)
+			}
+
+			for _, wanted := range testCase.want {
+				if !containsString(seen, wanted) {
+					t.Errorf("target nodes = %v, want it to include %q", seen, wanted)
+				}
+			}
+		})
+	}
+}
+
+// insertStandaloneAgent enrolls an agent with no Swarm node of its own, which is what a plain
+// Docker host is.
+func insertStandaloneAgent(t *testing.T, queries *db.Queries, agentID string) {
+	t.Helper()
+
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(context.Background(), &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      agentID + ".local",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "none",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent %q: %v", agentID, err)
+	}
+
+	err = queries.UpdateAgentStatus(
+		context.Background(), db.UpdateAgentStatusParams{AgentID: agentID, Status: "online"})
+	if err != nil {
+		t.Fatalf("set agent %q online: %v", agentID, err)
+	}
+}
+
+// upsertComposeContainer puts one running Compose instance on an agent.
+func upsertComposeContainer(t *testing.T, queries *db.Queries, agentID string) {
+	t.Helper()
+
+	err := queries.UpsertContainer(context.Background(), &db.UpsertContainerParams{
+		ContainerID:    "cont-" + agentID,
+		AgentID:        sql.NullString{String: agentID, Valid: true},
+		Name:           "media-web-1",
+		ImageRef:       "nginx:1",
+		Status:         "running",
+		ComposeProject: sql.NullString{String: "media", Valid: true},
+		ComposeService: sql.NullString{String: "web", Valid: true},
+		CollectedAt:    time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed compose container on %q: %v", agentID, err)
+	}
+}
+
 func setServiceLabels(
 	t *testing.T,
 	queries *db.Queries,

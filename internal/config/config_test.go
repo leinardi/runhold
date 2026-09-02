@@ -20,6 +20,7 @@
 package config_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -215,51 +216,77 @@ maintenance:
 	}
 }
 
-func TestLoad_MaintenanceSwarmServicesDisabledRejected(t *testing.T) {
+// TestLoad_MaintenanceDigestRefreshTargetKinds: both kinds are supported now, so what the config
+// has to establish is that the job has something to act on — not that one particular kind is on.
+//
+// The rule this replaces was two independent checks, each written when the other kind did not
+// exist, and together they made a Compose-only deployment impossible to configure: one refused
+// Compose targets outright, the other demanded Swarm services specifically. Neither of those is a
+// statement anyone would write on purpose today.
+func TestLoad_MaintenanceDigestRefreshTargetKinds(t *testing.T) {
 	t.Parallel()
 
-	yamlCfg := `
+	cases := []struct {
+		name      string
+		swarm     bool
+		compose   bool
+		wantError bool
+	}{
+		{name: "swarm only", swarm: true},
+		{name: "compose only", compose: true},
+		{name: "both kinds", swarm: true, compose: true},
+		{
+			// Refused rather than allowed to run empty: a job with nothing to act on succeeds on
+			// every tick while doing nothing, which is the shape of a maintenance job an operator
+			// believes is keeping their images current.
+			name:      "neither kind",
+			wantError: true,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			yamlCfg := fmt.Sprintf(`
 maintenance:
   digest_refresh:
     targets:
       swarm_services:
-        enabled: false
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for swarm_services.enabled=false, got nil")
-	}
-}
-
-func TestLoad_MaintenanceComposeTargetsRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
-maintenance:
-  digest_refresh:
-    targets:
+        enabled: %t
       compose_containers:
-        enabled: true
-`
+        enabled: %t
+`, testCase.swarm, testCase.compose)
 
-	tmp := t.TempDir() + "/runhold.yaml"
+			tmp := t.TempDir() + "/runhold.yaml"
 
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+			err := writeFile(tmp, yamlCfg)
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for compose_containers.enabled=true, got nil")
+			cfg, err := config.Load(tmp)
+
+			if testCase.wantError {
+				if err == nil {
+					t.Fatal("Load: want an error for a job with no target kind, got nil")
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			targets := cfg.Maintenance.DigestRefresh.Targets
+			if targets.SwarmServices.Enabled != testCase.swarm ||
+				targets.ComposeContainers.Enabled != testCase.compose {
+				t.Errorf("targets = swarm:%t compose:%t, want swarm:%t compose:%t",
+					targets.SwarmServices.Enabled, targets.ComposeContainers.Enabled,
+					testCase.swarm, testCase.compose)
+			}
+		})
 	}
 }
 

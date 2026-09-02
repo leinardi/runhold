@@ -92,7 +92,11 @@ type jobJSON struct {
 }
 
 type jobTargetNodeJSON struct {
+	// NodeID is empty for a target whose host is not a Swarm node; AgentID names it then. Exactly
+	// one of the two is set, so a client can tell which surface an ID belongs to instead of
+	// resolving an agent ID as a node and finding nothing.
 	NodeID     string `json:"nodeId"`
+	AgentID    string `json:"agentId,omitempty"`
 	Hostname   string `json:"hostname"`
 	AgentState string `json:"agentState"`
 }
@@ -197,6 +201,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		for _, node := range targetsByJob[def.Name] {
 			targetNodes = append(targetNodes, jobTargetNodeJSON{
 				NodeID:     node.NodeID,
+				AgentID:    node.AgentID,
 				Hostname:   node.Hostname,
 				AgentState: node.AgentState,
 			})

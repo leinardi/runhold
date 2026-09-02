@@ -33,7 +33,12 @@ const AgentStateNone = "none"
 // JobTargetNode identifies one node a job would currently target, and its agent's live
 // reachability (mirrors agents.status, plus AgentStateNone).
 type JobTargetNode struct {
-	NodeID     string
+	// NodeID is the Swarm node this target lives on, empty for a target whose host has none — a
+	// plain Docker host is not a Swarm node, and putting an agent ID here would hand every client a
+	// value it would resolve as a node and find nothing.
+	NodeID string
+	// AgentID names the host instead when NodeID is empty. One of the two is always set.
+	AgentID    string
 	Hostname   string
 	AgentState string
 }
@@ -44,7 +49,9 @@ type JobTargetNode struct {
 //
 // Per-type semantics (maintenance.md §10.11):
 //   - scan: read-only and controller-side, never dispatches to a node — always empty.
-//   - digest_refresh: nodes hosting the label-filtered service set (discoverTargets).
+//   - digest_refresh: the nodes its enabled target kinds resolve to — Swarm services hosted on a
+//     node, Compose workloads owned by an agent, or both. A kind that is disabled contributes no
+//     nodes, because the job will never dispatch to them.
 //   - prune: the resolved node list itself (discoverPruneTargets).
 func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string][]JobTargetNode, error) {
 	nodes, err := rn.queries.ListNodes(ctx)
@@ -57,7 +64,34 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string][]JobTarget
 		return nil, fmt.Errorf("list services: %w", err)
 	}
 
-	agentStatus := rn.agentStatusByNodeAgentID(ctx)
+	// Read once for every job, and only when some job asks for it: a fleet's Compose workloads are
+	// the other half of what a digest-refresh job can target, but a deployment with no such job
+	// should not pay a container-table scan to be told so.
+	var containers []db.Container
+
+	if rn.anyComposeTargets() {
+		containers, err = rn.queries.ListContainers(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list containers: %w", err)
+		}
+	}
+
+	// A failed read fails the call rather than answering with an empty status map, which is a
+	// change from the helper this replaced: with no agent rows every node reads as having no agent
+	// at all, and a jobs list that reported the whole fleet unreachable because of one transient
+	// read would be worse than one that reported nothing.
+	agents, err := rn.queries.ListAgents(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list agents: %w", err)
+	}
+
+	agentByID := make(map[string]*db.Agent, len(agents))
+	agentStatus := make(map[string]string, len(agents))
+
+	for idx := range agents {
+		agentByID[agents[idx].AgentID] = &agents[idx]
+		agentStatus[agents[idx].AgentID] = agents[idx].Status
+	}
 
 	nodeByAgentID := make(map[string]*db.Node, len(nodes))
 	for idx := range nodes {
@@ -77,15 +111,24 @@ func (rn *Runner) ResolveJobTargets(ctx context.Context) (map[string][]JobTarget
 		case JobTypePrune:
 			result[name] = pruneTargetNodes(filterPruneTargets(nodes, &job), agentStatus)
 		case JobTypeDigestRefresh:
-			result[name] = digestRefreshTargetNodes(
-				filterDigestRefreshTargets(services, &job),
-				nodeByAgentID,
-				agentStatus,
-			)
+			result[name] = digestRefreshNodes(
+				&job, services, containers, agentByID, nodeByAgentID, agentStatus)
 		}
 	}
 
 	return result, nil
+}
+
+// anyComposeTargets reports whether any configured job would act on Compose workloads.
+func (rn *Runner) anyComposeTargets() bool {
+	for name := range rn.jobs {
+		job := rn.jobs[name]
+		if job.Type == JobTypeDigestRefresh && job.Targets.ComposeContainers.Enabled {
+			return true
+		}
+	}
+
+	return false
 }
 
 func resolveAgentState(node *db.Node, agentStatus map[string]string) string {
@@ -113,6 +156,113 @@ func pruneTargetNodes(nodes []db.Node, agentStatus map[string]string) []JobTarge
 	}
 
 	return targets
+}
+
+// digestRefreshNodes is the node set a digest-refresh job would act on, from the kinds it enables.
+//
+// Both halves are gated, because a job that names one kind must not be reported as targeting the
+// other's nodes: a Compose-only job shown as covering every Swarm-service node would describe work
+// it will never do, and the nodes its Compose targets actually live on would be missing.
+func digestRefreshNodes(
+	job *JobDefinition,
+	services []db.Service,
+	containers []db.Container,
+	agents map[string]*db.Agent,
+	nodeByAgentID map[string]*db.Node,
+	agentStatus map[string]string,
+) []JobTargetNode {
+	targets := []JobTargetNode{}
+	seen := map[string]bool{}
+
+	if job.Targets.SwarmServices.Enabled {
+		targets = appendTargetNodes(targets, seen, digestRefreshTargetNodes(
+			filterDigestRefreshTargets(services, job), nodeByAgentID, agentStatus))
+	}
+
+	if job.Targets.ComposeContainers.Enabled {
+		targets = appendTargetNodes(targets, seen,
+			composeTargetNodes(job, containers, agents, nodeByAgentID, agentStatus))
+	}
+
+	return targets
+}
+
+// composeTargetNodes is the nodes this job's Compose workloads run on.
+func composeTargetNodes(
+	job *JobDefinition,
+	containers []db.Container,
+	agents map[string]*db.Agent,
+	nodeByAgentID map[string]*db.Node,
+	agentStatus map[string]string,
+) []JobTargetNode {
+	candidates := composeTargets(containers)
+	targets := make([]JobTargetNode, 0, len(candidates))
+
+	for idx := range candidates {
+		target := &candidates[idx]
+
+		if !matchesLabels(parseJSONLabels(target.labels),
+			job.Targets.ComposeContainers.IncludeLabels,
+			job.Targets.ComposeContainers.ExcludeLabels) {
+			continue
+		}
+
+		node, bound := nodeByAgentID[target.agentID]
+		if bound {
+			targets = append(targets, JobTargetNode{
+				NodeID:     node.NodeID,
+				Hostname:   node.Hostname,
+				AgentState: resolveAgentState(node, agentStatus),
+			})
+
+			continue
+		}
+
+		// A standalone Docker host has no node row at all — nodes come from Swarm, and a
+		// non-manager reports none — and that is the deployment Compose refresh is documented for.
+		// Reporting no target node there would say a job that dispatches on every tick reaches
+		// nothing, so the agent itself stands in for its host.
+		agent, known := agents[target.agentID]
+		if !known {
+			continue
+		}
+
+		targets = append(targets, JobTargetNode{
+			AgentID:    agent.AgentID,
+			Hostname:   agent.Hostname,
+			AgentState: agentStatus[agent.AgentID],
+		})
+	}
+
+	return targets
+}
+
+// appendTargetNodes merges one kind's nodes into the job's set, once each: a node hosting both a
+// Swarm service and a Compose workload is one node the job targets, not two.
+func appendTargetNodes(
+	into []JobTargetNode,
+	seen map[string]bool,
+	more []JobTargetNode,
+) []JobTargetNode {
+	for _, node := range more {
+		// Keyed on whichever identity the target carries, and kept in separate namespaces: an agent
+		// ID and a node ID are different kinds of name, and a collision between them would drop a
+		// real target.
+		key := "node:" + node.NodeID
+		if node.NodeID == "" {
+			key = "agent:" + node.AgentID
+		}
+
+		if seen[key] {
+			continue
+		}
+
+		seen[key] = true
+
+		into = append(into, node)
+	}
+
+	return into
 }
 
 // digestRefreshTargetNodes resolves the node hosting each service via the service's own agent ID

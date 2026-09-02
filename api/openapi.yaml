@@ -1546,6 +1546,13 @@ components:
       properties:
         nodeId:
           type: string
+          description: >
+            The Swarm node this target runs on, empty when its host is not one — a plain Docker host
+            has no node. `agentId` names the host in that case, and exactly one of the two is set,
+            so an agent ID is never handed to a client that would resolve it as a node.
+        agentId:
+          type: string
+          description: The agent that owns this target, present only when `nodeId` is empty.
         hostname:
           type: string
         agentState:

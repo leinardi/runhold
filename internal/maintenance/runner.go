@@ -39,8 +39,10 @@ import (
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/protectoverride"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // defaultConcurrency bounds per-target concurrency for jobs that do not configure their own
@@ -190,6 +192,25 @@ type Runner struct {
 	// default (in particular in every existing test constructing a Runner directly), which simply
 	// disables the unmatched-host warning below rather than requiring every caller to supply it.
 	registryHosts []string
+	// defaults and sessions are what the Compose half of a digest-refresh job needs beyond this
+	// runner's own tables: the label policy defaults an image state is read with, and which agents
+	// are connected right now. Both nil by default, which makes every Compose target read as
+	// capability-not-yet-reported — the honest answer for a controller that cannot tell.
+	defaults DefaultsSource
+	sessions SessionSource
+}
+
+// DefaultsSource supplies the configured label-policy defaults, so a workload's image state is read
+// here exactly as the check engine read it when it wrote the check row. Satisfied by
+// *imagecheck.Engine.
+type DefaultsSource interface {
+	Defaults() labels.Defaults
+}
+
+// SessionSource reports an agent's live hub session, which is what makes a stored capability report
+// current rather than merely present. Satisfied by *hub.Hub.
+type SessionSource interface {
+	CurrentSessionID(agentID string) (string, bool)
 }
 
 // NewRunner returns a Runner for the given normalized job set.
@@ -216,6 +237,16 @@ func NewRunner(
 		locks:     locks,
 		jobs:      jobMap,
 	}
+}
+
+// SetComposeInputs wires what scheduled Compose refresh needs beyond this runner's tables.
+//
+// Separate from NewRunner because every caller that only runs Swarm refreshes, scans or prunes
+// needs neither, and a constructor that demanded both would make those callers supply values they
+// have no use for.
+func (rn *Runner) SetComposeInputs(defaults DefaultsSource, sessions SessionSource) {
+	rn.defaults = defaults
+	rn.sessions = sessions
 }
 
 // SetRegistryHosts supplies the configured registries[].host list used by the unmatched-host
@@ -447,13 +478,13 @@ func (rn *Runner) runTargets(
 			effectiveOverride,
 		)
 	} else {
-		targets, err := rn.discoverTargets(ctx, job)
+		var err error
+
+		results, summary, err = rn.evaluateRefreshTargets(ctx, job, effectiveDryRun, opts.Actor)
 		if err != nil {
 			return rn.failRun(ctx, runID, job, opts, started,
 				fmt.Errorf("discover targets for job %q: %w", job.Name, err))
 		}
-
-		results, summary = rn.evaluateTargets(ctx, job, targets, effectiveDryRun, opts.Actor)
 	}
 
 	status := runStatus(summary)
@@ -1073,6 +1104,53 @@ func parseNodeLabels(node *db.Node) map[string]string {
 	return lbls
 }
 
+// evaluateRefreshTargets runs both halves of a digest-refresh job and merges what they report.
+//
+// Which halves run is the job's own configuration: a Compose-only deployment enables one, a Swarm
+// one the other, and a mixed fleet both. A scan job has no target selectors at all and evaluates
+// every service, which is why it is not gated here.
+func (rn *Runner) evaluateRefreshTargets(
+	ctx context.Context,
+	job *JobDefinition,
+	dryRun bool,
+	actor string,
+) ([]TargetResult, RunSummary, error) {
+	var (
+		results []TargetResult
+		summary RunSummary
+	)
+
+	if job.Type != JobTypeDigestRefresh || job.Targets.SwarmServices.Enabled {
+		services, err := rn.discoverTargets(ctx, job)
+		if err != nil {
+			return nil, RunSummary{}, err
+		}
+
+		results, summary = rn.evaluateTargets(ctx, job, services, dryRun, actor)
+	}
+
+	if job.Type != JobTypeDigestRefresh || !job.Targets.ComposeContainers.Enabled {
+		return results, summary, nil
+	}
+
+	composeResults, composeSummary, err := rn.evaluateComposeTargets(ctx, job, dryRun, actor)
+	if err != nil {
+		return nil, RunSummary{}, err
+	}
+
+	merged := make([]TargetResult, 0, len(results)+len(composeResults))
+	merged = append(merged, results...)
+	merged = append(merged, composeResults...)
+	results = merged
+
+	summary.Scanned += composeSummary.Scanned
+	summary.Updated += composeSummary.Updated
+	summary.Skipped += composeSummary.Skipped
+	summary.Failed += composeSummary.Failed
+
+	return results, summary, nil
+}
+
 func (rn *Runner) evaluateTargets(
 	ctx context.Context,
 	job *JobDefinition,
@@ -1289,7 +1367,17 @@ func (rn *Runner) applyEligibleTarget(
 // operator reading "skipped" needs to know whether the workload is current or whether Runhold
 // declined to touch it.
 func skipDetail(result *ApplyResult) string {
-	compose := result.Result.ComposeRefresh
+	return composeSkipDetail(result.Result.ComposeRefresh)
+}
+
+// composeSkipDetail says why a dispatched Compose refresh did nothing, from the agent's own closed
+// vocabulary.
+//
+// One implementation for both the manual endpoint and the scheduler, because the two report the same
+// operation: "already current" and "the agent refused to run it" are both skips, and only the first
+// means the deployed digest is what the tag resolves to. Saying that of a refusal would describe a
+// workload that may be arbitrarily stale as up to date.
+func composeSkipDetail(compose *wire.ComposeRefreshResult) string {
 	if compose != nil && compose.Refusal != "" {
 		if compose.Detail != "" {
 			return "skipped: " + compose.Refusal + ": " + compose.Detail
@@ -1386,4 +1474,29 @@ func policyBlockedDetail(state string) string {
 	default:
 		return "policy blocked"
 	}
+}
+
+// imageDefaults is the configured label policy, or the zero value when none was wired.
+func (rn *Runner) imageDefaults() labels.Defaults {
+	if rn.defaults == nil {
+		return labels.Defaults{}
+	}
+
+	return rn.defaults.Defaults()
+}
+
+// currentSession is the agent's live session, empty when it is not connected — or when this runner
+// cannot tell, which reads the same way: a capability report that cannot be tied to a connection is
+// not evidence about now.
+func (rn *Runner) currentSession(agentID string) string {
+	if rn.sessions == nil {
+		return ""
+	}
+
+	session, connected := rn.sessions.CurrentSessionID(agentID)
+	if !connected {
+		return ""
+	}
+
+	return session
 }

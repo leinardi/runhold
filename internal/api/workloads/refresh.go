@@ -31,9 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
-	"github.com/leinardi/runhold/internal/composecap"
-	"github.com/leinardi/runhold/internal/composecli"
-	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
@@ -210,40 +208,6 @@ func (hdl *Handler) runRefresh(
 	}
 }
 
-// composeCapabilities reads each agent's stored capability report.
-//
-// A row with no report is absent here rather than false: "this agent has not told us yet" and "this
-// agent says no" are different answers, and the second is the only one that names a problem an
-// operator can act on. The hub clears the column on every connect, so anything present belongs to
-// the connection the dispatch would use.
-func composeCapabilities(agents []db.Agent) map[string]*composecap.Capability {
-	result := make(map[string]*composecap.Capability, len(agents))
-
-	for idx := range agents {
-		agent := &agents[idx]
-
-		if !agent.ComposeCapability.Valid || agent.ComposeCapability.String == "" {
-			continue
-		}
-
-		var report composecap.Capability
-
-		err := json.Unmarshal([]byte(agent.ComposeCapability.String), &report)
-		if err != nil {
-			// A report the controller wrote and cannot read back is a bug, not an answer about the
-			// agent; treated as not reported rather than as a refusal.
-			logger.L().Warn("decode stored compose capability",
-				slog.String("agent_id", agent.AgentID))
-
-			continue
-		}
-
-		result[agent.AgentID] = &report
-	}
-
-	return result
-}
-
 // writeJSON writes a status and a body, or nothing more if encoding fails after the header.
 func writeJSON(resp http.ResponseWriter, status int, body any) {
 	resp.Header().Set("Content-Type", "application/json")
@@ -264,35 +228,6 @@ type apiError struct {
 
 func (e *apiError) write(resp http.ResponseWriter) {
 	apierr.WriteError(resp, e.status, e.code, e.message)
-}
-
-// refreshCommand renders the exact command this refresh will run.
-//
-// Through composecli's own argv builder — the same code the child process is started with — from
-// the invocation the agent reported. A controller-side approximation would eventually describe a
-// different command than the one that runs, which is the one thing a dangerous-action preflight
-// must not do.
-func refreshCommand(
-	invocation *composecap.Invocation,
-	project, service string,
-	scale int,
-) []string {
-	if invocation == nil {
-		return nil
-	}
-
-	args, err := composecli.RefreshArgs(&config.ComposeProjectConfig{
-		ProjectName: project,
-		WorkingDir:  invocation.WorkingDir,
-		ConfigFiles: invocation.ConfigFiles,
-		EnvFiles:    invocation.EnvFiles,
-		Profiles:    invocation.Profiles,
-	}, service, scale)
-	if err != nil {
-		return nil
-	}
-
-	return append([]string{invocation.Plugin}, args...)
 }
 
 // planRefresh resolves the workload and everything the dispatch needs, or names why it cannot.
@@ -332,7 +267,8 @@ func (hdl *Handler) planRefresh(
 		return nil, &apiError{http.StatusConflict, "refresh_blocked", found.RefreshBlockedReason}
 	}
 
-	instances := composeInstances(snap, wanted)
+	instances := composeplan.Instances(
+		snap.containers, wanted.AgentID, wanted.Project, wanted.Service)
 	if len(instances) == 0 {
 		return nil, &apiError{http.StatusNotFound, "not_found", "workload has no instances"}
 	}
@@ -347,12 +283,23 @@ func buildPlan(
 	found *workload,
 	instances []*db.Container,
 ) (*refreshPlan, *apiError) {
-	binding, apiErr := composeBinding(found, instances)
-	if apiErr != nil {
-		return nil, apiErr
+	if found.platform == "" || found.registryHost == "" {
+		return nil, &apiError{
+			http.StatusConflict, "platform_unknown",
+			"the engine did not report one platform and registry for this workload, so the image " +
+				"check it was made against cannot be tied to what is running",
+		}
 	}
 
-	capability := composeCapabilities(snap.agents)[wanted.AgentID]
+	// The same facts the availability decision was made from, carried rather than re-derived: a
+	// workload offered a refresh and then dispatched against different registry evidence would be
+	// refused on the node for a reason the controller had already decided against.
+	binding := composeplan.Binding(instances[0], composeplan.Facts{
+		RegistryHost:        found.registryHost,
+		AnonymouslyResolved: found.anonymouslyResolved,
+	})
+
+	capability := composeplan.Capabilities(snap.agents)[wanted.AgentID]
 
 	return &refreshPlan{
 		target: maintenance.TargetRef{
@@ -370,85 +317,12 @@ func buildPlan(
 		},
 		imageRef:  instances[0].ImageRef,
 		oldDigest: digestOf(instances[0]),
-		command: refreshCommand(
-			projectInvocation(capability, wanted.Project),
+		command: composeplan.Command(
+			composeplan.ProjectInvocation(capability, wanted.Project),
 			wanted.Project,
 			wanted.Service,
 			len(instances),
 		),
-	}, nil
-}
-
-// composeInstances is the running containers backing one Compose workload on its own node.
-//
-// Running only, and that is the frozen count `--scale` is pinned to. A stopped instance is not one
-// `up` would refresh — it is one `up` would *start*, which is a deployment rather than a digest
-// refresh, and the agent's preflight refuses the whole operation when it sees one.
-func composeInstances(snap *snapshot, wanted *workloadid.ID) []*db.Container {
-	var instances []*db.Container
-
-	for idx := range snap.containers {
-		cont := &snap.containers[idx]
-
-		if !cont.AgentID.Valid || cont.AgentID.String != wanted.AgentID ||
-			cont.ComposeProject.String != wanted.Project ||
-			cont.ComposeService.String != wanted.Service {
-			continue
-		}
-
-		if cont.Status != statusRunning {
-			continue
-		}
-
-		// The same exclusions the projection makes, and for the same reason they matter here: a
-		// `compose run` one-off carries the project's labels without being one of its instances,
-		// and a Swarm task container belongs to a service Docker reconciles. Counting either would
-		// pin `--scale` to a number that is not what is deployed — and would put a count in the
-		// confirmation dialog that the agent's own frozen count then contradicts.
-		if isComposeOneOff(containerLabels(cont)) {
-			continue
-		}
-
-		if cont.SwarmServiceID.String != "" || cont.SwarmTaskID.String != "" {
-			continue
-		}
-
-		instances = append(instances, cont)
-	}
-
-	return instances
-}
-
-// composeBinding is the set of facts the agent re-verifies before it runs anything.
-//
-// Every field is one the node can check for itself, which is the point: the controller states what
-// it decided against, and the agent refuses if the node does not agree. A fact the controller cannot
-// establish — a platform Docker never reported — is refused here rather than sent as a guess the
-// agent would then compare against.
-func composeBinding(
-	found *workload,
-	instances []*db.Container,
-) (wire.ComposeRefreshBinding, *apiError) {
-	first := instances[0]
-
-	if found.platform == "" || found.registryHost == "" {
-		return wire.ComposeRefreshBinding{}, &apiError{
-			http.StatusConflict, "platform_unknown",
-			"the engine did not report one platform and registry for this workload, so the image " +
-				"check it was made against cannot be tied to what is running",
-		}
-	}
-
-	return wire.ComposeRefreshBinding{
-		ImageRef:     first.ImageRef,
-		PlatformOS:   first.PlatformOS.String,
-		PlatformArch: first.PlatformArch.String,
-		RegistryHost: found.registryHost,
-		// The controller's own registry evidence, and the same row the availability decision was
-		// made from: whether a past check resolved this image with no credential at all is not
-		// something the node can observe, so the agent consumes it as policy rather than pretending
-		// to re-derive it.
-		AnonymouslyResolved: found.anonymouslyResolved,
 	}, nil
 }
 
@@ -469,19 +343,4 @@ func digestOf(cont *db.Container) string {
 	}
 
 	return ""
-}
-
-// projectInvocation is the reported invocation for one project on one agent.
-func projectInvocation(capability *composecap.Capability, project string) *composecap.Invocation {
-	if capability == nil {
-		return nil
-	}
-
-	for idx := range capability.Projects {
-		if capability.Projects[idx].ProjectName == project {
-			return capability.Projects[idx].Invocation
-		}
-	}
-
-	return nil
 }

@@ -233,6 +233,12 @@ func newTestJobs(t *testing.T) []maintenance.JobDefinition {
 			Enabled:     true,
 			Schedule:    "0 4 * * *",
 			Concurrency: 4,
+			// Spelled out because the job now acts only on the kinds it is configured for: the
+			// defaults a real config file loads with enable Swarm services, and a fixture that
+			// enabled neither would describe a job with nothing to do.
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{Enabled: true},
+			},
 		},
 		ImageScan: config.ImageScanJobConfig{
 			Enabled:  true,
@@ -286,6 +292,9 @@ func TestRunner_Run_DisabledJob_StillRunsManually(t *testing.T) {
 		{
 			Name: maintenance.JobNameDigestRefresh, Type: maintenance.JobTypeDigestRefresh,
 			Enabled: false, Schedule: "0 4 * * *", Source: "file",
+			Targets: config.TargetsConfig{
+				SwarmServices: config.TargetSelectorConfig{Enabled: true},
+			},
 		},
 	}
 	runner := maintenance.NewRunner(

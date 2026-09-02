@@ -67,7 +67,9 @@ maintenance:
         exclude_labels:
           runhold.update: "disabled"
       compose_containers:
-        enabled: false
+        enabled: true
+        include_labels:
+          runhold.managed: "true"
     concurrency: 1
     dry_run: false
     notify:
@@ -77,6 +79,18 @@ maintenance:
 ```
 
 See [Notifications](notifications.md) for canonical event names and routing config.
+
+At least one target kind must be enabled; both may be. A Compose-only deployment is as valid a
+configuration as a Swarm-only one, and a job with neither kind enabled is refused rather than left
+to succeed on every tick while doing nothing.
+
+A Compose target is only dispatched when its own node says it can refresh the project, when the
+node holds a credential for the image's registry (or a past check resolved it anonymously), and
+when nothing has quarantined it — a target whose last outcome was never resolved may still have a
+`compose up` running on the node, and the scheduler is the most likely source of a second one since
+it retries on a timer with nobody watching. Everything else is recorded as a skip with its reason,
+never omitted: a run that quietly passed over half the fleet would look identical to one where
+everything was already current.
 
 Required behavior:
 

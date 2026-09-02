@@ -26,12 +26,11 @@ import (
 	"strings"
 
 	"github.com/leinardi/runhold/internal/composecap"
+	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
-	"github.com/leinardi/runhold/internal/registry/hostnorm"
 	"github.com/leinardi/runhold/internal/rollout"
 	"github.com/leinardi/runhold/internal/workloadid"
 )
@@ -467,19 +466,7 @@ func (g *group) finish(lkp *lookups) workload {
 // the one being asked, and answering it would either send the agent to pull without a credential it
 // needs or demand one for an image that resolves without.
 func (g *group) applyRegistryFacts(lkp *lookups) {
-	ref, err := image.Parse(g.workload.ImageRef)
-	if err != nil {
-		return
-	}
-
-	host, err := hostnorm.Normalize(ref.Registry)
-	if err != nil {
-		return
-	}
-
-	g.workload.registryHost = host
-
-	if g.workload.platform == "" || g.workload.ImageState != imageUniform {
+	if g.workload.ImageState != imageUniform || g.workload.ImageRef == "" {
 		return
 	}
 
@@ -493,14 +480,17 @@ func (g *group) applyRegistryFacts(lkp *lookups) {
 
 	resolved := imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)
 
-	checks := lkp.checksByRef[resolved]
-	for idx := range checks {
-		if checks[idx].Platform == g.workload.platform && checks[idx].LastSuccessAt.Valid {
-			g.workload.anonymouslyResolved = checks[idx].Anonymous
-
-			return
-		}
+	// The checks are the resolved reference's; the host is the running one's. A declared-image
+	// override can point the check at another registry entirely, but the pull contacts the registry
+	// the container's own image names — and that is the credential decision the agent re-derives.
+	facts, ok := composeplan.RegistryFacts(
+		lkp.checksByRef[resolved], g.workload.ImageRef, g.workload.platform)
+	if !ok {
+		return
 	}
+
+	g.workload.registryHost = facts.RegistryHost
+	g.workload.anonymouslyResolved = facts.AnonymouslyResolved
 }
 
 // applyUpdateState reads the image status for a container-backed workload from the same cached
@@ -738,8 +728,8 @@ func composeRefreshCommand(wkl *workload, lkp *lookups, running int64) []string 
 		return nil
 	}
 
-	return refreshCommand(
-		projectInvocation(lkp.composeCapability[wkl.AgentIDs[0]], wkl.Project),
+	return composeplan.Command(
+		composeplan.ProjectInvocation(lkp.composeCapability[wkl.AgentIDs[0]], wkl.Project),
 		wkl.Project,
 		wkl.Name,
 		int(running),

@@ -503,3 +503,16 @@ func buildRefreshPrevState(svc *db.Service) string {
 
 	return string(data)
 }
+
+// dispatchCompose sends a Compose refresh through the same dispatcher every other mutation uses.
+//
+// It lives on the Refresher because that is what holds the dispatcher: the runner's Compose half
+// decides *whether* to refresh, and this is the one place a refresh is actually sent from, so both
+// halves of the product dispatch the same way.
+func (ref *Refresher) dispatchCompose(
+	ctx context.Context,
+	opts *dispatcher.Options,
+) (wire.ActionResultPayload, error) {
+	//nolint:wrapcheck // the caller classifies this error; wrapping would hide ErrTargetBusy
+	return ref.disp.Run(ctx, opts)
+}
