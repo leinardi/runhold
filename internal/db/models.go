@@ -387,12 +387,16 @@ type ServiceUpdateTransition struct {
 }
 
 type ImageUpdateHistory struct {
-	ID            string
-	ServiceID     string
+	ID string
+	// TargetType, TargetID and TargetName identify what was refreshed, the same way the audit log
+	// names its subject. TargetName is invalid for rows written before generic targets existed.
+	TargetType    string
+	TargetID      string
+	TargetName    sql.NullString
 	ImageRef      string
 	OldDigest     sql.NullString // digest before the refresh
-	NewDigest     sql.NullString // digest after the refresh; invalid on failure
-	Outcome       string         // applied / skipped / failed
+	NewDigest     sql.NullString // digest after the refresh; invalid unless the refresh landed one
+	Outcome       string         // applied / skipped / failed / partial / timeout
 	FailureClass  sql.NullString
 	FailureDetail sql.NullString
 	Actor         string

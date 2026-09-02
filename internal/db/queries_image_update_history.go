@@ -29,8 +29,13 @@ import (
 
 // InsertImageUpdateRunParams holds the parameters for InsertImageUpdateRun.
 type InsertImageUpdateRunParams struct {
-	ID            string
-	ServiceID     string
+	ID string
+	// TargetType, TargetID and TargetName are the run's target identity, the same triple the audit
+	// log names its subject with. A Swarm service and a Compose workload are both refresh targets
+	// and only one of them has a service ID, so the identity is generic rather than Swarm-shaped.
+	TargetType    string
+	TargetID      string
+	TargetName    sql.NullString
 	ImageRef      string
 	OldDigest     sql.NullString
 	NewDigest     sql.NullString
@@ -49,7 +54,9 @@ func (qrs *Queries) InsertImageUpdateRun(
 ) error {
 	err := qrs.generated.InsertImageUpdateRun(ctx, sqlcgen.InsertImageUpdateRunParams{
 		ID:            params.ID,
-		ServiceID:     params.ServiceID,
+		TargetType:    params.TargetType,
+		TargetID:      params.TargetID,
+		TargetName:    params.TargetName,
 		ImageRef:      params.ImageRef,
 		OldDigest:     params.OldDigest,
 		NewDigest:     params.NewDigest,
@@ -67,14 +74,21 @@ func (qrs *Queries) InsertImageUpdateRun(
 	return nil
 }
 
-// ListImageUpdateRunsByService returns the 100 most recent refresh runs for a service.
-func (qrs *Queries) ListImageUpdateRunsByService(
+// ListImageUpdateRunsByTarget returns the 100 most recent refresh runs for one target.
+//
+// Both halves of the identity are required: a Compose project and a Swarm service that happen to
+// share an ID are different targets, and one history view holding both would attribute one
+// workload's refreshes to the other.
+func (qrs *Queries) ListImageUpdateRunsByTarget(
 	ctx context.Context,
-	serviceID string,
+	targetType, targetID string,
 ) ([]ImageUpdateHistory, error) {
-	rows, err := qrs.generated.ListImageUpdateRunsByService(ctx, serviceID)
+	rows, err := qrs.generated.ListImageUpdateRunsByTarget(
+		ctx,
+		sqlcgen.ListImageUpdateRunsByTargetParams{TargetType: targetType, TargetID: targetID},
+	)
 	if err != nil {
-		return nil, fmt.Errorf("list image update runs for service %q: %w", serviceID, err)
+		return nil, fmt.Errorf("list image update runs for %s %q: %w", targetType, targetID, err)
 	}
 
 	return imageUpdateHistoryFromRows(rows), nil
@@ -134,7 +148,9 @@ func imageUpdateHistoryFromRows(rows []sqlcgen.ImageUpdateHistory) []ImageUpdate
 func imageUpdateHistoryFromRow(row *sqlcgen.ImageUpdateHistory) ImageUpdateHistory {
 	return ImageUpdateHistory{
 		ID:            row.ID,
-		ServiceID:     row.ServiceID,
+		TargetType:    row.TargetType,
+		TargetID:      row.TargetID,
+		TargetName:    row.TargetName,
 		ImageRef:      row.ImageRef,
 		OldDigest:     row.OldDigest,
 		NewDigest:     row.NewDigest,

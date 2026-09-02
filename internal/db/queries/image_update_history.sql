@@ -17,16 +17,19 @@
 
 -- name: InsertImageUpdateRun :exec
 INSERT INTO image_update_history (
-    id, service_id, image_ref, old_digest, new_digest,
+    id, target_type, target_id, target_name, image_ref, old_digest, new_digest,
     outcome, failure_class, failure_detail, actor, started_at, finished_at
 ) VALUES (
-    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?
 );
 
--- name: ListImageUpdateRunsByService :many
+-- name: ListImageUpdateRunsByTarget :many
+-- Both halves of the identity, never the ID alone: a Compose project and a Swarm service that
+-- happen to share an ID are different targets, and a history view mixing them would attribute one
+-- workload's refreshes to another.
 SELECT * FROM image_update_history
-WHERE service_id = ?
+WHERE target_type = ? AND target_id = ?
 ORDER BY started_at DESC
 LIMIT 100;
 

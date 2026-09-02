@@ -240,9 +240,13 @@ func (ref *Refresher) Apply(
 
 	// A history-insert failure is logged but never fails the request: the refresh itself already
 	// succeeded or failed independently of whether its record was persisted.
+	target := ServiceTarget(svc)
+
 	histErr := ref.queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
 		ID:            uuid.New().String(),
-		ServiceID:     svc.ServiceID,
+		TargetType:    string(target.Type),
+		TargetID:      target.ID,
+		TargetName:    sql.NullString{String: target.Name, Valid: target.Name != ""},
 		ImageRef:      svc.ImageRef,
 		OldDigest:     oldDigest,
 		NewDigest:     newDigest,
@@ -259,7 +263,7 @@ func (ref *Refresher) Apply(
 			slog.String("err", histErr.Error()))
 	}
 
-	ref.publishOutcome(svc, outcome, actor)
+	ref.publishOutcome(target, svc.ImageRef, outcome, actor)
 
 	applyResult := ApplyResult{Outcome: outcome, Result: result}
 	if outcome == OutcomeApplied {
@@ -297,9 +301,13 @@ func (ref *Refresher) RecordSkip(
 		failClass = eval.Check.FailureClass
 	}
 
+	target := ServiceTarget(svc)
+
 	err := ref.queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
 		ID:           uuid.New().String(),
-		ServiceID:    svc.ServiceID,
+		TargetType:   string(target.Type),
+		TargetID:     target.ID,
+		TargetName:   sql.NullString{String: target.Name, Valid: target.Name != ""},
 		ImageRef:     svc.ImageRef,
 		OldDigest:    oldDigest,
 		Outcome:      OutcomeSkipped,
@@ -319,7 +327,10 @@ func (ref *Refresher) RecordSkip(
 	return nil
 }
 
-func (ref *Refresher) publishOutcome(svc *db.Service, outcome, actor string) {
+func (ref *Refresher) publishOutcome(
+	target TargetRef,
+	imageRef, outcome, actor string,
+) {
 	if ref.bus == nil {
 		return
 	}
@@ -336,15 +347,24 @@ func (ref *Refresher) publishOutcome(svc *db.Service, outcome, actor string) {
 		evtType = eventbus.EventDigestRefreshSkipped
 	}
 
-	ref.bus.Publish(eventbus.Event{
-		Type: evtType,
-		Payload: map[string]string{
-			"serviceId": svc.ServiceID,
-			"imageRef":  svc.ImageRef,
-			"outcome":   outcome,
-			"actor":     actor,
-		},
-	})
+	payload := map[string]string{
+		"targetType": string(target.Type),
+		"targetId":   target.ID,
+		"targetName": target.Name,
+		"imageRef":   imageRef,
+		"outcome":    outcome,
+		"actor":      actor,
+	}
+
+	// `serviceId` stays on the payload for the targets that have one. Every existing subscriber —
+	// the browser event stream, the timeline, the tests — keys off it, and a Swarm refresh losing
+	// its service ID would break them all to no purpose. A Compose target simply has none, which
+	// is why the generic triple is beside it rather than instead of it.
+	if serviceID := target.ServiceID(); serviceID != "" {
+		payload["serviceId"] = serviceID
+	}
+
+	ref.bus.Publish(eventbus.Event{Type: evtType, Payload: payload})
 }
 
 // buildRefreshPrevState captures the service's image fields for audit.

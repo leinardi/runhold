@@ -21,6 +21,7 @@ package db_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -94,14 +95,66 @@ func TestListRecentFailedImageUpdateRunsIncludesPartialAndTimeout(t *testing.T) 
 	}
 }
 
+// TestListImageUpdateRunsByTargetSeparatesTheTypes: an ID is only half an identity now. A Compose
+// project and a Swarm service that happen to share one are different targets, and a history view
+// holding both would attribute one workload's refreshes to the other.
+func TestListImageUpdateRunsByTargetSeparatesTheTypes(t *testing.T) {
+	t.Parallel()
+
+	queries := migratedDB(t)
+	ctx := context.Background()
+
+	shared := "same-id"
+
+	err := insertTargetRun(ctx, queries, "service", shared, "applied")
+	if err != nil {
+		t.Fatalf("insert the service run: %v", err)
+	}
+
+	err = insertTargetRun(ctx, queries, "compose_service", shared, "partial")
+	if err != nil {
+		t.Fatalf("insert the Compose run: %v", err)
+	}
+
+	for _, targetType := range []string{"service", "compose_service"} {
+		runs, listErr := queries.ListImageUpdateRunsByTarget(ctx, targetType, shared)
+		if listErr != nil {
+			t.Fatalf("list %s runs: %v", targetType, listErr)
+		}
+
+		if len(runs) != 1 || runs[0].TargetType != targetType {
+			t.Errorf("%s history = %+v, want only that target's own run", targetType, runs)
+		}
+	}
+}
+
 func insertRun(ctx context.Context, queries *db.Queries, serviceID, outcome string) error {
 	//nolint:wrapcheck // the caller asserts on the constraint violation itself
 	return queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
-		ID:        uuid.New().String(),
-		ServiceID: serviceID,
-		ImageRef:  "registry.example/api:1",
-		Outcome:   outcome,
-		Actor:     "scheduler",
-		StartedAt: time.Now().UTC().Unix(),
+		ID:         uuid.New().String(),
+		TargetType: "service",
+		TargetID:   serviceID,
+		ImageRef:   "registry.example/api:1",
+		Outcome:    outcome,
+		Actor:      "scheduler",
+		StartedAt:  time.Now().UTC().Unix(),
+	})
+}
+
+func insertTargetRun(
+	ctx context.Context,
+	queries *db.Queries,
+	targetType, targetID, outcome string,
+) error {
+	//nolint:wrapcheck // the caller asserts on the insert's own error
+	return queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:         uuid.New().String(),
+		TargetType: targetType,
+		TargetID:   targetID,
+		TargetName: sql.NullString{String: "web", Valid: true},
+		ImageRef:   "registry.example/api:1",
+		Outcome:    outcome,
+		Actor:      "scheduler",
+		StartedAt:  time.Now().UTC().Unix(),
 	})
 }

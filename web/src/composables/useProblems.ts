@@ -202,8 +202,11 @@ function imageRefreshFailureProblems(
   const refs = new Map<string, Set<string | undefined>>()
   const problems = history.items
     .filter((run) => {
-      if (seen.has(run.serviceId)) return false
-      seen.add(run.serviceId)
+      // Deduplicated by target, not by service ID: a Compose workload has no service ID, so
+      // keying off one would collapse every such run into a single undefined entry and hide all
+      // but the first.
+      if (seen.has(run.targetId)) return false
+      seen.add(run.targetId)
 
       const states = refs.get(run.imageRef) ?? new Set<string | undefined>()
       states.add(refreshFailureUpdateState(run.failureClass))

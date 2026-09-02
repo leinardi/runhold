@@ -426,7 +426,11 @@ func TestRunner_Run_DigestRefresh_UnresolvedOutcomeCountsAsFailed(t *testing.T) 
 		t.Errorf("detail = %q, want it to say the outcome is unknown", report.Targets[0].Detail)
 	}
 
-	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-eligible")
+	runs, err := queries.ListImageUpdateRunsByTarget(
+		context.Background(),
+		"service",
+		"svc-eligible",
+	)
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("history rows = %d (%v)", len(runs), err)
 	}

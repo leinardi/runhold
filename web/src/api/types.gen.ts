@@ -3126,7 +3126,17 @@ export interface components {
         RefreshRun: {
             /** @description UUID v4 run identifier. */
             id: string;
-            serviceId: string;
+            /**
+             * @description What kind of workload was refreshed. The same target vocabulary the audit log uses, so a run and the audit event it produced identify one object rather than two.
+             * @enum {string}
+             */
+            targetType: "service" | "compose_service";
+            /** @description The target's identity within its type. */
+            targetId: string;
+            /** @description The name an operator knows the target by. Absent for runs recorded before targets were generic — the name at the time is not recoverable, and today's name may not be it. */
+            targetName?: string | null;
+            /** @description Present only when `targetType` is `service`, where it equals `targetId`. Kept for existing clients; a Compose workload has no service ID and omits it rather than supplying one that would resolve to nothing. */
+            serviceId?: string;
             imageRef: string;
             /** @description Digest before the refresh; null if unknown. */
             oldDigest?: string | null;
@@ -3251,8 +3261,17 @@ export interface components {
             failed: number;
         };
         TargetResult: {
-            serviceId: string;
-            service: string;
+            /**
+             * @description What this line is about. The same target vocabulary the audit log uses. `node` is a prune job's target; the digest-refresh job's are workloads. Absent on the one line that has no target: a run refused by a lock conflict is reported as a single skipped line for the run itself, before any target was resolved.
+             * @enum {string}
+             */
+            targetType?: "service" | "node" | "compose_service";
+            targetId?: string;
+            targetName?: string;
+            /** @description The Swarm spelling of the same identity, and — for a prune line — the node ID, which is what this field has always carried there. Omitted for a Compose workload, which has neither. */
+            serviceId?: string;
+            /** @description The target's name under its legacy field. Omitted for a Compose workload. */
+            service?: string;
             node?: string;
             image: string;
             oldDigest?: string;

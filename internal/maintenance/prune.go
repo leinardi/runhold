@@ -85,7 +85,8 @@ func (pr *Pruner) Prune(
 ) TargetResult {
 	start := time.Now()
 
-	target := TargetResult{ServiceID: node.NodeID, Service: node.Hostname, Node: node.NodeID}
+	target := newTargetResult(NodeTarget(node), "")
+	target.Node = node.NodeID
 
 	result, err := pr.disp.Run(ctx, &dispatcher.Options{
 		AgentID:    node.AgentID.String,

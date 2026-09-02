@@ -517,6 +517,9 @@ function toTargetResult(t: DLMaintenanceTarget, index: number, jobType: Job['typ
   if (jobType === 'prune') {
     const result = mapPruneTargetOutcome(t.result)
     return {
+      targetType: 'node',
+      targetId: nodeId(t.target),
+      targetName: t.target,
       serviceId: nodeId(t.target),
       service: t.target,
       node: nodeId(t.node),
@@ -528,6 +531,9 @@ function toTargetResult(t: DLMaintenanceTarget, index: number, jobType: Job['typ
     }
   }
   return {
+    targetType: 'service',
+    targetId: serviceId(t.target),
+    targetName: t.target,
     serviceId: serviceId(t.target),
     service: t.target,
     node: nodeId(t.node),
@@ -765,6 +771,7 @@ export function nodePrunePlanData(id: string): NodePrunePlan | undefined {
 
   if (src.agent === 'offline') {
     return {
+      targetType: 'node', targetId: id, targetName: src.id,
       serviceId: id, service: src.id, node: id, image: '',
       result: 'failed', detail: 'agent offline', durationMs: 120,
       prunePolicy,
@@ -773,6 +780,7 @@ export function nodePrunePlanData(id: string): NodePrunePlan | undefined {
 
   const prune = pruneResultForNode(src.id)
   return {
+    targetType: 'node', targetId: id, targetName: src.id,
     serviceId: id, service: src.id, node: id, image: '',
     result: 'would_prune', detail: formatPruneResultDetail(prune), durationMs: 180,
     prune,
@@ -1403,6 +1411,8 @@ function demoRefreshRuns(id: string): RefreshRun[] {
   const runs: RefreshRun[] = [
     {
       id: base + '-1',
+      targetType: 'service',
+      targetId: id,
       serviceId: id,
       imageRef: 'nginx:latest',
       outcome: 'applied',
@@ -1415,6 +1425,8 @@ function demoRefreshRuns(id: string): RefreshRun[] {
     },
     {
       id: base + '-2',
+      targetType: 'service',
+      targetId: id,
       serviceId: id,
       imageRef: 'nginx:latest',
       outcome: 'skipped',
@@ -1425,6 +1437,8 @@ function demoRefreshRuns(id: string): RefreshRun[] {
     },
     {
       id: base + '-3',
+      targetType: 'service',
+      targetId: id,
       serviceId: id,
       imageRef: 'nginx:latest',
       outcome: 'failed',

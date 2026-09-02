@@ -1313,3 +1313,101 @@ func TestCheckAll_FullSweep_WarnsUnmatchedRegistryHost_AfterCheckAll(t *testing.
 		)
 	}
 }
+
+// TestRefreshHistoryFailed_ComposeTargetOmitsServiceID is the phase's central promise, on the one
+// path that can serve a Compose run today.
+//
+// A Compose workload has no service ID. Emitting `targetId` under `serviceId` would hand a client
+// a value it would then resolve as a Swarm service and find nothing, so the field is absent and the
+// generic identity carries the target instead.
+func TestRefreshHistoryFailed_ComposeTargetOmitsServiceID(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:         "run-compose",
+		TargetType: "compose_service",
+		TargetID:   "cmp_media_web",
+		TargetName: sql.NullString{String: "media/web", Valid: true},
+		ImageRef:   "registry.example/web:1",
+		Outcome:    "timeout",
+		Actor:      "scheduler",
+		StartedAt:  time.Now().UTC().Unix(),
+	})
+	if err != nil {
+		t.Fatalf("insert compose run: %v", err)
+	}
+
+	err = queries.InsertImageUpdateRun(ctx, &db.InsertImageUpdateRunParams{
+		ID:         "run-service",
+		TargetType: "service",
+		TargetID:   "svc-1",
+		TargetName: sql.NullString{String: "api", Valid: true},
+		ImageRef:   "registry.example/api:1",
+		Outcome:    "failed",
+		Actor:      "scheduler",
+		StartedAt:  time.Now().UTC().Unix(),
+	})
+	if err != nil {
+		t.Fatalf("insert service run: %v", err)
+	}
+
+	hdl := images.New(queries, noopChecker{})
+
+	req := httptest.NewRequestWithContext(
+		ctx, http.MethodGet, "/api/images/refresh-history/failed", http.NoBody)
+	rec := httptest.NewRecorder()
+
+	hdl.RefreshHistoryFailed(rec, req)
+
+	var resp struct {
+		Items []struct {
+			ID         string  `json:"id"`
+			TargetType string  `json:"targetType"`
+			TargetID   string  `json:"targetId"`
+			TargetName *string `json:"targetName"`
+			ServiceID  *string `json:"serviceId"`
+		} `json:"items"`
+	}
+
+	decErr := json.NewDecoder(rec.Body).Decode(&resp)
+	if decErr != nil {
+		t.Fatalf("decode response: %v", decErr)
+	}
+
+	byID := map[string]int{}
+	for idx := range resp.Items {
+		byID[resp.Items[idx].ID] = idx
+	}
+
+	compose, ok := byID["run-compose"]
+	if !ok {
+		t.Fatalf("the Compose run is missing from the feed: %+v", resp.Items)
+	}
+
+	item := resp.Items[compose]
+
+	if item.TargetType != "compose_service" || item.TargetID != "cmp_media_web" {
+		t.Errorf("target = %q/%q, want the Compose workload", item.TargetType, item.TargetID)
+	}
+
+	if item.ServiceID != nil {
+		t.Errorf("serviceId = %q, want it absent: a Compose workload has none", *item.ServiceID)
+	}
+
+	if item.TargetName == nil || *item.TargetName != "media/web" {
+		t.Errorf("targetName = %v, want the workload's name", item.TargetName)
+	}
+
+	// The Swarm row alongside it still carries the field every existing client reads.
+	service, ok := byID["run-service"]
+	if !ok {
+		t.Fatalf("the Swarm run is missing from the feed: %+v", resp.Items)
+	}
+
+	if resp.Items[service].ServiceID == nil || *resp.Items[service].ServiceID != "svc-1" {
+		t.Errorf("serviceId = %v, want the Swarm service's own ID", resp.Items[service].ServiceID)
+	}
+}

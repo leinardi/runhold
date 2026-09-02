@@ -166,7 +166,9 @@ type ImageCheck struct {
 
 type ImageUpdateHistory struct {
 	ID            string
-	ServiceID     string
+	TargetType    string
+	TargetID      string
+	TargetName    sql.NullString
 	ImageRef      string
 	OldDigest     sql.NullString
 	NewDigest     sql.NullString

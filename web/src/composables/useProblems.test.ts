@@ -345,17 +345,31 @@ describe('useProblems / problems computed', () => {
 
   it('aggregates refresh-history failures, one problem per service (latest only)', () => {
     const { problems } = mountProblems([], [], [], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: 'transport', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'older failure', failureClass: 'transport', startedAt: '2025-12-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
-      { serviceId: 'svc-2', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: '401 Unauthorized', failureClass: 'auth', startedAt: '2026-01-02T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: 'transport', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'older failure', failureClass: 'transport', startedAt: '2025-12-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-2', serviceId: 'svc-2', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: '401 Unauthorized', failureClass: 'auth', startedAt: '2026-01-02T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     expect(problems.value).toHaveLength(2)
     expect(problems.value.map((p) => p.kind)).toEqual(['refresh failed', 'refresh failed'])
   })
 
+  // A Compose workload has no service ID, so the feed has to be deduplicated by target. Keying off
+  // serviceId would collapse every Compose run into one undefined entry and hide all but the first.
+  it('keeps one problem per Compose target, which carries no service ID', () => {
+    const { problems } = mountProblems([], [], [], [
+      { targetType: 'compose_service', targetId: 'cmp_media_web', targetName: 'media/web', imageRef: 'ghcr.io/org/app:1', outcome: 'timeout', failureDetail: null, failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'compose_service', targetId: 'cmp_media_api', targetName: 'media/api', imageRef: 'ghcr.io/org/api:1', outcome: 'partial', failureDetail: null, failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+    ])
+    expect(problems.value).toHaveLength(2)
+    expect(problems.value.map((p) => p.kind))
+      .toEqual(['refresh outcome unknown', 'refresh partially applied'])
+    expect(problems.value[0].detail)
+      .toBe('the refresh may or may not have taken effect · 2026-01-01T00:00:00Z-relative')
+  })
+
   it('refresh-history failure detail includes startedAt timestamp', () => {
     const { problems } = mountProblems([], [], [], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'timeout', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     expect(problems.value[0].detail).toBe('timeout · 2026-01-01T00:00:00Z-relative')
   })
@@ -364,7 +378,7 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: 'current-state failure' },
     ], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'history failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'history failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     expect(problems.value).toHaveLength(1)
     expect(problems.value[0].kind).toBe('refresh failed')
@@ -375,7 +389,7 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'auth-failed', failureDetail: '401 Unauthorized' },
     ], [
-      { serviceId: 'svc-99', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: 'unrelated', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-99', serviceId: 'svc-99', imageRef: 'nginx:latest', outcome: 'failed', failureDetail: 'unrelated', failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     const kinds = problems.value.map((p) => p.kind)
     expect(kinds).toContain('registry auth failed')
@@ -387,7 +401,7 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
     ], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     const kinds = problems.value.map((p) => p.kind)
     expect(kinds).toContain('registry check failed (no-credential)')
@@ -399,7 +413,7 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
     ], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     expect(problems.value).toHaveLength(1)
     expect(problems.value[0].kind).toBe('refresh failed')
@@ -409,8 +423,8 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
     ], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
-      { serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-2', serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     const kinds = problems.value.map((p) => p.kind)
     expect(kinds).not.toContain('registry check failed (no-credential)')
@@ -420,8 +434,8 @@ describe('useProblems / problems computed', () => {
     const { problems } = mountProblems([], [], [
       { imageRef: 'ghcr.io/org/app:latest', updateState: 'no-credential', failureClass: 'no_credential', failureDetail: 'no credential configured for "ghcr.io"' },
     ], [
-      { serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-2', serviceId: 'svc-2', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'old auth failure', failureClass: 'auth', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: 'no credential configured for "ghcr.io"', failureClass: 'no_credential', startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     const kinds = problems.value.map((p) => p.kind)
     expect(kinds).not.toContain('registry check failed (no-credential)')
@@ -429,7 +443,7 @@ describe('useProblems / problems computed', () => {
 
   it('navigate() for refresh-history failure pushes to /resources/images', () => {
     const { problems } = mountProblems([], [], [], [
-      { serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: null, failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
+      { targetType: 'service', targetId: 'svc-1', serviceId: 'svc-1', imageRef: 'ghcr.io/org/app:latest', outcome: 'failed', failureDetail: null, failureClass: null, startedAt: '2026-01-01T00:00:00Z', actor: 'scheduler', decision: 'unknown' },
     ])
     problems.value[0].navigate()
     expect(mockPush).toHaveBeenCalledWith('/resources/images')

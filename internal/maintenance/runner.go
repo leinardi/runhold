@@ -110,8 +110,20 @@ type RunOptions struct {
 
 // TargetResult is the outcome for a single target within a run (maintenance.md §10.7).
 type TargetResult struct {
-	ServiceID  string `json:"serviceId"`
-	Service    string `json:"service"`
+	// TargetType, TargetID and TargetName identify what this line is about, the same way the audit
+	// log identifies its subject. They exist because not every refresh target is a Swarm service.
+	//
+	// Omitted, not empty, on the one line that has no target at all: a run refused by a lock
+	// conflict is reported as a single skipped line for the *run*, before any target was resolved.
+	// Emitting an empty type there would put a value outside the vocabulary on the wire.
+	TargetType string `json:"targetType,omitempty"`
+	TargetID   string `json:"targetId,omitempty"`
+	TargetName string `json:"targetName,omitempty"`
+	// ServiceID and Service are the Swarm spelling of the same identity, kept because every
+	// existing consumer of a run report reads them. They are empty for a target that is not a
+	// Swarm service, which is the honest answer: a Compose workload has no service ID.
+	ServiceID  string `json:"serviceId,omitempty"`
+	Service    string `json:"service,omitempty"`
 	Node       string `json:"node,omitempty"`
 	Image      string `json:"image"`
 	OldDigest  string `json:"oldDigest,omitempty"`
@@ -1003,25 +1015,11 @@ func (rn *Runner) evaluatePruneTarget(
 	// for connectivity reasons (edge-cases.md §15.12: never pretend an action succeeded when the
 	// agent is unreachable).
 	if !node.AgentID.Valid {
-		return TargetResult{
-			ServiceID:  node.NodeID,
-			Service:    node.Hostname,
-			Node:       node.NodeID,
-			Result:     resultFailed,
-			Detail:     "no agent enrolled for node",
-			DurationMS: time.Since(start).Milliseconds(),
-		}
+		return pruneTargetResult(node, resultFailed, "no agent enrolled for node", start)
 	}
 
 	if agentStatus[node.AgentID.String] != agentStatusOnline {
-		return TargetResult{
-			ServiceID:  node.NodeID,
-			Service:    node.Hostname,
-			Node:       node.NodeID,
-			Result:     resultFailed,
-			Detail:     "agent offline",
-			DurationMS: time.Since(start).Milliseconds(),
-		}
+		return pruneTargetResult(node, resultFailed, "agent offline", start)
 	}
 
 	// Same guard as digest refresh: a node whose last prune outcome was never resolved is passed
@@ -1034,17 +1032,21 @@ func (rn *Runner) evaluatePruneTarget(
 	}
 
 	if blocked {
-		return TargetResult{
-			ServiceID:  node.NodeID,
-			Service:    node.Hostname,
-			Node:       node.NodeID,
-			Result:     resultSkipped,
-			Detail:     quarantineSkipDetail(reason),
-			DurationMS: time.Since(start).Milliseconds(),
-		}
+		return pruneTargetResult(node, resultSkipped, quarantineSkipDetail(reason), start)
 	}
 
 	return rn.pruner.Prune(ctx, node, policy, dryRun, override)
+}
+
+// pruneTargetResult is a prune line that never reached the node.
+func pruneTargetResult(node *db.Node, result, detail string, start time.Time) TargetResult {
+	line := newTargetResult(NodeTarget(node), "")
+	line.Node = node.NodeID
+	line.Result = result
+	line.Detail = detail
+	line.DurationMS = time.Since(start).Milliseconds()
+
+	return line
 }
 
 func parseServiceLabels(svc *db.Service) map[string]string {
@@ -1124,6 +1126,29 @@ func (rn *Runner) evaluateTargets(
 	return results, summary
 }
 
+// newTargetResult opens a report line for one target, in both spellings of its identity.
+//
+// The legacy pair keeps exactly what it holds today for the two kinds that already appear in run
+// reports: a service line carries its service ID and name, and a prune line has always carried the
+// node's ID and hostname in the same two fields. Only a Compose target leaves them empty, because
+// it has neither -- and a client that resolved a project ID as a Swarm service would be acting on
+// something Runhold made up.
+func newTargetResult(target TargetRef, imageRef string) TargetResult {
+	result := TargetResult{
+		TargetType: string(target.Type),
+		TargetID:   target.ID,
+		TargetName: target.Name,
+		Image:      imageRef,
+	}
+
+	if target.Type != audit.TargetComposeService {
+		result.ServiceID = target.ID
+		result.Service = target.Name
+	}
+
+	return result
+}
+
 func (rn *Runner) evaluateTarget(
 	ctx context.Context,
 	svc *db.Service,
@@ -1132,7 +1157,7 @@ func (rn *Runner) evaluateTarget(
 ) TargetResult {
 	start := time.Now()
 
-	target := TargetResult{ServiceID: svc.ServiceID, Service: svc.Name, Image: svc.ImageRef}
+	target := newTargetResult(ServiceTarget(svc), svc.ImageRef)
 	if svc.AgentID.Valid {
 		target.Node = svc.AgentID.String
 	}

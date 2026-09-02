@@ -785,7 +785,7 @@ func TestRefreshDigest_FailureClass_PropagatedToHistory(t *testing.T) {
 
 	_ = rec.Code // response code is not the focus of this test
 
-	runs, histErr := queries.ListImageUpdateRunsByService(context.Background(), serviceID)
+	runs, histErr := queries.ListImageUpdateRunsByTarget(context.Background(), "service", serviceID)
 	if histErr != nil {
 		t.Fatalf("list history: %v", histErr)
 	}
@@ -880,8 +880,12 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 
 	var resp struct {
 		Items []struct {
-			Outcome  string `json:"outcome"`
-			Decision string `json:"decision"`
+			Outcome    string  `json:"outcome"`
+			Decision   string  `json:"decision"`
+			TargetType string  `json:"targetType"`
+			TargetID   string  `json:"targetId"`
+			TargetName *string `json:"targetName"`
+			ServiceID  *string `json:"serviceId"`
 		} `json:"items"`
 	}
 
@@ -895,6 +899,21 @@ func TestRefreshHistory_Decision_Applied(t *testing.T) {
 	}
 
 	item := resp.Items[0]
+
+	// The generic identity is what the row is filed under now, and `serviceId` stays beside it for
+	// the targets that have one: every existing client reads that field, and a Swarm refresh losing
+	// it would break them for no gain.
+	if item.TargetType != "service" || item.TargetID != serviceID {
+		t.Errorf("target = %q/%q, want service/%s", item.TargetType, item.TargetID, serviceID)
+	}
+
+	if item.ServiceID == nil || *item.ServiceID != serviceID {
+		t.Errorf("serviceId = %v, want %q", item.ServiceID, serviceID)
+	}
+
+	if item.TargetName == nil || *item.TargetName == "" {
+		t.Error("targetName is absent; a run recorded today knows what it acted on")
+	}
 
 	if item.Outcome != "applied" {
 		t.Errorf("outcome: got %q, want %q", item.Outcome, "applied")

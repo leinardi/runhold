@@ -616,6 +616,67 @@ func TestGetRun_ReturnsFullReportWithTargets(t *testing.T) {
 	assert.Equal(t, "run-full", body.RunID)
 	require.Len(t, body.Targets, 1)
 	assert.Equal(t, "svc-1", body.Targets[0].ServiceID)
+
+	// The stored JSON is what a pre-v0.6 controller wrote: a service ID and nothing generic. Run
+	// reports are served by decoding that JSON rather than recomputing it, so the identity has to
+	// be recovered on read or every historical report would serve an empty target type.
+	assert.Equal(t, "service", body.Targets[0].TargetType)
+	assert.Equal(t, "svc-1", body.Targets[0].TargetID)
+	assert.Equal(t, "svc", body.Targets[0].TargetName)
+}
+
+// TestGetRun_BackfillsTargetIdentityByJobType: a prune line has always carried a node in the
+// legacy pair, so recovering it as a service would file a node's prune under a workload that does
+// not exist.
+func TestGetRun_BackfillsTargetIdentityByJobType(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+
+	started := time.Now().UTC().Truncate(time.Second)
+	insertOpsRun(t, queries, &db.InsertOpsRunParams{
+		RunID: "run-prune", JobName: "prune", JobType: "prune",
+		Trigger: "schedule", Actor: "scheduler", Status: "running", StartedAt: started,
+	})
+
+	err := queries.FinishOpsRun(context.Background(), &db.FinishOpsRunParams{
+		RunID:       "run-prune",
+		Status:      "completed",
+		EndedAt:     started.Add(time.Second),
+		SummaryJSON: `{"scanned":1,"updated":0,"skipped":1,"failed":0}`,
+		DetailJSON: `[{"serviceId":"node-1","service":"castor","node":"node-1","image":"",` +
+			`"result":"skipped","durationMs":10},` +
+			`{"result":"skipped","detail":"another run holds the lock","durationMs":0}]`,
+	})
+	require.NoError(t, err)
+
+	hdl := apiJobs.New(&fakeRunner{}, &fakeScheduler{}, queries)
+
+	req := httptest.NewRequestWithContext(
+		t.Context(), http.MethodGet, "/api/maintenance/runs/run-prune", http.NoBody,
+	)
+	req = withChiParam(req, "runId", "run-prune")
+	rec := httptest.NewRecorder()
+
+	hdl.GetRun(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body struct {
+		Targets []maintenance.TargetResult `json:"targets"`
+	}
+
+	require.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
+	require.Len(t, body.Targets, 2)
+
+	assert.Equal(t, "node", body.Targets[0].TargetType)
+	assert.Equal(t, "node-1", body.Targets[0].TargetID)
+	assert.Equal(t, "castor", body.Targets[0].TargetName)
+
+	// The run-level skip line has no target at all: the run was refused before one was resolved,
+	// and inventing an identity for it would name an object nothing touched.
+	assert.Empty(t, body.Targets[1].TargetType)
+	assert.Empty(t, body.Targets[1].TargetID)
 }
 
 func TestGetRun_NotFound_Returns404(t *testing.T) {

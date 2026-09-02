@@ -1119,7 +1119,8 @@ components:
       type: object
       required:
         - id
-        - serviceId
+        - targetType
+        - targetId
         - imageRef
         - outcome
         - decision
@@ -1129,8 +1130,27 @@ components:
         id:
           type: string
           description: UUID v4 run identifier.
+        targetType:
+          type: string
+          enum: [service, compose_service]
+          description: >
+            What kind of workload was refreshed. The same target vocabulary the audit log uses, so
+            a run and the audit event it produced identify one object rather than two.
+        targetId:
+          type: string
+          description: The target's identity within its type.
+        targetName:
+          type: string
+          nullable: true
+          description: >
+            The name an operator knows the target by. Absent for runs recorded before targets were
+            generic — the name at the time is not recoverable, and today's name may not be it.
         serviceId:
           type: string
+          description: >
+            Present only when `targetType` is `service`, where it equals `targetId`. Kept for
+            existing clients; a Compose workload has no service ID and omits it rather than
+            supplying one that would resolve to nothing.
         imageRef:
           type: string
         oldDigest:
@@ -1339,12 +1359,29 @@ components:
 
     TargetResult:
       type: object
-      required: [serviceId, service, image, result, durationMs]
+      required: [image, result, durationMs]
       properties:
+        targetType:
+          type: string
+          enum: [service, node, compose_service]
+          description: >
+            What this line is about. The same target vocabulary the audit log uses. `node` is a
+            prune job's target; the digest-refresh job's are workloads. Absent on the one line that
+            has no target: a run refused by a lock conflict is reported as a single skipped line for
+            the run itself, before any target was resolved.
+        targetId:
+          type: string
+        targetName:
+          type: string
         serviceId:
           type: string
+          description: >
+            The Swarm spelling of the same identity, and — for a prune line — the node ID, which is
+            what this field has always carried there. Omitted for a Compose workload, which has
+            neither.
         service:
           type: string
+          description: The target's name under its legacy field. Omitted for a Compose workload.
         node:
           type: string
         image:

@@ -11,7 +11,7 @@ import (
 )
 
 const getImageUpdateRun = `-- name: GetImageUpdateRun :one
-SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history WHERE id = ? LIMIT 1
+SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history WHERE id = ? LIMIT 1
 `
 
 func (q *Queries) GetImageUpdateRun(ctx context.Context, id string) (ImageUpdateHistory, error) {
@@ -19,7 +19,9 @@ func (q *Queries) GetImageUpdateRun(ctx context.Context, id string) (ImageUpdate
 	var i ImageUpdateHistory
 	err := row.Scan(
 		&i.ID,
-		&i.ServiceID,
+		&i.TargetType,
+		&i.TargetID,
+		&i.TargetName,
 		&i.ImageRef,
 		&i.OldDigest,
 		&i.NewDigest,
@@ -36,17 +38,19 @@ func (q *Queries) GetImageUpdateRun(ctx context.Context, id string) (ImageUpdate
 const insertImageUpdateRun = `-- name: InsertImageUpdateRun :exec
 
 INSERT INTO image_update_history (
-    id, service_id, image_ref, old_digest, new_digest,
+    id, target_type, target_id, target_name, image_ref, old_digest, new_digest,
     outcome, failure_class, failure_detail, actor, started_at, finished_at
 ) VALUES (
-    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?
 )
 `
 
 type InsertImageUpdateRunParams struct {
 	ID            string
-	ServiceID     string
+	TargetType    string
+	TargetID      string
+	TargetName    sql.NullString
 	ImageRef      string
 	OldDigest     sql.NullString
 	NewDigest     sql.NullString
@@ -77,7 +81,9 @@ type InsertImageUpdateRunParams struct {
 func (q *Queries) InsertImageUpdateRun(ctx context.Context, arg InsertImageUpdateRunParams) error {
 	_, err := q.db.ExecContext(ctx, insertImageUpdateRun,
 		arg.ID,
-		arg.ServiceID,
+		arg.TargetType,
+		arg.TargetID,
+		arg.TargetName,
 		arg.ImageRef,
 		arg.OldDigest,
 		arg.NewDigest,
@@ -92,7 +98,7 @@ func (q *Queries) InsertImageUpdateRun(ctx context.Context, arg InsertImageUpdat
 }
 
 const listImageUpdateRunsByImage = `-- name: ListImageUpdateRunsByImage :many
-SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
+SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
 WHERE image_ref = ?
 ORDER BY started_at DESC
 LIMIT 100
@@ -109,7 +115,9 @@ func (q *Queries) ListImageUpdateRunsByImage(ctx context.Context, imageRef strin
 		var i ImageUpdateHistory
 		if err := rows.Scan(
 			&i.ID,
-			&i.ServiceID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.TargetName,
 			&i.ImageRef,
 			&i.OldDigest,
 			&i.NewDigest,
@@ -133,15 +141,23 @@ func (q *Queries) ListImageUpdateRunsByImage(ctx context.Context, imageRef strin
 	return items, nil
 }
 
-const listImageUpdateRunsByService = `-- name: ListImageUpdateRunsByService :many
-SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
-WHERE service_id = ?
+const listImageUpdateRunsByTarget = `-- name: ListImageUpdateRunsByTarget :many
+SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
+WHERE target_type = ? AND target_id = ?
 ORDER BY started_at DESC
 LIMIT 100
 `
 
-func (q *Queries) ListImageUpdateRunsByService(ctx context.Context, serviceID string) ([]ImageUpdateHistory, error) {
-	rows, err := q.db.QueryContext(ctx, listImageUpdateRunsByService, serviceID)
+type ListImageUpdateRunsByTargetParams struct {
+	TargetType string
+	TargetID   string
+}
+
+// Both halves of the identity, never the ID alone: a Compose project and a Swarm service that
+// happen to share an ID are different targets, and a history view mixing them would attribute one
+// workload's refreshes to another.
+func (q *Queries) ListImageUpdateRunsByTarget(ctx context.Context, arg ListImageUpdateRunsByTargetParams) ([]ImageUpdateHistory, error) {
+	rows, err := q.db.QueryContext(ctx, listImageUpdateRunsByTarget, arg.TargetType, arg.TargetID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +167,9 @@ func (q *Queries) ListImageUpdateRunsByService(ctx context.Context, serviceID st
 		var i ImageUpdateHistory
 		if err := rows.Scan(
 			&i.ID,
-			&i.ServiceID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.TargetName,
 			&i.ImageRef,
 			&i.OldDigest,
 			&i.NewDigest,
@@ -176,7 +194,7 @@ func (q *Queries) ListImageUpdateRunsByService(ctx context.Context, serviceID st
 }
 
 const listRecentFailedImageUpdateRuns = `-- name: ListRecentFailedImageUpdateRuns :many
-SELECT id, service_id, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
+SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
 WHERE outcome IN ('failed', 'partial', 'timeout')
 ORDER BY started_at DESC
 LIMIT ?
@@ -196,7 +214,9 @@ func (q *Queries) ListRecentFailedImageUpdateRuns(ctx context.Context, limit int
 		var i ImageUpdateHistory
 		if err := rows.Scan(
 			&i.ID,
-			&i.ServiceID,
+			&i.TargetType,
+			&i.TargetID,
+			&i.TargetName,
 			&i.ImageRef,
 			&i.OldDigest,
 			&i.NewDigest,

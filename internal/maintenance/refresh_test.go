@@ -404,7 +404,7 @@ func TestRefresher_Apply_AgentTimeout_RecordsTimeoutOutcome(t *testing.T) {
 		t.Errorf("Outcome = %q, want %q", result.Outcome, maintenance.OutcomeTimeout)
 	}
 
-	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-1")
+	runs, err := queries.ListImageUpdateRunsByTarget(context.Background(), "service", "svc-1")
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("history rows = %d (%v)", len(runs), err)
 	}
@@ -544,7 +544,7 @@ func TestRefresher_RecordSkip_InsertsSkippedHistoryRow(t *testing.T) {
 		t.Fatalf("RecordSkip: %v", err)
 	}
 
-	runs, err := queries.ListImageUpdateRunsByService(context.Background(), "svc-1")
+	runs, err := queries.ListImageUpdateRunsByTarget(context.Background(), "service", "svc-1")
 	if err != nil {
 		t.Fatalf("ListImageUpdateRunsByService: %v", err)
 	}

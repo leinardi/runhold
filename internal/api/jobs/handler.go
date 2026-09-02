@@ -433,10 +433,44 @@ func opsHistoryToJSON(row *db.OpsHistory, includeTargets bool) (maintenanceRunJS
 			return maintenanceRunJSON{}, fmt.Errorf("unmarshal run targets: %w", err)
 		}
 
-		converted.Targets = targets
+		converted.Targets = backfillTargetIdentity(targets, row.JobType)
 	}
 
 	return converted, nil
+}
+
+// backfillTargetIdentity gives a persisted report line the generic identity it was written without.
+//
+// Run reports are stored as JSON and served by decoding that JSON, so every report written before
+// targets were generic comes back with the type and ID empty. They are not re-derivable from the
+// run — the objects may be gone — but they are recoverable from the line itself: a prune job's
+// lines have always carried a node in the legacy pair, and every other job's have carried a Swarm
+// service.
+//
+// A line with no legacy identity either is left alone. That is the run-level skip line, which
+// genuinely has no target: the run was refused before any was resolved, and inventing one would
+// name an object that was never touched.
+func backfillTargetIdentity(
+	targets []maintenance.TargetResult,
+	jobType string,
+) []maintenance.TargetResult {
+	for idx := range targets {
+		target := &targets[idx]
+
+		if target.TargetType != "" || target.ServiceID == "" {
+			continue
+		}
+
+		target.TargetType = string(audit.TargetService)
+		if jobType == string(maintenance.JobTypePrune) {
+			target.TargetType = string(audit.TargetNode)
+		}
+
+		target.TargetID = target.ServiceID
+		target.TargetName = target.Service
+	}
+
+	return targets
 }
 
 func writeJSON(resp http.ResponseWriter, val any) {

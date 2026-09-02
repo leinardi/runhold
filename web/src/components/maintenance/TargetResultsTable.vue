@@ -66,11 +66,11 @@ function detailText(row: TargetResult): string {
       </thead>
       <tbody>
         <tr
-          v-for="row in visibleRows"
-          :key="row.serviceId"
+          v-for="(row, index) in visibleRows"
+          :key="row.targetId || row.serviceId || index"
         >
           <td class="mono">
-            {{ row.service }}
+            {{ row.targetName || row.service || row.targetId }}
           </td>
           <td>
             <NodeChip :node-id="row.node" />

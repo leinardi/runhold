@@ -229,13 +229,19 @@ Failed: 2
 Example per-resource detail:
 
 ```text
-service: proxy_traefik
+target: service/proxy_traefik
 image: dhi.io/traefik:3
 old digest: sha256:...
 new digest: sha256:...
 result: updated
 duration: 37s
 ```
+
+A target is named the way the audit log names its subject — a type, an ID and a name — because not
+every refresh target is a Swarm service: a Compose workload has no service ID, and a report that
+could only name services would have to leave it anonymous. Reports and history rows for Swarm
+services keep carrying `serviceId` alongside the generic identity, so existing consumers are
+unaffected.
 
 Reports should be visible in the UI, available through the API, and linked from related audit entries.
 

@@ -100,8 +100,15 @@ type serviceListResponse struct {
 }
 
 type refreshRunJSON struct {
-	ID            string  `json:"id"`
-	ServiceID     string  `json:"serviceId"`
+	ID string `json:"id"`
+	// TargetType, TargetID and TargetName are the run's target identity, the same triple the audit
+	// log uses. ServiceID is kept beside them for the targets that have one -- every existing
+	// client reads it -- and is absent for a Compose workload, which has no service ID rather than
+	// one worth guessing at.
+	TargetType    string  `json:"targetType"`
+	TargetID      string  `json:"targetId"`
+	TargetName    *string `json:"targetName,omitempty"`
+	ServiceID     *string `json:"serviceId,omitempty"`
 	ImageRef      string  `json:"imageRef"`
 	OldDigest     *string `json:"oldDigest,omitempty"`
 	NewDigest     *string `json:"newDigest,omitempty"`
@@ -410,7 +417,8 @@ func groupServiceNodeIDs(tasks []db.Task) map[string][]string {
 func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) {
 	serviceID := chi.URLParam(req, "id")
 
-	runs, err := hdl.queries.ListImageUpdateRunsByService(req.Context(), serviceID)
+	runs, err := hdl.queries.ListImageUpdateRunsByTarget(
+		req.Context(), string(audit.TargetService), serviceID)
 	if err != nil {
 		apierr.WriteInternalError(resp, err)
 
@@ -687,13 +695,24 @@ func taskFailures(serviceID string, lookups forensicLookups) []failureJSON {
 
 func refreshRunToJSON(run *db.ImageUpdateHistory) refreshRunJSON {
 	rec := refreshRunJSON{
-		ID:        run.ID,
-		ServiceID: run.ServiceID,
-		ImageRef:  run.ImageRef,
-		Outcome:   run.Outcome,
-		Decision:  maintenance.DecisionOfOutcome(run.Outcome),
-		Actor:     run.Actor,
-		StartedAt: formatUnixSec(run.StartedAt),
+		ID:         run.ID,
+		TargetType: run.TargetType,
+		TargetID:   run.TargetID,
+		ImageRef:   run.ImageRef,
+		Outcome:    run.Outcome,
+		Decision:   maintenance.DecisionOfOutcome(run.Outcome),
+		Actor:      run.Actor,
+		StartedAt:  formatUnixSec(run.StartedAt),
+	}
+
+	if run.TargetName.Valid {
+		rec.TargetName = &run.TargetName.String
+	}
+
+	// Only for a target that actually has a service ID: answering with a Compose workload's ID
+	// here would hand a client something it would then look up as a Swarm service.
+	if run.TargetType == string(audit.TargetService) {
+		rec.ServiceID = &run.TargetID
 	}
 
 	if run.OldDigest.Valid {
