@@ -467,14 +467,21 @@ func TestCheckDeclaredResourcesReRuns(t *testing.T) {
 
 	world := newWorld(t)
 
-	err := composecli.CheckDeclaredResources(t.Context(), world.opts, world.target, world.facts)
+	snapshot, err := composecli.CheckDeclaredResources(
+		t.Context(), world.opts, world.target, world.facts)
 	if err != nil {
 		t.Fatalf("declared resources: %v", err)
 	}
 
+	// The snapshot is the before-image the postcondition is judged against, so a pass has to hand
+	// back the identity of what it proved rather than only the fact that it passed.
+	if len(snapshot.Networks) == 0 {
+		t.Error("the declared-resource check reported no network identities to compare against")
+	}
+
 	world.facts.Networks = nil
 
-	err = composecli.CheckDeclaredResources(t.Context(), world.opts, world.target, world.facts)
+	_, err = composecli.CheckDeclaredResources(t.Context(), world.opts, world.target, world.facts)
 
 	reason, ok := composecli.ReasonOf(err)
 	if !ok || reason != composecli.ReasonDeclaredResourceMissing {

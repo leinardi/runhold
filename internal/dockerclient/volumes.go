@@ -36,6 +36,14 @@ type VolumeInfo struct {
 	Labels      map[string]string
 	Options     map[string]string
 	CollectedAt string // RFC 3339 UTC
+
+	// CreatedAt is when the daemon created this volume, as it reports it.
+	//
+	// It is the only thing that tells one volume from another one wearing its name. A volume has no
+	// ID: removing it and creating a new one with the same name yields an object that is identical
+	// in every other field — same driver, same mountpoint — while the data that was in it is gone.
+	// Anything that must notice a replacement rather than a rename has to compare this.
+	CreatedAt string
 }
 
 // ListVolumes returns all named volumes on this engine.
@@ -61,6 +69,7 @@ func (cli *Client) ListVolumes(ctx context.Context) ([]VolumeInfo, error) {
 			Labels:      vol.Labels,
 			Options:     vol.Options,
 			CollectedAt: now,
+			CreatedAt:   vol.CreatedAt,
 		})
 	}
 

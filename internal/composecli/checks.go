@@ -470,10 +470,11 @@ func checkDeclaration(
 }
 
 // declaredResources is what check 8 proved: the project's declared model keys, each tied to a real
-// object.
+// object, plus the identity snapshot of everything it looked at.
 type declaredResources struct {
 	networks []string
 	volumes  []string
+	snapshot ResourceSnapshot
 }
 
 // checkDeclaredResources is check 8: every project-level network and volume the project declares
@@ -509,16 +510,18 @@ func checkDeclaredResources(
 	networks := make([]object, 0, len(facts.Networks))
 	for idx := range facts.Networks {
 		networks = append(networks, object{
-			name:   facts.Networks[idx].Name,
-			labels: facts.Networks[idx].Labels,
+			name:     facts.Networks[idx].Name,
+			labels:   facts.Networks[idx].Labels,
+			identity: networkIdentity(&facts.Networks[idx]),
 		})
 	}
 
 	volumes := make([]object, 0, len(facts.Volumes))
 	for idx := range facts.Volumes {
 		volumes = append(volumes, object{
-			name:   facts.Volumes[idx].VolumeName,
-			labels: facts.Volumes[idx].Labels,
+			name:     facts.Volumes[idx].VolumeName,
+			labels:   facts.Volumes[idx].Labels,
+			identity: volumeIdentity(&facts.Volumes[idx]),
 		})
 	}
 
@@ -534,13 +537,35 @@ func checkDeclaredResources(
 		return nil, err
 	}
 
-	return &declaredResources{networks: networkKeys, volumes: volumeKeys}, nil
+	snapshot := ResourceSnapshot{
+		Networks: identities(networks, target.Project, networkKeys, scan.ExternalNetworks),
+		Volumes:  identities(volumes, target.Project, volumeKeys, scan.ExternalVolumes),
+	}
+
+	// The snapshot has to be usable as a before-image, not merely present: an object it cannot tell
+	// from a replacement is one the comparison after `up` would call unchanged whatever happened.
+	err = requireProvableIdentity(snapshot.Networks, "network")
+	if err != nil {
+		return nil, err
+	}
+
+	err = requireProvableIdentity(snapshot.Volumes, "volume")
+	if err != nil {
+		return nil, err
+	}
+
+	return &declaredResources{
+		networks: networkKeys,
+		volumes:  volumeKeys,
+		snapshot: snapshot,
+	}, nil
 }
 
 // object is one real Docker network or volume, reduced to what proving a declaration needs.
 type object struct {
-	name   string
-	labels map[string]string
+	name     string
+	labels   map[string]string
+	identity string
 }
 
 // requirePresent refuses unless every declared key names something that is already there.

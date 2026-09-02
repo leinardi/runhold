@@ -855,6 +855,78 @@ volumes:
 	}
 }
 
+// TestE2E_V0_6_ComposeVolumeIdentityMovesWhenReplaced measures the assumption the refresh
+// postcondition's volume identity rests on.
+//
+// A volume has no ID, so a removed-and-recreated one is identical in name, driver and mount point
+// while everything that was in it is gone. The daemon's creation time is the only field that moves,
+// and the whole "was this project's volume replaced while `up` ran" check is worthless if the
+// daemon does not report one — so this asserts against the real daemon that it does, and that it
+// changes when the volume is replaced.
+func TestE2E_V0_6_ComposeVolumeIdentityMovesWhenReplaced(t *testing.T) {
+	requireCluster(t)
+
+	fix := newComposeFixture(t, map[string]string{"compose.yaml": `services:
+  web:
+    image: ` + composeAppImage + `
+    command: ["sleep", "600"]
+    volumes:
+      - used-data:/data
+volumes:
+  used-data: {}
+`})
+
+	fix.precreate(t, "used-data")
+
+	original := fix.volumeCreatedAt(t, "used-data")
+	require.NotEmptyf(t, original,
+		"the daemon reported no creation time for a local-driver volume, so nothing would "+
+			"distinguish it from a replacement wearing its name")
+
+	// The creation time has a one-second resolution, so a replacement inside the same second would
+	// be indistinguishable from the original for reasons that have nothing to do with the daemon.
+	time.Sleep(replacementGap)
+
+	ctx, cancel := opCtx(composeWait)
+	defer cancel()
+
+	require.NoError(t, fix.cli.VolumeRemove(ctx, fix.name+"_used-data", true), "remove the volume")
+
+	fix.precreate(t, "used-data")
+
+	replacement := fix.volumeCreatedAt(t, "used-data")
+	require.NotEmpty(t, replacement, "the replacement reported no creation time")
+
+	assert.NotEqual(t, original, replacement,
+		"a replaced volume reported the same creation time, so the replacement would be invisible")
+}
+
+// replacementGap is longer than the one-second resolution of the daemon's creation time.
+const replacementGap = 1100 * time.Millisecond
+
+// volumeCreatedAt reports the daemon's creation time for one of the project's volumes.
+func (fix *composeFixture) volumeCreatedAt(t *testing.T, name string) string {
+	t.Helper()
+
+	ctx, cancel := opCtx(composeWait)
+	defer cancel()
+
+	found, err := fix.cli.VolumeList(ctx, volume.ListOptions{
+		Filters: filters.NewArgs(filters.Arg("name", fix.name+"_"+name)),
+	})
+	require.NoError(t, err, "list volumes")
+
+	for _, candidate := range found.Volumes {
+		if candidate != nil && candidate.Name == fix.name+"_"+name {
+			return candidate.CreatedAt
+		}
+	}
+
+	t.Fatalf("volume %q is not on the daemon", name)
+
+	return ""
+}
+
 // precreate creates one of the project's declared resources ahead of `up`, labelled the way Compose
 // labels its own, so the plugin adopts it instead of treating it as a stranger.
 func (fix *composeFixture) precreate(t *testing.T, name string) {

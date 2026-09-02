@@ -151,6 +151,31 @@ the target's dispatch lease for the duration of the exchange (see `action_intent
 [`data-model.md`](data-model.md)), so a second action against the same target is refused while the
 first is in flight.
 
+A Compose digest refresh carries one extra field, `composeRefresh`, which is absent from every
+other action. It is typed rather than folded into `params` because the agent re-verifies most of it
+against what it observes and refuses on any mismatch, and a comparison that decides whether a
+mutation may run cannot rest on a string map where a missing key and an empty value look alike:
+
+```json
+"composeRefresh": {
+  "version": 1,
+  "project": "media",
+  "service": "web",
+  "binding": {
+    "imageRef": "nginx:1",
+    "platformOs": "linux",
+    "platformArch": "amd64",
+    "registryHost": "docker.io",
+    "anonymouslyResolved": true
+  }
+}
+```
+
+`binding` is the controller's evaluated view of the target. `imageRef`, the platform and
+`registryHost` are all observable on the node and are compared against what is running;
+`anonymouslyResolved` is not observable and is consumed as policy input only. An agent that does
+not understand `version` refuses the operation whole rather than reading the fields it recognizes.
+
 Reads take neither. `inspect.*` still goes through `Run`, marked read-only, so it is audited — an
 operator reading a spec is worth recording — but it never takes the lease, is never refused because
 the target is quarantined, and a timeout on it is recorded as `failure` rather than
@@ -461,7 +486,8 @@ envelope.
     "operationId": "op-uuid",
     "status": "success",
     "error": null,
-    "outputRef": null
+    "outputRef": null,
+    "composeRefresh": null
   }
 }
 ```
@@ -474,6 +500,44 @@ envelope.
 server-side (v0.5+); `null` when there is no output to return (e.g. a plain restart/remove).
 It is not used for `logs.start`/`terminal.start` — those stream their output over
 `logs.chunk`/`terminal.output` on `streamId`/`sessionId` instead, not via `outputRef`.
+
+`composeRefresh`: present only on a Compose digest refresh's result, and `null` otherwise. It is
+the terminal state the agent's postcondition check named, which `status` alone cannot express —
+`partial` is both "some instances refreshed and some did not" and "the agent could not tell", and
+those record different audit results while only the second quarantines the target:
+
+```json
+"composeRefresh": {
+  "version": 1,
+  "determination": "refreshed",
+  "cause": "",
+  "quarantine": false,
+  "cliWarning": false,
+  "exitCode": 0,
+  "failure": "none",
+  "digest": "nginx@sha256:...",
+  "instances": [
+    {
+      "containerId": "9f3c...",
+      "number": 1,
+      "imageRef": "nginx:1",
+      "digest": "nginx@sha256:...",
+      "refreshed": true,
+      "settled": true,
+      "health": "healthy"
+    }
+  ]
+}
+```
+
+`determination` is one of `refreshed`, `unchanged`, `mixed`, `unevaluated`, `unauthorized-change`,
+`unknown` or `refused`; a refusal also carries `refusal` (the preflight's reason) and `detail`.
+`cause` is the closed vocabulary of why. `digest` is the digest *observed* afterwards — history is
+written from it, never from the digest the controller expected — and is empty when the instances do
+not share one. Every field is a bounded, validated, derived value: the Compose CLI's own output
+never crosses the wire, because its text is arbitrary and can quote an interpolated environment
+value or a registry URL carrying credentials, so the agent reduces any error to the fixed
+classification in `failure` and drops the text.
 
 `logs.start` action params: `stream_id` (required), `tail` (line count, or `"all"`; default
 `"100"`), `follow` (default `"true"`), `timestamps` (default `"true"`), `since` / `until`

@@ -93,4 +93,63 @@ type ActionResultPayload struct {
 	Status      ActionStatus  `json:"status"`
 	Error       *ErrorPayload `json:"error,omitempty"`
 	OutputRef   *OutputRef    `json:"outputRef,omitempty"`
+	// ComposeRefresh carries the terminal state of a Compose digest refresh, and is absent for
+	// every other action. Status alone cannot express it: `partial` is both "some instances
+	// refreshed and some did not" and "the agent could not tell", and those two record different
+	// audit results and one of them quarantines the target.
+	ComposeRefresh *ComposeRefreshResult `json:"composeRefresh,omitempty"`
+}
+
+// ComposeRefreshResultVersion is the schema version of ComposeRefreshResult this build sends.
+const ComposeRefreshResultVersion = 1
+
+// ComposeRefreshResult is what the agent observed after a Compose digest refresh.
+//
+// Everything here is a bounded, validated, derived value: closed-vocabulary determinations and
+// causes, digests and references read from the daemon, an exit code. Raw command output never
+// appears — Compose's stderr is arbitrary and can quote the very values that must not escape, so
+// the agent reduces it to a fixed classification and drops the text.
+type ComposeRefreshResult struct {
+	Version int `json:"version"`
+	// Determination is what actually happened, as the agent's postcondition check named it:
+	// refreshed, unchanged, mixed, unevaluated, unauthorized-change, unknown, or refused. The exit
+	// status is an input to it, never the verdict.
+	Determination string `json:"determination"`
+	// Cause is why that determination came out the way it did.
+	Cause string `json:"cause,omitempty"`
+	// Refusal is the preflight's own reason, set only when the operation never ran.
+	Refusal string `json:"refusal,omitempty"`
+	// Detail is the refusal's sentence, built agent-side from validated derived values.
+	Detail string `json:"detail,omitempty"`
+	// Quarantine is the agent asking for this target to be blocked from further dispatch until an
+	// operator acknowledges it: the outcome is one Runhold could not observe, and retrying into an
+	// in-flight daemon operation is how one ambiguous timeout becomes two concurrent mutations.
+	Quarantine bool `json:"quarantine,omitempty"`
+	// CLIWarning means the command failed but the refresh landed anyway.
+	CLIWarning bool `json:"cliWarning,omitempty"`
+	// ExitCode is the command's own status, -1 when it never ran or was killed.
+	ExitCode int `json:"exitCode"`
+	// Failure is the closed classification the agent reduced any error text to.
+	Failure string `json:"failure,omitempty"`
+	// Digest is the digest observed afterwards, and is empty when the instances do not share one.
+	// History is written from this, never from the digest the controller expected.
+	Digest string `json:"digest,omitempty"`
+	// Instances is the per-instance table a mixed outcome is rendered from.
+	Instances []ComposeInstanceResult `json:"instances,omitempty"`
+}
+
+// ComposeInstanceResult is one service instance as the agent found it after `up`.
+type ComposeInstanceResult struct {
+	ContainerID string `json:"containerId"`
+	// Number is Compose's own container number, which is what ties an instance to the one it
+	// replaced: container IDs do not survive a recreate.
+	Number   int    `json:"number"`
+	ImageRef string `json:"imageRef,omitempty"`
+	Digest   string `json:"digest,omitempty"`
+	// Refreshed is whether this instance's digest moved.
+	Refreshed bool `json:"refreshed,omitempty"`
+	// Settled is whether it came back: running, and healthy where a healthcheck exists.
+	Settled bool `json:"settled,omitempty"`
+	// Health is Docker's own status, empty when no healthcheck is declared.
+	Health string `json:"health,omitempty"`
 }

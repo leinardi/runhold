@@ -79,6 +79,55 @@ func (cli *Client) InspectContainerJSON(
 	return json.RawMessage(raw), nil
 }
 
+// ContainerHealth is what the daemon reports about one container's healthcheck.
+//
+// Two fields rather than one string, because "no healthcheck" and "unhealthy" are opposite answers
+// and a single empty-or-value string conflates them: a container with no healthcheck declared can
+// never be unhealthy, and treating its silence as a failure would fail every image that does not
+// ship one.
+type ContainerHealth struct {
+	// Configured is whether this container has a healthcheck at all.
+	Configured bool
+	// Status is Docker's own value — starting, healthy, or unhealthy — and is empty when none is
+	// configured.
+	Status string
+	// Running is the container's own state, carried here so a caller waiting for an instance to
+	// come back needs one call rather than a list plus an inspect.
+	Running bool
+}
+
+// InspectContainerHealth reports one container's healthcheck state.
+//
+// It exists because list responses do not carry health: ContainerInfo.HealthStatus is empty by
+// construction (see ListContainers), so anything that must know whether an instance actually came
+// back has to inspect. The full inspect payload is deliberately not returned — a health verdict is
+// three bounded values, and handing back the whole document would put a container's environment and
+// command line on a path that only needs to know whether it is healthy.
+func (cli *Client) InspectContainerHealth(
+	ctx context.Context,
+	containerID string,
+) (ContainerHealth, error) {
+	inspected, err := cli.docker.ContainerInspect(ctx, containerID)
+	if err != nil {
+		return ContainerHealth{}, fmt.Errorf("inspect container %q: %w", containerID, err)
+	}
+
+	health := ContainerHealth{}
+
+	if inspected.State == nil {
+		return health, nil
+	}
+
+	health.Running = inspected.State.Running
+
+	if inspected.State.Health != nil {
+		health.Configured = true
+		health.Status = inspected.State.Health.Status
+	}
+
+	return health, nil
+}
+
 // RestartService restarts all tasks in the given Swarm service by incrementing
 // ForceUpdate. This is the standard Docker mechanism for restarting a service
 // without changing its declared spec (image, env, mounts, etc.).

@@ -123,6 +123,21 @@ const (
 	ReasonAmbiguousInstances Reason = "ambiguous-container-numbering"
 	// ReasonNotAllRunning means at least one instance is stopped or mid-transition.
 	ReasonNotAllRunning Reason = "instances-not-all-running"
+	// ReasonDigestUnreadable means an instance's current image digest cannot be read, so there is
+	// nothing to compare the digest after the refresh against. Refused before the command rather
+	// than discovered after it: the same fact found afterwards would be an unknown outcome and a
+	// quarantine, and a successful refresh does not deserve either because an image inspect lost a
+	// race with a prune.
+	ReasonDigestUnreadable Reason = "image-digest-unreadable"
+	// ReasonResourceIdentityUnprovable means a project resource exists but nothing about it would
+	// distinguish it from a replacement wearing its name, so the postcondition could not tell one
+	// from the other.
+	ReasonResourceIdentityUnprovable Reason = "resource-identity-unprovable"
+	// ReasonInstancesChanged means the instances backing the service are no longer the ones the
+	// preflight froze. Every check is TOCTOU-sensitive, and this is the one that invalidates all of
+	// them at once: `--scale` would be pinned to a count that is no longer deployed, and the
+	// postcondition would be compared against containers that are gone.
+	ReasonInstancesChanged Reason = "instances-changed"
 	// ReasonMixedImages means the instances do not all run the same image.
 	ReasonMixedImages Reason = "instances-run-different-images"
 	// ReasonImageMismatch means the running image is not the repository and tag Runhold checked.
@@ -286,6 +301,15 @@ type Result struct {
 	// exist with Compose identity.
 	DeclaredNetworks []string
 	DeclaredVolumes  []string
+	// Resources is the identity of every one of those objects at the moment the check ran. It is
+	// what the postcondition compares against: container inspection cannot see a network or volume
+	// that was created, deleted or replaced while `up` ran, so without a before-image the operation
+	// would report success over a mutation it never reported at all.
+	Resources ResourceSnapshot
+	// Plugin is the absolute path of the pinned Compose plugin this preflight resolved, carried so
+	// the execution step runs the binary the checks were made against rather than resolving one of
+	// its own.
+	Plugin string
 }
 
 // Preflight verifies everything that must hold before a Compose digest refresh may run, and returns
@@ -359,6 +383,8 @@ func Preflight(
 		ImageRef:         observed.imageRef.value,
 		DeclaredNetworks: declared.networks,
 		DeclaredVolumes:  declared.volumes,
+		Resources:        declared.snapshot,
+		Plugin:           plugin,
 	}, nil
 }
 
@@ -370,21 +396,23 @@ func Preflight(
 // how a digest refresh becomes a resource-creating operation.
 //
 // It returns the same two kinds of failure Preflight does: a Reason-carrying refusal, or an
-// ordinary error that says nothing about the project.
+// ordinary error that says nothing about the project. On success it returns the identity snapshot
+// taken at that instant, which is the before-image the postcondition is judged against.
 func CheckDeclaredResources(
 	ctx context.Context,
 	opts *Options,
 	target Target,
 	facts *Facts,
-) error {
+) (ResourceSnapshot, error) {
 	err := checkConfiguredProject(opts, target)
 	if err != nil {
-		return err
+		return ResourceSnapshot{}, err
 	}
 
 	plugin, err := composeprobe.RequirePlugin(opts.PluginPath)
 	if err != nil {
-		return refuse(ReasonCLIUnavailable, "the pinned Compose plugin is not usable")
+		return ResourceSnapshot{}, refuse(ReasonCLIUnavailable,
+			"the pinned Compose plugin is not usable")
 	}
 
 	// The project's files are read again rather than carried over from the admitting preflight:
@@ -392,12 +420,15 @@ func CheckDeclaredResources(
 	// that can have changed since.
 	scan, err := scanProject(ctx, opts)
 	if err != nil {
-		return err
+		return ResourceSnapshot{}, err
 	}
 
-	_, err = checkDeclaredResources(ctx, opts, plugin, target, facts, scan)
+	declared, err := checkDeclaredResources(ctx, opts, plugin, target, facts, scan)
+	if err != nil {
+		return ResourceSnapshot{}, err
+	}
 
-	return err
+	return declared.snapshot, nil
 }
 
 // checkConfiguredProject is the gate every other check stands behind: an explicit operator

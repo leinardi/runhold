@@ -45,6 +45,31 @@ const (
 	resultChanSize       = 1
 )
 
+// ComposeRefreshTimeout is the dispatcher timeout for a Compose digest refresh, and the only action
+// that does not use the 30-second default.
+//
+// It is raised well above the default rather than the operation being squeezed under it. A cold
+// multi-layer pull is genuinely slow, and the dispatcher sends no cancellation — it simply stops
+// waiting — so a controller deadline that fired first would record a timeout while `compose up` was
+// still pulling and recreating. That is the worst available outcome: a failure reported over a
+// mutation still in flight.
+//
+// The ladder it belongs to, innermost first:
+//
+//	preflight + CLI budget + postcondition wait  <  agent budget  <  this  <  IntentExpiry
+//	   30 s        10 min           2 min                13 min       14 min      15 min
+//
+// Above the agent's own budget, so the agent — which can look at the node afterwards and say what
+// happened — is what decides the operation is over. Below the intent expiry, so the sweep never
+// settles an action that is still live. The inner rungs are composecli.AgentBudget and the
+// constants beside it.
+const ComposeRefreshTimeout = 14 * time.Minute
+
+// Asserted at compile time rather than documented and hoped for: converting a negative constant to
+// an unsigned type does not compile, so an edit that raised this past the intent expiry — which
+// would let the sweep settle an action still running — fails the build.
+const _ = uint64(IntentExpiry - ComposeRefreshTimeout)
+
 // ErrAgentTimeout is returned when the agent does not reply within the action timeout.
 var ErrAgentTimeout = errors.New("agent action timed out")
 
