@@ -51,6 +51,29 @@ type fakeChecker struct {
 	fCalls atomic.Int32
 }
 
+var errReleasePassFailed = errors.New("registry would not list tags")
+
+// fakeReleaseChecker is the scan run's release pass, separate from fakeChecker for the same reason
+// the interfaces are separate: nothing on a refresh path may reach it.
+type fakeReleaseChecker struct {
+	// calls counts release passes, so a test can tell that a scan run asked the release question
+	// exactly once — not once per target.
+	calls atomic.Int32
+	err   error
+}
+
+func (frc *fakeReleaseChecker) CheckReleases(
+	_ context.Context,
+) (imagecheck.ReleaseSummary, error) {
+	frc.calls.Add(1)
+
+	if frc.err != nil {
+		return imagecheck.ReleaseSummary{}, frc.err
+	}
+
+	return imagecheck.ReleaseSummary{Checked: 1, MajorAvailable: 1}, nil
+}
+
 func (fkc *fakeChecker) Check(_ context.Context, svc *db.Service) (imagecheck.Result, error) {
 	fkc.calls.Add(1)
 
@@ -698,6 +721,128 @@ func TestRunner_Run_ScanJob_NeverDispatchesEvenWithoutDryRunFlag(t *testing.T) {
 
 	if !report.DryRun {
 		t.Error("scan job report should always report DryRun=true")
+	}
+}
+
+// TestRunner_Run_ScanJob_ChecksReleasesOncePerRun: the tag list a release check reads is per
+// repository, so asking once per run is the whole point — once per target would ask the same
+// registry the same question for every workload that happens to share an image.
+func TestRunner_Run_ScanJob_ChecksReleasesOncePerRun(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-a", "agent-1", nil)
+	insertTestService(t, queries, "svc-b", "", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-a": {UpdateState: imagecheck.StateCurrent},
+		"svc-b": {UpdateState: imagecheck.StateCurrent},
+	}}
+	releases := &fakeReleaseChecker{}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetReleaseChecker(releases)
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if got := releases.calls.Load(); got != 1 {
+		t.Errorf("release passes = %d, want exactly 1 for a scan run over two services", got)
+	}
+}
+
+// TestRunner_Run_DigestRefreshJob_ChecksNoReleases: release detection belongs to a scan run. A
+// refresh job is a mutation path, and a tag list has no business anywhere near it.
+func TestRunner_Run_DigestRefreshJob_ChecksNoReleases(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-a", "agent-1", nil)
+
+	checker := &fakeChecker{byID: map[string]imagecheck.Result{
+		"svc-a": {UpdateState: imagecheck.StateCurrent},
+	}}
+	releases := &fakeReleaseChecker{}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetReleaseChecker(releases)
+
+	_, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameDigestRefresh,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler", DryRun: true},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if got := releases.calls.Load(); got != 0 {
+		t.Errorf("release passes = %d, want 0 on a refresh job", got)
+	}
+}
+
+// TestRunner_Run_ScanJob_ReleaseFailureDoesNotFailTheRun: a scan run that checked every digest did
+// its job. Reporting it as failed because a registry would not list tags would misdescribe what
+// happened, and would hand an operator a failed run they cannot act on.
+func TestRunner_Run_ScanJob_ReleaseFailureDoesNotFailTheRun(t *testing.T) {
+	t.Parallel()
+
+	queries := newTestQueries(t)
+	insertTestService(t, queries, "svc-a", "agent-1", nil)
+
+	checker := &fakeChecker{
+		byID: map[string]imagecheck.Result{"svc-a": {UpdateState: imagecheck.StateCurrent}},
+	}
+	releases := &fakeReleaseChecker{err: errReleasePassFailed}
+	runner := maintenance.NewRunner(
+		queries,
+		maintenance.NewRefresher(queries, checker, &fakeDispatcher{}, nil),
+		nil,
+		noopAuditor{},
+		nil,
+		maintenance.NewLockManager(),
+		newTestJobs(t),
+	)
+	runner.SetReleaseChecker(releases)
+
+	report, err := runner.Run(
+		context.Background(),
+		maintenance.JobNameImageScan,
+		maintenance.RunOptions{Trigger: audit.TriggerSchedule, Actor: "scheduler"},
+	)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if report.Summary.Failed != 0 {
+		t.Errorf(
+			"failed targets = %d, want 0 — the release pass is not a target",
+			report.Summary.Failed,
+		)
+	}
+
+	if got := releases.calls.Load(); got != 1 {
+		t.Errorf("release passes = %d, want 1", got)
 	}
 }
 

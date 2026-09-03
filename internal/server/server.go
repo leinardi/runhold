@@ -145,6 +145,53 @@ func (ba *busAuditor) PublishAudit(evt *audit.Event) {
 	ba.bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent, Payload: *evt})
 }
 
+// wireReleaseDetection installs what release detection needs on the image-check engine.
+//
+// It reads repositories through the same registry client the digest path uses, so a tag listing
+// and a digest resolution share one per-host budget rather than competing as strangers. Both are
+// installed here rather than taken by the constructor because release detection is optional: an
+// engine without a lister still performs every digest check, which is the part a same-reference
+// refresh depends on.
+func wireReleaseDetection(
+	engine *imagecheck.Engine,
+	regClient registry.Client,
+	imageCfg config.ImageConfig,
+) {
+	lister, ok := registry.TagListerFrom(regClient)
+	if ok {
+		engine.SetTagLister(lister)
+	} else {
+		// Never in production — the default client implements both — but a silent no-op here
+		// would disable release detection entirely with nothing anywhere to explain why.
+		logger.L().Warn("registry client cannot list tags; release detection is disabled")
+	}
+
+	engine.SetReleaseCheckInterval(imageCfg.ReleaseCheckInterval)
+}
+
+// wireRunnerInputs installs the collaborators a job run needs beyond the runner's own tables.
+//
+// Each is optional by construction: a runner without them still runs, which is what keeps every
+// caller that needs none of them — every test that builds a runner directly — from having to
+// supply values it has no use for.
+func wireRunnerInputs(
+	runner *maintenance.Runner,
+	engine *imagecheck.Engine,
+	agentHub *hub.Hub,
+	registryHosts []string,
+) {
+	runner.SetRegistryHosts(registryHosts)
+
+	// What the Compose half of a digest-refresh job needs: the label policy an image state is read
+	// with, and which agents are connected right now — a capability report that cannot be tied to
+	// a live connection is not evidence about the node.
+	runner.SetComposeInputs(engine, agentHub)
+
+	// The release pass is its own seam rather than part of the refresher's checker: a refresh
+	// evaluation must never be able to wait on a tag list.
+	runner.SetReleaseChecker(engine)
+}
+
 // New constructs a Server wired with all routes.
 //
 //nolint:gocritic // AuthConfig passed by value intentionally; callers use cfg.Auth or inline literals
@@ -172,6 +219,7 @@ func New(
 		Update:       labels.UpdatePolicy(imageCfg.UpdatePolicy),
 		ReleaseCheck: labels.ReleaseCheckPolicy(imageCfg.ReleaseCheck),
 	})
+	wireReleaseDetection(engine, regClient, imageCfg)
 	imagesHdl := apiImages.New(queries, engine)
 	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)
@@ -250,11 +298,7 @@ func New(
 	pruner := maintenance.NewPruner(agentDispatcher)
 	locks := maintenance.NewLockManager()
 	runner := maintenance.NewRunner(queries, refresher, pruner, wrappedAuditor, bus, locks, jobs)
-	runner.SetRegistryHosts(registryHosts)
-	// What the Compose half of a digest-refresh job needs beyond the runner's own tables: the label
-	// policy an image state is read with, and which agents are connected right now — a capability
-	// report that cannot be tied to a live connection is not evidence about the node.
-	runner.SetComposeInputs(engine, agentHub)
+	wireRunnerInputs(runner, engine, agentHub, registryHosts)
 	sched := scheduler.New(loc, runner)
 	jobsHdl := apiJobs.New(runner, sched, queries)
 	nodesHdl := nodes.New(queries, agentDispatcher, runner)
@@ -391,7 +435,11 @@ func (srv *Server) RunStartupSweepNow(ctx context.Context) {
 	// for the warning once at startup *and* after every scan run — the startup sweep is both.
 	defer imagecheck.WarnUnmatchedRegistryHosts(ctx, srv.queries, srv.registryHosts)
 
-	summary, err := srv.engine.CheckAll(ctx)
+	// Sweep, not CheckAll: the startup sweep is a scan run (images.md §9.10.1), and a scan run
+	// answers the release question too. On an install that never enables the scheduled scan job
+	// this is the only scan run that ever happens, so skipping it here would mean release
+	// detection never runs at all on such a deployment.
+	summary, releases, err := srv.engine.Sweep(ctx)
 	if err != nil {
 		logger.L().Warn("startup image-check sweep failed", slog.String("err", err.Error()))
 
@@ -401,7 +449,9 @@ func (srv *Server) RunStartupSweepNow(ctx context.Context) {
 	logger.L().Info("startup image-check sweep complete",
 		slog.Int("checked", summary.Checked),
 		slog.Int("updateAvailable", summary.UpdateAvailable),
-		slog.Int("authFailed", summary.AuthFailed))
+		slog.Int("authFailed", summary.AuthFailed),
+		slog.Int("releasesChecked", releases.Checked),
+		slog.Int("majorAvailable", releases.MajorAvailable))
 
 	// The startup sweep is itself a scan run (images.md §9.10.4's "end of each scan run"), and —
 	// unlike the unmatched-host warning above — staleness reflects state CheckAll just wrote, so

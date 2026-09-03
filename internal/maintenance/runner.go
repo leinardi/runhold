@@ -192,6 +192,9 @@ type Runner struct {
 	// default (in particular in every existing test constructing a Runner directly), which simply
 	// disables the unmatched-host warning below rather than requiring every caller to supply it.
 	registryHosts []string
+	// releaseChecker is the release pass a scan run performs, set via SetReleaseChecker. Nil by
+	// default, which skips it — a scan run without one still checks every digest.
+	releaseChecker ReleaseChecker
 	// defaults and sessions are what the Compose half of a digest-refresh job needs beyond this
 	// runner's own tables: the label policy defaults an image state is read with, and which agents
 	// are connected right now. Both nil by default, which makes every Compose target read as
@@ -247,6 +250,23 @@ func NewRunner(
 func (rn *Runner) SetComposeInputs(defaults DefaultsSource, sessions SessionSource) {
 	rn.defaults = defaults
 	rn.sessions = sessions
+}
+
+// ReleaseChecker is the release pass a scan run performs.
+//
+// It is deliberately its own interface rather than a method on Checker: Checker is what
+// Refresher.Evaluate calls immediately before applying a mutation, and a tag list that hangs or
+// fails must never be able to delay or alter that answer. Keeping the two apart means the coupling
+// cannot be introduced later by accident — a refresh path cannot call what its interface does not
+// have.
+type ReleaseChecker interface {
+	CheckReleases(ctx context.Context) (imagecheck.ReleaseSummary, error)
+}
+
+// SetReleaseChecker wires the release pass a scan-type job runs at the end of its run. Optional: a
+// Runner without one still runs every scan, which is the part image status depends on.
+func (rn *Runner) SetReleaseChecker(checker ReleaseChecker) {
+	rn.releaseChecker = checker
 }
 
 // SetRegistryHosts supplies the configured registries[].host list used by the unmatched-host
@@ -457,6 +477,7 @@ func (rn *Runner) runTargets(
 	// that point rather than its value here, since ctx was just reassigned above.
 	defer func() { rn.warnUnmatchedIfScan(ctx, job) }()
 	defer func() { rn.publishStaleImageChecksIfScan(ctx, job) }()
+	defer func() { rn.checkReleasesIfScan(ctx, job) }()
 
 	// Scheduled prune never overrides runhold.prune.protect (labels.md); only a manual trigger of
 	// the prune job itself may request it.
@@ -562,6 +583,37 @@ func (rn *Runner) warnUnmatchedIfScan(ctx context.Context, job *JobDefinition) {
 	}
 
 	imagecheck.WarnUnmatchedRegistryHosts(context.WithoutCancel(ctx), rn.queries, rn.registryHosts)
+}
+
+// checkReleasesIfScan runs the release pass once per scan run, after the run's own digest work.
+//
+// Once per run, not once per target: the tag list a release check reads is per repository, and
+// running it per target would ask the same registry the same question once for every workload that
+// happens to share an image. The context is detached (context.WithoutCancel) for the same reason
+// as warnUnmatchedIfScan — a disconnecting HTTP client must not cancel work the run already
+// committed to.
+//
+// A failure is logged and nothing more. Release detection is informational: a scan run that
+// checked every digest did its job, and reporting it as failed because a registry would not list
+// tags would misdescribe what happened.
+func (rn *Runner) checkReleasesIfScan(ctx context.Context, job *JobDefinition) {
+	if job.Type != JobTypeScan || rn.releaseChecker == nil {
+		return
+	}
+
+	summary, err := rn.releaseChecker.CheckReleases(context.WithoutCancel(ctx))
+	if err != nil {
+		logger.L().Warn("release check for scan run failed",
+			slog.String("job", job.Name),
+			slog.String("err", err.Error()))
+
+		return
+	}
+
+	logger.L().Info("release check complete",
+		slog.String("job", job.Name),
+		slog.Int("checked", summary.Checked),
+		slog.Int("majorAvailable", summary.MajorAvailable))
 }
 
 // publishStaleImageChecksIfScan publishes image_check.stale (images.md §9.10.4) once a scan-type

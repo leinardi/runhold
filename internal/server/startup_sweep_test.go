@@ -28,6 +28,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -371,4 +372,86 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 			events,
 		)
 	}
+}
+
+// releaseTrackingRegistryClient is a Client that also lists tags, so a test can tell whether the
+// startup sweep asked the release question at all.
+type releaseTrackingRegistryClient struct {
+	tags     []string
+	listings atomic.Int32
+}
+
+func (*releaseTrackingRegistryClient) ResolveDigest(
+	_ context.Context,
+	_ image.Ref,
+	_ registry.Platform,
+) (registry.RemoteDigest, error) {
+	return registry.RemoteDigest{Digest: "sha256:aaaa"}, nil
+}
+
+func (c *releaseTrackingRegistryClient) ListTags(
+	_ context.Context,
+	_ image.Ref,
+) ([]string, error) {
+	c.listings.Add(1)
+
+	return c.tags, nil
+}
+
+// TestStartupSweep_RunsTheReleasePass: the startup sweep is a scan run, and a scan run answers the
+// release question too.
+//
+// It matters most on the install that never enables the scheduled scan job — the default — where
+// this is the only scan run that ever happens. Without it, release detection would be a feature
+// that silently never ran for most deployments.
+func TestStartupSweep_RunsTheReleasePass(t *testing.T) {
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	require.NoError(t, err)
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	err = db.Migrate(context.Background(), sqlDB)
+	require.NoError(t, err)
+
+	queries := db.New(sqlDB)
+
+	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+		ServiceID: "svc-1",
+		Name:      "app",
+		Mode:      "replicated",
+		ImageRef:  "ghcr.io/acme/app:1.2.3",
+	})
+	require.NoError(t, err)
+
+	regClient := &releaseTrackingRegistryClient{tags: []string{"1.2.3", "1.2.4", "2.0.0"}}
+
+	srv := server.New(
+		config.ServerConfig{Addr: ":0"},
+		config.AuthConfig{},
+		config.ImageConfig{ReleaseCheckInterval: 6 * time.Hour},
+		config.TerminalConfig{},
+		config.MaintenanceConfig{
+			Timezone:      "UTC",
+			DigestRefresh: config.DigestRefreshJobConfig{Schedule: "0 4 * * *"},
+			ImageScan:     config.ImageScanJobConfig{Schedule: "30 8 * * *"},
+		},
+		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
+		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
+		config.NotificationsConfig{},
+		config.MetricsConfig{},
+		nil,
+		audit.New(queries),
+		queries,
+		regClient,
+	)
+
+	srv.RunStartupSweepNow(context.Background())
+
+	require.Positive(t, regClient.listings.Load(), "the startup sweep never listed any tags")
+
+	row, err := queries.GetImageReleaseCheck(context.Background(), "ghcr.io/acme/app:1.2.3")
+	require.NoError(t, err, "the sweep persisted no release row")
+	require.Equal(t, "major-available", row.Status)
+	require.Equal(t, "2.0.0", row.LatestMajor.String)
+	require.Equal(t, "1.2.4", row.LatestPatch.String)
 }
