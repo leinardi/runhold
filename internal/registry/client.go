@@ -25,6 +25,7 @@ package registry
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 	"time"
 
@@ -102,6 +103,26 @@ func WithTagHardLimit(limit int) Option {
 	}
 }
 
+// WithBackoffStore replaces the in-memory host-backoff store with a durable one,
+// so a backoff a registry asked for survives a controller restart.
+func WithBackoffStore(store BackoffStore) Option {
+	return func(rgc *registryClient) {
+		if store != nil {
+			rgc.backoff = store
+		}
+	}
+}
+
+// WithClock replaces the clock used for cache expiry and host backoff.
+func WithClock(nowFn func() time.Time) Option {
+	return func(rgc *registryClient) {
+		if nowFn != nil {
+			rgc.now = nowFn
+			rgc.cache.nowFn = nowFn
+		}
+	}
+}
+
 // New returns a Client backed by go-containerregistry.
 // cacheTTL controls how long resolved digests are cached; 0 uses the default TTL (5 minutes).
 //
@@ -115,6 +136,8 @@ func New(creds *CredentialStore, cacheTTL time.Duration, opts ...Option) Client 
 		creds:        creds,
 		cache:        newDigestCache(cacheTTL, time.Now),
 		gates:        newHostGates(),
+		backoff:      NewMemoryBackoffStore(),
+		now:          time.Now,
 		tagHardLimit: defaultTagHardLimit,
 	}
 
@@ -142,6 +165,8 @@ type registryClient struct {
 	creds        *CredentialStore
 	cache        *digestCache
 	gates        *hostGates
+	backoff      BackoffStore
+	now          func() time.Time
 	tagHardLimit int
 }
 
@@ -208,7 +233,12 @@ func (rc *registryClient) fetchDigest(
 	}
 	defer release()
 
-	desc, err := remote.Get(nameRef, remote.WithAuth(auth), remote.WithContext(ctx))
+	desc, err := remote.Get(
+		nameRef,
+		remote.WithAuth(auth),
+		remote.WithContext(ctx),
+		remote.WithTransport(rc.throttled(ref.Registry, ClassManifests, remote.DefaultTransport)),
+	)
 	if err != nil {
 		return RemoteDigest{}, classifyError(err, matched, ref.Registry)
 	}
@@ -221,6 +251,24 @@ func (rc *registryClient) fetchDigest(
 	result.Anonymous = !matched
 
 	return result, nil
+}
+
+// throttled wraps base so that 429s from this host and operation class are
+// remembered, and so a host already in backoff is refused before a request is
+// made.  The classes are separate keys: release detection being throttled must
+// never refuse the digest resolution a same-reference refresh depends on.
+func (rc *registryClient) throttled(
+	host string,
+	class OpClass,
+	base http.RoundTripper,
+) http.RoundTripper {
+	return &throttleTransport{
+		base:  base,
+		store: rc.backoff,
+		host:  host,
+		class: class,
+		now:   rc.now,
+	}
 }
 
 // resolveDescriptor extracts digests from a remote.Descriptor.

@@ -91,9 +91,11 @@ func (rc *registryClient) ListTags(ctx context.Context, ref image.Ref) ([]string
 	puller, err := remote.NewPuller(
 		remote.WithAuth(auth),
 		remote.WithPageSize(tagPageSize),
-		remote.WithTransport(
+		remote.WithTransport(rc.throttled(
+			ref.Registry,
+			ClassTags,
 			&cappedTransport{base: remote.DefaultTransport, maxBytes: maxTagPageBytes},
-		),
+		)),
 	)
 	if err != nil {
 		return nil, classifyError(err, matched, ref.Registry)

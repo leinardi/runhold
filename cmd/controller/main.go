@@ -190,7 +190,14 @@ func buildRegistry(registries []config.RegistryConfig) (registry.Client, []strin
 		return nil, nil, fmt.Errorf("build credential store: %w", err)
 	}
 
-	regClient := registry.New(credStore, 0)
+	// The backoff store is in memory for now; it becomes database-backed once the
+	// release-detection schema lands, at which point a backoff a registry asked
+	// for survives a controller restart.
+	regClient := registry.New(
+		credStore,
+		0,
+		registry.WithBackoffStore(registry.NewMemoryBackoffStore()),
+	)
 
 	registryHosts := make([]string, len(registries))
 	for i, reg := range registries {

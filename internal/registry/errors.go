@@ -60,6 +60,13 @@ var (
 // credential was matched for host before the request was made; host names the
 // registry so an ErrNoCredential message is actionable on its own.
 func classifyError(err error, matched bool, host string) error {
+	// A refused request is already classified: the host is in backoff because it
+	// rate-limited Runhold earlier, and that is the same rate_limited condition
+	// rather than the transport failure the wrapping below would report.
+	if errors.Is(err, ErrHostBackoff) {
+		return err
+	}
+
 	var transportErr *transport.Error
 	if errors.As(err, &transportErr) {
 		return classifyHTTPError(transportErr.StatusCode, err, matched, host)

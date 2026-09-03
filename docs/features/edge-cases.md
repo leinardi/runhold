@@ -75,6 +75,20 @@ Recommendation:
 - Back off on failures.
 - Batch checks by registry.
 
+Implemented (v0.7): `internal/registry/throttle.go` records a backoff on every `429`, honoring
+`Retry-After` in either form and otherwise waiting 30 s doubled per consecutive `429`, capped at
+30 minutes; a host in backoff is refused before a request is made, with `ErrHostBackoff` wrapping
+`ErrRateLimited` so the failure keeps the `rate_limited` class of §9.9. Backoff is keyed by
+**(host, operation class)** — `manifests` for digest resolution, `tags` for release-detection tag
+listing — so a registry that rate-limits Runhold for listing tags never refuses the digest
+resolution a same-reference refresh performs immediately before applying it. Only a success on the
+class's own endpoint clears a backoff, and only one recorded before that request started, so a slow
+request cannot erase a newer backoff; both sides are timestamps, so the rule holds across a
+controller restart once the store is database-backed. Batch-by-registry is a per-host concurrency
+gate of 2 shared by both classes, taken per request rather than per operation so a long tag listing
+never occupies a host's capacity for the whole listing. A backoff remains a per-image outcome and
+never aborts a run (§9.10.3).
+
 ### 15.7 Private Registries
 
 Private registries may require credentials and may behave differently.
