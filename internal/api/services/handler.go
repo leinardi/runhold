@@ -506,7 +506,9 @@ func serviceToJSON(
 		rec.RemoteDigest = &chkPtr.RemoteDigest.String
 	}
 
-	state, polSrc, rsn := imagestate.Derive(row, chkPtr, defaults)
+	// The release row arrives with the release projection; until then this reads the digest
+	// answer alone, which is what the field has always meant.
+	state, polSrc, rsn := imagestate.Derive(row, chkPtr, nil, defaults)
 
 	if state != "" {
 		rec.UpdateState = &state

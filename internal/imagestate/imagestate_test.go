@@ -1,0 +1,220 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package imagestate_test
+
+import (
+	"database/sql"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagestate"
+	"github.com/leinardi/runhold/internal/labels"
+)
+
+const runningDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+const remoteDigest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+func currentCheck() *db.ImageCheck {
+	return &db.ImageCheck{
+		RemoteDigest:  sql.NullString{String: runningDigest, Valid: true},
+		LastCheckAt:   1_700_000_000,
+		LastSuccessAt: sql.NullInt64{Int64: 1_700_000_000, Valid: true},
+	}
+}
+
+func majorRelease() *db.ImageReleaseCheck {
+	return &db.ImageReleaseCheck{
+		RunningTag:  "1.2.3",
+		Status:      imagecheck.ReleaseStatusMajorAvailable,
+		LatestMajor: sql.NullString{String: "2.0.0", Valid: true},
+	}
+}
+
+// TestDeriveForTarget_MajorAvailableOverlay covers the D1 rule: a workload settled on its own
+// reference is raised to major-available, and one with something more actionable to say is not.
+//
+// The two questions are independent. The digest check answers whether the running tag moved;
+// release detection answers whether a different tag exists. Letting the second replace a failure
+// or an available update would hide an answer an operator can act on behind one they cannot.
+func TestDeriveForTarget_MajorAvailableOverlay(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		imageRef  string
+		labelsRaw string
+		check     *db.ImageCheck
+		release   *db.ImageReleaseCheck
+		wantState string
+	}{
+		{
+			name:      "current is raised",
+			imageRef:  "nginx:stable",
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateMajorAvailable,
+		},
+		{
+			name:      "a semver pin is raised — it is exactly what release detection is for",
+			imageRef:  "nginx:1.2.3",
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateMajorAvailable,
+		},
+		{
+			name:      "a digest pin is raised too; the newer major is still worth knowing",
+			imageRef:  "nginx@" + runningDigest,
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateMajorAvailable,
+		},
+		{
+			name:      "monitor-only is raised",
+			imageRef:  "nginx:stable",
+			labelsRaw: `{"runhold.update":"monitor-only"}`,
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateMajorAvailable,
+		},
+		{
+			// The digest update is the actionable answer and Runhold can perform it; the major is
+			// informational and cannot be adopted here at all.
+			name:     "an available digest update outranks it",
+			imageRef: "nginx:stable",
+			check: &db.ImageCheck{
+				RemoteDigest:  sql.NullString{String: remoteDigest, Valid: true},
+				LastCheckAt:   1_700_000_000,
+				LastSuccessAt: sql.NullInt64{Int64: 1_700_000_000, Valid: true},
+			},
+			release:   majorRelease(),
+			wantState: imagecheck.StateUpdateAvailable,
+		},
+		{
+			name:     "a registry failure outranks it",
+			imageRef: "nginx:stable",
+			check: &db.ImageCheck{
+				FailureClass: sql.NullString{String: "auth", Valid: true},
+				LastCheckAt:  1_700_000_000,
+			},
+			release:   majorRelease(),
+			wantState: imagecheck.StateAuthFailed,
+		},
+		{
+			name:      "a target that turned release detection off is not raised",
+			imageRef:  "nginx:stable",
+			labelsRaw: `{"runhold.release-check":"off"}`,
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateCurrent,
+		},
+		{
+			// runhold.update=disabled means stop observing entirely, which release detection is
+			// part of.
+			name:      "a target with updates disabled is not raised",
+			imageRef:  "nginx:stable",
+			labelsRaw: `{"runhold.update":"disabled"}`,
+			check:     currentCheck(),
+			release:   majorRelease(),
+			wantState: imagecheck.StateMonitor,
+		},
+		{
+			name:     "a release status other than major-available changes nothing",
+			imageRef: "nginx:stable",
+			check:    currentCheck(),
+			release: &db.ImageReleaseCheck{
+				RunningTag: "1.2.3",
+				Status:     imagecheck.ReleaseStatusMinorAvailable,
+			},
+			wantState: imagecheck.StateCurrent,
+		},
+		{
+			name:      "no release row at all",
+			imageRef:  "nginx:stable",
+			check:     currentCheck(),
+			wantState: imagecheck.StateCurrent,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			target := imagecheck.CheckTarget{
+				ID:            "svc-a",
+				Name:          "svc-a",
+				ImageRef:      tc.imageRef,
+				RunningDigest: runningDigest,
+				Labels:        tc.labelsRaw,
+			}
+
+			state, _, _ := imagestate.DeriveForTarget(
+				&target,
+				tc.check,
+				tc.release,
+				labels.Defaults{},
+			)
+
+			assert.Equal(t, tc.wantState, state)
+		})
+	}
+}
+
+// TestDeriveForTarget_MajorAvailableReasonNamesBothTags: the reason is what the badge's tooltip
+// shows, so it has to say which version is running, which one exists, and that Runhold will not
+// make the change.
+func TestDeriveForTarget_MajorAvailableReasonNamesBothTags(t *testing.T) {
+	t.Parallel()
+
+	target := imagecheck.CheckTarget{
+		ID:            "svc-a",
+		Name:          "svc-a",
+		ImageRef:      "nginx:1.2.3",
+		RunningDigest: runningDigest,
+	}
+
+	state, _, reason := imagestate.DeriveForTarget(
+		&target,
+		currentCheck(),
+		majorRelease(),
+		labels.Defaults{},
+	)
+
+	assert.Equal(t, imagecheck.StateMajorAvailable, state)
+	assert.Contains(t, reason, "running 1.2.3")
+	assert.Contains(t, reason, "newer major 2.0.0")
+	assert.Contains(t, reason, "IaC",
+		"the reason must say adopting it is the deployment's change to make, got %q", reason)
+}
+
+// TestDecisionForState_MajorAvailableIsInformational: the decision class is what the UI keys the
+// action off, and there is no action here — the workload is current on its own reference.
+func TestDecisionForState_MajorAvailableIsInformational(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(
+		t,
+		imagecheck.DecisionInformational,
+		imagecheck.DecisionForState(imagecheck.StateMajorAvailable, ""),
+	)
+}

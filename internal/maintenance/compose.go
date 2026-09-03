@@ -489,7 +489,10 @@ func composeImageState(
 	check := imagestate.WorstCheck(
 		inputs.checksByRef[imagestate.ResolvedRefForTarget(&checkTarget, inputs.defaults)])
 
-	state, _, reason = imagestate.DeriveForTarget(&checkTarget, check, inputs.defaults)
+	// No release row: a refresh evaluation is a digest question. Whether a newer major exists
+	// changes nothing it decides — Runhold cannot adopt one — and reading it here would put an
+	// informational state on a record about a mutation.
+	state, _, reason = imagestate.DeriveForTarget(&checkTarget, check, nil, inputs.defaults)
 
 	return state, reason
 }

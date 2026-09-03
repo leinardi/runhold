@@ -143,7 +143,9 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	check := imagestate.WorstCheck(
 		lkp.checksByRef[imagestate.ResolvedImageRef(svc, lkp.imageDefaults)],
 	)
-	policyState, _, policyReason := imagestate.Derive(svc, check, lkp.imageDefaults)
+	// The release row arrives with the release projection; until then this reads the digest
+	// answer alone, which is what the field has always meant.
+	policyState, _, policyReason := imagestate.Derive(svc, check, nil, lkp.imageDefaults)
 
 	wkl := workload{
 		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
@@ -520,7 +522,7 @@ func (g *group) applyUpdateState(lkp *lookups) {
 		lkp.checksByRef[imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)],
 	)
 
-	state, _, reason := imagestate.DeriveForTarget(&target, check, lkp.imageDefaults)
+	state, _, reason := imagestate.DeriveForTarget(&target, check, nil, lkp.imageDefaults)
 
 	g.workload.UpdateState = state
 	g.workload.UpdateReason = reason
@@ -658,6 +660,12 @@ func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 		return "the image is semver-pinned; a refresh needs an explicit override"
 	case wkl.UpdateState == imagecheck.StateMonitor:
 		return "this workload is monitor-only; Runhold reports its state without updating it"
+	case wkl.UpdateState == imagecheck.StateMajorAvailable:
+		// Not a refusal to do something possible: the workload is already current on its own
+		// reference, and the newer major is a different reference. Only the deployment that
+		// declares the image can move to it.
+		return "already current on its reference; the newer major is informational — " +
+			"adopting it is an IaC change"
 	case wkl.Type == typeCompose:
 		return composeRefreshBlockedReason(wkl, lkp)
 	case wkl.Type != typeSwarm:

@@ -845,6 +845,7 @@ func applyCheckData(img *imageJSON, checks []db.ImageCheck) {
 const (
 	prioAuthFailed      = 5
 	prioUpdateAvailable = 4
+	prioMajorAvailable  = 3
 )
 
 // imageStatePriority returns a numeric priority for a given update state so that
@@ -857,6 +858,10 @@ func imageStatePriority(state string) int {
 		return prioAuthFailed
 	case imagecheck.StateUpdateAvailable:
 		return prioUpdateAvailable
+	case imagecheck.StateMajorAvailable:
+		// Above current, because there is something to tell the operator; below
+		// update-available, because that one has an action behind it and this one does not.
+		return prioMajorAvailable
 	case imagecheck.StateCurrent:
 		return 2
 	case imagecheck.StateMonitor:

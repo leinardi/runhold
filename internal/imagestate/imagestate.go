@@ -111,18 +111,84 @@ func decodeLabels(raw string) map[string]string {
 func Derive(
 	svc *db.Service,
 	chk *db.ImageCheck,
+	release *db.ImageReleaseCheck,
 	defaults labels.Defaults,
 ) (state, policySource, reason string) {
 	target := imagecheck.TargetFromService(svc)
 
-	return DeriveForTarget(&target, chk, defaults)
+	return DeriveForTarget(&target, chk, release, defaults)
 }
 
 // DeriveForTarget is Derive for any check target. A Compose workload has an image reference, a
 // label set and a running digest, which is everything this derivation reads -- so the answer is
 // computed the same way for both kinds rather than by a second implementation that could disagree
 // with the engine about what a pin is.
+//
+// release is the target's cached release row, or nil when release detection has not answered for
+// it. It can only ever raise a settled state to major-available (see majorAvailableOverlay); it
+// never suppresses a failure, a pin classification or an available digest update, because a newer
+// major is informational and those are not.
 func DeriveForTarget(
+	target *imagecheck.CheckTarget,
+	chk *db.ImageCheck,
+	release *db.ImageReleaseCheck,
+	defaults labels.Defaults,
+) (state, policySource, reason string) {
+	state, policySource, reason = deriveUpdateState(target, chk, defaults)
+
+	pol := labels.Read(decodeLabels(target.Labels), defaults)
+
+	overlaid, overlaidReason, applies := majorAvailableOverlay(state, release, &pol)
+	if applies {
+		return overlaid, policySource, overlaidReason
+	}
+
+	return state, policySource, reason
+}
+
+// majorAvailableOverlay applies the D1 rule: a target that is settled on its own reference — up to
+// date, monitor-only, or pinned in either sense — and whose repository publishes a newer major is
+// reported as major-available.
+//
+// It is an overlay rather than a state of its own because the two facts are independent: the
+// digest check answers whether the running tag moved, and release detection answers whether a
+// different tag exists. Only the settled states are overlaid: a registry failure or an available
+// digest update is the more actionable answer and must not be replaced by an informational one.
+//
+// A target whose release policy is off is not overlaid at all. The release row is keyed by image
+// reference and shared by every target that runs it, so one target's opt-out cannot be read off
+// the row — it has to be applied here, per target.
+func majorAvailableOverlay(
+	state string,
+	release *db.ImageReleaseCheck,
+	pol *labels.Policy,
+) (overlaid, reason string, applies bool) {
+	if release == nil || release.Status != imagecheck.ReleaseStatusMajorAvailable {
+		return "", "", false
+	}
+
+	if pol.ReleaseCheck == labels.ReleaseCheckOff || pol.Update == labels.UpdateDisabled {
+		return "", "", false
+	}
+
+	switch state {
+	case imagecheck.StateCurrent,
+		imagecheck.StateMonitor,
+		imagecheck.StateSemverPinned,
+		imagecheck.StatePinned:
+	default:
+		return "", "", false
+	}
+
+	return imagecheck.StateMajorAvailable, fmt.Sprintf(
+		"running %s; newer major %s exists — informational; adopt via IaC",
+		release.RunningTag,
+		release.LatestMajor.String,
+	), true
+}
+
+// deriveUpdateState is the digest-side derivation, unchanged by release detection.
+func deriveUpdateState(
 	target *imagecheck.CheckTarget,
 	chk *db.ImageCheck,
 	defaults labels.Defaults,

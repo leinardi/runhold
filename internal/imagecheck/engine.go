@@ -55,6 +55,11 @@ const (
 	StateForbidden        = "forbidden"
 	StateRegistryError    = "registry-error"
 	StateManifestMismatch = "manifest-mismatch"
+	// StateMajorAvailable means the running reference is current on its own tag and a newer major
+	// release of the image exists. It is informational and nothing more: adopting a new major is
+	// an IaC change, and Runhold never makes one. Minor and patch releases never change the update
+	// state at all — they are reported beside it, in the release object.
+	StateMajorAvailable = "major-available"
 	// StateNoCredential means the registry rejected an anonymous request and no credential is
 	// configured for that host — a configuration gap, distinct from StateAuthFailed (a matched
 	// credential that the registry still rejected). See images.md §9.10.2.
@@ -112,8 +117,9 @@ const (
 
 // Priority levels for statePriority. Higher = more actionable / worse state.
 const (
-	prioFailure         = 4
-	prioUpdateAvailable = 3
+	prioFailure         = 5
+	prioUpdateAvailable = 4
+	prioMajorAvailable  = 3
 	prioCurrent         = 2
 	prioMonitor         = 1
 	prioPinned          = 0
@@ -1166,6 +1172,10 @@ func statePriority(state string) int {
 		return prioFailure
 	case StateUpdateAvailable:
 		return prioUpdateAvailable
+	case StateMajorAvailable:
+		// Above current, because there is something to tell the operator; below
+		// update-available, because that one has an action behind it and this one does not.
+		return prioMajorAvailable
 	case StateCurrent:
 		return prioCurrent
 	case StateMonitor:
@@ -1607,6 +1617,10 @@ func FailureState(failureClass string) string {
 func DecisionForState(state, reason string) DecisionClass {
 	switch state {
 	case StateCurrent:
+		return DecisionInformational
+	case StateMajorAvailable:
+		// Informational by construction: the workload is current on its own reference, and the
+		// newer major is a different reference that only an IaC change can adopt.
 		return DecisionInformational
 	case StateUpdateAvailable:
 		return DecisionAllowed
