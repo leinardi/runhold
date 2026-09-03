@@ -111,9 +111,17 @@ Actions:
 
 ## Images
 
-Columns: Reference, Registry, Update state, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions.
+Columns: Reference, Registry, Update state, Release, Size, Failure, Policy source, Running digest, Remote digest, Last checked, Used by, Actions.
 
-Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest). Size is not yet available (requires registry manifest size fetching — deferred).
+**Release** and **Update state** answer different questions and are deliberately separate columns: the update state says whether the tag this
+reference already runs has moved, the release state whether a newer version exists behind a different tag. Only the first is something Runhold can
+act on, so the release pill is violet (`--release`) when it names a newer version and neutral when it explains why there is none.
+
+**Size** is the download size the registry declares for the platform behind the reported digest — the config blob plus every layer, compressed as the
+registry stores them. It is not the space the image occupies on a node, where layers are decompressed and shared between images. An unsized
+reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty image.
+
+Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest).
 
 Images belong under Resources, but workload image/update panels should be the primary way users encounter image status. The Images tab supports
 cross-resource investigations by image reference, digest, registry failure, platform, and policy.

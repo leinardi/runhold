@@ -46,6 +46,8 @@ import { useSession } from '@/composables/useSession'
 import { formatRelative } from '@/composables/useTimeFormat'
 import { sortRows } from '@/lib/sortRows'
 import type { SortDir } from '@/lib/sortRows'
+import { formatBytes } from '@/lib/pruneFormat'
+import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 
 const { t } = useI18n()
 const queryClient = useQueryClient()
@@ -177,6 +179,34 @@ const filteredImages = computed(() =>
       (img.policySource ?? '').toLowerCase().includes(ql.value),
   ),
 )
+
+// The release answer is nested, and the table sorts by comparing top-level values, so the status
+// is lifted to one. Rows the API answered nothing about sort together under the empty string
+// rather than pretending to a state.
+const imageRows = computed(() =>
+  filteredImages.value.map((img) => ({ ...img, releaseStatus: img.release?.status ?? '' })),
+)
+
+// The label for a release state, from the same message group every other release surface reads.
+// An unknown status is shown verbatim: this build can be older than the controller that sent it.
+function releaseLabel(status: string): string {
+  const key = releaseStatusLabelKey(status)
+
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return key ? t(key) : status
+}
+
+// Violet for the states that name a newer version, neutral for the ones that explain why there is
+// none: the --release family is release *awareness*, and "detection is off" is not that.
+const RELEASE_AVAILABLE_STATES = new Set([
+  'patch-available',
+  'minor-available',
+  'major-available',
+])
+
+function releasePillClass(status: string): string {
+  return RELEASE_AVAILABLE_STATES.has(status) ? 'pill release' : 'pill neutral'
+}
 
 const ql = computed(() => searchQuery.value.trim().toLowerCase())
 
@@ -1209,6 +1239,22 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   {{ t('resources.images.col.updateState') }}
                 </SortTh>
                 <SortTh
+                  sort-key="releaseStatus"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.release') }}
+                </SortTh>
+                <SortTh
+                  sort-key="sizeBytes"
+                  :active-key="sortKey"
+                  :dir="sortDir"
+                  @sort="handleSort"
+                >
+                  {{ t('resources.images.col.size') }}
+                </SortTh>
+                <SortTh
                   sort-key="failureClass"
                   :active-key="sortKey"
                   :dir="sortDir"
@@ -1258,7 +1304,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
             </thead>
             <tbody>
               <template
-                v-for="img in sortKey ? sortRows(filteredImages, sortKey as keyof typeof filteredImages[0], sortDir) : filteredImages"
+                v-for="img in sortKey ? sortRows(imageRows, sortKey as keyof typeof imageRows[0], sortDir) : imageRows"
                 :key="img.imageRef"
               >
                 <tr>
@@ -1305,6 +1351,27 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       :decision="img.decision ?? undefined"
                       :reason="img.reason ?? undefined"
                     />
+                  </td>
+                  <td :data-label="t('resources.images.col.release')">
+                    <span
+                      v-if="img.releaseStatus"
+                      :class="releasePillClass(img.releaseStatus)"
+                    >
+                      <span class="d" />
+                      {{ releaseLabel(img.releaseStatus) }}
+                    </span>
+                    <span
+                      v-else
+                      class="faint"
+                    >—</span>
+                  </td>
+                  <td
+                    :data-label="t('resources.images.col.size')"
+                    class="num faint"
+                  >
+                    <!-- Absent is not zero: nothing has sized this reference, and a 0 B here would
+                         claim an empty image. -->
+                    {{ img.sizeBytes == null ? '—' : formatBytes(img.sizeBytes) }}
                   </td>
                   <td :data-label="t('resources.images.col.failureClass')">
                     <span
@@ -1375,7 +1442,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                 >
                   <td
                     :data-label="t('resources.images.platforms')"
-                    :colspan="10"
+                    :colspan="12"
                   >
                     <div class="multiarch-wrap">
                       <div

@@ -686,3 +686,92 @@ describe('ResourcesPage removal preflight', () => {
     expect(deleteVolume).toHaveBeenCalledWith('data', 'agent-1', false)
   })
 })
+
+// The Images tab answers two separate questions per reference: whether the tag it runs has moved
+// (Update state) and whether a different version exists (Release). They are different columns
+// because one offers an action Runhold can perform and the other reports an IaC change.
+describe('ResourcesPage image release and size columns', () => {
+  const imageRows = [
+    {
+      imageRef: 'registry.example/app:1.2.3',
+      registry: 'registry.example',
+      updateState: 'current',
+      sizeBytes: 42_000_000,
+      release: { status: 'major-available', runningTag: '1.2.3', candidates: [] },
+      usedByServices: [],
+      usedByContainers: [],
+    },
+    {
+      imageRef: 'registry.example/other:2.0.0',
+      registry: 'registry.example',
+      updateState: 'current',
+      release: { status: 'none', runningTag: '2.0.0', candidates: [] },
+      usedByServices: [],
+      usedByContainers: [],
+    },
+  ]
+
+  beforeEach(() => {
+    route.params.type = 'images'
+    queryItems.images = imageRows
+  })
+
+  it('places Release after Update state and Size beside it', () => {
+    const headers = mountPage().findAll('thead th').map((header) => header.text())
+
+    expect(headers.slice(0, 5)).toEqual([
+      'Image reference', 'Registry', 'Update state', 'Release', 'Size',
+    ])
+  })
+
+  it('names the release state in a violet pill only when a newer version exists', () => {
+    const wrapper = mountPage()
+    const cells = wrapper.findAll('tbody td[data-label="Release"]')
+
+    expect(cells[0]!.get('span.pill').classes()).toContain('release')
+    expect(cells[0]!.text()).toBe('Major available')
+
+    // Nothing newer is still an answer, but it is not release *awareness* — no violet.
+    expect(cells[1]!.get('span.pill').classes()).toContain('neutral')
+    expect(cells[1]!.text()).toBe('No newer release')
+  })
+
+  // Absent is "nothing has sized this", which a 0 B would misreport as an empty image.
+  it('formats a known size and leaves an unknown one blank', () => {
+    const sizes = mountPage().findAll('tbody td[data-label="Size"]').map((cell) => cell.text())
+
+    expect(sizes).toEqual(['42.0 MB', '—'])
+  })
+
+  it('sorts by size numerically rather than by the rendered text', async () => {
+    // Lexically "1000000000" sorts before "900000000"; numerically it does not. The column has to
+    // order by size, not by the digits of one.
+    queryItems.images = [
+      { ...imageRows[0], imageRef: 'a:1', sizeBytes: 1_000_000_000 },
+      { ...imageRows[0], imageRef: 'b:1', sizeBytes: 900_000_000 },
+    ]
+
+    const wrapper = mountPage()
+    const sizeHeader = wrapper.findAll('thead th.sortable')
+      .find((header) => header.text() === 'Size')!
+
+    await sizeHeader.get('button').trigger('click')
+
+    expect(wrapper.findAll('tbody td[data-label="Size"]').map((cell) => cell.text()))
+      .toEqual(['900.0 MB', '1.0 GB'])
+  })
+
+  it('sorts by release state', async () => {
+    // Reversed on purpose: an unsorted list that already reads sorted proves nothing.
+    queryItems.images = [imageRows[1]!, imageRows[0]!]
+
+    const wrapper = mountPage()
+    const releaseHeader = wrapper.findAll('thead th.sortable')
+      .find((header) => header.text() === 'Release')!
+
+    await releaseHeader.get('button').trigger('click')
+
+    expect(wrapper.findAll('tbody td[data-label="Release"]').map((cell) => cell.text()))
+      .toEqual(['Major available', 'No newer release'])
+  })
+})

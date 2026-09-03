@@ -61,6 +61,8 @@
         "imageRef": "Image reference",
         "registry": "Registry",
         "updateState": "Update state",
+        "release": "Release",
+        "size": "Size",
         "failureClass": "Failure",
         "policySource": "Policy source",
         "runningDigest": "Running digest",
