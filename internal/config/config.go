@@ -35,6 +35,7 @@ import (
 	"github.com/knadh/koanf/v2"
 	"github.com/robfig/cron/v3"
 
+	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
 
@@ -137,6 +138,9 @@ auth:
   bootstrap_token: ""
 image:
   update_policy: ""
+  release_check: ""
+  release_check_interval: 6h
+  release_tag_hard_limit: 50000
 terminal:
   enabled: true
   default_shells: ["/bin/bash", "/bin/sh"]
@@ -400,6 +404,22 @@ type ImageConfig struct {
 	// Allowed values: "digest-refresh", "monitor-only", "disabled", or "" (SourceDefault).
 	// Per-service runhold.update labels always take precedence.
 	UpdatePolicy string `koanf:"update_policy"`
+	// ReleaseCheck is the controller-wide default release-detection strategy for targets
+	// without a runhold.release-check label. Allowed values: "semver", "off", or ""
+	// (unset — the built-in default, which behaves as "semver" but is reported as coming
+	// from the default rather than from configuration).
+	// Release detection is informational only: it reports that a newer version exists and
+	// never changes a tag.
+	ReleaseCheck string `koanf:"release_check"`
+	// ReleaseCheckInterval is how long a repository's tag list is reused before it is
+	// fetched again. It is deliberately separate from the 5-minute digest cache: a tag list
+	// is far more expensive to fetch and far less urgent, since nothing acts on it.
+	ReleaseCheckInterval time.Duration `koanf:"release_check_interval"`
+	// ReleaseTagHardLimit is the number of tags beyond which a repository is recorded as
+	// check-failed rather than listed. It is enforced during pagination — listing stops as
+	// soon as the count is exceeded — so a repository past the limit is never silently
+	// truncated and never fully downloaded.
+	ReleaseTagHardLimit int `koanf:"release_tag_hard_limit"`
 }
 
 // TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3).
@@ -647,17 +667,9 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("unmarshal controller config: %w", err)
 	}
 
-	validPolicies := map[string]bool{
-		"":               true,
-		"digest-refresh": true,
-		"monitor-only":   true,
-		"disabled":       true,
-	}
-	if !validPolicies[cfg.Image.UpdatePolicy] {
-		return nil, fmt.Errorf( //nolint:err113 // dynamic value from user config
-			"image.update_policy %q: must be one of digest-refresh, monitor-only, disabled, or empty",
-			cfg.Image.UpdatePolicy,
-		)
+	err = validateImage(&cfg.Image)
+	if err != nil {
+		return nil, err
 	}
 
 	err = validateMaintenance(&cfg.Maintenance)
@@ -827,6 +839,64 @@ func validateInventory(cfg *InventoryConfig) error {
 		return fmt.Errorf( //nolint:err113 // dynamic value from user config
 			"inventory.completeness_stale_after %q: must be a positive duration",
 			cfg.CompletenessStaleAfter,
+		)
+	}
+
+	return nil
+}
+
+// Release-detection bounds. The interval floor is what stops an operator turning tag listing into
+// a per-minute crawl of every repository; the tag-limit floor keeps the limit above what a normal
+// repository publishes, so it only ever fires on the pathological case it exists for.
+const (
+	minReleaseCheckInterval = 15 * time.Minute
+	minReleaseTagHardLimit  = 1000
+)
+
+func validateImage(cfg *ImageConfig) error {
+	validPolicies := map[string]bool{
+		"":               true,
+		"digest-refresh": true,
+		"monitor-only":   true,
+		"disabled":       true,
+	}
+	if !validPolicies[cfg.UpdatePolicy] {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"image.update_policy %q: must be one of digest-refresh, monitor-only, disabled, or empty",
+			cfg.UpdatePolicy,
+		)
+	}
+
+	// "" is left as a value rather than normalized to semver, and it is not the same statement as
+	// writing semver: an unset key means the operator configured nothing, so a target's policy
+	// source is reported as the built-in default rather than as configuration. The effective
+	// behavior is identical — labels.Read falls back to semver — but "the operator chose this" and
+	// "nobody chose anything" are different facts, and policySource exists to tell them apart.
+	validReleaseChecks := map[string]bool{
+		"":                                true,
+		string(labels.ReleaseCheckSemver): true,
+		string(labels.ReleaseCheckOff):    true,
+	}
+	if !validReleaseChecks[cfg.ReleaseCheck] {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"image.release_check %q: must be semver, off, or empty",
+			cfg.ReleaseCheck,
+		)
+	}
+
+	if cfg.ReleaseCheckInterval < minReleaseCheckInterval {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"image.release_check_interval %q: must be at least %s",
+			cfg.ReleaseCheckInterval,
+			minReleaseCheckInterval,
+		)
+	}
+
+	if cfg.ReleaseTagHardLimit < minReleaseTagHardLimit {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"image.release_tag_hard_limit %d: must be at least %d",
+			cfg.ReleaseTagHardLimit,
+			minReleaseTagHardLimit,
 		)
 	}
 

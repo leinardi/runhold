@@ -168,7 +168,10 @@ func New(
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor, queries)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)
-	engine := imagecheck.New(queries, regClient, bus, labels.UpdatePolicy(imageCfg.UpdatePolicy))
+	engine := imagecheck.New(queries, regClient, bus, labels.Defaults{
+		Update:       labels.UpdatePolicy(imageCfg.UpdatePolicy),
+		ReleaseCheck: labels.ReleaseCheckPolicy(imageCfg.ReleaseCheck),
+	})
 	imagesHdl := apiImages.New(queries, engine)
 	imagesHdl.SetScanRunDiagnostics(bus, maintenanceCfg.ImageScan.StaleAfter, registryHosts)
 	servicesHdl := services.New(queries, agentDispatcher, engine, bus, wrappedAuditor)

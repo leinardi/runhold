@@ -124,7 +124,7 @@ func run() error {
 
 	defer closeAuditor()
 
-	regClient, registryHosts, regErr := buildRegistry(cfg.Registries, queries)
+	regClient, registryHosts, regErr := buildRegistry(cfg.Registries, cfg.Image, queries)
 	if regErr != nil {
 		return regErr
 	}
@@ -186,6 +186,7 @@ func run() error {
 //nolint:ireturn // registry.Client interface returned for dependency injection into the server
 func buildRegistry(
 	registries []config.RegistryConfig,
+	imageCfg config.ImageConfig,
 	queries *db.Queries,
 ) (registry.Client, []string, error) {
 	credStore, err := registry.NewCredentialStore(registries)
@@ -200,6 +201,7 @@ func buildRegistry(
 		credStore,
 		0,
 		registry.WithBackoffStore(registry.NewDBBackoffStore(queries)),
+		registry.WithTagHardLimit(imageCfg.ReleaseTagHardLimit),
 	)
 
 	registryHosts := make([]string, len(registries))

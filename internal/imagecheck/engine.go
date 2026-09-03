@@ -286,27 +286,28 @@ type Queries interface {
 
 // Engine resolves remote image digests and computes update states for Swarm services.
 type Engine struct {
-	queries       Queries
-	registry      registry.Client
-	tagLister     registry.TagLister
-	bus           *eventbus.Bus
-	defaultPolicy labels.UpdatePolicy
+	queries   Queries
+	registry  registry.Client
+	tagLister registry.TagLister
+	bus       *eventbus.Bus
+	defaults  labels.Defaults
 }
 
 // New creates an Engine.
-// defaultPolicy is the controller-wide fallback for services without a runhold.update label.
-// Pass labels.UpdateUnspecified (empty string) for the default behavior.
+// defaults are the controller-wide fallbacks for targets carrying no runhold.* policy labels:
+// the update policy, and the release-detection policy release checks read.  The zero value means
+// "no configured defaults", which leaves each policy at its own built-in default.
 func New(
 	queries Queries,
 	regClient registry.Client,
 	bus *eventbus.Bus,
-	defaultPolicy labels.UpdatePolicy,
+	defaults labels.Defaults,
 ) *Engine {
 	return &Engine{
-		queries:       queries,
-		registry:      regClient,
-		bus:           bus,
-		defaultPolicy: defaultPolicy,
+		queries:  queries,
+		registry: regClient,
+		bus:      bus,
+		defaults: defaults,
 	}
 }
 
@@ -325,8 +326,10 @@ func (eng *Engine) SetTagLister(lister registry.TagLister) {
 }
 
 // Defaults returns the controller-wide label defaults configured for this engine.
+// Every caller that resolves a target's policy reads them from here, so the config keys behind
+// them apply the same way wherever a policy is decided.
 func (eng *Engine) Defaults() labels.Defaults {
-	return labels.Defaults{Update: eng.defaultPolicy}
+	return eng.defaults
 }
 
 // CheckAll checks every tracked service concurrently and returns an aggregate summary.

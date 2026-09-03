@@ -21,6 +21,7 @@ package config_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -1497,5 +1498,165 @@ registries:
 	_, err = config.Load(tmp)
 	if err != nil {
 		t.Fatalf("Load should accept a valid registries[].host: %v", err)
+	}
+}
+
+func TestLoad_ReleaseDetectionDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	// Unset, not "semver": the effective behavior is semver either way, but an unset key is what
+	// makes a target's policy source report the built-in default rather than configuration.
+	if cfg.Image.ReleaseCheck != "" {
+		t.Errorf("default Image.ReleaseCheck = %q, want empty", cfg.Image.ReleaseCheck)
+	}
+
+	if got, want := cfg.Image.ReleaseCheckInterval, 6*time.Hour; got != want {
+		t.Errorf("default Image.ReleaseCheckInterval = %s, want %s", got, want)
+	}
+
+	if got, want := cfg.Image.ReleaseTagHardLimit, 50000; got != want {
+		t.Errorf("default Image.ReleaseTagHardLimit = %d, want %d", got, want)
+	}
+}
+
+func TestLoad_ReleaseDetectionOverrides(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+image:
+  release_check: off
+  release_check_interval: 24h
+  release_tag_hard_limit: 2000
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Image.ReleaseCheck != "off" {
+		t.Errorf("Image.ReleaseCheck = %q, want off", cfg.Image.ReleaseCheck)
+	}
+
+	if got, want := cfg.Image.ReleaseCheckInterval, 24*time.Hour; got != want {
+		t.Errorf("Image.ReleaseCheckInterval = %s, want %s", got, want)
+	}
+
+	if got, want := cfg.Image.ReleaseTagHardLimit, 2000; got != want {
+		t.Errorf("Image.ReleaseTagHardLimit = %d, want %d", got, want)
+	}
+}
+
+// TestLoad_ReleaseDetectionRejectsOutOfRange covers the three bounds. Each exists to stop a
+// setting that would look accepted and then behave badly: an unknown strategy silently doing
+// nothing, an interval that turns tag listing into a crawl of every repository, and a tag limit
+// low enough to fail ordinary repositories rather than only pathological ones.
+func TestLoad_ReleaseDetectionRejectsOutOfRange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{
+			"unknown strategy",
+			"image:\n  release_check: latest-tag\n",
+			"image.release_check",
+		},
+		{
+			"interval below the floor",
+			"image:\n  release_check_interval: 1m\n",
+			"image.release_check_interval",
+		},
+		{
+			"tag limit below the floor",
+			"image:\n  release_tag_hard_limit: 10\n",
+			"image.release_tag_hard_limit",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/runhold.yaml"
+
+			err := writeFile(tmp, tc.yaml)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = config.Load(tmp)
+			if err == nil {
+				t.Fatal("Load accepted an out-of-range release-detection setting")
+			}
+
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error %q does not name %s", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_ReleaseCheckEnvOverride pins the environment-variable spelling the documentation
+// promises. The separator is a double underscore: a single one would name a top-level key that
+// does not exist, and koanf drops such a key without a diagnostic — so an operator following a
+// wrong doc would get full tag listing and no sign that their override was ignored.
+func TestLoad_ReleaseCheckEnvOverride(t *testing.T) {
+	t.Setenv("RUNHOLD_IMAGE__RELEASE_CHECK", "off")
+	t.Setenv("RUNHOLD_IMAGE__RELEASE_CHECK_INTERVAL", "12h")
+	t.Setenv("RUNHOLD_IMAGE__RELEASE_TAG_HARD_LIMIT", "1500")
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Image.ReleaseCheck != "off" {
+		t.Errorf("Image.ReleaseCheck = %q, want off", cfg.Image.ReleaseCheck)
+	}
+
+	if got, want := cfg.Image.ReleaseCheckInterval, 12*time.Hour; got != want {
+		t.Errorf("Image.ReleaseCheckInterval = %s, want %s", got, want)
+	}
+
+	if got, want := cfg.Image.ReleaseTagHardLimit, 1500; got != want {
+		t.Errorf("Image.ReleaseTagHardLimit = %d, want %d", got, want)
+	}
+}
+
+// TestLoad_ReleaseCheckExplicitSemverIsNotTheSameAsUnset guards the distinction policySource is
+// built on: an operator who writes semver has configured a policy, and one who writes nothing has
+// not, even though both run the same detection.
+func TestLoad_ReleaseCheckExplicitSemverIsNotTheSameAsUnset(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, "image:\n  release_check: semver\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Image.ReleaseCheck != "semver" {
+		t.Errorf("Image.ReleaseCheck = %q, want semver", cfg.Image.ReleaseCheck)
 	}
 }

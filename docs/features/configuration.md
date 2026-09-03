@@ -182,7 +182,7 @@ image:
 | `"monitor-only"` | Show update state but never auto-refresh |
 | `"disabled"` | Skip update checks entirely |
 
-Environment variable override: `RUNHOLD_IMAGE_UPDATE_POLICY`.
+Environment variable override: `RUNHOLD_IMAGE__UPDATE_POLICY`.
 
 Example — opt all services into monitor-only by default, with individual services opting in via label:
 
@@ -196,6 +196,39 @@ Service-level override (beats the config default):
 ```
 runhold.update=digest-refresh
 ```
+
+### 13.5.1 Release Detection (v0.7+)
+
+Release detection reports that a newer version of an image exists. It is informational only:
+Runhold never changes a tag, and no release candidate can become a refresh target.
+
+```yaml
+image:
+  release_check: ""               # unspecified (SourceDefault) — equivalent to "semver"
+  release_check_interval: 6h      # tag-list TTL; minimum 15m
+  release_tag_hard_limit: 50000   # minimum 1000
+```
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `image.release_check` | `""` | `semver` discovers newer releases from the repository's tags; `off` skips detection; `""` / omitted is unspecified and behaves as `semver`. Digest checks are unaffected either way. Writing `semver` explicitly is not the same statement as leaving it unset: both run the same detection, but only the first makes a target's `policySource` report `config`. |
+| `image.release_check_interval` | `6h` | At least `15m`. How long a repository's tag list is reused before it is fetched again — deliberately separate from the 5-minute digest cache, since a tag list is far more expensive to fetch and nothing acts on it. |
+| `image.release_tag_hard_limit` | `50000` | At least `1000`. Beyond it a repository is recorded as `check-failed` ("tag list exceeds N entries"). Enforced **during** pagination: listing stops as soon as the count is exceeded, so such a repository is never silently truncated and never fully downloaded. |
+
+Per-resource `runhold.release-check` labels always win over the config default; the resolved
+precedence — label > config > built-in default — is reported as the `policySource` of the release
+status. An unrecognized label value is logged once and treated as `semver`, because a typo means
+the operator asked for detection and misspelled how, and answering with silence would look exactly
+like a repository that has no newer releases.
+
+A resource with `runhold.update: disabled` reports its release status as `disabled` as well
+(`labels.md`: "ignore for update and image checks"). `monitor-only` is checked normally — it asks
+for status without action, which is all release detection ever produces.
+
+Environment variable overrides: `RUNHOLD_IMAGE__RELEASE_CHECK`,
+`RUNHOLD_IMAGE__RELEASE_CHECK_INTERVAL`, `RUNHOLD_IMAGE__RELEASE_TAG_HARD_LIMIT` — the double
+underscore separates config sections, so a single one would name a top-level key that does not
+exist and would be dropped without a diagnostic.
 
 ### 13.6 Secrets
 

@@ -48,7 +48,7 @@ func TestCheckImage_ComposeTargetIsCheckedOnItsOwnPlatform(t *testing.T) {
 		fallback: fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:amd"}},
 	}
 
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	target := TargetFromContainer(&db.Container{
 		ContainerID:  "ctr-1",
@@ -99,7 +99,7 @@ func TestCheckImage_ComposeTargetWithNoPlatformFallsBackWithoutClaimingAuthority
 
 	queries := newCheckTestDB(t)
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	// An agent that has not reported the container's platform yet: the check still runs, against
 	// the default platform, but the set is a guess and must not be treated as the whole truth.
@@ -137,7 +137,7 @@ func TestReconciliation_UnionsComposeTargetsSoNeitherKindDeletesTheOther(t *test
 
 	insertComposeContainer(t, queries, "ctr-amd64", "nginx:latest", "linux", "amd64")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	shared, complete := eng.sharedResolvedRefPlatforms(ctx, "", "nginx:latest")
 	if !complete {
@@ -160,7 +160,7 @@ func TestReconciliation_AComposeTargetWithNoPlatformMakesTheUnionUntrustworthy(t
 	// deleted for this reference at all.
 	insertComposeContainer(t, queries, "ctr-unknown", "nginx:latest", "", "")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	_, complete := eng.sharedResolvedRefPlatforms(ctx, "", "nginx:latest")
 	if complete {
@@ -189,7 +189,7 @@ func TestCheckImage_AComposeTargetLeavesASiblingsRowAlone(t *testing.T) {
 	}
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	target := TargetFromContainer(&db.Container{
 		ContainerID:    "ctr-arm64",
@@ -340,7 +340,7 @@ func TestContainerTargets_CollapsesReplicasOfOneImage(t *testing.T) {
 		)
 	}
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	targets := eng.containerTargets(ctx)
 	if len(targets) != 1 {
@@ -359,7 +359,7 @@ func TestContainerTargets_KeepsTargetsThatAskDifferentQuestions(t *testing.T) {
 	insertComposeContainerWithLabels(t, queries, "declared", "nginx:latest", "linux", "amd64",
 		`{"com.docker.compose.project":"media","runhold.declared-image":"nginx:mainline"}`)
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	// Two platforms are two rows, and a declared-image override resolves somewhere else entirely --
 	// three questions, however similar the containers look.
@@ -389,7 +389,7 @@ func TestContainerTargets_AnswersForStandaloneContainersToo(t *testing.T) {
 		t.Fatalf("upsert container: %v", err)
 	}
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	targets := eng.containerTargets(ctx)
 	if len(targets) != 1 || targets[0].ID != "solo" {
@@ -438,7 +438,7 @@ func TestContainerTargets_SkipsAContainerRunningAnImageNobodyCanName(t *testing.
 		}
 	}
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	if targets := eng.containerTargets(ctx); len(targets) != 0 {
 		t.Errorf(
@@ -473,7 +473,7 @@ func TestContainerTargets_SkipsWhatTheServicePathAlreadyAnswers(t *testing.T) {
 		t.Fatalf("upsert container: %v", err)
 	}
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	if targets := eng.containerTargets(ctx); len(targets) != 0 {
 		t.Errorf("targets = %+v, want none", targets)

@@ -21,6 +21,13 @@
 // See docs/features/labels.md for the canonical label catalog.
 package labels
 
+import (
+	"log/slog"
+	"sync"
+
+	"github.com/leinardi/runhold/internal/logger"
+)
+
 const (
 	// KeyManaged is the label that opts a resource into Runhold tracking.
 	KeyManaged = "runhold.managed"
@@ -30,7 +37,7 @@ const (
 	KeyScope = "runhold.scope"
 	// KeyDeclaredImage overrides the image reference used for digest comparison.
 	KeyDeclaredImage = "runhold.declared-image"
-	// KeyReleaseCheck sets the release-detection strategy (v0.7 stub).
+	// KeyReleaseCheck sets the release-detection strategy for the resource.
 	KeyReleaseCheck = "runhold.release-check"
 	// KeyGroup is a logical grouping label for UI display.
 	KeyGroup = "runhold.group"
@@ -59,6 +66,21 @@ const (
 	UpdateUnspecified UpdatePolicy = ""
 )
 
+// ReleaseCheckPolicy enumerates the values for the runhold.release-check label.
+//
+// Release detection is informational whatever this says: it reports that a newer version exists
+// and never changes a tag. The policy decides whether Runhold looks at all.
+type ReleaseCheckPolicy string
+
+const (
+	// ReleaseCheckSemver discovers newer releases by reading the repository's tags and
+	// comparing them as semantic versions.
+	ReleaseCheckSemver ReleaseCheckPolicy = "semver"
+	// ReleaseCheckOff skips release detection for the resource. Its digest checks are
+	// unaffected: knowing whether the running tag moved is a separate question.
+	ReleaseCheckOff ReleaseCheckPolicy = "off"
+)
+
 // PolicySource indicates how an update policy was determined.
 type PolicySource string
 
@@ -79,6 +101,9 @@ const (
 type Defaults struct {
 	// Update is the controller-wide default update policy (e.g. from config).
 	Update UpdatePolicy
+	// ReleaseCheck is the controller-wide default release-detection policy (e.g. from
+	// config). Empty means the built-in default, which is ReleaseCheckSemver.
+	ReleaseCheck ReleaseCheckPolicy
 }
 
 // Policy is the resolved label policy for a single resource.
@@ -89,6 +114,11 @@ type Policy struct {
 	Update UpdatePolicy
 	// UpdateSource indicates how Update was determined.
 	UpdateSource PolicySource
+	// ReleaseCheck is the resolved release-detection policy.
+	ReleaseCheck ReleaseCheckPolicy
+	// ReleaseCheckSource indicates how ReleaseCheck was determined. It is what a projection
+	// reports as the release policy source, so it must describe this target and no other.
+	ReleaseCheckSource PolicySource
 	// Scope is the value of runhold.scope, or empty if not set.
 	Scope string
 	// DeclaredImage overrides the reference used for digest comparison, or empty.
@@ -122,7 +152,71 @@ func Read(lbls map[string]string, defaults Defaults) Policy {
 		pol.UpdateSource = SourceDefault
 	}
 
+	pol.ReleaseCheck, pol.ReleaseCheckSource = readReleaseCheck(lbls, defaults)
+
 	return pol
+}
+
+// readReleaseCheck resolves the release-detection policy and records where it came from.
+//
+// An unrecognized label value falls back to semver rather than to off: the label says the operator
+// wants release detection configured, and answering a typo by silently reporting nothing would
+// hide releases while looking like a repository that has none. It is still a misconfiguration, so
+// it is logged — once per distinct value, since Read runs per target on every projection.
+func readReleaseCheck(
+	lbls map[string]string,
+	defaults Defaults,
+) (ReleaseCheckPolicy, PolicySource) {
+	raw, ok := lbls[KeyReleaseCheck]
+	if ok {
+		switch ReleaseCheckPolicy(raw) {
+		case ReleaseCheckSemver, ReleaseCheckOff:
+			return ReleaseCheckPolicy(raw), SourceLabel
+		default:
+			warnUnknownReleaseCheck(raw)
+
+			return ReleaseCheckSemver, SourceLabel
+		}
+	}
+
+	if defaults.ReleaseCheck != "" {
+		return defaults.ReleaseCheck, SourceConfig
+	}
+
+	return ReleaseCheckSemver, SourceDefault
+}
+
+// maxWarnedReleaseValues bounds what the warn-once set remembers. Label values come from the
+// cluster, so an unbounded set of distinct typos would be an unbounded map; past the bound Runhold
+// stops warning rather than stops working.
+const maxWarnedReleaseValues = 64
+
+var warnedReleaseValues = struct {
+	mu     sync.Mutex
+	values map[string]struct{}
+}{values: make(map[string]struct{})}
+
+func warnUnknownReleaseCheck(raw string) {
+	warnedReleaseValues.mu.Lock()
+
+	_, seen := warnedReleaseValues.values[raw]
+	full := len(warnedReleaseValues.values) >= maxWarnedReleaseValues
+
+	if !seen && !full {
+		warnedReleaseValues.values[raw] = struct{}{}
+	}
+
+	warnedReleaseValues.mu.Unlock()
+
+	// Already warned, or past the bound: either way, saying it again buys nothing.
+	if seen || full {
+		return
+	}
+
+	logger.L().Warn(
+		"unknown runhold.release-check value; treating it as semver",
+		slog.String("value", raw),
+	)
 }
 
 // IsProtected reports whether the label set marks the resource as prune-protected.

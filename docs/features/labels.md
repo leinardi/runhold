@@ -50,6 +50,26 @@ labels:
   runhold.description: "Internal reverse proxy" # human-readable note
 ```
 
+### `runhold.release-check` (v0.7+)
+
+| Value | Behaviour |
+| --- | --- |
+| `semver` (default) | Discover newer releases by reading the repository's tags and comparing them as semantic versions. |
+| `off` | Skip release detection for this resource. Its digest checks are unaffected — whether the running tag moved is a separate question. |
+
+Any other value is logged once and treated as `semver`: the label says the operator wants release
+detection configured, and answering a typo with silence would look exactly like a repository that
+has no newer releases.
+
+Precedence is label > `image.release_check` config > built-in default, and which of the three
+applied is reported as the `policySource` of the release status
+([Configuration §13.5.1](configuration.md)).
+
+Release detection is informational whatever this label says: Runhold surfaces that a newer version
+exists and never changes a tag. A resource with `runhold.update: disabled` reports its release
+status as `disabled` too, since that label means "ignore for update and image checks";
+`monitor-only` is checked normally.
+
 ## Label Policy
 
 Labels are optional but strongly recommended for explicit policy.

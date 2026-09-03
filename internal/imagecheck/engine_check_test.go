@@ -208,7 +208,7 @@ func TestCheck_SemverPinned(t *testing.T) {
 	insertCheckSvc(t, queries, "svc-semver", "nginx:1.27.0", "", "")
 	svc := fetchCheckSvc(t, queries, "svc-semver")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -233,7 +233,7 @@ func TestCheck_DigestPinned(t *testing.T) {
 	insertCheckSvc(t, queries, "svc-digest", ref, "", "")
 	svc := fetchCheckSvc(t, queries, "svc-digest")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -260,7 +260,7 @@ func TestCheck_MonitorLabel(t *testing.T) {
 
 	// Registry returns a new digest, but monitor policy should still yield StateMonitor.
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -286,7 +286,7 @@ func TestCheck_DisabledLabel(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-disabled")
 
 	// Registry should not be called for disabled services; fakeRegistryClient returns zero values.
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -310,7 +310,7 @@ func TestCheck_AuthFailed(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-auth")
 
 	client := &fakeRegistryClient{err: registry.ErrAuthFailed}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -338,7 +338,7 @@ func TestCheck_NoCredential(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-no-cred")
 
 	client := &fakeRegistryClient{err: registry.ErrNoCredential}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -408,8 +408,8 @@ func TestCheck_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossConta
 		},
 	}
 
-	engA := New(queries, clientA, eventbus.New(), labels.UpdateUnspecified)
-	engB := New(queries, clientB, eventbus.New(), labels.UpdateUnspecified)
+	engA := New(queries, clientA, eventbus.New(), labels.Defaults{})
+	engB := New(queries, clientB, eventbus.New(), labels.Defaults{})
 
 	resultA, err := engA.Check(context.Background(), svcA)
 	if err != nil {
@@ -483,7 +483,7 @@ func TestCheck_AnonymousSuccess_SetsAnonymousFlag(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-anon")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest, Anonymous: true}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -514,7 +514,7 @@ func TestCheck_Current(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-current")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -538,7 +538,7 @@ func TestCheck_UpdateAvailable(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-update")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -634,7 +634,7 @@ func TestCheck_DeclaredImageRef_DigestPinned(t *testing.T) {
 		queries,
 		&fakeRegistryClient{err: registry.ErrAuthFailed},
 		eventbus.New(),
-		labels.UpdateUnspecified,
+		labels.Defaults{},
 	)
 
 	result, err := eng.Check(context.Background(), svc)
@@ -666,7 +666,7 @@ func TestCheck_DeclaredImage_Label(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-label-ref")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -735,7 +735,7 @@ func TestCheck_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
 			"linux/arm64": {err: registry.ErrNoCredential},
 		},
 	}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -852,7 +852,7 @@ func TestCheck_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion(t *testing.T)
 	svcArm64 := fetchCheckSvc(t, queries, "svc-shared-arm64")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.Check(context.Background(), svcAmd64)
 	if err != nil {
@@ -946,7 +946,7 @@ func TestCheck_SharedResolvedRef_SiblingDiscoveryIncomplete_SkipsReconciliation(
 	}
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.Check(context.Background(), svcPrimary)
 	if err != nil {
@@ -976,7 +976,7 @@ func TestResolvePerPlatform_PersistFailure_ReportsNotAllPersisted(t *testing.T) 
 	svc := fetchCheckSvc(t, queries, "svc-persist-fail")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	ref, parseErr := image.Parse(svc.ImageRef)
 	if parseErr != nil {
@@ -1021,7 +1021,7 @@ func TestPersistCheck_UpsertFailure_ReturnsError(t *testing.T) {
 	t.Parallel()
 
 	queries, sqlDB := openReadOnlyToggleDB(t)
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	_, pragmaErr := sqlDB.ExecContext(context.Background(), "PRAGMA query_only = ON")
 	if pragmaErr != nil {
@@ -1081,7 +1081,7 @@ func TestCheckAll_OneRegistryFailureDoesNotDisturbAnother(t *testing.T) {
 		"quay.io": {err: registry.ErrAuthFailed},
 	}}
 
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	summary, err := eng.CheckAll(context.Background())
 	if err != nil {
@@ -1186,7 +1186,7 @@ func TestCheckAll_SharedResolvedRef_DisjointPlatforms_NoCrossDeletion(t *testing
 	)
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.CheckAll(context.Background())
 	if err != nil {
@@ -1241,7 +1241,7 @@ func TestCheckAll_PlatformNoLongerRunning_ReconciledAway(t *testing.T) {
 	}
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.CheckAll(context.Background())
 	if err != nil {
@@ -1316,7 +1316,7 @@ func TestCheck_PartialPlatformInference_SkipsReconciliation(t *testing.T) {
 
 	svc := fetchCheckSvc(t, queries, svcID)
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -1344,7 +1344,7 @@ func TestInferPlatforms_UnresolvableTask_ReportsIncomplete(t *testing.T) {
 	insertCheckSvc(t, queries, svcID, "nginx:latest", "", "")
 	insertTestNodeAndTask(t, queries, "node-infer-amd64", "task-infer-amd64", svcID, "amd64", "")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	infos, complete, err := eng.inferPlatforms(context.Background(), svcID)
 	if err != nil {
@@ -1399,7 +1399,7 @@ func TestCheckAll_GatedService_KeepsItsDefaultPlatformRow(t *testing.T) {
 	insertCheckSvc(t, queries, svcID, pinnedRef, "", "")
 	insertTestNodeAndTask(t, queries, "node-gated-arm64", "task-gated-arm64", svcID, "arm64", "")
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.CheckAll(context.Background())
 	if err != nil {
@@ -1443,7 +1443,7 @@ func TestCheck_GatedSibling_KeepsItsDefaultPlatformRow(t *testing.T) {
 	)
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	svcGated := fetchCheckSvc(t, queries, "svc-gated")
 
@@ -1517,7 +1517,7 @@ func TestReconcile_RowRefreshedBetweenListAndDelete_NotDeleted(t *testing.T) {
 	}
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: digest}}
-	eng := New(racing, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(racing, client, eventbus.New(), labels.Defaults{})
 
 	_, err := eng.CheckAll(context.Background())
 	if err != nil {
@@ -1573,7 +1573,7 @@ func TestCheckAll_ConcurrentlyWrittenRow_NotDeleted(t *testing.T) {
 		release: make(chan struct{}),
 		entered: make(chan struct{}, 1),
 	}
-	eng := New(queries, blockingClient, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, blockingClient, eventbus.New(), labels.Defaults{})
 
 	done := make(chan error, 1)
 
@@ -1626,7 +1626,7 @@ func TestCheck_MultiPlatform_WorstStateWins(t *testing.T) {
 			"linux/arm64": {err: registry.ErrAuthFailed},                   // auth-failed
 		},
 	}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -1660,7 +1660,7 @@ func TestCheck_MultiPlatform_UpdateAvailableWins(t *testing.T) {
 			"linux/arm64": {remote: registry.RemoteDigest{Digest: newDigest}}, // update-available
 		},
 	}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -1716,7 +1716,7 @@ func TestCheck_MultiPlatform_PerPlatformDigest(t *testing.T) {
 			"linux/arm64": {remote: registry.RemoteDigest{Digest: digestArm64}},
 		},
 	}
-	eng := New(queries, client, eventbus.New(), labels.UpdateUnspecified)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
@@ -1743,7 +1743,7 @@ func TestCheck_ConfigDefaultPolicy_SourceReportedAsConfig(t *testing.T) {
 	svc := fetchCheckSvc(t, queries, "svc-cfg-default")
 
 	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.UpdateMonitorOnly)
+	eng := New(queries, client, eventbus.New(), labels.Defaults{Update: labels.UpdateMonitorOnly})
 
 	result, err := eng.Check(context.Background(), svc)
 	if err != nil {
