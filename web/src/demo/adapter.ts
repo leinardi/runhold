@@ -53,6 +53,7 @@ type ServiceTimelineList = components['schemas']['ServiceTimelineList']
 type ServiceStats = components['schemas']['ServiceStats']
 type ContainerStats = components['schemas']['ContainerStats']
 type ServerInfo = components['schemas']['ServerInfo']
+type ControllerStatus = components['schemas']['ControllerStatus']
 type Job = components['schemas']['Job']
 type JobTargetNode = components['schemas']['JobTargetNode']
 type MaintenanceRun = components['schemas']['MaintenanceRun']
@@ -1723,6 +1724,45 @@ export function listImageRefreshHistoryData(imageRef: string): RefreshHistoryLis
 
 export function listFailedRefreshHistoryData(): RefreshHistoryList {
   return { items: [], total: 0 }
+}
+
+// The controller's own health, in demo: healthy, because the fixture controller is not broken and
+// the console's three connection states are shown by the states of the data, not by pretending the
+// demo backend is failing. Agent counts come from the same fixtures the Nodes page reads, so the
+// popover and that page cannot disagree.
+export function controllerStatusData(): ControllerStatus {
+  const counts = ALL_AGENTS.reduce(
+    (acc, agent) => {
+      if (agent.status === 'online') acc.online += 1
+      else if (agent.status === 'degraded') acc.degraded += 1
+      else acc.offline += 1
+
+      return acc
+    },
+    { online: 0, degraded: 0, offline: 0 },
+  )
+
+  // Matched on the job id, not the label: `job` holds display text ("Scan images (monitor-only)").
+  const lastScanRun = DL.maintenanceRuns.find(run => run.jobId === 'image-scan')
+
+  return {
+    version: 'v0.7.0-demo',
+    startedAt: relativeToISO('6h'),
+    uptimeSeconds: 6 * 60 * 60,
+    db: { ok: true, latencyMs: 0.8 },
+    agents: { total: ALL_AGENTS.length, ...counts },
+    lastScan: lastScanRun
+      ? {
+        runId: maintRunId(`${lastScanRun.jobId}:status`),
+        // The API vocabulary, through the same mapping the run projection uses: the fixture's own
+        // ok/warn/fail is not a word this endpoint ever emits.
+        status: mapRunStatus(lastScanRun.outcome),
+        finishedAt: relativeToISO('12m'),
+      }
+      : null,
+    auditSinks: [{ type: 'file', target: '/var/log/runhold/audit.jsonl', healthy: true }],
+    stream: { heartbeatIntervalSeconds: 15 },
+  }
 }
 
 export function getServerInfoData(): ServerInfo {

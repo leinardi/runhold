@@ -318,3 +318,35 @@ describe('demo release fixtures', () => {
     }
   })
 })
+
+// The status endpoint the diagnostics popover renders. In demo it has to answer with real fixture
+// facts, because that build is where the panel is looked at by eye.
+describe('demo controller status', () => {
+  let adapter: typeof import('./adapter')
+
+  beforeAll(async () => {
+    adapter = await import('./adapter')
+  })
+
+  it('reports a healthy controller with agent counts that match the fleet', () => {
+    const status = adapter.controllerStatusData()
+    const agents = adapter.listAgentsData()
+
+    expect(status.db.ok).toBe(true)
+    expect(status.agents?.total).toBe(agents.length)
+    expect(status.agents?.online).toBe(agents.filter(agent => agent.status === 'online').length)
+  })
+
+  // The section read empty for as long as the lookup matched a display label instead of a job id.
+  it('reports the last scan, in the vocabulary the API uses', () => {
+    const status = adapter.controllerStatusData()
+
+    expect(status.lastScan).not.toBeNull()
+    expect(['completed', 'partial', 'failed', 'skipped']).toContain(status.lastScan?.status)
+    expect(status.lastScan?.finishedAt).toBeTruthy()
+  })
+
+  it('advertises the heartbeat interval the console measures overdue against', () => {
+    expect(adapter.controllerStatusData().stream.heartbeatIntervalSeconds).toBe(15)
+  })
+})

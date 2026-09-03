@@ -25,6 +25,7 @@ import { makeTestI18n } from '@/test/i18n'
 
 const invalidateQueries = vi.fn().mockResolvedValue(undefined)
 const isUnreachable = ref(false)
+const connectionState = ref<'connected' | 'degraded' | 'unreachable'>('connected')
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/workloads', name: 'workloads', params: {} }),
@@ -34,8 +35,18 @@ vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries }),
 }))
 
+vi.mock('@/composables/useControllerProbe', () => ({ controllerStatus: ref(null) }))
+
 vi.mock('@/composables/useConnectionState', () => ({
-  useConnectionState: () => ({ isUnreachable }),
+  useConnectionState: () => ({
+    isUnreachable,
+    connectionState,
+    streamConnected: ref(true),
+    isReconnecting: ref(false),
+    lastHeartbeatAt: ref(null),
+    retryAt: ref(null),
+    retryAttempt: ref(0),
+  }),
 }))
 
 vi.mock('@/composables/useSidebar', () => ({
@@ -60,7 +71,8 @@ vi.mock('@/lib/shortcuts', () => ({
   commandPaletteShortcutLabel: () => '⌘K',
 }))
 
-vi.mock('@vueuse/core', () => ({
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
   useIntervalFn: () => ({ pause: vi.fn(), resume: vi.fn() }),
   useEventListener: vi.fn(),
 }))
@@ -79,6 +91,7 @@ describe('Topbar refresh button', () => {
   beforeEach(() => {
     invalidateQueries.mockClear()
     isUnreachable.value = false
+    connectionState.value = 'connected'
   })
 
   it('invalidates all queries on refresh', async () => {
@@ -94,6 +107,7 @@ describe('Topbar refresh button', () => {
 
   it('does not call invalidateQueries when disconnected', async () => {
     isUnreachable.value = true
+    connectionState.value = 'unreachable'
     const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
 
     const refreshBtn = wrapper.find('button[aria-label*="Refresh backend data"]')
@@ -107,6 +121,7 @@ describe('Topbar refresh button', () => {
 describe('Topbar controller health', () => {
   beforeEach(() => {
     isUnreachable.value = false
+    connectionState.value = 'connected'
   })
 
   it('pulses the health dot while connected', () => {
@@ -117,8 +132,79 @@ describe('Topbar controller health', () => {
 
   it('keeps the health dot static while disconnected', () => {
     isUnreachable.value = true
+    connectionState.value = 'unreachable'
     const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
 
     expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')
+  })
+})
+
+// Three states, three appearances. A degraded controller is answering, so painting it in danger
+// tokens beside a working console would send an operator looking for an outage that is not there.
+describe('Topbar three-state health indicator', () => {
+  beforeEach(() => {
+    isUnreachable.value = false
+    connectionState.value = 'connected'
+  })
+
+  it.each([
+    ['connected', 'Connected', false, false],
+    ['degraded', 'Degraded', false, true],
+    ['unreachable', 'Controller unreachable', true, false],
+  ] as const)('renders %s', (state, label, bad, degraded) => {
+    connectionState.value = state
+    isUnreachable.value = state === 'unreachable'
+
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const health = wrapper.find('.topbar__health')
+
+    expect(health.text()).toContain(label)
+    expect(health.classes().includes('topbar__health--bad')).toBe(bad)
+    expect(health.classes().includes('topbar__health--degraded')).toBe(degraded)
+  })
+
+  // The dot pulses only when everything is fine: a degraded console is not "live", and a pulsing
+  // dot is the one thing on the bar that says it is.
+  it('does not pulse while degraded', () => {
+    connectionState.value = 'degraded'
+
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+
+    expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')
+  })
+
+  // The indicator is now a control, and it says so: a dialog opens from it, and a keyboard user
+  // needs to know that before pressing it.
+  it('announces itself as a dialog trigger', () => {
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+    const health = wrapper.get('button.topbar__health')
+
+    expect(health.attributes('aria-haspopup')).toBe('dialog')
+    expect(health.attributes('aria-expanded')).toBe('false')
+    expect(health.attributes('aria-label')).toContain('Controller status')
+  })
+
+  it('reports itself expanded once the popover opens', async () => {
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+
+    await wrapper.get('button.topbar__health').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('button.topbar__health').attributes('aria-expanded')).toBe('true')
+  })
+
+  // The refresh tooltip and the popover's Cached data line are the same answer, so they come from
+  // the same computation rather than two that drift apart.
+  it('hands the popover the freshness the refresh tooltip shows', async () => {
+    const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
+
+    await wrapper.get('button.topbar__health').trigger('click')
+    await flushPromises()
+
+    const popover = wrapper.findComponent({ name: 'ControllerStatusPopover' })
+    const tooltip = wrapper.find('button[aria-label*="Refresh backend data"]').attributes('title')
+
+    expect(popover.exists()).toBe(true)
+    expect(tooltip).toContain(popover.props('freshness') as string)
   })
 })

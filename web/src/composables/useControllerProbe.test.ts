@@ -22,7 +22,7 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 
 import { ApiError } from '@/api/errors'
-import { useControllerProbe } from './useControllerProbe'
+import { controllerStatus, useControllerProbe } from './useControllerProbe'
 import {
   connectionState,
   controllerHealthy,
@@ -86,12 +86,33 @@ describe('useControllerProbe', () => {
     vi.useRealTimers()
   })
 
-  it('asks on mount and reports the controller healthy', async () => {
+  it('asks on mount, keeps the answer and reports the controller healthy', async () => {
     const wrapper = mountProbe()
     await flush()
 
     expect(getControllerStatus).toHaveBeenCalledTimes(1)
     expect(connectionState.value).toBe('connected')
+    // The popover renders this body rather than fetching its own, so storing it is the contract.
+    expect(controllerStatus.value?.version).toBe('devel')
+
+    wrapper.unmount()
+  })
+
+  // Readings from a controller nobody can reach are not current readings. Keeping them would put
+  // "database: answering" under a dot that says the controller is gone.
+  it('drops the last answer once the controller stops answering', async () => {
+    const wrapper = mountProbe()
+    await flush()
+
+    expect(controllerStatus.value).not.toBeNull()
+
+    getControllerStatus.mockRejectedValue(new Error('Failed to fetch'))
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await flush()
+
+    expect(connectionState.value).toBe('unreachable')
+    expect(controllerStatus.value).toBeNull()
 
     wrapper.unmount()
   })

@@ -27,6 +27,8 @@ import { ChevronDown, Menu, Monitor, Moon, RefreshCw, Search, Sun } from '@lucid
 import { useSidebar } from '@/composables/useSidebar'
 import { useCommandPalette } from '@/composables/useCommandPalette'
 import { useConnectionState } from '@/composables/useConnectionState'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import ControllerStatusPopover from '@/components/ControllerStatusPopover.vue'
 import { useSession } from '@/composables/useSession'
 import { useTheme, type Theme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
@@ -45,7 +47,7 @@ const queryClient = useQueryClient()
 const toast = useToast()
 const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
-const { isUnreachable } = useConnectionState()
+const { connectionState, isUnreachable } = useConnectionState()
 const { theme, setTheme } = useTheme()
 const { user, userInitials } = useSession()
 
@@ -66,12 +68,25 @@ useEventListener(document, 'visibilitychange', () => {
   }
 })
 
+// One freshness answer, shown in the refresh tooltip and in the popover's Cached data line: two
+// computations of "how old is this" would eventually disagree about the same screen.
 const freshness = computed(() => {
   const s = Math.max(0, Math.round((clock.value - lastRefresh.value) / 1000))
-  if (s < 45) return 'just now'
+  if (s < 45) return t('connection.freshness.justNow')
+
   const m = Math.round(s / 60)
-  if (m < 60) return `${m}m ago`
-  return `${Math.round(m / 60)}h ago`
+  if (m < 60) return t('connection.freshness.minutes', { n: m })
+
+  return t('connection.freshness.hours', { n: Math.round(m / 60) })
+})
+
+const statusOpen = ref(false)
+
+const healthLabel = computed(() => {
+  if (isUnreachable.value) return t('shell.topbar.controllerUnreachable')
+  if (connectionState.value === 'degraded') return t('shell.topbar.degraded')
+
+  return t('shell.topbar.connected')
 })
 
 const showRefresh = computed(() => !route.path.startsWith('/settings'))
@@ -102,9 +117,6 @@ async function refreshData() {
   }
 }
 
-const healthLabel = computed(() =>
-  isUnreachable.value ? t('shell.topbar.controllerUnreachable') : t('shell.topbar.connected'),
-)
 const themeMeta = computed(() => THEME_META[theme.value])
 const themeButtonLabel = computed(() => {
   const label = theme.value === 'light' ? t('shell.topbar.theme.light')
@@ -135,19 +147,47 @@ function cycleTheme() {
       />
     </button>
 
-    <div
-      class="topbar__health"
-      :class="{ 'topbar__health--bad': isUnreachable }"
-      role="status"
-      aria-live="polite"
-    >
+    <!-- The dot states the verdict; the popover states the facts behind it. It is a dialog rather
+         than a tooltip because it is read, not glanced at: several sections, and a retry countdown
+         that changes while it is open. -->
+    <Popover v-model:open="statusOpen">
+      <PopoverTrigger as-child>
+        <button
+          class="topbar__health"
+          :class="{
+            'topbar__health--bad': isUnreachable,
+            'topbar__health--degraded': connectionState === 'degraded',
+          }"
+          type="button"
+          aria-haspopup="dialog"
+          :aria-expanded="statusOpen"
+          :aria-label="t('shell.topbar.statusAriaLabel', { state: healthLabel })"
+        >
+          <span
+            class="topbar__health-dot"
+            :class="{ pulse: connectionState === 'connected' }"
+            aria-hidden="true"
+          />
+          <span class="topbar__health-label">{{ healthLabel }}</span>
+        </button>
+      </PopoverTrigger>
+      <!-- The live region cannot live on the trigger: role="status" and role="button" are not the
+           same element's job. Degradation caused by the controller rather than the stream has no
+           banner, so without this it would change nothing a screen reader hears. -->
       <span
-        class="topbar__health-dot"
-        :class="{ pulse: !isUnreachable }"
-        aria-hidden="true"
-      />
-      <span class="topbar__health-label">{{ healthLabel }}</span>
-    </div>
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+      >{{ healthLabel }}</span>
+      <PopoverContent
+        class="topbar__status-pop"
+        side="bottom"
+        align="start"
+        :aria-label="t('shell.topbar.statusDialogLabel')"
+      >
+        <ControllerStatusPopover :freshness="freshness" />
+      </PopoverContent>
+    </Popover>
 
     <div style="flex: 1" />
 
@@ -277,12 +317,31 @@ function cycleTheme() {
   font-weight: var(--weight-medium);
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
+}
+
+.topbar__health:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
 }
 
 .topbar__health--bad {
   border-color: var(--danger-border);
   background: var(--danger-bg);
   color: var(--danger-fg);
+}
+
+/* The third state, on warn tokens: the controller answers, something behind it does not. Danger
+   here would send an operator looking for an outage that is not happening. */
+.topbar__health--degraded {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.topbar__health--degraded .topbar__health-dot {
+  background: var(--warn);
+  box-shadow: none;
 }
 
 .topbar__health--bad .topbar__health-dot {
@@ -302,6 +361,10 @@ function cycleTheme() {
 
 .topbar__health-label {
   font-size: var(--text-sm);
+}
+
+.topbar__status-pop {
+  box-shadow: var(--shadow-pop);
 }
 
 .topbar__search {
@@ -478,6 +541,14 @@ function cycleTheme() {
 
   .topbar__hamburger {
     display: flex;
+  }
+
+  /* The indicator is a control now, and at this width its label is hidden — so the pill itself has
+     to stay large enough to hit (viewports.md: 44px minimum). */
+  .topbar__health {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 
   .topbar__health-label {

@@ -17,10 +17,10 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
-import { getControllerStatus } from '@/api/server'
+import { getControllerStatus, type ControllerStatus } from '@/api/server'
 import {
   recordProbeFailure,
   recordProbeSuccess,
@@ -48,11 +48,21 @@ function nextDelay(): number {
   return suspect ? UNHEALTHY_INTERVAL_MS : HEALTHY_INTERVAL_MS
 }
 
+/**
+ * controllerStatus is the last answer the controller gave about itself.
+ *
+ * Kept here so the diagnostics popover renders the very response the health indicator was derived
+ * from. A second poller would produce a second answer, and the two would disagree for as long as
+ * their intervals differ — a green dot above a panel saying the database is down.
+ */
+export const controllerStatus = ref<ControllerStatus | null>(null)
+
 // The probe's own request: ask, remember the interval the controller advertises, and record what
 // it said about itself.
 async function requestStatus(signal: AbortSignal): Promise<void> {
   const status = await getControllerStatus(signal)
 
+  controllerStatus.value = status
   setHeartbeatIntervalSeconds(status.stream?.heartbeatIntervalSeconds ?? 0)
   recordProbeSuccess(isHealthy(status))
 }
@@ -71,7 +81,7 @@ function reportProbeError(err: unknown, outcome: ProbeOutcome): void {
   if (outcome.stopped) return
 
   if (outcome.timedOut) {
-    recordProbeFailure('timeout')
+    failProbe('timeout')
 
     return
   }
@@ -88,7 +98,16 @@ function reportProbeError(err: unknown, outcome: ProbeOutcome): void {
     return
   }
 
-  recordProbeFailure(err instanceof Error ? err.message : 'probe failed')
+  failProbe(err instanceof Error ? err.message : 'probe failed')
+}
+
+// A failed probe drops the last body along with the verdict. Keeping it would leave the popover
+// asserting "database: answering" and a healthy sink list under a dot that reads "unreachable" —
+// the readings are from a controller nobody can reach, and stale readings stated as current are
+// worse than none.
+function failProbe(message: string): void {
+  controllerStatus.value = null
+  recordProbeFailure(message)
 }
 
 // ProbeOutcome separates the three ways a probe can end without an answer, because they mean
@@ -115,15 +134,6 @@ function isHealthy(status: Awaited<ReturnType<typeof getControllerStatus>>): boo
  * from — it is whether the controller answered at all.
  */
 export function useControllerProbe(): void {
-  // Demo mode has no controller to probe, and its fixture layer answers no status endpoint. Asking
-  // anyway would pin the whole console to "unreachable" — a red banner and a disabled refresh over
-  // data that is right there on the page.
-  if (import.meta.env.VITE_DEMO) {
-    onMounted(() => recordProbeSuccess(true))
-
-    return
-  }
-
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   let inFlight: AbortController | undefined

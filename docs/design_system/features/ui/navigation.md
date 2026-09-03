@@ -80,9 +80,14 @@ the degradation rules.
 
 The topbar holds exactly five elements:
 
-- **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable).
-  In v0.1 this is a passive status indicator, not a command trigger. A future version may make it open a compact controller diagnostics popover with
-  controller readiness, event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics.
+- **Controller health indicator** — the only connectivity signal in the topbar. Reflects controller status (connected / degraded / unreachable),
+  with `degraded` on warn tokens: the controller is answering while something behind it is not, which is a different thing from an outage and must
+  not be painted like one.
+  As of v0.7 it is a dialog trigger (`aria-haspopup="dialog"`, `aria-expanded`, Esc closes and returns focus) opening the controller diagnostics
+  popover, which states the facts the indicator is derived from: **Controller readiness** (database, version, uptime, audit sinks), **Event stream**
+  (state, last heartbeat, retry countdown while backing off), **Cached data** (the same freshness the refresh tooltip shows, from one computation),
+  **Agents** (counts only) and **Last scan**.
+  It never restates which agent is offline: that is the Nodes page's answer, and a second list here would go stale on its own and disagree with it.
 - **Search / command palette trigger** — a combined input that opens both global search and the command palette. See
   [Command palette and search](command-search.md).
 - **Manual refresh** — `refresh-cw` icon button placed before the theme toggle. Triggers an operator-initiated read-only re-sync of the cached

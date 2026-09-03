@@ -102,6 +102,7 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/secrets\/([^/]+)$/, m => req(adapter.getSecretData(m[1]), 'secret', m[1])],
   // Server info
   ['GET', /^\/api\/server\/info$/, () => adapter.getServerInfoData()],
+  ['GET', /^\/api\/controller\/status$/, () => adapter.controllerStatusData()],
   // Images
   ['GET', /^\/api\/images$/, () => adapter.listImagesData()],
   ['GET', /^\/api\/images\/refresh-history\/failed$/, () => adapter.listFailedRefreshHistoryData()],
