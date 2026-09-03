@@ -265,7 +265,20 @@ components:
           nullable: true
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
+          enum:
+            [
+              current,
+              update-available,
+              major-available,
+              pinned,
+              semver-pinned,
+              monitor,
+              auth-failed,
+              forbidden,
+              registry-error,
+              manifest-mismatch,
+              no-credential,
+            ]
           nullable: true
         policySource:
           type: string
@@ -280,6 +293,8 @@ components:
           enum: [applied, allowed, blocked, informational, unknown, skipped, unsafe]
           nullable: true
           description: Policy decision class per the §9.6 taxonomy.
+        release:
+          $ref: "#/components/schemas/ReleaseInfo"
         forensics:
           $ref: "#/components/schemas/ServiceForensics"
           nullable: true
@@ -813,6 +828,8 @@ components:
           type: string
           nullable: true
           description: Why a digest refresh is unavailable for this workload, or null when it is not.
+        release:
+          $ref: "#/components/schemas/ReleaseInfo"
         flags:
           type: array
           items:
@@ -852,7 +869,7 @@ components:
       description: >-
         Counts over the whole matching set, not the returned page — the filter bar's tallies have to
         be true of everything, not of what happened to fit on one page.
-      required: [all, needsAttention, updatesAvailable]
+      required: [all, needsAttention, updatesAvailable, releasesAvailable]
       properties:
         all:
           type: integer
@@ -860,6 +877,12 @@ components:
           type: integer
         updatesAvailable:
           type: integer
+        releasesAvailable:
+          type: integer
+          description: >-
+            Workloads whose repository publishes a newer release. Counted apart from
+            updatesAvailable because the two chips mean different things: one offers an action, the
+            other reports something only an IaC change can adopt.
 
     # --- Action quarantines (v0.6) ---
 
@@ -922,6 +945,88 @@ components:
         message:
           type: string
 
+    ReleaseCandidate:
+      type: object
+      description: One tag newer than the running one.
+      required: [tag, kind]
+      properties:
+        tag:
+          type: string
+        kind:
+          type: string
+          enum: [patch, minor, major]
+
+    ReleaseInfo:
+      type: object
+      description: >-
+        What Runhold knows about newer releases of one image reference, from the point of view of
+        whoever is asking.
+
+
+        Informational in its entirety. Every field here describes a version that exists somewhere
+        else, and Runhold will not adopt any of them: changing which version a workload runs means
+        changing a declared image reference, which is the deployment's to change. This is separate
+        from `updateState`, which answers a different question — whether the tag the workload
+        already runs has moved.
+      required: [status, runningTag, candidates, policySource]
+      properties:
+        status:
+          type: string
+          enum: [none, patch-available, minor-available, major-available, scheme-not-understood, check-failed, digest-pinned, disabled]
+          description: >-
+            The highest kind of newer release found, or why there is no such answer.
+
+
+            `none` asserts the repository publishes nothing newer; `check-failed` says Runhold could
+            not find out, which is a different claim. `scheme-not-understood` means the running tag
+            is not a version this scheme reads (`latest`, a build date), a fact about the repository
+            rather than a failure. `digest-pinned` means the reference names an immutable manifest,
+            so there is no version to compare. `disabled` is derived per target from its policy and
+            is never stored: one reference can be used by targets that disagree about whether they
+            want release detection at all.
+        runningTag:
+          type: string
+        latestPatch:
+          type: string
+          description: Highest patch-level candidate, absent when there is none.
+        latestMinor:
+          type: string
+          description: Highest minor-level candidate, absent when there is none.
+        latestMajor:
+          type: string
+          description: Highest major-level candidate, absent when there is none.
+        candidates:
+          type: array
+          maxItems: 20
+          description: >-
+            Newer tags, newest first, capped at 20 — an empty list means nothing newer, which is a
+            real answer a client renders.
+          items:
+            $ref: "#/components/schemas/ReleaseCandidate"
+        checkedAt:
+          type: string
+          format: date-time
+        lastSuccessAt:
+          type: string
+          format: date-time
+          description: >-
+            When the tag list behind this answer was last fetched successfully. It does not advance
+            on a failed check, so a status carrying a failureClass can still show the age of the
+            answer it is reporting.
+        failureClass:
+          type: string
+          enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential]
+        failureDetail:
+          type: string
+        policySource:
+          type: string
+          enum: [label, config, default, mixed]
+          description: >-
+            Where the release policy behind this answer came from. `mixed` appears only on the
+            Images tab, whose row is shared by every workload running the reference: it means those
+            workloads reached their policy from different places. A per-target view never emits it,
+            since a single target has exactly one policy.
+
     ImageCheckResult:
       type: object
       required: [serviceId, serviceName, imageRef, updateState, policySource]
@@ -936,7 +1041,20 @@ components:
           type: string
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
+          enum:
+            [
+              current,
+              update-available,
+              major-available,
+              pinned,
+              semver-pinned,
+              monitor,
+              auth-failed,
+              forbidden,
+              registry-error,
+              manifest-mismatch,
+              no-credential,
+            ]
         policySource:
           type: string
           enum: [label, inferred, config, default]
@@ -956,6 +1074,8 @@ components:
           enum: [auth, forbidden, not_found, rate_limited, tls, manifest_mismatch, transport, no_credential]
         failureDetail:
           type: string
+        release:
+          $ref: "#/components/schemas/ReleaseInfo"
 
     ImageCheckSummary:
       type: object
@@ -973,6 +1093,26 @@ components:
           type: integer
         monitor:
           type: integer
+        releases:
+          type: object
+          description: >-
+            What the release pass that ran alongside this check found. Counted separately from the
+            digest counters above because the two answer different questions, and a release failure
+            never makes a digest check fail.
+          required: [checked, majorAvailable, minorAvailable, patchAvailable, failed, schemeNotUnderstood]
+          properties:
+            checked:
+              type: integer
+            majorAvailable:
+              type: integer
+            minorAvailable:
+              type: integer
+            patchAvailable:
+              type: integer
+            failed:
+              type: integer
+            schemeNotUnderstood:
+              type: integer
         results:
           type: array
           items:
@@ -1072,7 +1212,20 @@ components:
                 description: Running digest on this node, if known.
         updateState:
           type: string
-          enum: [current, update-available, pinned, semver-pinned, monitor, auth-failed, forbidden, registry-error, manifest-mismatch, no-credential]
+          enum:
+            [
+              current,
+              update-available,
+              major-available,
+              pinned,
+              semver-pinned,
+              monitor,
+              auth-failed,
+              forbidden,
+              registry-error,
+              manifest-mismatch,
+              no-credential,
+            ]
           nullable: true
         policySource:
           type: string
@@ -1106,6 +1259,8 @@ components:
             Timestamp of the last successful check for this (imageRef, platform) — distinct from
             lastCheckAt, which advances on every check attempt including failures. Null when no
             check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
+        release:
+          $ref: "#/components/schemas/ReleaseInfo"
         anonymous:
           type: boolean
           nullable: true
@@ -3051,9 +3206,12 @@ paths:
           description: >-
             Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed
             workload or one carrying the rollback flag — deliberately not every non-running state.
+            `newRelease` is a workload whose repository publishes a newer release, which is a
+            different chip from `updatesAvailable`: one offers an action, the other reports
+            something only an IaC change can adopt.
           schema:
             type: string
-            enum: [all, needsAttention, updatesAvailable]
+            enum: [all, needsAttention, updatesAvailable, newRelease]
         - name: sort
           in: query
           schema:
@@ -3861,6 +4019,9 @@ paths:
         - `audit.event` — a mutating action completed
         - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention`
         - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane
+        - `release.detected` — release detection found a newer release of one or more image references, carrying `imageRef`, `repository`, `kind` (`major` or `minor_patch`), `runningTag`, `latestTag` and the workloads running it; informational, and never a mutation Runhold will perform
+        - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast
+        - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
 
         No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the
         `Authorization` header or as a `?token=` query parameter (for browser WebSocket

@@ -33,11 +33,13 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/imagecheck"
+	"github.com/leinardi/runhold/internal/imagestate"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
@@ -53,6 +55,17 @@ type Checker interface {
 	Check(ctx context.Context, svc *db.Service) (imagecheck.Result, error)
 	CheckAll(ctx context.Context) (imagecheck.Summary, error)
 	CheckByRef(ctx context.Context, imageRef string) ([]imagecheck.Result, error)
+	// Sweep is CheckAll followed by a release pass. The full-sweep endpoint calls it rather than
+	// CheckAll so an operator-triggered sweep answers the same questions a scheduled one does.
+	Sweep(ctx context.Context) (imagecheck.Summary, imagecheck.ReleaseSummary, error)
+	// CheckReleasesForRefs answers the release question for named references only, which is what
+	// the targeted forms need. It runs after the digest check has returned, never before or
+	// instead of it.
+	CheckReleasesForRefs(
+		ctx context.Context,
+		refs []string,
+		force bool,
+	) ([]imagecheck.ReleaseResult, error)
 	// Defaults returns the controller-wide policy defaults for label resolution.
 	Defaults() labels.Defaults
 }
@@ -119,10 +132,7 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 			return
 		}
 
-		items := make([]resultJSON, 0, len(results))
-		for idx := range results {
-			items = append(items, resultToJSON(&results[idx]))
-		}
+		items := hdl.resultsWithReleases(req.Context(), results)
 
 		encErr := json.NewEncoder(resp).Encode(items)
 		if encErr != nil {
@@ -145,7 +155,7 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 	// local diagnostic.
 	defer imagecheck.WarnUnmatchedRegistryHosts(diagCtx, hdl.queries, hdl.registryHosts)
 
-	summary, err := hdl.engine.CheckAll(req.Context())
+	summary, releases, err := hdl.engine.Sweep(req.Context())
 	if err != nil {
 		apierr.WriteInternal(resp, "image check all", err)
 
@@ -156,7 +166,7 @@ func (hdl *Handler) CheckAll(resp http.ResponseWriter, req *http.Request) {
 	// runs only after CheckAll succeeds.
 	imagecheck.PublishStaleImageChecks(diagCtx, hdl.queries, hdl.bus, hdl.staleAfter)
 
-	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary))
+	encErr := json.NewEncoder(resp).Encode(summaryToJSON(summary, &releases))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode summary", encErr)
 	}
@@ -186,12 +196,147 @@ func (hdl *Handler) CheckService(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	items := hdl.resultsWithReleases(req.Context(), []imagecheck.Result{result})
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).Encode(resultToJSON(&result))
+	encErr := json.NewEncoder(resp).Encode(items[0])
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode result", encErr)
 	}
+}
+
+// resultsWithReleases answers the release question for what the digest check just looked at, and
+// merges the two.
+//
+// The order is the contract: the digest check has already returned, so nothing here can delay or
+// alter it. A release failure is reported inside the release object as check-failed and never as
+// the endpoint's error — the caller asked whether their image moved, and that question was
+// answered.
+//
+// Nothing is forced. The digest check these results came from reads its own cache too, so forcing
+// only the tag list would make one half of the answer fresher than the other for no stated reason.
+//
+//nolint:funcorder // helper immediately follows the exported handlers it serves
+func (hdl *Handler) resultsWithReleases(
+	ctx context.Context,
+	results []imagecheck.Result,
+) []resultJSON {
+	items := make([]resultJSON, 0, len(results))
+	for idx := range results {
+		items = append(items, resultToJSON(&results[idx]))
+	}
+
+	refs := make([]string, 0, len(results))
+	for idx := range results {
+		refs = append(refs, results[idx].ResolvedRef)
+	}
+
+	releases, err := hdl.engine.CheckReleasesForRefs(ctx, refs, false)
+	if err != nil {
+		logger.L().Warn("release check for checked refs failed",
+			slog.String("err", err.Error()))
+
+		// Reported inside the release object rather than as the endpoint's error: the caller asked
+		// whether their image moved and that question was answered. check-failed also keeps
+		// "Runhold could not find out" distinguishable from "not checked", which an absent object
+		// would collapse.
+		return withFailedReleases(items, err)
+	}
+
+	if len(releases) == 0 {
+		// Nothing was checked, so there is nothing to project — and no reason to scan every
+		// service and container for labels that would not be read.
+		return items
+	}
+
+	byRef := make(map[string]imagecheck.ReleaseResult, len(releases))
+	for idx := range releases {
+		byRef[releases[idx].ImageRef] = releases[idx]
+	}
+
+	defaults := hdl.engine.Defaults()
+	targetLabels := hdl.targetLabels(ctx)
+
+	for idx := range results {
+		pol := labels.Read(decodeLabelMap(targetLabels[results[idx].ServiceID]), defaults)
+
+		release, ok := byRef[results[idx].ResolvedRef]
+		if !ok {
+			// A reference the pass skipped because this target opted out still reports disabled:
+			// what a target is told about release detection must not depend on whether some
+			// unrelated workload happens to share the reference and keep it in the pass.
+			if releaseview.DisabledFor(&pol) {
+				view := releaseview.Build(nil, pol)
+				items[idx].Release = &view
+			}
+
+			continue
+		}
+
+		row := release.Row()
+		view := releaseview.Build(&row, pol)
+		items[idx].Release = &view
+	}
+
+	return items
+}
+
+// withFailedReleases reports a release check that could not run as check-failed on every result it
+// was asked about.
+func withFailedReleases(items []resultJSON, cause error) []resultJSON {
+	for idx := range items {
+		items[idx].Release = &releaseview.ReleaseJSON{
+			Status:        imagecheck.ReleaseStatusCheckFailed,
+			RunningTag:    items[idx].ImageRef,
+			Candidates:    []releaseview.Candidate{},
+			FailureDetail: &[]string{cause.Error()}[0],
+			PolicySource:  string(labels.SourceDefault),
+		}
+	}
+
+	return items
+}
+
+// targetLabels maps every check target's id to its raw label blob, so a release answer is
+// projected under the policy of the workload it is about rather than under the defaults.
+//
+// A lookup that fails yields no labels, which means the controller-wide defaults apply — the same
+// answer as a target carrying none.
+//
+//nolint:funcorder // helper immediately follows the exported handlers it serves
+func (hdl *Handler) targetLabels(ctx context.Context) map[string]string {
+	targetLabels := map[string]string{}
+
+	services, err := hdl.queries.ListServices(ctx)
+	if err == nil {
+		for idx := range services {
+			targetLabels[services[idx].ServiceID] = services[idx].Labels.String
+		}
+	}
+
+	containers, err := hdl.queries.ListContainers(ctx)
+	if err == nil {
+		for idx := range containers {
+			targetLabels[containers[idx].ContainerID] = containers[idx].Labels.String
+		}
+	}
+
+	return targetLabels
+}
+
+// decodeLabelMap reads a stored label blob. Malformed content yields no labels, for the reason
+// imagestate.decodeLabels does the same: a label set nothing can parse is not a policy statement.
+func decodeLabelMap(raw string) map[string]string {
+	if raw == "" {
+		return nil
+	}
+
+	var lblMap map[string]string
+
+	_ = json.Unmarshal([]byte(raw), &lblMap)
+
+	return lblMap
 }
 
 type resultJSON struct {
@@ -207,6 +352,10 @@ type resultJSON struct {
 	IndexDigest   string `json:"indexDigest,omitempty"`
 	FailureClass  string `json:"failureClass,omitempty"`
 	FailureDetail string `json:"failureDetail,omitempty"`
+	// Release is what release detection found for this reference, absent when it was not asked.
+	// A release failure lives inside it as check-failed rather than failing the endpoint: the
+	// digest answer beside it is the one callers act on.
+	Release *releaseview.ReleaseJSON `json:"release,omitempty"`
 }
 
 type summaryJSON struct {
@@ -216,7 +365,20 @@ type summaryJSON struct {
 	AuthFailed      int          `json:"authFailed"`
 	Pinned          int          `json:"pinned"`
 	Monitor         int          `json:"monitor"`
+	Releases        releasesJSON `json:"releases"`
 	Results         []resultJSON `json:"results"`
+}
+
+// releasesJSON counts the release pass that ran alongside the sweep. It is separate from the
+// digest counters because the two answer different questions, and a release failure never makes a
+// digest check fail.
+type releasesJSON struct {
+	Checked             int `json:"checked"`
+	MajorAvailable      int `json:"majorAvailable"`
+	MinorAvailable      int `json:"minorAvailable"`
+	PatchAvailable      int `json:"patchAvailable"`
+	Failed              int `json:"failed"`
+	SchemeNotUnderstood int `json:"schemeNotUnderstood"`
 }
 
 func resultToJSON(res *imagecheck.Result) resultJSON {
@@ -236,7 +398,7 @@ func resultToJSON(res *imagecheck.Result) resultJSON {
 	}
 }
 
-func summaryToJSON(sum imagecheck.Summary) summaryJSON {
+func summaryToJSON(sum imagecheck.Summary, releases *imagecheck.ReleaseSummary) summaryJSON {
 	items := make([]resultJSON, 0, len(sum.Results))
 
 	for idx := range sum.Results {
@@ -250,7 +412,15 @@ func summaryToJSON(sum imagecheck.Summary) summaryJSON {
 		AuthFailed:      sum.AuthFailed,
 		Pinned:          sum.Pinned,
 		Monitor:         sum.Monitor,
-		Results:         items,
+		Releases: releasesJSON{
+			Checked:             releases.Checked,
+			MajorAvailable:      releases.MajorAvailable,
+			MinorAvailable:      releases.MinorAvailable,
+			PatchAvailable:      releases.PatchAvailable,
+			Failed:              releases.Failed,
+			SchemeNotUnderstood: releases.SchemeNotUnderstood,
+		},
+		Results: items,
 	}
 }
 
@@ -263,26 +433,30 @@ type nodePlatformJSON struct {
 
 // imageJSON is the JSON shape of a tracked-image aggregate row (GET /api/images).
 type imageJSON struct {
-	ImageRef         string             `json:"imageRef"`
-	Registry         string             `json:"registry"`
-	Repository       string             `json:"repository"`
-	Tag              *string            `json:"tag,omitempty"`
-	RunningDigest    *string            `json:"runningDigest,omitempty"`
-	RemoteDigest     *string            `json:"remoteDigest,omitempty"`
-	IndexDigest      *string            `json:"indexDigest,omitempty"`
-	Platforms        []string           `json:"platforms"`
-	Nodes            []nodePlatformJSON `json:"nodes"`
-	UpdateState      *string            `json:"updateState,omitempty"`
-	PolicySource     *string            `json:"policySource,omitempty"`
-	Decision         *string            `json:"decision,omitempty"`
-	Reason           *string            `json:"reason,omitempty"`
-	FailureClass     *string            `json:"failureClass,omitempty"`
-	FailureDetail    *string            `json:"failureDetail,omitempty"`
-	LastCheckAt      *string            `json:"lastCheckAt,omitempty"`
-	LastSuccessAt    *string            `json:"lastSuccessAt,omitempty"`
-	Anonymous        *bool              `json:"anonymous,omitempty"`
-	UsedByServices   []string           `json:"usedByServices"`
-	UsedByContainers []string           `json:"usedByContainers"`
+	ImageRef      string             `json:"imageRef"`
+	Registry      string             `json:"registry"`
+	Repository    string             `json:"repository"`
+	Tag           *string            `json:"tag,omitempty"`
+	RunningDigest *string            `json:"runningDigest,omitempty"`
+	RemoteDigest  *string            `json:"remoteDigest,omitempty"`
+	IndexDigest   *string            `json:"indexDigest,omitempty"`
+	Platforms     []string           `json:"platforms"`
+	Nodes         []nodePlatformJSON `json:"nodes"`
+	UpdateState   *string            `json:"updateState,omitempty"`
+	PolicySource  *string            `json:"policySource,omitempty"`
+	Decision      *string            `json:"decision,omitempty"`
+	Reason        *string            `json:"reason,omitempty"`
+	FailureClass  *string            `json:"failureClass,omitempty"`
+	FailureDetail *string            `json:"failureDetail,omitempty"`
+	LastCheckAt   *string            `json:"lastCheckAt,omitempty"`
+	LastSuccessAt *string            `json:"lastSuccessAt,omitempty"`
+	Anonymous     *bool              `json:"anonymous,omitempty"`
+	// Release is the folded release answer for this reference. The row behind it is shared by
+	// every workload running the reference, so what it reports is folded across them rather than
+	// taken from whichever one happened to be first — see releaseview.Aggregate.
+	Release          *releaseview.ReleaseJSON `json:"release,omitempty"`
+	UsedByServices   []string                 `json:"usedByServices"`
+	UsedByContainers []string                 `json:"usedByContainers"`
 }
 
 type imageListResponse struct {
@@ -379,11 +553,27 @@ func (hdl *Handler) listImages(ctx context.Context) ([]imageJSON, error) {
 		return nil, fmt.Errorf("build nodes-by-image: %w", err)
 	}
 
+	// A release read that fails leaves the aggregate without release fields rather than failing
+	// the listing: the Images tab's digest answer is the one operators act on, and losing the
+	// whole page over an informational column would be the wrong trade.
+	releases, err := hdl.queries.ListImageReleaseChecks(ctx)
+	if err != nil {
+		logger.L().Warn("list image release checks", slog.String("err", err.Error()))
+
+		releases = nil
+	}
+
+	releasesByRef := make(map[string]db.ImageReleaseCheck, len(releases))
+	for idx := range releases {
+		releasesByRef[releases[idx].ImageRef] = releases[idx]
+	}
+
 	return buildImageAggregates(
 		checks,
 		services,
 		containers,
 		nodesByImage,
+		releasesByRef,
 		hdl.engine.Defaults(),
 	), nil
 }
@@ -589,6 +779,7 @@ func buildImageAggregates(
 	services []db.Service,
 	containers []db.Container,
 	nodesByImage map[string][]nodePlatformJSON,
+	releasesByRef map[string]db.ImageReleaseCheck,
 	defaults labels.Defaults,
 ) []imageJSON {
 	agg := make(map[string]*imageJSON)
@@ -634,8 +825,9 @@ func buildImageAggregates(
 		img.Nodes = nodes
 	}
 
-	applyCheckDataToServiceAggregates(agg, services, checksByResolvedRef, defaults)
+	applyCheckDataToServiceAggregates(agg, services, checksByResolvedRef, releasesByRef, defaults)
 	applyCheckDataToContainerOnlyAggregates(agg, containers, checksByResolvedRef)
+	applyReleaseToAggregates(agg, services, containers, releasesByRef, defaults)
 
 	result := make([]imageJSON, 0, len(agg))
 	for _, img := range agg {
@@ -657,6 +849,7 @@ func applyCheckDataToServiceAggregates(
 	agg map[string]*imageJSON,
 	services []db.Service,
 	checksByResolvedRef map[string][]db.ImageCheck,
+	releasesByRef map[string]db.ImageReleaseCheck,
 	defaults labels.Defaults,
 ) {
 	for idx := range services {
@@ -667,9 +860,20 @@ func applyCheckDataToServiceAggregates(
 			continue
 		}
 
-		svcChecks := checksByResolvedRef[resolvedImageRef(svc, defaults)]
+		resolvedRef := resolvedImageRef(svc, defaults)
+		svcChecks := checksByResolvedRef[resolvedRef]
 
 		state, src, rsn, checkData := deriveImageStateForService(img, svc, svcChecks, defaults)
+
+		var releaseRow *db.ImageReleaseCheck
+
+		stored, hasRelease := releasesByRef[resolvedRef]
+		if hasRelease {
+			releaseRow = &stored
+		}
+
+		state, rsn = overlayServiceRelease(state, rsn, svc, releaseRow, defaults)
+
 		if state == "" ||
 			imageStatePriority(state) <= imageStatePriority(ptrOrEmpty(img.UpdateState)) {
 			continue
@@ -690,7 +894,9 @@ func applyCheckDataToServiceAggregates(
 		// failure/anonymous fields — the previous shared, declared-ref-keyed merge could show
 		// one service's registry state (including no-credential/anonymous) on a row backed by
 		// a different service's actual check.
-		img.Platforms = checkData.Platforms
+		// Never nil: the schema says this is a list, and an aggregate whose winning service has no
+		// check rows yet has an empty one rather than no answer at all.
+		img.Platforms = orEmptyStrings(checkData.Platforms)
 		img.RemoteDigest = checkData.RemoteDigest
 		img.IndexDigest = checkData.IndexDigest
 		img.Anonymous = checkData.Anonymous
@@ -699,6 +905,32 @@ func applyCheckDataToServiceAggregates(
 		img.LastCheckAt = checkData.LastCheckAt
 		img.LastSuccessAt = checkData.LastSuccessAt
 	}
+}
+
+// overlayServiceRelease applies the same major-available rule the per-target surfaces apply, so
+// the Images tab and the Workloads list cannot disagree about the same image.
+//
+// It is applied per contributing service rather than once per aggregate, because the rule reads
+// that service's own policy: a service that turned release detection off is not raised by a
+// release it declined, even when a sibling service running the same image is.
+func overlayServiceRelease(
+	state, reason string,
+	svc *db.Service,
+	release *db.ImageReleaseCheck,
+	defaults labels.Defaults,
+) (overlaidState, overlaidReason string) {
+	if release == nil {
+		return state, reason
+	}
+
+	pol := labels.Read(decodeLabelMap(svc.Labels.String), defaults)
+
+	overlaid, overlayReason, applies := imagestate.MajorAvailableOverlay(state, release, &pol)
+	if !applies {
+		return state, reason
+	}
+
+	return overlaid, overlayReason
 }
 
 // applyCheckDataToContainerOnlyAggregates fills in check-derived fields (lastCheckAt,
@@ -730,6 +962,95 @@ func applyCheckDataToContainerOnlyAggregates(
 
 		applyCheckData(img, cntChecks)
 	}
+}
+
+// applyReleaseToAggregates folds one release row onto the aggregate row that shares its reference.
+//
+// The Images tab shows one row per reference, and that row has no single policy: the workloads
+// running it can each have their own. So the answer is folded rather than picked — the detection
+// stands while any of them still wants it, and the policy source is reported as mixed when they
+// reached theirs from different places. A reference every workload has opted out of reports
+// disabled, which is the honest reading of "nobody is asking".
+//
+// The row is looked up under the reference the engine actually resolved and checked, which a
+// runhold.declared-image override can point somewhere other than the declared one — the same
+// lookup rule the check data beside it uses.
+func applyReleaseToAggregates(
+	agg map[string]*imageJSON,
+	services []db.Service,
+	containers []db.Container,
+	releasesByRef map[string]db.ImageReleaseCheck,
+	defaults labels.Defaults,
+) {
+	policies := make(map[string][]labels.Policy, len(agg))
+	resolved := make(map[string]string, len(agg))
+
+	for idx := range services {
+		svc := &services[idx]
+		if agg[svc.ImageRef] == nil {
+			continue
+		}
+
+		policies[svc.ImageRef] = append(
+			policies[svc.ImageRef],
+			labels.Read(decodeLabelMap(svc.Labels.String), defaults),
+		)
+		rememberResolved(resolved, svc.ImageRef, resolvedImageRef(svc, defaults), releasesByRef)
+	}
+
+	for idx := range containers {
+		cnt := &containers[idx]
+		if agg[cnt.ImageRef] == nil {
+			continue
+		}
+
+		policies[cnt.ImageRef] = append(
+			policies[cnt.ImageRef],
+			labels.Read(decodeLabelMap(cnt.Labels.String), defaults),
+		)
+		// A container carries no declared-image override, so its own reference is the resolved key.
+		rememberResolved(resolved, cnt.ImageRef, cnt.ImageRef, releasesByRef)
+	}
+
+	for imageRef, img := range agg {
+		row, ok := releasesByRef[resolved[imageRef]]
+		if !ok {
+			continue
+		}
+
+		view := releaseview.Aggregate(&row, policies[imageRef])
+		img.Release = &view
+	}
+}
+
+// rememberResolved records which resolved reference an aggregate's release row is read from,
+// preferring one that actually has a row. Users of a declared reference normally resolve to the
+// same place; when a declared-image override makes them differ, the answer comes from a resolved
+// reference release detection has actually looked at rather than from one it has never seen.
+func rememberResolved(
+	resolved map[string]string,
+	declaredRef, resolvedRef string,
+	releasesByRef map[string]db.ImageReleaseCheck,
+) {
+	current, seen := resolved[declaredRef]
+	if seen {
+		_, currentHasRow := releasesByRef[current]
+		if currentHasRow {
+			return
+		}
+	}
+
+	resolved[declaredRef] = resolvedRef
+}
+
+// orEmptyStrings keeps a JSON array an array. A null where the contract says list reads as "no
+// information" to a client, which is a different statement from "none".
+func orEmptyStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+
+	return values
 }
 
 func getOrCreateAggregate(agg map[string]*imageJSON, imageRef string) *imageJSON {

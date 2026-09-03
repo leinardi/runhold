@@ -125,7 +125,7 @@ func Derive(
 // with the engine about what a pin is.
 //
 // release is the target's cached release row, or nil when release detection has not answered for
-// it. It can only ever raise a settled state to major-available (see majorAvailableOverlay); it
+// it. It can only ever raise a settled state to major-available (see MajorAvailableOverlay); it
 // never suppresses a failure, a pin classification or an available digest update, because a newer
 // major is informational and those are not.
 func DeriveForTarget(
@@ -138,7 +138,7 @@ func DeriveForTarget(
 
 	pol := labels.Read(decodeLabels(target.Labels), defaults)
 
-	overlaid, overlaidReason, applies := majorAvailableOverlay(state, release, &pol)
+	overlaid, overlaidReason, applies := MajorAvailableOverlay(state, release, &pol)
 	if applies {
 		return overlaid, policySource, overlaidReason
 	}
@@ -146,7 +146,7 @@ func DeriveForTarget(
 	return state, policySource, reason
 }
 
-// majorAvailableOverlay applies the D1 rule: a target that is settled on its own reference — up to
+// MajorAvailableOverlay applies the D1 rule: a target that is settled on its own reference — up to
 // date, monitor-only, or pinned in either sense — and whose repository publishes a newer major is
 // reported as major-available.
 //
@@ -158,7 +158,11 @@ func DeriveForTarget(
 // A target whose release policy is off is not overlaid at all. The release row is keyed by image
 // reference and shared by every target that runs it, so one target's opt-out cannot be read off
 // the row — it has to be applied here, per target.
-func majorAvailableOverlay(
+//
+// It is exported because the Images tab derives its own aggregate state rather than calling
+// DeriveForTarget, and D1 puts this ladder in both places. One rule with two callers, so the two
+// surfaces cannot disagree about the same image.
+func MajorAvailableOverlay(
 	state string,
 	release *db.ImageReleaseCheck,
 	pol *labels.Policy,

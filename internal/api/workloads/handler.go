@@ -28,6 +28,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -61,18 +62,25 @@ type workloadJSON struct {
 	RolloutState         *string  `json:"rolloutState"`
 	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
 	RefreshCommand       []string `json:"refreshCommand,omitempty"`
-	Flags                []string `json:"flags"`
-	Nodes                []string `json:"nodes"`
-	AgentIDs             []string `json:"agentIds"`
-	Stale                bool     `json:"stale"`
-	Protected            bool     `json:"protected"`
-	CreatedAt            *string  `json:"createdAt"`
+	// Release is what release detection found for this workload's image. Absent when it has not
+	// answered for this reference — "no answer" and "nothing newer" are different facts.
+	Release   *releaseview.ReleaseJSON `json:"release,omitempty"`
+	Flags     []string                 `json:"flags"`
+	Nodes     []string                 `json:"nodes"`
+	AgentIDs  []string                 `json:"agentIds"`
+	Stale     bool                     `json:"stale"`
+	Protected bool                     `json:"protected"`
+	CreatedAt *string                  `json:"createdAt"`
 }
 
 type chipCountsJSON struct {
 	All              int `json:"all"`
 	NeedsAttention   int `json:"needsAttention"`
 	UpdatesAvailable int `json:"updatesAvailable"`
+	// ReleasesAvailable counts workloads whose repository publishes a newer release. Separate from
+	// UpdatesAvailable because the two chips mean different things: one offers an action, the other
+	// reports something only an IaC change can adopt.
+	ReleasesAvailable int `json:"releasesAvailable"`
 }
 
 type listResponse struct {
@@ -335,6 +343,7 @@ const (
 	chipAll              = "all"
 	chipNeedsAttention   = "needsAttention"
 	chipUpdatesAvailable = "updatesAvailable"
+	chipNewRelease       = "newRelease"
 )
 
 // needsAttention is the spec's exact formula: failed, or rolling back right now. Deliberately not
@@ -356,6 +365,26 @@ func updatesAvailable(wkl *workload) bool {
 	return wkl.UpdateState == imagecheck.StateUpdateAvailable
 }
 
+// releaseAvailable counts a workload the projection has an actual newer release for.
+//
+// It reads the projected release object rather than the update state, because a minor or patch
+// release never changes the update state at all — counting only major-available would undercount
+// the chip against the rows it filters to.
+func releaseAvailable(wkl *workload) bool {
+	if wkl.Release == nil {
+		return false
+	}
+
+	switch wkl.Release.Status {
+	case imagecheck.ReleaseStatusMajorAvailable,
+		imagecheck.ReleaseStatusMinorAvailable,
+		imagecheck.ReleaseStatusPatchAvailable:
+		return true
+	default:
+		return false
+	}
+}
+
 func countChips(all []workload) chipCountsJSON {
 	counts := chipCountsJSON{All: len(all)}
 
@@ -366,6 +395,10 @@ func countChips(all []workload) chipCountsJSON {
 
 		if updatesAvailable(&all[idx]) {
 			counts.UpdatesAvailable++
+		}
+
+		if releaseAvailable(&all[idx]) {
+			counts.ReleasesAvailable++
 		}
 	}
 
@@ -389,6 +422,10 @@ func applyChip(all []workload, chip string) []workload {
 			}
 		case chipUpdatesAvailable:
 			if updatesAvailable(wkl) {
+				result = append(result, *wkl)
+			}
+		case chipNewRelease:
+			if releaseAvailable(wkl) {
 				result = append(result, *wkl)
 			}
 		default:
@@ -493,6 +530,7 @@ func toJSON(wkl *workload) workloadJSON {
 	}
 
 	rec.RefreshCommand = wkl.RefreshCommand
+	rec.Release = wkl.Release
 
 	if wkl.CreatedAt != "" {
 		rec.CreatedAt = &wkl.CreatedAt

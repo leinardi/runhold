@@ -91,7 +91,7 @@ func Build(row *db.ImageReleaseCheck, pol labels.Policy) ReleaseJSON {
 	view := fromRow(row)
 	view.PolicySource = string(pol.ReleaseCheckSource)
 
-	if disabledFor(&pol) {
+	if DisabledFor(&pol) {
 		view.Status = imagecheck.ReleaseStatusDisabled
 	}
 
@@ -115,7 +115,7 @@ func Aggregate(row *db.ImageReleaseCheck, pols []labels.Policy) ReleaseJSON {
 	active := make([]labels.Policy, 0, len(pols))
 
 	for idx := range pols {
-		if !disabledFor(&pols[idx]) {
+		if !DisabledFor(&pols[idx]) {
 			active = append(active, pols[idx])
 		}
 	}
@@ -138,13 +138,17 @@ func Aggregate(row *db.ImageReleaseCheck, pols []labels.Policy) ReleaseJSON {
 	return view
 }
 
-// disabledFor reports whether release detection applies to a target at all.
+// DisabledFor reports whether release detection applies to a target at all.
 //
 // Two labels can switch it off, and they say different things: runhold.release-check=off declines
 // release detection specifically, while runhold.update=disabled means "ignore this for update and
 // image checks", which release detection is part of. Either way the target has asked not to be
 // told.
-func disabledFor(pol *labels.Policy) bool {
+//
+// It is exported because a caller that has no release row still needs the answer: a target that
+// opted out reports disabled whether or not anything checked the reference, and that must not
+// depend on whether some unrelated workload kept the reference in the pass.
+func DisabledFor(pol *labels.Policy) bool {
 	return pol.ReleaseCheck == labels.ReleaseCheckOff || pol.Update == labels.UpdateDisabled
 }
 

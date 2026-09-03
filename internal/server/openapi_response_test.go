@@ -52,6 +52,7 @@ func TestOpenAPIResponses(t *testing.T) {
 		{method: http.MethodGet, path: "/api/tasks"},
 		{method: http.MethodGet, path: "/api/containers"},
 		{method: http.MethodGet, path: "/api/workloads"},
+		{method: http.MethodGet, path: "/api/images"},
 		{method: http.MethodGet, path: "/api/networks"},
 		{method: http.MethodGet, path: "/api/volumes"},
 		{method: http.MethodGet, path: "/api/configs"},

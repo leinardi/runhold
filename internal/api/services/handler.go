@@ -32,6 +32,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
@@ -52,25 +53,28 @@ const contentTypeJSON = "application/json"
 const maxForensicFailures = 5
 
 type serviceJSON struct {
-	ServiceID       string           `json:"serviceId"`
-	AgentID         *string          `json:"agentId"`
-	Name            string           `json:"name"`
-	Mode            string           `json:"mode"`
-	ReplicasDesired *int64           `json:"replicasDesired"`
-	ReplicasRunning *int64           `json:"replicasRunning"`
-	ImageRef        string           `json:"imageRef"`
-	ImageDigest     *string          `json:"imageDigest"`
-	RemoteDigest    *string          `json:"remoteDigest"`
-	UpdateState     *string          `json:"updateState,omitempty"`
-	PolicySource    *string          `json:"policySource,omitempty"`
-	Reason          *string          `json:"reason,omitempty"`
-	Decision        *string          `json:"decision,omitempty"`
-	Forensics       *forensicsJSON   `json:"forensics,omitempty"`
-	Stack           *string          `json:"stack"`
-	Ports           *json.RawMessage `json:"ports"`
-	Labels          *json.RawMessage `json:"labels"`
-	Flags           []string         `json:"flags,omitempty"`
-	CollectedAt     string           `json:"collectedAt"`
+	ServiceID       string  `json:"serviceId"`
+	AgentID         *string `json:"agentId"`
+	Name            string  `json:"name"`
+	Mode            string  `json:"mode"`
+	ReplicasDesired *int64  `json:"replicasDesired"`
+	ReplicasRunning *int64  `json:"replicasRunning"`
+	ImageRef        string  `json:"imageRef"`
+	ImageDigest     *string `json:"imageDigest"`
+	RemoteDigest    *string `json:"remoteDigest"`
+	UpdateState     *string `json:"updateState,omitempty"`
+	PolicySource    *string `json:"policySource,omitempty"`
+	Reason          *string `json:"reason,omitempty"`
+	Decision        *string `json:"decision,omitempty"`
+	// Release is what release detection found for this service's image, under this service's own
+	// policy. Separate from updateState, which answers whether the tag it already runs has moved.
+	Release     *releaseview.ReleaseJSON `json:"release,omitempty"`
+	Forensics   *forensicsJSON           `json:"forensics,omitempty"`
+	Stack       *string                  `json:"stack"`
+	Ports       *json.RawMessage         `json:"ports"`
+	Labels      *json.RawMessage         `json:"labels"`
+	Flags       []string                 `json:"flags,omitempty"`
+	CollectedAt string                   `json:"collectedAt"`
 }
 
 // forensicsJSON backs the ForensicsPanel.vue shape.
@@ -195,6 +199,8 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	releasesByRef := hdl.loadReleasesByRef(req.Context())
+
 	lookups, lookupsErr := hdl.loadForensicLookups(req.Context())
 	if lookupsErr != nil {
 		apierr.WriteInternal(resp, "list service forensics lookups", lookupsErr)
@@ -209,7 +215,13 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	for idx := range page {
 		items = append(
 			items,
-			serviceToJSON(&page[idx], checksByRef, lookups, hdl.checkerDefaults()),
+			serviceToJSON(
+				&page[idx],
+				checksByRef,
+				releasesByRef,
+				lookups,
+				hdl.checkerDefaults(),
+			),
 		)
 	}
 
@@ -245,6 +257,8 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	releasesByRef := hdl.loadReleasesByRef(req.Context())
+
 	lookups, lookupsErr := hdl.loadForensicLookups(req.Context())
 	if lookupsErr != nil {
 		apierr.WriteInternal(resp, "get service forensics lookups", lookupsErr)
@@ -255,7 +269,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
 	encErr := json.NewEncoder(resp).
-		Encode(serviceToJSON(row, checksByRef, lookups, hdl.checkerDefaults()))
+		Encode(serviceToJSON(row, checksByRef, releasesByRef, lookups, hdl.checkerDefaults()))
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode service", encErr)
 	}
@@ -281,6 +295,42 @@ func (hdl *Handler) loadChecksByRef(ctx context.Context) (map[string][]db.ImageC
 	}
 
 	return result, nil
+}
+
+// decodeLabelMap reads a stored label blob. Malformed content yields no labels, which means the
+// controller-wide defaults apply — the same answer as a service carrying none.
+func decodeLabelMap(raw string) map[string]string {
+	if raw == "" {
+		return nil
+	}
+
+	var lblMap map[string]string
+
+	_ = json.Unmarshal([]byte(raw), &lblMap)
+
+	return lblMap
+}
+
+// loadReleasesByRef reads the release rows, keyed by the reference release detection answered for.
+//
+// A read failure yields no rows rather than an error: the release object is informational, and
+// losing a service listing over it would be the wrong trade.
+//
+//nolint:funcorder // helper sits with loadChecksByRef, the lookup it parallels
+func (hdl *Handler) loadReleasesByRef(ctx context.Context) map[string]db.ImageReleaseCheck {
+	releases, err := hdl.queries.ListImageReleaseChecks(ctx)
+	if err != nil {
+		logger.L().Warn("list image release checks", slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	result := make(map[string]db.ImageReleaseCheck, len(releases))
+	for idx := range releases {
+		result[releases[idx].ImageRef] = releases[idx]
+	}
+
+	return result
 }
 
 // forensicLookups bundles the cross-service data needed to populate ServiceForensics.Failures
@@ -452,6 +502,7 @@ func (hdl *Handler) checkerDefaults() labels.Defaults {
 func serviceToJSON(
 	row *db.Service,
 	checksByRef map[string][]db.ImageCheck,
+	releasesByRef map[string]db.ImageReleaseCheck,
 	lookups forensicLookups,
 	defaults labels.Defaults,
 ) serviceJSON {
@@ -506,9 +557,17 @@ func serviceToJSON(
 		rec.RemoteDigest = &chkPtr.RemoteDigest.String
 	}
 
-	// The release row arrives with the release projection; until then this reads the digest
-	// answer alone, which is what the field has always meant.
-	state, polSrc, rsn := imagestate.Derive(row, chkPtr, nil, defaults)
+	var storedRelease *db.ImageReleaseCheck
+
+	stored, hasRelease := releasesByRef[resolvedRefStr]
+	if hasRelease {
+		storedRelease = &stored
+	}
+
+	releaseRow, releaseView := serviceRelease(row, storedRelease, defaults)
+	rec.Release = releaseView
+
+	state, polSrc, rsn := imagestate.Derive(row, chkPtr, releaseRow, defaults)
 
 	if state != "" {
 		rec.UpdateState = &state
@@ -528,6 +587,27 @@ func serviceToJSON(
 	rec.Flags = serviceFlags(row, rec.Forensics, state, lookups)
 
 	return rec
+}
+
+// serviceRelease reads a service's release answer under that service's own policy: the row is
+// shared by every workload running the reference, and they can disagree about whether they want
+// release detection at all.
+//
+// A zero row means release detection has not answered for this reference, which is reported as no
+// release object rather than as "nothing newer".
+func serviceRelease(
+	row *db.Service,
+	releaseRow *db.ImageReleaseCheck,
+	defaults labels.Defaults,
+) (*db.ImageReleaseCheck, *releaseview.ReleaseJSON) {
+	if releaseRow == nil {
+		return nil, nil
+	}
+
+	pol := labels.Read(decodeLabelMap(row.Labels.String), defaults)
+	view := releaseview.Build(releaseRow, pol)
+
+	return releaseRow, &view
 }
 
 // serviceForensics builds the update/rollback forensic panel (§7.3.1). Decision is derived

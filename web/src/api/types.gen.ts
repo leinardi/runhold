@@ -1771,8 +1771,8 @@ export interface paths {
                     type?: "swarm" | "compose" | "standalone";
                     /** @description Compose project name. */
                     project?: string;
-                    /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. */
-                    chip?: "all" | "needsAttention" | "updatesAvailable";
+                    /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
+                    chip?: "all" | "needsAttention" | "updatesAvailable" | "newRelease";
                     sort?: "name" | "status" | "type" | "updated";
                     dir?: "asc" | "desc";
                     limit?: number;
@@ -2623,7 +2623,7 @@ export interface paths {
          * Real-time event stream (WebSocket)
          * @description **WebSocket endpoint.** Upgrade the connection to receive a real-time stream of Runhold events in the message envelope format described in wire-protocol.md (section "Controller → Browser" events). This is not an agent transport endpoint.
          *     Event types pushed to browsers:
-         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane
+         *     - `inventory.updated` — inventory collection cycle completed - `container.status_changed` — a container changed state - `service.status_changed` — a service changed state - `service.update_status_changed` — a service's Swarm rollout state changed (updating, paused, rollback_started, …), carrying `serviceId`, `name`, `state`, `previousState` and `message`; drives the update/rollback forensics panel and the timeline's `swarm` lane - `agent.status_changed` — an agent went online/offline/degraded - `audit.event` — a mutating action completed - `docker.event` — a raw Docker daemon event (container, service, network or volume) forwarded by an agent, carrying `agentId`, `type`, `action`, `actorId`, `actorName`, `serviceId`, `containerId`, `scope`, `occurredAt` and an allow-listed `attributes` map; persisted for the service event timeline and pruned after `events.retention` - `notification.dispatched` — a notification-dispatch attempt was persisted, carrying `serviceId` when the notification was service-scoped; drives the timeline's `notify` lane - `release.detected` — release detection found a newer release of one or more image references, carrying `imageRef`, `repository`, `kind` (`major` or `minor_patch`), `runningTag`, `latestTag` and the workloads running it; informational, and never a mutation Runhold will perform - `notification.ui` — a notification whose route is `ui-only`, carrying `event`, `summary`, `link` and `imageRef`; the browser renders it as a toast - `stream.heartbeat` — a periodic liveness beat carrying `ts`, emitted per connection rather than published on the bus, so a client can tell a quiet stream from a dead one
          *     No auth is bypassed: the WebSocket upgrade must carry a valid bearer token in the `Authorization` header or as a `?token=` query parameter (for browser WebSocket clients that cannot set headers).
          */
         get: {
@@ -2818,7 +2818,7 @@ export interface components {
             replicasDesired?: number | null;
             replicasRunning?: number | null;
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -2828,6 +2828,7 @@ export interface components {
              * @enum {string|null}
              */
             decision?: "applied" | "allowed" | "blocked" | "informational" | "unknown" | "skipped" | "unsafe" | null;
+            release?: components["schemas"]["ReleaseInfo"];
             forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
             labels?: {
@@ -3056,6 +3057,7 @@ export interface components {
             refreshCommand?: string[];
             /** @description Why a digest refresh is unavailable for this workload, or null when it is not. */
             refreshBlockedReason?: string | null;
+            release?: components["schemas"]["ReleaseInfo"];
             /** @description Condition badges, from the fixed vocabulary in the design system. */
             flags: string[];
             /** @description Node hostnames, already resolved — the projection joins nodes itself, and falls back to the node ID only when no node row carries that ID. */
@@ -3073,6 +3075,8 @@ export interface components {
             all: number;
             needsAttention: number;
             updatesAvailable: number;
+            /** @description Workloads whose repository publishes a newer release. Counted apart from updatesAvailable because the two chips mean different things: one offers an action, the other reports something only an IaC change can adopt. */
+            releasesAvailable: number;
         };
         /** @description A target blocked from further dispatch because its last mutation's outcome was never resolved. The mutation may still be in flight, so repeating it could run a second one alongside the first. Cleared only by an audited admin acknowledgement — never automatically, since inventory reporting a plausible state is not evidence the in-flight mutation finished. */
         ActionQuarantine: {
@@ -3105,13 +3109,57 @@ export interface components {
             status: "accepted";
             message?: string;
         };
+        /** @description One tag newer than the running one. */
+        ReleaseCandidate: {
+            tag: string;
+            /** @enum {string} */
+            kind: "patch" | "minor" | "major";
+        };
+        /**
+         * @description What Runhold knows about newer releases of one image reference, from the point of view of whoever is asking.
+         *
+         *     Informational in its entirety. Every field here describes a version that exists somewhere else, and Runhold will not adopt any of them: changing which version a workload runs means changing a declared image reference, which is the deployment's to change. This is separate from `updateState`, which answers a different question — whether the tag the workload already runs has moved.
+         */
+        ReleaseInfo: {
+            /**
+             * @description The highest kind of newer release found, or why there is no such answer.
+             *
+             *     `none` asserts the repository publishes nothing newer; `check-failed` says Runhold could not find out, which is a different claim. `scheme-not-understood` means the running tag is not a version this scheme reads (`latest`, a build date), a fact about the repository rather than a failure. `digest-pinned` means the reference names an immutable manifest, so there is no version to compare. `disabled` is derived per target from its policy and is never stored: one reference can be used by targets that disagree about whether they want release detection at all.
+             * @enum {string}
+             */
+            status: "none" | "patch-available" | "minor-available" | "major-available" | "scheme-not-understood" | "check-failed" | "digest-pinned" | "disabled";
+            runningTag: string;
+            /** @description Highest patch-level candidate, absent when there is none. */
+            latestPatch?: string;
+            /** @description Highest minor-level candidate, absent when there is none. */
+            latestMinor?: string;
+            /** @description Highest major-level candidate, absent when there is none. */
+            latestMajor?: string;
+            /** @description Newer tags, newest first, capped at 20 — an empty list means nothing newer, which is a real answer a client renders. */
+            candidates: components["schemas"]["ReleaseCandidate"][];
+            /** Format: date-time */
+            checkedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the tag list behind this answer was last fetched successfully. It does not advance on a failed check, so a status carrying a failureClass can still show the age of the answer it is reporting.
+             */
+            lastSuccessAt?: string;
+            /** @enum {string} */
+            failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | "no_credential";
+            failureDetail?: string;
+            /**
+             * @description Where the release policy behind this answer came from. `mixed` appears only on the Images tab, whose row is shared by every workload running the reference: it means those workloads reached their policy from different places. A per-target view never emits it, since a single target has exactly one policy.
+             * @enum {string}
+             */
+            policySource: "label" | "config" | "default" | "mixed";
+        };
         ImageCheckResult: {
             serviceId: string;
             serviceName: string;
             imageRef: string;
             platform?: string;
             /** @enum {string} */
-            updateState: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential";
+            updateState: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential";
             /** @enum {string} */
             policySource: "label" | "inferred" | "config" | "default";
             /** @description Operator-facing explanation of the update state and policy decision. */
@@ -3126,6 +3174,7 @@ export interface components {
             /** @enum {string} */
             failureClass?: "auth" | "forbidden" | "not_found" | "rate_limited" | "tls" | "manifest_mismatch" | "transport" | "no_credential";
             failureDetail?: string;
+            release?: components["schemas"]["ReleaseInfo"];
         };
         ImageCheckSummary: {
             checked: number;
@@ -3134,6 +3183,15 @@ export interface components {
             authFailed: number;
             pinned: number;
             monitor: number;
+            /** @description What the release pass that ran alongside this check found. Counted separately from the digest counters above because the two answer different questions, and a release failure never makes a digest check fail. */
+            releases?: {
+                checked: number;
+                majorAvailable: number;
+                minorAvailable: number;
+                patchAvailable: number;
+                failed: number;
+                schemeNotUnderstood: number;
+            };
             results: components["schemas"]["ImageCheckResult"][];
         };
         ServiceForensics: {
@@ -3181,7 +3239,7 @@ export interface components {
                 digest?: string;
             }[];
             /** @enum {string|null} */
-            updateState?: "current" | "update-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
+            updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
             /** @enum {string|null} */
             policySource?: "label" | "inferred" | "config" | "default" | null;
             /**
@@ -3201,6 +3259,7 @@ export interface components {
              * @description Timestamp of the last successful check for this (imageRef, platform) — distinct from lastCheckAt, which advances on every check attempt including failures. Null when no check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
              */
             lastSuccessAt?: string | null;
+            release?: components["schemas"]["ReleaseInfo"];
             /** @description True when the last successful check resolved with no matched registry credential (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no successful check has been recorded yet. */
             anonymous?: boolean | null;
             /** @description Service IDs that use this image reference. */

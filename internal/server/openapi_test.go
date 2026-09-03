@@ -233,6 +233,23 @@ func seedOpenAPIWorkloadFixtures(
 		t.Fatalf("seed service: %v", err)
 	}
 
+	// A release row for the fixture service's reference, so the release object on Service and
+	// Workload is actually validated against ReleaseInfo rather than being absent from every
+	// response this test looks at.
+	err = queries.UpsertImageReleaseCheck(ctx, &db.UpsertImageReleaseCheckParams{
+		ImageRef:       "nginx:1.27",
+		Repository:     "index.docker.io/library/nginx",
+		RunningTag:     "1.27",
+		Status:         "major-available",
+		LatestMajor:    sql.NullString{String: "2.0.0", Valid: true},
+		CandidatesJSON: `[{"tag":"2.0.0","kind":"major"}]`,
+		CheckedAt:      time.Now().UTC().Unix(),
+		LastSuccessAt:  sql.NullInt64{Int64: time.Now().UTC().Unix(), Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("seed image release check: %v", err)
+	}
+
 	err = queries.UpsertTask(ctx, &db.UpsertTaskParams{
 		TaskID:       "task-fixture",
 		ServiceID:    sql.NullString{String: "svc-fixture", Valid: true},

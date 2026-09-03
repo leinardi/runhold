@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/leinardi/runhold/internal/api/releaseview"
 	"github.com/leinardi/runhold/internal/composecap"
 	"github.com/leinardi/runhold/internal/composeplan"
 	"github.com/leinardi/runhold/internal/db"
@@ -103,6 +104,9 @@ type workload struct {
 	Protected bool
 	// RefreshBlockedReason is non-empty when a digest refresh is unavailable, and says why.
 	RefreshBlockedReason string
+	// Release is what release detection found for this workload's image, under this workload's own
+	// policy — nil when release detection has not answered for it.
+	Release *releaseview.ReleaseJSON
 	// RefreshCommand is the exact command a refresh would run on this workload's node, empty when
 	// there is nothing to show. It exists because the confirmation that authorizes a child process
 	// on someone's machine should say what that process is, and the only honest source for it is
@@ -143,9 +147,9 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	check := imagestate.WorstCheck(
 		lkp.checksByRef[imagestate.ResolvedImageRef(svc, lkp.imageDefaults)],
 	)
-	// The release row arrives with the release projection; until then this reads the digest
-	// answer alone, which is what the field has always meant.
-	policyState, _, policyReason := imagestate.Derive(svc, check, nil, lkp.imageDefaults)
+	release := lkp.release(imagestate.ResolvedImageRef(svc, lkp.imageDefaults))
+	policyState, _, policyReason := imagestate.Derive(svc, check, release, lkp.imageDefaults)
+	releaseView := releaseFor(release, svc.Labels.String, lkp.imageDefaults)
 
 	wkl := workload{
 		// Bare, unchanged: every deep link shipped before v0.6 keeps working, which is why only
@@ -157,6 +161,7 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 		UpdateState:  policyState,
 		RolloutState: svc.UpdateState.String,
 		UpdateReason: policyReason,
+		Release:      releaseView,
 		// The services table has no creation time — Swarm does not report one — so this stays
 		// empty rather than substituting the collection timestamp, which would be a different
 		// fact wearing the same name.
@@ -518,14 +523,17 @@ func (g *group) applyUpdateState(lkp *lookups) {
 		Labels:        g.labels,
 	}
 
-	check := imagestate.WorstCheck(
-		lkp.checksByRef[imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)],
-	)
+	// One resolution, two lookups: the check row and the release row are keyed the same way, and
+	// resolving twice would be two chances to disagree about which reference this workload is.
+	resolvedRef := imagestate.ResolvedRefForTarget(&target, lkp.imageDefaults)
+	check := imagestate.WorstCheck(lkp.checksByRef[resolvedRef])
+	release := lkp.release(resolvedRef)
 
-	state, _, reason := imagestate.DeriveForTarget(&target, check, nil, lkp.imageDefaults)
+	state, _, reason := imagestate.DeriveForTarget(&target, check, release, lkp.imageDefaults)
 
 	g.workload.UpdateState = state
 	g.workload.UpdateReason = reason
+	g.workload.Release = releaseFor(release, target.Labels, lkp.imageDefaults)
 
 	if state != "" {
 		g.workload.UpdateDecision = string(imagecheck.DecisionForState(state, reason))
@@ -675,6 +683,29 @@ func refreshBlockedReason(wkl *workload, lkp *lookups) string {
 	default:
 		return ""
 	}
+}
+
+// releaseFor projects a release row under the workload's own policy, which is what decides whether
+// this workload is told about the release at all: the row is shared by everything running the
+// reference, and they can disagree about wanting release detection.
+func releaseFor(
+	row *db.ImageReleaseCheck,
+	rawLabels string,
+	defaults labels.Defaults,
+) *releaseview.ReleaseJSON {
+	if row == nil {
+		return nil
+	}
+
+	var lblMap map[string]string
+
+	if rawLabels != "" {
+		_ = json.Unmarshal([]byte(rawLabels), &lblMap)
+	}
+
+	view := releaseview.Build(row, labels.Read(lblMap, defaults))
+
+	return &view
 }
 
 // composeRefreshBlockedReason answers for a Compose workload, from what its own node reported.

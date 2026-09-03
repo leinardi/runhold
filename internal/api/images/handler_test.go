@@ -55,6 +55,20 @@ func (noopChecker) CheckByRef(_ context.Context, _ string) ([]imagecheck.Result,
 	return nil, nil
 }
 
+func (noopChecker) Sweep(
+	_ context.Context,
+) (imagecheck.Summary, imagecheck.ReleaseSummary, error) {
+	return imagecheck.Summary{}, imagecheck.ReleaseSummary{}, nil
+}
+
+func (noopChecker) CheckReleasesForRefs(
+	_ context.Context,
+	_ []string,
+	_ bool,
+) ([]imagecheck.ReleaseResult, error) {
+	return nil, nil
+}
+
 func (noopChecker) Defaults() labels.Defaults { return labels.Defaults{} }
 
 // openTestDB creates an in-memory SQLite DB with migrations applied.
@@ -1066,6 +1080,14 @@ func (failingChecker) CheckAll(_ context.Context) (imagecheck.Summary, error) {
 	return imagecheck.Summary{}, errFailingCheckAll
 }
 
+// Sweep fails the same way: the endpoint calls it rather than CheckAll, and the digest half of a
+// sweep is what its error is about.
+func (failingChecker) Sweep(
+	_ context.Context,
+) (imagecheck.Summary, imagecheck.ReleaseSummary, error) {
+	return imagecheck.Summary{}, imagecheck.ReleaseSummary{}, errFailingCheckAll
+}
+
 // logCapture is a minimal slog.Handler that records every log record's message, letting a test
 // assert a warning fired without depending on log output formatting.
 type logCapture struct {
@@ -1232,6 +1254,14 @@ type orderTrackingChecker struct {
 	noopChecker
 
 	order *orderRecorder
+}
+
+func (c orderTrackingChecker) Sweep(
+	ctx context.Context,
+) (imagecheck.Summary, imagecheck.ReleaseSummary, error) {
+	sum, err := c.CheckAll(ctx)
+
+	return sum, imagecheck.ReleaseSummary{}, err
 }
 
 func (c orderTrackingChecker) CheckAll(ctx context.Context) (imagecheck.Summary, error) {

@@ -87,6 +87,10 @@ const (
 	// publishReleaseDeadline bounds the chunked publish loop so a lagging subscriber cannot hold
 	// up the scan run that called it.
 	publishReleaseDeadline = 10 * time.Second
+
+	// emptyJSONArray is what an empty candidate list is stored and reported as. Never null: a
+	// list is what every reader expects, and "none" is a real answer.
+	emptyJSONArray = "[]"
 )
 
 // ReleaseQueries is the persistence release detection needs.  It is separate from the digest
@@ -113,17 +117,66 @@ type ReleaseCandidate struct {
 
 // ReleaseResult is what release detection found for one running reference.
 type ReleaseResult struct {
-	ImageRef      string
-	Repository    string
-	RunningTag    string
-	Status        string
-	LatestPatch   string
-	LatestMinor   string
-	LatestMajor   string
-	Candidates    []ReleaseCandidate
-	CheckedAt     time.Time
+	ImageRef    string
+	Repository  string
+	RunningTag  string
+	Status      string
+	LatestPatch string
+	LatestMinor string
+	LatestMajor string
+	Candidates  []ReleaseCandidate
+	CheckedAt   time.Time
+	// LastSuccessAt is when the answer being reported was actually fetched. A failed pass carries
+	// the previous success forward rather than clearing it: the status says Runhold could not find
+	// out now, and this says how old the thing it is still showing is. Zero when nothing has ever
+	// succeeded.
+	LastSuccessAt time.Time
 	FailureClass  string
 	FailureDetail string
+}
+
+// Row is the row this result is stored as: the detection half of image_release_checks, with the
+// delivery watermark left to the notifier.
+//
+// It exists so a freshly computed result and a stored one reach the projection by the same route.
+// A response that mapped the result to JSON directly would be a second definition of what a
+// release answer looks like, and the two would disagree the first time either was corrected.
+func (rr *ReleaseResult) Row() db.ImageReleaseCheck {
+	return db.ImageReleaseCheck{
+		ImageRef:       rr.ImageRef,
+		Repository:     rr.Repository,
+		RunningTag:     rr.RunningTag,
+		Status:         rr.Status,
+		LatestPatch:    nullableTag(rr.LatestPatch),
+		LatestMinor:    nullableTag(rr.LatestMinor),
+		LatestMajor:    nullableTag(rr.LatestMajor),
+		CandidatesJSON: rr.candidatesJSON(),
+		CheckedAt:      rr.CheckedAt.Unix(),
+		LastSuccessAt:  rr.lastSuccessAt(),
+		FailureClass:   nullableTag(rr.FailureClass),
+		FailureDetail:  nullableTag(rr.FailureDetail),
+	}
+}
+
+// lastSuccessAt is the stored form of the effective success timestamp.
+func (rr *ReleaseResult) lastSuccessAt() sql.NullInt64 {
+	if rr.LastSuccessAt.IsZero() {
+		return sql.NullInt64{}
+	}
+
+	return sql.NullInt64{Int64: rr.LastSuccessAt.Unix(), Valid: true}
+}
+
+// candidatesJSON encodes the candidate list the same way persistRelease stores it. Content that
+// will not encode yields an empty array rather than an error: the status carries the answer, and
+// an unencodable auxiliary field is not worth failing a response over.
+func (rr *ReleaseResult) candidatesJSON() string {
+	encoded, err := json.Marshal(rr.candidatesOrEmpty())
+	if err != nil {
+		return emptyJSONArray
+	}
+
+	return string(encoded)
 }
 
 // ReleaseSummary aggregates one release pass.
@@ -163,24 +216,26 @@ func (eng *Engine) SetReleaseCheckInterval(interval time.Duration) {
 	eng.releaseInterval = interval
 }
 
-// Sweep runs a full digest check followed by a release check.
+// Sweep runs a full digest check followed by a release check, and reports both.
 //
 // The order is not arbitrary and the error handling is not symmetric: the digest sweep is what
-// image status and same-reference refresh depend on, so its result is the one returned, and a
-// release failure is logged rather than propagated. Release detection is informational — letting
-// it fail a sweep would let an informational feature break the one that acts.
-func (eng *Engine) Sweep(ctx context.Context) (Summary, error) {
+// image status and same-reference refresh depend on, so only its error is returned, and a release
+// failure is logged and reported as an empty release summary. Release detection is informational —
+// letting it fail a sweep would let an informational feature break the one that acts.
+func (eng *Engine) Sweep(ctx context.Context) (Summary, ReleaseSummary, error) {
 	sum, err := eng.CheckAll(ctx)
 	if err != nil {
-		return sum, err
+		return sum, ReleaseSummary{}, err
 	}
 
-	_, releaseErr := eng.CheckReleases(ctx)
+	releases, releaseErr := eng.CheckReleases(ctx)
 	if releaseErr != nil {
 		logger.L().Warn("release check failed", slog.String("err", releaseErr.Error()))
+
+		return sum, ReleaseSummary{}, nil
 	}
 
-	return sum, nil
+	return sum, releases, nil
 }
 
 // CheckReleases looks for newer releases of every tracked reference and returns the aggregate.
@@ -208,7 +263,7 @@ func (eng *Engine) CheckReleases(ctx context.Context) (ReleaseSummary, error) {
 	passStart := time.Now().UTC().Unix()
 
 	previous := eng.previousReleaseChecks(ctx, nil)
-	results := eng.runReleasePass(ctx, works, false)
+	results := eng.runReleasePass(ctx, works, previous, false)
 
 	tracked := make([]string, 0, len(works))
 	for _, work := range works {
@@ -254,7 +309,7 @@ func (eng *Engine) CheckReleasesForRefs(
 	}
 
 	previous := eng.previousReleaseChecks(ctx, refs)
-	results := eng.runReleasePass(ctx, works, force)
+	results := eng.runReleasePass(ctx, works, previous, force)
 
 	eng.publishReleaseDetections(ctx, works, results, previous)
 
@@ -372,6 +427,7 @@ func repositoryKey(ref image.Ref) string {
 func (eng *Engine) runReleasePass(
 	ctx context.Context,
 	works []*releaseWork,
+	previous map[string]db.ImageReleaseCheck,
 	force bool,
 ) []ReleaseResult {
 	byRepository := make(map[string][]*releaseWork, len(works))
@@ -387,7 +443,7 @@ func (eng *Engine) runReleasePass(
 		// tens of thousands of tags to answer a question the reference does not pose would spend a
 		// rate-limit budget for nothing.
 		if !work.versioned {
-			results[idx] = computeRelease(work, tagListing{})
+			results[idx] = computeRelease(work, tagListing{}, priorRelease(previous, work.refStr))
 			eng.persistRelease(ctx, &results[idx])
 			metrics.RecordReleaseCheck()
 
@@ -405,7 +461,7 @@ func (eng *Engine) runReleasePass(
 			listing := eng.tagsForRepository(gCtx, repository, members[0], force)
 
 			for _, work := range members {
-				result := computeRelease(work, listing)
+				result := computeRelease(work, listing, priorRelease(previous, work.refStr))
 				results[index[work]] = result
 
 				eng.persistRelease(gCtx, &result)
@@ -438,6 +494,16 @@ type tagListing struct {
 
 func (tls tagListing) failed() bool {
 	return tls.failureClass != ""
+}
+
+// priorRelease is the row this reference had before the pass, or nil when it had none.
+func priorRelease(previous map[string]db.ImageReleaseCheck, ref string) *db.ImageReleaseCheck {
+	row, ok := previous[ref]
+	if !ok {
+		return nil
+	}
+
+	return &row
 }
 
 // tagsForRepository returns the repository's tags, from cache when the cache is still good.
@@ -623,12 +689,18 @@ func (eng *Engine) persistTagListFailure(
 // at all is decided before anything about the registry is considered: a digest-only reference and
 // an unreadable running tag are facts about the reference, and reporting either as check-failed
 // would ask an operator to fix a registry that is behaving perfectly.
-func computeRelease(work *releaseWork, listing tagListing) ReleaseResult {
+func computeRelease(
+	work *releaseWork,
+	listing tagListing,
+	previous *db.ImageReleaseCheck,
+) ReleaseResult {
+	checkedAt := time.Now().UTC()
 	result := ReleaseResult{
 		ImageRef:      work.refStr,
 		Repository:    work.repository,
 		RunningTag:    work.runningTag,
-		CheckedAt:     time.Now().UTC(),
+		CheckedAt:     checkedAt,
+		LastSuccessAt: successTimestamp(listing, previous, checkedAt),
 		FailureClass:  listing.failureClass,
 		FailureDetail: listing.failureDetail,
 	}
@@ -638,6 +710,7 @@ func computeRelease(work *releaseWork, listing tagListing) ReleaseResult {
 		result.Status = ReleaseStatusDigestPinned
 		result.FailureClass = ""
 		result.FailureDetail = ""
+		result.LastSuccessAt = checkedAt
 
 		return result
 	}
@@ -648,6 +721,7 @@ func computeRelease(work *releaseWork, listing tagListing) ReleaseResult {
 		result.Status = ReleaseStatusSchemeNotUnderstood
 		result.FailureClass = ""
 		result.FailureDetail = ""
+		result.LastSuccessAt = checkedAt
 
 		return result
 	}
@@ -690,6 +764,28 @@ func computeRelease(work *releaseWork, listing tagListing) ReleaseResult {
 	return result
 }
 
+// successTimestamp is when the answer being reported was actually fetched: now when this pass
+// produced it, and the previously stored success when it did not.
+//
+// Carrying it forward is what lets a failed status still say how old the thing beside it is. The
+// alternative — clearing it — would make a rate-limited registry look like a reference nothing has
+// ever successfully checked.
+func successTimestamp(
+	listing tagListing,
+	previous *db.ImageReleaseCheck,
+	checkedAt time.Time,
+) time.Time {
+	if !listing.failed() {
+		return checkedAt
+	}
+
+	if previous != nil && previous.LastSuccessAt.Valid {
+		return time.Unix(previous.LastSuccessAt.Int64, 0).UTC()
+	}
+
+	return time.Time{}
+}
+
 func latestTagOfKind(cands []semvertag.Candidate, kind semvertag.Kind) string {
 	latest, ok := semvertag.Latest(cands, kind)
 	if !ok {
@@ -711,12 +807,6 @@ func (eng *Engine) persistRelease(ctx context.Context, result *ReleaseResult) {
 		return
 	}
 
-	// A success is an answer nothing went wrong producing — not merely a status other than
-	// check-failed. A comparison run against a stale list carries the failure that made it stale,
-	// and advancing last_success_at for it would date the answer to a listing that never happened.
-	succeeded := result.FailureClass == ""
-	checkedAt := result.CheckedAt.Unix()
-
 	err = eng.queries.UpsertImageReleaseCheck(ctx, &db.UpsertImageReleaseCheckParams{
 		ImageRef:       result.ImageRef,
 		Repository:     result.Repository,
@@ -726,8 +816,8 @@ func (eng *Engine) persistRelease(ctx context.Context, result *ReleaseResult) {
 		LatestMinor:    nullableTag(result.LatestMinor),
 		LatestMajor:    nullableTag(result.LatestMajor),
 		CandidatesJSON: string(encoded),
-		CheckedAt:      checkedAt,
-		LastSuccessAt:  sql.NullInt64{Int64: checkedAt, Valid: succeeded},
+		CheckedAt:      result.CheckedAt.Unix(),
+		LastSuccessAt:  result.lastSuccessAt(),
 		FailureClass:   nullableTag(result.FailureClass),
 		FailureDetail:  nullableTag(result.FailureDetail),
 	})

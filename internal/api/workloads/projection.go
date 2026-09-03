@@ -45,6 +45,10 @@ type snapshot struct {
 	agents      []db.Agent
 	nodes       []db.Node
 	imageChecks []db.ImageCheck
+	// releaseChecks is what release detection last found per resolved reference, read in the same
+	// transaction as everything else: the release badge and the update badge sit side by side, and
+	// a client would have no way to tell that one of them described a different moment.
+	releaseChecks []db.ImageReleaseCheck
 	// composeRows are the declared Compose project model and the coverage envelope it arrived in,
 	// read here rather than through a second transaction of their own: `flags` is one of the fields
 	// this endpoint promises describes the same moment as the rest, and orphan classification is
@@ -97,6 +101,11 @@ func readSnapshot(ctx context.Context, queries *db.Queries) (*snapshot, error) {
 	snap.imageChecks, err = qtx.ListImageChecks(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list image checks: %w", err)
+	}
+
+	snap.releaseChecks, err = qtx.ListImageReleaseChecks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list image release checks: %w", err)
 	}
 
 	snap.composeRows.Agents = snap.agents
@@ -156,6 +165,8 @@ type lookups struct {
 	// different images through a declared-image override, and a declared-ref lookup would pull one
 	// service's check result — failures included — onto the other's row.
 	checksByRef map[string][]db.ImageCheck
+	// releasesByRef is keyed the same way, and for the same reason.
+	releasesByRef map[string]db.ImageReleaseCheck
 	// imageDefaults are the configured label defaults the policy read applies.
 	imageDefaults labels.Defaults
 	// tasksByService groups a service's tasks, which is where its instances' images and nodes come
@@ -164,6 +175,18 @@ type lookups struct {
 	// composeAuthority is what each node's configured Compose projects declare. Nil when no
 	// declaration authority is available, which suppresses the orphan flag rather than guessing.
 	composeAuthority *consumers.ComposeAuthority
+}
+
+// release returns the release row for a resolved reference, or nil when release detection has not
+// answered for it. nil is the honest answer: an absent row means no release check has run, which
+// the projection reports as no release object rather than as "nothing newer".
+func (lkp *lookups) release(resolvedRef string) *db.ImageReleaseCheck {
+	row, ok := lkp.releasesByRef[resolvedRef]
+	if !ok {
+		return nil
+	}
+
+	return &row
 }
 
 func buildLookups(snap *snapshot, defaults labels.Defaults, presence SessionSource) *lookups {
@@ -177,12 +200,17 @@ func buildLookups(snap *snapshot, defaults labels.Defaults, presence SessionSour
 		nodeAgent:            make(map[string]string, len(snap.nodes)),
 		tasksByService:       make(map[string][]*db.Task),
 		checksByRef:          make(map[string][]db.ImageCheck),
+		releasesByRef:        make(map[string]db.ImageReleaseCheck, len(snap.releaseChecks)),
 		imageDefaults:        defaults,
 	}
 
 	for idx := range snap.imageChecks {
 		ref := snap.imageChecks[idx].ImageRef
 		lkp.checksByRef[ref] = append(lkp.checksByRef[ref], snap.imageChecks[idx])
+	}
+
+	for idx := range snap.releaseChecks {
+		lkp.releasesByRef[snap.releaseChecks[idx].ImageRef] = snap.releaseChecks[idx]
 	}
 
 	for idx := range snap.agents {

@@ -65,9 +65,13 @@ type workloadJSON struct {
 	Protected       bool     `json:"protected"`
 	RefreshBlocked  *string  `json:"refreshBlockedReason"`
 	RefreshCommand  []string `json:"refreshCommand"`
-	Flags           []string `json:"flags"`
-	Nodes           []string `json:"nodes"`
-	Stale           bool     `json:"stale"`
+	Release         *struct {
+		Status       string `json:"status"`
+		PolicySource string `json:"policySource"`
+	} `json:"release"`
+	Flags []string `json:"flags"`
+	Nodes []string `json:"nodes"`
+	Stale bool     `json:"stale"`
 }
 
 type listJSON struct {
@@ -75,9 +79,10 @@ type listJSON struct {
 	Total    int            `json:"total"`
 	Projects []string       `json:"projects"`
 	Counts   struct {
-		All              int `json:"all"`
-		NeedsAttention   int `json:"needsAttention"`
-		UpdatesAvailable int `json:"updatesAvailable"`
+		All               int `json:"all"`
+		NeedsAttention    int `json:"needsAttention"`
+		UpdatesAvailable  int `json:"updatesAvailable"`
+		ReleasesAvailable int `json:"releasesAvailable"`
 	} `json:"counts"`
 }
 
