@@ -330,13 +330,17 @@ describe('DashboardPage maintenance opportunities', () => {
     await flushPromises()
 
     const section = wrapper.find('[aria-label="Available maintenance"]')
+    // The demo fixtures carry two workloads on a newer major as of v0.7 — a healthy one and one
+    // whose agent is offline — so the section shows the informational rows beside the actionable
+    // ones.
     expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text())).toEqual([
       'traefik · Digest refresh available',
       'payments · Digest refresh available',
+      'postgres · New major available — 16.2 → 17.0',
+      'redis-cache · New major available — 7.2 → 7.4',
       'prune · Prune preview available',
     ])
-    expect(section.text()).not.toContain('redis-cache')
-    expect(section.text()).not.toContain('New major available')
+    expect(section.text()).toContain('Runhold will not upgrade')
   })
 })
 

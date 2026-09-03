@@ -23,7 +23,7 @@
 import type { components } from '@/api/types.gen'
 import { slugToId } from './ids'
 import { relativeToISO, DEMO_NOW } from './time'
-import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget, DLNodePrune } from './dataset'
+import type { DLWorkloadForensics, DLImageEntry, DLMaintenanceJob, DLMaintenanceTarget, DLNodePrune, DLRelease } from './dataset'
 import { ApiError } from '@/api/errors'
 import { DL } from './dataset'
 import { formatPruneResultDetail } from '@/lib/pruneFormat'
@@ -133,7 +133,8 @@ function getServiceMode(mode?: string): Service['mode'] {
 
 type UpdateState = Service['updateState']
 const validUpdateStates: ReadonlySet<string> = new Set([
-  'current', 'update-available', 'pinned', 'semver-pinned', 'monitor', 'auth-failed',
+  'current', 'update-available', 'major-available', 'pinned', 'semver-pinned', 'monitor',
+  'auth-failed',
 ])
 
 function getServiceUpdateState(_status: string, update: string): UpdateState {
@@ -141,8 +142,36 @@ function getServiceUpdateState(_status: string, update: string): UpdateState {
   // intelligence states — omit them until a dedicated service-update-status field exists.
   if (!update || update === 'current') return null
   if (update === 'available') return 'update-available'
+  // The prototype's own word for the state release detection produces (D1): the workload is
+  // current on its own reference and a newer major exists behind another one.
+  if (update === 'major') return 'major-available'
   if (update === 'registry-auth') return 'auth-failed'
   return validUpdateStates.has(update) ? (update as NonNullable<UpdateState>) : null
+}
+
+// The D1 overlay, as the controller applies it: a workload settled on its own reference, with a
+// newer major behind a different one, reads as major-available. States with something more
+// actionable to say — an available digest, a registry failure — outrank it and are left alone.
+const OVERLAY_ELIGIBLE: ReadonlySet<string> = new Set([
+  'current', 'monitor', 'pinned', 'semver-pinned',
+])
+
+// `update` is the fixture's own word, because a null state is two different things here: a workload
+// that is genuinely current, and one whose transient Docker state getServiceUpdateState omits. Only
+// the first is settled on its reference, and only a settled workload is raised.
+function overlayRelease(
+  state: UpdateState,
+  release: DLRelease | undefined,
+  update: string,
+): UpdateState {
+  if (release?.status !== 'major-available') return state
+
+  const known = state ?? null
+  const settled = known === null
+    ? (update === '' || update === 'current')
+    : OVERLAY_ELIGIBLE.has(known)
+
+  return settled ? 'major-available' : state
 }
 
 function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DLWorkloadForensics } {
@@ -155,7 +184,8 @@ function toService(w: (typeof DL.workloads)[number]): Service & { forensics?: DL
     mode: getServiceMode(w.mode),
     replicasDesired: w.replicas[1],
     replicasRunning: w.replicas[0],
-    updateState: getServiceUpdateState(w.status, w.update),
+    updateState: overlayRelease(getServiceUpdateState(w.status, w.update), w.release, w.update),
+    release: w.release,
     stackName: w.stack ?? w.compose ?? null,
     labels: w.labels ?? {},
     collectedAt: DEMO_NOW,
@@ -857,12 +887,15 @@ function servicePlacement(svc: Service): { nodes: string[]; agentIds: string[] }
 // fixtures carry on the forensics block, and is a different question from image freshness.
 function serviceImageFacts(
   svc: Service,
-): Pick<Workload, 'imageRef' | 'imageDigest' | 'imageState' | 'updateState' | 'rolloutState'> {
+): Pick<Workload, 'imageRef' | 'imageDigest' | 'imageState' | 'updateState' | 'release' | 'rolloutState'> {
   return {
     imageRef: svc.imageRef,
     imageDigest: svc.imageDigest ?? null,
     imageState: 'uniform',
     updateState: svc.updateState ?? null,
+    // Release detection answers per image reference, so a workload reports its service's answer
+    // rather than one of its own.
+    release: svc.release,
     rolloutState: (svc as { forensics?: DLWorkloadForensics }).forensics?.updateState ?? null,
   }
 }
@@ -987,6 +1020,23 @@ function composeRefreshAvailability(
   }
 }
 
+// The image answers for a container-backed workload, from the fixture workload behind its group.
+// Mixed images have neither: release detection answers per image reference, and a group running
+// several has no single one to answer about.
+function containerImageAnswers(
+  declared: (typeof DL.workloads)[number] | undefined,
+  mixed: boolean,
+): Pick<Workload, 'updateState' | 'release'> {
+  if (mixed) return { updateState: null, release: undefined }
+
+  const update = declared?.update ?? ''
+
+  return {
+    updateState: overlayRelease(getServiceUpdateState('', update), declared?.release, update),
+    release: declared?.release,
+  }
+}
+
 function containerToWorkload(cont: Container, group: Container[]): Workload {
   const agentIds = uniqueStrings(group.map(c => c.agentId))
   const running = group.filter(c => c.status === 'running').length
@@ -1011,9 +1061,7 @@ function containerToWorkload(cont: Container, group: Container[]): Workload {
     replicasDesired: group.length,
     replicasRunning: running,
     imageDigest: null,
-    updateState: images.imageState === 'mixed'
-      ? null
-      : getServiceUpdateState('', declared?.update ?? ''),
+    ...containerImageAnswers(declared, images.imageState === 'mixed'),
     rolloutState: null,
     flags: stale ? ['agent-offline'] : [],
     nodes: uniqueStrings(group.map(c => nodeHostname(c.nodeId))),
@@ -1372,6 +1420,7 @@ function toImage(entry: DLImageEntry): Image {
   const updateMap: Record<string, Image['updateState']> = {
     available: 'update-available',
     current: 'current',
+    major: 'major-available',
     pinned: 'pinned',
     monitor: 'monitor',
     'registry-auth': 'auth-failed',
@@ -1389,7 +1438,17 @@ function toImage(entry: DLImageEntry): Image {
     remoteDigest: entry.digest ?? null,
     indexDigest: null,
     platforms: entry.platform ? [entry.platform] : [],
-    updateState: updateMap[entry.update ?? ''] ?? null,
+    // Overlaid like every other surface: the controller applies the release rule per user and then
+    // folds, and a single-user image that is current with a newer major comes back major-available.
+    updateState: overlayRelease(
+      updateMap[entry.update ?? ''] ?? null,
+      entry.release,
+      entry.update ?? '',
+    ),
+    // The fixture's own object, not one derived from the prototype's major/from/to shorthand: a
+    // derivation could only ever say major-available, and the Images tab has to report the same
+    // answer for a reference that every other surface reports.
+    release: entry.release,
     policySource: entry.policy ? 'label' : 'default',
     failureClass: entry.update === 'registry-auth' ? 'auth' : null,
     failureDetail: entry.update === 'registry-auth' ? 'registry authentication failed' : null,

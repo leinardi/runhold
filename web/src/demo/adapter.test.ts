@@ -174,3 +174,147 @@ describe('demo workloads projection', () => {
     expect(page.items).toHaveLength(page.total)
   })
 })
+
+// Release detection is the one v0.7 signal the whole console reads — the workload badge, the detail
+// panel, the Images tab, the dashboard row and the filter-bar chip all render the same object — so
+// the fixtures have to carry it the way the API reports it.
+describe('demo release fixtures', () => {
+  let adapter: typeof import('./adapter')
+
+  beforeAll(async () => {
+    adapter = await import('./adapter')
+  })
+
+  it('shows the canonical case: a healthy workload, current on its reference, a newer major elsewhere', () => {
+    const services = adapter.listServicesData(new URLSearchParams({ limit: '500' })).items
+    const postgres = services.find(service => service.name === 'postgres')
+
+    expect(postgres?.release?.status).toBe('major-available')
+    expect(postgres?.release?.runningTag).toBe('16.2')
+    expect(postgres?.release?.latestMajor).toBe('17.0')
+    expect(postgres?.replicasRunning).toBe(postgres?.replicasDesired)
+    // The D1 overlay: a workload settled on its own reference is raised to major-available.
+    expect(postgres?.updateState).toBe('major-available')
+  })
+
+  it('gives one service a newer major, with both versions', () => {
+    const services = adapter.listServicesData(new URLSearchParams({ limit: '500' })).items
+    const onMajor = services.filter(service => service.release?.status === 'major-available')
+
+    expect(onMajor.map(service => service.name).sort()).toEqual(['postgres', 'redis-cache'])
+    const redis = onMajor.find(service => service.name === 'redis-cache')
+    expect(redis?.release?.runningTag).toBe('7.2')
+    expect(redis?.release?.latestMajor).toBe('7.4')
+    expect(redis?.updateState).toBe('major-available')
+  })
+
+  // A failed check is a different answer from "nothing newer", and it is the one that exercises
+  // the neutral pill and the failure copy. It also rides a Compose workload, the only path that
+  // reaches ContainerWorkloadDetail's release panel.
+  it('gives a Compose workload a failed release check', () => {
+    const jellyfin = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+      .find(item => item.name === 'jellyfin')
+
+    expect(jellyfin?.type).toBe('compose')
+    expect(jellyfin?.release?.status).toBe('check-failed')
+    expect(jellyfin?.release?.failureClass).toBe('rate_limited')
+  })
+
+  // A newer minor never changes the update state — that is the whole reason the release object is
+  // separate from it — so a fixture on one proves the two answers stay apart.
+  it('gives another service a newer minor without touching its update state', () => {
+    const services = adapter.listServicesData(new URLSearchParams({ limit: '500' })).items
+    const qbittorrent = services.find(service => service.name === 'qbittorrent')
+
+    expect(qbittorrent?.release?.status).toBe('minor-available')
+    expect(qbittorrent?.release?.candidates.map(candidate => candidate.tag)).toEqual([
+      '5.2.0',
+      '5.1.5',
+    ])
+    expect(qbittorrent?.updateState).not.toBe('major-available')
+  })
+
+  it('carries the release onto the workload projection and the chip count', () => {
+    const page = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' }))
+    const withRelease = page.items.filter(item => item.release)
+
+    expect(withRelease.map(item => item.name).sort())
+      .toEqual(['internal-api', 'jellyfin', 'postgres', 'qbittorrent', 'redis-cache'])
+    // A failed check is not an available release, so the two carrying one are not counted.
+    expect(page.counts.releasesAvailable).toBe(3)
+  })
+
+  it('filters the workload list by the New release chip', () => {
+    const filtered = adapter.listWorkloadsData(
+      new URLSearchParams({ limit: '500', chip: 'newRelease' }),
+    )
+
+    expect(filtered.items.map(item => item.name).sort())
+      .toEqual(['postgres', 'qbittorrent', 'redis-cache'])
+  })
+
+  // One reference has one answer. A tab that derived its own would disagree with the workload
+  // surfaces about the same image, which is the contradiction the object exists to prevent.
+  it.each([
+    ['redis:7.2', 'major-available', '7.4', 'major-available'],
+    // Current on its own reference, raised by the same overlay the controller applies before it
+    // folds an image row across its users.
+    ['postgres:16.2', 'major-available', '17.0', 'major-available'],
+    // A newer minor never moves the update state, whatever it is.
+    ['qbittorrent:5.1.4', 'minor-available', undefined, 'pinned'],
+    ['ghcr.io/acme/internal-api:2.4', 'check-failed', undefined, 'auth-failed'],
+  ])('reports the same answer for %s on the Images tab', (ref, status, latestMajor, updateState) => {
+    const image = adapter.listImagesData().items.find(item => item.imageRef === ref)
+
+    expect(image?.release?.status).toBe(status)
+    expect(image?.release?.latestMajor).toBe(latestMajor)
+    expect(image?.updateState).toBe(updateState)
+  })
+
+  // One reference, one answer, on both the row and the workload that uses it — including the
+  // policy source, which a single active user reports as its own.
+  it.each(['qbittorrent:5.1.4', 'ghcr.io/acme/internal-api:2.4'])(
+    'agrees with the workload behind %s about its policy source',
+    (ref) => {
+      const image = adapter.listImagesData().items.find(item => item.imageRef === ref)
+      const workload = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+        .find(item => item.imageRef === ref)
+
+      expect(image?.release?.policySource).toBe(workload?.release?.policySource)
+      expect(image?.release?.status).toBe(workload?.release?.status)
+    },
+  )
+
+  it('agrees with the workload surfaces about a reference they both report', () => {
+    const image = adapter.listImagesData().items
+      .find(item => item.imageRef === 'qbittorrent:5.1.4')
+    const workload = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+      .find(item => item.name === 'qbittorrent')
+
+    expect(image?.release?.status).toBe(workload?.release?.status)
+    expect(image?.release?.candidates.map(candidate => candidate.tag))
+      .toEqual(workload?.release?.candidates.map(candidate => candidate.tag))
+  })
+
+  // DL is asserted into its type rather than parsed, so a fixture with a bad status or a missing
+  // running tag would reach the UI with nothing to stop it.
+  it('states every release fixture in the shape the API reports', () => {
+    const statuses = new Set([
+      'none', 'patch-available', 'minor-available', 'major-available',
+      'scheme-not-understood', 'check-failed', 'digest-pinned', 'disabled',
+    ])
+
+    const releases = [
+      ...adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items,
+      ...adapter.listImagesData().items,
+    ].map(item => item.release).filter(release => release !== undefined)
+
+    expect(releases.length).toBeGreaterThan(0)
+
+    for (const release of releases) {
+      expect(statuses).toContain(release.status)
+      expect(release.runningTag).toBeTruthy()
+      expect(Array.isArray(release.candidates)).toBe(true)
+    }
+  })
+})

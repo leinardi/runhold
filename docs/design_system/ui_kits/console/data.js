@@ -216,7 +216,15 @@ window.DL = (function() {
         dest: "/downloads",
         ro: false
       }],
-      releases: ["5.1.5 available", "5.2.0 available"]
+      releases: ["5.1.5 available", "5.2.0 available"],
+      release: {
+        status: "minor-available",
+        runningTag: "5.1.4",
+        latestPatch: "5.1.5",
+        latestMinor: "5.2.0",
+        candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }],
+        policySource: "default"
+      }
     }),
     wl({
       id: "jellyfin", type: "Compose", status: "running", update: "available", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
@@ -225,7 +233,15 @@ window.DL = (function() {
       compose: "media", composeService: "jellyfin", created: "2026-01-22",
       imageId: "sha256:b1d7e9…", ports: [{ published: 8096, target: 8096, proto: "tcp" }], networks: ["media_default"],
       mounts: [{ type: "volume", src: "jellyfin_config", dest: "/config", ro: false }, { type: "bind", src: "/srv/media", dest: "/media", ro: true }],
-      envNames: ["JELLYFIN_PublishedServerUrl"], labels: { "com.docker.compose.project": "media", "com.docker.compose.service": "jellyfin" }
+      envNames: ["JELLYFIN_PublishedServerUrl"], labels: { "com.docker.compose.project": "media", "com.docker.compose.service": "jellyfin" },
+      release: {
+        status: "check-failed",
+        runningTag: "10.9",
+        candidates: [],
+        policySource: "default",
+        failureClass: "rate_limited",
+        failureDetail: "registry asked for a backoff before the tag list could be read"
+      }
     }),
     wl({
       id: "postgres",
@@ -248,7 +264,14 @@ window.DL = (function() {
       mounts: [{ type: "volume", src: "pg_data", dest: "/var/lib/postgresql/data", ro: false }],
       envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
       secrets: ["pg_password"],
-      labels: { "com.docker.stack.namespace": "core" }
+      labels: { "com.docker.stack.namespace": "core" },
+      release: {
+        status: "major-available",
+        runningTag: "16.2",
+        latestMajor: "17.0",
+        candidates: [{ tag: "17.0", kind: "major" }],
+        policySource: "default"
+      }
     }),
     wl({
       id: "redis-cache",
@@ -256,6 +279,13 @@ window.DL = (function() {
       status: "failed",
       update: "major",
       major: ["7.2", "7.4"],
+      release: {
+        status: "major-available",
+        runningTag: "7.2",
+        latestMajor: "7.4",
+        candidates: [{ tag: "7.4", kind: "major" }],
+        policySource: "default"
+      },
       image: "redis:7.2",
       replicas: [0, 1],
       nodes: ["helios"],
@@ -417,7 +447,15 @@ window.DL = (function() {
       networks: ["core_default"],
       envNames: ["API_BASE_URL"],
       secrets: ["registry_token"],
-      labels: { "com.docker.stack.namespace": "core" }
+      labels: { "com.docker.stack.namespace": "core" },
+      release: {
+        status: "check-failed",
+        runningTag: "2.4",
+        candidates: [],
+        policySource: "default",
+        failureClass: "auth",
+        failureDetail: "registry rejected the credential before the tag list could be read"
+      }
     }),
     /* Digest-pinned (immutable) — the declared reference is a digest, so no
        same-reference refresh is even possible. */
@@ -1266,7 +1304,14 @@ window.DL = (function() {
         update: "major",
         from: "7.2",
         to: "7.4",
-        policy: "Auto-refresh"
+        policy: "Auto-refresh",
+        release: {
+          status: "major-available",
+          runningTag: "7.2",
+          latestMajor: "7.4",
+          candidates: [{ tag: "7.4", kind: "major" }],
+          policySource: "default"
+        }
       },
       {
         ref: "postgres:16.2",
@@ -1275,7 +1320,14 @@ window.DL = (function() {
         platform: "linux/amd64",
         usedBy: 1,
         update: "current",
-        policy: "Auto-refresh"
+        policy: "Auto-refresh",
+        release: {
+          status: "major-available",
+          runningTag: "16.2",
+          latestMajor: "17.0",
+          candidates: [{ tag: "17.0", kind: "major" }],
+          policySource: "default"
+        }
       },
       {
         ref: "qbittorrent:5.1.4",
@@ -1284,7 +1336,15 @@ window.DL = (function() {
         platform: "linux/amd64",
         usedBy: 1,
         update: "pinned",
-        policy: "Pinned"
+        policy: "Pinned",
+        release: {
+          status: "minor-available",
+          runningTag: "5.1.4",
+          latestPatch: "5.1.5",
+          latestMinor: "5.2.0",
+          candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }],
+          policySource: "default"
+        }
       },
       {
         ref: "ghcr.io/acme/internal-api:2.4",
@@ -1293,7 +1353,15 @@ window.DL = (function() {
         platform: "linux/arm64",
         usedBy: 1,
         update: "registry-auth",
-        policy: "Auto-refresh"
+        policy: "Auto-refresh",
+        release: {
+          status: "check-failed",
+          runningTag: "2.4",
+          candidates: [],
+          policySource: "default",
+          failureClass: "auth",
+          failureDetail: "registry rejected the credential before the tag list could be read"
+        }
       }
     ]
   };

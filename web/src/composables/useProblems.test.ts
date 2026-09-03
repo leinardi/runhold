@@ -459,7 +459,10 @@ describe('useProblems / problems computed', () => {
     expect(services.find((service) => service.name === 'internal-api')?.updateState).toBe('auth-failed')
     expect(services.find((service) => service.name === 'traefik')?.updateState).toBe('update-available')
     expect(services.find((service) => service.name === 'payments')?.updateState).toBe('update-available')
-    expect(services.find((service) => service.name === 'redis-cache')?.updateState).toBeNull()
+    // v0.7: the fixture's newer major is a real state now, and it is deliberately not a problem —
+    // the list below is unchanged, because a version that exists elsewhere is not an incident.
+    expect(services.find((service) => service.name === 'redis-cache')?.updateState)
+      .toBe('major-available')
 
     expect(problems.value.map((problem) => problem.title)).toEqual([
       'redis-cache',

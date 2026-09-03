@@ -24,6 +24,13 @@
 
 import rawDataJs from 'virtual:demo-data'
 
+import type { components } from '@/api/types.gen'
+
+// The release answer, in the shape the API reports it. The fixtures state it directly rather than
+// in the prototype's own `major`/`releases` shorthand: the Vue app renders the API's object, and a
+// second shape here would be a second thing to keep true.
+export type DLRelease = components['schemas']['ReleaseInfo']
+
 // [count, human-readable size] — the design-system prototype's compact tuple form for a single
 // prune category (docs/design_system/ui_kits/console/data.js).
 export type DLPruneCategory = [count: number, size: string]
@@ -100,8 +107,7 @@ export interface DLWorkload {
   logsAvailable?: boolean
   compose?: string
   composeService?: string
-  releases?: string[]
-  major?: [string, string]
+  release?: DLRelease
   stale?: boolean
   lastSeen?: string
   health?: string
@@ -216,6 +222,7 @@ export interface DLImageEntry {
   policy?: string
   from?: string
   to?: string
+  release?: DLRelease
 }
 
 export interface DLResources {
