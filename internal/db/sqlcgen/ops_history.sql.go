@@ -152,6 +152,37 @@ func (q *Queries) InsertOpsRun(ctx context.Context, arg InsertOpsRunParams) erro
 	return err
 }
 
+const latestOpsRunByJobType = `-- name: LatestOpsRunByJobType :one
+SELECT id, run_id, job_name, job_type, trigger, actor, status, dry_run,
+       started_at, ended_at, summary_json, detail_json
+FROM ops_history
+WHERE job_type = ?
+ORDER BY id DESC
+LIMIT 1
+`
+
+// The most recent run of one job type, whatever its outcome. The controller-status endpoint reports
+// the last scan, and a failed scan is as much an answer as a successful one.
+func (q *Queries) LatestOpsRunByJobType(ctx context.Context, jobType string) (OpsHistory, error) {
+	row := q.db.QueryRowContext(ctx, latestOpsRunByJobType, jobType)
+	var i OpsHistory
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.JobName,
+		&i.JobType,
+		&i.Trigger,
+		&i.Actor,
+		&i.Status,
+		&i.DryRun,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.SummaryJson,
+		&i.DetailJson,
+	)
+	return i, err
+}
+
 const latestOpsRunPerJob = `-- name: LatestOpsRunPerJob :many
 SELECT id, run_id, job_name, job_type, trigger, actor, status, dry_run,
        started_at, ended_at, summary_json, detail_json

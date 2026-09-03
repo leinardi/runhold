@@ -21,12 +21,23 @@ import { apiFetch } from './client'
 import type { components } from './types.gen'
 
 export type ServerInfo = components['schemas']['ServerInfo']
+export type ControllerStatus = components['schemas']['ControllerStatus']
 
 export const serverKeys = {
   all: ['server'] as const,
   info: () => [...serverKeys.all, 'info'] as const,
+  controllerStatus: () => [...serverKeys.all, 'controller-status'] as const,
 }
 
 export function getServerInfo(signal?: AbortSignal): Promise<ServerInfo> {
   return apiFetch<ServerInfo>('/api/server/info', { signal })
+}
+
+// The controller's own health. A rejected promise means the controller is unreachable; a resolved
+// one carrying db.ok false means it is answering while something behind it is broken. The two are
+// different states in the console, which is why this endpoint never reports a dependency failure
+// as an HTTP error.
+// fallow-ignore-next-line unused-export
+export function getControllerStatus(signal?: AbortSignal): Promise<ControllerStatus> {
+  return apiFetch<ControllerStatus>('/api/controller/status', { signal })
 }

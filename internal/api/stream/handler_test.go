@@ -131,3 +131,57 @@ func TestEventsHandler_ContextCancel_ClosesConnection(t *testing.T) {
 		t.Error("expected error after server close, got nil")
 	}
 }
+
+// TestEventsHandler_BeatsEvenOnAQuietStream is what the heartbeat is for: a cluster where nothing
+// happens produces no events, and without a beat a browser cannot tell that from a socket that
+// died. The beat is written by the same loop that writes events, so it also proves the connection
+// is still being served rather than merely open.
+func TestEventsHandler_BeatsEvenOnAQuietStream(t *testing.T) {
+	t.Parallel()
+
+	hdl := stream.NewWithHeartbeatInterval(eventbus.New(), 20*time.Millisecond)
+
+	srv := httptest.NewServer(http.HandlerFunc(hdl.EventsHandler))
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
+	conn, _, err := websocket.Dial(ctx, "ws"+srv.URL[len("http"):], nil)
+	if err != nil {
+		t.Fatalf("websocket dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	var beat struct {
+		Type string    `json:"type"`
+		Ts   time.Time `json:"ts"`
+	}
+
+	readErr := wsjson.Read(ctx, conn, &beat)
+	if readErr != nil {
+		t.Fatalf("read heartbeat: %v", readErr)
+	}
+
+	if beat.Type != "stream.heartbeat" {
+		t.Errorf("type = %q, want stream.heartbeat", beat.Type)
+	}
+
+	// The timestamp is what a client compares against its own clock to call the stream overdue, so
+	// a beat without one says only that something arrived.
+	if beat.Ts.IsZero() {
+		t.Error("heartbeat carries no timestamp")
+	}
+}
+
+// TestHeartbeatInterval_IsWhatTheStatusEndpointAdvertises: the browser decides "overdue" from the
+// interval the controller reports, so the two have to be the same number.
+func TestHeartbeatInterval_IsWhatTheStatusEndpointAdvertises(t *testing.T) {
+	t.Parallel()
+
+	if stream.HeartbeatInterval != 15*time.Second {
+		t.Errorf("HeartbeatInterval = %s, want 15s (D7)", stream.HeartbeatInterval)
+	}
+}

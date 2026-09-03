@@ -36,6 +36,7 @@ import (
 	apiAudit "github.com/leinardi/runhold/internal/api/audit"
 	"github.com/leinardi/runhold/internal/api/configs"
 	"github.com/leinardi/runhold/internal/api/containers"
+	"github.com/leinardi/runhold/internal/api/controllerstatus"
 	apiImages "github.com/leinardi/runhold/internal/api/images"
 	apiJobs "github.com/leinardi/runhold/internal/api/jobs"
 	apiLogs "github.com/leinardi/runhold/internal/api/logs"
@@ -86,38 +87,57 @@ const (
 
 // Server wraps an http.Server with chi routing.
 type Server struct {
-	httpSrv            *http.Server
-	auditor            audit.Auditor
-	authCfg            config.AuthConfig
-	metricsCfg         config.MetricsConfig
-	imagePolicyDefault string
-	registryHosts      []string
-	queries            *db.Queries
-	agentsHdl          *agents.Handler
-	nodesHdl           *nodes.Handler
-	servicesHdl        *services.Handler
-	tasksHdl           *tasks.Handler
-	containersHdl      *containers.Handler
-	workloadsHdl       *workloads.Handler
-	networksHdl        *networks.Handler
-	volumesHdl         *volumes.Handler
-	configsHdl         *configs.Handler
-	secretsHdl         *secrets.Handler
-	quarantinesHdl     *quarantines.Handler
-	logsHdl            *apiLogs.Handler
-	streamHdl          *stream.Handler
-	terminalHdl        *apiTerminal.Handler
-	auditHdl           *apiAudit.Handler
-	imagesHdl          *apiImages.Handler
-	jobsHdl            *apiJobs.Handler
-	engine             *imagecheck.Engine
-	hub                *hub.Hub
-	dispatcher         *dispatcher.Dispatcher
-	runner             *maintenance.Runner
-	scheduler          *scheduler.Scheduler
-	notifier           *notify.Notifier
-	sinkStatus         audit.SinkStatusProvider
-	bus                *eventbus.Bus
+	httpSrv             *http.Server
+	auditor             audit.Auditor
+	authCfg             config.AuthConfig
+	metricsCfg          config.MetricsConfig
+	imagePolicyDefault  string
+	registryHosts       []string
+	queries             *db.Queries
+	agentsHdl           *agents.Handler
+	nodesHdl            *nodes.Handler
+	servicesHdl         *services.Handler
+	tasksHdl            *tasks.Handler
+	containersHdl       *containers.Handler
+	workloadsHdl        *workloads.Handler
+	networksHdl         *networks.Handler
+	volumesHdl          *volumes.Handler
+	configsHdl          *configs.Handler
+	secretsHdl          *secrets.Handler
+	quarantinesHdl      *quarantines.Handler
+	logsHdl             *apiLogs.Handler
+	streamHdl           *stream.Handler
+	terminalHdl         *apiTerminal.Handler
+	auditHdl            *apiAudit.Handler
+	controllerStatusHdl *controllerstatus.Handler
+	imagesHdl           *apiImages.Handler
+	jobsHdl             *apiJobs.Handler
+	engine              *imagecheck.Engine
+	hub                 *hub.Hub
+	dispatcher          *dispatcher.Dispatcher
+	runner              *maintenance.Runner
+	scheduler           *scheduler.Scheduler
+	notifier            *notify.Notifier
+	sinkStatus          audit.SinkStatusProvider
+	bus                 *eventbus.Bus
+}
+
+// newControllerStatus builds the controller-status handler and, when the auditor can report sink
+// health, hands it the same provider /readyz reads — so an authenticated diagnostic and the
+// unauthenticated probe answer with one set of facts rather than two.
+//
+// startedAt is taken here rather than in main: this is the moment the controller became able to
+// serve, which is what an uptime read off a status endpoint should mean.
+//
+//nolint:ireturn // the sink provider is an interface by design; this returns what the server holds
+func newControllerStatus(
+	queries *db.Queries,
+	auditor audit.Auditor,
+) (*controllerstatus.Handler, audit.SinkStatusProvider) {
+	provider, _ := auditor.(audit.SinkStatusProvider)
+	hdl := controllerstatus.New(queries, queries, provider, time.Now())
+
+	return hdl, provider
 }
 
 // busAuditor wraps an Auditor and publishes audit events to the event bus
@@ -277,6 +297,7 @@ func New(
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
 	terminalHdl := apiTerminal.New(terminalMgr, terminalCfg)
 	auditHdl := apiAudit.New(queries)
+	controllerStatusHdl, sinkStatus := newControllerStatus(queries, auditor)
 
 	jobs, jobsErr := maintenance.JobsFromConfig(&maintenanceCfg)
 	if jobsErr != nil {
@@ -319,41 +340,39 @@ func New(
 	notifier.SetReleaseWatermarkRecorder(releaseWatermarkRecorder{queries: queries})
 
 	srv := &Server{
-		auditor:            wrappedAuditor,
-		authCfg:            authCfg,
-		metricsCfg:         metricsCfg,
-		imagePolicyDefault: imageCfg.UpdatePolicy,
-		registryHosts:      registryHosts,
-		queries:            queries,
-		agentsHdl:          agentsHdl,
-		nodesHdl:           nodesHdl,
-		servicesHdl:        servicesHdl,
-		tasksHdl:           tasksHdl,
-		containersHdl:      containersHdl,
-		workloadsHdl:       workloadsHdl,
-		networksHdl:        networksHdl,
-		volumesHdl:         volumesHdl,
-		configsHdl:         configsHdl,
-		secretsHdl:         secretsHdl,
-		quarantinesHdl:     quarantinesHdl,
-		logsHdl:            logsHdl,
-		streamHdl:          streamHdl,
-		terminalHdl:        terminalHdl,
-		auditHdl:           auditHdl,
-		imagesHdl:          imagesHdl,
-		jobsHdl:            jobsHdl,
-		engine:             engine,
-		hub:                agentHub,
-		dispatcher:         agentDispatcher,
-		runner:             runner,
-		bus:                bus,
-		scheduler:          sched,
-		notifier:           notifier,
+		auditor:             wrappedAuditor,
+		authCfg:             authCfg,
+		metricsCfg:          metricsCfg,
+		imagePolicyDefault:  imageCfg.UpdatePolicy,
+		registryHosts:       registryHosts,
+		queries:             queries,
+		agentsHdl:           agentsHdl,
+		nodesHdl:            nodesHdl,
+		servicesHdl:         servicesHdl,
+		tasksHdl:            tasksHdl,
+		containersHdl:       containersHdl,
+		workloadsHdl:        workloadsHdl,
+		networksHdl:         networksHdl,
+		volumesHdl:          volumesHdl,
+		configsHdl:          configsHdl,
+		secretsHdl:          secretsHdl,
+		quarantinesHdl:      quarantinesHdl,
+		logsHdl:             logsHdl,
+		streamHdl:           streamHdl,
+		terminalHdl:         terminalHdl,
+		auditHdl:            auditHdl,
+		controllerStatusHdl: controllerStatusHdl,
+		sinkStatus:          sinkStatus,
+		imagesHdl:           imagesHdl,
+		jobsHdl:             jobsHdl,
+		engine:              engine,
+		hub:                 agentHub,
+		dispatcher:          agentDispatcher,
+		runner:              runner,
+		bus:                 bus,
+		scheduler:           sched,
+		notifier:            notifier,
 	}
-	if provider, ok := auditor.(audit.SinkStatusProvider); ok {
-		srv.sinkStatus = provider
-	}
-
 	srv.httpSrv = &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           srv.buildRouter(),
@@ -686,6 +705,9 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 			protectedRouter.Get("/me", srv.handleMe)
 			protectedRouter.Get("/server/info", srv.handleServerInfo)
+			// Any viewer may ask: the answer is the controller's own health, and a client that
+			// cannot read it has no way to tell "degraded" from "gone".
+			protectedRouter.Get("/controller/status", srv.controllerStatusHdl.Status)
 
 			// _debug/audit lets any authenticated viewer write an arbitrary successful audit
 			// event — it exists only so e2e tests can generate audit rows without driving a

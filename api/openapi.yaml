@@ -1829,6 +1829,106 @@ components:
           type: string
           description: "Role granted: viewer or admin."
 
+    ControllerStatus:
+      type: object
+      description: >-
+        What the controller can say about its own health. Always returned with `200` when the
+        process can serve HTTP at all: a failed request means the controller is unreachable, and a
+        `200` carrying `db.ok: false` means it is reachable but degraded. Reporting a broken
+        dependency as a `5xx` would collapse those two into one.
+      required: [version, startedAt, uptimeSeconds, db, agents, lastScan, auditSinks, stream]
+      properties:
+        version:
+          type: string
+          description: The controller build, from the version stamped into the binary.
+        startedAt:
+          type: string
+          format: date-time
+        uptimeSeconds:
+          type: integer
+          format: int64
+        db:
+          type: object
+          required: [ok]
+          properties:
+            ok:
+              type: boolean
+            latencyMs:
+              type: number
+              format: double
+              description: Round trip of the liveness check, present only when it succeeded.
+            error:
+              type: string
+              description: >-
+                A class, never a driver message: this endpoint is readable by any viewer, and a raw
+                error can carry a file path or a connection string. One of `timeout`, `canceled`,
+                `unavailable`, `unconfigured` or `query_failed`.
+        agents:
+          type: object
+          nullable: true
+          description: >-
+            The fleet in four numbers, or null when the count could not be read. Null rather than
+            zeros, because "no agents enrolled" and "could not ask" are different answers.
+          required: [total, online, degraded, offline]
+          properties:
+            total:
+              type: integer
+              format: int64
+            online:
+              type: integer
+              format: int64
+            degraded:
+              type: integer
+              format: int64
+            offline:
+              type: integer
+              format: int64
+        lastScan:
+          type: object
+          nullable: true
+          description: >-
+            The most recent image scan run, whatever its outcome, or null when none has run or the
+            lookup failed.
+          required: [runId, status]
+          properties:
+            runId:
+              type: string
+            status:
+              type: string
+            finishedAt:
+              type: string
+              format: date-time
+        auditSinks:
+          type: array
+          description: The same sink health `/readyz` reports, for an operator comparing the two.
+          items:
+            type: object
+            required: [type, target, healthy]
+            properties:
+              type:
+                type: string
+              target:
+                type: string
+              healthy:
+                type: boolean
+              lastError:
+                type: string
+              lastAttempt:
+                type: string
+                format: date-time
+              dropped:
+                type: integer
+                format: int64
+        stream:
+          type: object
+          description: >-
+            How often the event stream beats, so a client decides "overdue" from the server's own
+            interval rather than from a constant of its own.
+          required: [heartbeatIntervalSeconds]
+          properties:
+            heartbeatIntervalSeconds:
+              type: integer
+
     ServerInfo:
       type: object
       required: [authMode, imagePolicyDefault, registryHosts]
@@ -3998,6 +4098,26 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/controller/status:
+    get:
+      tags: [server]
+      summary: Controller health for the browser connection model
+      operationId: getControllerStatus
+      description: >
+        Diagnostics the console reads to tell a controller that is gone from one that is answering
+        while something behind it is broken. Answers `200` whenever the HTTP layer can run;
+        dependency failures are reported inside the body, never as a `5xx`. `/readyz` remains the
+        unauthenticated probe and is unchanged.
+      responses:
+        "200":
+          description: Controller status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControllerStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/server/info:
     get:

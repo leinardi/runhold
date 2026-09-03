@@ -2592,6 +2592,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/controller/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Controller health for the browser connection model
+         * @description Diagnostics the console reads to tell a controller that is gone from one that is answering while something behind it is broken. Answers `200` whenever the HTTP layer can run; dependency failures are reported inside the body, never as a `5xx`. `/readyz` remains the unauthenticated probe and is unchanged.
+         */
+        get: operations["getControllerStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/server/info": {
         parameters: {
             query?: never;
@@ -3556,6 +3576,58 @@ export interface components {
             /** @description Role granted: viewer or admin. */
             role: string;
         };
+        /** @description What the controller can say about its own health. Always returned with `200` when the process can serve HTTP at all: a failed request means the controller is unreachable, and a `200` carrying `db.ok: false` means it is reachable but degraded. Reporting a broken dependency as a `5xx` would collapse those two into one. */
+        ControllerStatus: {
+            /** @description The controller build, from the version stamped into the binary. */
+            version: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            db: {
+                ok: boolean;
+                /**
+                 * Format: double
+                 * @description Round trip of the liveness check, present only when it succeeded.
+                 */
+                latencyMs?: number;
+                /** @description A class, never a driver message: this endpoint is readable by any viewer, and a raw error can carry a file path or a connection string. One of `timeout`, `canceled`, `unavailable`, `unconfigured` or `query_failed`. */
+                error?: string;
+            };
+            /** @description The fleet in four numbers, or null when the count could not be read. Null rather than zeros, because "no agents enrolled" and "could not ask" are different answers. */
+            agents: {
+                /** Format: int64 */
+                total: number;
+                /** Format: int64 */
+                online: number;
+                /** Format: int64 */
+                degraded: number;
+                /** Format: int64 */
+                offline: number;
+            } | null;
+            /** @description The most recent image scan run, whatever its outcome, or null when none has run or the lookup failed. */
+            lastScan: {
+                runId: string;
+                status: string;
+                /** Format: date-time */
+                finishedAt?: string;
+            } | null;
+            /** @description The same sink health `/readyz` reports, for an operator comparing the two. */
+            auditSinks: {
+                type: string;
+                target: string;
+                healthy: boolean;
+                lastError?: string;
+                /** Format: date-time */
+                lastAttempt?: string;
+                /** Format: int64 */
+                dropped?: number;
+            }[];
+            /** @description How often the event stream beats, so a client decides "overdue" from the server's own interval rather than from a constant of its own. */
+            stream: {
+                heartbeatIntervalSeconds: number;
+            };
+        };
         ServerInfo: {
             /** @description Active authentication mode: reverse_proxy, local_admin, api_tokens, or empty (dev). */
             authMode: string;
@@ -3789,6 +3861,27 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getControllerStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Controller status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllerStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getServerInfo: {

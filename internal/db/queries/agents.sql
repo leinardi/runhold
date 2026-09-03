@@ -107,3 +107,11 @@ SET compose_capability         = ?,
     compose_capability_at      = ?,
     compose_cli_version        = ?
 WHERE agent_id = ?;
+
+-- name: CountAgentsByStatus :many
+-- One row per status the enrolled agents are currently in, for the controller-status summary.
+-- Grouped in SQL rather than counted over ListAgents because the caller wants four numbers, not
+-- every agent's token hash and capability record.
+SELECT status, COUNT(*) AS count
+FROM agents
+GROUP BY status;

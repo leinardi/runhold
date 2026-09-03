@@ -32,6 +32,43 @@ func (q *Queries) ClearAgentComposeCapability(ctx context.Context, agentID strin
 	return err
 }
 
+const countAgentsByStatus = `-- name: CountAgentsByStatus :many
+SELECT status, COUNT(*) AS count
+FROM agents
+GROUP BY status
+`
+
+type CountAgentsByStatusRow struct {
+	Status string
+	Count  int64
+}
+
+// One row per status the enrolled agents are currently in, for the controller-status summary.
+// Grouped in SQL rather than counted over ListAgents because the caller wants four numbers, not
+// every agent's token hash and capability record.
+func (q *Queries) CountAgentsByStatus(ctx context.Context) ([]CountAgentsByStatusRow, error) {
+	rows, err := q.db.QueryContext(ctx, countAgentsByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAgentsByStatusRow{}
+	for rows.Next() {
+		var i CountAgentsByStatusRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAgentByID = `-- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,

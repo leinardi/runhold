@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -36,7 +37,22 @@ import (
 const (
 	writeBacklog      = 64 // per-connection outbound buffer
 	connectionLagging = "connection_lagging"
+
+	// HeartbeatInterval is how often each connection is sent a liveness beat.
+	//
+	// Per connection, from the write loop, rather than published on the bus: the beat exists to
+	// prove this socket still carries data, and a bus event would prove only that the controller
+	// still publishes. A browser that stops receiving beats knows the stream is dead even though a
+	// quiet cluster produces no events of its own to miss.
+	HeartbeatInterval = 15 * time.Second
 )
+
+// heartbeatMsg is the beat itself. Its timestamp is what a client compares against its own clock to
+// decide the stream is overdue rather than merely quiet.
+type heartbeatMsg struct {
+	Type string    `json:"type"`
+	Ts   time.Time `json:"ts"`
+}
 
 // subscribeMsg is sent by the browser to subscribe to event channels.
 type subscribeMsg struct {
@@ -47,16 +63,27 @@ type subscribeMsg struct {
 // Handler serves GET /api/stream/events.
 type Handler struct {
 	bus *eventbus.Bus
+	// heartbeat is how often this handler beats. Configurable for tests only: a test that waited
+	// out the production interval would take fifteen seconds to assert one message.
+	heartbeat time.Duration
 }
 
-// New creates a Handler.
+// New creates a Handler beating at HeartbeatInterval.
 func New(bus *eventbus.Bus) *Handler {
-	return &Handler{bus: bus}
+	return &Handler{bus: bus, heartbeat: HeartbeatInterval}
+}
+
+// NewWithHeartbeatInterval creates a Handler that beats at interval. It exists so a test can
+// observe a beat without waiting out the production one.
+func NewWithHeartbeatInterval(bus *eventbus.Bus, interval time.Duration) *Handler {
+	return &Handler{bus: bus, heartbeat: interval}
 }
 
 // EventsHandler upgrades the HTTP connection to a WebSocket and streams events.
 //
-//nolint:cyclop // inherent: 3-goroutine fan-out (read, fanout, write) each contribute branches
+// each contributing branches to one function that owns one connection's lifetime
+//
+//nolint:cyclop,gocyclo // inherent: 3-goroutine fan-out (read, fanout, write) plus the heartbeat,
 func (hdl *Handler) EventsHandler(resp http.ResponseWriter, req *http.Request) {
 	conn, err := websocket.Accept(resp, req, &websocket.AcceptOptions{
 		InsecureSkipVerify: false,
@@ -115,9 +142,22 @@ func (hdl *Handler) EventsHandler(resp http.ResponseWriter, req *http.Request) {
 		}
 	}()
 
-	// Write loop: drain sendCh and write to WebSocket.
+	beats := time.NewTicker(hdl.heartbeat)
+	defer beats.Stop()
+
+	// Write loop: drain sendCh and write to WebSocket, beating on the same goroutine so a beat can
+	// never overlap an event write on one connection.
 	for {
 		select {
+		case now := <-beats.C:
+			beatErr := wsjson.Write(
+				ctx,
+				conn,
+				heartbeatMsg{Type: "stream.heartbeat", Ts: now.UTC()},
+			)
+			if beatErr != nil {
+				return
+			}
 		case payload, ok := <-sendCh:
 			if !ok {
 				return

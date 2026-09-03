@@ -528,3 +528,21 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 
 	return agent, nil
 }
+
+// CountAgentsByStatus returns how many enrolled agents are in each status, keyed by that status.
+//
+// Counted in SQL rather than over ListAgents because the caller wants a handful of numbers, and
+// ListAgents carries every agent's token hash and capability record to produce them.
+func (qrs *Queries) CountAgentsByStatus(ctx context.Context) (map[string]int64, error) {
+	rows, err := qrs.generated.CountAgentsByStatus(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("count agents by status: %w", err)
+	}
+
+	counts := make(map[string]int64, len(rows))
+	for idx := range rows {
+		counts[rows[idx].Status] = rows[idx].Count
+	}
+
+	return counts, nil
+}

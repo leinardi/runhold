@@ -76,6 +76,25 @@ func New(database *sql.DB) *Queries {
 	}
 }
 
+// PingContext checks that the database still answers, for health reporting.
+//
+// It goes to the pool rather than through raw(): a ping is a question about the connection itself,
+// and asking it inside somebody's open transaction would tell them about their own transaction
+// instead. A Queries built without a database reports that rather than panicking, since this is
+// called by a diagnostic that must never be the thing that fails.
+func (qrs *Queries) PingContext(ctx context.Context) error {
+	if qrs.sqlDB == nil {
+		return sql.ErrConnDone
+	}
+
+	err := qrs.sqlDB.PingContext(ctx)
+	if err != nil {
+		return fmt.Errorf("ping database: %w", err)
+	}
+
+	return nil
+}
+
 // WithTx returns a Queries bound to tx instead of the shared *sql.DB, so callers that need
 // multiple statements to commit (or roll back) as a unit can run them through it. The caller owns
 // tx and remains responsible for Commit/Rollback.

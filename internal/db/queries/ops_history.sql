@@ -55,3 +55,13 @@ DELETE FROM ops_history WHERE started_at < ? AND status != 'running';
 
 -- name: MarkOrphanedOpsRuns :exec
 UPDATE ops_history SET status = 'failed', ended_at = ? WHERE status = 'running';
+
+-- name: LatestOpsRunByJobType :one
+-- The most recent run of one job type, whatever its outcome. The controller-status endpoint reports
+-- the last scan, and a failed scan is as much an answer as a successful one.
+SELECT id, run_id, job_name, job_type, trigger, actor, status, dry_run,
+       started_at, ended_at, summary_json, detail_json
+FROM ops_history
+WHERE job_type = ?
+ORDER BY id DESC
+LIMIT 1;

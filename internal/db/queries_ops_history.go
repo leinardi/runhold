@@ -266,3 +266,15 @@ func opsHistoryFromRow(row *sqlcgen.OpsHistory) (OpsHistory, error) {
 
 	return run, nil
 }
+
+// LatestOpsRunByJobType returns the most recent run of one job type, whatever its outcome, or
+// sql.ErrNoRows when that job has never run. A failed scan is as much an answer as a successful
+// one: the controller-status endpoint reports what happened last, not what went well last.
+func (qrs *Queries) LatestOpsRunByJobType(ctx context.Context, jobType string) (OpsHistory, error) {
+	row, err := qrs.generated.LatestOpsRunByJobType(ctx, jobType)
+	if err != nil {
+		return OpsHistory{}, fmt.Errorf("latest %q run: %w", jobType, err)
+	}
+
+	return opsHistoryFromRow(&row)
+}
