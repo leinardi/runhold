@@ -67,6 +67,14 @@ const (
 	// notification per row.
 	EventImageCheckStale EventType = "image_check.stale"
 
+	// EventReleaseDetected is published at the end of a release pass, carrying every image
+	// reference (as []imagecheck.ReleaseEvent) whose newest release is past the delivery
+	// watermark for its kind — batched for the same reason EventImageCheckStale is. It says a
+	// newer version exists and nothing more: adopting one is an IaC change, and Runhold never
+	// makes it. The emitter deliberately does not advance the watermark; the notifier does, and
+	// only once a notification has actually been delivered.
+	EventReleaseDetected EventType = "release.detected"
+
 	// EventJobRunStarted, EventJobRunCompleted, and EventJobRunSkipped are published by the
 	// maintenance Runner (roadmap §16.4a) so the browser stream and command palette can react to
 	// scheduled/manual job runs in real time.

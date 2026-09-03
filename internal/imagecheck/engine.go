@@ -282,15 +282,20 @@ type Queries interface {
 		imageRef, platform string,
 		notRefreshedSince int64,
 	) error
+	// ReleaseQueries is the release-detection half. It is a named interface of its own because
+	// the two answer different questions: nothing on the digest path reads or writes what
+	// release detection stores.
+	ReleaseQueries
 }
 
 // Engine resolves remote image digests and computes update states for Swarm services.
 type Engine struct {
-	queries   Queries
-	registry  registry.Client
-	tagLister registry.TagLister
-	bus       *eventbus.Bus
-	defaults  labels.Defaults
+	queries         Queries
+	registry        registry.Client
+	tagLister       registry.TagLister
+	releaseInterval time.Duration
+	bus             *eventbus.Bus
+	defaults        labels.Defaults
 }
 
 // New creates an Engine.

@@ -61,6 +61,14 @@ var imageScans = promauto.NewCounter(prometheus.CounterOpts{
 		"evaluation, or an on-demand check.",
 })
 
+var releaseChecks = promauto.NewCounter(prometheus.CounterOpts{
+	Namespace: namespace,
+	Name:      "release_checks_total",
+	Help: "Release checks computed for one image reference, whether from a freshly fetched tag " +
+		"list or a cached one. Counted separately from image scans: release detection is " +
+		"informational and never sits on the digest path.",
+})
+
 var imageDigestRefreshes = promauto.NewCounter(prometheus.CounterOpts{
 	Namespace: namespace,
 	Name:      "image_digest_refreshes_total",
@@ -135,6 +143,11 @@ func SetAgentLastSeen(agentID string, seenAt time.Time) {
 // RecordImageScan counts one registry image check.
 func RecordImageScan() {
 	imageScans.Inc()
+}
+
+// RecordReleaseCheck counts one image reference answered by release detection.
+func RecordReleaseCheck() {
+	releaseChecks.Inc()
 }
 
 // RecordDigestRefresh counts one dispatched digest refresh, and its failure when failed is set,
