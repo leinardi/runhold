@@ -728,3 +728,201 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(wrapper.text()).toContain('my-service')
   })
 })
+
+describe('WorkloadDetailPage release panel', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+    sessionMocks.isAdmin.value = true
+  })
+
+  afterEach(async () => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue(serviceFixture)
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+  })
+
+  // Both halves of the projection are set, because the server states them together: a
+  // major-available workload always carries derive.go's refreshBlockedReason, and a page mounted
+  // with one and not the other tests a shape the API cannot produce.
+  async function mountWithRelease(release: unknown, updateState = 'major-available') {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({ ...serviceFixture, updateState, release } as never)
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      updateState,
+      refreshBlockedReason: updateState === 'major-available'
+        ? 'already current on its reference; the newer major is informational — adopting it is an IaC change'
+        : null,
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    return wrapper
+  }
+
+  it('lists every newer release as a chip, saying which one needs an IaC change', async () => {
+    const wrapper = await mountWithRelease({
+      status: 'major-available',
+      runningTag: '1.2.3',
+      latestMajor: '2.0.0',
+      latestPatch: '1.2.4',
+      candidates: [
+        { tag: '2.0.0', kind: 'major' },
+        { tag: '1.2.4', kind: 'patch' },
+      ],
+    })
+
+    const chips = wrapper.findAll('.pill.release').map(chip => chip.text())
+
+    expect(chips).toEqual([
+      '2.0.0 available — major upgrade needs an IaC change',
+      '1.2.4 available',
+    ])
+    expect(wrapper.text()).toContain('Newer release visible')
+  })
+
+  // The release answer and the digest answer are different questions, so the panel states both:
+  // this workload is current on its own reference and a newer version exists elsewhere.
+  it('names the release state beside the update state', async () => {
+    const wrapper = await mountWithRelease({
+      status: 'major-available',
+      runningTag: '1.2.3',
+      latestMajor: '2.0.0',
+      candidates: [{ tag: '2.0.0', kind: 'major' }],
+    })
+
+    expect(wrapper.text()).toContain('Release state')
+    expect(wrapper.text()).toContain('Major available')
+  })
+
+  it('carries both versions into the update badge', async () => {
+    const wrapper = await mountWithRelease({
+      status: 'major-available',
+      runningTag: '1.2.3',
+      latestMajor: '2.0.0',
+      candidates: [{ tag: '2.0.0', kind: 'major' }],
+    })
+
+    // The page renders more than one update badge (the header carries the workload projection's
+    // own state), so this asserts on the set rather than on whichever comes first in the DOM.
+    const badges = wrapper.findAll('.update-badge').map(badge => badge.text())
+
+    expect(badges).toContain('Major available — 1.2.3 → 2.0.0')
+  })
+
+  // "Nothing newer" and "could not find out" are different claims, and an empty panel would say
+  // neither. A check that failed must not read as an all-clear.
+  it.each([
+    ['none', 'The repository publishes nothing newer than the running tag.'],
+    ['check-failed', 'Runhold could not list this repository\'s tags, so it does not know whether a newer version exists.'],
+    ['disabled', 'Release detection is turned off for this workload by policy.'],
+    ['scheme-not-understood', 'The running tag is not a version Runhold reads, so nothing was compared.'],
+  ])('explains %s instead of showing an empty list', async (status, note) => {
+    const wrapper = await mountWithRelease(
+      { status, runningTag: '1.2.3', candidates: [] },
+      'current',
+    )
+
+    expect(wrapper.findAll('.pill.release')).toHaveLength(0)
+    expect(wrapper.text()).toContain(note)
+  })
+
+  // Refresh resolves the declared tag, and the declared tag is already current — the newer major
+  // sits behind a reference only the deployment can change. The server states that too, at greater
+  // length; the tooltip shows the matrix wording every other disabled action uses.
+  it('blocks Refresh digest with the matrix reason rather than the server sentence', async () => {
+    const wrapper = await mountWithRelease({
+      status: 'major-available',
+      runningTag: '1.2.3',
+      latestMajor: '2.0.0',
+      candidates: [{ tag: '2.0.0', kind: 'major' }],
+    })
+
+    expectActionDisabled(wrapper, 'Refresh digest', 'Already current · major upgrade needs an IaC change')
+  })
+
+  // derive.go refuses a mixed or stale workload before it ever reaches the major, and both of those
+  // refusals clear on their own. Substituting "already current" for one of them would tell an
+  // operator nothing is wrong while a node is unreachable.
+  it.each([
+    [
+      'an offline agent',
+      { stale: true },
+      'an agent backing this workload is offline',
+    ],
+    [
+      'instances running different images',
+      { imageState: 'mixed' as const },
+      'the backing instances run different images; there is no single current digest to refresh',
+    ],
+  ])('keeps the server sentence when %s outranks the major', async (_name, extra, serverReason) => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({
+      ...serviceFixture,
+      updateState: 'major-available',
+      release: {
+        status: 'major-available',
+        runningTag: '1.2.3',
+        latestMajor: '2.0.0',
+        candidates: [{ tag: '2.0.0', kind: 'major' }],
+      },
+    } as never)
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      ...extra,
+      updateState: 'major-available',
+      refreshBlockedReason: serverReason,
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Refresh digest', serverReason)
+  })
+
+  // The page runs two queries: the gate reads the workload projection, the state ladder re-derives
+  // from the service. On the scan run that first detects a major they straddle it — the workload
+  // says current with no blocked reason, the service already says major-available. The tooltip must
+  // still name the major rather than blaming a registry that is working.
+  it('names the major when the workload projection has not caught up yet', async () => {
+    const { getService } = await import('@/api/services')
+    vi.mocked(getService).mockResolvedValue({
+      ...serviceFixture,
+      updateState: 'major-available',
+      release: {
+        status: 'major-available',
+        runningTag: '1.2.3',
+        latestMajor: '2.0.0',
+        candidates: [{ tag: '2.0.0', kind: 'major' }],
+      },
+    } as never)
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      updateState: 'current',
+      refreshBlockedReason: null,
+    })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Refresh digest', 'Already current · major upgrade needs an IaC change')
+  })
+
+  it('shows no release panel at all for a service the API answered nothing about', async () => {
+    const wrapper = await mountWithRelease(undefined, 'current')
+
+    expect(wrapper.findAll('.pill.release')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Newer release visible')
+    expect(wrapper.text()).not.toContain('Release state')
+  })
+})

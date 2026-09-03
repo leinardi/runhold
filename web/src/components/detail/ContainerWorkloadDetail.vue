@@ -46,7 +46,9 @@ import {
   inspectPorts,
 } from '@/lib/containerInspect'
 import { formatDigest } from '@/lib/digest'
+import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import Section from './Section.vue'
+import ReleasePanel from './ReleasePanel.vue'
 import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
 import ChipList from './ChipList.vue'
@@ -225,6 +227,16 @@ const imageRows = computed(() => {
     rows.push({ k: t('workloads.detail.fields.running'), v: formatDigest(digest), mono: true })
   }
 
+  // Separate from the update state above it: that one answers whether the tag this workload runs
+  // has moved, this one whether a version behind another tag exists. An unknown status is shown
+  // verbatim — this build may be older than the controller that sent it.
+  const status = props.workload.release?.status
+  if (status) {
+    const key = releaseStatusLabelKey(status)
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    rows.push({ k: t('workloads.detail.fields.releaseState'), v: key ? t(key) : status })
+  }
+
   return rows
 })
 
@@ -250,9 +262,12 @@ function fmtEventTime(value: string): string {
             :update-status="workload.updateState ?? undefined"
             :decision="workload.updateDecision ?? undefined"
             :reason="workload.updateReason ?? undefined"
+            :from="workload.release?.runningTag"
+            :to="workload.release?.latestMajor"
           />
         </template>
         <KV :rows="imageRows" />
+        <ReleasePanel :release="workload.release" />
         <p
           v-if="workload.refreshBlockedReason"
           class="spec-note"

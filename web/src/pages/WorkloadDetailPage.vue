@@ -60,6 +60,7 @@ import { restartService, deleteService, refreshDigest, refreshWorkloadDigest } f
 import { errorMessage } from '@/api/client'
 import { toStatus } from '@/lib/statusMap'
 import { refreshGate } from '@/lib/refreshGate'
+import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { formatCpuPercent, formatMemory, NO_VALUE } from '@/lib/statsFormat'
 import { useToast } from '@/composables/useToast'
@@ -75,6 +76,7 @@ import MountsTable from '@/components/detail/MountsTable.vue'
 import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
+import ReleasePanel from '@/components/detail/ReleasePanel.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -641,6 +643,29 @@ const placementRows = computed(() => {
   ]
 })
 
+// The release answer in one phrase, beside the update state it is deliberately separate from: one
+// says whether the tag this workload runs has moved, the other whether a different version exists.
+// An unknown status is shown verbatim rather than as a blank row — this build may simply be older
+// than the controller that sent it.
+const releaseStateLabel = computed(() => {
+  const status = service.value?.release?.status
+  if (!status) return null
+
+  const key = releaseStatusLabelKey(status)
+
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return key ? t(key) : status
+})
+
+// Whether the server's refusal is the major and nothing else. The state is read from the workload
+// projection rather than the service, so a Compose workload on major-available is told the same
+// thing a Swarm one is — service.value is null for every non-Swarm kind.
+const majorIsTheOnlyRefusal = computed(() =>
+  workload.value?.updateState === 'major-available'
+  && !workload.value?.stale
+  && workload.value?.imageState !== 'mixed',
+)
+
 const refreshableStates = new Set(['update-available', 'semver-pinned', 'monitor'])
 
 // Which refresh operation this workload gets and whether it may be offered — the same gate the
@@ -664,7 +689,18 @@ const refreshBlocked = computed(() => {
 
   switch (gate.value.code) {
     case 'server':
-      return gate.value.serverReason
+      // The server refuses a major-available workload with a sentence of its own, and the matrix
+      // copy says the same thing in the words every disabled-action tooltip uses
+      // (ui/actions-and-edge-cases.md), so that one is shown instead. It is the matrix key the plan
+      // calls refresh.blocked.majorAvailable, kept under actionReason where every sibling reason
+      // lives.
+      //
+      // Only when the major really is the reason, though: derive.go refuses a mixed or stale
+      // workload first, and those refusals clear on their own. Replacing one of them with "already
+      // current" would tell an operator nothing is wrong while a node is unreachable.
+      return majorIsTheOnlyRefusal.value
+        ? t('workloads.detail.actionReason.majorAvailable')
+        : gate.value.serverReason
     // refresh-digest dispatches to an admin-only endpoint (server.go's adminRouter group) — without
     // this check the button renders enabled for a viewer, who then gets a 403 on click.
     case 'adminOnly':
@@ -685,6 +721,11 @@ const refreshBlocked = computed(() => {
   if (!state) return t('workloads.detail.actionReason.noCheckYet')
   if (state === 'update-available') return null
   if (state === 'current') return t('workloads.detail.actionReason.alreadyCurrent')
+  // Reachable when the two queries behind this page disagree — the workload projection fetched
+  // before the release row was written, the service after, which is the straddle the scan run that
+  // first detects a major produces. Without this case the state falls through to the registry-error
+  // sentence and blames a registry that is working.
+  if (state === 'major-available') return t('workloads.detail.actionReason.majorAvailable')
   if (state === 'auth-failed') return t('workloads.detail.actionReason.authFailed')
   if (state === 'semver-pinned' || state === 'monitor') return t('workloads.detail.actionReason.policyPin')
   if (state === 'pinned') return t('workloads.detail.actionReason.digestPinned')
@@ -1080,6 +1121,8 @@ async function handleCopyId() {
                 :update-status="service.updateState ?? undefined"
                 :decision="service.decision ?? undefined"
                 :reason="service.reason ?? undefined"
+                :from="service.release?.runningTag"
+                :to="service.release?.latestMajor"
               />
             </template>
             <div class="digest">
@@ -1108,7 +1151,15 @@ async function handleCopyId() {
                 <span class="tag">{{ t('workloads.detail.fields.reason') }}</span>
                 <span class="hash faint">{{ service.reason }}</span>
               </div>
+              <div
+                v-if="releaseStateLabel"
+                class="digline"
+              >
+                <span class="tag">{{ t('workloads.detail.fields.releaseState') }}</span>
+                <span class="hash faint">{{ releaseStateLabel }}</span>
+              </div>
             </div>
+            <ReleasePanel :release="service.release" />
             <div
               class="scope"
               style="margin-top: var(--space-3-5)"

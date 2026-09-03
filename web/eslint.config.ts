@@ -79,6 +79,8 @@ export default [
           '/^pickers\\.range\\.presets\\./',
           '/^resources\\.page\\.tabs\\./',
           '/^settings\\.authentication\\.modes/',
+          // Looked up from the release status the API returns, like badges.release above.
+          '/^workloads\\.detail\\.release\\.(?:none|schemeNotUnderstood|checkFailed|digestPinned|disabled)$/',
           '/^shell\\.commandPalette\\.(?:group|goto|action|actionReason)\\./',
         ],
       }],

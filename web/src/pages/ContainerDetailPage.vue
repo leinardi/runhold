@@ -62,6 +62,7 @@ import { composeWorkloadId, swarmWorkloadId } from '@/lib/workloadId'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import DetailActionBar from '@/components/detail/DetailActionBar.vue'
 import Section from '@/components/detail/Section.vue'
+import ReleasePanel from '@/components/detail/ReleasePanel.vue'
 import KV from '@/components/detail/KV.vue'
 import Signal from '@/components/detail/Signal.vue'
 import PortsTable from '@/components/detail/PortsTable.vue'
@@ -235,6 +236,9 @@ const auditEvents = computed(() => auditData.value?.events ?? [])
 const workloadUpdateState = computed(() => parentService.value?.updateState ?? undefined)
 const workloadDecision = computed(() => parentService.value?.decision ?? undefined)
 const workloadReason = computed(() => parentService.value?.reason ?? undefined)
+// Release detection answers per image reference, and a task's reference is its service's — so this
+// container's newer-release answer is the parent's, not one of its own.
+const workloadRelease = computed(() => parentService.value?.release ?? undefined)
 // fallow-ignore-next-line complexity
 const hasDigestDrift = computed(() => {
   const cDigest = container.value?.imageDigest
@@ -890,6 +894,8 @@ const runtimeRows = computed((): KVRow[] => {
                 :update-status="workloadUpdateState"
                 :decision="workloadDecision"
                 :reason="workloadReason"
+                :from="workloadRelease?.runningTag"
+                :to="workloadRelease?.latestMajor"
               />
               <span
                 v-if="hasDigestDrift"
@@ -904,6 +910,7 @@ const runtimeRows = computed((): KVRow[] => {
                 { k: t('containers.detail.fields.platform'), v: platform, mono: true },
               ]"
             />
+            <ReleasePanel :release="workloadRelease" />
             <div
               v-if="repoDigests.length"
               class="digest-list"

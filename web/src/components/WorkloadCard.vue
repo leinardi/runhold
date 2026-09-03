@@ -584,7 +584,7 @@ const terminalHint = computed(() => {
                 </button>
               </RootDropdownMenuItem>
 
-              <!-- Force refresh against policy — only for Pinned/Monitor (v0.2). Major lands v0.7. -->
+              <!-- Force refresh against policy — only for Pinned/Monitor (v0.2). -->
               <RootDropdownMenuItem
                 v-if="showForceRefresh"
                 as-child

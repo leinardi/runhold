@@ -131,6 +131,7 @@
         "platform": "Platform",
         "constraints": "Constraints",
         "updateState": "Update state",
+        "releaseState": "Release state",
         "policySource": "Policy source",
         "reason": "Policy reason",
         "cpuPct": "CPU%",
@@ -172,7 +173,18 @@
         "digestPinned": "Digest-only pin — refresh not permitted for this service",
         "notOverrideEligible": "Registry error state — resolve the registry issue to enable refresh",
         "refreshNoCommand": "This node has not reported the command a refresh would run",
-        "notLoaded": "Still loading this workload"
+        "notLoaded": "Still loading this workload",
+        "majorAvailable": "Already current · major upgrade needs an IaC change"
+      },
+      "release": {
+        "title": "Newer release visible",
+        "available": "{tag} available",
+        "majorNote": "{tag} available — major upgrade needs an IaC change",
+        "none": "The repository publishes nothing newer than the running tag.",
+        "schemeNotUnderstood": "The running tag is not a version Runhold reads, so nothing was compared.",
+        "checkFailed": "Runhold could not list this repository's tags, so it does not know whether a newer version exists.",
+        "digestPinned": "The reference names a digest and no tag, so there is no version to compare.",
+        "disabled": "Release detection is turned off for this workload by policy."
       },
       "iacNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it does not change your IaC.",
       "signals": {
