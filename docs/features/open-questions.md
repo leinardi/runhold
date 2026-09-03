@@ -9,6 +9,8 @@ These should be decided during implementation planning:
 2. Should the controller support multi-cluster environments?
 3. Should agents connect outbound by default, or should direct mode be default?
 4. Should release detection use registry tag listing only, or allow custom release feeds?
+   **Decided: registry tag listing only** for v0.7 (roadmap §16.7); custom release feeds stay
+   unscheduled. Moved to "Resolved and removed" when v0.7 closes.
 5. Should failed service updates trigger notifications by default?
 6. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
    state; no Runhold-triggered rollback). Re-evaluate after v0.5 forensics lands.

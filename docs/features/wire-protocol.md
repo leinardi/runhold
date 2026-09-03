@@ -208,6 +208,11 @@ on this connection — neither side calls the underlying library's `Ping`. Conne
 inferred entirely from the agent's own 30 s `heartbeat` push (see above) and the normal
 TCP/WebSocket-level disconnect the read loop observes when the socket actually drops.
 
+**Lands in v0.7** (see [Roadmap §16.7](roadmap.md#167-version-07-release-detection)): the controller
+sends `ping` on an interval, the agent answers with a new `pong` message echoing the request `id`,
+and two consecutive missed pongs close the session through the existing offline path. The agent's
+heartbeat interval becomes configurable at the same time (`controller.heartbeat_interval`).
+
 ---
 
 ### Agent → Controller (pushes)

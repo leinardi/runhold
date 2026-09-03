@@ -48,8 +48,8 @@
 - Resources page: networks, volumes, configs, secrets, images. See [UI — Resources](ui/resources.md).
   Images table columns: Reference, Registry, Update state, Failure, Policy source, Running digest,
   Remote digest, Last checked, Used by, Actions. Platform is surfaced via multi-arch row expansion.
-  Image Size column is deferred to a future milestone — requires an extra registry manifest round-trip
-  per image that is out of scope for v0.1.
+  Image Size column is not part of v0.1 — it requires an extra registry manifest round-trip per
+  image — and lands in v0.7 (see [§16.7](#167-version-07-release-detection)).
 - Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
 - Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
   See [UI — Activity and settings](ui/activity-settings.md).
@@ -300,8 +300,54 @@ Features:
   event-stream heartbeat/reconnect state, cached-data status, and retry diagnostics. See
   [UI — Navigation](ui/navigation.md#top-bar).
 
+Release detection is informational only. Runhold surfaces that a newer version exists; it never
+changes a tag, and no release candidate may become a refresh target. See
+[Principles §2.4](principles.md), [Product §1.4](product.md) and
+[Image Intelligence §9.2](images.md).
+
 Note: basic "release status" badges in the UI (v0.2 onwards) are acceptable as stubs. Full release
 detection (tag listing, semver parsing, configurable policy) lands in v0.7.
+
+**Also committed to v0.7** — enhancements sibling docs previously carried as future work, promoted
+into this milestone:
+
+- **Images table Size column** — the extra registry manifest round-trip per image that v0.1 declined
+  (see §16.1 above and [UI — Resources](ui/resources.md)).
+- **Per-node Run prune** — a real per-node trigger with its own dangerous-action preflight,
+  replacing the permanently disabled action bar entry. See [UI — Nodes](ui/nodes.md#operational-actions).
+- **Agent ping/pong liveness + configurable `heartbeat_interval`** — the reserved `ping` surface gets
+  a `pong` counterpart and a hub-side liveness loop, and the agent's 30 s heartbeat becomes
+  configurable. See [Wire protocol](wire-protocol.md). The existing heartbeat already satisfies
+  v0.1; this is an enhancement on top of it.
+- **`agents.display_name`** — the operator-facing agent name the data model records as planned. See
+  [Data model](data-model.md). No edit endpoint in v0.7 (the admin CLI stays out of scope).
+- **`runhold.group` / `runhold.description` surfacing** — the two catalog labels gain read-only UI
+  semantics (group tag and filter, description line). `runhold.notifications` is removed from the
+  catalog instead: routing is config-owned and the label has no specified semantics. See
+  [Labels](labels.md) and [UI — Workloads](ui/workloads.md).
+
+**Carry-overs closed in v0.7** — contracts claimed complete in v0.1–v0.6 that code does not yet
+meet, closed as part of this milestone:
+
+- **Full keyboard shortcut set** — `/`, `j`/`k`/`Enter`/`Esc`, `L`/`T`/`I`/`R`/`D`/`X`, `F`, and the
+  contextual group in the shortcuts overlay. See [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
+- **Sidebar attention badges** on Workloads and Maintenance, with the count in the accessible name.
+  See [UI — Navigation](ui/navigation.md).
+- **Three-state topbar health**, including `degraded`. See [UI — Navigation](ui/navigation.md).
+- **`.tbl.flip` on dense tables** — Instances, run history and target results. See
+  [UI — Viewports](ui/viewports.md).
+- **Registry backoff and batch-by-registry** — 429 is classified today but nothing throttles. See
+  [Edge cases §15.6](edge-cases.md).
+- **Service forensics rollout transitions** — `service_update_transitions` holds the intermediate
+  phases the panel drops. See [Observability — Services](observability/services.md).
+- **Dashboard image-failure resolution semantics**, via a controller-side current-problems
+  projection. See [UI — Dashboard](ui/dashboard.md).
+- **Dashboard telemetry** — container health and restart problems, disk pressure, and
+  reclaimable-space aggregation. See [UI — Dashboard](ui/dashboard.md) and
+  [UI — Navigation](ui/navigation.md).
+- **Mobile dense-surface rules** — fixed bottom action bar, filter bottom sheets, terminal mobile
+  toolbar, replica selector sheet, and swipe/long-press gestures, against the v0.1 full-feature
+  parity claim. See [UI — Viewports](ui/viewports.md).
 
 ### 16.8 Version 0.8: Authentication and Terminal Hardening
 

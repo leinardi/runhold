@@ -88,9 +88,10 @@ At ≤ 1024 px the grid collapses to single column.
 
 - **Inspect** — read-only engine info, labels, and Docker version data.
 - **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache).
-- **Run prune** — present in the action bar but permanently disabled: "Not available as a per-node action yet — run this node's prune from the
+- **Run prune** — present in the action bar but disabled until v0.7: "Not available as a per-node action yet — run this node's prune from the
   Maintenance page's prune job." A real per-node trigger, with its own dangerous-action preflight (see
-  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)), is deferred; today pruning runs via the prune job on
+  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)), **lands in v0.7**
+  (see [Roadmap §16.7](../roadmap.md#167-version-07-release-detection)); until then pruning runs via the prune job on
   [Maintenance](maintenance.md) (manual trigger or schedule).
 - **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
 - **View agent logs** — opens the agent log stream in a contextual panel (see
