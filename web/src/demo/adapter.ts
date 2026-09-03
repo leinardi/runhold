@@ -1073,11 +1073,24 @@ function workloadHasUpdate(w: Workload): boolean {
   return w.updateState === 'update-available'
 }
 
+// Read from the release object rather than from updateState: a newer minor or patch never changes
+// the update state, so counting only major-available would undercount the chip.
+const RELEASE_AVAILABLE = new Set(['patch-available', 'minor-available', 'major-available'])
+
+function workloadHasRelease(w: Workload): boolean {
+  return RELEASE_AVAILABLE.has(w.release?.status ?? '')
+}
+
 export function listWorkloadsData(params: URLSearchParams): {
   items: Workload[]
   total: number
   projects: string[]
-  counts: { all: number; needsAttention: number; updatesAvailable: number }
+  counts: {
+    all: number
+    needsAttention: number
+    updatesAvailable: number
+    releasesAvailable: number
+  }
 } {
   const type = params.get('type')
   const project = params.get('project')
@@ -1093,12 +1106,14 @@ export function listWorkloadsData(params: URLSearchParams): {
     all: narrowed.length,
     needsAttention: narrowed.filter(workloadNeedsAttention).length,
     updatesAvailable: narrowed.filter(workloadHasUpdate).length,
+    releasesAvailable: narrowed.filter(workloadHasRelease).length,
   }
 
   const chip = params.get('chip')
   let matched = narrowed
   if (chip === 'needsAttention') matched = narrowed.filter(workloadNeedsAttention)
   else if (chip === 'updatesAvailable') matched = narrowed.filter(workloadHasUpdate)
+  else if (chip === 'newRelease') matched = narrowed.filter(workloadHasRelease)
 
   const sorted = [...matched].sort((a, b) => a.name.localeCompare(b.name))
   const page = paginate(sorted, params)

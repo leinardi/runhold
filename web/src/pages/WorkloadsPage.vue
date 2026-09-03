@@ -42,7 +42,7 @@ const route = useRoute()
 // The chip vocabulary is the server's. The page used to compute these itself over the first 200
 // services it happened to fetch, which made every tally a statement about a page rather than about
 // the cluster.
-const VALID_CHIPS = new Set<WorkloadChip>(['all', 'needsAttention', 'updatesAvailable'])
+const VALID_CHIPS = new Set<WorkloadChip>(['all', 'needsAttention', 'updatesAvailable', 'newRelease'])
 
 // The page shipped with filter=attention/updates in its query vocabulary, so any bookmark carrying
 // the old spelling still lands on the filter it names instead of a silently unfiltered list.
@@ -122,7 +122,12 @@ const latestPage = computed(() => data.value?.pages.at(-1))
 const workloads = computed(() => data.value?.pages.flatMap((page) => page.items) ?? [])
 const total = computed(() => latestPage.value?.total ?? 0)
 const counts = computed(
-  () => latestPage.value?.counts ?? { all: 0, needsAttention: 0, updatesAvailable: 0 },
+  () => latestPage.value?.counts ?? {
+    all: 0,
+    needsAttention: 0,
+    updatesAvailable: 0,
+    releasesAvailable: 0,
+  },
 )
 const projects = computed(() => latestPage.value?.projects ?? [])
 
@@ -228,6 +233,16 @@ function loadMore() {
           @click="activeChip = 'updatesAvailable'"
         >
           {{ t('workloads.page.filter.updates') }}
+        </FilterChip>
+        <!-- Separate from Updates available on purpose: that chip offers an action Runhold can
+             perform, this one reports a version only an IaC change can adopt. Both the count and
+             the filtered page come from the server, so the tally and the list cannot disagree. -->
+        <FilterChip
+          :active="activeChip === 'newRelease'"
+          :count="counts.releasesAvailable"
+          @click="activeChip = 'newRelease'"
+        >
+          {{ t('workloads.page.filter.newRelease') }}
         </FilterChip>
       </div>
 

@@ -24,7 +24,7 @@ export type Workload = components['schemas']['Workload']
 export type WorkloadChipCounts = components['schemas']['WorkloadChipCounts']
 
 /** The chip filters the filter bar offers, matching the server's own vocabulary. */
-export type WorkloadChip = 'all' | 'needsAttention' | 'updatesAvailable'
+export type WorkloadChip = 'all' | 'needsAttention' | 'updatesAvailable' | 'newRelease'
 
 export interface ListWorkloadsParams {
   search?: string

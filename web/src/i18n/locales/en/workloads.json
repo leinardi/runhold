@@ -9,7 +9,8 @@
       "filter": {
         "all": "All",
         "attention": "Needs attention",
-        "updates": "Updates available"
+        "updates": "Updates available",
+        "newRelease": "New release"
       },
       "typeFilterAriaLabel": "Filter workloads by type",
       "projectFilterAriaLabel": "Filter workloads by Compose project",

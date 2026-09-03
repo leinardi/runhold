@@ -35,7 +35,7 @@ const response = vi.hoisted(() => ({
   items: [] as Workload[],
   total: 0,
   projects: [] as string[],
-  counts: { all: 0, needsAttention: 0, updatesAvailable: 0 },
+  counts: { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
 }))
 
 const listWorkloads = vi.hoisted(() => vi.fn())
@@ -98,7 +98,7 @@ beforeEach(() => {
   response.items = []
   response.total = 0
   response.projects = []
-  response.counts = { all: 0, needsAttention: 0, updatesAvailable: 0 }
+  response.counts = { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 }
   listWorkloads.mockReset()
   listWorkloads.mockImplementation(() => Promise.resolve({ ...response }))
 })
@@ -147,13 +147,52 @@ describe('WorkloadsPage server-side filtering', () => {
   it('shows the server chip counts and total, not the loaded page length', async () => {
     response.items = [workload()]
     response.total = 57
-    response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9 }
+    response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
 
     const wrapper = mountPage()
     await flushPromises()
 
     expect(chipByText(wrapper, 'Needs attention').text()).toContain('4')
     expect(wrapper.find('.fb-count').text()).toContain('57')
+  })
+
+  // Two chips, two questions: a same-reference digest Runhold can apply, and a newer version only
+  // an IaC change can adopt. Reading one count into the other chip would offer an action for
+  // workloads that have none.
+  it('counts new releases apart from available updates', async () => {
+    response.items = [workload()]
+    response.total = 57
+    response.counts = { all: 57, needsAttention: 4, updatesAvailable: 9, releasesAvailable: 6 }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(chipByText(wrapper, 'New release').text()).toContain('6')
+    expect(chipByText(wrapper, 'Updates available').text()).toContain('9')
+  })
+
+  // The count is the server's over the whole matching set, so the filtered page has to be the
+  // server's too — a client-side narrowing of the loaded page would show fewer cards than the chip
+  // it was reached from claims.
+  it('re-queries the server when the New release chip is selected', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(lastParams().chip).toBe('all')
+
+    await chipByText(wrapper, 'New release').trigger('click')
+    await flushPromises()
+
+    expect(lastParams().chip).toBe('newRelease')
+  })
+
+  it('asks the server for the New release chip a URL names', async () => {
+    routeMocks.query = { filter: 'newRelease' }
+
+    mountPage()
+    await flushPromises()
+
+    expect(lastParams().chip).toBe('newRelease')
   })
 
   // Load more must fetch the *next* page. Growing the limit instead would stop working at the
@@ -182,7 +221,7 @@ describe('WorkloadsPage server-side filtering', () => {
         items: [workload({ id: `svc-${params.offset ?? 0}`, name: `svc-${params.offset ?? 0}` })],
         total: 3,
         projects: [],
-        counts: { all: 3, needsAttention: 0, updatesAvailable: 0 },
+        counts: { all: 3, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
       }),
     )
 
@@ -206,7 +245,7 @@ describe('WorkloadsPage server-side filtering', () => {
         items: call === 1 ? [workload()] : [],
         total: 999,
         projects: [],
-        counts: { all: 999, needsAttention: 0, updatesAvailable: 0 },
+        counts: { all: 999, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
       })
     })
 

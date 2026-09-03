@@ -64,7 +64,6 @@ underlying signals, the following placeholders are used:
 | Update available, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
 | Major available pill | Rendered only when `updateState === 'major-available'` — requires tag listing and semver detection | v0.7 |
 | Force refresh against policy overflow action | Hidden until a Semver-pinned or Monitor state is present; resolves registry digest against the tag and dispatches (bypasses policy gate). Digest-only pinned is not override-eligible. | v0.2 |
-| Force refresh for Major | Hidden until Major state present | v0.7 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
 | Condition badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |
 | Agent offline drift badge | Derived from agent heartbeat; present at v0.1 when an agent is unreachable | v0.1 |
@@ -79,13 +78,16 @@ underlying signals, the following placeholders are used:
   Docker happened to overwrite the field. The chip counts `rollback_started` and `rollback_paused`.
 - **Updates available** — `updateState in (update-available)`. Always 0 until v0.2 populates
   `updateState` with the policy-outcome vocabulary; the chip is present now so counts become live automatically.
+- **New release** (v0.7) — workloads whose repository publishes a newer version, from the projected
+  `release` object rather than from `updateState`: a newer minor or patch never changes the update
+  state, so counting only `major-available` would undercount the chip.
 
 ### Filter Bar
 
 A shared filter bar sits above the grid:
 
 ```text
-[ 🔍 Search name, image, or node…  ✕ ]  [All 47]  [Needs attention 3]  [Updates available 12]        12 of 47
+[ 🔍 Search name, image, or node…  ✕ ]  [All 47]  [Needs attention 3]  [Updates available 12]  [New release 5]   12 of 47
 ```
 
 - **Search** — live substring match against name, image reference, and node name. The `✕` button clears the input.
@@ -94,7 +96,11 @@ A shared filter bar sits above the grid:
     - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
       above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
       no rollback does not count).
-    - **Updates available** — workloads with a same-reference digest available (update-available state). Release/major detection is v0.7.
+    - **Updates available** — workloads with a same-reference digest available (update-available
+      state). Digest-only: a newer *version* is the New release chip's, not this one's.
+    - **New release** (v0.7) — workloads whose repository publishes a newer version. Separate from
+      Updates available because the two mean different things: one offers an action Runhold can
+      perform, the other reports something only an IaC change can adopt.
 - **Type row** (v0.6) — `All types` / `Swarm` / `Compose` / `Standalone`, narrowing the list to one
   workload kind. Independent of the status chips: the two combine.
 - **Project row** (v0.6) — `All projects` plus one chip per Compose project, from the server's full
