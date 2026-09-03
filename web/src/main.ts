@@ -32,6 +32,10 @@ app.use(VueQueryPlugin, {
       queries: {
         staleTime: 30_000,
         refetchOnWindowFocus: false,
+        // Stated rather than inherited: the console now derives "unreachable" from failed REST
+        // calls, and how many times a query retries before it reports failure is part of how long
+        // that verdict takes to appear. TanStack's default is three retries with backoff.
+        retry: 2,
       },
     },
   },

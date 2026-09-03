@@ -34,6 +34,7 @@
         "adminOnlyAction": "Admin role required",
         "notRunning": "Container is not running",
         "agentOffline": "Agent offline — action unavailable",
+        "controllerUnreachable": "Controller unreachable — actions unavailable",
         "actionPending": "Action pending"
       }
     },
@@ -130,7 +131,8 @@
         "adminOnly": "Admin role required for terminal access",
         "adminOnlyAction": "Admin role required",
         "notRunning": "Container is not running",
-        "agentOffline": "Agent offline — action unavailable"
+        "agentOffline": "Agent offline — action unavailable",
+        "controllerUnreachable": "Controller unreachable — actions unavailable"
       },
       "stats": {
         "unavailable": "CPU and memory could not be sampled from this container."

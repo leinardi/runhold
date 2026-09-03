@@ -401,6 +401,9 @@ const restartBlocked = computed(
   () => swarmOnly.value || !!restartReasonCode.value || inFlight.value || actionPending.value,
 )
 const restartReason = computed(() => {
+  if (restartReasonCode.value === 'controllerUnreachable') {
+    return t('workloads.detail.actionReason.controllerUnreachable')
+  }
   if (swarmOnly.value) return swarmOnlyReason.value
   if (restartReasonCode.value === 'agentOffline') {
     return blockedReason.value
@@ -419,6 +422,9 @@ const removeReasonCode = computed(() =>
 )
 const removeBlocked = computed(() => swarmOnly.value || !!removeReasonCode.value)
 const removeReason = computed(() => {
+  if (removeReasonCode.value === 'controllerUnreachable') {
+    return t('workloads.detail.actionReason.controllerUnreachable')
+  }
   if (swarmOnly.value) return swarmOnlyReason.value
   if (removeReasonCode.value === 'agentOffline') return blockedReason.value
   if (removeReasonCode.value === 'adminOnly') return t('workloads.detail.actionReason.adminOnlyAction')

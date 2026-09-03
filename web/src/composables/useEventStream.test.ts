@@ -27,6 +27,8 @@ const mockDispatchLogChunk = vi.fn()
 const mockDispatchLogEnd = vi.fn()
 const mockIsConnected = ref(false)
 const mockIsReconnecting = ref(false)
+const mockHeartbeatOverdue = ref(false)
+const mockRecordHeartbeat = vi.fn()
 const mockShowReleaseToast = vi.hoisted(() => vi.fn())
 
 // Mutable token so reconnect tests can rotate it
@@ -43,8 +45,11 @@ vi.mock('@/api/logEvents', () => ({
   dispatchLogEnd: mockDispatchLogEnd,
 }))
 vi.mock('@/composables/useConnectionState', () => ({
-  isConnected: mockIsConnected,
+  streamConnected: mockIsConnected,
   isReconnecting: mockIsReconnecting,
+  heartbeatOverdue: mockHeartbeatOverdue,
+  heartbeatDeadlineMs: () => 35_000,
+  recordHeartbeat: mockRecordHeartbeat,
   scheduleRetry: vi.fn().mockReturnValue(1000),
   resetRetry: vi.fn(),
 }))
@@ -142,13 +147,13 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(lastWs!.url).toContain('/api/stream/events')
   })
 
-  it('sets isConnected=true on open', () => {
+  it('sets streamConnected=true on open', () => {
     lastWs!.onopen!(new Event('open'))
     expect(mockIsConnected.value).toBe(true)
     expect(mockIsReconnecting.value).toBe(false)
   })
 
-  it('sets isConnected=false on close', () => {
+  it('sets streamConnected=false on close', () => {
     mockIsConnected.value = true
     lastWs!.onclose!(new CloseEvent('close'))
     expect(mockIsConnected.value).toBe(false)
@@ -259,6 +264,24 @@ describe('useEventStream / onmessage dispatch', () => {
     })
 
     expect(mockShowReleaseToast).not.toHaveBeenCalled()
+  })
+
+  // The beat is the only thing that separates a quiet stream from a dead one, so receiving it has
+  // to register as liveness rather than being handled as an unknown event and dropped.
+  it('stream.heartbeat records liveness', () => {
+    mockRecordHeartbeat.mockClear()
+
+    fireMessage({ type: 'stream.heartbeat', ts: '2026-09-03T10:00:00Z' })
+
+    expect(mockRecordHeartbeat).toHaveBeenCalled()
+  })
+
+  it('records liveness when the socket opens, so a fresh connection is not born overdue', () => {
+    mockRecordHeartbeat.mockClear()
+
+    lastWs!.onopen!(new Event('open'))
+
+    expect(mockRecordHeartbeat).toHaveBeenCalled()
   })
 
   it('audit.event invalidates audit and every open service timeline', () => {

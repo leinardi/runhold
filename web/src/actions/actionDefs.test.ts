@@ -17,8 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import { actionRoute, workloadActions, containerActions, nodeActions } from './actionDefs'
+import {
+  recordProbeFailure,
+  recordRestSuccess,
+  streamConnected,
+} from '@/composables/useConnectionState'
 
 function findDef<T extends { id: string }>(defs: T[], id: string): T {
   const def = defs.find((d) => d.id === id)
@@ -115,5 +120,80 @@ describe('nodeActions', () => {
     const target = { nodeId: 'node-1', hostname: 'castor' }
     expect(preview.blockedReason(target, { isOffline: true, isAdmin: false })).toBe('agentOffline')
     expect(preview.blockedReason(target, { isOffline: false, isAdmin: true })).toBeUndefined()
+  })
+})
+
+// D7: an unreachable controller is the one connection state that takes actions away, because it is
+// the one where dispatching them would fail anyway. A paused event stream must not — that is when
+// an operator most needs to act.
+describe('actions while the controller is unreachable', () => {
+  beforeEach(() => {
+    recordRestSuccess()
+    streamConnected.value = true
+  })
+
+  afterEach(() => {
+    recordRestSuccess()
+  })
+
+  const workloadIds = ['restart', 'remove', 'logs', 'inspect', 'terminal']
+  const containerIds = ['restart', 'stop', 'remove', 'logs']
+
+  it.each(workloadIds)('blocks the workload %s action', (id) => {
+    const def = findDef(workloadActions, id)
+    const ctx = { isBlocked: false, isAdmin: true, isRunning: true }
+
+    expect(def.blockedReason({ serviceId: 'svc-1', name: 'api' } as never, ctx as never))
+      .toBeUndefined()
+
+    recordProbeFailure('network error')
+
+    expect(def.blockedReason({ serviceId: 'svc-1', name: 'api' } as never, ctx as never))
+      .toBe('controllerUnreachable')
+  })
+
+  it.each(containerIds)('blocks the container %s action', (id) => {
+    const def = findDef(containerActions, id)
+    const ctx = { isBlocked: false, isAdmin: true, isRunning: true }
+
+    recordProbeFailure('network error')
+
+    expect(def.blockedReason({ containerId: 'ctr-1', name: 'api' } as never, ctx as never))
+      .toBe('controllerUnreachable')
+  })
+
+  it('blocks the node prune preview, which posts a plan request like any other action', () => {
+    const def = findDef(nodeActions, 'prune-preview')
+
+    recordProbeFailure('network error')
+
+    expect(def.blockedReason(
+      { nodeId: 'node-1', hostname: 'castor' } as never,
+      { isOffline: false, isAdmin: true } as never,
+    )).toBe('controllerUnreachable')
+  })
+
+  it('leaves every action available while only the event stream is down', () => {
+    streamConnected.value = false
+
+    const def = findDef(workloadActions, 'restart')
+
+    expect(def.blockedReason(
+      { serviceId: 'svc-1', name: 'api' } as never,
+      { isBlocked: false, isAdmin: true } as never,
+    )).toBeUndefined()
+  })
+
+  // Unreachability is reported ahead of the other reasons: it is the one that explains why nothing
+  // will happen, and "admin role required" would send a viewer to the wrong conclusion.
+  it('outranks the admin and agent-offline reasons', () => {
+    recordProbeFailure('network error')
+
+    const def = findDef(workloadActions, 'restart')
+
+    expect(def.blockedReason(
+      { serviceId: 'svc-1', name: 'api' } as never,
+      { isBlocked: true, isAdmin: false } as never,
+    )).toBe('controllerUnreachable')
   })
 })

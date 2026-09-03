@@ -1,0 +1,165 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import {
+  connectionState,
+  controllerHealthy,
+  heartbeatOverdue,
+  isReconnecting,
+  isUnreachable,
+  recordHeartbeat,
+  recordProbeFailure,
+  recordProbeSuccess,
+  recordRestAnswered,
+  recordRestError,
+  recordRestSuccess,
+  streamConnected,
+  streamDegraded,
+} from './useConnectionState'
+
+// The module holds one app-wide state, so each case starts from the healthy baseline rather than
+// from whatever the previous one left behind. recordRestSuccess is what clears the error and probe
+// history, which is the same thing a working request does in production.
+function reset(): void {
+  streamConnected.value = true
+  isReconnecting.value = false
+  heartbeatOverdue.value = false
+  controllerHealthy.value = true
+  recordHeartbeat(1_000)
+  recordRestSuccess(1_000)
+}
+
+describe('connectionState', () => {
+  beforeEach(reset)
+
+  it('is connected when REST answers, the stream is open and the beat is fresh', () => {
+    expect(connectionState.value).toBe('connected')
+    expect(isUnreachable.value).toBe(false)
+  })
+
+  // The case D7 exists for. A dropped socket means the page will not update itself; the controller
+  // is still there, every query still loads and every action still dispatches.
+  it('is degraded, not unreachable, when only the stream is down', () => {
+    streamConnected.value = false
+
+    expect(connectionState.value).toBe('degraded')
+    expect(isUnreachable.value).toBe(false)
+    expect(streamDegraded.value).toBe(true)
+  })
+
+  it('is degraded while the stream is reconnecting', () => {
+    isReconnecting.value = true
+
+    expect(connectionState.value).toBe('degraded')
+  })
+
+  // An open socket that stopped beating is a socket that proves nothing. Silence on a quiet
+  // cluster looks identical to a dead connection, which is what the beat is there to separate.
+  it('is degraded when the heartbeat is overdue even with the socket open', () => {
+    heartbeatOverdue.value = true
+
+    expect(connectionState.value).toBe('degraded')
+    expect(streamDegraded.value).toBe(true)
+  })
+
+  // A controller answering while its database is not is a real state, and it is neither healthy
+  // nor gone: showing it as connected would hide it, showing it as unreachable would disable a
+  // console that still works.
+  it('is degraded when the controller reports itself unhealthy', () => {
+    recordProbeSuccess(false)
+
+    expect(connectionState.value).toBe('degraded')
+    expect(isUnreachable.value).toBe(false)
+    expect(streamDegraded.value).toBe(false)
+  })
+
+  // Timestamps do not decide this: a failing request records its error in the same millisecond the
+  // console last succeeded, and comparing the two would make the verdict a coin flip.
+  it('is degraded when a REST call has errored since the last success', () => {
+    recordRestError()
+
+    expect(connectionState.value).toBe('degraded')
+  })
+
+  // A request that failed while the console was otherwise fine degrades it and nothing more.
+  it('stays reachable when a request fails while the controller is answering', () => {
+    recordRestError()
+
+    expect(isUnreachable.value).toBe(false)
+  })
+
+  it('clears that degradation once a later call succeeds', () => {
+    recordRestError()
+    recordRestSuccess()
+
+    expect(connectionState.value).toBe('connected')
+  })
+
+  it('is unreachable when the probe fails', () => {
+    recordProbeFailure('network error', 2_000)
+
+    expect(connectionState.value).toBe('unreachable')
+    expect(isUnreachable.value).toBe(true)
+  })
+
+  // Any successful REST call answers the same question the probe asks, so the console recovers on
+  // the first request that works rather than waiting out the poll interval.
+  it('recovers on the next REST success, not only on the next probe', () => {
+    recordProbeFailure('network error', 2_000)
+    recordRestSuccess(2_500)
+
+    expect(connectionState.value).toBe('connected')
+  })
+
+  // Unreachable outranks everything: a controller that is not answering is not "degraded because
+  // the stream is down" — the stream is down because the controller is gone.
+  it('reports unreachable even when the stream is also down', () => {
+    streamConnected.value = false
+    recordProbeFailure('timeout', 2_000)
+
+    expect(connectionState.value).toBe('unreachable')
+    expect(streamDegraded.value).toBe(false)
+  })
+
+  // Only a call that succeeded ends the unreachable verdict. A failed one is not evidence of life:
+  // behind a reverse proxy a dead controller answers every request with 502, and letting that clear
+  // the verdict would hide an outage behind "live updates paused".
+  it('stays unreachable while later requests keep failing', () => {
+    recordProbeFailure('HTTP 503', 2_000)
+    recordRestError(2_100)
+
+    expect(connectionState.value).toBe('unreachable')
+
+    recordRestSuccess(2_500)
+
+    expect(connectionState.value).toBe('connected')
+  })
+
+  // A 4xx is the exception: a proxy standing in for a dead controller does not produce one, so the
+  // application itself answered — reachable, and degraded because the request still failed.
+  it('is reachable but degraded once a request fails on the application it reached', () => {
+    recordProbeFailure('HTTP 503', 2_000)
+    recordRestAnswered()
+    recordRestError(2_100)
+
+    expect(connectionState.value).toBe('degraded')
+  })
+})

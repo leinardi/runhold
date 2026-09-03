@@ -17,15 +17,155 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
-export const isConnected = ref(false)
+/**
+ * The console's model of its own connection (D7).
+ *
+ * REST is authoritative and the event stream is one diagnostic among several. A closed WebSocket
+ * means live updates paused, not that the controller is gone: the data still loads, every action
+ * still dispatches, and telling an operator the controller is unreachable because a socket dropped
+ * sends them looking for a problem that is not there.
+ */
+type ConnectionState = 'connected' | 'degraded' | 'unreachable'
+
+/** streamConnected is the WebSocket, and only the WebSocket. */
+export const streamConnected = ref(false)
 export const isReconnecting = ref(false)
 export const retryAt = ref<number | null>(null)
 export const retryAttempt = ref(0)
 
+/** restReachable is the authoritative half: did the controller answer HTTP at all, last we asked. */
+export const restReachable = ref(true)
+const lastProbeAt = ref<number | null>(null)
+/** lastProbeError is the reason the last probe failed, cleared by any REST success after it. */
+const lastProbeError = ref<string | null>(null)
+const lastRestErrorAt = ref<number | null>(null)
+const lastRestSuccessAt = ref<number | null>(null)
+/** lastHeartbeatAt is when the stream last proved it still carries data. */
+const lastHeartbeatAt = ref<number | null>(null)
+/** heartbeatOverdue is set by the stream's own timer: wall-clock staleness is not reactive. */
+export const heartbeatOverdue = ref(false)
+/**
+ * controllerHealthy is what the controller says about itself — its database answered and its audit
+ * sinks are delivering. A controller that is answering while its database is not is degraded, not
+ * connected, and not unreachable either.
+ */
+export const controllerHealthy = ref(true)
+/** heartbeatIntervalMs is the server's own interval, so "overdue" is not a constant duplicated here. */
+const heartbeatIntervalMs = ref(15_000)
+
 const BASE_DELAY_MS = 2000
 const MAX_DELAY_MS = 16000
+
+/** overdueGraceMs is D7's allowance on top of two intervals, for a slow network rather than a dead one. */
+const overdueGraceMs = 5000
+
+/**
+ * setHeartbeatIntervalSeconds takes the interval from the controller's own status, so "overdue" is
+ * the server's definition rather than a constant this file would have to keep in step with it.
+ */
+export function setHeartbeatIntervalSeconds(seconds: number): void {
+  if (seconds > 0) heartbeatIntervalMs.value = seconds * 1000
+}
+
+export function heartbeatDeadlineMs(): number {
+  return 2 * heartbeatIntervalMs.value + overdueGraceMs
+}
+
+/**
+ * restErroredSinceSuccess reports a REST call that failed with something other than unreachability
+ * — a 500 on one endpoint while the rest of the app loads. It degrades rather than disconnects.
+ */
+const restErroredSinceSuccess = computed(() => lastRestErrorAt.value !== null)
+
+/**
+ * connectionState is the one answer the UI keys off.
+ *
+ * `unreachable` is deliberately narrow: the last probe failed and nothing has succeeded since. It
+ * is the only state that disables actions, because it is the only one where dispatching them would
+ * fail anyway.
+ */
+export const connectionState = computed<ConnectionState>(() => {
+  if (!restReachable.value) return 'unreachable'
+
+  const degraded = !streamConnected.value
+    || isReconnecting.value
+    || heartbeatOverdue.value
+    || !controllerHealthy.value
+    || restErroredSinceSuccess.value
+
+  return degraded ? 'degraded' : 'connected'
+})
+
+/** isUnreachable is the gate for actions: nothing else may disable them (D7). */
+export const isUnreachable = computed(() => connectionState.value === 'unreachable')
+
+/**
+ * streamDegraded is the "live updates paused" case specifically — REST works, the stream does not.
+ * It is a different banner from a controller that stopped answering.
+ */
+export const streamDegraded = computed(
+  () => connectionState.value === 'degraded'
+    && (!streamConnected.value || isReconnecting.value || heartbeatOverdue.value),
+)
+
+/**
+ * recordRestSuccess is called for any successful REST response, not only the probe: an app that is
+ * loading data is talking to the controller, which is the question `unreachable` asks.
+ */
+export function recordRestSuccess(at: number = Date.now()): void {
+  restReachable.value = true
+  lastRestSuccessAt.value = at
+  lastProbeError.value = null
+  // A call that worked answers the earlier one that did not: the degradation an errored query
+  // caused is over, and comparing timestamps to decide that would turn two events in the same
+  // millisecond into a coin flip.
+  lastRestErrorAt.value = null
+}
+
+/**
+ * recordProbeFailure marks the controller unreachable: a network error, a timeout or a 5xx, which
+ * are the failures that say nothing about the request and everything about the connection.
+ */
+export function recordProbeFailure(message: string, at: number = Date.now()): void {
+  restReachable.value = false
+  lastProbeAt.value = at
+  lastProbeError.value = message
+}
+
+/** recordProbeSuccess additionally carries what the controller said about itself. */
+export function recordProbeSuccess(healthy: boolean, at: number = Date.now()): void {
+  recordRestSuccess(at)
+  lastProbeAt.value = at
+  controllerHealthy.value = healthy
+}
+
+/**
+ * recordRestError degrades the console: something the console asked for did not work.
+ *
+ * It deliberately does not touch reachability. A failed response is not evidence the controller is
+ * alive — behind a reverse proxy, a dead controller answers every request with 502 — and D7 defines
+ * the exit from `unreachable` as a REST call that *succeeded*.
+ */
+export function recordRestError(at: number = Date.now()): void {
+  lastRestErrorAt.value = at
+}
+
+/**
+ * recordRestAnswered is for a failure that could only have come from the application itself — a
+ * 4xx, which a proxy standing in for a dead controller does not produce. It restores reachability
+ * without claiming anything worked.
+ */
+export function recordRestAnswered(): void {
+  restReachable.value = true
+  lastProbeError.value = null
+}
+
+export function recordHeartbeat(at: number = Date.now()): void {
+  lastHeartbeatAt.value = at
+  heartbeatOverdue.value = false
+}
 
 export function scheduleRetry(): number {
   retryAttempt.value += 1
@@ -40,5 +180,23 @@ export function resetRetry() {
 }
 
 export function useConnectionState() {
-  return { isConnected, isReconnecting, retryAt, retryAttempt, scheduleRetry, resetRetry }
+  return {
+    streamConnected,
+    isReconnecting,
+    restReachable,
+    lastProbeAt,
+    lastProbeError,
+    lastRestErrorAt,
+    lastHeartbeatAt,
+    heartbeatOverdue,
+    controllerHealthy,
+    heartbeatIntervalMs,
+    connectionState,
+    isUnreachable,
+    streamDegraded,
+    retryAt,
+    retryAttempt,
+    scheduleRetry,
+    resetRetry,
+  }
 }

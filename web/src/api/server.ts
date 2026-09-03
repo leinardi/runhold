@@ -37,7 +37,6 @@ export function getServerInfo(signal?: AbortSignal): Promise<ServerInfo> {
 // one carrying db.ok false means it is answering while something behind it is broken. The two are
 // different states in the console, which is why this endpoint never reports a dependency failure
 // as an HTTP error.
-// fallow-ignore-next-line unused-export
 export function getControllerStatus(signal?: AbortSignal): Promise<ControllerStatus> {
   return apiFetch<ControllerStatus>('/api/controller/status', { signal })
 }

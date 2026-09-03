@@ -31,7 +31,15 @@ import { imageKeys } from '@/api/images'
 import { maintenanceKeys } from '@/api/maintenance'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
-import { isConnected, isReconnecting, scheduleRetry, resetRetry } from './useConnectionState'
+import {
+  heartbeatDeadlineMs,
+  heartbeatOverdue,
+  isReconnecting,
+  recordHeartbeat,
+  resetRetry,
+  scheduleRetry,
+  streamConnected,
+} from './useConnectionState'
 
 interface GenericPayload {
   id?: string
@@ -163,6 +171,12 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
       void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
     },
+    // The beat proves this socket still carries data. A quiet cluster produces no events of its
+    // own, so silence alone cannot tell a healthy stream from a dead one.
+    'stream.heartbeat': () => {
+      recordHeartbeat()
+      armOverdueTimer()
+    },
     // Release detection answers per image reference, and three surfaces read that answer: the
     // Images tab, a service's Image panel and the workload projection the lists and the dashboard
     // row are built from. None of them is refreshed by any other event.
@@ -236,9 +250,14 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
   const handlers = buildHandlers(queryClient)
 
   ws.onopen = () => {
-    isConnected.value = true
+    streamConnected.value = true
     isReconnecting.value = false
     resetRetry()
+    // An open socket has not proved anything yet, but it is not overdue either: the first beat is
+    // one interval away, and carrying a stale verdict across a reconnect would report the fresh
+    // connection as broken.
+    recordHeartbeat()
+    armOverdueTimer()
   }
 
   ws.onmessage = (event: MessageEvent<string>) => {
@@ -252,7 +271,8 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
   }
 
   ws.onclose = () => {
-    isConnected.value = false
+    streamConnected.value = false
+    clearOverdueTimer()
     if (refCount > 0) {
       schedule(queryClient, getToken)
     }
@@ -261,6 +281,28 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
   ws.onerror = () => {
     ws?.close()
   }
+}
+
+// The stream is overdue when the beats stop, and wall-clock staleness is not reactive on its own —
+// so a timer decides it. Rearmed by every beat, so a talkative stream never trips it.
+let overdueTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearOverdueTimer() {
+  if (overdueTimer) {
+    clearTimeout(overdueTimer)
+    overdueTimer = null
+  }
+
+  heartbeatOverdue.value = false
+}
+
+function armOverdueTimer() {
+  if (overdueTimer) clearTimeout(overdueTimer)
+
+  overdueTimer = setTimeout(() => {
+    overdueTimer = null
+    heartbeatOverdue.value = true
+  }, heartbeatDeadlineMs())
 }
 
 function schedule(queryClient: ReturnType<typeof useQueryClient>, getToken: () => string | null) {
@@ -280,14 +322,21 @@ function disconnect() {
   }
   ws?.close()
   ws = null
-  isConnected.value = false
+  streamConnected.value = false
   isReconnecting.value = false
+  clearOverdueTimer()
   resetRetry()
 }
 
 export function useEventStream() {
   if (import.meta.env.VITE_DEMO) {
-    onMounted(() => { isConnected.value = true })
+    // Demo mode has no controller to lose: it reports a live stream so the console shows the
+    // states an operator would actually see, rather than a permanent reconnect banner.
+    onMounted(() => {
+      streamConnected.value = true
+      recordHeartbeat()
+    })
+
     return
   }
 

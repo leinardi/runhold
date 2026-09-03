@@ -271,10 +271,17 @@ const owner = computed(() => container.value ? ownerType(container.value) : 'Sta
 const isProtected = computed(() =>
   container.value?.labels?.['runhold.prune.protect'] === 'true',
 )
-const terminalDisabled = computed(() => isOffline.value || !isAdmin.value || !isRunning.value)
+// Sourced from the shared def like every other action here, so the terminal cannot be offered on
+// this page while the palette and the card refuse it.
+const terminalActionDef = containerActions.find((def) => def.id === 'terminal')!
+const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
+const terminalDisabled = computed(() => !!terminalReasonCode.value)
 const terminalReason = computed(() => {
-  if (isOffline.value) return t('containers.detail.actionReason.agentOffline')
-  if (!isAdmin.value) return t('containers.detail.actionReason.adminOnly')
+  if (terminalReasonCode.value === 'controllerUnreachable') {
+    return t('containers.detail.actionReason.controllerUnreachable')
+  }
+  if (terminalReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
+  if (terminalReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnly')
   return t('containers.detail.actionReason.notRunning')
 })
 
@@ -293,6 +300,9 @@ const restartActionDef = containerActions.find((def) => def.id === 'restart')!
 const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
 const restartBlocked = computed(() => !!restartReasonCode.value || actionPending.value)
 const restartReason = computed(() => {
+  if (restartReasonCode.value === 'controllerUnreachable') {
+    return t('containers.detail.actionReason.controllerUnreachable')
+  }
   if (restartReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
   if (restartReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
   return undefined
@@ -302,6 +312,9 @@ const stopActionDef = containerActions.find((def) => def.id === 'stop')!
 const stopReasonCode = computed(() => stopActionDef.blockedReason(actionTarget(), actionCtx()))
 const stopBlocked = computed(() => !!stopReasonCode.value || actionPending.value)
 const stopReason = computed(() => {
+  if (stopReasonCode.value === 'controllerUnreachable') {
+    return t('containers.detail.actionReason.controllerUnreachable')
+  }
   if (stopReasonCode.value === 'agentOffline') return t('containers.detail.actionReason.agentOffline')
   if (stopReasonCode.value === 'adminOnly') return t('containers.detail.actionReason.adminOnlyAction')
   return ''

@@ -1,6 +1,7 @@
 {
   "connection": {
     "lost": "Connection to controller lost. Cached data shown.",
+    "degraded": "Live updates paused — reconnecting. Data refreshes on demand.",
     "retryIn": "retry in {seconds}s",
     "attempt": "attempt {n}"
   },

@@ -18,21 +18,32 @@
   -->
 
 <script setup lang="ts">
-import { CloudOff } from '@lucide/vue'
+import { computed } from 'vue'
+import { CloudOff, WifiOff } from '@lucide/vue'
 
-defineProps<{
-  message: string
-  detail?: string
-}>()
+// A banner states one of two different things, and they are not the same severity: the controller
+// is unreachable (danger — nothing works), or something is degraded (warn — the page will not
+// update itself, but every action still dispatches).
+const props = withDefaults(
+  defineProps<{
+    message: string
+    detail?: string
+    variant?: 'danger' | 'warn'
+  }>(),
+  { detail: undefined, variant: 'danger' },
+)
+
+const icon = computed(() => (props.variant === 'warn' ? WifiOff : CloudOff))
 </script>
 
 <template>
   <div
     class="error-banner"
-    role="alert"
-    aria-live="assertive"
+    :class="`error-banner--${variant}`"
+    :role="variant === 'warn' ? 'status' : 'alert'"
   >
-    <CloudOff
+    <component
+      :is="icon"
       :size="15"
       :stroke-width="1.75"
       aria-hidden="true"
@@ -50,11 +61,20 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-6);
+  font-size: var(--text-caption);
+}
+
+.error-banner--danger {
   background: var(--danger-bg);
   border-bottom: 1px solid var(--danger-border);
   color: var(--danger-fg);
-  padding: var(--space-2) var(--space-6);
-  font-size: var(--text-caption);
+}
+
+.error-banner--warn {
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--warn-fg);
 }
 
 .error-banner__detail {

@@ -163,6 +163,7 @@
         "adminOnly": "Admin role required for terminal access",
         "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
+        "controllerUnreachable": "Controller unreachable — actions unavailable",
         "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
         "useInstanceActions": "Open this from an instance in the Instances section",

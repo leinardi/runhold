@@ -19,10 +19,11 @@
 
 import type { Component } from 'vue'
 import { ScrollText, SquareTerminal, FileJson, RotateCcw, Trash2, Square, Search } from '@lucide/vue'
+import { isUnreachable } from '@/composables/useConnectionState'
 
 export type ActionKind = 'confirm' | 'runtime'
 
-export type ActionReasonCode = 'agentOffline' | 'adminOnly' | 'notRunning'
+export type ActionReasonCode = 'agentOffline' | 'adminOnly' | 'notRunning' | 'controllerUnreachable'
 
 // Shared catalog backing row/card action bars, detail-page action bars, and the command
 // palette's Actions group (docs/design_system/features/ui/command-search.md). Each surface
@@ -62,10 +63,25 @@ export interface WorkloadActionCtx {
   isAdmin: boolean
 }
 
+// An unreachable controller blocks every action here, and it is checked first: nothing dispatches
+// while the controller is not answering, so offering the action would produce a failed request and
+// a confirmation dialog for a mutation that cannot happen. It is read from the shared connection
+// state rather than threaded through each context, because it is a fact about the console, not
+// about any one target (D7).
+//
+// Only unreachability does this. A paused event stream leaves every endpoint working, and
+// disabling actions there would take the console away from the operator precisely when they are
+// reacting to something.
+function controllerReason(): ActionReasonCode | undefined {
+  return isUnreachable.value ? 'controllerUnreachable' : undefined
+}
+
 // Restart/remove/refresh-digest all dispatch to admin-only endpoints (server.go's adminRouter
 // group) — blockedReason must check isAdmin, or a viewer's candidate/deep link would open a
 // confirmation whose Confirm click 403s.
 function adminGatedOfflineReason(ctx: { isBlocked: boolean; isAdmin: boolean }): ActionReasonCode | undefined {
+  const unreachable = controllerReason()
+  if (unreachable) return unreachable
   if (ctx.isBlocked) return 'agentOffline'
   if (!ctx.isAdmin) return 'adminOnly'
   return undefined
@@ -98,7 +114,7 @@ export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>
     icon: ScrollText,
     kind: 'runtime',
     queryValue: 'logs',
-    blockedReason: (_target, ctx) => (ctx.isBlocked ? 'agentOffline' : undefined),
+    blockedReason: (_target, ctx) => controllerReason() ?? (ctx.isBlocked ? 'agentOffline' : undefined),
   },
   {
     id: 'inspect',
@@ -106,7 +122,7 @@ export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>
     icon: FileJson,
     kind: 'runtime',
     queryValue: 'inspect',
-    blockedReason: () => undefined,
+    blockedReason: () => controllerReason(),
   },
   {
     id: 'terminal',
@@ -116,6 +132,8 @@ export const workloadActions: ActionDef<WorkloadActionTarget, WorkloadActionCtx>
     queryValue: 'terminal',
     adminOnly: true,
     blockedReason: (_target, ctx) => {
+      const unreachable = controllerReason()
+      if (unreachable) return unreachable
       if (ctx.isBlocked) return 'agentOffline'
       if (!ctx.isAdmin) return 'adminOnly'
       return undefined
@@ -176,7 +194,7 @@ export const containerActions: ActionDef<ContainerActionTarget, ContainerActionC
     icon: ScrollText,
     kind: 'runtime',
     queryValue: 'logs',
-    blockedReason: (_target, ctx) => (ctx.isBlocked ? 'agentOffline' : undefined),
+    blockedReason: (_target, ctx) => controllerReason() ?? (ctx.isBlocked ? 'agentOffline' : undefined),
   },
   {
     id: 'inspect',
@@ -184,7 +202,7 @@ export const containerActions: ActionDef<ContainerActionTarget, ContainerActionC
     icon: FileJson,
     kind: 'runtime',
     queryValue: 'inspect',
-    blockedReason: () => undefined,
+    blockedReason: () => controllerReason(),
   },
   {
     id: 'terminal',
@@ -194,6 +212,8 @@ export const containerActions: ActionDef<ContainerActionTarget, ContainerActionC
     queryValue: 'terminal',
     adminOnly: true,
     blockedReason: (_target, ctx) => {
+      const unreachable = controllerReason()
+      if (unreachable) return unreachable
       if (ctx.isBlocked) return 'agentOffline'
       if (!ctx.isAdmin) return 'adminOnly'
       if (!ctx.isRunning) return 'notRunning'
@@ -224,6 +244,8 @@ export const nodeActions: ActionDef<NodeActionTarget, NodeActionCtx>[] = [
     // (server.go's adminRouter group).
     adminOnly: true,
     blockedReason: (_target, ctx) => {
+      const unreachable = controllerReason()
+      if (unreachable) return unreachable
       if (ctx.isOffline) return 'agentOffline'
       if (!ctx.isAdmin) return 'adminOnly'
       return undefined

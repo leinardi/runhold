@@ -45,7 +45,7 @@ const queryClient = useQueryClient()
 const toast = useToast()
 const { toggleMobile } = useSidebar()
 const { open: openPalette } = useCommandPalette()
-const { isConnected } = useConnectionState()
+const { isUnreachable } = useConnectionState()
 const { theme, setTheme } = useTheme()
 const { user, userInitials } = useSession()
 
@@ -77,7 +77,7 @@ const freshness = computed(() => {
 const showRefresh = computed(() => !route.path.startsWith('/settings'))
 
 const refreshTitle = computed(() => {
-  if (!isConnected.value) return t('shell.topbar.controllerUnreachableTitle')
+  if (isUnreachable.value) return t('shell.topbar.controllerUnreachableTitle')
   if (refreshing.value) return t('shell.topbar.refreshing')
   return t('shell.topbar.refreshTitle', { freshness: freshness.value })
 })
@@ -88,7 +88,9 @@ const refreshAriaLabel = computed(() => {
 })
 
 async function refreshData() {
-  if (!isConnected.value || refreshing.value) return
+  // Only unreachability disables a refresh (D7): a paused stream is exactly when an operator wants
+  // to fetch by hand, and disabling the button there removes the one control that still works.
+  if (isUnreachable.value || refreshing.value) return
   refreshing.value = true
   try {
     await queryClient.invalidateQueries()
@@ -101,7 +103,7 @@ async function refreshData() {
 }
 
 const healthLabel = computed(() =>
-  isConnected.value ? t('shell.topbar.connected') : t('shell.topbar.controllerUnreachable'),
+  isUnreachable.value ? t('shell.topbar.controllerUnreachable') : t('shell.topbar.connected'),
 )
 const themeMeta = computed(() => THEME_META[theme.value])
 const themeButtonLabel = computed(() => {
@@ -135,13 +137,13 @@ function cycleTheme() {
 
     <div
       class="topbar__health"
-      :class="{ 'topbar__health--bad': !isConnected }"
+      :class="{ 'topbar__health--bad': isUnreachable }"
       role="status"
       aria-live="polite"
     >
       <span
         class="topbar__health-dot"
-        :class="{ pulse: isConnected }"
+        :class="{ pulse: !isUnreachable }"
         aria-hidden="true"
       />
       <span class="topbar__health-label">{{ healthLabel }}</span>
@@ -171,7 +173,7 @@ function cycleTheme() {
       <button
         v-if="showRefresh"
         class="topbar__icon-btn topbar__refresh-btn"
-        :disabled="!isConnected || refreshing"
+        :disabled="isUnreachable || refreshing"
         :aria-busy="refreshing"
         :title="refreshTitle"
         :aria-label="refreshAriaLabel"

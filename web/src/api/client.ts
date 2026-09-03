@@ -17,10 +17,54 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import {
+  recordProbeFailure,
+  recordRestAnswered,
+  recordRestError,
+  recordRestSuccess,
+} from '@/composables/useConnectionState'
+
 import { useAuthToken } from './auth'
 import { ApiError } from './errors'
 
 export { errorMessage } from './errors'
+
+// An aborted request is the caller changing its mind — a navigation, a superseded query — not the
+// controller failing to answer.
+function isAbort(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError'
+}
+
+// fetch rejects for the failures that say nothing about the request and everything about the
+// connection: DNS, a refused socket, a dropped network. That is unreachability, and the whole
+// console keys off it — so an ordinary query answers the same question the probe does.
+async function sendRequest(
+  path: string,
+  options: RequestInit,
+  headers: Record<string, string>,
+): Promise<Response> {
+  try {
+    return await fetch(path, { ...options, headers })
+  } catch (err) {
+    if (!isAbort(err)) {
+      recordProbeFailure(err instanceof Error ? err.message : 'request failed')
+    }
+
+    throw err
+  }
+}
+
+// Every failed response degrades the console, and none of them makes it unreachable — that verdict
+// belongs to the probe and to a fetch that never got a response at all.
+//
+// Only a 4xx additionally clears an earlier unreachable verdict. A 5xx may not have come from the
+// controller: behind a reverse proxy, a dead controller answers every request with 502, and
+// treating that as proof of life would erase the one state that says nothing will work.
+function recordFailureOutcome(status: number): void {
+  if (status < 500) recordRestAnswered()
+
+  recordRestError()
+}
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (import.meta.env.VITE_DEMO) {
@@ -40,9 +84,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const response = await fetch(path, { ...options, headers })
+  const response = await sendRequest(path, options, headers)
 
   if (!response.ok) {
+    recordFailureOutcome(response.status)
+
     let code = String(response.status)
     let message = response.statusText
     let operationId: string | undefined
@@ -58,6 +104,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
     throw new ApiError(response.status, code, message, operationId)
   }
+
+  recordRestSuccess()
 
   if (response.status === 204) {
     return undefined as T

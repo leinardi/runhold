@@ -24,7 +24,7 @@ import Topbar from './Topbar.vue'
 import { makeTestI18n } from '@/test/i18n'
 
 const invalidateQueries = vi.fn().mockResolvedValue(undefined)
-const isConnected = ref(true)
+const isUnreachable = ref(false)
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/workloads', name: 'workloads', params: {} }),
@@ -35,7 +35,7 @@ vi.mock('@tanstack/vue-query', () => ({
 }))
 
 vi.mock('@/composables/useConnectionState', () => ({
-  useConnectionState: () => ({ isConnected }),
+  useConnectionState: () => ({ isUnreachable }),
 }))
 
 vi.mock('@/composables/useSidebar', () => ({
@@ -78,7 +78,7 @@ const stubs = {
 describe('Topbar refresh button', () => {
   beforeEach(() => {
     invalidateQueries.mockClear()
-    isConnected.value = true
+    isUnreachable.value = false
   })
 
   it('invalidates all queries on refresh', async () => {
@@ -93,7 +93,7 @@ describe('Topbar refresh button', () => {
   })
 
   it('does not call invalidateQueries when disconnected', async () => {
-    isConnected.value = false
+    isUnreachable.value = true
     const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
 
     const refreshBtn = wrapper.find('button[aria-label*="Refresh backend data"]')
@@ -106,7 +106,7 @@ describe('Topbar refresh button', () => {
 
 describe('Topbar controller health', () => {
   beforeEach(() => {
-    isConnected.value = true
+    isUnreachable.value = false
   })
 
   it('pulses the health dot while connected', () => {
@@ -116,7 +116,7 @@ describe('Topbar controller health', () => {
   })
 
   it('keeps the health dot static while disconnected', () => {
-    isConnected.value = false
+    isUnreachable.value = true
     const wrapper = mount(Topbar, { global: { stubs, plugins: [makeTestI18n()] } })
 
     expect(wrapper.find('.topbar__health-dot').classes()).not.toContain('pulse')

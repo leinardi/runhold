@@ -27,6 +27,7 @@ import Topbar from './Topbar.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useKeyboardNav } from '@/composables/useKeyboardNav'
 import { useEventStream } from '@/composables/useEventStream'
+import { useControllerProbe } from '@/composables/useControllerProbe'
 import { useConnectionState } from '@/composables/useConnectionState'
 import { useOfflineAgents } from '@/composables/useOfflineAgents'
 import CommandPalette from '@/components/CommandPalette.vue'
@@ -37,7 +38,7 @@ import { formatRelative } from '@/composables/useTimeFormat'
 
 const { t } = useI18n()
 const { collapsed, mobileOpen, closeMobile } = useSidebar()
-const { isConnected } = useConnectionState()
+const { isUnreachable, streamDegraded } = useConnectionState()
 const { offlineAgents, offlineAgentCount } = useOfflineAgents()
 
 const agentBanner = computed(() => {
@@ -71,6 +72,9 @@ const agentBanner = computed(() => {
 
 useKeyboardNav()
 useEventStream()
+// REST is authoritative for reachability, so the console asks the controller directly rather than
+// inferring it from a WebSocket that answers a different question.
+useControllerProbe()
 </script>
 
 <template>
@@ -133,11 +137,20 @@ useEventStream()
         </div>
       </Transition>
 
+      <!-- Two banners, two facts. The controller being unreachable stops everything and is stated
+           in danger tokens; a paused stream only means the page will not update itself, which is a
+           warning, and saying "connection lost" there would send an operator looking for an outage
+           that is not happening. -->
       <Transition name="banner">
         <ErrorBanner
-          v-if="!isConnected"
+          v-if="isUnreachable"
           :message="t('shell.banner.connectionLost')"
           :detail="t('shell.banner.connectionLostDetail')"
+        />
+        <ErrorBanner
+          v-else-if="streamDegraded"
+          variant="warn"
+          :message="t('connection.degraded')"
         />
       </Transition>
 

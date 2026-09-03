@@ -191,6 +191,9 @@ const restartIcon = restartActionDef.icon
 const restartReasonCode = computed(() => restartActionDef.blockedReason(actionTarget(), actionCtx()))
 const restartDisabled = computed(() => !!restartReasonCode.value)
 const restartDisabledReason = computed(() => {
+  if (restartReasonCode.value === 'controllerUnreachable') {
+    return t('containers.card.actionReason.controllerUnreachable')
+  }
   if (restartReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
   if (restartReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnlyAction')
   return undefined
@@ -201,6 +204,11 @@ const terminalIcon = terminalActionDef.icon
 const terminalReasonCode = computed(() => terminalActionDef.blockedReason(actionTarget(), actionCtx()))
 const terminalDisabled = computed(() => !!terminalReasonCode.value)
 const terminalDisabledReason = computed(() => {
+  // Stated before the fall-through: the tooltip's default is "container is not running", which
+  // would be a factual claim about the container while the truth is that nothing can be asked.
+  if (terminalReasonCode.value === 'controllerUnreachable') {
+    return t('containers.card.actionReason.controllerUnreachable')
+  }
   if (terminalReasonCode.value === 'agentOffline') return actionDisabledTooltip.value
   if (terminalReasonCode.value === 'adminOnly') return t('containers.card.actionReason.adminOnly')
   return t('containers.card.actionReason.notRunning')

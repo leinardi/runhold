@@ -27,14 +27,14 @@
 import { WifiOff } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import RetryCountdown from './RetryCountdown.vue'
-import { isConnected, isReconnecting, retryAt, retryAttempt } from '@/composables/useConnectionState'
+import { isReconnecting, isUnreachable, retryAt, retryAttempt } from '@/composables/useConnectionState'
 
 const { t } = useI18n()
 </script>
 
 <template>
   <div
-    v-if="!isConnected"
+    v-if="isUnreachable"
     class="conn-lost"
     role="alert"
     aria-live="assertive"

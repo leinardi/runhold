@@ -44,8 +44,9 @@ vi.mock('@/composables/useSidebar', () => ({
 vi.mock('@/composables/useKeyboardNav', () => ({ useKeyboardNav: vi.fn() }))
 vi.mock('@/composables/useEventStream', () => ({ useEventStream: vi.fn() }))
 vi.mock('@/composables/useConnectionState', () => ({
-  useConnectionState: () => ({ isConnected: ref(true) }),
+  useConnectionState: () => ({ isUnreachable: ref(false), streamDegraded: ref(false) }),
 }))
+vi.mock('@/composables/useControllerProbe', () => ({ useControllerProbe: () => undefined }))
 vi.mock('@/composables/useTimeFormat', () => ({
   formatRelative: (ts: string) => `${ts}-rel`,
 }))
