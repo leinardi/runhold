@@ -33,8 +33,10 @@ import (
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/google/go-containerregistry/pkg/v1/types"
+	"golang.org/x/sync/semaphore"
 
 	"github.com/leinardi/runhold/internal/image"
+	"github.com/leinardi/runhold/internal/registry/hostnorm"
 )
 
 const defaultCacheTTL = 5 * time.Minute
@@ -76,25 +78,71 @@ type Client interface {
 	ResolveDigest(ctx context.Context, ref image.Ref, platform Platform) (RemoteDigest, error)
 }
 
+// TagLister lists the tags a repository currently publishes.  It is a separate
+// interface from Client on purpose: digest resolution is on the path of a
+// same-reference refresh, tag listing never is, and keeping them apart means a
+// tag-list failure cannot be mistaken for a digest failure — and that every
+// existing Client fake keeps compiling.
+type TagLister interface {
+	// ListTags returns every tag of the repository ref belongs to.  The tag on
+	// ref itself is irrelevant; only the registry and repository are used.
+	ListTags(ctx context.Context, ref image.Ref) ([]string, error)
+}
+
+// Option customizes a Client at construction time.
+type Option func(*registryClient)
+
+// WithTagHardLimit caps how many tags ListTags will accumulate before it gives
+// up on a repository.  A limit of 0 or less keeps the default.
+func WithTagHardLimit(limit int) Option {
+	return func(rgc *registryClient) {
+		if limit > 0 {
+			rgc.tagHardLimit = limit
+		}
+	}
+}
+
 // New returns a Client backed by go-containerregistry.
 // cacheTTL controls how long resolved digests are cached; 0 uses the default TTL (5 minutes).
 //
 //nolint:ireturn // Client is the stable API boundary; concrete type is unexported
-func New(creds *CredentialStore, cacheTTL time.Duration) Client {
+func New(creds *CredentialStore, cacheTTL time.Duration, opts ...Option) Client {
 	if cacheTTL == 0 {
 		cacheTTL = defaultCacheTTL
 	}
 
-	return &registryClient{
-		creds: creds,
-		cache: newDigestCache(cacheTTL, time.Now),
+	client := &registryClient{
+		creds:        creds,
+		cache:        newDigestCache(cacheTTL, time.Now),
+		gates:        newHostGates(),
+		tagHardLimit: defaultTagHardLimit,
 	}
+
+	for _, opt := range opts {
+		opt(client)
+	}
+
+	return client
+}
+
+// TagListerFrom returns the TagLister behind a Client, when that Client has one.
+// The two interfaces are separate but the default implementation satisfies both,
+// so callers that need tag listing ask for it here rather than through a second
+// constructor that would build a second per-host gate.
+//
+//nolint:ireturn // mirrors New: the interface is the boundary callers hold
+func TagListerFrom(client Client) (TagLister, bool) {
+	lister, ok := client.(TagLister)
+
+	return lister, ok
 }
 
 // registryClient is the default Client implementation.
 type registryClient struct {
-	creds *CredentialStore
-	cache *digestCache
+	creds        *CredentialStore
+	cache        *digestCache
+	gates        *hostGates
+	tagHardLimit int
 }
 
 func (rc *registryClient) ResolveDigest(
@@ -153,6 +201,12 @@ func (rc *registryClient) fetchDigest(
 	if rc.creds != nil {
 		auth, matched = rc.creds.AuthFor(ref.Registry)
 	}
+
+	release, err := rc.gates.acquire(ctx, ref.Registry)
+	if err != nil {
+		return RemoteDigest{}, err
+	}
+	defer release()
 
 	desc, err := remote.Get(nameRef, remote.WithAuth(auth), remote.WithContext(ctx))
 	if err != nil {
@@ -248,6 +302,65 @@ func platformMatches(entry *v1.Platform, want Platform) bool {
 	}
 
 	return true
+}
+
+// hostGates bounds how many registry requests Runhold has in flight against one
+// registry at a time.  It is per host rather than global because the limits that
+// matter — Docker Hub's pull-rate budget, a self-hosted registry's capacity —
+// are per host, and one slow registry must not starve the others.  Digest
+// resolution and tag listing share the gate: it bounds load, and load is load
+// whichever endpoint produced it.
+type hostGates struct {
+	mu    sync.Mutex
+	gates map[string]*semaphore.Weighted
+}
+
+// hostConcurrency is how many concurrent requests one registry host may receive
+// (edge-cases.md §15.6, batch-by-registry).
+const hostConcurrency = 2
+
+func newHostGates() *hostGates {
+	return &hostGates{gates: make(map[string]*semaphore.Weighted)}
+}
+
+// gateFor returns the gate for a host, creating it on first use.  The key is the
+// canonical host so that every spelling of one registry shares one budget; a
+// host that cannot be canonicalized keys off its raw spelling rather than
+// failing the request, because a gate is a courtesy, not a correctness gate.
+func (hg *hostGates) gateFor(host string) *semaphore.Weighted {
+	key, err := hostnorm.Normalize(host)
+	if err != nil {
+		key = host
+	}
+
+	hg.mu.Lock()
+	defer hg.mu.Unlock()
+
+	gate, ok := hg.gates[key]
+	if !ok {
+		gate = semaphore.NewWeighted(hostConcurrency)
+		hg.gates[key] = gate
+	}
+
+	return gate
+}
+
+// acquire blocks until a slot on host is free or ctx is done.
+//
+// It is not re-entrant: a caller that already holds a slot must not acquire a
+// second one for the same host, or hostConcurrency concurrent callers deadlock
+// waiting for each other.  Nested registry calls — the per-platform manifest
+// fetch inside an index resolution, for instance — run under the slot their
+// caller already holds.
+func (hg *hostGates) acquire(ctx context.Context, host string) (release func(), err error) {
+	gate := hg.gateFor(host)
+
+	err = gate.Acquire(ctx, 1)
+	if err != nil {
+		return nil, fmt.Errorf("%w: wait for a %s request slot: %w", ErrTransport, host, err)
+	}
+
+	return func() { gate.Release(1) }, nil
 }
 
 // digestCache is a simple in-memory TTL cache for resolved digests.

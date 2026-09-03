@@ -288,6 +288,7 @@ type Queries interface {
 type Engine struct {
 	queries       Queries
 	registry      registry.Client
+	tagLister     registry.TagLister
 	bus           *eventbus.Bus
 	defaultPolicy labels.UpdatePolicy
 }
@@ -307,6 +308,20 @@ func New(
 		bus:           bus,
 		defaultPolicy: defaultPolicy,
 	}
+}
+
+// SetTagLister installs the tag lister release detection reads repositories
+// with.  It is a setter rather than a constructor argument because tag listing
+// is optional: an engine without one still performs every digest check, which
+// is the part a same-reference refresh depends on.
+//
+// It must be called during wiring, before the engine is handed to anything that
+// runs checks — the handlers, the scan runner, the startup sweep.  The field is
+// unsynchronized on purpose: an engine whose lister can change while a sweep is
+// reading it has a race, and the fix for that is to finish wiring first, not to
+// make the swap atomic.
+func (eng *Engine) SetTagLister(lister registry.TagLister) {
+	eng.tagLister = lister
 }
 
 // Defaults returns the controller-wide label defaults configured for this engine.
