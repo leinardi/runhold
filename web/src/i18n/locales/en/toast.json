@@ -1,5 +1,9 @@
 {
   "toast": {
+    "release": {
+      "title": "New release available · informational",
+      "body": "{ref} {tag} was published. Runhold will not upgrade — update your IaC to adopt it."
+    },
     "instances": {
       "succeeded": "Action dispatched for {name}",
       "failed": "Action did not complete for {name} — see the per-instance results"

@@ -20,6 +20,11 @@
           "action": "Refresh digest",
           "viewAction": "View workload"
         },
+        "newMajor": {
+          "title": "{name} · New major available — {from} → {to}",
+          "detail": "Informational: Runhold will not upgrade. Update your IaC to adopt.",
+          "howToAdopt": "How to adopt"
+        },
         "error": {
           "message": "Maintenance opportunities unavailable.",
           "detail": "Could not load services or maintenance jobs."

@@ -27,6 +27,7 @@ const mockDispatchLogChunk = vi.fn()
 const mockDispatchLogEnd = vi.fn()
 const mockIsConnected = ref(false)
 const mockIsReconnecting = ref(false)
+const mockShowReleaseToast = vi.hoisted(() => vi.fn())
 
 // Mutable token so reconnect tests can rotate it
 const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
@@ -70,6 +71,7 @@ vi.mock('@/api/audit', () => ({
 vi.mock('@/api/maintenance', () => ({
   maintenanceKeys: { all: ['maintenance'], run: (id: string) => ['maintenance', 'run', id] },
 }))
+vi.mock('@/lib/releaseToast', () => ({ showReleaseToast: mockShowReleaseToast }))
 
 type WsHandler<E = Event> = ((e: E) => void) | null
 
@@ -219,6 +221,44 @@ describe('useEventStream / onmessage dispatch', () => {
   ])('%s invalidates the workloads projection', (type) => {
     fireMessage({ type, payload: { serviceId: 'svc-1', containerId: 'ctr-1' } })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
+  })
+
+  // Three surfaces read the release answer and no other event refreshes them: the Images tab, a
+  // service's Image panel, and the workload projection the lists and the dashboard row derive from.
+  it('release.detected invalidates images, services, and the workloads projection', () => {
+    fireMessage({ type: 'release.detected', payload: [{ imageRef: 'nginx:1.2.3' }] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['images'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['services'] })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workloads'] })
+  })
+
+  // A ui-only notification is a real delivery: nothing else on the stream says a newer version
+  // exists, and the controller has already worded the summary for an operator.
+  it('notification.ui shows the release toast with the summary the controller sent', () => {
+    fireMessage({
+      type: 'notification.ui',
+      payload: {
+        event: 'release.major_available',
+        summary: 'nginx:1.2.3: 2.0.0 available (major)',
+        imageRef: 'nginx:1.2.3',
+      },
+    })
+
+    expect(mockShowReleaseToast).toHaveBeenCalledWith({
+      summary: 'nginx:1.2.3: 2.0.0 available (major)',
+      imageRef: 'nginx:1.2.3',
+    })
+  })
+
+  // The ui-only channel carries release notifications today and could carry others tomorrow. One
+  // titled "New release available" would be worse than one the browser drops.
+  it('notification.ui ignores a notification that is not about a release', () => {
+    fireMessage({
+      type: 'notification.ui',
+      payload: { event: 'agent.offline', summary: 'agent-1 has been offline for 5m' },
+    })
+
+    expect(mockShowReleaseToast).not.toHaveBeenCalled()
   })
 
   it('audit.event invalidates audit and every open service timeline', () => {

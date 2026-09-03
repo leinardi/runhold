@@ -91,13 +91,18 @@ Show useful maintenance opportunities:
 
 - Same-reference digest updates available.
 - Enabled prune jobs available for preview.
-- Visual-only newer major releases (console prototype preview; real signal ships in v0.7).
+- Newer major releases (v0.7): one row per service whose `release.status` is `major-available`.
 
-As of v0.5, the real console renders one row per service with an available same-reference
-digest and one row per enabled prune job. It does not infer reclaimable space: cluster-wide
-reclaimable bytes need cached telemetry that is not available yet. The design-system console
-keeps the newer-major row as a prototype-only future visual so its v0.7 behavior remains specified
-without presenting it as current runtime truth in the Vue demo.
+The console renders one row per service with an available same-reference digest, then one per
+service on a newer major, then one per enabled prune job. It does not infer reclaimable space:
+cluster-wide reclaimable bytes need cached telemetry that is not available yet.
+
+The newer-major row is informational in a section of opportunities, and says so: it names both
+versions (`api · New major available — 5.1.4 → 6.0.0`), states that Runhold will not upgrade, and
+its ghost **"How to adopt"** button runs nothing — it opens the same violet release toast the
+controller's own `ui-only` release notification shows. Adopting a major means changing a declared
+image reference, which is the deployment's change to make. Only `major-available` earns a row: a
+newer minor or patch is reported on the image and workload surfaces, not raised here.
 
 The section uses the same card pattern as Problems, but rows are **not clickable**. Each is a `.maint-opp` row containing:
 

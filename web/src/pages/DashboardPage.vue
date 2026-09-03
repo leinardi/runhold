@@ -21,7 +21,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowDownCircle, CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowDownCircle, ArrowUpCircle, CalendarClock, ChevronRight, History, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from '@lucide/vue'
 import { nodeKeys, listNodes } from '@/api/nodes'
 import { containerKeys, listContainers } from '@/api/containers'
 import { listTasks, taskKeys } from '@/api/tasks'
@@ -35,6 +35,7 @@ import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { useRelativeTime } from '@/composables/useTimeFormat'
 import { errorMessage } from '@/api/errors'
+import { showReleaseToast } from '@/lib/releaseToast'
 import InventoryStrip from '@/components/InventoryStrip.vue'
 import ProblemRow from '@/components/ProblemRow.vue'
 import ActivityListHeader from '@/components/ActivityListHeader.vue'
@@ -116,13 +117,30 @@ const digestRefreshes = computed(
     (service) => service.updateState === 'update-available' && !service.flags?.includes('agent-offline'),
   ),
 )
+// A newer major is an opportunity like the others in this section, and unlike them it is one only
+// the deployment can take: the row states that outright and offers no action Runhold could run.
+const newMajors = computed(
+  () => services.value.filter((service) => service.release?.status === 'major-available'),
+)
 const pruneJobs = computed(() => (jobsData.value?.items ?? []).filter((job) => job.type === 'prune' && job.enabled))
 const maintenancePending = computed(() => servicesPending.value || jobsPending.value || isSessionPending.value)
 const maintenanceError = computed(() => servicesError.value || jobsError.value)
-const hasMaintenance = computed(() => digestRefreshes.value.length > 0 || pruneJobs.value.length > 0)
+const maintenanceCount = computed(
+  () => digestRefreshes.value.length + pruneJobs.value.length + newMajors.value.length,
+)
+const hasMaintenance = computed(() => maintenanceCount.value > 0)
 
 function requestRefresh(service: Service) {
   refreshTarget.value = service
+}
+
+// The one thing this row can do: say how the version is adopted. There is no mutation behind it,
+// so it opens the same toast the controller's own release notification shows.
+function explainAdoption(service: Service) {
+  showReleaseToast({
+    imageRef: service.imageRef,
+    tag: service.release?.latestMajor,
+  })
 }
 
 async function confirmRefresh() {
@@ -296,6 +314,38 @@ const lastChecked = useRelativeTime(() =>
               :stroke-width="1.75"
             />
           </RouterLink>
+        </div>
+        <div
+          v-for="service in newMajors"
+          :key="`major-${service.serviceId}`"
+          class="maint-opp"
+        >
+          <span class="mo-ic mo-ic--neutral">
+            <ArrowUpCircle
+              :size="16"
+              :stroke-width="1.75"
+            />
+          </span>
+          <span class="mo-main">
+            <span class="mo-main__nm">{{ t('dashboard.page.maintenance.newMajor.title', {
+              name: service.name,
+              from: service.release?.runningTag ?? '',
+              to: service.release?.latestMajor ?? '',
+            }) }}</span>
+            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.newMajor.detail') }}</span>
+          </span>
+          <!-- A ghost button, not a primary one, and it runs nothing: adopting a major means
+               changing a declared reference, which is the deployment's change to make. -->
+          <button
+            class="mo-btn"
+            @click="explainAdoption(service)"
+          >
+            {{ t('dashboard.page.maintenance.newMajor.howToAdopt') }}
+            <ArrowUpCircle
+              :size="14"
+              :stroke-width="1.75"
+            />
+          </button>
         </div>
         <div
           v-for="job in pruneJobs"

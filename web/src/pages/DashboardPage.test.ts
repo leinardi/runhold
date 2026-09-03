@@ -30,6 +30,7 @@ import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 
 const mutationMocks = vi.hoisted(() => ({ refreshDigest: vi.fn().mockResolvedValue({}) }))
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const releaseToastMocks = vi.hoisted(() => ({ showReleaseToast: vi.fn() }))
 
 const fixtures = vi.hoisted(() => ({
   services: [] as Service[],
@@ -54,6 +55,7 @@ vi.mock('@/composables/useSession', async () => {
 })
 
 vi.mock('@/composables/useToast', () => ({ useToast: () => toastMocks }))
+vi.mock('@/lib/releaseToast', () => ({ showReleaseToast: releaseToastMocks.showReleaseToast }))
 vi.mock('@/api/mutations', () => ({ refreshDigest: mutationMocks.refreshDigest }))
 
 vi.mock('@/api/services', () => ({
@@ -335,5 +337,96 @@ describe('DashboardPage maintenance opportunities', () => {
     ])
     expect(section.text()).not.toContain('redis-cache')
     expect(section.text()).not.toContain('New major available')
+  })
+})
+
+// The row is an opportunity like a digest refresh, and unlike one it is not an action Runhold can
+// take: adopting a major means changing a declared reference.
+describe('DashboardPage new-major rows', () => {
+  function majorService(): Service {
+    return {
+      ...service('svc-api', 'api', 'major-available'),
+      release: {
+        status: 'major-available',
+        runningTag: '5.1.4',
+        latestMajor: '6.0.0',
+        candidates: [{ tag: '6.0.0', kind: 'major' }],
+      },
+    } as Service
+  }
+
+  beforeEach(() => {
+    fixtures.services = []
+    fixtures.jobs = []
+    fixtures.jobsError = false
+    fixtures.admin = true
+    fixtures.sessionPending = false
+    mutationMocks.refreshDigest.mockReset().mockResolvedValue({})
+    releaseToastMocks.showReleaseToast.mockReset()
+  })
+
+  it('lists one row per service on a newer major, naming both versions', async () => {
+    fixtures.services = [majorService()]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+
+    expect(section.findAll('.maint-opp').map((row) => row.find('.mo-main__nm').text())).toEqual([
+      'api · New major available — 5.1.4 → 6.0.0',
+    ])
+    expect(section.text()).toContain('Runhold will not upgrade')
+  })
+
+  // The section renders its empty state on count alone, so a cluster whose only opportunity is a
+  // newer major must not be told there is nothing to do.
+  it('counts toward the section instead of leaving it empty', async () => {
+    fixtures.services = [majorService()]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Available maintenance"]').text())
+      .not.toContain('No maintenance opportunities')
+  })
+
+  it('offers only an explanation, never a refresh', async () => {
+    fixtures.services = [majorService()]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const row = wrapper.find('[aria-label="Available maintenance"] .maint-opp')
+
+    expect(row.find('.mo-btn--primary').exists()).toBe(false)
+
+    await row.get('button.mo-btn').trigger('click')
+
+    expect(mutationMocks.refreshDigest).not.toHaveBeenCalled()
+    expect(releaseToastMocks.showReleaseToast).toHaveBeenCalledWith({
+      imageRef: 'api:latest',
+      tag: '6.0.0',
+    })
+  })
+
+  // A minor or patch release is real but not this row: the dashboard section is for the states an
+  // operator is expected to act on, and D1 raises only a major to the workload's own state.
+  it('leaves lesser releases out of the section', async () => {
+    fixtures.services = [{
+      ...service('svc-api', 'api', 'current'),
+      release: {
+        status: 'minor-available',
+        runningTag: '5.1.4',
+        latestMinor: '5.2.0',
+        candidates: [{ tag: '5.2.0', kind: 'minor' }],
+      },
+    } as Service]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Available maintenance"]').text())
+      .toContain('No maintenance opportunities')
   })
 })

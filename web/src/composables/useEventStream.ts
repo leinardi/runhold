@@ -30,6 +30,7 @@ import { auditKeys } from '@/api/audit'
 import { imageKeys } from '@/api/images'
 import { maintenanceKeys } from '@/api/maintenance'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
+import { showReleaseToast } from '@/lib/releaseToast'
 import { isConnected, isReconnecting, scheduleRetry, resetRetry } from './useConnectionState'
 
 interface GenericPayload {
@@ -161,6 +162,25 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
       void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
       void queryClient.invalidateQueries({ queryKey: containerKeys.all })
       void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+    },
+    // Release detection answers per image reference, and three surfaces read that answer: the
+    // Images tab, a service's Image panel and the workload projection the lists and the dashboard
+    // row are built from. None of them is refreshed by any other event.
+    'release.detected': () => {
+      void queryClient.invalidateQueries({ queryKey: imageKeys.all })
+      void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
+      void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+    },
+    // A notification whose route asked for no external delivery. The controller has already worded
+    // it for an operator, so the summary is shown as it was sent rather than re-derived here.
+    // Only release events are rendered as the violet release toast. The channel carries no other
+    // notification today, and a future one titled "New release available" would be worse than one
+    // the browser drops.
+    'notification.ui': (payload) => {
+      const p = payload as { event?: string; summary?: string; imageRef?: string } | undefined
+      if (!p?.event?.startsWith('release.')) return
+
+      showReleaseToast({ summary: p.summary, imageRef: p.imageRef })
     },
     'digest_refresh.applied': (payload) => {
       invalidateService(queryClient, (payload as GenericPayload | undefined)?.serviceId)

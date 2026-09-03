@@ -94,6 +94,18 @@ html {
   border-color: var(--info-border) !important;
 }
 
+/* A release toast is not one of sonner's own types — it is a plain toast carrying the caller's
+   `release` class — so it is keyed by that class rather than by data-type. It sits here, with
+   !important, because the base rule above sets `border` as a shorthand on the same element and
+   would otherwise win whatever a stylesheet imported earlier says.
+
+   Violet is the whole point: this toast reports a version that exists elsewhere and that Runhold
+   will not adopt, and a neutral border would leave nothing distinguishing it from a toast about
+   something that happened. */
+.toaster [data-sonner-toast].release {
+  border-color: var(--release-border) !important;
+}
+
 .toaster [data-description] {
   margin-top: var(--space-0-5) !important;
   color: var(--fg-muted) !important;
