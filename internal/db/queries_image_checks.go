@@ -40,6 +40,12 @@ type UpsertImageCheckParams struct {
 	// Anonymous is only applied when RemoteDigest is set (a successful check); see
 	// image_checks.sql. Leave false on a failed check — the stored value stays untouched.
 	Anonymous bool
+	// SizeBytes is the download size the registry declares for this platform: the config blob plus
+	// every layer. Invalid means this check did not establish one, and what the row then keeps
+	// depends on whether the image changed: the stored size survives a failed check and a
+	// successful one on an unchanged digest, and is cleared when a successful check reports a
+	// different digest, whose weight the stored number no longer describes. See image_checks.sql.
+	SizeBytes sql.NullInt64
 }
 
 // UpsertImageCheck inserts or updates an image_checks row keyed by (image_ref, platform).
@@ -59,6 +65,7 @@ func (qrs *Queries) UpsertImageCheck(ctx context.Context, params *UpsertImageChe
 		LastCheckAt:   params.LastCheckAt,
 		LastSuccessAt: params.LastSuccessAt,
 		Anonymous:     anonymous,
+		SizeBytes:     params.SizeBytes,
 	})
 	if err != nil {
 		return fmt.Errorf("upsert image check %q/%q: %w", params.ImageRef, params.Platform, err)
@@ -180,5 +187,6 @@ func imageCheckFromRow(row *sqlcgen.ImageCheck) ImageCheck {
 		LastCheckAt:   row.LastCheckAt,
 		LastSuccessAt: row.LastSuccessAt,
 		Anonymous:     row.Anonymous != 0,
+		SizeBytes:     row.SizeBytes,
 	}
 }

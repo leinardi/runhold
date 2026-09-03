@@ -146,6 +146,9 @@ type Result struct {
 	// Anonymous is true when a successful resolution (RemoteDigest set) matched no registry
 	// credential. Meaningless on a failed check.
 	Anonymous bool
+	// SizeBytes is the registry-declared download size of this platform's image. Zero means the
+	// check did not establish one, which is stored as unknown rather than as zero bytes.
+	SizeBytes int64
 	CheckedAt time.Time
 	Decision  DecisionClass
 }
@@ -986,6 +989,7 @@ func (eng *Engine) resolvePerPlatform(
 			platResult.RemoteDigest = remote.Digest
 			platResult.IndexDigest = remote.IndexDigest
 			platResult.Anonymous = remote.Anonymous
+			platResult.SizeBytes = remote.SizeBytes
 			// Compare against the per-platform running digest from the task; fall back to
 			// the service-level digest when no task digest is available.
 			runningDigest := info.runningDigest
@@ -1027,6 +1031,10 @@ func (eng *Engine) resolvePerPlatform(
 			aggregate.RemoteDigest = platResult.RemoteDigest
 			aggregate.IndexDigest = platResult.IndexDigest
 			aggregate.Anonymous = platResult.Anonymous
+			// The size belongs to the platform whose digest this aggregate reports, and travels
+			// with it for the same reason: reporting one platform's digest beside another's size
+			// would describe an image nobody runs.
+			aggregate.SizeBytes = platResult.SizeBytes
 			aggregate.FailureClass = platResult.FailureClass
 			aggregate.FailureDetail = platResult.FailureDetail
 			aggregate.Reason = platResult.Reason
@@ -1215,6 +1223,14 @@ func (eng *Engine) persistCheck(ctx context.Context, result *Result, platform st
 
 	if result.IndexDigest != "" {
 		params.IndexDigest = sql.NullString{String: result.IndexDigest, Valid: true}
+	}
+
+	// A size only ever accompanies a resolution that succeeded, and zero there means the manifest
+	// could not be read for it — so it is left unset, and the upsert decides what the row keeps:
+	// the stored size survives while the digest is unchanged, and is cleared when this check
+	// resolved a different one, which the stored size no longer describes.
+	if result.SizeBytes > 0 {
+		params.SizeBytes = sql.NullInt64{Int64: result.SizeBytes, Valid: true}
 	}
 
 	if result.FailureClass != "" {

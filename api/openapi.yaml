@@ -1210,6 +1210,15 @@ components:
               digest:
                 type: string
                 description: Running digest on this node, if known.
+              sizeBytes:
+                type: integer
+                format: int64
+                nullable: true
+                description: >-
+                  Registry-declared download size of the image built for this node's platform.
+                  Per node because an arm64 and an amd64 node run different manifests of the same
+                  reference, which weigh different amounts. Null when no successful check has
+                  sized that platform — which is not the same as zero.
         updateState:
           type: string
           enum:
@@ -1259,6 +1268,15 @@ components:
             Timestamp of the last successful check for this (imageRef, platform) — distinct from
             lastCheckAt, which advances on every check attempt including failures. Null when no
             check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
+        sizeBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Download size the registry declares for the platform behind the reported digest: the
+            config blob plus every layer, compressed as the registry stores them. It is not the
+            size on a node's disk — layers are decompressed there and shared between images, which
+            only the node can account for. Null when no check has established a size.
         release:
           $ref: "#/components/schemas/ReleaseInfo"
         anonymous:

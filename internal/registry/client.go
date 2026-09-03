@@ -69,6 +69,15 @@ type RemoteDigest struct {
 	// credential — the registry accepted an anonymous request rather than one
 	// authenticated against a configured entry (images.md §9.10.2).
 	Anonymous bool
+	// SizeBytes is the download size this platform's manifest declares: the
+	// config blob plus every layer. It is registry-side and compressed, so it is
+	// not what the image occupies on a node — layers are shared there, and only
+	// the node can answer that.
+	//
+	// Zero means the size was not established. Sizing is informational and never
+	// worth failing a digest resolution over, so a manifest that could not be
+	// read for size leaves this at zero and the resolution succeeds regardless.
+	SizeBytes int64
 }
 
 // Client resolves image digests from remote registries.
@@ -250,7 +259,55 @@ func (rc *registryClient) fetchDigest(
 
 	result.Anonymous = !matched
 
+	// An index's per-platform size costs a second manifest GET, which this path cannot afford to
+	// wait on indefinitely: a same-reference refresh asks for the digest immediately before acting,
+	// and this call still holds the host's gate slot. The size gets its own short deadline, and a
+	// size that misses it is simply not reported.
+	if result.IndexDigest != "" && result.SizeBytes == 0 {
+		result.SizeBytes = rc.childManifestSize(ctx, nameRef, result.Digest, auth, ref.Registry)
+	}
+
 	return result, nil
+}
+
+// sizeFetchTimeout bounds the one extra manifest fetch an index's size costs. Short on purpose:
+// the number is informational, the caller may be a refresh decision, and the host gate is held
+// throughout.
+const sizeFetchTimeout = 3 * time.Second
+
+// childManifestSize fetches one platform's manifest out of an index and sums what the registry
+// would send for it.
+//
+// Best-effort in every direction: a parse failure, a refused request, a host already in backoff or
+// the deadline above all yield zero, which the caller stores as "unknown". The digest this size
+// describes has already been resolved by the time this runs, so nothing here can turn a successful
+// resolution into a failed one.
+func (rc *registryClient) childManifestSize(
+	ctx context.Context,
+	nameRef name.Reference,
+	digest string,
+	auth authn.Authenticator,
+	host string,
+) int64 {
+	childRef, err := name.NewDigest(nameRef.Context().Name() + "@" + digest)
+	if err != nil {
+		return 0
+	}
+
+	sizeCtx, cancel := context.WithTimeout(ctx, sizeFetchTimeout)
+	defer cancel()
+
+	desc, err := remote.Get(
+		childRef,
+		remote.WithAuth(auth),
+		remote.WithContext(sizeCtx),
+		remote.WithTransport(rc.throttled(host, ClassManifests, remote.DefaultTransport)),
+	)
+	if err != nil {
+		return 0
+	}
+
+	return descriptorSize(desc)
 }
 
 // throttled wraps base so that 429s from this host and operation class are
@@ -288,7 +345,43 @@ func resolveDescriptor(
 		return resolveIndexDigest(desc, platform, matched, host)
 	}
 
-	return RemoteDigest{Digest: desc.Digest.String()}, nil
+	// Single-arch: the manifest this descriptor already carries is the platform's own, so its
+	// sizes are read from bytes already in hand — no second request.
+	return RemoteDigest{
+		Digest:    desc.Digest.String(),
+		SizeBytes: descriptorSize(desc),
+	}, nil
+}
+
+// descriptorSize sums the image a descriptor already describes. A descriptor that cannot be read
+// as an image leaves the size unknown rather than failing the resolution the digest came from.
+func descriptorSize(desc *remote.Descriptor) int64 {
+	img, err := desc.Image()
+	if err != nil {
+		return 0
+	}
+
+	return manifestSize(img)
+}
+
+// manifestSize sums what the registry would have to send: the config blob plus every layer, as the
+// manifest declares them.
+//
+// Best-effort by design. It is called after the digest — the answer a refresh depends on — has
+// already been resolved, and a size that cannot be read is reported as unknown rather than turned
+// into a failed check.
+func manifestSize(img v1.Image) int64 {
+	manifest, err := img.Manifest()
+	if err != nil || manifest == nil {
+		return 0
+	}
+
+	total := manifest.Config.Size
+	for idx := range manifest.Layers {
+		total += manifest.Layers[idx].Size
+	}
+
+	return total
 }
 
 func resolveIndexDigest(
@@ -309,8 +402,8 @@ func resolveIndexDigest(
 
 	indexDigest := desc.Digest.String()
 
-	for idx := range manifest.Manifests {
-		entry := &manifest.Manifests[idx]
+	for pos := range manifest.Manifests {
+		entry := &manifest.Manifests[pos]
 		if entry.Platform == nil {
 			continue
 		}
@@ -319,6 +412,11 @@ func resolveIndexDigest(
 			continue
 		}
 
+		// SizeBytes is deliberately left unset here. The index entry declares the size of the child
+		// *manifest*, not of the image it describes, so a real size costs one more fetch — which
+		// fetchDigest performs on its own deadline, after the digest this resolution exists for is
+		// already in hand. The whole RemoteDigest, size included, is then cached under the digest,
+		// so that fetch happens once per cache lifetime rather than once per check.
 		return RemoteDigest{
 			Digest:      entry.Digest.String(),
 			IndexDigest: indexDigest,

@@ -3237,6 +3237,11 @@ export interface components {
                 platform: string;
                 /** @description Running digest on this node, if known. */
                 digest?: string;
+                /**
+                 * Format: int64
+                 * @description Registry-declared download size of the image built for this node's platform. Per node because an arm64 and an amd64 node run different manifests of the same reference, which weigh different amounts. Null when no successful check has sized that platform — which is not the same as zero.
+                 */
+                sizeBytes?: number | null;
             }[];
             /** @enum {string|null} */
             updateState?: "current" | "update-available" | "major-available" | "pinned" | "semver-pinned" | "monitor" | "auth-failed" | "forbidden" | "registry-error" | "manifest-mismatch" | "no-credential" | null;
@@ -3259,6 +3264,11 @@ export interface components {
              * @description Timestamp of the last successful check for this (imageRef, platform) — distinct from lastCheckAt, which advances on every check attempt including failures. Null when no check has ever succeeded. Used to compute image_check.stale (images.md §9.10.4).
              */
             lastSuccessAt?: string | null;
+            /**
+             * Format: int64
+             * @description Download size the registry declares for the platform behind the reported digest: the config blob plus every layer, compressed as the registry stores them. It is not the size on a node's disk — layers are decompressed there and shared between images, which only the node can account for. Null when no check has established a size.
+             */
+            sizeBytes?: number | null;
             release?: components["schemas"]["ReleaseInfo"];
             /** @description True when the last successful check resolved with no matched registry credential (images.md §9.10.2) — a deliberate anonymous resolution, not a failure. Null when no successful check has been recorded yet. */
             anonymous?: boolean | null;

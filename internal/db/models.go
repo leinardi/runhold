@@ -316,6 +316,10 @@ type ImageCheck struct {
 	// (images.md §9.10.2). Meaningless — and left at its prior value — when the last
 	// check failed; see UpsertImageCheck.
 	Anonymous bool
+	// SizeBytes is the download size the registry declares for this platform: the config blob plus
+	// every layer. Invalid means no check has established one — a different fact from zero, which
+	// a scratch-based image genuinely reports.
+	SizeBytes sql.NullInt64
 }
 
 // ImageTagList mirrors a row in the image_tag_lists table: one repository's tag list, cached for

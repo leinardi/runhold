@@ -429,6 +429,11 @@ type nodePlatformJSON struct {
 	NodeID   string `json:"nodeId"`
 	Platform string `json:"platform"`
 	Digest   string `json:"digest,omitempty"`
+	// SizeBytes is the registry-declared download size of the image built for this node's
+	// platform, which is why it sits on the node entry rather than only on the row: an arm64 node
+	// and an amd64 node run different manifests of the same reference, and those weigh different
+	// amounts. Absent when no successful check has sized that platform.
+	SizeBytes *int64 `json:"sizeBytes,omitempty"`
 }
 
 // imageJSON is the JSON shape of a tracked-image aggregate row (GET /api/images).
@@ -451,6 +456,10 @@ type imageJSON struct {
 	LastCheckAt   *string            `json:"lastCheckAt,omitempty"`
 	LastSuccessAt *string            `json:"lastSuccessAt,omitempty"`
 	Anonymous     *bool              `json:"anonymous,omitempty"`
+	// SizeBytes is the download size the registry declares for the platform behind the digest this
+	// row reports — compressed, and never the size on a node's disk, where layers are shared
+	// between images. Absent when no check has established one, which is not the same as zero.
+	SizeBytes *int64 `json:"sizeBytes,omitempty"`
 	// Release is the folded release answer for this reference. The row behind it is shared by
 	// every workload running the reference, so what it reports is folded across them rather than
 	// taken from whichever one happened to be first — see releaseview.Aggregate.
@@ -841,6 +850,42 @@ func buildImageAggregates(
 	return result
 }
 
+// setNodeSizes gives each node entry the size of the image built for that node's platform, from
+// one service's checks.
+//
+// The row-level size answers "how big is this image", which one number can only answer for one
+// platform: a cluster running the same reference on amd64 and arm64 nodes has two answers, and the
+// node entry is where each belongs.
+//
+// It is driven by the same service whose check data the row reports, and it overwrites rather than
+// filling gaps. Two services can declare one reference and resolve to different images through a
+// runhold.declared-image override, and stamping the loser's per-platform sizes onto the winner's
+// row would describe an image this row does not otherwise report — the same cross-contamination
+// the per-service check lookup exists to prevent.
+func setNodeSizes(img *imageJSON, checks []db.ImageCheck) {
+	if len(img.Nodes) == 0 {
+		return
+	}
+
+	sizes := make(map[string]int64, len(checks))
+
+	for idx := range checks {
+		chk := &checks[idx]
+		if chk.SizeBytes.Valid {
+			sizes[chk.Platform] = chk.SizeBytes.Int64
+		}
+	}
+
+	for idx := range img.Nodes {
+		node := &img.Nodes[idx]
+		node.SizeBytes = nil
+
+		if size, ok := sizes[node.Platform]; ok {
+			node.SizeBytes = &size
+		}
+	}
+}
+
 // applyCheckDataToServiceAggregates picks, per service, the highest-priority update state among
 // its checks and applies that winning check's data (digest/failure/anonymous/timestamps) onto the
 // service's own aggregate — see buildImageAggregates' checksByResolvedRef comment for why this
@@ -904,6 +949,8 @@ func applyCheckDataToServiceAggregates(
 		img.FailureDetail = checkData.FailureDetail
 		img.LastCheckAt = checkData.LastCheckAt
 		img.LastSuccessAt = checkData.LastSuccessAt
+		img.SizeBytes = checkData.SizeBytes
+		setNodeSizes(img, svcChecks)
 	}
 }
 
@@ -1156,6 +1203,11 @@ func applyCheckData(img *imageJSON, checks []db.ImageCheck) {
 	if bestSuccess.LastSuccessAt.Valid {
 		lastSuccess := time.Unix(bestSuccess.LastSuccessAt.Int64, 0).UTC().Format(time.RFC3339)
 		img.LastSuccessAt = &lastSuccess
+	}
+
+	if bestSuccess.SizeBytes.Valid {
+		size := bestSuccess.SizeBytes.Int64
+		img.SizeBytes = &size
 	}
 
 	anon := bestSuccess.Anonymous

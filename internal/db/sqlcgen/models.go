@@ -162,6 +162,7 @@ type ImageCheck struct {
 	LastCheckAt   int64
 	LastSuccessAt sql.NullInt64
 	Anonymous     int64
+	SizeBytes     sql.NullInt64
 }
 
 type ImageReleaseCheck struct {
