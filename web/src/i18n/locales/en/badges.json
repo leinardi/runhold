@@ -46,6 +46,11 @@
         "label": "Update available",
         "title": "Same reference, new digest. Runhold can apply it."
       },
+      "majorAvailable": {
+        "label": "Major available",
+        "title": "Newer major exists — informational; adopt via IaC.",
+        "range": "{label} — {from} → {to}"
+      },
       "pinned": {
         "label": "Pinned",
         "title": "Digest-only pin; no mutable tag to resolve. Cannot be force-refreshed."
@@ -75,6 +80,40 @@
         "title": "Registry returned an error; digest check could not complete."
       },
       "staleTooltip": "{base} Agent offline — digest check may be stale."
+    },
+    "release": {
+      "none": {
+        "label": "No newer release",
+        "title": "The repository publishes no version newer than the running tag."
+      },
+      "patchAvailable": {
+        "label": "Patch available",
+        "title": "A newer patch version exists — informational; adopt via IaC."
+      },
+      "minorAvailable": {
+        "label": "Minor available",
+        "title": "A newer minor version exists — informational; adopt via IaC."
+      },
+      "majorAvailable": {
+        "label": "Major available",
+        "title": "A newer major version exists — informational; adopt via IaC."
+      },
+      "schemeNotUnderstood": {
+        "label": "Version scheme not read",
+        "title": "The running tag is not a version Runhold reads, so nothing was compared."
+      },
+      "checkFailed": {
+        "label": "Release check failed",
+        "title": "Runhold could not list the repository's tags, so it does not know whether a newer version exists."
+      },
+      "digestPinned": {
+        "label": "Digest pinned",
+        "title": "The reference names a digest and no tag, so there is no version to compare."
+      },
+      "disabled": {
+        "label": "Release checks off",
+        "title": "Release detection is turned off for this target by policy."
+      }
     },
     "stale": {
       "label": "stale",

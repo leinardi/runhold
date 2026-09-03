@@ -20,13 +20,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, ArrowDownCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
+import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 type UpdateStatus =
   | 'current'
   | 'available'
   | 'update-available'
+  | 'major-available'
   | 'pinned'
   | 'semver-pinned'
   | 'monitor'
@@ -46,6 +47,10 @@ const props = defineProps<{
   // necessarily generic across every instance of that state, so the host can only come from
   // the caller's data. Shown in the tooltip only; the visible label stays state-generic.
   reason?: string
+  // The running and newest versions, for major-available only: "Major available — 5.1.4 → 6.0.0".
+  // Both or neither — a range with one end missing says less than the plain label does.
+  from?: string
+  to?: string
 }>()
 
 const { t } = useI18n()
@@ -58,6 +63,10 @@ const config = computed(() => {
     case 'available':
     case 'update-available':
       return { icon: ArrowDownCircle, cls: 'update--warn', label: t('badges.update.available.label'), title: t('badges.update.available.title') }
+    // Neutral, not violet: the violet --release family is for release-awareness pills and banners,
+    // while in the update column the outcome is "Runhold will not act" (badges.md).
+    case 'major-available':
+      return { icon: ArrowUpCircle, cls: 'update--muted', label: t('badges.update.majorAvailable.label'), title: t('badges.update.majorAvailable.title') }
     case 'pinned':
       return { icon: Pin, cls: 'update--muted', label: t('badges.update.pinned.label'), title: t('badges.update.pinned.title') }
     case 'semver-pinned':
@@ -77,6 +86,23 @@ const config = computed(() => {
     default:
       return null
   }
+})
+
+// The visible label. Every state but major-available shows the state name alone; there the two
+// versions are the whole point of the badge, so they are shown inline when the caller has both.
+// The joining punctuation lives in the message rather than here — an em dash and an arrow are not
+// universal, and a translation may want neither.
+const label = computed(() => {
+  if (!config.value) return ''
+
+  const showRange = props.updateStatus === 'major-available' && props.from && props.to
+  if (!showRange) return config.value.label
+
+  return t('badges.update.majorAvailable.range', {
+    label: config.value.label,
+    from: props.from,
+    to: props.to,
+  })
 })
 
 const decisionLabels: Record<string, string> = {
@@ -120,7 +146,7 @@ const title = computed(() => {
             :stroke-width="1.75"
             aria-hidden="true"
           />
-          <span>{{ config.label }}</span>
+          <span>{{ label }}</span>
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">

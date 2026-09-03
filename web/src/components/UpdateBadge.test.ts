@@ -56,6 +56,53 @@ function mountBadgeInsideCard() {
   return { wrapper, navigate }
 }
 
+function mountBadge(props: Record<string, unknown>) {
+  return mount(UpdateBadge, { props, global: { plugins: [makeTestI18n()] } })
+}
+
+describe('UpdateBadge major-available', () => {
+  it('renders the state label on its own when no versions are given', () => {
+    const wrapper = mountBadge({ updateStatus: 'major-available' })
+
+    expect(wrapper.find('.update-badge').text()).toBe('Major available')
+  })
+
+  // The two versions are what makes this badge worth reading: "a newer major exists" is only
+  // actionable once an operator can see which one they are on and which one to move to.
+  it('names both versions when the caller has them', () => {
+    const wrapper = mountBadge({ updateStatus: 'major-available', from: '5.1.4', to: '6.0.0' })
+
+    expect(wrapper.find('.update-badge').text()).toBe('Major available — 5.1.4 → 6.0.0')
+  })
+
+  it('keeps the plain label when only one end of the range is known', () => {
+    const wrapper = mountBadge({ updateStatus: 'major-available', from: '5.1.4' })
+
+    expect(wrapper.find('.update-badge').text()).toBe('Major available')
+  })
+
+  // badges.md is explicit that this state is neutral rather than violet: the violet --release
+  // family is for release-awareness pills and banners, whereas in the update column the outcome is
+  // "Runhold will not act", which reads neutral.
+  it('is neutral, not the violet release family', () => {
+    const wrapper = mountBadge({ updateStatus: 'major-available' })
+
+    const badge = wrapper.find('.update-badge')
+    expect(badge.classes()).toContain('update--muted')
+    expect(badge.classes()).not.toContain('update--release')
+  })
+
+  it('renders an icon distinct from the applicable-update badge', () => {
+    const major = mountBadge({ updateStatus: 'major-available' })
+    const available = mountBadge({ updateStatus: 'update-available' })
+
+    const majorIcon = major.find('.update-badge svg').classes().join(' ')
+    const availableIcon = available.find('.update-badge svg').classes().join(' ')
+
+    expect(majorIcon).not.toBe(availableIcon)
+  })
+})
+
 describe('UpdateBadge event propagation inside a clickable card', () => {
   it('does not trigger card navigation on click', async () => {
     const { wrapper, navigate } = mountBadgeInsideCard()
