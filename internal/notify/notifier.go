@@ -21,6 +21,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -79,6 +80,90 @@ const (
 	recordWriteTimeout = 5 * time.Second
 )
 
+// ReleaseWatermarkRecorder remembers that a release notification was delivered, so the same
+// release is not announced again on every scan.
+//
+// It is an interface for the reason DispatchRecorder is: notify owns what a delivery means, the
+// controller owns where that is written.
+type ReleaseWatermarkRecorder interface {
+	// MarkReleaseNotified records version as delivered for one image reference and kind
+	// ("major" or "minor_patch").
+	MarkReleaseNotified(ctx context.Context, imageRef, kind, version string) error
+}
+
+// uiToastEvents are the events whose `ui-only` route produces a browser toast.
+//
+// For everything else `ui-only` stays the documented no-op it has always been: the browser already
+// reflects the underlying job and audit events, so a second copy would be noise. A newer release is
+// the exception — nothing else on the stream says one exists.
+var uiToastEvents = map[EventName]bool{
+	EventReleaseMajorAvailable:      true,
+	EventReleaseMinorPatchAvailable: true,
+}
+
+// uiPublishTimeout is the per-subscriber budget for a toast publish, so one slow browser
+// connection cannot hold up the notifier or the scan run behind it.
+const uiPublishTimeout = 2 * time.Second
+
+// uiPublishBatchDeadline is the whole-batch ceiling on toast publishing for one release.detected
+// payload, matching the deadline the emitter puts on publishing that payload in the first place.
+//
+// uiPublishTimeout alone bounds a single publish, not a batch of them: a payload carries up to 100
+// releases, so a wedged subscriber would otherwise cost that budget once per release while the
+// notifier's consume loop is blocked. Releases past the ceiling fail to deliver, keep their
+// watermark, and are offered again on the next pass.
+const uiPublishBatchDeadline = 10 * time.Second
+
+// uiPublishBudget is the toast-publishing time left in a batch.
+//
+// It is a budget rather than a deadline on purpose. A wall-clock context created before the loop
+// would also run while external channels are being sent to — those happen in the same sequential
+// loop — so a route naming `ui-only` alongside a merely unhurried webhook would exhaust the toast
+// budget on time no publish ever spent, and every later release in the batch would be recorded as
+// a failed toast delivery. The watermark would then never advance for those releases and each scan
+// would re-deliver them to the external channel forever, which is the one outcome the watermark
+// exists to prevent. Charging only measured publish time keeps the protection (a wedged subscriber
+// still costs the batch at most uiPublishBatchDeadline) without the coupling.
+type uiPublishBudget struct {
+	remaining time.Duration
+}
+
+// newBatchUIPublishBudget is the budget for one release.detected payload.
+func newBatchUIPublishBudget() *uiPublishBudget {
+	return &uiPublishBudget{remaining: uiPublishBatchDeadline}
+}
+
+// newSingleUIPublishBudget is the budget for a notification that is not part of a batch: one
+// publish, the full per-subscriber timeout, nothing to share it with.
+func newSingleUIPublishBudget() *uiPublishBudget {
+	return &uiPublishBudget{remaining: uiPublishTimeout}
+}
+
+// next is the per-subscriber timeout for the next publish: never more than uiPublishTimeout, never
+// more than the batch has left. Zero once the batch is spent, which fails the publish rather than
+// extending the stall.
+func (budget *uiPublishBudget) next() time.Duration {
+	return min(budget.remaining, uiPublishTimeout)
+}
+
+// spend charges a publish's measured duration against the batch.
+func (budget *uiPublishBudget) spend(elapsed time.Duration) {
+	budget.remaining = max(0, budget.remaining-elapsed)
+}
+
+// errUIPublishDropped reports a toast the bus would not accept: the subscriber's buffer stayed
+// full for the whole budget, so nothing was shown.
+var errUIPublishDropped = errors.New("ui-only notification was not accepted by the event bus")
+
+// uiPublishError turns a publish outcome into the error a dispatch record carries.
+func uiPublishError(delivered bool) error {
+	if delivered {
+		return nil
+	}
+
+	return errUIPublishDropped
+}
+
 // Notifier subscribes to the event bus and delivers batched, deduplicated notifications to
 // configured channels (notifications.md). It holds no DB state — dedup and flap-suppression
 // windows are in-memory only, matching the single-controller architecture (notifications.md
@@ -88,6 +173,10 @@ type Notifier struct {
 	routes   []config.NotificationRouteConfig
 	channels map[string]Channel
 	recorder DispatchRecorder
+	// watermarks records that a release notification was actually delivered. Optional: a notifier
+	// without one still delivers, it just cannot remember having done so, which makes every pass
+	// re-deliver rather than silently forget.
+	watermarks ReleaseWatermarkRecorder
 
 	dedup      *dedupTracker
 	flap       *flapTracker
@@ -146,6 +235,16 @@ func NewNotifier(
 	}
 
 	return notifier
+}
+
+// SetReleaseWatermarkRecorder installs the seam that remembers a delivered release notification.
+//
+// It is a setter rather than a constructor argument for the same reason the runner's collaborators
+// are: every caller that does not route release notifications has no use for it, and a constructor
+// demanding one would make them supply a value they never read. Call it during wiring, before
+// Start.
+func (notifier *Notifier) SetReleaseWatermarkRecorder(recorder ReleaseWatermarkRecorder) {
+	notifier.watermarks = recorder
 }
 
 // Start subscribes to the bus and begins processing events in a background goroutine. The
@@ -288,6 +387,11 @@ func (notifier *Notifier) handle(ctx context.Context, evt eventbus.Event) {
 		payload, ok := evt.Payload.([]imagecheck.StaleImage)
 		if ok {
 			notifier.handleImageCheckStale(ctx, payload)
+		}
+	case eventbus.EventReleaseDetected:
+		payload, ok := evt.Payload.([]imagecheck.ReleaseEvent)
+		if ok {
+			notifier.handleReleaseDetected(ctx, payload)
 		}
 	default:
 	}
@@ -459,40 +563,239 @@ func (notifier *Notifier) handleImageCheckStale(
 	}
 }
 
+// handleReleaseDetected turns each detected release into a notification, and remembers the ones
+// that were actually delivered.
+//
+// The watermark moves only on full delivery. Publishing proved the bus accepted the event and
+// nothing more, so a release that reached no channel stays outstanding and the next pass offers it
+// again — the alternative records it as sent and it is never mentioned to anyone.
+func (notifier *Notifier) handleReleaseDetected(
+	ctx context.Context,
+	events []imagecheck.ReleaseEvent,
+) {
+	// One toast-publishing budget for the whole payload, not one per release: see
+	// uiPublishBatchDeadline. External channels are unaffected — their own client timeouts bound
+	// them, and their time is not charged here.
+	budget := newBatchUIPublishBudget()
+
+	for idx := range events {
+		release := &events[idx]
+		if release.ImageRef == "" || release.LatestTag == "" {
+			continue
+		}
+
+		event, ok := releaseEventForKind(release.Kind)
+		if !ok {
+			// A kind neither watermark column recognizes: delivering it would record nothing, and
+			// the release would be announced again on every scan forever. Refusing to deliver at
+			// least keeps the two halves consistent.
+			logger.L().Warn("release detection reported an unrecognized kind",
+				slog.String("imageRef", release.ImageRef),
+				slog.String("kind", release.Kind))
+
+			continue
+		}
+
+		note := &Notification{
+			Event:        event,
+			Severity:     event.DefaultSeverity(),
+			ResourceType: resourceTypeImage,
+			ResourceID:   release.ImageRef,
+			Summary: fmt.Sprintf(
+				"%s: %s available (%s) — informational; adopt via IaC",
+				release.ImageRef, release.LatestTag, release.Kind,
+			),
+			Link:       imageLink(),
+			OccurredAt: time.Now(),
+		}
+
+		delivered := notifier.deliver(ctx, budget, note)
+		if !delivered {
+			continue
+		}
+
+		notifier.markReleaseNotified(ctx, release)
+	}
+}
+
+// releaseEventForKind maps a detected release's kind to its notification event.
+//
+// One mapping for both halves: the event decides who is told, and the same kind string selects
+// which watermark records it. A kind that maps to an event but not to a column would deliver a
+// notification and remember nothing, which is the one outcome the watermark exists to prevent.
+func releaseEventForKind(kind string) (EventName, bool) {
+	switch kind {
+	case imagecheck.ReleaseKindMajor:
+		return EventReleaseMajorAvailable, true
+	case imagecheck.ReleaseKindMinorPatch:
+		return EventReleaseMinorPatchAvailable, true
+	default:
+		return "", false
+	}
+}
+
+// markReleaseNotified advances the delivery watermark for one release.
+func (notifier *Notifier) markReleaseNotified(
+	ctx context.Context,
+	release *imagecheck.ReleaseEvent,
+) {
+	if notifier.watermarks == nil {
+		return
+	}
+
+	err := notifier.watermarks.MarkReleaseNotified(
+		ctx,
+		release.ImageRef,
+		release.Kind,
+		release.LatestTag,
+	)
+	if err != nil {
+		// Logged, never propagated: the notification did go out, and failing to remember that
+		// costs a duplicate on the next pass — which is the safe direction to fail in.
+		logger.L().Warn("record release notification watermark",
+			slog.String("imageRef", release.ImageRef),
+			slog.String("kind", release.Kind),
+			slog.String("err", err.Error()))
+	}
+}
+
 // dispatch applies routing, then dedup, then delivers to every resolved channel. Route matching
 // runs first so an unrouted notification never consumes a dedup slot.
 func (notifier *Notifier) dispatch(ctx context.Context, note *Notification) {
+	_ = notifier.deliver(ctx, newSingleUIPublishBudget(), note)
+}
+
+// deliver is dispatch with an answer: whether this notification reached every channel its route
+// named.
+//
+// "Every" is the whole point. A route naming two channels where one fails has not delivered the
+// notification — half the operators who asked to be told were not — so a caller that remembers
+// deliveries must treat that as a failure and offer it again. The channels that did succeed then
+// see a duplicate, which is the lesser of the two mistakes available.
+//
+// A route that names no channel at all (`send_to: []`) delivers nothing by construction, and a
+// suppressed duplicate is not a delivery either.
+//
+// budget is the time left for `ui-only` toast publishing. A caller delivering a whole batch passes
+// one shared budget so a wedged subscriber cannot cost the per-publish timeout once per
+// notification; a caller with a single notification passes a single-publish budget.
+func (notifier *Notifier) deliver(
+	ctx context.Context,
+	budget *uiPublishBudget,
+	note *Notification,
+) bool {
 	sendTo, matched := resolveChannels(notifier.routes, note)
 	if !matched {
-		return
+		return false
 	}
 
 	if !notifier.dedup.allow(note.Event, note.ResourceID) {
-		return
+		return false
 	}
+
+	if len(sendTo) == 0 {
+		return false
+	}
+
+	delivered := true
 
 	for _, name := range sendTo {
-		if name == channelUIOnly {
-			continue
+		if !notifier.deliverOne(ctx, budget, note, name) {
+			delivered = false
 		}
-
-		channel, ok := notifier.channels[name]
-		if !ok {
-			logger.L().Warn("notification route references unknown channel",
-				slog.String("channel", name), slog.String("event", string(note.Event)))
-
-			continue
-		}
-
-		err := channel.Send(ctx, note)
-		if err != nil {
-			logger.L().Warn("send notification",
-				slog.String("channel", name), slog.String("event", string(note.Event)),
-				slog.String("err", err.Error()))
-		}
-
-		notifier.enqueueDispatchRecord(note, name, err)
 	}
+
+	return delivered
+}
+
+// deliverOne sends to one channel and reports whether it accepted the notification.
+//
+// A name with no built channel is a failure rather than a skip: the route says an operator wants
+// this somewhere, the channel is configured off or misspelled, and reporting success would record
+// a delivery to nobody. Enabling the channel then delivers what was outstanding.
+func (notifier *Notifier) deliverOne(
+	ctx context.Context,
+	budget *uiPublishBudget,
+	note *Notification,
+	name string,
+) bool {
+	if name == channelUIOnly {
+		return notifier.deliverUIOnly(ctx, budget, note)
+	}
+
+	channel, ok := notifier.channels[name]
+	if !ok {
+		logger.L().Warn("notification route references unknown channel",
+			slog.String("channel", name), slog.String("event", string(note.Event)))
+
+		return false
+	}
+
+	err := channel.Send(ctx, note)
+	if err != nil {
+		logger.L().Warn("send notification",
+			slog.String("channel", name), slog.String("event", string(note.Event)),
+			slog.String("err", err.Error()))
+	}
+
+	notifier.enqueueDispatchRecord(note, name, err)
+
+	return err == nil
+}
+
+// deliverUIOnly delivers a notification whose route asked for no external delivery.
+//
+// For most events that is a documented no-op: the browser already reflects the underlying job and
+// audit events. Release notifications are different — nothing else on the stream says a newer
+// version exists — so those are published as a toast, and the publish is what delivery means.
+//
+// PublishBlocking rather than Publish: a plain publish drops the event the instant any subscriber's
+// buffer is momentarily full, which would lose the toast and still record the release as delivered.
+// A false result is a failed channel.
+//
+// The notifier's own subscription is excluded, because it is drained by the loop making this call:
+// blocking on it would burn the whole budget and then report a failure for a toast every browser
+// received. What is left is the honest question — did this reach the consumers it was for.
+//
+// One limit worth naming: with no browser connected there may be no such consumer at all, and an
+// empty audience delivers trivially. "ui-only delivered" therefore means the toast was published,
+// not that anybody saw it. Runhold cannot know the latter, and the alternative — refusing to
+// record a delivery until someone is watching — would re-announce every release on every scan for
+// as long as the console is closed.
+// The per-subscriber timeout comes from budget, which a batching caller shares across the payload:
+// what this publish actually takes is charged back to it, so the batch is bounded by publishing
+// time and by nothing else.
+func (notifier *Notifier) deliverUIOnly(
+	ctx context.Context,
+	budget *uiPublishBudget,
+	note *Notification,
+) bool {
+	if !uiToastEvents[note.Event] {
+		return true
+	}
+
+	start := time.Now()
+
+	delivered := notifier.bus.PublishBlockingExcept(ctx, eventbus.Event{
+		Type: eventbus.EventNotificationUI,
+		Payload: map[string]string{
+			"event":    string(note.Event),
+			"summary":  note.Summary,
+			"link":     note.Link,
+			"imageRef": note.ResourceID,
+		},
+	}, budget.next(), notifier.sub)
+
+	budget.spend(time.Since(start))
+
+	if !delivered {
+		logger.L().Warn("ui-only notification may not have reached every subscriber",
+			slog.String("event", string(note.Event)))
+	}
+
+	notifier.enqueueDispatchRecord(note, channelUIOnly, uiPublishError(delivered))
+
+	return delivered
 }
 
 // recordDispatch persists one delivery attempt (success or failure) to the notification history,

@@ -26,11 +26,11 @@ node.unhealthy                — node reported degraded status
 
 Maintenance jobs emit events referencing these names. See [Maintenance](maintenance.md) for per-job notification config.
 
-All 15 names above are registered (valid in `notifications.routes[].match.event`). Emitters exist
-for every event with a runtime signal today: `digest_refresh.*`, `image_scan.*`, `image_check.stale`,
-`prune.*`, `agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back` (v0.5).
-`release.*` have no emitter until v0.7; routes referencing them are accepted but will simply never
-fire until then. `image_scan.failed` and `image_check.stale` landed in v0.6 Phase 1, closing the
+All 15 names above are registered (valid in `notifications.routes[].match.event`), and as of v0.7
+every one of them has a runtime emitter: `digest_refresh.*`, `image_scan.*`, `image_check.stale`,
+`prune.*`, `agent.offline`, `node.unhealthy`, `service.update_failed`, `service.rolled_back`
+(v0.5), and `release.*` (v0.7, published at the end of every scan run by release detection).
+`image_scan.failed` and `image_check.stale` landed in v0.6 Phase 1, closing the
 silent-failure hazard described in
 [Image Intelligence §9.10](images.md#910-credential-resolution-and-silent-failure-hazards): a scan
 run with one or more failed checks now reports `image_scan.failed` instead of
@@ -108,6 +108,35 @@ Routing requirements:
 - Match by resource type where practical.
 - Support explicit suppression.
 - Include maintenance run-report links for scheduled job events.
+
+### Release notifications (v0.7)
+
+The two `release.*` events are delivered **only to a route that names them**. A route matching on
+severity or resource type alone — or a catch-all — never catches one.
+
+They are the only events with that rule, because they are the only ones that are not about this
+deployment: an upstream project cut a release, Runhold will not adopt it, and it will keep being
+true until someone changes their IaC. An operator who routes every `info` notification is asking
+about their own cluster, and enrolling every upstream release of every image they run would make
+that route unusable. Turning them on is the one line above that says so.
+
+`ui-only` is a real delivery for a release, not the documented no-op it is elsewhere: nothing else
+on the browser event stream says a newer version exists, so the controller publishes a
+`notification.ui` event and the console shows a toast.
+
+**Delivery gates the "already told you" record.** Detection stores what it found; a separate
+watermark stores what was delivered, and only a notification that reached **every** channel its
+route named advances it:
+
+- No route matches → nothing delivered, nothing recorded. The release is re-evaluated on the next
+  scan and dropped at routing, which costs nothing.
+- Any channel fails — a send error, a channel the config never built (disabled or misspelled), or a
+  `ui-only` publish the bus would not accept — → nothing recorded. The whole route is retried on the
+  next scan, so channels that already succeeded see a duplicate. That is the accepted trade:
+  per-channel watermarks are the follow-up if it proves noisy.
+- Enabling a channel later therefore delivers the release that is currently visible, once.
+
+The 15-minute dedup window still applies on top, for burst suppression within a run.
 
 ## Security
 

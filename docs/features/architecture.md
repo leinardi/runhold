@@ -103,13 +103,24 @@ Data to persist:
 - Operation history.
 - Audit log.
 - Last digest check results.
-- Last release check results.
+- Last release check results, plus the tag lists they were computed from.
+- Which release notifications were actually delivered.
 - Notification history.
 - Scheduled job history.
 - Durable maintenance run reports.
 - Resource event timelines.
 - Agent registration metadata.
 - Optional cached inventory snapshots.
+
+Release detection persists two things that look like one and are not. `image_release_checks` holds
+what the registry publishes, rewritten by the engine on every pass; the same row's
+`notified_major` / `notified_minor_patch` hold what was delivered, written only by the notifier and
+only once every channel a route named accepted the notification. Two writers, two column groups,
+never conflated: a detection pass that also advanced the watermark would suppress the very
+notification it was meant to trigger, and a release that reached nobody would be recorded as sent.
+Both are compared numerically through the semver parser rather than as text, so `1.10.0` is newer
+than `1.9.9` — see [Notifications](notifications.md) for the delivery rules and
+[Image Intelligence](images.md) for what detection means.
 
 ### 4.7 Deployment Model
 

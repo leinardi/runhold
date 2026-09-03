@@ -40,9 +40,9 @@ const (
 	// of each scan run, not derived from a RunReport like the other scan events.
 	EventImageCheckStale EventName = "image_check.stale"
 
-	// EventReleaseMajorAvailable and EventReleaseMinorPatchAvailable are registered here so
-	// routing config can reference them today, but nothing emits them yet — release detection
-	// ships in v0.7 (roadmap deferral, see Emitted).
+	// EventReleaseMajorAvailable and EventReleaseMinorPatchAvailable are emitted at the end of
+	// every scan run by release detection (v0.7), and are the only events a route must name to
+	// receive — see RequiresExplicitRoute.
 	EventReleaseMajorAvailable      EventName = "release.major_available"
 	EventReleaseMinorPatchAvailable EventName = "release.minor_patch_available"
 

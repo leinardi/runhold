@@ -75,6 +75,12 @@ const (
 	// only once a notification has actually been delivered.
 	EventReleaseDetected EventType = "release.detected"
 
+	// EventNotificationUI is a notification whose route asked for no external delivery: the
+	// browser shows it as a toast and nothing leaves the controller. Published by the notifier
+	// rather than by whatever produced the underlying fact, because it exists only where routing
+	// said `ui-only` — a notification nobody routed produces no toast either.
+	EventNotificationUI EventType = "notification.ui"
+
 	// EventJobRunStarted, EventJobRunCompleted, and EventJobRunSkipped are published by the
 	// maintenance Runner (roadmap §16.4a) so the browser stream and command palette can react to
 	// scheduled/manual job runs in real time.
@@ -192,6 +198,24 @@ func (bus *Bus) PublishBlocking(
 	evt Event,
 	perSubscriberTimeout time.Duration,
 ) bool {
+	return bus.PublishBlockingExcept(ctx, evt, perSubscriberTimeout, nil)
+}
+
+// PublishBlockingExcept is PublishBlocking with one subscription left out of both the delivery and
+// the verdict.
+//
+// It exists for the publisher that is also a subscriber. Such a caller's own inbox is drained by
+// the very loop that is publishing, so it cannot possibly accept the event right now: blocking on
+// it burns the whole per-subscriber budget and then reports a delivery failure for an event every
+// other subscriber received. Excluding it makes the answer mean what the caller needs it to mean —
+// did this reach the consumers it was for — rather than "did I manage to send myself mail while
+// standing at the mailbox".
+func (bus *Bus) PublishBlockingExcept(
+	ctx context.Context,
+	evt Event,
+	perSubscriberTimeout time.Duration,
+	except *Subscription,
+) bool {
 	bus.mu.RLock()
 	subs := bus.subs
 	bus.mu.RUnlock()
@@ -199,6 +223,10 @@ func (bus *Bus) PublishBlocking(
 	allDelivered := true
 
 	for _, sub := range subs {
+		if except != nil && sub == except {
+			continue
+		}
+
 		sendCtx, cancel := context.WithTimeout(ctx, perSubscriberTimeout)
 
 		select {

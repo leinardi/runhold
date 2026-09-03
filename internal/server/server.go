@@ -314,6 +314,9 @@ func New(
 		notify.BuildChannels(&notificationsCfg.Channels),
 		notifyDispatchRecorder{queries: queries},
 	)
+	// The watermark is what stops a release being announced on every scan for as long as it
+	// exists — and it moves only once the notification has actually been delivered.
+	notifier.SetReleaseWatermarkRecorder(releaseWatermarkRecorder{queries: queries})
 
 	srv := &Server{
 		auditor:            wrappedAuditor,

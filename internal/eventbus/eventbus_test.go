@@ -403,3 +403,144 @@ func TestBus_PublishBlocking_OneStuckSubscriberDoesNotStarveAnother(t *testing.T
 		)
 	}
 }
+
+// exclusionTimeout is the per-subscriber budget the two PublishBlockingExcept tests below share:
+// long enough that "gave up at the timeout" and "never blocked at all" are unambiguously far
+// apart on a loaded machine.
+const exclusionTimeout = 500 * time.Millisecond
+
+// saturatedPublisherBus builds the shape PublishBlockingExcept exists for: a subscription that is
+// full and will never be drained during the publish (standing in for the publisher's own inbox,
+// which is drained by the very loop doing the publishing) alongside a peer that is drained
+// continuously. It returns that saturated subscription and a channel carrying every
+// EventNotificationUI the peer receives.
+func saturatedPublisherBus(
+	t *testing.T,
+) (*eventbus.Bus, *eventbus.Subscription, <-chan eventbus.Event) {
+	t.Helper()
+
+	bus := eventbus.New()
+
+	self := bus.Subscribe()
+	t.Cleanup(self.Unsubscribe)
+
+	peer := bus.Subscribe()
+	t.Cleanup(peer.Unsubscribe)
+
+	// Saturate both inboxes. Only the peer is drained from here on.
+	for range 100 {
+		bus.Publish(eventbus.Event{Type: eventbus.EventAuditEvent})
+	}
+
+	done := make(chan struct{})
+
+	t.Cleanup(func() { close(done) })
+
+	received := make(chan eventbus.Event, 8)
+
+	go func() {
+		for {
+			select {
+			case evt := <-peer.C():
+				if evt.Type == eventbus.EventNotificationUI {
+					select {
+					case received <- evt:
+					default:
+					}
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+
+	return bus, self, received
+}
+
+// TestBus_PublishBlockingExcept_SkipsTheExcludedSubscriber is the exclusion itself: the saturated
+// subscription passed as except is neither blocked on nor counted against the verdict, so the
+// publish returns true promptly and the drained peer still gets the event.
+func TestBus_PublishBlockingExcept_SkipsTheExcludedSubscriber(t *testing.T) {
+	t.Parallel()
+
+	bus, self, received := saturatedPublisherBus(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+
+	delivered := bus.PublishBlockingExcept(
+		ctx,
+		eventbus.Event{Type: eventbus.EventNotificationUI},
+		exclusionTimeout,
+		self,
+	)
+
+	elapsed := time.Since(start)
+
+	if !delivered {
+		t.Error(
+			"delivered = false, want true: the only subscriber that could not accept the event was the excluded one",
+		)
+	}
+
+	if elapsed >= exclusionTimeout {
+		t.Errorf(
+			"elapsed = %s, want well under perSubscriberTimeout (%s): the excluded subscriber must not be blocked on at all",
+			elapsed,
+			exclusionTimeout,
+		)
+	}
+
+	select {
+	case <-received:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for the drained peer to receive the event")
+	}
+}
+
+// TestBus_PublishBlockingExcept_WithoutTheExclusionReportsFailure is the counter-example that gives
+// the test above its teeth: the identical publish with except=nil blocks on the saturated
+// subscription for its whole budget and then reports a failure — for an event every other
+// subscriber accepted. Without the exclusion, a publisher subscribed to its own bus could never
+// see a successful delivery.
+func TestBus_PublishBlockingExcept_WithoutTheExclusionReportsFailure(t *testing.T) {
+	t.Parallel()
+
+	bus, _, received := saturatedPublisherBus(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+
+	delivered := bus.PublishBlockingExcept(
+		ctx,
+		eventbus.Event{Type: eventbus.EventNotificationUI},
+		exclusionTimeout,
+		nil,
+	)
+
+	elapsed := time.Since(start)
+
+	if delivered {
+		t.Error(
+			"delivered = true, want false: the saturated subscriber was included and never drained",
+		)
+	}
+
+	if elapsed < exclusionTimeout {
+		t.Errorf(
+			"elapsed = %s, want at least perSubscriberTimeout (%s): the included subscriber should have consumed its full budget",
+			elapsed,
+			exclusionTimeout,
+		)
+	}
+
+	select {
+	case <-received:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for the drained peer to receive the event")
+	}
+}

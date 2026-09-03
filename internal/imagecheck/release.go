@@ -109,6 +109,13 @@ type ReleaseQueries interface {
 	) error
 }
 
+// Release-notification kinds, mirroring the two delivery watermarks they advance. Re-exported here
+// so the notifier can read a release event's kind without depending on the persistence layer.
+const (
+	ReleaseKindMajor      = db.ReleaseKindMajor
+	ReleaseKindMinorPatch = db.ReleaseKindMinorPatch
+)
+
 // ReleaseCandidate is one tag newer than the running one.
 type ReleaseCandidate struct {
 	Tag  string `json:"tag"`
