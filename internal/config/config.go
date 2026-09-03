@@ -1149,6 +1149,11 @@ func validateNotificationChannels(cfg *NotificationChannelsConfig) error {
 // Event Names" — the same set internal/notify.EventNames registers. Duplicated here (rather than
 // importing internal/notify) because internal/notify already imports this package for
 // NotificationsConfig; keep the two lists in sync when notifications.md's registry changes.
+//
+// Being a valid name here is not the same as being routable by a wildcard. The two release.* events
+// are delivered only to a route that names them (notify.EventName.RequiresExplicitRoute), so a
+// route matching on severity or resource type alone will never catch one — configuration accepts
+// the name, and routing still requires the operator to ask for it.
 var validNotificationEventNames = map[string]bool{
 	"digest_refresh.applied":        true,
 	"digest_refresh.skipped":        true,

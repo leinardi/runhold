@@ -80,10 +80,25 @@ var EventNames = []EventName{
 }
 
 // unemittedEvents have no runtime emitter yet in this release — they exist only so operators can
-// pre-configure routing. release.* ship with v0.7 (plan decision, roadmap §16.4c).
-var unemittedEvents = map[EventName]bool{
+// pre-configure routing. Empty as of v0.7: release.* gained their emitter with release detection.
+var unemittedEvents = map[EventName]bool{}
+
+// explicitRouteEvents are delivered only to a route that names them.
+//
+// Release notifications are informational and repeat: a repository publishes a new version, and
+// Runhold says so without ever adopting it. An operator who routes every `info` notification, or
+// everything about images, is asking about things that happened to their deployment — not to be
+// told about every upstream release of every image they run. Requiring the event name means the
+// noisiest event Runhold has cannot arrive by accident, and turning it on is one line of config.
+var explicitRouteEvents = map[EventName]bool{
 	EventReleaseMajorAvailable:      true,
 	EventReleaseMinorPatchAvailable: true,
+}
+
+// RequiresExplicitRoute reports whether this event is delivered only to a route that names it, so
+// a severity-only or resource-type-only route never catches it.
+func (event EventName) RequiresExplicitRoute() bool {
+	return explicitRouteEvents[event]
 }
 
 // Emitted reports whether this event has a runtime emitter wired in the current release.

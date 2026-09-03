@@ -833,21 +833,15 @@ func TestNotifier_ServiceUpdateCompletedNeverNotifies(t *testing.T) {
 	}
 }
 
+// TestEventName_Emitted: every canonical event now has a runtime emitter. The release pair were
+// the last two without one — they were registered so operators could pre-configure routing, and
+// release detection gave them their emitter.
 func TestEventName_Emitted(t *testing.T) {
 	t.Parallel()
 
-	deferred := []notify.EventName{
+	emitted := []notify.EventName{
 		notify.EventReleaseMajorAvailable,
 		notify.EventReleaseMinorPatchAvailable,
-	}
-
-	for _, event := range deferred {
-		if event.Emitted() {
-			t.Errorf("%q.Emitted() = true, want false (deferred)", event)
-		}
-	}
-
-	emitted := []notify.EventName{
 		notify.EventDigestRefreshApplied,
 		notify.EventDigestRefreshSkipped,
 		notify.EventDigestRefreshFailed,
@@ -869,12 +863,30 @@ func TestEventName_Emitted(t *testing.T) {
 		}
 	}
 
-	if len(notify.EventNames) != len(deferred)+len(emitted) {
+	if len(notify.EventNames) != len(emitted) {
 		t.Errorf(
 			"EventNames has %d entries, want %d",
 			len(notify.EventNames),
-			len(deferred)+len(emitted),
+			len(emitted),
 		)
+	}
+}
+
+// TestEventName_RequiresExplicitRoute: the release pair are the only events a wildcard route does
+// not catch. They are informational and they repeat, so an operator who routed "everything info"
+// asked about their deployment, not about every upstream release of every image they run.
+func TestEventName_RequiresExplicitRoute(t *testing.T) {
+	t.Parallel()
+
+	explicit := map[notify.EventName]bool{
+		notify.EventReleaseMajorAvailable:      true,
+		notify.EventReleaseMinorPatchAvailable: true,
+	}
+
+	for _, event := range notify.EventNames {
+		if got := event.RequiresExplicitRoute(); got != explicit[event] {
+			t.Errorf("%q.RequiresExplicitRoute() = %v, want %v", event, got, explicit[event])
+		}
 	}
 }
 

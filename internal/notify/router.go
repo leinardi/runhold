@@ -29,6 +29,13 @@ func routeMatches(route config.NotificationRouteConfig, note *Notification) bool
 		return false
 	}
 
+	// An event that requires an explicit route is not caught by a wildcard one. A route that names
+	// no event is asking for "whatever happens to my deployment", and an upstream project cutting
+	// a release is not that — see explicitRouteEvents.
+	if route.Match.Event == "" && note.Event.RequiresExplicitRoute() {
+		return false
+	}
+
 	if route.Match.Severity != "" && route.Match.Severity != string(note.Severity) {
 		return false
 	}
@@ -45,6 +52,8 @@ func routeMatches(route config.NotificationRouteConfig, note *Notification) bool
 // is false when no route matches at all, which means no delivery: routing is opt-in, matching
 // notifications.md's "Notification Philosophy" ("Do not spam"). An explicit `send_to: []` on a
 // matching route also means no delivery, but matched is true (the route did apply).
+//
+// Some events go further and require a route that names them; see EventName.RequiresExplicitRoute.
 func resolveChannels(
 	routes []config.NotificationRouteConfig,
 	note *Notification,
