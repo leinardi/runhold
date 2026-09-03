@@ -164,6 +164,33 @@ type ImageCheck struct {
 	Anonymous     int64
 }
 
+type ImageReleaseCheck struct {
+	ImageRef           string
+	Repository         string
+	RunningTag         string
+	Status             string
+	LatestPatch        sql.NullString
+	LatestMinor        sql.NullString
+	LatestMajor        sql.NullString
+	CandidatesJson     string
+	CheckedAt          int64
+	LastSuccessAt      sql.NullInt64
+	FailureClass       sql.NullString
+	FailureDetail      sql.NullString
+	NotifiedMajor      sql.NullString
+	NotifiedMinorPatch sql.NullString
+}
+
+type ImageTagList struct {
+	Repository    string
+	TagsJson      sql.NullString
+	FetchedAt     int64
+	LastSuccessAt sql.NullInt64
+	FailureClass  sql.NullString
+	FailureDetail sql.NullString
+	NextAttemptAt sql.NullInt64
+}
+
 type ImageUpdateHistory struct {
 	ID            string
 	TargetType    string
@@ -255,6 +282,16 @@ type OpsHistory struct {
 	EndedAt     sql.NullString
 	SummaryJson sql.NullString
 	DetailJson  sql.NullString
+}
+
+type RegistryHostBackoff struct {
+	Host          string
+	Class         string
+	Attempt       int64
+	NextAttemptAt int64
+	SetAt         int64
+	LastError     sql.NullString
+	UpdatedAt     int64
 }
 
 type ResourceTombstone struct {

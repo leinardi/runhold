@@ -318,6 +318,61 @@ type ImageCheck struct {
 	Anonymous bool
 }
 
+// ImageTagList mirrors a row in the image_tag_lists table: one repository's tag list, cached for
+// release detection. TagsJson is invalid until a fetch succeeds, which is a different fact from an
+// empty list — one means Runhold has never seen the tags, the other that there are none.
+type ImageTagList struct {
+	Repository    string
+	TagsJson      sql.NullString // JSON array of tag names
+	FetchedAt     int64          // Unix seconds; when the last attempt ran
+	LastSuccessAt sql.NullInt64  // Unix seconds; invalid if never succeeded
+	FailureClass  sql.NullString
+	FailureDetail sql.NullString
+	NextAttemptAt sql.NullInt64 // Unix seconds; invalid when nothing is deferred
+}
+
+// ImageReleaseCheck mirrors a row in the image_release_checks table: what release detection found
+// for one running reference.
+//
+// The row has two owners. Everything up to FailureDetail is detection state, rewritten by the
+// engine on every pass. NotifiedMajor and NotifiedMinorPatch are the delivery watermark, written
+// only by the notifier and only after a notification was actually delivered (D6). Neither writer
+// touches the other's columns.
+//
+// The row carries no policy: whether a target sees this as disabled, and which source its policy
+// came from, is derived per target when the row is projected — one reference can be used by
+// targets whose policies disagree.
+type ImageReleaseCheck struct {
+	ImageRef           string
+	Repository         string
+	RunningTag         string
+	Status             string // none/patch-available/minor-available/major-available/…
+	LatestPatch        sql.NullString
+	LatestMinor        sql.NullString
+	LatestMajor        sql.NullString
+	CandidatesJSON     string // [{"tag":…,"kind":…}], newest first
+	CheckedAt          int64  // Unix seconds
+	LastSuccessAt      sql.NullInt64
+	FailureClass       sql.NullString
+	FailureDetail      sql.NullString
+	NotifiedMajor      sql.NullString // delivery watermark; notifier-owned
+	NotifiedMinorPatch sql.NullString
+}
+
+// RegistryHostBackoff mirrors a row in the registry_host_backoff table: what one registry said
+// about being asked too often, for one class of operation. Its timestamps are Unix nanoseconds,
+// unlike the second-resolution timestamps elsewhere — the ordering rule they exist for is decided
+// precisely when two requests overlap inside the same second.
+type RegistryHostBackoff struct {
+	Host          string
+	Class         string // manifests | tags
+	Attempt       int64  // consecutive 429s
+	NextAttemptAt int64  // Unix nanoseconds
+	SetAt         int64  // Unix nanoseconds
+	LastError     sql.NullString
+	UpdatedAt     int64 // Unix nanoseconds
+}
+
 // OpsHistory mirrors a row in the ops_history table — a durable maintenance-job run report
 // (roadmap §16.4a, maintenance.md §10.7). Separate from AuditEvent: one row per job run, holding
 // a multi-resource summary/detail, not a single-target audit trail entry.

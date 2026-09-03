@@ -124,7 +124,7 @@ func run() error {
 
 	defer closeAuditor()
 
-	regClient, registryHosts, regErr := buildRegistry(cfg.Registries)
+	regClient, registryHosts, regErr := buildRegistry(cfg.Registries, queries)
 	if regErr != nil {
 		return regErr
 	}
@@ -184,19 +184,22 @@ func run() error {
 // client alongside the host list the server advertises.
 //
 //nolint:ireturn // registry.Client interface returned for dependency injection into the server
-func buildRegistry(registries []config.RegistryConfig) (registry.Client, []string, error) {
+func buildRegistry(
+	registries []config.RegistryConfig,
+	queries *db.Queries,
+) (registry.Client, []string, error) {
 	credStore, err := registry.NewCredentialStore(registries)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build credential store: %w", err)
 	}
 
-	// The backoff store is in memory for now; it becomes database-backed once the
-	// release-detection schema lands, at which point a backoff a registry asked
-	// for survives a controller restart.
+	// Host backoff is persisted: a controller that restarts mid-backoff would
+	// otherwise resume asking a rate-limited registry immediately, which is the
+	// behavior the registry was objecting to.
 	regClient := registry.New(
 		credStore,
 		0,
-		registry.WithBackoffStore(registry.NewMemoryBackoffStore()),
+		registry.WithBackoffStore(registry.NewDBBackoffStore(queries)),
 	)
 
 	registryHosts := make([]string, len(registries))
