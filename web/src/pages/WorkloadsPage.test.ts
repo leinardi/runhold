@@ -39,6 +39,7 @@ const response = vi.hoisted(() => ({
   items: [] as Workload[],
   total: 0,
   projects: [] as string[],
+  groups: [] as string[],
   counts: { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 },
 }))
 
@@ -108,6 +109,7 @@ beforeEach(() => {
   response.items = []
   response.total = 0
   response.projects = []
+  response.groups = []
   response.counts = { all: 0, needsAttention: 0, updatesAvailable: 0, releasesAvailable: 0 }
   listWorkloads.mockReset()
   listWorkloads.mockImplementation(() => Promise.resolve({ ...response }))
@@ -140,6 +142,41 @@ describe('WorkloadsPage server-side filtering', () => {
     await flushPromises()
 
     expect(lastParams().project).toBe('media')
+  })
+
+  // The group row exists for the same reason the project row does: the list is paginated, so the
+  // client cannot narrow by a label it was never sent, and the row is built from the server's whole
+  // inventory rather than the loaded page.
+  it('re-queries with the group when a group chip is selected, and clears it when picked again', async () => {
+    response.groups = ['edge']
+    response.items = [workload({ group: 'edge' })]
+    response.total = 1
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(lastParams().group).toBeUndefined()
+
+    await chipByText(wrapper, 'edge').trigger('click')
+    await flushPromises()
+
+    expect(lastParams().group).toBe('edge')
+
+    await chipByText(wrapper, 'edge').trigger('click')
+    await flushPromises()
+
+    expect(lastParams().group).toBeUndefined()
+  })
+
+  // No groups in the inventory means no row: an empty picker is chrome that filters nothing.
+  it('hides the group row when nothing declares a group', async () => {
+    response.items = [workload()]
+    response.total = 1
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[aria-label="Filter workloads by runhold.group label"]').exists()).toBe(false)
   })
 
   it('re-queries with the type when a type chip is selected', async () => {

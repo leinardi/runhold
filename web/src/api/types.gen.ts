@@ -1771,6 +1771,8 @@ export interface paths {
                     type?: "swarm" | "compose" | "standalone";
                     /** @description Compose project name. */
                     project?: string;
+                    /** @description Exact `runhold.group` label value. Combines with the other filters rather than replacing them, and matches nothing for workloads that carry no group. */
+                    group?: string;
                     /** @description Mutually exclusive status filter, matching the filter bar. `needsAttention` is a failed workload or one carrying the rollback flag — deliberately not every non-running state. `newRelease` is a workload whose repository publishes a newer release, which is a different chip from `updatesAvailable`: one offers an action, the other reports something only an IaC change can adopt. */
                     chip?: "all" | "needsAttention" | "updatesAvailable" | "newRelease";
                     sort?: "name" | "status" | "type" | "updated";
@@ -1796,6 +1798,8 @@ export interface paths {
                             total: number;
                             /** @description Every Compose project in the inventory, sorted — not just the ones on this page, so a project picker built from it can still offer the project the current page happens to exclude. */
                             projects: string[];
+                            /** @description Every `runhold.group` value in the inventory, sorted, and whole for the same reason projects is: a group filter built from the loaded page cannot offer a group that page does not contain. */
+                            groups: string[];
                             counts: components["schemas"]["WorkloadChipCounts"];
                         };
                     };
@@ -2853,6 +2857,10 @@ export interface components {
             release?: components["schemas"]["ReleaseInfo"];
             forensics?: components["schemas"]["ServiceForensics"];
             stackName?: string | null;
+            /** @description The `runhold.group` label, absent when unset. Lifted out of labels so a client does not have to know the label vocabulary; read-only, because the declaration owns it. */
+            group?: string;
+            /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim. */
+            description?: string;
             labels?: {
                 [key: string]: string;
             } | null;
@@ -3048,6 +3056,10 @@ export interface components {
             name: string;
             /** @description Compose project, or null for the other kinds. */
             project?: string | null;
+            /** @description The `runhold.group` label, absent when unset. A grouping an operator declared, which Runhold displays and filters by and never assigns: changing it is an IaC change. */
+            group?: string;
+            /** @description The `runhold.description` label, absent when unset. Free prose from the declaration, shown verbatim and never parsed or matched on. */
+            description?: string;
             /**
              * @description Aggregate state across the backing instances, drawn from the same vocabulary the rest of the API uses so a client renders it with the badge it already has. `restarting` means at least one instance is crash-looping and outranks the others; `pending` means some but not all instances are up, or they are created but not started; `exited` covers both a deliberately stopped group and a service scaled to zero, neither of which is a failure.
              * @enum {string}

@@ -869,6 +869,22 @@ function isProtectedFixture(labels?: Record<string, string> | null): boolean {
   return labels?.['runhold.prune.protect'] === 'true'
 }
 
+// runhold.group and runhold.description, exactly as the server lifts them: the fixtures carry the
+// labels, and the projection reads them, so the demo shows the same thing a real cluster would.
+// Absent rather than empty when the label is unset.
+function declaredLabels(
+  labels?: Record<string, string> | null,
+): Pick<Workload, 'group' | 'description'> {
+  const result: Pick<Workload, 'group' | 'description'> = {}
+  const group = labels?.['runhold.group']
+  const description = labels?.['runhold.description']
+
+  if (group) result.group = group
+  if (description) result.description = description
+
+  return result
+}
+
 function uniqueStrings(values: (string | null | undefined)[]): string[] {
   return [...new Set(values)].filter((v): v is string => !!v)
 }
@@ -921,6 +937,7 @@ function serviceToWorkload(svc: Service): Workload {
     agentIds,
     stale,
     protected: isProtectedFixture(svc.labels),
+    ...declaredLabels(svc.labels),
     createdAt: null,
   }
 }
@@ -1069,6 +1086,9 @@ function containerToWorkload(cont: Container, group: Container[]): Workload {
     agentIds,
     stale,
     protected: group.some(c => isProtectedFixture(c.labels)),
+    // One instance's labels, the way the server reads them: they are the project's declaration and
+    // identical across replicas.
+    ...declaredLabels(cont.labels),
     createdAt: cont.createdAt ?? null,
   }
 }
@@ -1134,6 +1154,7 @@ export function listWorkloadsData(params: URLSearchParams): {
   items: Workload[]
   total: number
   projects: string[]
+  groups: string[]
   counts: {
     all: number
     needsAttention: number
@@ -1143,11 +1164,13 @@ export function listWorkloadsData(params: URLSearchParams): {
 } {
   const type = params.get('type')
   const project = params.get('project')
+  const group = params.get('group')
   const search = (params.get('search') ?? '').trim()
 
   const narrowed = ALL_WORKLOADS.filter(w =>
     (!type || w.type === type) &&
     (!project || w.project === project) &&
+    (!group || w.group === group) &&
     workloadMatchesSearch(w, search),
   )
 
@@ -1168,8 +1191,11 @@ export function listWorkloadsData(params: URLSearchParams): {
   const page = paginate(sorted, params)
 
   const projects = [...new Set(ALL_WORKLOADS.map(w => w.project).filter(Boolean) as string[])].sort()
+  // The whole fixture set, not the page: the picker has to offer a group whose only workload is on
+  // a later page.
+  const groups = [...new Set(ALL_WORKLOADS.map(w => w.group).filter(Boolean) as string[])].sort()
 
-  return { items: page.items, total: page.total, projects, counts }
+  return { items: page.items, total: page.total, projects, groups, counts }
 }
 
 export function getWorkloadData(id: string): Workload | undefined {

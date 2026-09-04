@@ -30,6 +30,8 @@ export interface ListWorkloadsParams {
   search?: string
   type?: Workload['type']
   project?: string
+  /** Exact `runhold.group` label value. Combines with the other filters. */
+  group?: string
   chip?: WorkloadChip
   sort?: 'name' | 'status' | 'type' | 'updated'
   dir?: 'asc' | 'desc'
@@ -43,6 +45,8 @@ export interface ListWorkloadsResponse {
   total: number
   /** Every Compose project in the inventory, not only those on this page. */
   projects: string[]
+  /** Every `runhold.group` value in the inventory, not only those on this page. */
+  groups: string[]
   /** Counts over the whole matching set, not the returned page. */
   counts: WorkloadChipCounts
 }
@@ -69,6 +73,7 @@ export function listWorkloads(
   if (params.search) query.set('search', params.search)
   if (params.type) query.set('type', params.type)
   if (params.project) query.set('project', params.project)
+  if (params.group) query.set('group', params.group)
   if (params.chip && params.chip !== 'all') query.set('chip', params.chip)
   if (params.sort) query.set('sort', params.sort)
   if (params.dir) query.set('dir', params.dir)

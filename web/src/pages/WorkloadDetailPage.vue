@@ -632,6 +632,9 @@ const identityRows = computed(() => {
     svc.labels?.['com.docker.compose.service'] ? { k: t('workloads.detail.fields.composeService'), v: svc.labels['com.docker.compose.service'], mono: true } : null,
     svc.labels?.['com.docker.compose.project'] ? { k: t('workloads.detail.fields.composeProject'), v: svc.labels['com.docker.compose.project'], mono: true } : null,
     svc.stackName ? { k: t('workloads.detail.fields.stack'), v: svc.stackName, mono: true } : null,
+    // runhold.group, from the projection rather than the label blob: both say the same thing, and
+    // reading the one the API lifted keeps the vocabulary in one place.
+    workload.value?.group ? { k: t('workloads.detail.fields.group'), v: workload.value.group } : null,
     { k: t('workloads.detail.fields.created'), v: fmtDate(svc.collectedAt), mono: true },
   ].filter(Boolean) as { k: string; v: string | null; mono?: boolean }[]
 })
@@ -1012,6 +1015,15 @@ async function handleCopyId() {
               :stale="isBlocked"
             />
           </div>
+          <!-- The runhold.description label, verbatim. It sits in the header rather than in a KV
+               row because it is the one field that says what this workload is for, and reads as
+               prose next to the name it describes. Read-only: the declaration owns it. -->
+          <p
+            v-if="workload.description"
+            class="wl-description"
+          >
+            {{ workload.description }}
+          </p>
         </div>
         <div
           v-else-if="workloadPending"
@@ -1797,6 +1809,15 @@ async function handleCopyId() {
   font-size: var(--text-sm);
   color: var(--fg-muted);
   margin-top: var(--space-1);
+}
+
+.wl-description {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  /* The label is free prose an operator wrote, so it wraps rather than being clipped: a
+     description cut off mid-sentence is worse than one that costs a line. */
+  max-width: 72ch;
 }
 
 .sep {

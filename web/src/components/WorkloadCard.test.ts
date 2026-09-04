@@ -436,6 +436,22 @@ describe('WorkloadCard protected workloads', () => {
   })
 })
 
+// runhold.group is surfaced read-only: the card shows the grouping the declaration states, and
+// offers nothing that would change it.
+describe('WorkloadCard group label', () => {
+  it('shows the declared group', () => {
+    const wrapper = mountCard(withWorkload({ group: 'edge' }))
+
+    expect(wrapper.find('.wcard-group').text()).toBe('edge')
+  })
+
+  it('shows no group tag when the workload declares none', () => {
+    const wrapper = mountCard(withWorkload())
+
+    expect(wrapper.find('.wcard-group').exists()).toBe(false)
+  })
+})
+
 // A group running two images has no single image to name. Showing one of them would be a confident
 // answer to a question with no answer — and the one shown would be arbitrary.
 describe('WorkloadCard mixed images', () => {

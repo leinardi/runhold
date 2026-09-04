@@ -201,6 +201,12 @@ const identityRows = computed(() => {
       : t('workloads.detail.ownership.standalone'),
   })
 
+  // runhold.group, shown here for the same reason a Swarm service shows it: the grouping is part of
+  // the declaration, and a workload that declares one should say so wherever it is inspected.
+  if (props.workload.group) {
+    rows.push({ k: t('workloads.detail.fields.group'), v: props.workload.group })
+  }
+
   return rows
 })
 

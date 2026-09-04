@@ -118,10 +118,35 @@ func TestRead_OptionalFields(t *testing.T) {
 		labels.KeyScope:         "core",
 		labels.KeyDeclaredImage: "ghcr.io/myorg/app:3",
 		labels.KeyUpdate:        "digest-refresh",
+		labels.KeyGroup:         "edge",
+		labels.KeyDescription:   "Internal reverse proxy",
 	}, labels.Defaults{})
 
 	assert.Equal(t, "core", pol.Scope)
 	assert.Equal(t, "ghcr.io/myorg/app:3", pol.DeclaredImage)
+	assert.Equal(t, "edge", pol.Group)
+	assert.Equal(t, "Internal reverse proxy", pol.Description)
+}
+
+// TestRead_GroupAndDescriptionAreVerbatim: both labels are surfaced read-only, so whatever the
+// declaration says is what an operator sees. Runhold gives them no vocabulary of its own to
+// validate against -- there is nothing to reject, and rejecting would hide the declaration.
+func TestRead_GroupAndDescriptionAreVerbatim(t *testing.T) {
+	t.Parallel()
+
+	pol := labels.Read(map[string]string{
+		labels.KeyGroup:       "  Edge / DMZ  ",
+		labels.KeyDescription: "multi\nline",
+	}, labels.Defaults{})
+
+	assert.Equal(t, "  Edge / DMZ  ", pol.Group)
+	assert.Equal(t, "multi\nline", pol.Description)
+
+	// Unset is empty, which is what every reader treats as "no group" and "no description".
+	absent := labels.Read(map[string]string{}, labels.Defaults{})
+
+	assert.Empty(t, absent.Group)
+	assert.Empty(t, absent.Description)
 }
 
 func TestIsProtected(t *testing.T) {

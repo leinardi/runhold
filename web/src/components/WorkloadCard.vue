@@ -403,6 +403,13 @@ const terminalHint = computed(() => {
     <!-- Status row -->
     <div class="wcard-status">
       <StatusBadge :status="computedStatus" />
+      <!-- The runhold.group label, read-only. It sits on the status row rather than in the field
+           grid because it is an identity of the workload, not a runtime reading, and the row
+           already wraps. -->
+      <span
+        v-if="workload.group"
+        class="wcard-group"
+      >{{ workload.group }}</span>
       <ConditionBadge
         v-for="flag in driftFlags"
         :key="flag"
@@ -789,6 +796,26 @@ const terminalHint = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Deliberately quieter than StatusBadge and ConditionBadge beside it: the group is a label an
+   operator declared, not a condition that needs attention. Same shape as TypeChip so the two read
+   as the same class of thing. */
+.wcard-group {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  max-width: 14ch;
+  padding: 0 var(--space-2);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-3);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wcard-fields {

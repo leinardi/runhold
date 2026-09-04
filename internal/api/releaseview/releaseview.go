@@ -156,8 +156,10 @@ func DisabledFor(pol *labels.Policy) bool {
 func foldSources(pols []labels.Policy) string {
 	source := string(pols[0].ReleaseCheckSource)
 
-	for _, pol := range pols[1:] {
-		if string(pol.ReleaseCheckSource) != source {
+	// Indexed rather than ranged by value: labels.Policy is large enough that gocritic flags the
+	// per-iteration copy, and only one field is read.
+	for idx := 1; idx < len(pols); idx++ {
+		if string(pols[idx].ReleaseCheckSource) != source {
 			return SourceMixed
 		}
 	}

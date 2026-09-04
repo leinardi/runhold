@@ -99,6 +99,11 @@ type workload struct {
 	AgentIDs     []string
 	Stale        bool
 	CreatedAt    string
+	// Group and Description are runhold.group and runhold.description, read straight off the
+	// declaration. Runhold displays them and never writes them: the label is the operator's, and
+	// grouping a workload differently is an IaC change.
+	Group       string
+	Description string
 	// Protected is true when runhold.prune.protect is set on the workload — on any backing instance
 	// for the grouped kinds, since removing the group would take the protected instance with it.
 	Protected bool
@@ -218,7 +223,12 @@ func swarmWorkload(svc *db.Service, lkp *lookups) workload {
 	// svc.AgentID is deliberately not added: like a task's, it names the agent that reported the
 	// service, which for a Swarm service is a manager rather than any node running it.
 	wkl.Stale = anyAgentOffline(wkl.AgentIDs, lkp)
-	wkl.Protected = labels.IsProtected(serviceLabels(svc))
+
+	svcPolicy := labels.Read(serviceLabels(svc), labels.Defaults{})
+	wkl.Protected = svcPolicy.PruneProtected
+	wkl.Group = svcPolicy.Group
+	wkl.Description = svcPolicy.Description
+
 	wkl.Flags = serviceFlags(svc, &wkl, lkp)
 	wkl.RefreshBlockedReason = refreshBlockedReason(&wkl, lkp)
 
@@ -429,6 +439,12 @@ func (g *group) finish(lkp *lookups) workload {
 	g.workload.ReplicasRunning = &running
 
 	g.workload.Status = g.status()
+
+	// One instance's labels, for the same reason applyUpdateState reads them there: these are the
+	// declaration's, identical across replicas of the same service.
+	grpPolicy := labels.Read(parseLabels(g.labels), labels.Defaults{})
+	g.workload.Group = grpPolicy.Group
+	g.workload.Description = grpPolicy.Description
 
 	applyImages(&g.workload, g.refs, g.digests)
 	g.applyUpdateState(lkp)
@@ -697,13 +713,7 @@ func releaseFor(
 		return nil
 	}
 
-	var lblMap map[string]string
-
-	if rawLabels != "" {
-		_ = json.Unmarshal([]byte(rawLabels), &lblMap)
-	}
-
-	view := releaseview.Build(row, labels.Read(lblMap, defaults))
+	view := releaseview.Build(row, labels.Read(parseLabels(rawLabels), defaults))
 
 	return &view
 }
@@ -802,25 +812,32 @@ func serviceFlags(svc *db.Service, wkl *workload, lkp *lookups) []string {
 }
 
 func serviceLabels(svc *db.Service) map[string]string {
-	if !svc.Labels.Valid || svc.Labels.String == "" {
+	if !svc.Labels.Valid {
 		return nil
 	}
 
-	var lbls map[string]string
-
-	_ = json.Unmarshal([]byte(svc.Labels.String), &lbls)
-
-	return lbls
+	return parseLabels(svc.Labels.String)
 }
 
 func containerLabels(cont *db.Container) map[string]string {
-	if !cont.Labels.Valid || cont.Labels.String == "" {
+	if !cont.Labels.Valid {
+		return nil
+	}
+
+	return parseLabels(cont.Labels.String)
+}
+
+// parseLabels decodes a stored label blob. A blob that does not decode yields no labels rather
+// than an error: the labels are the engine's, Runhold only reads them, and one unreadable blob
+// must not take the whole projection down with it.
+func parseLabels(raw string) map[string]string {
+	if raw == "" {
 		return nil
 	}
 
 	var lbls map[string]string
 
-	_ = json.Unmarshal([]byte(cont.Labels.String), &lbls)
+	_ = json.Unmarshal([]byte(raw), &lbls)
 
 	return lbls
 }

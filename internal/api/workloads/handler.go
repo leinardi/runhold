@@ -64,13 +64,18 @@ type workloadJSON struct {
 	RefreshCommand       []string `json:"refreshCommand,omitempty"`
 	// Release is what release detection found for this workload's image. Absent when it has not
 	// answered for this reference — "no answer" and "nothing newer" are different facts.
-	Release   *releaseview.ReleaseJSON `json:"release,omitempty"`
-	Flags     []string                 `json:"flags"`
-	Nodes     []string                 `json:"nodes"`
-	AgentIDs  []string                 `json:"agentIds"`
-	Stale     bool                     `json:"stale"`
-	Protected bool                     `json:"protected"`
-	CreatedAt *string                  `json:"createdAt"`
+	Release *releaseview.ReleaseJSON `json:"release,omitempty"`
+	Flags   []string                 `json:"flags"`
+	// Group and Description are runhold.group and runhold.description, read off the declaration and
+	// never written by Runhold. Absent when the label is not set: a workload with no group is not in
+	// a group named "".
+	Group       *string  `json:"group,omitempty"`
+	Description *string  `json:"description,omitempty"`
+	Nodes       []string `json:"nodes"`
+	AgentIDs    []string `json:"agentIds"`
+	Stale       bool     `json:"stale"`
+	Protected   bool     `json:"protected"`
+	CreatedAt   *string  `json:"createdAt"`
 }
 
 type chipCountsJSON struct {
@@ -89,8 +94,12 @@ type listResponse struct {
 	// Projects is every Compose project in the inventory, not just the ones on this page — a project
 	// picker built from the page would lose the option that filters to a project the page does not
 	// contain, which is exactly the option an operator is reaching for.
-	Projects []string       `json:"projects"`
-	Counts   chipCountsJSON `json:"counts"`
+	Projects []string `json:"projects"`
+	// Groups is every runhold.group value in the inventory, for the same reason Projects is whole
+	// rather than per page: a group filter built from the loaded page cannot offer the group the
+	// page does not contain.
+	Groups []string       `json:"groups"`
+	Counts chipCountsJSON `json:"counts"`
 }
 
 // ImageDefaults supplies the configured label defaults, so a service's update policy is read here
@@ -158,6 +167,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		search:  strings.TrimSpace(query.Get("search")),
 		kind:    query.Get("type"),
 		project: query.Get("project"),
+		group:   query.Get("group"),
 	})
 
 	counts := countChips(narrowed)
@@ -180,6 +190,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		Items:    items,
 		Total:    len(matched),
 		Projects: projectNames(all),
+		Groups:   groupNames(all),
 		Counts:   counts,
 	})
 	if encErr != nil {
@@ -283,11 +294,22 @@ func projectNames(all []workload) []string {
 	return uniqueSorted(names)
 }
 
+// groupNames is every runhold.group value present, over the whole inventory rather than the page.
+func groupNames(all []workload) []string {
+	names := make([]string, 0, len(all))
+	for idx := range all {
+		names = append(names, all[idx].Group)
+	}
+
+	return uniqueSorted(names)
+}
+
 // filters are the narrowing query parameters, all optional.
 type filters struct {
 	search  string
 	kind    string
 	project string
+	group   string
 }
 
 func applyFilters(all []workload, flt filters) []workload {
@@ -301,6 +323,10 @@ func applyFilters(all []workload, flt filters) []workload {
 		}
 
 		if flt.project != "" && wkl.Project != flt.project {
+			continue
+		}
+
+		if flt.group != "" && wkl.Group != flt.group {
 			continue
 		}
 
@@ -499,6 +525,14 @@ func toJSON(wkl *workload) workloadJSON {
 
 	if wkl.Project != "" {
 		rec.Project = &wkl.Project
+	}
+
+	if wkl.Group != "" {
+		rec.Group = &wkl.Group
+	}
+
+	if wkl.Description != "" {
+		rec.Description = &wkl.Description
 	}
 
 	if wkl.ImageDigest != "" {

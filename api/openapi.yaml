@@ -309,6 +309,16 @@ components:
         stackName:
           type: string
           nullable: true
+        group:
+          type: string
+          description: >-
+            The `runhold.group` label, absent when unset. Lifted out of labels so a client does not
+            have to know the label vocabulary; read-only, because the declaration owns it.
+        description:
+          type: string
+          description: >-
+            The `runhold.description` label, absent when unset. Free prose from the declaration,
+            shown verbatim.
         labels:
           type: object
           nullable: true
@@ -755,6 +765,16 @@ components:
           type: string
           nullable: true
           description: Compose project, or null for the other kinds.
+        group:
+          type: string
+          description: >-
+            The `runhold.group` label, absent when unset. A grouping an operator declared, which
+            Runhold displays and filters by and never assigns: changing it is an IaC change.
+        description:
+          type: string
+          description: >-
+            The `runhold.description` label, absent when unset. Free prose from the declaration,
+            shown verbatim and never parsed or matched on.
         status:
           type: string
           enum: [running, restarting, paused, pending, exited, failed]
@@ -3355,6 +3375,13 @@ paths:
           description: Compose project name.
           schema:
             type: string
+        - name: group
+          in: query
+          description: >-
+            Exact `runhold.group` label value. Combines with the other filters rather than
+            replacing them, and matches nothing for workloads that carry no group.
+          schema:
+            type: string
         - name: chip
           in: query
           description: >-
@@ -3393,7 +3420,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total, projects, counts]
+                required: [items, total, projects, groups, counts]
                 properties:
                   items:
                     type: array
@@ -3410,6 +3437,14 @@ paths:
                       Every Compose project in the inventory, sorted — not just the ones on this
                       page, so a project picker built from it can still offer the project the
                       current page happens to exclude.
+                  groups:
+                    type: array
+                    items:
+                      type: string
+                    description: >-
+                      Every `runhold.group` value in the inventory, sorted, and whole for the same
+                      reason projects is: a group filter built from the loaded page cannot offer a
+                      group that page does not contain.
                   counts:
                     $ref: "#/components/schemas/WorkloadChipCounts"
         "401":

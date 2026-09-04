@@ -207,6 +207,28 @@ describe('ContainerWorkloadDetail instance sourcing', () => {
 
 // The runtime drawer these logs would open is service-scoped, and a container-backed workload has
 // no service. An enabled button that opens nothing is worse than one that says why it cannot.
+// A Compose service and a standalone container carry runhold.group exactly as a Swarm service does:
+// the grouping is part of the declaration, and it is surfaced read-only wherever a workload is
+// inspected.
+describe('ContainerWorkloadDetail group label', () => {
+  it('adds the declared group to the identity rows', async () => {
+    const wrapper = mountDetail(composeIdentity, workload({ group: 'edge' }))
+    await flushPromises()
+
+    const row = wrapper.findAll('.kv .k').find((key) => key.text() === 'Group')
+
+    expect(row, 'a workload with a group must show it').toBeDefined()
+    expect(row!.element.nextElementSibling?.textContent).toBe('edge')
+  })
+
+  it('adds no group row when the workload declares none', async () => {
+    const wrapper = mountDetail()
+    await flushPromises()
+
+    expect(wrapper.findAll('.kv .k').some((key) => key.text() === 'Group')).toBe(false)
+  })
+})
+
 describe('ContainerWorkloadDetail logs support', () => {
   it('offers no working logs button and says why', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

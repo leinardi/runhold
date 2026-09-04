@@ -46,9 +46,28 @@ labels:
   runhold.release-check: "semver"               # release detection strategy
   runhold.group: "edge"                         # logical grouping (UI only)
   runhold.prune.protect: "true"                 # block prune/remove actions
-  runhold.notifications: "true"                 # per-resource notification opt-in
   runhold.description: "Internal reverse proxy" # human-readable note
 ```
+
+There is no `runhold.notifications`. Notification routing is owned by controller configuration
+([Notifications](notifications.md)), which is where the routes, their matches and their sinks are
+defined; a per-resource opt-in label would be a second place to say the same thing, with no
+specified meaning when the two disagreed. The label was listed in this catalog through v0.6 and
+never had semantics; it is removed as of v0.7 rather than left as a value Runhold silently ignores.
+
+### `runhold.group` and `runhold.description` (v0.7+)
+
+Both are **surfaced read-only**: Runhold displays them and never writes them. Assigning a workload
+to a different group, or rewording its description, is an edit to the declaration and therefore an
+IaC change — see [Guiding principles](principles.md).
+
+| Label | Meaning | Where it appears |
+| --- | --- | --- |
+| `runhold.group` | A grouping an operator declared. Opaque to Runhold: any value is as valid as any other, and it carries no behaviour of its own — in particular it is not `runhold.scope`, which maintenance jobs match on. | Tag on the workload card, identity row on workload detail, and a group row in the Workloads filter bar (`GET /api/workloads?group=`, exact match, server-side). |
+| `runhold.description` | Free prose describing the workload. Never parsed, matched, or acted on. | Shown verbatim under the workload name on workload detail. |
+
+A resource that sets neither is not in a group named `""` and has no empty description: the API
+omits both fields rather than sending blanks.
 
 ### `runhold.release-check` (v0.7+)
 

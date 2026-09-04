@@ -62,6 +62,8 @@ type workloadJSON struct {
 	UpdateDecision  *string  `json:"updateDecision"`
 	UpdateReason    *string  `json:"updateReason"`
 	RolloutState    *string  `json:"rolloutState"`
+	Group           *string  `json:"group"`
+	Description     *string  `json:"description"`
 	Protected       bool     `json:"protected"`
 	RefreshBlocked  *string  `json:"refreshBlockedReason"`
 	RefreshCommand  []string `json:"refreshCommand"`
@@ -78,6 +80,7 @@ type listJSON struct {
 	Items    []workloadJSON `json:"items"`
 	Total    int            `json:"total"`
 	Projects []string       `json:"projects"`
+	Groups   []string       `json:"groups"`
 	Counts   struct {
 		All               int `json:"all"`
 		NeedsAttention    int `json:"needsAttention"`
@@ -685,6 +688,112 @@ func TestWorkloads_ProtectLabelIsProjected(t *testing.T) {
 
 	if byName["solo"].Protected {
 		t.Error("an unlabelled container must not be reported as protected")
+	}
+}
+
+// TestWorkloads_GroupAndDescriptionAreProjected: both labels are surfaced read-only, so every
+// workload kind has to carry them -- a Compose service reads them off its instances exactly as a
+// Swarm service reads them off its spec. Absent rather than empty when unset: a workload with no
+// group is not in a group named "".
+func TestWorkloads_GroupAndDescriptionAreProjected(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+	seedNode(t, queries, "node-1", "agent-1-host")
+
+	seedService(t, queries, &serviceSeed{
+		id: "svc-1", name: "api", mode: "replicated", image: "api:stable",
+		desired: 1, running: 1,
+		labels: `{"runhold.group":"edge","runhold.description":"Public API"}`,
+	})
+	seedTask(t, queries, &taskSeed{
+		id: "task-1", serviceID: "svc-1", nodeID: "node-1", image: "api:stable",
+		current: "running", desired: "running",
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-web-1", name: "media-web-1", project: "media", service: "web",
+		image: "nginx:1", status: "running",
+		labels: `{"runhold.group":"edge","runhold.description":"Reverse proxy"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-solo", name: "solo", image: "redis:7", status: "running",
+	})
+
+	byName := map[string]workloadJSON{}
+	for _, item := range listWorkloads(t, queries, "").Items {
+		byName[item.Name] = item
+	}
+
+	for _, want := range []struct {
+		name        string
+		group       string
+		description string
+	}{
+		{name: "api", group: "edge", description: "Public API"},
+		{name: "web", group: "edge", description: "Reverse proxy"},
+	} {
+		item := byName[want.name]
+
+		if item.Group == nil || *item.Group != want.group {
+			t.Errorf("%s group = %v, want %q", want.name, item.Group, want.group)
+		}
+
+		if item.Description == nil || *item.Description != want.description {
+			t.Errorf("%s description = %v, want %q", want.name, item.Description, want.description)
+		}
+	}
+
+	if byName["solo"].Group != nil || byName["solo"].Description != nil {
+		t.Errorf("an unlabelled container reported group %v / description %v, want both absent",
+			byName["solo"].Group, byName["solo"].Description)
+	}
+}
+
+// TestWorkloads_GroupFilterAndGroupList: the filter is server-side because the list is paginated --
+// a client cannot filter what pagination never sent it -- and the group list is drawn from the whole
+// inventory for the same reason the project list is, so the picker still offers a group whose only
+// workload is on a later page.
+func TestWorkloads_GroupFilterAndGroupList(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	seedAgent(t, queries, "online")
+
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-a", name: "alpha", image: "redis:7", status: "running",
+		labels: `{"runhold.group":"edge"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-b", name: "bravo", image: "redis:7", status: "running",
+		labels: `{"runhold.group":"core"}`,
+	})
+	seedContainer(t, queries, &containerSeed{
+		id: "ctr-c", name: "charlie", image: "redis:7", status: "running",
+	})
+
+	all := listWorkloads(t, queries, "")
+	if !slices.Equal(all.Groups, []string{"core", "edge"}) {
+		t.Errorf(
+			"groups = %v, want sorted [core edge] with the ungrouped workload contributing none",
+			all.Groups,
+		)
+	}
+
+	filtered := listWorkloads(t, queries, "?group=edge")
+	if filtered.Total != 1 || len(filtered.Items) != 1 || filtered.Items[0].Name != "alpha" {
+		t.Fatalf("group=edge returned %d items %v, want only alpha", filtered.Total, filtered.Items)
+	}
+
+	// Still whole under a filter: narrowing to one group must not remove the others from the picker,
+	// or selecting a group would be a one-way trip.
+	if !slices.Equal(filtered.Groups, []string{"core", "edge"}) {
+		t.Errorf("groups under a group filter = %v, want the full list", filtered.Groups)
+	}
+
+	// The filter is exact, not a substring or a prefix: the label is opaque to Runhold.
+	if partial := listWorkloads(t, queries, "?group=edg"); partial.Total != 0 {
+		t.Errorf("group=edg matched %d workloads, want 0", partial.Total)
 	}
 }
 

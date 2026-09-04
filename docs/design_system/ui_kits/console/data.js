@@ -170,7 +170,10 @@ window.DL = (function() {
       envNames: ["TRAEFIK_API_DASHBOARD", "TRAEFIK_LOG_LEVEL", "CF_DNS_API_TOKEN"],
       configs: ["traefik_static"],
       secrets: ["cf_dns_token"],
-      labels: { "com.docker.stack.namespace": "edge", "traefik.enable": "true" },
+      labels: {
+        "com.docker.stack.namespace": "edge", "traefik.enable": "true",
+        "runhold.group": "edge", "runhold.description": "Public entrypoint — TLS termination and routing"
+      },
       forensics: {
         declaredRef: "dhi.io/traefik:3", resolvedDigest: "sha256:e21097bb4…44a8", previousImage: "sha256:8be4471aa…d9c2",
         updateState: "rollback completed", updateMsg: "Update paused after task failures, then rolled back to the previous spec",
@@ -828,7 +831,10 @@ window.DL = (function() {
       cpuLimit: "—",
       memLimit: "1 GiB",
       envNames: ["TZ"],
-      labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+      labels: {
+        "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus",
+        "runhold.group": "observability", "runhold.description": "Metrics store for the cluster dashboards"
+      }
     }),
     mk({
       id: "jellyfin.1",

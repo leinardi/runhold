@@ -68,13 +68,19 @@ type serviceJSON struct {
 	Decision        *string `json:"decision,omitempty"`
 	// Release is what release detection found for this service's image, under this service's own
 	// policy. Separate from updateState, which answers whether the tag it already runs has moved.
-	Release     *releaseview.ReleaseJSON `json:"release,omitempty"`
-	Forensics   *forensicsJSON           `json:"forensics,omitempty"`
-	Stack       *string                  `json:"stack"`
-	Ports       *json.RawMessage         `json:"ports"`
-	Labels      *json.RawMessage         `json:"labels"`
-	Flags       []string                 `json:"flags,omitempty"`
-	CollectedAt string                   `json:"collectedAt"`
+	Release   *releaseview.ReleaseJSON `json:"release,omitempty"`
+	Forensics *forensicsJSON           `json:"forensics,omitempty"`
+	Stack     *string                  `json:"stack"`
+	// Group and Description are runhold.group and runhold.description read out of the label blob.
+	// They are already in Labels, and are lifted here so a client does not have to know the label
+	// vocabulary to render the two fields the console shows; both are read-only, because the
+	// declaration owns them.
+	Group       *string          `json:"group,omitempty"`
+	Description *string          `json:"description,omitempty"`
+	Ports       *json.RawMessage `json:"ports"`
+	Labels      *json.RawMessage `json:"labels"`
+	Flags       []string         `json:"flags,omitempty"`
+	CollectedAt string           `json:"collectedAt"`
 }
 
 // forensicsJSON backs the ForensicsPanel.vue shape.
@@ -621,6 +627,8 @@ func serviceToJSON(
 		rec.Labels = &raw
 	}
 
+	applyDeclaredLabels(&rec, row, defaults)
+
 	// image_checks is keyed by the *resolved* reference (engine.go persistCheck), not the
 	// declared row.ImageRef: two services can declare the same ImageRef but resolve to different
 	// images via a runhold.declared-image override, and a lookup keyed by the declared ref would
@@ -664,6 +672,24 @@ func serviceToJSON(
 	rec.Flags = serviceFlags(row, rec.Forensics, state, lookups)
 
 	return rec
+}
+
+// applyDeclaredLabels lifts runhold.group and runhold.description onto the payload, so a client
+// renders the two fields the console shows without knowing the runhold.* vocabulary. Both are
+// read-only: the declaration owns them, and no endpoint writes either.
+//
+// Absent rather than empty: a service whose declaration carries no group is not in a group named
+// "", and an empty description is not a description.
+func applyDeclaredLabels(rec *serviceJSON, row *db.Service, defaults labels.Defaults) {
+	pol := labels.Read(decodeLabelMap(row.Labels.String), defaults)
+
+	if pol.Group != "" {
+		rec.Group = &pol.Group
+	}
+
+	if pol.Description != "" {
+		rec.Description = &pol.Description
+	}
 }
 
 // serviceRelease reads a service's release answer under that service's own policy: the row is

@@ -39,13 +39,12 @@ const (
 	KeyDeclaredImage = "runhold.declared-image"
 	// KeyReleaseCheck sets the release-detection strategy for the resource.
 	KeyReleaseCheck = "runhold.release-check"
-	// KeyGroup is a logical grouping label for UI display.
+	// KeyGroup is a logical grouping label for UI display. Read-only: Runhold shows and filters
+	// by it and never assigns it, because the grouping is part of the declaration.
 	KeyGroup = "runhold.group"
 	// KeyPruneProtect blocks prune and remove actions on the resource.
 	KeyPruneProtect = "runhold.prune.protect"
-	// KeyNotifications enables per-resource notification opt-in.
-	KeyNotifications = "runhold.notifications"
-	// KeyDescription is a human-readable description label.
+	// KeyDescription is a human-readable description label, shown verbatim.
 	KeyDescription = "runhold.description"
 )
 
@@ -125,6 +124,13 @@ type Policy struct {
 	DeclaredImage string
 	// PruneProtected is true when runhold.prune.protect="true".
 	PruneProtected bool
+	// Group is the value of runhold.group, or empty if not set. It is a label an operator wrote
+	// into the declaration to say which set this belongs to; Runhold displays and filters by it
+	// and attaches no behavior of its own, so any value is as valid as any other.
+	Group string
+	// Description is the value of runhold.description, or empty if not set. Free prose from the
+	// declaration, shown verbatim — it is not parsed, matched, or acted on.
+	Description string
 }
 
 // Read derives a Policy from raw label key/value pairs.
@@ -139,6 +145,8 @@ func Read(lbls map[string]string, defaults Defaults) Policy {
 		Scope:          lbls[KeyScope],
 		DeclaredImage:  lbls[KeyDeclaredImage],
 		PruneProtected: lbls[KeyPruneProtect] == labelTrue,
+		Group:          lbls[KeyGroup],
+		Description:    lbls[KeyDescription],
 	}
 
 	if raw, ok := lbls[KeyUpdate]; ok {

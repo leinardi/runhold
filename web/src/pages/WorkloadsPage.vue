@@ -83,6 +83,7 @@ const debouncedSearch = ref('')
 const activeChip = ref<WorkloadChip>(routeChip())
 const typeFilter = ref<TypeFilter>('')
 const projectFilter = ref('')
+const groupFilter = ref('')
 
 // Server-side search means one request per keystroke without this.
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -102,6 +103,7 @@ const queryParams = computed(() => ({
   search: debouncedSearch.value || undefined,
   type: typeFilter.value || undefined,
   project: projectFilter.value || undefined,
+  group: groupFilter.value || undefined,
   chip: activeChip.value,
   limit: PAGE_SIZE,
 }))
@@ -140,6 +142,9 @@ const counts = computed(
   },
 )
 const projects = computed(() => latestPage.value?.projects ?? [])
+// The whole inventory's runhold.group values, for the same reason projects is: a row built from the
+// loaded page could not offer the group whose only workload is on a later page.
+const groups = computed(() => latestPage.value?.groups ?? [])
 
 const hasMore = computed(() => hasNextPage.value)
 
@@ -194,7 +199,8 @@ useShortcutContext().registerSearchInput(
 const activeFilterCount = computed(() =>
   (activeChip.value !== 'all' ? 1 : 0)
   + (typeFilter.value !== '' ? 1 : 0)
-  + (projectFilter.value !== '' ? 1 : 0),
+  + (projectFilter.value !== '' ? 1 : 0)
+  + (groupFilter.value !== '' ? 1 : 0),
 )
 
 const hasFilters = computed(
@@ -202,7 +208,8 @@ const hasFilters = computed(
     !!searchQuery.value.trim() ||
     activeChip.value !== 'all' ||
     typeFilter.value !== '' ||
-    projectFilter.value !== '',
+    projectFilter.value !== '' ||
+    groupFilter.value !== '',
 )
 
 function clearFilters() {
@@ -211,10 +218,17 @@ function clearFilters() {
   activeChip.value = 'all'
   typeFilter.value = ''
   projectFilter.value = ''
+  groupFilter.value = ''
 }
 
 function selectProject(project: string) {
   projectFilter.value = projectFilter.value === project ? '' : project
+}
+
+// Selecting the active group clears it, exactly as the project row behaves: the row is the only
+// affordance for the filter, so it has to be able to undo itself.
+function selectGroup(group: string) {
+  groupFilter.value = groupFilter.value === group ? '' : group
 }
 
 function loadMore() {
@@ -339,6 +353,29 @@ function loadMore() {
             @click="selectProject(project)"
           >
             {{ project }}
+          </FilterChip>
+        </div>
+
+        <div
+          v-if="groups.length"
+          class="filter-chips filter-chips--row"
+          role="group"
+          :aria-label="t('workloads.page.groupFilterAriaLabel')"
+        >
+          <span class="fb-label">{{ t('workloads.page.group.label') }}</span>
+          <FilterChip
+            :active="groupFilter === ''"
+            @click="groupFilter = ''"
+          >
+            {{ t('workloads.page.group.all') }}
+          </FilterChip>
+          <FilterChip
+            v-for="group in groups"
+            :key="group"
+            :active="groupFilter === group"
+            @click="selectGroup(group)"
+          >
+            {{ group }}
           </FilterChip>
         </div>
       </FilterSheet>

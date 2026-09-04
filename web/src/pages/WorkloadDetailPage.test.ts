@@ -733,6 +733,57 @@ describe('WorkloadDetailPage per-type rendering', () => {
   })
 })
 
+// runhold.description and runhold.group are surfaced read-only. The description reads as prose next
+// to the name it describes; the group is an identity row in the identity card. Neither offers an
+// affordance that would change it: the declaration owns both.
+describe('WorkloadDetailPage declared labels', () => {
+  beforeEach(async () => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      group: 'edge',
+      description: 'Public entrypoint',
+    })
+  })
+
+  afterEach(async () => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+  })
+
+  it('shows the description under the workload name', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('.wl-description').text()).toBe('Public entrypoint')
+  })
+
+  it('shows the group as an identity row', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const row = wrapper
+      .findAll('.kv .k')
+      .find((key) => key.text() === 'Group')
+
+    expect(row, 'the identity card must carry a Group row').toBeDefined()
+    expect(row!.element.nextElementSibling?.textContent).toBe('edge')
+  })
+
+  it('shows neither when the workload declares neither', async () => {
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('.wl-description').exists()).toBe(false)
+  })
+})
+
 describe('WorkloadDetailPage release panel', () => {
   beforeEach(() => {
     routeMocks.query = {}

@@ -39,7 +39,9 @@ the grid itself. See [Viewports — Tables → Cards](viewports.md#tables--cards
 `.wcard` anatomy (top to bottom):
 
 - **Header:** icon tile + workload name + replica/CPU sub-line + type chip (Swarm / Compose / Standalone).
-- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`).
+- **Status row:** status badge (with pulse animation on transitional states) + stale marker + condition badges (e.g. `rollback-detected`), and
+  (v0.7) the [`runhold.group`](../labels.md) tag when the workload declares one. The tag is styled quieter than the badges beside it — it is a
+  label an operator declared, not a condition needing attention — and is absent, not blank, when there is no group.
 - **Field list:** a two-column label/value grid — Image (monospace), Update (badge), Node(s) (node chips).
 - **Footer action bar:** icon buttons for Logs and Restart, plus an overflow `⋯` menu (Inspect / Terminal / Copy ID / Force refresh / Stop /
   Remove). A primary **"Refresh digest"** button appears conditionally in the footer when an update is available — for a Swarm service and, since
@@ -106,7 +108,12 @@ A shared filter bar sits above the grid:
 - **Project row** (v0.6) — `All projects` plus one chip per Compose project, from the server's full
   project list rather than the loaded page, so the chip for a project the current page excludes is
   still offered. Selecting the active project again clears the filter.
-- **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, counts, sorting
+- **Group row** (v0.7) — `All groups` plus one chip per distinct [`runhold.group`](../labels.md)
+  value, built the same way and from the same whole-inventory list, and clearing the same way. The
+  match is exact, because the label is opaque to Runhold. The row is absent when nothing in the
+  inventory declares a group: an empty picker filters nothing. Independent of every other filter —
+  a group can span projects and workload kinds, which is the point of having it.
+- **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts, sorting
   and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a
   client cannot filter, count or order what pagination never sent it.
 - **Load more** — appears while more matches remain, and fetches the next page at a fixed page size
@@ -174,7 +181,9 @@ Workload Detail covers Swarm services at V0.1; Compose service grouping is defer
 #### Sticky Band
 
 Left side (`.detail-head`): back breadcrumb → `/workloads`, workload name (heading), type chip, `StatusBadge`, replica count, `UpdateBadge`, stale
-marker, node chips populated from `listTasks`.
+marker, node chips populated from `listTasks`. Below that line, when the workload declares one, the
+[`runhold.description`](../labels.md) label verbatim (v0.7) — prose beside the name it describes, rather than a KV row. Read-only: the declaration
+owns it, so no affordance here edits it.
 
 Right side action bar (`role="toolbar"`), in render order:
 
@@ -212,7 +221,7 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 | Section | Width | V0.1 data source | Deferred |
 | --- | --- | --- | --- |
 | Image & update | col-8 | `service.imageRef`, `service.imageDigest`, `UpdateBadge` | — (declared/running/remote digest comparison landed v0.2) |
-| Identity & ownership | col-4 | Service ID, name, stack/compose label, created timestamp | — |
+| Identity & ownership | col-4 | Service ID, name, stack/compose label, `runhold.group` (v0.7, when set), created timestamp | — |
 | Update & rollback forensics | col-12 | Rendered only when `service.forensics` is present: requested ref, resolved digest, previous spec, update state, window, rollback-phase badge, per-task failure timeline | — (live wiring to real Swarm `UpdateStatus` landed v0.5, see below) |
 | Placement | col-4 | `service.mode`, `listTasks` replica count + node list, constraints from `inspectService` | — |
 | Runtime resources | col-8 | `inspectService` → ports, networks, mounts | — (CPU% / Mem landed in v0.5) |

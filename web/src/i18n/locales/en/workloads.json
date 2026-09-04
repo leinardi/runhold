@@ -4,7 +4,7 @@
       "heading": "Workloads",
       "sub": "Applications running across the cluster · Swarm services, Compose services, and standalone containers",
       "filterAriaLabel": "Filter workloads",
-      "filtersSheetTitle": "Filter workloads by status, type and project",
+      "filtersSheetTitle": "Filter workloads by status, type, project and group",
       "searchPlaceholder": "Filter by name, image, node…",
       "listAriaLabel": "Workloads",
       "filter": {
@@ -15,6 +15,7 @@
       },
       "typeFilterAriaLabel": "Filter workloads by type",
       "projectFilterAriaLabel": "Filter workloads by Compose project",
+      "groupFilterAriaLabel": "Filter workloads by runhold.group label",
       "type": {
         "all": "All types",
         "swarm": "Swarm",
@@ -25,6 +26,10 @@
         "label": "Project",
         "all": "All projects",
         "ungrouped": "No project"
+      },
+      "group": {
+        "label": "Group",
+        "all": "All groups"
       },
       "loadMore": "Load more",
       "error": "Failed to load workloads.",
@@ -126,6 +131,7 @@
         "composeService": "Compose service",
         "composeProject": "Compose project",
         "stack": "Stack",
+        "group": "Group",
         "created": "Created",
         "replicas": "Replicas",
         "mode": "Mode",

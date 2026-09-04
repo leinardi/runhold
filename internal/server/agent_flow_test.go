@@ -349,16 +349,17 @@ func TestAgentDisplayNameFilledByHello(t *testing.T) {
 	t.Parallel()
 
 	testSrv, queries := newLiveServerWithQueries(t, testBootstrapToken)
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-
-	defer cancel()
+	// Seeding runs on its own context: the dial deadline below is a budget for the dial, and
+	// spending part of it on migrations and inserts would make this test flaky under load rather
+	// than measure anything.
+	seedCtx := context.Background()
 
 	rawToken, tokenHash, err := agenttoken.Generate()
 	require.NoError(t, err)
 
 	agentID := uuid.New().String()
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err = queries.InsertAgent(seedCtx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "",
@@ -371,13 +372,17 @@ func TestAgentDisplayNameFilledByHello(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	seeded, err := queries.GetAgentByID(ctx, agentID)
+	seeded, err := queries.GetAgentByID(seedCtx, agentID)
 	require.NoError(t, err)
 	require.Empty(
 		t,
 		seeded.DisplayName,
 		"the seeded row must start unnamed for this to prove anything",
 	)
+
+	ctx, cancel := context.WithTimeout(seedCtx, waitTimeout)
+
+	defer cancel()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 

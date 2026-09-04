@@ -281,6 +281,80 @@ func TestServicesList_SemverPinnedState(t *testing.T) {
 	}
 }
 
+// TestServicesList_GroupAndDescriptionAreLifted: both labels are in the labels blob already, and
+// are lifted onto the payload so a client renders them without knowing the runhold.* vocabulary.
+// Read-only: the declaration owns them, and there is no endpoint that writes either.
+func TestServicesList_GroupAndDescriptionAreLifted(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-grouped",
+		Name:      "proxy",
+		Mode:      "replicated",
+		ImageRef:  "traefik:3",
+		Labels: sql.NullString{
+			String: `{"runhold.group":"edge","runhold.description":"Internal reverse proxy"}`,
+			Valid:  true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("upsert grouped service: %v", err)
+	}
+
+	err = queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID: "svc-plain",
+		Name:      "worker",
+		Mode:      "replicated",
+		ImageRef:  "worker:1",
+	})
+	if err != nil {
+		t.Fatalf("upsert plain service: %v", err)
+	}
+
+	hdl := services.New(queries, nil, nil, nil, nil)
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/services", http.NoBody)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp struct {
+		Items []map[string]any `json:"items"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	byName := map[string]map[string]any{}
+
+	for _, item := range resp.Items {
+		name, _ := item["name"].(string)
+		byName[name] = item
+	}
+
+	if got := byName["proxy"]["group"]; got != "edge" {
+		t.Errorf("group: got %v want %q", got, "edge")
+	}
+
+	if got := byName["proxy"]["description"]; got != "Internal reverse proxy" {
+		t.Errorf("description: got %v want %q", got, "Internal reverse proxy")
+	}
+
+	// Omitted rather than null or empty: a service with no group is not in a group named "".
+	if _, present := byName["worker"]["group"]; present {
+		t.Error("an unlabelled service must not carry a group key at all")
+	}
+
+	if _, present := byName["worker"]["description"]; present {
+		t.Error("an unlabelled service must not carry a description key at all")
+	}
+}
+
 // TestServicesList_PinnedBaseWithFloatingOverride_ChecksOverride verifies pin classification
 // uses the effective resolved reference (runhold.declared-image override), not the base
 // svc.ImageRef — a digest-pinned base with a floating override is actually checked against the
