@@ -18,6 +18,11 @@
       "nodes": "Node(s)",
       "uptime": "Uptime",
       "agents": "Agents"
+    },
+    "filters": {
+      "trigger": "Filters",
+      "triggerActive": "Filters ({count})",
+      "done": "Done"
     }
   }
 }

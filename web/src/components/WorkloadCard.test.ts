@@ -595,3 +595,22 @@ describe('WorkloadCard Compose digest refresh', () => {
     expect(mocks.refreshDigest).not.toHaveBeenCalled()
   })
 })
+
+// The card renders its dialogs as siblings of the card element, so Vue has no single root to hand a
+// parent's attributes to and drops them silently. The list page addresses each card by attribute —
+// the id the keyboard focuses by and the roving tabindex — so losing them means j/k lands nowhere
+// and nothing in the page or its tests says so.
+describe('WorkloadCard attribute pass-through', () => {
+  it('puts the attributes the list page gives it on the card itself', () => {
+    const wrapper = mount(WorkloadCard, {
+      props: { workload },
+      attrs: { 'data-shortcut-row': 'svc-1', tabindex: '-1' },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const card = wrapper.get('article.wcard')
+    expect(card.attributes('data-shortcut-row')).toBe('svc-1')
+    // The page's roving tabindex overrides the card's own default of 0.
+    expect(card.attributes('tabindex')).toBe('-1')
+  })
+})

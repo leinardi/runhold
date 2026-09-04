@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -25,6 +25,7 @@ import WorkloadsPage from './WorkloadsPage.vue'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
+import { COMPACT_QUERY } from '@/composables/useMediaQuery'
 import type { ListWorkloadsParams, Workload } from '@/api/workloads'
 
 const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string>, push: vi.fn() }))
@@ -380,5 +381,57 @@ describe('WorkloadsPage keyboard list navigation', () => {
     wrapper.unmount()
 
     expect(useShortcutContext().moveFocus(1)).toBe(false)
+  })
+})
+
+// viewports.md: on a phone the filters collapse into a bottom sheet behind a "Filters (n)" button.
+// The count is what tells an operator why the list is short.
+describe('WorkloadsPage filter sheet', () => {
+  function setViewport(compact: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: compact && query === COMPACT_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves the chips in the filter bar on a wide viewport', async () => {
+    setViewport(false)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('button.filter-chip').length).toBeGreaterThan(0)
+    expect(wrapper.text()).not.toContain('Filters')
+
+    wrapper.unmount()
+  })
+
+  it('counts every filter it holds, and only those', async () => {
+    setViewport(true)
+    routeMocks.query = { filter: 'needsAttention' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // The status chip the URL named. Search is not counted: it stays visible beside the button.
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
+
+    await wrapper.get('.filtersheet__trigger').trigger('click')
+    await flushPromises()
+
+    // Type is the second filter the sheet holds.
+    const compose = [...document.querySelectorAll<HTMLElement>('.filtersheet__body button')]
+      .find((chip) => chip.textContent?.trim() === 'Compose')
+    compose!.click()
+    await flushPromises()
+
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')
+
+    wrapper.unmount()
   })
 })

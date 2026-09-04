@@ -914,6 +914,13 @@ html {
     width: 100%;
   }
 
+  /* A detail page whose action bar is fixed to the bottom of the screen ends above it rather than
+     under it. Set by DetailActionBar while it is showing that bar; the height is the bar's own —
+     a 44px tap target plus its padding — so the two cannot drift. */
+  body.has-fixed-actionbar .shell__content {
+    padding-bottom: calc(44px + var(--space-2-5) * 2 + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+
   .rt-summary {
     grid-template-columns: repeat(2, 1fr);
   }

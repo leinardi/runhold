@@ -381,32 +381,66 @@ function goBack() {
             @click="requestRun"
           />
 
-          <BlockedBtn
-            v-if="job.type === 'scan'"
-            :reason="t('maintenance.row.scanDryRunBlocked')"
-          >
+          <!-- Repeated as the action the mobile bar keeps visible. Dry run and not Run now: a dry
+               run predicts and changes nothing, which is the property a button pinned above the
+               thumb needs, while Run now dispatches to every target this job has. -->
+          <template #primary>
+            <BlockedBtn
+              v-if="job.type === 'scan'"
+              :reason="t('maintenance.row.scanDryRunBlocked')"
+            >
+              <ActionBtn
+                :icon="Search"
+                :label="t('maintenance.action.dryRun')"
+                disabled
+              />
+            </BlockedBtn>
+            <BlockedBtn
+              v-else-if="runBlockedReason"
+              :reason="runBlockedReason"
+            >
+              <ActionBtn
+                :icon="Search"
+                :label="t('maintenance.action.dryRun')"
+                disabled
+              />
+            </BlockedBtn>
             <ActionBtn
+              v-else
               :icon="Search"
               :label="t('maintenance.action.dryRun')"
-              disabled
+              @click="showDryRun = true"
             />
-          </BlockedBtn>
-          <BlockedBtn
-            v-else-if="runBlockedReason"
-            :reason="runBlockedReason"
-          >
+          </template>
+
+          <span class="detail-actionbar__wide-copy">
+            <BlockedBtn
+              v-if="job.type === 'scan'"
+              :reason="t('maintenance.row.scanDryRunBlocked')"
+            >
+              <ActionBtn
+                :icon="Search"
+                :label="t('maintenance.action.dryRun')"
+                disabled
+              />
+            </BlockedBtn>
+            <BlockedBtn
+              v-else-if="runBlockedReason"
+              :reason="runBlockedReason"
+            >
+              <ActionBtn
+                :icon="Search"
+                :label="t('maintenance.action.dryRun')"
+                disabled
+              />
+            </BlockedBtn>
             <ActionBtn
+              v-else
               :icon="Search"
               :label="t('maintenance.action.dryRun')"
-              disabled
+              @click="showDryRun = true"
             />
-          </BlockedBtn>
-          <ActionBtn
-            v-else
-            :icon="Search"
-            :label="t('maintenance.action.dryRun')"
-            @click="showDryRun = true"
-          />
+          </span>
 
           <BlockedBtn :reason="t('maintenance.detail.fileManagedReason')">
             <ActionBtn

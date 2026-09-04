@@ -4,6 +4,7 @@
       "heading": "Containers",
       "sub": "Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces",
       "filterAriaLabel": "Filter containers",
+      "filtersSheetTitle": "Filter containers by state",
       "searchPlaceholder": "Filter by container, workload, node, image…",
       "searchAriaLabel": "Search containers",
       "listAriaLabel": "Containers",

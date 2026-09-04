@@ -17,13 +17,14 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ActivityPage from './ActivityPage.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import { makeTestI18n } from '@/test/i18n'
+import { COMPACT_QUERY } from '@/composables/useMediaQuery'
 import type { AuditEvent } from '@/api/audit'
 
 const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
@@ -84,6 +85,7 @@ function setRouteQuery(query: Record<string, unknown>) {
 function mountPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return mount(ActivityPage, {
+    attachTo: document.body,
     global: {
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
     },
@@ -150,5 +152,60 @@ describe('ActivityPage', () => {
 
     expect(wrapper.find('.filter-chip').exists()).toBe(false)
     expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ runId: undefined }))
+  })
+})
+
+// viewports.md: the audit log's filter chips collapse into a bottom sheet on a phone. This page has
+// exactly one — the run it was reached from — and tapping it clears the filter, which is the end of
+// the interaction rather than a narrowing of it.
+describe('ActivityPage filter sheet', () => {
+  function setViewport(compact: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: compact && query === COMPACT_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('offers no filter button when nothing is filtered', async () => {
+    setViewport(true)
+    setRouteQuery({})
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('.filtersheet__trigger').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('collapses the run filter behind the button and clears it from inside the sheet', async () => {
+    setViewport(true)
+    setRouteQuery({ runId: 'run-4f2a1234' })
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
+
+    await wrapper.get('.filtersheet__trigger').trigger('click')
+    await flushPromises()
+
+    const chip = document.querySelector<HTMLElement>('.filtersheet__body button')
+    expect(chip?.textContent).toContain('run-4f2a')
+
+    chip!.click()
+    await flushPromises()
+
+    // The filter is gone and the sheet closed itself on the way out, rather than being torn down
+    // mid-open by the v-if that was holding it.
+    expect(routeMocks.query.runId).toBeUndefined()
+    expect(document.querySelector('.filtersheet__body')).toBeNull()
+
+    wrapper.unmount()
   })
 })

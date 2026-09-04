@@ -29,6 +29,12 @@ import RuntimeDrawer from './RuntimeDrawer.vue'
 
 const { t } = useI18n()
 
+// This component renders the card and the dialogs it opens as siblings, so Vue has no single root
+// to hand a parent's attributes to and silently drops them. The list pages address a card by
+// attribute — the row id the keyboard focuses by, and the roving tabindex — so those have to be
+// placed deliberately, on the card itself.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   node: Node
 }>()
@@ -64,6 +70,7 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
     role="button"
     tabindex="0"
     :aria-label="t('nodes.card.openAriaLabel', { name: node.hostname })"
+    v-bind="$attrs"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >

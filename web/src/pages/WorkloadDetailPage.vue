@@ -1023,13 +1023,27 @@ async function handleCopyId() {
           v-if="workload"
           :label="t('workloads.detail.actionsAriaLabel', { name: workload.name })"
         >
-          <ActionBtn
-            :icon="ScrollText"
-            :label="t('workloads.detail.action.logs')"
-            :disabled="logsDisabled"
-            :reason="logsReason"
-            @click="openRuntime('logs')"
-          />
+          <!-- Repeated as the action the mobile bar keeps visible: reading logs changes nothing,
+               which is the property a button pinned above the thumb needs. -->
+          <template #primary>
+            <ActionBtn
+              :icon="ScrollText"
+              :label="t('workloads.detail.action.logs')"
+              :disabled="logsDisabled"
+              :reason="logsReason"
+              @click="openRuntime('logs')"
+            />
+          </template>
+
+          <span class="detail-actionbar__wide-copy">
+            <ActionBtn
+              :icon="ScrollText"
+              :label="t('workloads.detail.action.logs')"
+              :disabled="logsDisabled"
+              :reason="logsReason"
+              @click="openRuntime('logs')"
+            />
+          </span>
           <ActionBtn
             :icon="SquareTerminal"
             :label="t('workloads.detail.action.terminal')"

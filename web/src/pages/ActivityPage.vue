@@ -28,6 +28,7 @@ import ActivityListHeader from '@/components/ActivityListHeader.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+import FilterSheet from '@/components/FilterSheet.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import Pager from '@/components/Pager.vue'
@@ -124,14 +125,24 @@ function clearFilters() {
         :placeholder="t('activity.page.searchPlaceholder')"
         :max-width="260"
       />
-      <FilterChip
+      <!-- The run filter is the only chip this page has, and it exists only when an operator
+           arrived from a maintenance run. Inline on a wide viewport; on a phone it collapses with
+           every other filter set in the console, so "Filters (1)" means the same thing here as it
+           does on Workloads. -->
+      <FilterSheet
         v-if="runIdFilter"
-        active
-        :title="t('activity.page.runIdFilterClear')"
-        @click="clearRunIdFilter"
+        :label="t('activity.page.filtersSheetTitle')"
+        :active-count="1"
+        close-on-select
       >
-        {{ t('activity.page.runIdFilter', { id: runIdFilter.slice(0, 8) }) }}
-      </FilterChip>
+        <FilterChip
+          active
+          :title="t('activity.page.runIdFilterClear')"
+          @click="clearRunIdFilter"
+        >
+          {{ t('activity.page.runIdFilter', { id: runIdFilter.slice(0, 8) }) }}
+        </FilterChip>
+      </FilterSheet>
       <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ events.length }}</span>
     </div>
 

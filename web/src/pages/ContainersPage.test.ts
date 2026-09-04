@@ -17,12 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
 import ContainersPage from './ContainersPage.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
+import { COMPACT_QUERY } from '@/composables/useMediaQuery'
 
 const queryData = vi.hoisted(() => ({
   containers: { items: [] as Record<string, unknown>[] },
@@ -142,6 +143,74 @@ describe('ContainersPage keyboard list navigation', () => {
     moveFocus(1)
 
     expect(openFocused()).toBe(false)
+
+    wrapper.unmount()
+  })
+})
+
+// viewports.md: on a phone the filters collapse into a bottom sheet behind a "Filters (n)" button,
+// and the search box stays visible beside it.
+describe('ContainersPage filter sheet', () => {
+  function setViewport(compact: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: compact && query === COMPACT_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves the chips in the filter bar on a wide viewport', async () => {
+    setViewport(false)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('button.chip').length).toBeGreaterThan(0)
+    expect(wrapper.text()).not.toContain('Filters')
+
+    wrapper.unmount()
+  })
+
+  it('collapses them behind the button on a phone, keeping search visible', async () => {
+    setViewport(true)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('button.chip')).toHaveLength(0)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(true)
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters')
+
+    await wrapper.get('.filtersheet__trigger').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelectorAll('.filtersheet__body .chip').length).toBeGreaterThan(0)
+
+    wrapper.unmount()
+  })
+
+  it('counts the chip that is narrowing the list', async () => {
+    setViewport(true)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters')
+    expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(1)')
+
+    await wrapper.get('.filtersheet__trigger').trigger('click')
+    await flushPromises()
+
+    const running = [...document.querySelectorAll<HTMLElement>('.filtersheet__body .chip')]
+      .find((chip) => chip.textContent?.includes('Running'))
+    running!.click()
+    await flushPromises()
+
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
 
     wrapper.unmount()
   })

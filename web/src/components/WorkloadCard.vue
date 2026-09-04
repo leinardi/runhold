@@ -55,6 +55,12 @@ import RuntimeDrawer from './RuntimeDrawer.vue'
 
 type RuntimeTab = 'logs' | 'terminal' | 'inspect'
 
+// This component renders the card and the dialogs it opens as siblings, so Vue has no single root
+// to hand a parent's attributes to and silently drops them. The list pages address a card by
+// attribute — the row id the keyboard focuses by, and the roving tabindex — so those have to be
+// placed deliberately, on the card itself.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   workload: Workload
 }>()
@@ -370,6 +376,7 @@ const terminalHint = computed(() => {
     role="button"
     tabindex="0"
     :aria-label="t('workloads.card.openAriaLabel', { name: workload.name })"
+    v-bind="$attrs"
     @click="navigateToDetail"
     @keydown="handleKeyDown"
   >

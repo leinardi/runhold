@@ -4,6 +4,7 @@
       "heading": "Workloads",
       "sub": "Applications running across the cluster · Swarm services, Compose services, and standalone containers",
       "filterAriaLabel": "Filter workloads",
+      "filtersSheetTitle": "Filter workloads by status, type and project",
       "searchPlaceholder": "Filter by name, image, node…",
       "listAriaLabel": "Workloads",
       "filter": {

@@ -708,13 +708,27 @@ const runtimeRows = computed((): KVRow[] => {
         </div>
 
         <DetailActionBar :label="t('containers.detail.actionsAriaLabel', { name: container.name })">
-          <ActionBtn
-            :icon="ScrollText"
-            :label="t('containers.detail.action.logs')"
-            :disabled="isOffline"
-            :reason="t('containers.detail.actionReason.agentOffline')"
-            @click="openRuntime('logs')"
-          />
+          <!-- Repeated as the action the mobile bar keeps visible: reading logs changes nothing,
+               which is the property a button pinned above the thumb needs. -->
+          <template #primary>
+            <ActionBtn
+              :icon="ScrollText"
+              :label="t('containers.detail.action.logs')"
+              :disabled="isOffline"
+              :reason="t('containers.detail.actionReason.agentOffline')"
+              @click="openRuntime('logs')"
+            />
+          </template>
+
+          <span class="detail-actionbar__wide-copy">
+            <ActionBtn
+              :icon="ScrollText"
+              :label="t('containers.detail.action.logs')"
+              :disabled="isOffline"
+              :reason="t('containers.detail.actionReason.agentOffline')"
+              @click="openRuntime('logs')"
+            />
+          </span>
           <ActionBtn
             :icon="SquareTerminal"
             :label="t('containers.detail.action.terminal')"

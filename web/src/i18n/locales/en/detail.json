@@ -41,6 +41,9 @@
       "noEnv": "No environment variables."
     },
     "count": "({n})",
-    "overflow": "+{n} more"
+    "overflow": "+{n} more",
+    "actions": {
+      "more": "More actions"
+    }
   }
 }

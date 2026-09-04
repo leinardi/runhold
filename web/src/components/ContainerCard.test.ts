@@ -221,3 +221,20 @@ describe('ContainerCard restart admin gating', () => {
     expect(btn.attributes('disabled')).toBeUndefined()
   })
 })
+
+// Like WorkloadCard, this renders its dialogs as siblings of the card element, so Vue has no single
+// root to hand a parent's attributes to. The containers list addresses each card by attribute — the
+// id the keyboard focuses by and the roving tabindex — and losing them fails silently.
+describe('ContainerCard attribute pass-through', () => {
+  it('puts the attributes the list page gives it on the card itself', () => {
+    const wrapper = mount(ContainerCard, {
+      props: { container },
+      attrs: { 'data-shortcut-row': 'ctr-1', tabindex: '-1' },
+      global: { stubs, plugins: [makeTestI18n()] },
+    })
+
+    const card = wrapper.get('article.ccard')
+    expect(card.attributes('data-shortcut-row')).toBe('ctr-1')
+    expect(card.attributes('tabindex')).toBe('-1')
+  })
+})

@@ -42,6 +42,7 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+import FilterSheet from '@/components/FilterSheet.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 
@@ -188,6 +189,14 @@ useShortcutContext().registerSearchInput(
   () => searchRef.value?.$el?.querySelector('input') ?? null,
 )
 
+// What the collapsed "Filters (n)" button counts: the narrowings in the sheet, not the search box
+// beside it, which stays visible and says what it is.
+const activeFilterCount = computed(() =>
+  (activeChip.value !== 'all' ? 1 : 0)
+  + (typeFilter.value !== '' ? 1 : 0)
+  + (projectFilter.value !== '' ? 1 : 0),
+)
+
 const hasFilters = computed(
   () =>
     !!searchQuery.value.trim() ||
@@ -237,101 +246,106 @@ function loadMore() {
         :max-width="240"
       />
 
-      <div class="filter-chips">
-        <FilterChip
-          :active="activeChip === 'all'"
-          :count="counts.all"
-          @click="activeChip = 'all'"
-        >
-          {{ t('workloads.page.filter.all') }}
-        </FilterChip>
-        <FilterChip
-          :active="activeChip === 'needsAttention'"
-          :count="counts.needsAttention"
-          @click="activeChip = 'needsAttention'"
-        >
-          {{ t('workloads.page.filter.attention') }}
-        </FilterChip>
-        <FilterChip
-          :active="activeChip === 'updatesAvailable'"
-          :count="counts.updatesAvailable"
-          @click="activeChip = 'updatesAvailable'"
-        >
-          {{ t('workloads.page.filter.updates') }}
-        </FilterChip>
-        <!-- Separate from Updates available on purpose: that chip offers an action Runhold can
+      <!-- Every filter this page has, inline on a wide viewport and behind one "Filters (n)" button
+           on a phone. It sits in the shared filter bar workloads.md describes, beside the search
+           box — which stays outside it, because a filter can wait behind a button and the search
+           box is how an operator finds one workload among hundreds. -->
+      <FilterSheet
+        :label="t('workloads.page.filtersSheetTitle')"
+        :active-count="activeFilterCount"
+      >
+        <div class="filter-chips">
+          <FilterChip
+            :active="activeChip === 'all'"
+            :count="counts.all"
+            @click="activeChip = 'all'"
+          >
+            {{ t('workloads.page.filter.all') }}
+          </FilterChip>
+          <FilterChip
+            :active="activeChip === 'needsAttention'"
+            :count="counts.needsAttention"
+            @click="activeChip = 'needsAttention'"
+          >
+            {{ t('workloads.page.filter.attention') }}
+          </FilterChip>
+          <FilterChip
+            :active="activeChip === 'updatesAvailable'"
+            :count="counts.updatesAvailable"
+            @click="activeChip = 'updatesAvailable'"
+          >
+            {{ t('workloads.page.filter.updates') }}
+          </FilterChip>
+          <!-- Separate from Updates available on purpose: that chip offers an action Runhold can
              perform, this one reports a version only an IaC change can adopt. Both the count and
              the filtered page come from the server, so the tally and the list cannot disagree. -->
-        <FilterChip
-          :active="activeChip === 'newRelease'"
-          :count="counts.releasesAvailable"
-          @click="activeChip = 'newRelease'"
+          <FilterChip
+            :active="activeChip === 'newRelease'"
+            :count="counts.releasesAvailable"
+            @click="activeChip = 'newRelease'"
+          >
+            {{ t('workloads.page.filter.newRelease') }}
+          </FilterChip>
+        </div>
+
+        <div
+          class="filter-chips filter-chips--row"
+          role="group"
+          :aria-label="t('workloads.page.typeFilterAriaLabel')"
         >
-          {{ t('workloads.page.filter.newRelease') }}
-        </FilterChip>
-      </div>
+          <FilterChip
+            :active="typeFilter === ''"
+            @click="typeFilter = ''"
+          >
+            {{ t('workloads.page.type.all') }}
+          </FilterChip>
+          <FilterChip
+            :active="typeFilter === 'swarm'"
+            @click="typeFilter = 'swarm'"
+          >
+            {{ t('workloads.page.type.swarm') }}
+          </FilterChip>
+          <FilterChip
+            :active="typeFilter === 'compose'"
+            @click="typeFilter = 'compose'"
+          >
+            {{ t('workloads.page.type.compose') }}
+          </FilterChip>
+          <FilterChip
+            :active="typeFilter === 'standalone'"
+            @click="typeFilter = 'standalone'"
+          >
+            {{ t('workloads.page.type.standalone') }}
+          </FilterChip>
+        </div>
+
+        <div
+          v-if="projects.length"
+          class="filter-chips filter-chips--row"
+          role="group"
+          :aria-label="t('workloads.page.projectFilterAriaLabel')"
+        >
+          <span class="fb-label">{{ t('workloads.page.project.label') }}</span>
+          <FilterChip
+            :active="projectFilter === ''"
+            @click="projectFilter = ''"
+          >
+            {{ t('workloads.page.project.all') }}
+          </FilterChip>
+          <FilterChip
+            v-for="project in projects"
+            :key="project"
+            :active="projectFilter === project"
+            @click="selectProject(project)"
+          >
+            {{ project }}
+          </FilterChip>
+        </div>
+      </FilterSheet>
 
       <span class="fb-count">
         {{ workloads.length }} {{ t('common.of') }} {{ total }}
       </span>
-    </div>
-
-    <div
-      class="filterbar filterbar--secondary"
-      role="group"
-      :aria-label="t('workloads.page.typeFilterAriaLabel')"
-    >
-      <div class="filter-chips">
-        <FilterChip
-          :active="typeFilter === ''"
-          @click="typeFilter = ''"
-        >
-          {{ t('workloads.page.type.all') }}
-        </FilterChip>
-        <FilterChip
-          :active="typeFilter === 'swarm'"
-          @click="typeFilter = 'swarm'"
-        >
-          {{ t('workloads.page.type.swarm') }}
-        </FilterChip>
-        <FilterChip
-          :active="typeFilter === 'compose'"
-          @click="typeFilter = 'compose'"
-        >
-          {{ t('workloads.page.type.compose') }}
-        </FilterChip>
-        <FilterChip
-          :active="typeFilter === 'standalone'"
-          @click="typeFilter = 'standalone'"
-        >
-          {{ t('workloads.page.type.standalone') }}
-        </FilterChip>
-      </div>
-    </div>
-
-    <div
-      v-if="projects.length"
-      class="filterbar filterbar--secondary"
-      role="group"
-      :aria-label="t('workloads.page.projectFilterAriaLabel')"
-    >
-      <span class="fb-label">{{ t('workloads.page.project.label') }}</span>
-      <div class="filter-chips">
-        <FilterChip
-          :active="projectFilter === ''"
-          @click="projectFilter = ''"
-        >
-          {{ t('workloads.page.project.all') }}
-        </FilterChip>
-        <FilterChip
-          v-for="project in projects"
-          :key="project"
-          :active="projectFilter === project"
-          @click="selectProject(project)"
-        >
-          {{ project }}
-        </FilterChip>
-      </div>
     </div>
 
     <template v-if="isPending">
@@ -461,14 +475,22 @@ function loadMore() {
   flex-wrap: wrap;
 }
 
-.filterbar--secondary {
-  margin-bottom: var(--space-3);
-}
-
 .filter-chips {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+/* Type and Project stay rows of their own on a wide viewport (workloads.md), while living in the
+   same bar the sheet collapses on a phone: a full-width basis forces the line break, and the order
+   keeps the "n of m" tally on the search line where the bar diagram in that doc puts it. Inside the
+   sheet the body is a column, so neither applies. */
+@media (min-width: 769px) {
+  .filter-chips--row {
+    flex-basis: 100%;
+    order: 1;
+    margin-bottom: var(--space-1);
+  }
 }
 
 .fb-count {

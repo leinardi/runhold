@@ -30,6 +30,7 @@ import ContainerCard from '@/components/ContainerCard.vue'
 import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import FilterSheet from '@/components/FilterSheet.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -228,32 +229,39 @@ function clearFilters() {
         >
       </div>
 
-      <div class="filter-chips">
-        <button
-          class="chip"
-          :class="{ 'chip--active': activeFilter === 'all' }"
-          :aria-pressed="activeFilter === 'all'"
-          @click="activeFilter = 'all'"
-        >
-          {{ t('containers.page.filter.all') }} <span class="chip__tally">{{ tallies.all }}</span>
-        </button>
-        <button
-          class="chip"
-          :class="{ 'chip--active': activeFilter === 'running' }"
-          :aria-pressed="activeFilter === 'running'"
-          @click="activeFilter = 'running'"
-        >
-          {{ t('containers.page.filter.running') }} <span class="chip__tally">{{ tallies.running }}</span>
-        </button>
-        <button
-          class="chip"
-          :class="{ 'chip--active': activeFilter === 'not-running' }"
-          :aria-pressed="activeFilter === 'not-running'"
-          @click="activeFilter = 'not-running'"
-        >
-          {{ t('containers.page.filter.notRunning') }} <span class="chip__tally">{{ tallies['not-running'] }}</span>
-        </button>
-      </div>
+      <!-- Inline on a wide viewport, behind one "Filters (n)" button on a phone. The search box
+           beside it stays visible either way. -->
+      <FilterSheet
+        :label="t('containers.page.filtersSheetTitle')"
+        :active-count="activeFilter === 'all' ? 0 : 1"
+      >
+        <div class="filter-chips">
+          <button
+            class="chip"
+            :class="{ 'chip--active': activeFilter === 'all' }"
+            :aria-pressed="activeFilter === 'all'"
+            @click="activeFilter = 'all'"
+          >
+            {{ t('containers.page.filter.all') }} <span class="chip__tally">{{ tallies.all }}</span>
+          </button>
+          <button
+            class="chip"
+            :class="{ 'chip--active': activeFilter === 'running' }"
+            :aria-pressed="activeFilter === 'running'"
+            @click="activeFilter = 'running'"
+          >
+            {{ t('containers.page.filter.running') }} <span class="chip__tally">{{ tallies.running }}</span>
+          </button>
+          <button
+            class="chip"
+            :class="{ 'chip--active': activeFilter === 'not-running' }"
+            :aria-pressed="activeFilter === 'not-running'"
+            @click="activeFilter = 'not-running'"
+          >
+            {{ t('containers.page.filter.notRunning') }} <span class="chip__tally">{{ tallies['not-running'] }}</span>
+          </button>
+        </div>
+      </FilterSheet>
 
       <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ containers.length }}</span>
     </div>
@@ -381,6 +389,9 @@ function clearFilters() {
 .filter-chips {
   display: flex;
   gap: var(--space-2);
+  /* Wraps: inside the filter sheet this row has only a phone's width to itself, and a chip row that
+     cannot wrap becomes a horizontal scroll inside a bottom sheet. */
+  flex-wrap: wrap;
 }
 
 .chip {
