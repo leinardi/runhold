@@ -140,6 +140,7 @@ func run() error {
 		cfg.Notifications,
 		cfg.Metrics,
 		cfg.Agents,
+		cfg.Telemetry,
 		registryHosts,
 		auditor,
 		queries,

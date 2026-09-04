@@ -120,6 +120,39 @@ func (qrs *Queries) ListRecentFailedImageUpdateRuns(
 	return imageUpdateHistoryFromRows(rows), nil
 }
 
+// LastAppliedRefresh is when one refresh target last had a refresh actually land.
+type LastAppliedRefresh struct {
+	TargetType string
+	TargetID   string
+	// LastAppliedAt is the started_at of the most recent applied run, in Unix seconds — the same
+	// clock ImageUpdateHistory.StartedAt uses, so the two are directly comparable.
+	LastAppliedAt int64
+}
+
+// LatestAppliedImageUpdateRunPerTarget returns the most recent applied refresh for every target
+// that has ever had one. It is what lets a reader tell a failure that is still the current state of
+// a target from one a later successful refresh has already resolved.
+func (qrs *Queries) LatestAppliedImageUpdateRunPerTarget(
+	ctx context.Context,
+) ([]LastAppliedRefresh, error) {
+	rows, err := qrs.generated.LatestAppliedImageUpdateRunPerTarget(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list latest applied image update runs: %w", err)
+	}
+
+	result := make([]LastAppliedRefresh, 0, len(rows))
+
+	for idx := range rows {
+		result = append(result, LastAppliedRefresh{
+			TargetType:    rows[idx].TargetType,
+			TargetID:      rows[idx].TargetID,
+			LastAppliedAt: rows[idx].LastAppliedAt,
+		})
+	}
+
+	return result, nil
+}
+
 // GetImageUpdateRun returns a single refresh-run record by ID.
 func (qrs *Queries) GetImageUpdateRun(
 	ctx context.Context,

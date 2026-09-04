@@ -259,6 +259,18 @@ type ContainerRecord struct {
 	// later phases treat as "cannot refresh", never as a default guess.
 	PlatformOS   string `json:"platformOs,omitempty"`
 	PlatformArch string `json:"platformArch,omitempty"`
+
+	// StateKnown is whether HealthStatus and RestartCount were actually read this cycle. Both come
+	// from a per-container inspect that can fail on its own — the container may have been removed
+	// between the list and the inspect — and both have a zero value that is also a legitimate
+	// reading: no healthcheck configured, and never restarted. Without this flag the receiver
+	// cannot tell "measured, and the answer is zero" from "not measured", and would write the
+	// second as the first: a stored restart count overwritten with 0 becomes an invented restart
+	// the moment the real count is read again, and a stored `unhealthy` blanks and returns.
+	//
+	// False from a pre-2.2 agent, which never populated the two fields at all, so the receiver
+	// treats its silence the same way — as no reading rather than as zero.
+	StateKnown bool `json:"stateKnown,omitempty"`
 }
 
 // ReportsConsumerEvidence reports whether this record came from an agent that populates the v0.6

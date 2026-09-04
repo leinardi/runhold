@@ -45,6 +45,8 @@ tags:
     description: Browser terminal sessions into containers (v0.3+).
   - name: maintenance
     description: Scheduled maintenance jobs and durable run reports (v0.4a+).
+  - name: problems
+    description: Current actionable problems, projected controller-side (v0.7+).
 
 # ---------------------------------------------------------------------------
 # Reusable components
@@ -241,6 +243,39 @@ components:
           type: string
           format: date-time
           nullable: true
+        telemetry:
+          $ref: "#/components/schemas/NodeTelemetry"
+
+    NodeTelemetry:
+      type: object
+      description: >-
+        The host reading this node's own agent took. Absent when the agent has never reported one,
+        which is a different fact from a figure that could not be measured. The figures are
+        independent: an agent running in a container without Docker's data root mounted into it
+        still reports reclaimableBytes, which it reads from the daemon, while diskUsedPercent and
+        diskTotalBytes — which it reads from the filesystem — are both null. Null is never zero —
+        zero used would render as an empty disk and zero reclaimable as a prune that would free
+        nothing, neither of which was measured.
+      required: [collectedAt]
+      properties:
+        diskUsedPercent:
+          type: number
+          nullable: true
+          description: Percentage of the Docker data root's filesystem in use.
+        diskTotalBytes:
+          type: integer
+          format: int64
+          nullable: true
+        reclaimableBytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            What `docker system df` would call reclaimable on this host — a maintenance opportunity,
+            never evidence of disk pressure.
+        collectedAt:
+          type: string
+          format: date-time
 
     # --- Service ---
 
@@ -937,6 +972,63 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    Problem:
+      type: object
+      description: >-
+        One thing an operator should be looking at now. Projected controller-side from current
+        inventory, refresh history, registry checks, maintenance runs and agent telemetry — the
+        console renders this list, it does not infer one.
+      required: [id, kind, severity, title, detail, targetType, targetId]
+      properties:
+        id:
+          type: string
+          description: >-
+            Stable for as long as this is the same problem, so a client can diff two polls rather
+            than re-rendering the whole feed.
+        kind:
+          type: string
+          enum:
+            - replica_deficit
+            - task_failed
+            - rollback_active
+            - container_unhealthy
+            - container_restarting
+            - agent_offline
+            - image_refresh_failed
+            - registry_auth_failed
+            - registry_check_failed
+            - prune_failed
+            - node_disk_pressure
+        severity:
+          type: string
+          enum: [danger, warn]
+        title:
+          type: string
+          description: The object's name — service, container, node, image reference or job.
+        detail:
+          type: string
+          description: >-
+            One line of evidence. Never carries a formatted timestamp; `since` does, and only the
+            client knows the reader's locale.
+        targetType:
+          type: string
+          description: >-
+            What the problem is about, in the audit log's own target vocabulary — plus `image`,
+            which has no audit counterpart because an image reference is never the subject of a
+            mutation.
+          enum: [service, compose_service, container, node, agent, job, image]
+        targetId:
+          type: string
+        nodeId:
+          type: string
+          description: The node the problem is on, omitted when it is not on one.
+        since:
+          type: string
+          format: date-time
+          description: >-
+            When the problem began. Omitted when nothing in the snapshot dates it — never
+            approximated from the request time, which would make every poll look like a new event.
 
     IncompleteRecord:
       type: object
@@ -3554,6 +3646,33 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   # ---------- Action quarantines ----------
+
+  /api/problems:
+    get:
+      tags: [problems]
+      summary: List the current actionable problems
+      description: >-
+        The Dashboard's Current Problems feed and the sidebar's attention count, projected from
+        controller state rather than inferred in the browser. Resolution is part of the projection:
+        a recorded refresh failure is dropped once a later refresh landed, once the target's own
+        check reads current, or once the target is gone.
+      responses:
+        "200":
+          description: Problem list, most severe first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Problem"
+                  total:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/quarantines:
     get:

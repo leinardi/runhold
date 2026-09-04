@@ -41,6 +41,10 @@ import (
 
 const contentTypeJSON = "application/json"
 
+// percentScale turns a used/total ratio into the percentage the console renders and the
+// telemetry.disk thresholds are expressed in.
+const percentScale = 100
+
 // planner is the subset of *maintenance.Runner the handler needs for the node-scoped prune
 // preview — kept narrow so tests can fake it without a real Runner.
 type planner interface {
@@ -159,6 +163,27 @@ func (hdl *Handler) PrunePlan(resp http.ResponseWriter, req *http.Request) {
 	}
 }
 
+// nodeTelemetryJSON is the host reading the node's own agent took (migration 038).
+//
+// It hangs off the node rather than being a resource of its own because that is where an operator
+// asks the question, but it comes from the agent: a Swarm manager listing the cluster can say a node
+// exists and what Docker thinks of it, and cannot see that node's filesystem.
+//
+// Every byte figure is nullable, and they are nullable independently because they have separate
+// sources. The disk figures come from the filesystem under Docker's data root and are absent
+// together; ReclaimableBytes comes from the daemon's own accounting and does not depend on them. An
+// agent container without the data root mounted in — the common case — therefore reports what a
+// prune would free while reporting no disk figures at all. Absent rather than zero, which would
+// render as a disk either entirely full or entirely empty.
+type nodeTelemetryJSON struct {
+	DiskUsedPercent *float64 `json:"diskUsedPercent"`
+	DiskTotalBytes  *int64   `json:"diskTotalBytes"`
+	// ReclaimableBytes is what `docker system df` would call reclaimable on this host — a
+	// maintenance opportunity, never evidence of disk pressure.
+	ReclaimableBytes *int64 `json:"reclaimableBytes"`
+	CollectedAt      string `json:"collectedAt"`
+}
+
 type nodeJSON struct {
 	NodeID        string           `json:"nodeId"`
 	AgentID       *string          `json:"agentId"`
@@ -176,6 +201,9 @@ type nodeJSON struct {
 	MemBytes      *int64           `json:"memBytes"`
 	LastSeenAt    *string          `json:"lastSeenAt"`
 	AgentStatus   *string          `json:"agentStatus"`
+	// Telemetry is absent when this node's agent has never reported a reading, which is a
+	// different fact from a reading that could not be taken — see nodeTelemetryJSON.
+	Telemetry *nodeTelemetryJSON `json:"telemetry,omitempty"`
 }
 
 // List handles GET /api/nodes.
@@ -189,6 +217,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	agentStatusByID := hdl.loadAgentStatusMap(req.Context())
+	telemetryByAgent := hdl.loadTelemetryMap(req.Context())
 
 	result := make([]nodeJSON, 0, len(nodeRows))
 
@@ -211,6 +240,8 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 			if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
 				rec.AgentStatus = &agentStatus
 			}
+
+			rec.Telemetry = telemetryByAgent[row.AgentID.String]
 		}
 
 		if row.ManagerStatus.Valid {
@@ -289,6 +320,8 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		if agentStatus, ok := agentStatusByID[row.AgentID.String]; ok {
 			rec.AgentStatus = &agentStatus
 		}
+
+		rec.Telemetry = hdl.loadTelemetry(req.Context(), row.AgentID.String)
 	}
 
 	if row.ManagerStatus.Valid {
@@ -322,6 +355,69 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 	if encErr != nil {
 		logger.L().Error("encode node", slog.String("err", encErr.Error()))
 	}
+}
+
+// loadTelemetryMap returns a map of agentID → host reading for fast node enrichment.
+//
+// A failure to read telemetry is logged and returns nothing rather than failing the request: the
+// node list is what tells an operator their cluster exists, and losing it because a disk reading
+// could not be loaded would be a far worse answer than a list without disk figures.
+func (hdl *Handler) loadTelemetryMap(ctx context.Context) map[string]*nodeTelemetryJSON {
+	rows, err := hdl.queries.ListAgentTelemetry(ctx)
+	if err != nil {
+		logger.L().Warn("list agent telemetry for nodes", slog.String("err", err.Error()))
+
+		return nil
+	}
+
+	byAgent := make(map[string]*nodeTelemetryJSON, len(rows))
+	for idx := range rows {
+		byAgent[rows[idx].AgentID] = telemetryToJSON(&rows[idx])
+	}
+
+	return byAgent
+}
+
+// loadTelemetry returns one agent's reading, or nil when it has never reported one. Same
+// best-effort contract as loadTelemetryMap, for the same reason.
+func (hdl *Handler) loadTelemetry(ctx context.Context, agentID string) *nodeTelemetryJSON {
+	row, err := hdl.queries.GetAgentTelemetry(ctx, agentID)
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			logger.L().Warn("get agent telemetry for node", slog.String("err", err.Error()))
+		}
+
+		return nil
+	}
+
+	return telemetryToJSON(&row)
+}
+
+// telemetryToJSON maps one stored reading onto the wire shape.
+//
+// Only a reading the agent could actually take carries bytes, and the percentage is only meaningful
+// against a positive total — a zero total is a division, not a full disk. Everything else stays
+// null: null says nobody measured, zero says somebody measured nothing, and the two must not be
+// collapsed.
+func telemetryToJSON(row *db.AgentTelemetry) *nodeTelemetryJSON {
+	rec := &nodeTelemetryJSON{CollectedAt: row.CollectedAt}
+
+	if row.DiskAvailable && row.DiskTotalBytes.Valid && row.DiskTotalBytes.Int64 > 0 {
+		total := row.DiskTotalBytes.Int64
+		rec.DiskTotalBytes = &total
+
+		if row.DiskUsedBytes.Valid {
+			percent := float64(row.DiskUsedBytes.Int64) / float64(total) * percentScale
+			rec.DiskUsedPercent = &percent
+		}
+	}
+
+	if row.ReclaimableBytes.Valid {
+		reclaimable := row.ReclaimableBytes.Int64
+		rec.ReclaimableBytes = &reclaimable
+	}
+
+	return rec
 }
 
 // loadAgentStatusMap returns a map of agentID → status for fast node enrichment.

@@ -41,19 +41,26 @@ const (
 )
 
 // ContainerInfo holds per-container facts collected via docker container ls.
-// RestartCount and HealthStatus are not available in list responses and default to zero/empty.
-// Use a subsequent inspect call if those fields are required.
 // ImageDigest and RepoDigests are populated via image inspect and may be empty from list-only paths.
 type ContainerInfo struct {
-	ContainerID    string
-	Name           string
-	ImageRef       string
-	ImageID        string
-	ImageDigest    string   // first repo digest matching ImageRef, e.g. nginx@sha256:...
-	RepoDigests    []string // all repo digests from image inspect
-	Status         string
-	HealthStatus   string
-	RestartCount   int64
+	ContainerID string
+	Name        string
+	ImageRef    string
+	ImageID     string
+	ImageDigest string   // first repo digest matching ImageRef, e.g. nginx@sha256:...
+	RepoDigests []string // all repo digests from image inspect
+	Status      string
+	// HealthStatus is Docker's own healthcheck verdict — starting, healthy, or unhealthy — and is
+	// empty for a container that declares no healthcheck. Not carried by list responses, so it is
+	// filled from a per-container inspect and stays empty when that inspect fails.
+	HealthStatus string
+	// RestartCount is the daemon's running total of restarts for this container. Like HealthStatus
+	// it comes from the per-container inspect and stays zero when that inspect fails.
+	RestartCount int64
+	// StateKnown is whether that inspect answered. Both fields above have a zero value that is also
+	// a real reading — no healthcheck configured, never restarted — so anything that persists them
+	// has to be told which of the two it is holding.
+	StateKnown     bool
 	Ports          []string
 	Labels         map[string]string
 	NodeID         string // Swarm node ID; empty — populated by the collector from docker info
@@ -87,6 +94,8 @@ type ContainerInfo struct {
 // ListContainers returns all containers (running and stopped) on this engine.
 // RepoDigests and ImageDigest are populated via a per-unique-image inspect call;
 // if image inspect fails for any image ID those fields remain empty for affected containers.
+// HealthStatus and RestartCount are populated via a per-container inspect call, with the same
+// degradation: a container whose inspect fails is still reported, with those two fields at zero.
 func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) {
 	containers, err := cli.docker.ContainerList(ctx, container.ListOptions{All: true})
 	if err != nil {
@@ -127,10 +136,48 @@ func (cli *Client) ListContainers(ctx context.Context) ([]ContainerInfo, error) 
 	for idx := range containers {
 		info := containerInfoFromSummary(&containers[idx], now)
 		applyImageFacts(&info, factsFor[containers[idx].ImageID])
+		cli.applyContainerState(ctx, &info)
 		result = append(result, info)
 	}
 
 	return result, nil
+}
+
+// applyContainerState fills the two fields the list response does not carry: the healthcheck verdict
+// and the restart counter. Both are per-container facts, so unlike the image inspect there is
+// nothing to deduplicate — one container is one call.
+//
+// The cost buys the only source there is. Health is what tells the console a container is running
+// but broken, and the restart counter is what separates a container that restarted once at boot
+// from one that is crash-looping now; a list response reports neither, so leaving them unfilled
+// would make both conditions invisible rather than cheap.
+//
+// A failed inspect leaves both fields at their zero value and StateKnown false, and the container is
+// still reported: inventory that is missing one container's health is a smaller loss than inventory
+// missing the container. StateKnown is what keeps that gap from being read as a measurement — zero
+// restarts and no healthcheck are both legitimate readings, and a consumer told nothing would
+// persist the silence as one. A container removed between the list and this call fails the same way,
+// which is why this is a warning and not an error.
+func (cli *Client) applyContainerState(ctx context.Context, info *ContainerInfo) {
+	inspected, err := cli.docker.ContainerInspect(ctx, info.ContainerID)
+	if err != nil {
+		logger.L().Warn("container inspect failed; health and restart count stay unknown",
+			slog.String("containerID", info.ContainerID),
+			slog.String("err", err.Error()))
+
+		return
+	}
+
+	if inspected.ContainerJSONBase == nil {
+		return
+	}
+
+	info.StateKnown = true
+	info.RestartCount = int64(inspected.RestartCount)
+
+	if inspected.State != nil && inspected.State.Health != nil {
+		info.HealthStatus = inspected.State.Health.Status
+	}
 }
 
 // imageFacts is what one image inspect answers about the image a container runs.
@@ -205,8 +252,6 @@ func containerInfoFromSummary(summary *container.Summary, collectedAt string) Co
 		ImageRef:       summary.Image,
 		ImageID:        summary.ImageID,
 		Status:         summary.State,
-		HealthStatus:   "",
-		RestartCount:   0,
 		Ports:          formatContainerPorts(summary.Ports),
 		Labels:         summary.Labels,
 		ComposeProject: summary.Labels[labelComposeProject],

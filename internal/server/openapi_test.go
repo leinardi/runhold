@@ -102,6 +102,7 @@ func newOpenAPITestHandler(t *testing.T) http.Handler {
 		config.NotificationsConfig{},
 		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		audit.New(queries),
 		queries,
@@ -276,6 +277,51 @@ func seedOpenAPIWorkloadFixtures(
 	if err != nil {
 		t.Fatalf("seed container: %v", err)
 	}
+
+	seedOpenAPITelemetryFixtures(t, queries, agentRef.String, now)
+}
+
+// seedOpenAPITelemetryFixtures binds the fixture agent to the fixture node and gives it a host
+// reading, so Node.telemetry is a real object in the validated response rather than absent — an
+// absent optional property satisfies the schema without checking a single one of its fields.
+//
+// The fixture agent enrolls offline (agents.sql InsertAgent), which is also what puts one row in
+// /api/problems: the same reasoning as seedOpenAPIFixtures', for the same reason.
+func seedOpenAPITelemetryFixtures(t *testing.T, queries *db.Queries, agentID, now string) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+		AgentID:    agentID,
+		State:      db.AgentNodeBindingStateSwarmNode,
+		NodeID:     "node-fixture",
+		SessionID:  "session-fixture",
+		ObservedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("seed agent node binding: %v", err)
+	}
+
+	const (
+		diskTotal   = 100 * 1024 * 1024 * 1024
+		diskUsed    = 40 * 1024 * 1024 * 1024
+		reclaimable = 4 * 1024 * 1024 * 1024
+	)
+
+	err = queries.UpsertAgentTelemetry(ctx, &db.UpsertAgentTelemetryParams{
+		AgentID:                agentID,
+		DiskAvailable:          true,
+		DockerRootDir:          "/var/lib/docker",
+		DiskTotalBytes:         sql.NullInt64{Int64: diskTotal, Valid: true},
+		DiskUsedBytes:          sql.NullInt64{Int64: diskUsed, Valid: true},
+		ReclaimableBytes:       sql.NullInt64{Int64: reclaimable, Valid: true},
+		ImagesReclaimableBytes: sql.NullInt64{Int64: reclaimable, Valid: true},
+		CollectedAt:            now,
+	})
+	if err != nil {
+		t.Fatalf("seed agent telemetry: %v", err)
+	}
 }
 
 func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
@@ -293,6 +339,7 @@ func newOpenAPIRouteTestHandler(t *testing.T) http.Handler {
 		config.NotificationsConfig{},
 		config.MetricsConfig{Prometheus: config.PrometheusConfig{Enabled: true}},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		noopAuditor{},
 		queries,

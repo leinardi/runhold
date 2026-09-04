@@ -97,6 +97,51 @@ func (q *Queries) InsertImageUpdateRun(ctx context.Context, arg InsertImageUpdat
 	return err
 }
 
+const latestAppliedImageUpdateRunPerTarget = `-- name: LatestAppliedImageUpdateRunPerTarget :many
+SELECT target_type, target_id, CAST(MAX(started_at) AS INTEGER) AS last_applied_at
+FROM image_update_history
+WHERE outcome = 'applied'
+GROUP BY target_type, target_id
+`
+
+type LatestAppliedImageUpdateRunPerTargetRow struct {
+	TargetType    string
+	TargetID      string
+	LastAppliedAt int64
+}
+
+// When each target last had a refresh actually land. This is what resolves a recorded failure: a
+// later applied run for the same target means the problem the failure describes is over, and a
+// feed that could not see that would keep every historical failure on the dashboard forever.
+//
+// Keyed on both halves of the identity for the same reason ListImageUpdateRunsByTarget is: a
+// Compose project and a Swarm service sharing an ID are different targets, and one target's
+// successful refresh must not resolve the other's failure.
+// The CAST is what gives last_applied_at a Go type: sqlc cannot infer one through MAX(), and an
+// untyped column is generated as interface{}, which every caller would then have to type-assert.
+func (q *Queries) LatestAppliedImageUpdateRunPerTarget(ctx context.Context) ([]LatestAppliedImageUpdateRunPerTargetRow, error) {
+	rows, err := q.db.QueryContext(ctx, latestAppliedImageUpdateRunPerTarget)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestAppliedImageUpdateRunPerTargetRow{}
+	for rows.Next() {
+		var i LatestAppliedImageUpdateRunPerTargetRow
+		if err := rows.Scan(&i.TargetType, &i.TargetID, &i.LastAppliedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImageUpdateRunsByImage = `-- name: ListImageUpdateRunsByImage :many
 SELECT id, target_type, target_id, target_name, image_ref, old_digest, new_digest, outcome, failure_class, failure_detail, actor, started_at, finished_at FROM image_update_history
 WHERE image_ref = ?

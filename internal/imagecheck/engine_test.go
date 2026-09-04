@@ -127,6 +127,39 @@ func TestFailureState(t *testing.T) {
 	}
 }
 
+// FailureStateOK must report a class this package never assigns as unmapped, so that a caller
+// reading image_update_history.failure_class — which also carries the refresh layer's own outcomes
+// — can tell a real registry classification from one of those.
+func TestFailureStateOK(t *testing.T) {
+	t.Parallel()
+
+	mapped := []string{
+		"auth", "forbidden", "manifest_mismatch",
+		"not_found", "rate_limited", "tls", "transport", "no_credential",
+	}
+
+	for _, class := range mapped {
+		state, ok := FailureStateOK(class)
+		if !ok {
+			t.Errorf("FailureStateOK(%q): got ok=false, want true", class)
+		}
+
+		if want := FailureState(class); state != want {
+			t.Errorf("FailureStateOK(%q): got %q, want %q", class, state, want)
+		}
+	}
+
+	unmapped := []string{
+		"", "refresh_error", "no_remote_digest", "compose_pull_failed",
+		FailureClassDigestOnlyPinned,
+	}
+	for _, class := range unmapped {
+		if _, ok := FailureStateOK(class); ok {
+			t.Errorf("FailureStateOK(%q): got ok=true, want false", class)
+		}
+	}
+}
+
 // FailureReason ---------------------------------------------------------------
 
 func TestFailureReason_NonEmpty(t *testing.T) {

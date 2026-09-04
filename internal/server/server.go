@@ -42,6 +42,7 @@ import (
 	apiLogs "github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/api/nodes"
+	apiProblems "github.com/leinardi/runhold/internal/api/problems"
 	"github.com/leinardi/runhold/internal/api/quarantines"
 	"github.com/leinardi/runhold/internal/api/secrets"
 	"github.com/leinardi/runhold/internal/api/services"
@@ -105,6 +106,7 @@ type Server struct {
 	configsHdl          *configs.Handler
 	secretsHdl          *secrets.Handler
 	quarantinesHdl      *quarantines.Handler
+	problemsHdl         *apiProblems.Handler
 	logsHdl             *apiLogs.Handler
 	streamHdl           *stream.Handler
 	terminalHdl         *apiTerminal.Handler
@@ -226,6 +228,7 @@ func New(
 	notificationsCfg config.NotificationsConfig,
 	metricsCfg config.MetricsConfig,
 	agentsCfg config.AgentsConfig,
+	telemetryCfg config.TelemetryConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
@@ -297,6 +300,13 @@ func New(
 		wrappedAuditor,
 	)
 	quarantinesHdl := quarantines.New(queries, wrappedAuditor)
+	// The problems feed derives a refresh target's current image state exactly as the workload
+	// surfaces do, so it reads the same engine defaults rather than a second copy of the policy.
+	problemsHdl := apiProblems.New(queries, engine, apiProblems.Thresholds{
+		DiskWarnPercent:     telemetryCfg.Disk.WarnUsedPercent,
+		DiskCriticalPercent: telemetryCfg.Disk.CriticalUsedPercent,
+		RestartWindow:       telemetryCfg.Container.RestartRecentWindow,
+	})
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
 	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
@@ -362,6 +372,7 @@ func New(
 		configsHdl:          configsHdl,
 		secretsHdl:          secretsHdl,
 		quarantinesHdl:      quarantinesHdl,
+		problemsHdl:         problemsHdl,
 		logsHdl:             logsHdl,
 		streamHdl:           streamHdl,
 		terminalHdl:         terminalHdl,
@@ -779,6 +790,10 @@ func (srv *Server) buildRouter() *chi.Mux {
 			// Action quarantines (v0.6 Phase 3) — reading which targets are blocked is a
 			// diagnostic, so viewer role suffices; clearing one is admin-only, below.
 			protectedRouter.Get("/quarantines", srv.quarantinesHdl.List)
+
+			// Current problems (v0.7) — a read-only projection over inventory, so viewer role
+			// suffices: it says what is wrong, never what to do about it.
+			protectedRouter.Get("/problems", srv.problemsHdl.List)
 
 			// Maintenance jobs and run reports (v0.4a) — viewer role sufficient for reads.
 			protectedRouter.Get("/jobs", srv.jobsHdl.List)

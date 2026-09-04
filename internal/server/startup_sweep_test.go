@@ -170,6 +170,7 @@ func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *test
 		notificationsCfg,
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		audit.New(queries),
 		queries,
@@ -323,6 +324,7 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		[]string{"ghrc.io"}, // registryHosts: a typo'd host that matches no tracked image
 		audit.New(queries),
 		queries,
@@ -442,6 +444,7 @@ func TestStartupSweep_RunsTheReleasePass(t *testing.T) {
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		audit.New(queries),
 		queries,

@@ -80,6 +80,17 @@ func (qrs *Queries) UpsertAgentTelemetry(
 	return nil
 }
 
+// GetAgentTelemetry returns one agent's current reading. sql.ErrNoRows means this agent has never
+// reported one, which is a different fact from a reading it could not take.
+func (qrs *Queries) GetAgentTelemetry(ctx context.Context, agentID string) (AgentTelemetry, error) {
+	row, err := qrs.generated.GetAgentTelemetry(ctx, agentID)
+	if err != nil {
+		return AgentTelemetry{}, fmt.Errorf("get agent telemetry %q: %w", agentID, err)
+	}
+
+	return agentTelemetryFromRow(&row), nil
+}
+
 // ListAgentTelemetry returns the current reading for every agent that has reported one. An agent
 // with no row has never reported, which is a different fact from one whose reading was unavailable.
 func (qrs *Queries) ListAgentTelemetry(ctx context.Context) ([]AgentTelemetry, error) {

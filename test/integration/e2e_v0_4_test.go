@@ -159,6 +159,7 @@ func newMaintenanceControllerWithNotifications(
 		notifCfg,
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		auditor,
 		queries,

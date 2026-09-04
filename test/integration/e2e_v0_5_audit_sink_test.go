@@ -84,6 +84,7 @@ func TestE2E_V0_5_AuditWebhookSink(t *testing.T) {
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		sinkAud,
 		queries,

@@ -2837,10 +2837,13 @@ func (hub *Hub) upsertContainer(
 
 	reportsEvidence := rec.ReportsConsumerEvidence()
 
-	previousStatus, err := hub.containerStatus(ctx, rec.ContainerID)
+	previous, err := hub.previousContainer(ctx, rec.ContainerID)
 	if err != nil {
 		return err
 	}
+
+	previousStatus := previous.Status
+	health, restarts := containerState(rec, previous)
 
 	params := &db.UpsertContainerParams{
 		ContainerID:    rec.ContainerID,
@@ -2851,8 +2854,8 @@ func (hub *Hub) upsertContainer(
 		ImageID:        sql.NullString{String: rec.ImageID, Valid: rec.ImageID != ""},
 		ImageDigest:    sql.NullString{String: rec.ImageDigest, Valid: rec.ImageDigest != ""},
 		Status:         rec.Status,
-		HealthStatus:   sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""},
-		RestartCount:   rec.RestartCount,
+		HealthStatus:   health,
+		RestartCount:   restarts,
 		Ports:          portsJSON,
 		Labels:         labelsJSON,
 		ComposeProject: sql.NullString{String: rec.ComposeProject, Valid: rec.ComposeProject != ""},
@@ -2934,19 +2937,55 @@ func recordServiceUpdateTransition(
 	return true, nil
 }
 
-// containerStatus returns the previously collected status for a container, or "" if the
+// containerFacts is what the previous snapshot of a container still says about it: the status a
+// transition is measured against, and the two inspect-only fields a snapshot that could not read
+// them must not overwrite.
+type containerFacts struct {
+	Status       string
+	HealthStatus sql.NullString
+	RestartCount int64
+}
+
+// previousContainer returns the previously collected facts for a container, all zero if the
 // container is new — mirrors serviceUpdateState.
-func (hub *Hub) containerStatus(ctx context.Context, containerID string) (string, error) {
+func (hub *Hub) previousContainer(ctx context.Context, containerID string) (containerFacts, error) {
 	cont, err := hub.queries.GetContainerByID(ctx, containerID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
+			return containerFacts{}, nil
 		}
 
-		return "", fmt.Errorf("get container %q: %w", containerID, err)
+		return containerFacts{}, fmt.Errorf("get container %q: %w", containerID, err)
 	}
 
-	return cont.Status, nil
+	return containerFacts{
+		Status:       cont.Status,
+		HealthStatus: cont.HealthStatus,
+		RestartCount: cont.RestartCount,
+	}, nil
+}
+
+// containerState picks the health verdict and restart count to store for this snapshot.
+//
+// Both come from a per-container inspect that can fail on its own, and both have a zero value that
+// is also a real reading — no healthcheck configured, and never restarted — so a snapshot that did
+// not manage the inspect carries no reading at all rather than a zero one. Storing the zero would
+// do real damage in both columns: restart_count is compared against its own previous value to
+// stamp restart_count_changed_at, so a 0 written over a 7 makes the next successful reading look
+// like a restart that never happened, and a blanked health_status flaps a genuinely unhealthy
+// container's danger row off and back. Keeping what is already stored says the same thing the
+// snapshot does — nothing new was learned about these two fields.
+//
+// A pre-2.2 agent never populated either field, so its silence lands here too.
+func containerState(
+	rec *wire.ContainerRecord,
+	previous containerFacts,
+) (health sql.NullString, restartCount int64) {
+	if !rec.StateKnown {
+		return previous.HealthStatus, previous.RestartCount
+	}
+
+	return sql.NullString{String: rec.HealthStatus, Valid: rec.HealthStatus != ""}, rec.RestartCount
 }
 
 // upsertNode's agentID parameter is unused (see the boundAgentID lookup below for why) but kept to

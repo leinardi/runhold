@@ -430,6 +430,7 @@ func newControllerWithRegistries(
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		hosts,
 		audit.New(queries),
 		queries,

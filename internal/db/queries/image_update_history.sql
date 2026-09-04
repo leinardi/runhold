@@ -50,3 +50,18 @@ SELECT * FROM image_update_history
 WHERE outcome IN ('failed', 'partial', 'timeout')
 ORDER BY started_at DESC
 LIMIT ?;
+
+-- name: LatestAppliedImageUpdateRunPerTarget :many
+-- When each target last had a refresh actually land. This is what resolves a recorded failure: a
+-- later applied run for the same target means the problem the failure describes is over, and a
+-- feed that could not see that would keep every historical failure on the dashboard forever.
+--
+-- Keyed on both halves of the identity for the same reason ListImageUpdateRunsByTarget is: a
+-- Compose project and a Swarm service sharing an ID are different targets, and one target's
+-- successful refresh must not resolve the other's failure.
+-- The CAST is what gives last_applied_at a Go type: sqlc cannot infer one through MAX(), and an
+-- untyped column is generated as interface{}, which every caller would then have to type-assert.
+SELECT target_type, target_id, CAST(MAX(started_at) AS INTEGER) AS last_applied_at
+FROM image_update_history
+WHERE outcome = 'applied'
+GROUP BY target_type, target_id;

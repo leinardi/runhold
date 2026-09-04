@@ -1609,19 +1609,39 @@ func classifyFailure(err error) string {
 	}
 }
 
-// FailureState maps a classified failure class to an update-state constant.
+// FailureState maps a classified failure class to an update-state constant. Anything it does not
+// recognize reads as a registry error, which is a serviceable state to display and not a claim that
+// a registry failed — a caller acting on that distinction wants FailureStateOK.
 func FailureState(failureClass string) string {
+	state, _ := FailureStateOK(failureClass)
+
+	return state
+}
+
+// FailureStateOK is FailureState plus whether the class is one classifyFailure actually assigns —
+// that is, whether it describes a failed registry round trip at all.
+//
+// The two exist separately because neither column that stores a failure class holds only those.
+// image_checks.failure_class also carries FailureClassDigestOnlyPinned, which describes the
+// reference rather than any failure to reach the registry; image_update_history.failure_class also
+// carries the refresh layer's own outcomes (`refresh_error`, `no_remote_digest`, a Compose failure
+// string). FailureState maps both kinds to StateRegistryError, which is right for a caller that
+// only needs a state to display and wrong for one deciding whether a registry is failing. The
+// second kind of caller uses FailureStateOK and skips what it cannot map.
+func FailureStateOK(failureClass string) (state string, ok bool) {
 	switch failureClass {
 	case failureClassNoCredential:
-		return StateNoCredential
+		return StateNoCredential, true
 	case failureClassAuth:
-		return StateAuthFailed
+		return StateAuthFailed, true
 	case failureClassForbidden:
-		return StateForbidden
+		return StateForbidden, true
 	case failureClassManifestMismatch:
-		return StateManifestMismatch
-	default: // not_found, rate_limited, tls, transport
-		return StateRegistryError
+		return StateManifestMismatch, true
+	case failureClassNotFound, failureClassRateLimited, failureClassTLS, failureClassTransport:
+		return StateRegistryError, true
+	default:
+		return StateRegistryError, false
 	}
 }
 

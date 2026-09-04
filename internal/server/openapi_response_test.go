@@ -61,6 +61,7 @@ func TestOpenAPIResponses(t *testing.T) {
 		{method: http.MethodGet, path: "/api/jobs"},
 		{method: http.MethodGet, path: "/api/maintenance/runs"},
 		{method: http.MethodGet, path: "/api/controller/status"},
+		{method: http.MethodGet, path: "/api/problems"},
 	}
 
 	for _, tc := range cases {

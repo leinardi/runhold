@@ -40,6 +40,15 @@ ON CONFLICT(agent_id) DO UPDATE SET
     build_cache_reclaimable_bytes = excluded.build_cache_reclaimable_bytes,
     collected_at                  = excluded.collected_at;
 
+-- name: GetAgentTelemetry :one
+-- One agent's reading, for a caller that wants exactly one host. Listing the whole table to keep a
+-- single row is fine at three nodes and wasteful at three hundred.
+SELECT agent_id, disk_available, docker_root_dir, disk_total_bytes, disk_used_bytes,
+       reclaimable_bytes, images_reclaimable_bytes, containers_reclaimable_bytes,
+       volumes_reclaimable_bytes, build_cache_reclaimable_bytes, collected_at
+FROM agent_telemetry
+WHERE agent_id = ?;
+
 -- name: ListAgentTelemetry :many
 SELECT agent_id, disk_available, docker_root_dir, disk_total_bytes, disk_used_bytes,
        reclaimable_bytes, images_reclaimable_bytes, containers_reclaimable_bytes,

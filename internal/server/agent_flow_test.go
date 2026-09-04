@@ -110,6 +110,7 @@ func newLiveServerWithQueries(
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		auditor,
 		queries,

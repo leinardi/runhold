@@ -805,6 +805,7 @@ func containerInfoToRecord(
 		Status:         info.Status,
 		HealthStatus:   info.HealthStatus,
 		RestartCount:   info.RestartCount,
+		StateKnown:     info.StateKnown,
 		Ports:          info.Ports,
 		Labels:         info.Labels,
 		NodeID:         nodeID,

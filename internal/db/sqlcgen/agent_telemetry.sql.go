@@ -10,6 +10,35 @@ import (
 	"database/sql"
 )
 
+const getAgentTelemetry = `-- name: GetAgentTelemetry :one
+SELECT agent_id, disk_available, docker_root_dir, disk_total_bytes, disk_used_bytes,
+       reclaimable_bytes, images_reclaimable_bytes, containers_reclaimable_bytes,
+       volumes_reclaimable_bytes, build_cache_reclaimable_bytes, collected_at
+FROM agent_telemetry
+WHERE agent_id = ?
+`
+
+// One agent's reading, for a caller that wants exactly one host. Listing the whole table to keep a
+// single row is fine at three nodes and wasteful at three hundred.
+func (q *Queries) GetAgentTelemetry(ctx context.Context, agentID string) (AgentTelemetry, error) {
+	row := q.db.QueryRowContext(ctx, getAgentTelemetry, agentID)
+	var i AgentTelemetry
+	err := row.Scan(
+		&i.AgentID,
+		&i.DiskAvailable,
+		&i.DockerRootDir,
+		&i.DiskTotalBytes,
+		&i.DiskUsedBytes,
+		&i.ReclaimableBytes,
+		&i.ImagesReclaimableBytes,
+		&i.ContainersReclaimableBytes,
+		&i.VolumesReclaimableBytes,
+		&i.BuildCacheReclaimableBytes,
+		&i.CollectedAt,
+	)
+	return i, err
+}
+
 const listAgentTelemetry = `-- name: ListAgentTelemetry :many
 SELECT agent_id, disk_available, docker_root_dir, disk_total_bytes, disk_used_bytes,
        reclaimable_bytes, images_reclaimable_bytes, containers_reclaimable_bytes,

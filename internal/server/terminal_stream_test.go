@@ -73,6 +73,7 @@ func newTerminalTestServer(
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
 		config.AgentsConfig{},
+		config.TelemetryConfig{},
 		nil,
 		audit.New(queries),
 		queries,

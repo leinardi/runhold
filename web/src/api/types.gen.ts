@@ -1938,6 +1938,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the current actionable problems
+         * @description The Dashboard's Current Problems feed and the sidebar's attention count, projected from controller state rather than inferred in the browser. Resolution is part of the projection: a recorded refresh failure is dropped once a later refresh landed, once the target's own check reads current, or once the target is gone.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Problem list, most severe first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Problem"][];
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quarantines": {
         parameters: {
             query?: never;
@@ -2830,6 +2873,21 @@ export interface components {
             agentStatus?: "online" | "degraded" | "offline" | null;
             /** Format: date-time */
             lastSeenAt?: string | null;
+            telemetry?: components["schemas"]["NodeTelemetry"];
+        };
+        /** @description The host reading this node's own agent took. Absent when the agent has never reported one, which is a different fact from a figure that could not be measured. The figures are independent: an agent running in a container without Docker's data root mounted into it still reports reclaimableBytes, which it reads from the daemon, while diskUsedPercent and diskTotalBytes — which it reads from the filesystem — are both null. Null is never zero — zero used would render as an empty disk and zero reclaimable as a prune that would free nothing, neither of which was measured. */
+        NodeTelemetry: {
+            /** @description Percentage of the Docker data root's filesystem in use. */
+            diskUsedPercent?: number | null;
+            /** Format: int64 */
+            diskTotalBytes?: number | null;
+            /**
+             * Format: int64
+             * @description What `docker system df` would call reclaimable on this host — a maintenance opportunity, never evidence of disk pressure.
+             */
+            reclaimableBytes?: number | null;
+            /** Format: date-time */
+            collectedAt: string;
         };
         Service: {
             serviceId: string;
@@ -3125,6 +3183,32 @@ export interface components {
             reason: "indeterminate_outcome" | "orphaned_intent";
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description One thing an operator should be looking at now. Projected controller-side from current inventory, refresh history, registry checks, maintenance runs and agent telemetry — the console renders this list, it does not infer one. */
+        Problem: {
+            /** @description Stable for as long as this is the same problem, so a client can diff two polls rather than re-rendering the whole feed. */
+            id: string;
+            /** @enum {string} */
+            kind: "replica_deficit" | "task_failed" | "rollback_active" | "container_unhealthy" | "container_restarting" | "agent_offline" | "image_refresh_failed" | "registry_auth_failed" | "registry_check_failed" | "prune_failed" | "node_disk_pressure";
+            /** @enum {string} */
+            severity: "danger" | "warn";
+            /** @description The object's name — service, container, node, image reference or job. */
+            title: string;
+            /** @description One line of evidence. Never carries a formatted timestamp; `since` does, and only the client knows the reader's locale. */
+            detail: string;
+            /**
+             * @description What the problem is about, in the audit log's own target vocabulary — plus `image`, which has no audit counterpart because an image reference is never the subject of a mutation.
+             * @enum {string}
+             */
+            targetType: "service" | "compose_service" | "container" | "node" | "agent" | "job" | "image";
+            targetId: string;
+            /** @description The node the problem is on, omitted when it is not on one. */
+            nodeId?: string;
+            /**
+             * Format: date-time
+             * @description When the problem began. Omitted when nothing in the snapshot dates it — never approximated from the request time, which would make every poll look like a new event.
+             */
+            since?: string;
         };
         /** @description Returned with 207 when a mutation was performed but its audit record could not be written. */
         IncompleteRecord: {

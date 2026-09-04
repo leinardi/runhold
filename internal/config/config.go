@@ -144,6 +144,12 @@ image:
 agents:
   ping_interval: 30s
   ping_timeout: 10s
+telemetry:
+  disk:
+    warn_used_percent: 85
+    critical_used_percent: 95
+  container:
+    restart_recent_window: 15m
 terminal:
   enabled: true
   default_shells: ["/bin/bash", "/bin/sh"]
@@ -439,6 +445,41 @@ type AgentsConfig struct {
 	PingTimeout time.Duration `koanf:"ping_timeout"`
 }
 
+// TelemetryConfig turns the host readings agents report (migration 038) into the thresholds the
+// current-problems projection judges them against.
+//
+// The thresholds live in controller configuration rather than in the agent because they are a
+// judgement, not a measurement: the agent's job is to say how full the disk is, and what counts as
+// "too full" differs between a build host that runs at 90% by design and an appliance that should
+// never pass 70%. An agent shipping its own opinion would make that operator decision per-host and
+// invisible.
+type TelemetryConfig struct {
+	Disk      TelemetryDiskConfig      `koanf:"disk"`
+	Container TelemetryContainerConfig `koanf:"container"`
+}
+
+// TelemetryDiskConfig is the two-step disk-pressure ladder: past Warn a node is reported as a
+// warning, past Critical as a danger. Both are percentages of the Docker data root's filesystem.
+type TelemetryDiskConfig struct {
+	// WarnUsedPercent is the used-percentage at or above which a node is reported as under disk
+	// pressure with warn severity.
+	WarnUsedPercent int `koanf:"warn_used_percent"`
+	// CriticalUsedPercent is the used-percentage at or above which the same node is reported with
+	// danger severity instead. It must stay strictly above WarnUsedPercent: equal values would
+	// make the warn band empty, so an operator would only ever be told once the disk is already
+	// critical.
+	CriticalUsedPercent int `koanf:"critical_used_percent"`
+}
+
+// TelemetryContainerConfig bounds how long an observed restart stays a current problem.
+type TelemetryContainerConfig struct {
+	// RestartRecentWindow is how recently a container's restart counter must have increased for
+	// the container to be reported as restarting. Without a window the signal would be permanent:
+	// containers.restart_count is a running total, so a container that crash-looped once last
+	// month would be indistinguishable from one crash-looping now.
+	RestartRecentWindow time.Duration `koanf:"restart_recent_window"`
+}
+
 // TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3).
 // MaxIdle, RequireReauth, and RecordMetadata are accepted and validated but not yet enforced —
 // idle timeout, re-authentication, and session metadata recording are deferred to v0.8.
@@ -657,6 +698,7 @@ type Config struct {
 	Auth                 AuthConfig                 `koanf:"auth"`
 	Image                ImageConfig                `koanf:"image"`
 	Agents               AgentsConfig               `koanf:"agents"`
+	Telemetry            TelemetryConfig            `koanf:"telemetry"`
 	Terminal             TerminalConfig             `koanf:"terminal"`
 	Maintenance          MaintenanceConfig          `koanf:"maintenance"`
 	Inventory            InventoryConfig            `koanf:"inventory"`
@@ -685,67 +727,44 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("unmarshal controller config: %w", err)
 	}
 
-	err = validateImage(&cfg.Image)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateAgents(&cfg.Agents)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateMaintenance(&cfg.Maintenance)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateNotifications(&cfg.Notifications)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateInventory(&cfg.Inventory)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateResources(&cfg.Resources)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateEvents(&cfg.Events)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateTasks(&cfg.Tasks)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateServiceUpdateHistory(&cfg.ServiceUpdateHistory)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateMetrics(&cfg.Metrics)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateAudit(&cfg.Audit)
-	if err != nil {
-		return nil, err
-	}
-
-	err = validateRegistries(cfg.Registries)
+	err = validateAll(&cfg)
 	if err != nil {
 		return nil, err
 	}
 
 	return &cfg, nil
+}
+
+// validateAll runs every section validator in turn.
+//
+// It is one function rather than a chain inline in Load because the chain is the whole of Load's
+// branching: each new configuration section added a branch to a function whose actual job is two
+// steps, and the count is what a complexity limit is for.
+func validateAll(cfg *Config) error {
+	validators := []func() error{
+		func() error { return validateImage(&cfg.Image) },
+		func() error { return validateAgents(&cfg.Agents) },
+		func() error { return validateTelemetryThresholds(&cfg.Telemetry) },
+		func() error { return validateMaintenance(&cfg.Maintenance) },
+		func() error { return validateNotifications(&cfg.Notifications) },
+		func() error { return validateInventory(&cfg.Inventory) },
+		func() error { return validateResources(&cfg.Resources) },
+		func() error { return validateEvents(&cfg.Events) },
+		func() error { return validateTasks(&cfg.Tasks) },
+		func() error { return validateServiceUpdateHistory(&cfg.ServiceUpdateHistory) },
+		func() error { return validateMetrics(&cfg.Metrics) },
+		func() error { return validateAudit(&cfg.Audit) },
+		func() error { return validateRegistries(cfg.Registries) },
+	}
+
+	for _, validate := range validators {
+		err := validate()
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // validateRegistries rejects an empty or unparseable registries[].host at
@@ -960,6 +979,60 @@ func validateAgents(cfg *AgentsConfig) error {
 			"agents.ping_timeout %q: must be less than agents.ping_interval %q",
 			cfg.PingTimeout,
 			cfg.PingInterval,
+		)
+	}
+
+	return nil
+}
+
+// Disk-pressure threshold bounds. Percentages, so 0 and anything past 100 are not thresholds an
+// agent's reading could ever cross — 0 would report every node as under pressure the instant it
+// reports at all, and 101 would report none of them ever.
+const (
+	minDiskUsedPercent = 1
+	maxDiskUsedPercent = 100
+)
+
+// validateTelemetryThresholds bounds the judgements applied to agent-reported host readings. It is
+// separate from validateTelemetry in agent.go, which bounds how often an agent takes them: this
+// file's telemetry block says what counts as a problem, the agent's says how often to look.
+func validateTelemetryThresholds(cfg *TelemetryConfig) error {
+	err := validateDiskUsedPercent("warn_used_percent", cfg.Disk.WarnUsedPercent)
+	if err != nil {
+		return err
+	}
+
+	err = validateDiskUsedPercent("critical_used_percent", cfg.Disk.CriticalUsedPercent)
+	if err != nil {
+		return err
+	}
+
+	if cfg.Disk.WarnUsedPercent >= cfg.Disk.CriticalUsedPercent {
+		return fmt.Errorf( //nolint:err113 // dynamic values from user config
+			"telemetry.disk.warn_used_percent %d: must be less than critical_used_percent %d",
+			cfg.Disk.WarnUsedPercent,
+			cfg.Disk.CriticalUsedPercent,
+		)
+	}
+
+	if cfg.Container.RestartRecentWindow <= 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"telemetry.container.restart_recent_window %q: must be a positive duration",
+			cfg.Container.RestartRecentWindow,
+		)
+	}
+
+	return nil
+}
+
+func validateDiskUsedPercent(key string, value int) error {
+	if value < minDiskUsedPercent || value > maxDiskUsedPercent {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"telemetry.disk.%s %d: must be between %d and %d",
+			key,
+			value,
+			minDiskUsedPercent,
+			maxDiskUsedPercent,
 		)
 	}
 

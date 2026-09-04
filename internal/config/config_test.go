@@ -1749,3 +1749,87 @@ func TestLoad_AgentsPingYAMLOverride(t *testing.T) {
 		t.Errorf("agents.ping_timeout = %s, want 5s", cfg.Agents.PingTimeout)
 	}
 }
+
+func TestLoad_TelemetryDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Telemetry.Disk.WarnUsedPercent != 85 {
+		t.Errorf(
+			"default telemetry.disk.warn_used_percent = %d, want 85",
+			cfg.Telemetry.Disk.WarnUsedPercent,
+		)
+	}
+
+	if cfg.Telemetry.Disk.CriticalUsedPercent != 95 {
+		t.Errorf(
+			"default telemetry.disk.critical_used_percent = %d, want 95",
+			cfg.Telemetry.Disk.CriticalUsedPercent,
+		)
+	}
+
+	if cfg.Telemetry.Container.RestartRecentWindow != 15*time.Minute {
+		t.Errorf(
+			"default telemetry.container.restart_recent_window = %v, want 15m",
+			cfg.Telemetry.Container.RestartRecentWindow,
+		)
+	}
+}
+
+func TestLoad_TelemetryRejectsBadThresholds(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"warn below range": `
+telemetry:
+  disk:
+    warn_used_percent: 0
+`,
+		"critical above range": `
+telemetry:
+  disk:
+    critical_used_percent: 101
+`,
+		// Equal thresholds leave the warn band empty, so an operator would only ever be told
+		// once the disk is already critical.
+		"warn equals critical": `
+telemetry:
+  disk:
+    warn_used_percent: 95
+    critical_used_percent: 95
+`,
+		"warn above critical": `
+telemetry:
+  disk:
+    warn_used_percent: 96
+    critical_used_percent: 95
+`,
+		"non-positive restart window": `
+telemetry:
+  container:
+    restart_recent_window: 0s
+`,
+	}
+
+	for name, yamlCfg := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/runhold.yaml"
+
+			err := writeFile(tmp, yamlCfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = config.Load(tmp)
+			if err == nil {
+				t.Fatal("Load: want error, got nil")
+			}
+		})
+	}
+}
