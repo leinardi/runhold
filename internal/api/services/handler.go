@@ -90,12 +90,24 @@ type forensicsJSON struct {
 	Rollback       bool          `json:"rollback"`
 	RollbackPhase  *string       `json:"rollbackPhase,omitempty"`
 	Failures       []failureJSON `json:"failures,omitempty"`
+	// Transitions is the rollout sequence this service passed through, newest first. The services
+	// row only ever holds the current state, so without it a panel reading that row shows the last
+	// step of a rollout and nothing about what led there. Populated on Get only -- see
+	// loadTransitions.
+	Transitions []transitionJSON `json:"transitions,omitempty"`
 }
 
 type failureJSON struct {
 	Task   string `json:"task"`
 	Node   string `json:"node"`
 	Reason string `json:"reason"`
+}
+
+type transitionJSON struct {
+	State         string  `json:"state"`
+	PreviousState *string `json:"previousState,omitempty"`
+	Message       *string `json:"message,omitempty"`
+	OccurredAt    string  `json:"occurredAt"`
 }
 
 type serviceListResponse struct {
@@ -266,10 +278,17 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	record := serviceToJSON(row, checksByRef, releasesByRef, lookups, hdl.checkerDefaults())
+
+	// Only here, never in List: this is one query per service, and a hundred-service list would
+	// answer a hundred of them for a panel only the detail page renders.
+	if record.Forensics != nil {
+		record.Forensics.Transitions = hdl.loadTransitions(req.Context(), serviceID)
+	}
+
 	resp.Header().Set("Content-Type", contentTypeJSON)
 
-	encErr := json.NewEncoder(resp).
-		Encode(serviceToJSON(row, checksByRef, releasesByRef, lookups, hdl.checkerDefaults()))
+	encErr := json.NewEncoder(resp).Encode(record)
 	if encErr != nil {
 		apierr.WriteInternal(resp, "encode service", encErr)
 	}
@@ -489,6 +508,64 @@ func (hdl *Handler) RefreshHistory(resp http.ResponseWriter, req *http.Request) 
 	if encErr != nil {
 		logger.L().Warn("encode refresh history response", slog.String("err", encErr.Error()))
 	}
+}
+
+// forensicsTransitionLimit is how much rollout history the panel shows. A rollout is a handful of
+// states; ten covers the one being looked at and the one before it, which is what makes "this has
+// happened before" visible without turning a panel into a log.
+const forensicsTransitionLimit = 10
+
+// loadTransitions reads the recent rollout states of one service.
+//
+// A failure here is logged and dropped rather than failing the request: the transitions are context
+// beside the current state, and refusing to render a service's detail page because its history
+// could not be read would be the worse answer.
+func (hdl *Handler) loadTransitions(ctx context.Context, serviceID string) []transitionJSON {
+	rows, err := hdl.queries.ListServiceUpdateTransitionsByService(
+		ctx,
+		serviceID,
+		forensicsTransitionLimit,
+	)
+	if err != nil {
+		logger.L().Warn("list service update transitions",
+			slog.String("service_id", serviceID),
+			slog.String("err", err.Error()),
+		)
+
+		return nil
+	}
+
+	out := make([]transitionJSON, 0, len(rows))
+
+	for idx := range rows {
+		// A stateless transition is not a step: the hub records a row whenever the collected state
+		// differs from the stored one, and Docker reporting no UpdateStatus at all makes that an
+		// empty string. Rendered, it is an arrow pointing at nothing.
+		if rows[idx].State == "" {
+			continue
+		}
+
+		entry := transitionJSON{
+			State:      rows[idx].State,
+			OccurredAt: rows[idx].OccurredAt.UTC().Format(time.RFC3339),
+		}
+
+		// Empty is how the store spells "there was no previous state" (the first one observed) and
+		// "Swarm said nothing" — neither is a value worth printing beside a state.
+		if rows[idx].PreviousState != "" {
+			previous := rows[idx].PreviousState
+			entry.PreviousState = &previous
+		}
+
+		if rows[idx].Message != "" {
+			message := rows[idx].Message
+			entry.Message = &message
+		}
+
+		out = append(out, entry)
+	}
+
+	return out
 }
 
 func (hdl *Handler) checkerDefaults() labels.Defaults {

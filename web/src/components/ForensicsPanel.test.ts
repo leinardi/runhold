@@ -105,4 +105,49 @@ describe('ForensicsPanel', () => {
     })
     expect(wrapper.text()).not.toContain('Paused')
   })
+
+  // The services row holds only the current rollout state, so a panel reading it alone shows a
+  // completed rollback and never says the update paused first. The sequence is what the detail
+  // endpoint carries for exactly that reason.
+  it('lists the rollout states the service passed through, newest first', () => {
+    const wrapper = mountPanel({
+      declaredRef: 'nginx:1.27',
+      resolvedDigest: 'sha256:abc',
+      updateState: 'rollback_completed',
+      rollback: true,
+      rollbackPhase: 'completed',
+      transitions: [
+        { state: 'rollback_completed', previousState: 'rollback_started', occurredAt: '2026-01-02T15:03:00Z' },
+        { state: 'rollback_started', previousState: 'paused', occurredAt: '2026-01-02T15:02:00Z' },
+        {
+          state: 'paused',
+          previousState: 'updating',
+          message: 'update paused due to failure',
+          occurredAt: '2026-01-02T15:01:00Z',
+        },
+        { state: 'updating', occurredAt: '2026-01-02T15:00:00Z' },
+      ],
+    } as ServiceForensics)
+
+    const rows = wrapper.findAll('.transition-row')
+    expect(rows).toHaveLength(4)
+    expect(rows[0]!.text()).toContain('rollback_started → rollback_completed')
+    expect(rows[2]!.text()).toContain('update paused due to failure')
+
+    // The first state a service was ever seen in has nothing before it, so it stands alone rather
+    // than being rendered as an arrow from nowhere.
+    expect(rows[3]!.text()).toContain('updating')
+    expect(rows[3]!.text()).not.toContain('→')
+  })
+
+  it('renders no history section for a service that has none', () => {
+    const wrapper = mountPanel({
+      declaredRef: 'nginx:1.27',
+      resolvedDigest: 'sha256:abc',
+      updateState: 'completed',
+      rollback: false,
+    } as ServiceForensics)
+
+    expect(wrapper.find('.transitions').exists()).toBe(false)
+  })
 })

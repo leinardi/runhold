@@ -227,6 +227,8 @@
         "window": "Window",
         "windowValue": "{start} → {end}",
         "failuresTitle": "Task failure timeline",
+        "transitionsTitle": "Rollout history",
+        "transitionStep": "{from} → {to}",
         "rollbackPrefix": "rollback",
         "scopeNote": "Observability, not deployment authoring. Runhold surfaces the update/rollback record — it exposes no arbitrary service-update controls and does not change your IaC."
       },

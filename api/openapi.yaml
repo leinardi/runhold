@@ -1164,6 +1164,34 @@ components:
                 type: string
               reason:
                 type: string
+        transitions:
+          type: array
+          nullable: true
+          description: >-
+            The rollout states this service has passed through, newest first, up to the ten most
+            recent. The service row only ever holds the current state, so a sequence such as
+            updating → paused → rollback_started → rollback_completed collapses to its last step
+            without this — the forensics panel would show a completed rollback and nothing about
+            what led to it. Populated on the single-service endpoint only; the list response would
+            otherwise carry one query per service.
+          items:
+            type: object
+            required: [state, occurredAt]
+            properties:
+              state:
+                type: string
+                description: The Swarm rollout state this transition entered.
+              previousState:
+                type: string
+                nullable: true
+                description: What it was before. Null for the first state observed for a service.
+              message:
+                type: string
+                nullable: true
+                description: Swarm's own message for the transition, when it carried one.
+              occurredAt:
+                type: string
+                format: date-time
 
     Image:
       type: object

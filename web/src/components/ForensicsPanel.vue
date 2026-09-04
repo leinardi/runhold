@@ -23,6 +23,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '@/api/types.gen'
 import ConditionBadge from './ConditionBadge.vue'
+import RelTime from './RelTime.vue'
 import StatusBadge from './StatusBadge.vue'
 
 type ServiceForensics = components['schemas']['ServiceForensics']
@@ -110,6 +111,43 @@ const rollbackStatus = computed(() => {
       <span class="v mono faint">{{ t('workloads.detail.forensics.windowValue', { start: forensics!.lastStart, end: forensics!.lastEnd }) }}</span>
     </div>
 
+    <!-- The sequence, not just the last step: the service row holds only its current state, so a
+         rollout that went updating → paused → rollback_started → rollback_completed reads as one
+         completed rollback everywhere else. Newest first, as the server sends it. -->
+    <div
+      v-if="forensics!.transitions && forensics!.transitions.length"
+      class="transitions"
+    >
+      <div class="section-label">
+        {{ t('workloads.detail.forensics.transitionsTitle') }}
+      </div>
+      <ol class="transition-list">
+        <li
+          v-for="(transition, i) in forensics!.transitions"
+          :key="i"
+          class="transition-row"
+        >
+          <RelTime
+            :value="transition.occurredAt"
+            class="faint transition-when"
+          />
+          <span class="mono transition-state">
+            <template v-if="transition.previousState">
+              {{ t('workloads.detail.forensics.transitionStep', {
+                from: transition.previousState,
+                to: transition.state,
+              }) }}
+            </template>
+            <template v-else>{{ transition.state }}</template>
+          </span>
+          <span
+            v-if="transition.message"
+            class="faint transition-message"
+          >{{ transition.message }}</span>
+        </li>
+      </ol>
+    </div>
+
     <div
       v-if="forensics!.failures && forensics!.failures.length"
       class="failures"
@@ -174,6 +212,38 @@ const rollbackStatus = computed(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.transitions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.transition-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.transition-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.transition-when {
+  flex: 0 0 auto;
+}
+
+.transition-message {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .failures {

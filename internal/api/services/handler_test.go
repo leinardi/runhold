@@ -23,10 +23,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -648,6 +650,253 @@ func TestServicesGet_ForensicsRollbackAndFailures(t *testing.T) {
 
 	if failure["task"] != "task-1" {
 		t.Errorf("failures[0].task: got %v want %q", failure["task"], "task-1")
+	}
+}
+
+// TestServicesGet_ForensicsTransitions: the services row holds only the current rollout state, so a
+// panel reading it alone shows a completed rollback and nothing about the update that led there.
+// The detail endpoint carries the sequence; the list endpoint deliberately does not, since that
+// would be one query per service for a panel only the detail page renders.
+func TestServicesGet_ForensicsTransitions(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-transitions",
+		Name:        "web",
+		Mode:        "replicated",
+		ImageRef:    "nginx:1.27",
+		UpdateState: sql.NullString{String: "rollback_completed", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	base := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+	steps := []struct {
+		state    string
+		previous string
+		message  string
+	}{
+		{state: "updating", previous: "", message: ""},
+		{state: "paused", previous: "updating", message: "update paused due to failure"},
+		{state: "rollback_started", previous: "paused", message: ""},
+		{state: "rollback_completed", previous: "rollback_started", message: ""},
+	}
+
+	for idx, step := range steps {
+		err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+			ServiceID:     "svc-transitions",
+			State:         step.state,
+			PreviousState: step.previous,
+			Message:       step.message,
+			OccurredAt:    base.Add(time.Duration(idx) * time.Minute),
+		})
+		if err != nil {
+			t.Fatalf("insert transition %s: %v", step.state, err)
+		}
+	}
+
+	hdl := services.New(queries, nil, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services/svc-transitions",
+		http.NoBody,
+	)
+	req = withChi(req, "svc-transitions")
+	rec := httptest.NewRecorder()
+	hdl.Get(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d want %d", rec.Code, http.StatusOK)
+	}
+
+	var resp map[string]any
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	forensics, ok := resp["forensics"].(map[string]any)
+	if !ok {
+		t.Fatalf("forensics: missing or wrong type, got %#v", resp["forensics"])
+	}
+
+	transitions, ok := forensics["transitions"].([]any)
+	if !ok || len(transitions) != len(steps) {
+		t.Fatalf("transitions: got %#v, want %d entries", forensics["transitions"], len(steps))
+	}
+
+	// Newest first: the operator reads what just happened, then what led to it.
+	newest, _ := transitions[0].(map[string]any)
+	if newest["state"] != "rollback_completed" {
+		t.Errorf("transitions[0].state: got %v want %q", newest["state"], "rollback_completed")
+	}
+
+	if newest["previousState"] != "rollback_started" {
+		t.Errorf(
+			"transitions[0].previousState: got %v want %q",
+			newest["previousState"],
+			"rollback_started",
+		)
+	}
+
+	// The intermediate states are the point: without them the panel says a rollback finished and
+	// never says the update paused first.
+	paused, _ := transitions[2].(map[string]any)
+	if paused["state"] != "paused" || paused["message"] != "update paused due to failure" {
+		t.Errorf("transitions[2]: got %#v, want the paused step with its message", paused)
+	}
+
+	// The first state a service was ever seen in has nothing before it, and an empty string beside
+	// it would read as a state called "".
+	oldest, _ := transitions[len(steps)-1].(map[string]any)
+	if _, present := oldest["previousState"]; present {
+		t.Errorf("transitions[last].previousState: got %v, want it absent", oldest["previousState"])
+	}
+}
+
+// The published contract says "up to the ten most recent". A service that rolls out often has more
+// than ten, and a panel is not a log.
+func TestServicesGet_ForensicsTransitionsCapped(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-many",
+		Name:        "web",
+		Mode:        "replicated",
+		ImageRef:    "nginx:1.27",
+		UpdateState: sql.NullString{String: "completed", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	base := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+
+	for idx := range 12 {
+		err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+			ServiceID:  "svc-many",
+			State:      fmt.Sprintf("state-%02d", idx),
+			OccurredAt: base.Add(time.Duration(idx) * time.Minute),
+		})
+		if err != nil {
+			t.Fatalf("insert transition %d: %v", idx, err)
+		}
+	}
+
+	// A row with no state at all: the hub writes one whenever the collected state differs from the
+	// stored one, and Docker reporting no UpdateStatus makes that an empty string. It is not a step
+	// and must not be rendered as an arrow pointing at nothing.
+	err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+		ServiceID:  "svc-many",
+		State:      "",
+		OccurredAt: base.Add(20 * time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("insert stateless transition: %v", err)
+	}
+
+	hdl := services.New(queries, nil, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services/svc-many",
+		http.NoBody,
+	)
+	req = withChi(req, "svc-many")
+	rec := httptest.NewRecorder()
+	hdl.Get(rec, req)
+
+	var resp struct {
+		Forensics struct {
+			Transitions []struct {
+				State string `json:"state"`
+			} `json:"transitions"`
+		} `json:"forensics"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	// Ten read, one of them dropped for having no state — the cap is on what is read, not on what
+	// survives, so a stateless row costs a slot rather than being replaced by an older one.
+	if len(resp.Forensics.Transitions) != 9 {
+		t.Fatalf("transitions: got %d, want 9 (10 read, the stateless one dropped)",
+			len(resp.Forensics.Transitions))
+	}
+
+	if resp.Forensics.Transitions[0].State != "state-11" {
+		t.Errorf("transitions[0].state: got %q want %q",
+			resp.Forensics.Transitions[0].State, "state-11")
+	}
+
+	if resp.Forensics.Transitions[8].State != "state-03" {
+		t.Errorf("transitions[8].state: got %q want %q (the tenth-newest row)",
+			resp.Forensics.Transitions[8].State, "state-03")
+	}
+}
+
+// TestServicesList_OmitsTransitions: one query per service for a panel the list never renders is
+// what this endpoint exists not to do.
+func TestServicesList_OmitsTransitions(t *testing.T) {
+	queries := openTestDB(t)
+	ctx := context.Background()
+
+	err := queries.UpsertService(ctx, &db.UpsertServiceParams{
+		ServiceID:   "svc-transitions",
+		Name:        "web",
+		Mode:        "replicated",
+		ImageRef:    "nginx:1.27",
+		UpdateState: sql.NullString{String: "completed", Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert service: %v", err)
+	}
+
+	err = queries.InsertServiceUpdateTransition(ctx, &db.InsertServiceUpdateTransitionParams{
+		ServiceID:  "svc-transitions",
+		State:      "completed",
+		OccurredAt: time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("insert transition: %v", err)
+	}
+
+	hdl := services.New(queries, nil, nil, nil, nil)
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/services",
+		http.NoBody,
+	)
+	rec := httptest.NewRecorder()
+	hdl.List(rec, req)
+
+	var resp struct {
+		Items []struct {
+			Forensics struct {
+				Transitions []any `json:"transitions"`
+			} `json:"forensics"`
+		} `json:"items"`
+	}
+
+	err = json.NewDecoder(rec.Body).Decode(&resp)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if resp.Items[0].Forensics.Transitions != nil {
+		t.Errorf("list transitions: got %#v, want none", resp.Items[0].Forensics.Transitions)
 	}
 }
 

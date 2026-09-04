@@ -227,12 +227,13 @@ Ten section cards arranged in `.wd-grid` (12-column, responsive):
 The **Update & rollback forensics** section is fully wired to real Swarm data: the agent collects
 `swarm.Service.UpdateStatus`/`PreviousSpec` directly, so requested ref, resolved digest, previous
 spec, update state, update/rollback window, rollback-phase badge, and the per-task failure
-timeline all reflect the actual rollout rather than a supplied runtime record. This panel renders
-from the current `ServiceForensics` shape only, so it shows the rollout's latest state — not its
-full history; once the next snapshot advances the service's current-state columns, an
-intermediate phase (e.g. a pause the rollout has since resumed from) drops out of this section. A
-dedicated history table (`service_update_transitions`) does record every state the rollout passes
-through, but it feeds the **Event timeline** section's swarm lane below, not this panel.
+timeline all reflect the actual rollout rather than a supplied runtime record. Since v0.7 the panel also shows the
+sequence behind that state: `GET /api/services/{id}` carries the ten most recent rows of the
+`service_update_transitions` history table as `forensics.transitions`, newest first, and the panel
+renders them as a compact list — so a pause the rollout has since resumed from is still visible
+after the service's current-state columns have moved on. The list endpoint deliberately omits them:
+one query per service for a panel only the detail page renders. The **Event timeline** section below
+still carries the same transitions in its swarm lane, merged with the other four lanes.
 
 The **Runtime resources** section shows ports, networks, and mounts from `inspectService`, plus live CPU% and memory from
 `GET /api/services/{id}/stats`. That endpoint samples the service's running task containers through their owning agents while the page is open
