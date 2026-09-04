@@ -505,4 +505,19 @@ describe('InstancesSection all-instances runs', () => {
     expect(drift).toContain('media-web-9')
     expect(drift).toContain('media-web-2')
   })
+
+  // viewports.md: this table flips to cards at <= 768px, where the column headers are hidden and
+  // each cell renders its own data-label instead. The row head is the instance name and stays a
+  // heading in the card, so it needs none.
+  it('labels every data cell for the mobile card reflow', () => {
+    const wrapper = mountSection([container()])
+
+    expect(wrapper.find('table.instances-tbl').classes()).toContain('flip')
+    expect(wrapper.findAll('.instances-tbl tbody td').map((cell) => cell.attributes('data-label')))
+      .toEqual(['Node', 'State', 'Health', 'Uptime', 'Digest', 'Actions'])
+
+    // The action cell is marked as one, which is what groups its buttons to the right in the card
+    // rather than spreading them under a printed label.
+    expect(wrapper.find('.instances-tbl tbody td.acts').classes()).toContain('col-actions')
+  })
 })

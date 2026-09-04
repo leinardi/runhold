@@ -458,7 +458,7 @@ const busy = computed(() => run.running.value)
     </div>
 
     <div class="tbl-wrap">
-      <table class="tbl instances-tbl">
+      <table class="tbl flip instances-tbl">
         <thead>
           <tr>
             <th>{{ t('workloads.detail.tableHeaders.instance') }}</th>
@@ -469,7 +469,7 @@ const busy = computed(() => run.running.value)
               {{ t('workloads.detail.tableHeaders.uptime') }}
             </th>
             <th>{{ t('workloads.detail.tableHeaders.digest') }}</th>
-            <th class="acts-h">
+            <th class="acts-h col-actions">
               {{ t('workloads.instances.actionsHeader') }}
             </th>
           </tr>
@@ -492,7 +492,7 @@ const busy = computed(() => run.running.value)
                 {{ instanceName(instance) }}
               </button>
             </th>
-            <td>
+            <td :data-label="t('workloads.detail.tableHeaders.node')">
               <NodeChip
                 v-if="instance.nodeId"
                 :node-id="instance.nodeId"
@@ -502,21 +502,35 @@ const busy = computed(() => run.running.value)
                 class="faint"
               >—</span>
             </td>
-            <td>
+            <td :data-label="t('workloads.detail.tableHeaders.state')">
               <StatusBadge :status="toStatus(instance.status)" />
               <span
                 v-if="isUnreachable(instance)"
                 class="stale-tag"
               >{{ t('workloads.instances.staleTag') }}</span>
             </td>
-            <td>{{ instanceHealth(instance) }}</td>
-            <td class="num">
+            <td :data-label="t('workloads.detail.tableHeaders.health')">
+              {{ instanceHealth(instance) }}
+            </td>
+            <td
+              class="num"
+              :data-label="t('workloads.detail.tableHeaders.uptime')"
+            >
               {{ fmtUptime(instance.startedAt) }}
             </td>
-            <td class="mono dig">
+            <td
+              class="mono dig"
+              :data-label="t('workloads.detail.tableHeaders.digest')"
+            >
               {{ formatDigest(instance.imageDigest) }}
             </td>
-            <td class="acts">
+            <!-- col-actions is what makes this an action cell rather than a value cell: it pins the
+                 column on a wide table and, in the flipped card, groups the buttons to the right
+                 instead of spreading them under a printed "ACTIONS" label. -->
+            <td
+              class="acts col-actions"
+              :data-label="t('workloads.instances.actionsHeader')"
+            >
               <button
                 type="button"
                 class="iact"
@@ -776,6 +790,18 @@ const busy = computed(() => run.running.value)
 .acts {
   text-align: right;
   white-space: nowrap;
+}
+
+/* In the flipped card these buttons are the only touch targets on the row, so they take the 44px
+   minimum viewports.md asks for rather than the desktop icon padding. */
+@media (max-width: 768px) {
+  .instances-tbl.flip > tbody > tr > td.acts .iact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .iact {

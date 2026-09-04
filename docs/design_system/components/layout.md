@@ -106,7 +106,12 @@ consumes `--density-cell-padding-y`, and row hover/pointer is **opt-in** via
 `.rowlink` so the affordance always matches behaviour.
 
 Every `<td>` must carry a `data-label` attribute for the `.tbl.flip` mobile
-pattern.
+pattern: it is what the reflowed card renders in place of the column header the
+pattern hides. Two kinds of cell are exempt, because neither holds data about
+the row — a cell that carries only the row's own affordances (a jump link, an
+expand chevron), and a `colspan` cell (an empty state, an expanded detail
+panel). An action column carries its label and the `.col-actions` class, which
+groups the buttons to the right and suppresses the printed label.
 
 ### Sortable header (`.th-sort`)
 

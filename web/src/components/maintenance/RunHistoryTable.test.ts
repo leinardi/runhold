@@ -111,4 +111,20 @@ describe('RunHistoryTable', () => {
     expect(row.classes()).not.toContain('rh-pinned')
     expect(row.attributes('aria-expanded')).toBe('false')
   })
+
+  // viewports.md: the table flips to cards at <= 768px, where the hidden column headers are replaced
+  // by each cell's own data-label. The two trailing cells are the row's affordances — a jump link
+  // and the expand chevron — and carry none, because there is no column name worth reading beside a
+  // button.
+  it('labels every data cell for the mobile card reflow', async () => {
+    const wrapper = mountTable({ runs: [run({ runId: 'r1' })] })
+    await flushPromises()
+
+    expect(wrapper.find('table').classes()).toContain('flip')
+
+    const labels = wrapper.find('[data-run-id="r1"]').findAll('td')
+      .map((cell) => cell.attributes('data-label'))
+
+    expect(labels).toEqual(['When', 'Trigger', 'Result', 'Duration', undefined, undefined])
+  })
 })

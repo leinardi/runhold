@@ -55,7 +55,7 @@ function detailText(row: TargetResult): string {
 
 <template>
   <div class="tgt-wrap">
-    <table class="tbl tgt-tbl">
+    <table class="tbl flip tgt-tbl">
       <thead>
         <tr>
           <th>{{ t('maintenance.targets.col.target') }}</th>
@@ -69,19 +69,25 @@ function detailText(row: TargetResult): string {
           v-for="(row, index) in visibleRows"
           :key="row.targetId || row.serviceId || index"
         >
-          <td class="mono">
+          <td
+            class="mono"
+            :data-label="t('maintenance.targets.col.target')"
+          >
             {{ row.targetName || row.service || row.targetId }}
           </td>
-          <td>
+          <td :data-label="t('maintenance.targets.col.node')">
             <NodeChip :node-id="row.node" />
           </td>
-          <td>
+          <td :data-label="t('maintenance.targets.col.result')">
             <RunOutcome
               :outcome="targetResultToOutcome(row.result)"
               :label="wouldLabel(row)"
             />
           </td>
-          <td class="subtle">
+          <td
+            class="subtle"
+            :data-label="t('maintenance.targets.col.detail')"
+          >
             {{ detailText(row) }}
           </td>
         </tr>

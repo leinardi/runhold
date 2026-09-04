@@ -77,6 +77,9 @@ The `.tbl.flip` pattern activates at ≤ 768 px and applies to Resources tables,
 Visual contract for `.tbl.flip`:
 [`docs/design_system/components/layout.md`](../../design_system/components/layout.md#tables--cards-tblflip).
 
+Every `<td>` in a flipping table carries a `data-label`, which is what the reflowed card renders in place of the column header the pattern hides — see
+`layout.md` for the two exemptions and for how an action column is marked.
+
 ## Detail and Settings Grids
 
 Named layout grids used throughout the kit:

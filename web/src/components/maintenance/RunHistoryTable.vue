@@ -67,7 +67,7 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
 </script>
 
 <template>
-  <table class="tbl runhist-tbl">
+  <table class="tbl flip runhist-tbl">
     <thead>
       <tr>
         <th>{{ t('maintenance.history.col.when') }}</th>
@@ -95,11 +95,16 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
           @click="toggle(run.runId)"
           @keydown.enter="toggle(run.runId)"
         >
-          <td><RelTime :value="run.startedAt" /></td>
-          <td class="mono">
+          <td :data-label="t('maintenance.history.col.when')">
+            <RelTime :value="run.startedAt" />
+          </td>
+          <td
+            class="mono"
+            :data-label="t('maintenance.history.col.trigger')"
+          >
             {{ triggerLabel(run) }}
           </td>
-          <td>
+          <td :data-label="t('maintenance.history.col.result')">
             <span
               v-if="run.status === 'running'"
               class="running-badge"
@@ -116,9 +121,14 @@ const expandedTargets = computed(() => detailRun.value?.targets ?? [])
               :outcome="runStatusToOutcome(run.status)"
             />
           </td>
-          <td class="num mono">
+          <td
+            class="num mono"
+            :data-label="t('maintenance.history.col.duration')"
+          >
             {{ durationLabel(run) }}
           </td>
+          <!-- The two trailing cells are the row's own affordances — a jump link and the expand
+               chevron — not data about the run, so they carry no label to read out beside them. -->
           <td class="col-jump">
             <router-link
               :to="{ path: '/activity', query: { runId: run.runId } }"

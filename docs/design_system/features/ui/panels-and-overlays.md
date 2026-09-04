@@ -66,11 +66,14 @@ On tablet (< 1024 px) the drawer becomes a full-height sheet that slides over th
 
 ### Current Implementation Note
 
-The unified runtime drawer ships with live Logs streaming and live Inspect. Terminal shows a v0.3 placeholder.
+All three tabs of the unified runtime drawer are live.
 
 - **Logs** is fully implemented: live tail, range picker, line cap, timestamps, wrap.
 - **Inspect** is fully implemented for workloads, containers, nodes, and tasks.
-- **Terminal** shows a `Terminal arrives in v0.3` placeholder. Clicking the Terminal button opens the drawer on the terminal tab so the placeholder is visible.
+- **Terminal** shipped in v0.3 (`web/src/components/TerminalSession.vue`, `internal/terminal/`): a real xterm.js session over
+  `/api/stream/terminal`, admin-gated, with shell-candidate probing and a custom-command fallback for shell-less and distroless images. Resumable
+  sessions, idle-timeout enforcement, session ownership and the kill-session action are deferred to v0.8 — see [Terminal
+  observability](../observability/terminal.md).
 
 ## Runtime Drawer Tabs
 
@@ -108,20 +111,19 @@ Toolbar contents:
 - **Target selector** — choose the task/container when more than one instance exists.
 - **Shell / command selector** — preferred shell candidates such as `/bin/sh`, `/bin/bash`, `/busybox/sh`, plus a custom command entry point.
 - **Session status** — connected, reconnecting, or disconnected state.
-- **Kill session action** — explicitly terminate the current session when resumable terminal sessions exist.
+- **Kill session action** — explicitly terminate the current session. Deferred to v0.8, with resumable sessions: closing the drawer ends the
+  session today, so there is nothing left to kill.
 - **Full-screen toggle** — same drawer-level expansion behavior used by the other tabs.
 
 Function contract:
 
-- Terminal is an admin-gated feature that lands in v0.3.
+- Terminal is an admin-gated feature. Shipped in v0.3.
 - It must support resize, keepalive, and clear no-shell / distroless error handling.
 - Browser-to-agent direct terminal access is not allowed; the controller remains in the path.
-- Session start/end must create audit records.
+- Session start/end must create audit records — today `terminal.start` / `terminal.end`, which never carry PTY contents.
 - Terminal contents must not be logged, stored, or exported by default.
 
 ### Inspect Tab
-
-Inspect is the only live tab in the current implementation.
 
 Toolbar contents:
 

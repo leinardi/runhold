@@ -63,4 +63,17 @@ describe('TargetResultsTable', () => {
 
     expect(wrapper.text()).toContain('agent offline')
   })
+
+  // viewports.md: this table flips to cards at <= 768px, where the column headers are hidden and
+  // each cell renders its own data-label instead. A cell without one reads as a value with nothing
+  // to say what it is.
+  it('labels every data cell for the mobile card reflow', () => {
+    const wrapper = mountTable([
+      { serviceId: 'n1', service: 'castor', node: 'n1', image: '', result: 'pruned', durationMs: 10 },
+    ] as TargetResult[])
+
+    expect(wrapper.find('table').classes()).toContain('flip')
+    expect(wrapper.findAll('tbody td').map((cell) => cell.attributes('data-label')))
+      .toEqual(['Target', 'Node', 'Result', 'Detail'])
+  })
 })
