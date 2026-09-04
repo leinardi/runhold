@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -70,6 +71,12 @@ const (
 	// subcommand, so it is allowed more than a capability evaluation -- but still finite, since a
 	// hung CLI must delay a snapshot rather than wedge the session.
 	composeDeclarationsTimeout = 60 * time.Second
+	// diskTelemetryTimeout bounds one disk sample. It statfs's a path and asks the engine for a
+	// full `docker system df`, the second of which walks every image, container and volume -- on a
+	// busy host that is slow, and a slow answer must expire rather than pile a second sample on top
+	// of the first. An expired sample simply leaves the previous reading in place, which the
+	// controller can already tell is old from its CollectedAt.
+	diskTelemetryTimeout = 30 * time.Second
 )
 
 // Client dials the controller and maintains a persistent WebSocket session.
@@ -100,6 +107,20 @@ type Client struct {
 	// heartbeatEvery resolves to defaultHeartbeatInterval. Read once per session by the heartbeat
 	// loop and never written after construction.
 	heartbeatInterval time.Duration
+
+	// telemetry samples this host's disk, nil when this process was not given a sampler.
+	// telemetryInterval is how often it is called; both are set together by WithDiskTelemetry, and
+	// a zero interval means the operator disabled sampling.
+	//
+	// Sampled on its own cadence rather than on the heartbeat because the two answer questions of
+	// different sizes: a heartbeat is a few bytes about liveness every 30 seconds, a disk sample
+	// walks every image and volume on the host. What the heartbeat carries is the most recent
+	// sample, whenever it was taken -- which is why the sample carries its own CollectedAt.
+	telemetry         TelemetryFunc
+	telemetryInterval time.Duration
+	// diskSample is the most recent sample, nil until one is taken. Atomic because the sampling
+	// loop writes it while the heartbeat loop reads it.
+	diskSample atomic.Pointer[wire.DiskTelemetry]
 
 	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
 	mu       sync.Mutex    // protects concurrent wsjson.Write calls on the same conn
@@ -193,6 +214,26 @@ type DeclarationsFunc func(ctx context.Context, generation int64) *wire.ComposeP
 // whatever that agent last said -- which is correct: silence is not evidence that a project is gone.
 func (cli *Client) WithComposeDeclarations(declarations DeclarationsFunc) *Client {
 	cli.declarations = declarations
+
+	return cli
+}
+
+// TelemetryFunc takes one reading of this host's disk. Returning nil means no reading could be
+// taken, which the controller stores as absent -- never as zero bytes used, which would report a
+// full disk as an empty one.
+type TelemetryFunc func(ctx context.Context) *wire.DiskTelemetry
+
+// WithDiskTelemetry installs the host disk sampler and its cadence, returning cli for chaining at
+// construction. A nil sampler or a non-positive interval disables sampling, and an agent that
+// samples nothing simply never reports a reading -- silence, which is what an operator who set
+// telemetry.disk_interval to 0 asked for.
+func (cli *Client) WithDiskTelemetry(sample TelemetryFunc, interval time.Duration) *Client {
+	if sample == nil || interval <= 0 {
+		return cli
+	}
+
+	cli.telemetry = sample
+	cli.telemetryInterval = interval
 
 	return cli
 }
@@ -342,6 +383,11 @@ func (cli *Client) connect(ctx context.Context) error {
 	// counter is only meaningful within a session, and the controller compares generations only
 	// against one from the same session for exactly that reason.
 	go cli.declarationsLoop(sessCtx, sendFn)
+
+	// Sampling is per session, and on the process's first connect it starts immediately: that is
+	// when the controller has no reading at all, and waiting a full interval would leave the first
+	// heartbeats carrying nothing.
+	go cli.telemetryLoop(sessCtx)
 
 	return cli.readLoop(sessCtx, conn, sendFn)
 }
@@ -729,6 +775,67 @@ func (cli *Client) declarationsLoop(ctx context.Context, sendFn collector.SendFn
 	}
 }
 
+// telemetryLoop refreshes the host disk sample for as long as the session lives.
+//
+// It takes samples and never sends them: what reaches the controller is whatever the next heartbeat
+// picks up. Sending here would put a second writer on the connection for a fact that is already
+// riding one, and would make the reading's arrival depend on the sampler's cadence rather than on
+// the liveness signal it belongs to.
+func (cli *Client) telemetryLoop(ctx context.Context) {
+	if cli.telemetry == nil || cli.telemetryInterval <= 0 {
+		return
+	}
+
+	ticker := time.NewTicker(cli.telemetryInterval)
+	defer ticker.Stop()
+
+	if cli.needsImmediateSample() {
+		cli.sampleDisk(ctx)
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cli.sampleDisk(ctx)
+		}
+	}
+}
+
+// needsImmediateSample reports whether this session should sample before waiting for its first tick.
+//
+// Only when there is nothing worth carrying: the held sample survives reconnects, so a session that
+// starts with a fresh one would be paying a full `docker system df` per reconnect -- which on a
+// flapping connection is exactly the cost telemetry.disk_interval's floor exists to forbid. What
+// the first heartbeat of a reconnect carries is the previous reading, and its own CollectedAt says
+// how old it is.
+func (cli *Client) needsImmediateSample() bool {
+	held := cli.diskSample.Load()
+	if held == nil {
+		return true
+	}
+
+	return time.Since(held.CollectedAt) >= cli.telemetryInterval
+}
+
+// sampleDisk takes one bounded sample, keeping the previous reading when none could be taken.
+//
+// A nil result does not clear what is already stored: "this sample failed" is not evidence that the
+// disk is no longer measurable, and the stored reading carries its own CollectedAt, so a reader can
+// see for itself how old it has become.
+func (cli *Client) sampleDisk(ctx context.Context) {
+	sampleCtx, cancel := context.WithTimeout(ctx, diskTelemetryTimeout)
+	defer cancel()
+
+	sample := cli.telemetry(sampleCtx)
+	if sample == nil {
+		return
+	}
+
+	cli.diskSample.Store(sample)
+}
+
 // publishDeclarations acquires one snapshot and sends it, reporting whether it was complete.
 func (cli *Client) publishDeclarations(
 	ctx context.Context,
@@ -773,6 +880,9 @@ func (cli *Client) sendHeartbeat(ctx context.Context, sendFn collector.SendFn) e
 			Version:    wire.AgentReportVersion,
 			SelfNodeID: selfNodeID,
 			Compose:    cli.composeCapability(ctx),
+			// Whatever the sampler last produced, which is deliberately not sampled here: this is a
+			// heartbeat, and it must not be delayed by a `docker system df` on a busy host.
+			Disk: cli.diskSample.Load(),
 		},
 	}
 

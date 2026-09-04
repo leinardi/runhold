@@ -278,6 +278,40 @@ controller:
 Environment variable overrides: `RUNHOLD_AGENTS__PING_INTERVAL`, `RUNHOLD_AGENTS__PING_TIMEOUT` on
 the controller, and `RUNHOLD_CONTROLLER__HEARTBEAT_INTERVAL` on the agent.
 
+### 13.6.1 Host Telemetry (v0.7+)
+
+Each agent samples the disk of the host it runs on and attaches the most recent sample to its
+heartbeat. The sample is what only that machine can answer: how full the filesystem holding Docker's
+data root is, and what a prune would free there. A Swarm manager listing the cluster cannot answer
+either — it sees that a node exists, not that node's filesystem — which is why this rides the
+agent's heartbeat and not a node record.
+
+```yaml
+telemetry:
+  disk_interval: 10m   # 0 disables sampling; otherwise at least 1m
+```
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `telemetry.disk_interval` | `10m` | `0` disables sampling entirely; any other value must be at least `1m`. How often this agent samples its host's disk. |
+
+Its own cadence rather than the heartbeat's, because the two cost different amounts: a heartbeat is
+a few bytes about liveness every 30 seconds, while a sample runs a `statfs` and a full
+`docker system df`, which walks every image, container and volume on the host. `0` is accepted and
+means the operator asked for no sampling — a different statement from "as fast as possible", which
+is why it is not treated as below the floor. An agent that samples nothing reports no reading, and
+the controller stores that as absent, never as "no disk pressure".
+
+Sampling starts immediately on each connect rather than after the first interval: a reconnect is
+exactly when the controller has no reading at all.
+
+A reading can come back *unavailable*, and that is a normal outcome rather than a failure: the agent
+usually runs in a container, and Docker's data root is frequently not mounted into it. The
+controller records the unavailability and the path, so the console can say which path could not be
+read — mounting the data root read-only into the agent is what makes the figures appear.
+
+Environment variable override: `RUNHOLD_TELEMETRY__DISK_INTERVAL`.
+
 ### 13.7 Secrets
 
 Use Docker secrets or mounted secret files for:

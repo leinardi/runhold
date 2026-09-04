@@ -33,6 +33,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -1232,15 +1234,130 @@ func (hub *Hub) handleHeartbeat(ctx context.Context, sess *session, env *wire.En
 	if jsonErr == nil {
 		hub.updateDockerHealth(ctx, sess, heartbeat.DockerAvailable, heartbeat.DockerError)
 
-		if heartbeat.Report.Version >= wire.AgentReportVersion {
+		if heartbeat.Report.Version >= wire.AgentReportVersionNodeBinding {
 			bindState, bindNodeID := deriveHeartbeatNodeBindingState(&heartbeat)
 			hub.bindAgentNode(ctx, sess, bindState, bindNodeID)
 		}
 
 		hub.acceptComposeCapability(ctx, sess, heartbeat.Report.Compose)
+		hub.acceptDiskTelemetry(ctx, sess, heartbeat.Report.Disk)
 	}
 
 	return nil
+}
+
+// acceptDiskTelemetry persists one host reading against the agent that sent it.
+//
+// An absent reading is not an absence of disk pressure and is never written as one: it means this
+// agent has not sampled yet, was configured not to, or could not -- and the missing row already
+// says so. A reading whose Available is false IS written, because "this host's data root cannot be
+// seen from the agent" is a fact an operator needs told, and it is a different one from silence.
+//
+// Errors are logged rather than returned. Losing one sample costs one refresh of one host's disk
+// figures, and the next is minutes away; dropping the session over it would cost far more.
+func (hub *Hub) acceptDiskTelemetry(ctx context.Context, sess *session, disk *wire.DiskTelemetry) {
+	if disk == nil {
+		return
+	}
+
+	// Same fencing as every other heartbeat-borne fact: a message from a session that has already
+	// been replaced must not overwrite what the current one reported.
+	if !hub.isCurrentSession(sess) {
+		return
+	}
+
+	params := &db.UpsertAgentTelemetryParams{
+		AgentID:       sess.agentID,
+		DiskAvailable: disk.Available,
+		// Bounded and stripped like every other agent-reported string that lands in the database and
+		// then in an API response -- see acceptComposeCapability below, which does the same for the
+		// same reason.
+		DockerRootDir: sanitizeReportedPath(disk.DockerRootDir),
+		CollectedAt:   telemetryCollectedAt(disk.CollectedAt).Format(time.RFC3339),
+	}
+
+	// NULL rather than 0 when the reading could not be taken: 0 total renders as a disk of no size
+	// and 0 used as an empty one, and both are claims about a host nobody measured.
+	if disk.Available {
+		params.DiskTotalBytes = nullInt64(disk.TotalBytes)
+		params.DiskUsedBytes = nullInt64(disk.UsedBytes)
+	}
+
+	// The two halves are independent: the engine can answer when the mount cannot, and the reverse.
+	// An absent answer stays NULL rather than becoming a measured zero, which would claim a prune
+	// would free nothing on a host nobody asked.
+	if disk.Reclaimable != nil {
+		params.ReclaimableBytes = nullInt64(disk.Reclaimable.Total())
+		params.ImagesReclaimableBytes = nullInt64(disk.Reclaimable.Images)
+		params.ContainersReclaimableBytes = nullInt64(disk.Reclaimable.Containers)
+		params.VolumesReclaimableBytes = nullInt64(disk.Reclaimable.Volumes)
+		params.BuildCacheReclaimableBytes = nullInt64(disk.Reclaimable.BuildCache)
+	}
+
+	err := hub.queries.UpsertAgentTelemetry(ctx, params)
+	if err != nil {
+		logger.L().Warn("persist agent telemetry",
+			slog.String("agent_id", sess.agentID),
+			slog.String("err", err.Error()),
+		)
+	}
+}
+
+// nullInt64 wraps a measured figure. Every caller here has a number it actually measured, so the
+// value is always valid -- the NULLs in this table come from not calling it at all.
+func nullInt64(value int64) sql.NullInt64 {
+	return sql.NullInt64{Int64: value, Valid: true}
+}
+
+// maxReportedPathBytes bounds a path an agent reports. Long enough for any real filesystem path and
+// short enough that a malformed or hostile report cannot bloat the row it lands in.
+const maxReportedPathBytes = 512
+
+// sanitizeReportedPath bounds and cleans a path reported by an agent.
+//
+// The value is operator-controlled input from a separate program that lands in the database and then
+// in an API response, which is the same reason composecap.Sanitize exists for capability strings.
+// Control characters are dropped rather than escaped: a path is displayed, and a display string with
+// an embedded newline or terminal escape is not a path.
+func sanitizeReportedPath(path string) string {
+	cleaned := strings.Map(func(r rune) rune {
+		if r == utf8.RuneError || unicode.IsControl(r) {
+			return -1
+		}
+
+		return r
+	}, path)
+
+	if len(cleaned) > maxReportedPathBytes {
+		// Cut on a rune boundary so what is stored is still valid UTF-8.
+		cut := maxReportedPathBytes
+		for cut > 0 && !utf8.RuneStart(cleaned[cut]) {
+			cut--
+		}
+
+		cleaned = cleaned[:cut]
+	}
+
+	return cleaned
+}
+
+// maxTelemetryClockSkew is how far ahead of the controller an agent's sample time may be before it
+// is treated as unusable. Clocks in a cluster are never identical, so a small lead is normal.
+const maxTelemetryClockSkew = 5 * time.Minute
+
+// telemetryCollectedAt is when the sample was taken, as far as the controller is willing to believe.
+//
+// A missing timestamp would persist as year 1 and a future-dated one would make the reading look
+// permanently fresh -- the reading's whole purpose is that a consumer can tell how old it is, so a
+// time that cannot be true is replaced with the moment it arrived rather than stored as given.
+func telemetryCollectedAt(reported time.Time) time.Time {
+	now := time.Now().UTC()
+
+	if reported.IsZero() || reported.After(now.Add(maxTelemetryClockSkew)) {
+		return now
+	}
+
+	return reported.UTC()
 }
 
 // acceptComposeCapability persists one capability report against the session that sent it.

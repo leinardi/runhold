@@ -29,7 +29,7 @@ func (q *Queries) DeleteStaleContainers(ctx context.Context, collectedAt string)
 }
 
 const getContainerByID = `-- name: GetContainerByID :one
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers WHERE container_id = ? LIMIT 1
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE container_id = ? LIMIT 1
 `
 
 func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Container, error) {
@@ -61,12 +61,13 @@ func (q *Queries) GetContainerByID(ctx context.Context, containerID string) (Con
 		&i.MountsJson,
 		&i.PlatformOs,
 		&i.PlatformArch,
+		&i.RestartCountChangedAt,
 	)
 	return i, err
 }
 
 const listContainers = `-- name: ListContainers :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers ORDER BY name ASC
 `
 
 func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
@@ -104,6 +105,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 			&i.MountsJson,
 			&i.PlatformOs,
 			&i.PlatformArch,
+			&i.RestartCountChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -119,7 +121,7 @@ func (q *Queries) ListContainers(ctx context.Context) ([]Container, error) {
 }
 
 const listContainersByAgent = `-- name: ListContainersByAgent :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers WHERE agent_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE agent_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullString) ([]Container, error) {
@@ -157,6 +159,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 			&i.MountsJson,
 			&i.PlatformOs,
 			&i.PlatformArch,
+			&i.RestartCountChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +175,7 @@ func (q *Queries) ListContainersByAgent(ctx context.Context, agentID sql.NullStr
 }
 
 const listContainersByNode = `-- name: ListContainersByNode :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers WHERE node_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE node_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullString) ([]Container, error) {
@@ -210,6 +213,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 			&i.MountsJson,
 			&i.PlatformOs,
 			&i.PlatformArch,
+			&i.RestartCountChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -225,7 +229,7 @@ func (q *Queries) ListContainersByNode(ctx context.Context, nodeID sql.NullStrin
 }
 
 const listContainersByStatus = `-- name: ListContainersByStatus :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers WHERE status = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE status = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]Container, error) {
@@ -263,6 +267,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 			&i.MountsJson,
 			&i.PlatformOs,
 			&i.PlatformArch,
+			&i.RestartCountChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -278,7 +283,7 @@ func (q *Queries) ListContainersByStatus(ctx context.Context, status string) ([]
 }
 
 const listContainersBySwarmService = `-- name: ListContainersBySwarmService :many
-SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
+SELECT id, container_id, agent_id, node_id, name, image_ref, image_id, status, health_status, restart_count, ports, labels, compose_project, compose_service, swarm_task_id, swarm_service_id, created_at, started_at, finished_at, collected_at, image_digest, networks_json, mounts_json, platform_os, platform_arch, restart_count_changed_at FROM containers WHERE swarm_service_id = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmServiceID sql.NullString) ([]Container, error) {
@@ -316,6 +321,7 @@ func (q *Queries) ListContainersBySwarmService(ctx context.Context, swarmService
 			&i.MountsJson,
 			&i.PlatformOs,
 			&i.PlatformArch,
+			&i.RestartCountChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -372,7 +378,16 @@ ON CONFLICT(container_id) DO UPDATE SET
     networks_json    = COALESCE(excluded.networks_json, containers.networks_json),
     mounts_json      = COALESCE(excluded.mounts_json, containers.mounts_json),
     platform_os      = COALESCE(excluded.platform_os, containers.platform_os),
-    platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch)
+    platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch),
+    -- Stamped only when the counter actually went up, and left alone otherwise. restart_count is a
+    -- running total, so on its own it says a container restarted at some point and never when; this
+    -- is the only place the increase is visible, because it is the only place the previous count
+    -- still exists. Strictly greater, never "different": a recreated container starts its count at
+    -- 0 again, and reading that as a restart would report a fresh container as crash-looping.
+    restart_count_changed_at = CASE
+        WHEN excluded.restart_count > containers.restart_count THEN excluded.collected_at
+        ELSE containers.restart_count_changed_at
+    END
 `
 
 type UpsertContainerParams struct {
@@ -402,22 +417,26 @@ type UpsertContainerParams struct {
 	PlatformArch   sql.NullString
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// restart_count_changed_at is not in the column list: it is never supplied by a caller, only
+// derived below from the two counts the upsert can compare. A first insert leaves it NULL, which is
+// the truth -- no increase has been observed for a container this controller has only just seen.
 func (q *Queries) UpsertContainer(ctx context.Context, arg UpsertContainerParams) error {
 	_, err := q.db.ExecContext(ctx, upsertContainer,
 		arg.ContainerID,

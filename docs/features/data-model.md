@@ -41,6 +41,50 @@ Index: `CREATE UNIQUE INDEX ON agents(agent_id)`.
 
 ---
 
+## agent_telemetry
+
+v0.7 (migration 038). The host facts only the agent's own machine can answer, one row per agent,
+replaced wholesale by each sample. It is the current reading and not a series: retaining history
+here would make this a metrics store, which Prometheus already is
+([Configuration section 13.7](configuration.md)) and this deliberately is not.
+
+Keyed by agent rather than by node, and carried on the agent's heartbeat rather than in a node
+record, because a `node` record comes from a Swarm manager listing the whole cluster: the manager
+sees that a node exists and what Docker thinks of it, never that node's filesystem. A host running
+no Swarm has no node record to hang the reading on at all.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `agent_id` | TEXT | PK, FK → `agents.agent_id` ON DELETE CASCADE | A revoked agent's last reading is not a current fact about anything, so it goes with the agent. |
+| `disk_available` | INTEGER | NOT NULL, 0 or 1 | Whether a reading could be taken at all. `0` is the ordinary outcome for an agent in a container without the host's data root mounted into it — not a failure. Every byte column below is meaningless when it is `0`. |
+| `docker_root_dir` | TEXT | NOT NULL DEFAULT `''` | The path the reading was taken at, kept even when it could not be: "cannot see `/var/lib/docker`" tells an operator what to mount. |
+| `disk_total_bytes` | INTEGER |  | The filesystem holding `docker_root_dir`, not Docker's own accounting — what fills a disk is everything on it. NULL when unmeasured: `0` would render as a disk of no size. |
+| `disk_used_bytes` | INTEGER |  | Same filesystem. NULL when unmeasured: `0` would render as an empty disk. |
+| `reclaimable_bytes` | INTEGER |  | Sum of the four categories below. Stored rather than recomputed because it is what a summary reads. All five are NULL together: the agent reports the engine half as one object, present or absent. |
+| `images_reclaimable_bytes` | INTEGER |  | What images are occupying on disk without being used, as `docker system df` computes it: total layer size minus what the in-use images exclusively occupy, so a layer shared between images is counted once. Deliberately a different figure from the image prune's dry run, which answers what *that policy* would free. |
+| `containers_reclaimable_bytes` | INTEGER |  | What a container prune would free (writable layers of non-running containers). |
+| `volumes_reclaimable_bytes` | INTEGER |  | What a volume prune would free (unreferenced volumes of known size). |
+| `build_cache_reclaimable_bytes` | INTEGER |  | What a build-cache prune would free, matching the planner in `internal/dockerclient/prune.go`. |
+| `collected_at` | TEXT | NOT NULL | When the *sample* was taken, not when the heartbeat carrying it arrived. Sampling has its own cadence (`telemetry.disk_interval`), so one reading rides several heartbeats and a reader has to be able to tell how old it is. |
+
+The reclaimable columns are written whether or not `disk_available` is `1`: they come from the
+engine, the disk figures come from the filesystem, and either can answer when the other cannot. When
+the engine does not answer they are all NULL — never `0`, which would claim a prune would free
+nothing on a host nobody asked.
+
+`docker_root_dir` is bounded and stripped of control characters before it is stored, like every
+other agent-reported string that reaches an API response. `collected_at` is replaced with the
+arrival time when the agent reports none or reports one more than five minutes in the future: the
+column exists so a consumer can tell how old a reading is, and a time that cannot be true would make
+a stale reading look permanently fresh.
+
+An agent with **no row** has never reported a reading — it has not sampled yet, or was configured
+not to (`telemetry.disk_interval: 0`). That is a different fact from a row with
+`disk_available = 0`, which says a reading was attempted and could not be taken, and both are
+different from "no disk pressure". No writer ever collapses the three.
+
+---
+
 ## nodes
 
 Swarm node inventory. Updated by the controller from agent heartbeats + Swarm API.
@@ -245,6 +289,7 @@ collection. Swarm tasks have a matching row in `tasks`; the link is via `task_id
 | `mounts_json` | TEXT |  | v0.6 Phase 2.1 (migration 029). JSON array of `{type, name, destination, driver}`. **The host-side source path is deliberately not carried** — see `wire.MountRef`. |
 | `platform_os` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own OS, read from the list response's image manifest descriptor where the daemon populates one (containerd image store) and otherwise from the inspect of the image the container runs — never from the node. Empty string = reported, unknown. NULL = not reported. |
 | `platform_arch` | TEXT |  | v0.6 Phase 2.1 (migration 029). This container's own architecture, not its node's. Same empty-versus-NULL rule. |
+| `restart_count_changed_at` | TEXT |  | v0.7 (migration 038). When `restart_count` was last observed to increase. Derived by `UpsertContainer` from the incoming count against the stored one — never supplied by a caller, because the upsert is the only place both counts exist. Strictly greater, so a recreated container counting from 0 again is not read as a restart. NULL until an increase is seen, including for every row written before the migration: backfilling would date every container's last restart to the upgrade. |
 
 `networks_json` and `mounts_json` are the *live* half of the v0.6 consumer projection, taken from
 the container list response the agent already makes — no extra inspect call. NULL means the
@@ -715,10 +760,14 @@ kind string on every snapshot.
 
 `HeartbeatPayload` gained a versioned `report` object (`AgentReport{Version, SelfNodeID}`) rather
 than a bare new top-level field, since Phase 5 (5.4) adds Compose capability reporting to this same
-message — both additions share one versioned payload shape. `AgentReportVersion` (currently 1) is
-the version this build's agent populates; a receiver must treat `Version 0` (a pre-v0.6 agent's
-heartbeat, which omits `report` entirely) as "predates node-binding reporting", never as an
-explicit empty claim.
+message — both additions share one versioned payload shape, and v0.7 adds host disk telemetry to it
+as well. `AgentReportVersion` (**2** as of v0.7) is the version this build's agent populates; a
+receiver must treat `Version 0` (a pre-v0.6 agent's heartbeat, which omits `report` entirely) as
+"predates node-binding reporting", never as an explicit empty claim.
+
+Each fact in the envelope is gated on the version that introduced it, not on the version this build
+populates: node binding reads `AgentReportVersionNodeBinding` (1), so bumping the envelope for a
+later addition cannot silently stop honouring the bindings every one-version-behind agent reports.
 
 ### Persistence and staleness
 

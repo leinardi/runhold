@@ -270,5 +270,7 @@ func containerFromRow(row *sqlcgen.Container) Container {
 		MountsJSON:     row.MountsJson,
 		PlatformOS:     row.PlatformOs,
 		PlatformArch:   row.PlatformArch,
+		// Derived by the upsert, never supplied: see queries/containers.sql.
+		RestartCountChangedAt: row.RestartCountChangedAt,
 	}
 }

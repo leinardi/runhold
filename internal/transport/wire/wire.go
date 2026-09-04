@@ -221,10 +221,78 @@ type AgentReport struct {
 	// signaling: the CLI can disappear, a file can stop being readable, and a connect-time-only
 	// report would keep claiming otherwise for the life of the session.
 	Compose *ComposeCapability `json:"compose,omitempty"`
+	// Disk is this host's most recent disk reading, absent when the agent has not sampled one yet
+	// or was configured not to. Absence means "no reading", never "no disk pressure".
+	//
+	// It rides the agent's own heartbeat rather than a node record because a node record comes from
+	// a Swarm manager listing the whole cluster: the manager can report that a node exists and what
+	// Docker thinks of it, but it cannot see that node's filesystem. The agent on the machine is
+	// the only party that can answer, and a host running no Swarm has no node record at all.
+	Disk *DiskTelemetry `json:"disk,omitempty"`
 }
 
 // AgentReportVersion is the current AgentReport schema version populated by this build's agent.
-const AgentReportVersion = 1
+// Version 1 (v0.6 Phase 2) added SelfNodeID and Compose capability; version 2 (v0.7 §7.4) adds
+// Disk. The version is not a gate on Disk — an absent reading is absent whatever the version says —
+// it records which build produced the report.
+const AgentReportVersion = 2
+
+// AgentReportVersionNodeBinding is the report version from which SelfNodeID means what it says.
+//
+// Below it — a pre-v0.6 agent, whose omitted Report decodes to the zero value — an empty SelfNodeID
+// is "this agent does not report node bindings", not "this host is not in a Swarm", and binding on
+// it would unbind a Swarm node during a rolling upgrade. Gated on its own constant rather than on
+// AgentReportVersion, because every later version still reports the field: comparing against
+// whatever this build happens to populate would silently stop honoring the reports of every agent
+// one version behind the controller.
+const AgentReportVersionNodeBinding = 1
+
+// DiskTelemetry is one reading of a host's disk, taken by the agent running on it.
+//
+// Available is the honest "could this be measured" flag, and it is not decoration: the agent
+// typically runs in a container, and Docker's data root is frequently not mounted into it. A
+// reading that could not be taken is reported as unavailable rather than as zero bytes, which would
+// render as a disk that is either entirely full or entirely empty depending on which field a reader
+// picked up.
+type DiskTelemetry struct {
+	// Available is false when no reading could be taken. Every byte field is meaningless then.
+	Available bool `json:"available"`
+	// DockerRootDir is the path the reading was taken at, reported even when it could not be taken:
+	// "cannot see /var/lib/docker" tells an operator what to mount, "cannot see" does not.
+	DockerRootDir string `json:"dockerRootDir,omitempty"`
+	// TotalBytes and UsedBytes describe the filesystem holding DockerRootDir, not Docker's own
+	// accounting: what fills a disk is everything on it, and an operator about to be paged cares
+	// about the filesystem rather than about Docker's share of it.
+	TotalBytes int64 `json:"totalBytes,omitempty"`
+	UsedBytes  int64 `json:"usedBytes,omitempty"`
+	// Reclaimable is what a prune would actually free, split by category so a reader can say which
+	// prune would free it. Absent when the engine did not answer, which is a different fact from
+	// zero: zero means a prune would free nothing, absent means nobody knows.
+	//
+	// Independent of Available: the two halves come from different sources -- the filesystem and the
+	// engine -- and either can answer when the other cannot.
+	Reclaimable *ReclaimableBytes `json:"reclaimable,omitempty"`
+	// CollectedAt is when the sample was taken, which is not when the heartbeat carrying it was
+	// sent: sampling has its own cadence (telemetry.disk_interval), so the same reading rides
+	// several heartbeats and a reader must be able to tell how old it is.
+	CollectedAt time.Time `json:"collectedAt"`
+}
+
+// ReclaimableBytes is what each prune category would free on a host, as `docker system df` reports
+// it. Zero within a present object is a real answer -- that category would free nothing -- which is
+// why the categories are plain integers and it is the whole object that goes absent when the engine
+// could not be asked.
+type ReclaimableBytes struct {
+	Images     int64 `json:"images"`
+	Containers int64 `json:"containers"`
+	Volumes    int64 `json:"volumes"`
+	BuildCache int64 `json:"buildCache"`
+}
+
+// Total is the sum of every category — what a full prune would free.
+func (r ReclaimableBytes) Total() int64 {
+	return r.Images + r.Containers + r.Volumes + r.BuildCache
+}
 
 // ComposeCapability is what an agent can currently do about Compose refresh.
 //

@@ -27,6 +27,9 @@ No inline SQL strings in business logic — everything goes through `db.Queries`
 
 - One `.sql` file per table (`services.sql`, `agents.sql`, …), sqlc annotations:
   `-- name: GetServiceByID :one`, `:many`, `:exec`.
+- **ASCII only**, comments included. sqlc slices statements by byte offset, so a multi-byte
+  character anywhere in the file silently truncates the tail of every statement after it
+  (`ORDER BY x ASC` → `ORDER BY x AS`). The result compiles and fails at runtime.
 - Upserts follow the existing `INSERT … ON CONFLICT(pk) DO UPDATE SET col = excluded.col`
   pattern (see `queries/services.sql`).
 - Keep query naming consistent: `Upsert<X>`, `Get<X>ByID`, `List<X>s`, `Delete<X>`.

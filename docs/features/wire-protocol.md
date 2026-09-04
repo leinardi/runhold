@@ -269,7 +269,7 @@ handling as `heartbeat` below).
 
 Sent by the agent every `controller.heartbeat_interval` (default 30 s, minimum 5 s; see
 [Configuration §13.6](configuration.md#136-agent-liveness-v07)). It reports what the agent
-currently sees — Docker health, node identity, Compose capability — and is deliberately separate
+currently sees — Docker health, node identity, Compose capability, host disk — and is deliberately separate
 from the controller's `ping`: one says "here is what I see", the other asks "is this socket still
 carrying messages", and a half-open connection answers the first and not the second.
 
@@ -280,10 +280,72 @@ carrying messages", and a half-open connection answers the first and not the sec
   "ts": "...",
   "payload": {
     "dockerAvailable": true,
-    "dockerError": ""
+    "dockerError": "",
+    "report": {
+      "version": 2,
+      "selfNodeId": "...",
+      "compose": { "...": "see Compose capability" },
+      "disk": {
+        "available": true,
+        "dockerRootDir": "/var/lib/docker",
+        "totalBytes": 500107862016,
+        "usedBytes": 431382790144,
+        "reclaimable": {
+          "images": 8321499136,
+          "containers": 104857600,
+          "volumes": 2147483648,
+          "buildCache": 1073741824
+        },
+        "collectedAt": "2026-09-04T10:00:00Z"
+      }
+    }
   }
 }
 ```
+
+`report` is a versioned envelope for facts the agent refreshes periodically, extended over the
+milestones rather than each addition becoming its own top-level field. `report.version` is
+`wire.AgentReportVersion` (**2** as of v0.7): version 1 added `selfNodeId` and `compose`, version 2
+adds `disk`. An agent that predates the envelope omits it entirely, which decodes as version `0` —
+"this agent does not report these facts", never "this agent reports there are none".
+
+##### `report.disk` (v0.7)
+
+One reading of the host's disk, absent when the agent has not sampled yet or was configured not to
+(`telemetry.disk_interval: 0`). Absence means *no reading*, never *no disk pressure*, and the
+controller stores it as a missing row rather than as zeroes.
+
+It rides the agent's own heartbeat rather than a node record, and that is not an implementation
+convenience: a `node` record comes from a Swarm manager listing the whole cluster, and a manager can
+report that a node exists and what Docker thinks of it but cannot see that node's filesystem. The
+agent on the machine is the only party that can answer — and a host running no Swarm at all has no
+node record to hang the answer on.
+
+- `available` is `false` when no reading could be taken, which is the ordinary case for an agent
+  running in a container without the host's data root mounted into it. The byte fields are then
+  meaningless and the controller stores them as NULL: `0` total renders as a disk of no size and `0`
+  used as an empty one, and both are claims about a host nobody measured. `dockerRootDir` is still
+  reported, because "cannot see `/var/lib/docker`" tells an operator what to mount.
+- `totalBytes`/`usedBytes` describe the filesystem holding `dockerRootDir`, not Docker's own
+  accounting: what fills a disk is everything on it.
+- `reclaimable` is what a prune would free, per category, as `docker system df` computes it (the
+  image figure is total layer size minus the in-use images' exclusive footprint, so a shared layer
+  is counted once). It is reported independently of `available` — either half can answer when the
+  other cannot — and it is **absent**, not zero, when the engine did not answer: zero means a prune
+  would free nothing, absence means nobody knows. The controller stores an absent object as NULL
+  across all five columns.
+- `collectedAt` is when the sample was taken, which is *not* when the heartbeat carrying it was
+  sent. Sampling has its own cadence, so one reading rides several heartbeats and a reader must be
+  able to tell how old it has become. The controller substitutes the arrival time when this is
+  missing or more than five minutes ahead of its own clock, since a time that cannot be true would
+  make a stale reading look permanently fresh. `dockerRootDir` is bounded and stripped of control
+  characters on arrival, like every other agent-reported string that reaches an API response.
+
+Sampling is deliberately not done on the heartbeat: a heartbeat is a few bytes about liveness every
+30 seconds, while a sample walks every image, container and volume on the host. The heartbeat
+carries whatever the sampler last produced, and a sample that fails leaves the previous reading in
+place rather than clearing it — "this sample failed" is not evidence that the disk stopped being
+measurable.
 
 Like `hello`, there is no `agent_id`/`status` field — identity comes from the authenticated
 session. `dockerAvailable`/`dockerError` report the agent's local Docker engine reachability; the

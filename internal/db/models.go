@@ -241,6 +241,34 @@ type Container struct {
 	// "cannot refresh" rather than guessing.
 	PlatformOS   sql.NullString
 	PlatformArch sql.NullString
+	// RestartCountChangedAt is when RestartCount was last observed to increase, NULL until one is.
+	// RestartCount alone is a running total and says nothing about when, so a container that
+	// crash-looped last month reads identically to one crash-looping now; this is what separates
+	// them. See migration 038.
+	RestartCountChangedAt sql.NullString // RFC 3339 UTC
+}
+
+// AgentTelemetry mirrors a row in the agent_telemetry table: one agent's most recent host reading.
+//
+// Nullable byte fields mean "not measured", never zero. DiskAvailable false says the reading could
+// not be taken at all -- typically because Docker's data root is not mounted into the agent's own
+// container -- and every byte field is meaningless in that case.
+type AgentTelemetry struct {
+	AgentID       string
+	DiskAvailable bool
+	// DockerRootDir is where the reading was taken, kept even when it could not be taken so an
+	// operator is told which path could not be read.
+	DockerRootDir  string
+	DiskTotalBytes sql.NullInt64
+	DiskUsedBytes  sql.NullInt64
+	// ReclaimableBytes is the sum of the per-category figures below -- what `docker system df`
+	// would report as reclaimable on this host.
+	ReclaimableBytes           sql.NullInt64
+	ImagesReclaimableBytes     sql.NullInt64
+	ContainersReclaimableBytes sql.NullInt64
+	VolumesReclaimableBytes    sql.NullInt64
+	BuildCacheReclaimableBytes sql.NullInt64
+	CollectedAt                string // RFC 3339 UTC
 }
 
 // Network mirrors a row in the networks table.

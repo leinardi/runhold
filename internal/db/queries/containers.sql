@@ -29,6 +29,9 @@ INSERT INTO containers (
     ?, ?, ?, ?,
     ?, ?, ?, ?
 )
+-- restart_count_changed_at is not in the column list: it is never supplied by a caller, only
+-- derived below from the two counts the upsert can compare. A first insert leaves it NULL, which is
+-- the truth -- no increase has been observed for a container this controller has only just seen.
 ON CONFLICT(container_id) DO UPDATE SET
     agent_id         = excluded.agent_id,
     node_id          = excluded.node_id,
@@ -56,7 +59,16 @@ ON CONFLICT(container_id) DO UPDATE SET
     networks_json    = COALESCE(excluded.networks_json, containers.networks_json),
     mounts_json      = COALESCE(excluded.mounts_json, containers.mounts_json),
     platform_os      = COALESCE(excluded.platform_os, containers.platform_os),
-    platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch);
+    platform_arch    = COALESCE(excluded.platform_arch, containers.platform_arch),
+    -- Stamped only when the counter actually went up, and left alone otherwise. restart_count is a
+    -- running total, so on its own it says a container restarted at some point and never when; this
+    -- is the only place the increase is visible, because it is the only place the previous count
+    -- still exists. Strictly greater, never "different": a recreated container starts its count at
+    -- 0 again, and reading that as a restart would report a fresh container as crash-looping.
+    restart_count_changed_at = CASE
+        WHEN excluded.restart_count > containers.restart_count THEN excluded.collected_at
+        ELSE containers.restart_count_changed_at
+    END;
 
 -- name: GetContainerByID :one
 SELECT * FROM containers WHERE container_id = ? LIMIT 1;

@@ -35,6 +35,11 @@ type EngineInfo struct {
 	EngineVersion string
 	SwarmRole     string
 	SwarmNodeID   string // own Swarm node ID; empty on non-Swarm engines
+	// DockerRootDir is the daemon's data root — where images, container layers, volumes and the
+	// build cache live. It is the path a disk reading has to be taken at, and it is the daemon's
+	// own answer rather than an assumption about /var/lib/docker, which a configured data-root
+	// moves. It is a path on the *host*, so an agent in a container may well not be able to see it.
+	DockerRootDir string
 }
 
 // Client wraps the Docker SDK client with a simpler interface.
@@ -106,7 +111,8 @@ func (cli *Client) Info(ctx context.Context) (*EngineInfo, error) {
 			string(info.Swarm.LocalNodeState),
 			info.Swarm.ControlAvailable,
 		),
-		SwarmNodeID: info.Swarm.NodeID,
+		SwarmNodeID:   info.Swarm.NodeID,
+		DockerRootDir: info.DockerRootDir,
 	}, nil
 }
 

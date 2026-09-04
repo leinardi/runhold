@@ -40,6 +40,8 @@ controller:
   tls:
     ca_file: ""
     skip_verify: false
+telemetry:
+  disk_interval: 10m
 log:
   format: plain
   level: info
@@ -66,6 +68,16 @@ type ControllerConnectionConfig struct {
 	// second.
 	HeartbeatInterval time.Duration       `koanf:"heartbeat_interval"`
 	TLS               ControllerTLSConfig `koanf:"tls"`
+}
+
+// AgentTelemetryConfig holds what this agent samples about its own host.
+type AgentTelemetryConfig struct {
+	// DiskInterval is how often the host's disk is sampled. Its own cadence rather than the
+	// heartbeat's: a disk reading costs a statfs and a `docker system df`, which is far too much to
+	// pay every 30 seconds for a number that moves on the timescale of an image pull. Zero disables
+	// sampling entirely, and an agent that samples nothing simply reports no reading -- which the
+	// controller stores as absent, never as "no disk pressure".
+	DiskInterval time.Duration `koanf:"disk_interval"`
 }
 
 // ComposeProjectConfig describes one Compose project this agent may refresh.
@@ -95,6 +107,7 @@ type ComposeProjectConfig struct {
 // AgentConfig is the root configuration for the agent binary.
 type AgentConfig struct {
 	Controller ControllerConnectionConfig `koanf:"controller"`
+	Telemetry  AgentTelemetryConfig       `koanf:"telemetry"`
 	Log        LogConfig                  `koanf:"log"`
 	DataDir    string                     `koanf:"data_dir"`
 	// ComposeProjects is keyed by an operator-chosen name; the project it describes is
@@ -122,6 +135,11 @@ func LoadAgent(configPath string) (*AgentConfig, error) {
 		return nil, err
 	}
 
+	err = validateTelemetry(&cfg.Telemetry)
+	if err != nil {
+		return nil, err
+	}
+
 	err = validateComposeProjects(cfg.ComposeProjects)
 	if err != nil {
 		return nil, err
@@ -144,6 +162,32 @@ func validateController(cfg *ControllerConnectionConfig) error {
 			"controller.heartbeat_interval %q: must be at least %s",
 			cfg.HeartbeatInterval,
 			minHeartbeatInterval,
+		)
+	}
+
+	return nil
+}
+
+// minDiskInterval is the floor on telemetry.disk_interval when sampling is enabled at all. A disk
+// reading costs a statfs plus a full `docker system df` on the engine, and it answers a question
+// that moves on the timescale of an image pull; below this the agent spends its time re-measuring a
+// number that has not changed.
+const minDiskInterval = time.Minute
+
+// validateTelemetry rejects a sampling cadence the agent must not run at. Zero is accepted and
+// means disabled -- an operator who wants no sampling has to be able to say so, and that is a
+// different statement from "sample as fast as possible". Anything else below the floor is refused
+// rather than clamped: an operator who wrote a value is owed the answer that it was not accepted.
+func validateTelemetry(cfg *AgentTelemetryConfig) error {
+	if cfg.DiskInterval == 0 {
+		return nil
+	}
+
+	if cfg.DiskInterval < minDiskInterval {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"telemetry.disk_interval %q: must be 0 (disabled) or at least %s",
+			cfg.DiskInterval,
+			minDiskInterval,
 		)
 	}
 

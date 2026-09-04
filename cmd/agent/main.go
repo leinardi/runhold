@@ -154,7 +154,8 @@ func run() error {
 		tlsCfg,
 	).WithComposeCapability(composeBuilder.Build).
 		WithComposeDeclarations(composeBuilder.Declarations).
-		WithHeartbeatInterval(cfg.Controller.HeartbeatInterval)
+		WithHeartbeatInterval(cfg.Controller.HeartbeatInterval).
+		WithDiskTelemetry(coll.DiskUsage, cfg.Telemetry.DiskInterval)
 
 	// Run the health probe in the background for the lifetime of the agent.
 	go probe.Run(ctx)

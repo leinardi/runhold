@@ -59,6 +59,20 @@ type AgentNodeBinding struct {
 	ObservedAt string
 }
 
+type AgentTelemetry struct {
+	AgentID                    string
+	DiskAvailable              int64
+	DockerRootDir              string
+	DiskTotalBytes             sql.NullInt64
+	DiskUsedBytes              sql.NullInt64
+	ReclaimableBytes           sql.NullInt64
+	ImagesReclaimableBytes     sql.NullInt64
+	ContainersReclaimableBytes sql.NullInt64
+	VolumesReclaimableBytes    sql.NullInt64
+	BuildCacheReclaimableBytes sql.NullInt64
+	CollectedAt                string
+}
+
 type AuditEvent struct {
 	ID           int64
 	OperationID  string
@@ -111,31 +125,32 @@ type Config struct {
 }
 
 type Container struct {
-	ID             int64
-	ContainerID    string
-	AgentID        sql.NullString
-	NodeID         sql.NullString
-	Name           string
-	ImageRef       string
-	ImageID        sql.NullString
-	Status         string
-	HealthStatus   sql.NullString
-	RestartCount   int64
-	Ports          sql.NullString
-	Labels         sql.NullString
-	ComposeProject sql.NullString
-	ComposeService sql.NullString
-	SwarmTaskID    sql.NullString
-	SwarmServiceID sql.NullString
-	CreatedAt      sql.NullString
-	StartedAt      sql.NullString
-	FinishedAt     sql.NullString
-	CollectedAt    string
-	ImageDigest    sql.NullString
-	NetworksJson   sql.NullString
-	MountsJson     sql.NullString
-	PlatformOs     sql.NullString
-	PlatformArch   sql.NullString
+	ID                    int64
+	ContainerID           string
+	AgentID               sql.NullString
+	NodeID                sql.NullString
+	Name                  string
+	ImageRef              string
+	ImageID               sql.NullString
+	Status                string
+	HealthStatus          sql.NullString
+	RestartCount          int64
+	Ports                 sql.NullString
+	Labels                sql.NullString
+	ComposeProject        sql.NullString
+	ComposeService        sql.NullString
+	SwarmTaskID           sql.NullString
+	SwarmServiceID        sql.NullString
+	CreatedAt             sql.NullString
+	StartedAt             sql.NullString
+	FinishedAt            sql.NullString
+	CollectedAt           string
+	ImageDigest           sql.NullString
+	NetworksJson          sql.NullString
+	MountsJson            sql.NullString
+	PlatformOs            sql.NullString
+	PlatformArch          sql.NullString
+	RestartCountChangedAt sql.NullString
 }
 
 type DockerEvent struct {

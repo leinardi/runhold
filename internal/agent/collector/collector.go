@@ -58,6 +58,13 @@ type Collector struct {
 	resyncInterval time.Duration
 	refreshCh      chan struct{}
 	selfNodeID     string // own Swarm node ID; populated at Run time; empty on non-Swarm hosts
+	// statfs reads the filesystem holding Docker's data root, for disk telemetry. Held as a field
+	// rather than called directly so the case that matters -- an agent in a container that cannot
+	// see the host's data root -- is testable without arranging an unreadable path.
+	statfs statfsFunc
+	// diskUsage answers what a prune would free. It is coll.docker behind an interface so a sample
+	// can be exercised without a Docker daemon; nothing else assigns it.
+	diskUsage diskUsageReader
 	// generation is InventorySnapshotPayload.Generation's source: reset to 0 once per Run call
 	// (internal/transport/agent.Client launches a fresh Run per WebSocket session — see
 	// docs/features/data-model.md "Inventory completeness") and incremented once per snapshot
@@ -73,6 +80,8 @@ func New(docker *dockerclient.Client, probe *dockerhealth.Probe) *Collector {
 		probe:          probe,
 		resyncInterval: defaultResyncInterval,
 		refreshCh:      make(chan struct{}, 1),
+		statfs:         statfsPath,
+		diskUsage:      docker,
 	}
 }
 

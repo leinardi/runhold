@@ -355,3 +355,58 @@ func TestLoadAgent_HeartbeatIntervalBelowFloorRejected(t *testing.T) {
 		t.Fatal("LoadAgent: want error for a heartbeat interval below the floor, got nil")
 	}
 }
+
+func TestLoadAgent_DiskIntervalDefault(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.LoadAgent("")
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if cfg.Telemetry.DiskInterval != 10*time.Minute {
+		t.Errorf("default telemetry.disk_interval = %s, want 10m", cfg.Telemetry.DiskInterval)
+	}
+}
+
+// TestLoadAgent_DiskIntervalZeroDisables: 0 is an operator saying "do not sample", which is a
+// different statement from "sample as fast as possible" -- so it is accepted rather than refused by
+// the floor, and the agent then reports no reading at all.
+func TestLoadAgent_DiskIntervalZeroDisables(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/agent.yaml"
+
+	err := writeFile(tmp, "telemetry:\n  disk_interval: 0\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.LoadAgent(tmp)
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if cfg.Telemetry.DiskInterval != 0 {
+		t.Errorf("telemetry.disk_interval = %s, want 0 (disabled)", cfg.Telemetry.DiskInterval)
+	}
+}
+
+// TestLoadAgent_DiskIntervalBelowFloorRejected: a sample costs a statfs plus a full `docker system
+// df`, and it answers a question that moves on the timescale of an image pull. Refused at load
+// rather than clamped, like every other cadence here.
+func TestLoadAgent_DiskIntervalBelowFloorRejected(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/agent.yaml"
+
+	err := writeFile(tmp, "telemetry:\n  disk_interval: 10s\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.LoadAgent(tmp)
+	if err == nil {
+		t.Fatal("LoadAgent: want error for a disk interval below the floor, got nil")
+	}
+}

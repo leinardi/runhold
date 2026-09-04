@@ -1,0 +1,136 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package dockerclient
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/docker/docker/api/types"
+)
+
+// containerStateRunning is Docker's own state string for a running container. A running container's
+// writable layer is not reclaimable: pruning does not touch it.
+const containerStateRunning = "running"
+
+// ReclaimableUsage is what each prune category would free on this engine, in bytes.
+//
+// It is a *plan*, not a measurement of the disk: it says what Docker believes it could release,
+// which is the number an operator weighs before running a prune. What the filesystem actually has
+// free is a separate reading, taken from the filesystem itself.
+//
+// Every figure is what `docker system df` calls reclaimable, computed the same way: an object still
+// in use is not reclaimable, whatever it weighs.
+type ReclaimableUsage struct {
+	Images     int64
+	Containers int64
+	Volumes    int64
+	BuildCache int64
+}
+
+// DiskUsage asks the engine what a prune would free, per category.
+//
+// Read-only: it inspects and never removes. It is one call rather than four because the daemon
+// computes the whole answer in one pass, and four calls would describe four different moments.
+func (cli *Client) DiskUsage(ctx context.Context) (*ReclaimableUsage, error) {
+	usage, err := cli.docker.DiskUsage(ctx, types.DiskUsageOptions{
+		Types: []types.DiskUsageObject{
+			types.ImageObject,
+			types.ContainerObject,
+			types.VolumeObject,
+			types.BuildCacheObject,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("disk usage: %w", err)
+	}
+
+	result := &ReclaimableUsage{}
+
+	result.Images = reclaimableImageBytes(&usage)
+
+	for _, cont := range usage.Containers {
+		// SizeRw is the writable layer — the only part of a container prune reclaims, since its
+		// image layers are shared and counted above.
+		if cont.State != containerStateRunning {
+			result.Containers += cont.SizeRw
+		}
+	}
+
+	for _, vol := range usage.Volumes {
+		// UsageData is nil when the daemon declined to compute it, which is not zero: a volume of
+		// unknown size is left out rather than counted as free space that is not there.
+		if vol.UsageData == nil || vol.UsageData.RefCount != 0 {
+			continue
+		}
+
+		if vol.UsageData.Size > 0 {
+			result.Volumes += vol.UsageData.Size
+		}
+	}
+
+	for _, record := range usage.BuildCache {
+		// Same rule planBuildCachePrune applies, so the two agree about what a build-cache prune
+		// would free.
+		if !record.InUse && record.Size > 0 {
+			result.BuildCache += record.Size
+		}
+	}
+
+	return result, nil
+}
+
+// reclaimableImageBytes is `docker system df`'s own image figure: the total size of all layers on
+// disk, minus what the images still in use occupy.
+//
+// Not the sum of the unused images' sizes, which is the obvious formula and the wrong one: an
+// image's Size counts every layer it uses, including layers it shares with other images, so ten
+// images on one base would each contribute the base and the total could overstate by a multiple.
+// Subtracting the in-use images' exclusive footprint (Size minus SharedSize) from LayersSize counts
+// each layer exactly once.
+//
+// This is deliberately a different number from planImagePrune's: that one answers "how much would
+// *this* prune policy free", filtered by protect labels and age, while this answers "how much is
+// sitting on the disk unused". A summary that named the second and an action that delivered the
+// first would be an operator's problem, so the two are never presented as the same figure.
+func reclaimableImageBytes(usage *types.DiskUsage) int64 {
+	inUse := int64(0)
+
+	for _, img := range usage.Images {
+		// Size is -1 when the daemon did not compute it. Guarded like planImagePrune does, since
+		// subtracting a sentinel would inflate the reclaimable total rather than shrink it.
+		if img.Containers <= 0 || img.Size <= 0 {
+			continue
+		}
+
+		exclusive := img.Size
+		if img.SharedSize > 0 {
+			exclusive -= img.SharedSize
+		}
+
+		if exclusive > 0 {
+			inUse += exclusive
+		}
+	}
+
+	// Clamped rather than trusted: the two figures come from separate daemon accounting, and a
+	// negative "reclaimable" is a nonsense answer to show an operator.
+	return max(usage.LayersSize-inUse, 0)
+}
