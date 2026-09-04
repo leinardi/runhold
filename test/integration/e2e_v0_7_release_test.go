@@ -429,6 +429,7 @@ func newControllerWithRegistries(
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		hosts,
 		audit.New(queries),
 		queries,

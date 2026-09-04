@@ -200,18 +200,38 @@ The agent MUST reply with `action.result` using the same `id`.
 
 #### `ping`
 
-Reserved, forward-compatible surface — not implemented today. `wire.TypePing` exists as a message
-type constant, and the hub's dispatch switch has a case for it (`internal/transport/hub/hub.go`),
-but nothing in the controller ever sends one, and there is no `pong` message type or handler on
-either side. There is also no WebSocket-frame-level (RFC 6455 control-frame) ping/pong configured
-on this connection — neither side calls the underlying library's `Ping`. Connection liveness is
-inferred entirely from the agent's own 30 s `heartbeat` push (see above) and the normal
-TCP/WebSocket-level disconnect the read loop observes when the socket actually drops.
+Liveness probe, sent per session every `agents.ping_interval` (default 30 s) by the controller's
+own timer — one goroutine per session in `internal/transport/hub/hub.go`.
 
-**Lands in v0.7** (see [Roadmap §16.7](roadmap.md#167-version-07-release-detection)): the controller
-sends `ping` on an interval, the agent answers with a new `pong` message echoing the request `id`,
-and two consecutive missed pongs close the session through the existing offline path. The agent's
-heartbeat interval becomes configurable at the same time (`controller.heartbeat_interval`).
+```json
+{
+  "type": "ping",
+  "id": "...",
+  "ts": "...",
+  "payload": {
+    "sentAt": "2026-09-04T10:00:00Z"
+  }
+}
+```
+
+The agent MUST reply with `pong` echoing the same `id`. A probe with no answer within
+`agents.ping_timeout` (default 10 s) counts as missed; two consecutive misses close the socket, and
+the agent is marked offline through the ordinary teardown path (`becomeOfflineIfCurrent`) — the ping
+loop writes no status itself, so a reconnect that raced the close is never marked offline by the
+session it replaced. A failure to even queue the ping (a full send buffer, an exited write loop)
+counts as a miss on the same terms.
+
+This exists because the agent's `heartbeat` cannot detect a half-open socket: a dropped NAT entry or
+a proxy that quietly stopped forwarding absorbs heartbeats without either side erroring, so the
+controller would keep listing the agent online until something tried to dispatch an action to it.
+Only the absence of an answer to something the controller sent is evidence it may act on. There is
+still no WebSocket-frame-level (RFC 6455 control-frame) ping/pong on this connection — neither side
+calls the underlying library's `Ping`; liveness is this application-level exchange plus the normal
+TCP/WebSocket disconnect the read loop observes when the socket actually drops.
+
+`sentAt` is diagnostics only. Liveness is decided from the arrival time of the pong as measured by
+the controller, never from a timestamp the peer restates — a clock the controller does not own is
+not evidence about when anything happened.
 
 ---
 
@@ -247,8 +267,11 @@ handling as `heartbeat` below).
 
 #### `heartbeat`
 
-Sent by the agent every 30 seconds (`heartbeatInterval` in `internal/transport/agent/client.go`
-— currently a fixed constant, not yet exposed as a config key).
+Sent by the agent every `controller.heartbeat_interval` (default 30 s, minimum 5 s; see
+[Configuration §13.6](configuration.md#136-agent-liveness-v07)). It reports what the agent
+currently sees — Docker health, node identity, Compose capability — and is deliberately separate
+from the controller's `ping`: one says "here is what I see", the other asks "is this socket still
+carrying messages", and a half-open connection answers the first and not the second.
 
 ```json
 {
@@ -270,7 +293,29 @@ on every heartbeat, purely for display (`lastSeenAt` on `GET /api/agents`/`/api/
 not itself drive any status transition. There is currently no heartbeat-staleness sweep: `offline`
 is set only when the WebSocket session actually closes (see Connection lifecycle below and
 `becomeOfflineIfCurrent` in `internal/transport/hub/hub.go`), not from missed heartbeats on an
-otherwise-open connection.
+otherwise-open connection. What does close an otherwise-open connection is the controller's own
+`ping` probe going unanswered twice in a row — see `ping` above and `pong` below.
+
+#### `pong`
+
+Answer to the controller's `ping`, sent from the agent's read loop with the same envelope `id` and
+the `sentAt` it was given echoed back.
+
+```json
+{
+  "type": "pong",
+  "id": "<the ping's id>",
+  "ts": "...",
+  "payload": {
+    "sentAt": "2026-09-04T10:00:00Z"
+  }
+}
+```
+
+Answered synchronously and without touching Docker: the question is whether this socket still
+carries messages, so routing the answer through anything that can block would turn a slow local
+daemon into a closed session. A ping whose payload this build cannot decode is still answered, with
+an empty `sentAt` — silence is counted as a miss, and the `id` is what correlates the pair.
 
 #### `inventory.snapshot`
 
@@ -730,7 +775,9 @@ Agent                                 Controller
   |-- hello --------------------------->  |
   |-- inventory.snapshot -------------->  |
   |                                       |
-  |-- heartbeat (every 30 s) ---------->  |
+  |-- heartbeat (heartbeat_interval) -->  |
+  |<-- ping (every ping_interval) --------|
+  |-- pong ---------------------------->  |  (two consecutive misses close the socket)
   |<-- action.request --------------------|  (e.g. container.restart)
   |-- action.result ------------------->  |
   |                                       |
@@ -739,8 +786,10 @@ Agent                                 Controller
   |-- inventory.snapshot (on change) -->  |   inventory.snapshot instead)
   |                                       |
   |   (network partition — socket read    |
-  |    eventually errors or the peer      |
-  |    TCP-resets)                        |
+  |    eventually errors, the peer        |
+  |    TCP-resets, or two pings go        |
+  |    unanswered and the controller      |
+  |    closes the socket itself)          |
   |   [controller marks agent offline]    |  (no intermediate "degraded" step: degraded is a
   |                                       |   separate signal — local Docker daemon unreachable
   |                                       |   while the WebSocket is still up, see heartbeat/hello
@@ -869,6 +918,17 @@ see the Go struct definitions) carries the same `version` field for the same rea
 The wire protocol does not have an explicit version field in v0.1. Forward compatibility is
 maintained by ignoring unknown `type` values and unknown `payload` fields. A version
 negotiation handshake will be added if breaking changes are needed in a future release.
+
+What an agent does advertise is `hello.protocolVersion` (`wire.ProtocolVersion`, **2** as of v0.7),
+which the controller reads to decide what an *absence* means. Two behaviors depend on it today:
+
+| Version | Meaning |
+| --- | --- |
+| `>= 1` (v0.6) | The agent reports Compose capability and declared project sets. Below it, an absent capability report is permanent and the answer is to upgrade the agent, not to wait. |
+| `>= 2` (v0.7) | The agent answers `ping` with `pong` (`wire.ProtocolVersionPingPong`). Below it, the controller does not probe the session at all and never counts a missed pong: a pre-v0.7 agent discards the unknown `ping` exactly as this protocol tells it to, and closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial loop during a controller-first upgrade. |
+
+A `hello` from a build that predates the field decodes to `0`, which is below every threshold —
+"this agent predates the field", never "this agent is faulty".
 
 ## Related
 

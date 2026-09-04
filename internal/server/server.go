@@ -225,13 +225,18 @@ func New(
 	resourcesCfg config.ResourcesConfig,
 	notificationsCfg config.NotificationsConfig,
 	metricsCfg config.MetricsConfig,
+	agentsCfg config.AgentsConfig,
 	registryHosts []string,
 	auditor audit.Auditor,
 	queries *db.Queries,
 	regClient registry.Client,
 ) *Server {
 	bus := eventbus.New()
-	agentHub := hub.New(queries, bus)
+	agentHub := hub.New(
+		queries,
+		bus,
+		hub.WithPingConfig(agentsCfg.PingInterval, agentsCfg.PingTimeout),
+	)
 	wrappedAuditor := &busAuditor{inner: auditor, bus: bus}
 	agentDispatcher := dispatcher.New(agentHub, wrappedAuditor, queries)
 	agentsHdl := agents.New(queries, authCfg.BootstrapToken)

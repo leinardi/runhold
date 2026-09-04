@@ -74,6 +74,19 @@ type ctrlFixture struct {
 func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
 	t.Helper()
 
+	return newControllerWithAgents(t, bootstrapTok, config.AgentsConfig{})
+}
+
+// newControllerWithAgents is newController with an explicit agent-liveness configuration, for the
+// tests that need a probe cadence they can observe inside a test's lifetime rather than the
+// 30-second default.
+func newControllerWithAgents(
+	t *testing.T,
+	bootstrapTok string,
+	agentsCfg config.AgentsConfig,
+) *ctrlFixture {
+	t.Helper()
+
 	// _debug/audit is gated behind this env var (server.go) and never set in a real deployment;
 	// e2e tests need it to generate audit rows without driving a real mutating action.
 	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
@@ -99,6 +112,7 @@ func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		agentsCfg,
 		nil,
 		auditor,
 		queries,
@@ -246,6 +260,23 @@ func launchAgent(
 ) context.CancelFunc {
 	t.Helper()
 
+	// Protocol version 0 on purpose: this fixture publishes no Compose declarations, and
+	// wire.ProtocolVersion (>= ProtocolVersionComposeDeclarations) is a promise that it does — one
+	// the consumers coverage algorithm reads as a broken promise rather than as an old agent,
+	// turning every network and volume verdict on this agent into "unknown". A fixture advertises
+	// only what it backs; see launchAgentAtProtocol for the tests that need a higher version.
+	return launchAgentAtProtocol(t, controllerURL, agentID, rawToken, dockerHost, 0)
+}
+
+// launchAgentAtProtocol is launchAgent with an explicit advertised protocol version, for the tests
+// whose subject is a version-gated behavior.
+func launchAgentAtProtocol(
+	t *testing.T,
+	controllerURL, agentID, rawToken, dockerHost string,
+	protocolVersion int,
+) context.CancelFunc {
+	t.Helper()
+
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
@@ -263,6 +294,7 @@ func launchAgent(
 		EngineVersion:   info.EngineVersion,
 		SwarmRole:       info.SwarmRole,
 		DockerAvailable: true,
+		ProtocolVersion: protocolVersion,
 	}
 
 	probe := dockerhealth.New(dockerCli)
@@ -408,6 +440,7 @@ func TestE2E_Auth(t *testing.T) {
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		auditor,
 		queries,

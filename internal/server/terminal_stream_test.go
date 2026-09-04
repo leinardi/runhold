@@ -72,6 +72,7 @@ func newTerminalTestServer(
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		audit.New(queries),
 		queries,

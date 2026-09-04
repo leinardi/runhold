@@ -1660,3 +1660,92 @@ func TestLoad_ReleaseCheckExplicitSemverIsNotTheSameAsUnset(t *testing.T) {
 		t.Errorf("Image.ReleaseCheck = %q, want semver", cfg.Image.ReleaseCheck)
 	}
 }
+
+func TestLoad_AgentsPingDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Agents.PingInterval != 30*time.Second {
+		t.Errorf("default agents.ping_interval = %s, want 30s", cfg.Agents.PingInterval)
+	}
+
+	if cfg.Agents.PingTimeout != 10*time.Second {
+		t.Errorf("default agents.ping_timeout = %s, want 10s", cfg.Agents.PingTimeout)
+	}
+}
+
+// TestLoad_AgentsPingRejected covers the bounds that keep the miss counter meaningful. A timeout at
+// or above the interval would leave a probe still awaiting its answer when the next one goes out, so
+// "two consecutive missed pongs" would no longer describe two consecutive probes — and that count is
+// what closes a live session.
+func TestLoad_AgentsPingRejected(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		yaml string
+	}{
+		{
+			name: "interval below the floor",
+			yaml: "agents:\n  ping_interval: 1s\n  ping_timeout: 500ms\n",
+		},
+		{
+			name: "timeout below the floor",
+			yaml: "agents:\n  ping_interval: 30s\n  ping_timeout: 100ms\n",
+		},
+		{
+			name: "timeout equal to the interval",
+			yaml: "agents:\n  ping_interval: 10s\n  ping_timeout: 10s\n",
+		},
+		{
+			name: "timeout above the interval",
+			yaml: "agents:\n  ping_interval: 10s\n  ping_timeout: 20s\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/runhold.yaml"
+
+			err := writeFile(tmp, tc.yaml)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = config.Load(tmp)
+			if err == nil {
+				t.Fatal("Load: want error, got nil")
+			}
+		})
+	}
+}
+
+func TestLoad_AgentsPingYAMLOverride(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, "agents:\n  ping_interval: 45s\n  ping_timeout: 5s\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Agents.PingInterval != 45*time.Second {
+		t.Errorf("agents.ping_interval = %s, want 45s", cfg.Agents.PingInterval)
+	}
+
+	if cfg.Agents.PingTimeout != 5*time.Second {
+		t.Errorf("agents.ping_timeout = %s, want 5s", cfg.Agents.PingTimeout)
+	}
+}

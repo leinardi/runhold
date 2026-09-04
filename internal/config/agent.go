@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"time"
 )
 
 // ErrInvalidComposeProject is returned for any compose_projects entry that cannot mean what it
@@ -35,6 +36,7 @@ const defaultAgentConfigYAML = `
 controller:
   url: "ws://localhost:8080"
   bootstrap_token: ""
+  heartbeat_interval: 30s
   tls:
     ca_file: ""
     skip_verify: false
@@ -55,9 +57,15 @@ type ControllerTLSConfig struct {
 
 // ControllerConnectionConfig holds settings for connecting to the controller.
 type ControllerConnectionConfig struct {
-	URL            string              `koanf:"url"`
-	BootstrapToken string              `koanf:"bootstrap_token"`
-	TLS            ControllerTLSConfig `koanf:"tls"`
+	URL            string `koanf:"url"`
+	BootstrapToken string `koanf:"bootstrap_token"`
+	// HeartbeatInterval is how often this agent pushes a heartbeat. It is the agent's own report of
+	// Docker health and node identity, and is deliberately separate from the controller's liveness
+	// probe (agents.ping_interval): one says "here is what I currently see", the other asks "is this
+	// socket still carrying messages", and a half-open connection answers the first and not the
+	// second.
+	HeartbeatInterval time.Duration       `koanf:"heartbeat_interval"`
+	TLS               ControllerTLSConfig `koanf:"tls"`
 }
 
 // ComposeProjectConfig describes one Compose project this agent may refresh.
@@ -109,12 +117,37 @@ func LoadAgent(configPath string) (*AgentConfig, error) {
 		return nil, fmt.Errorf("unmarshal agent config: %w", err)
 	}
 
+	err = validateController(&cfg.Controller)
+	if err != nil {
+		return nil, err
+	}
+
 	err = validateComposeProjects(cfg.ComposeProjects)
 	if err != nil {
 		return nil, err
 	}
 
 	return &cfg, nil
+}
+
+// minHeartbeatInterval is the floor on controller.heartbeat_interval. Below it an agent spends its
+// session re-reporting facts that change on the timescale of minutes, and every heartbeat costs the
+// controller a write; the controller's own liveness probe is what detects a dead socket quickly, so
+// nothing is gained by beating faster.
+const minHeartbeatInterval = 5 * time.Second
+
+// validateController rejects a heartbeat cadence the agent must not run at. Refused at load rather
+// than clamped silently: an operator who wrote a value is owed the answer that it was not accepted.
+func validateController(cfg *ControllerConnectionConfig) error {
+	if cfg.HeartbeatInterval < minHeartbeatInterval {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"controller.heartbeat_interval %q: must be at least %s",
+			cfg.HeartbeatInterval,
+			minHeartbeatInterval,
+		)
+	}
+
+	return nil
 }
 
 // validateComposeProjects rejects a Compose project entry that cannot mean what it says.

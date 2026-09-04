@@ -83,6 +83,7 @@ func TestE2E_V0_5_AuditWebhookSink(t *testing.T) {
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		sinkAud,
 		queries,

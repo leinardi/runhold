@@ -47,6 +47,17 @@ import (
 func setupHubServer(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 	t.Helper()
 
+	return setupHubServerWithOptions(t)
+}
+
+// setupHubServerWithOptions is setupHubServer with hub options applied — used by the liveness tests,
+// which need a probe cadence measured in milliseconds rather than the 30-second default.
+func setupHubServerWithOptions(
+	t *testing.T,
+	opts ...hub.Option,
+) (*httptest.Server, *hub.Hub, string) {
+	t.Helper()
+
 	sqlDB, err := db.Open(context.Background(), ":memory:")
 	if err != nil {
 		t.Fatalf("open db: %v", err)
@@ -81,7 +92,7 @@ func setupHubServer(t *testing.T) (*httptest.Server, *hub.Hub, string) {
 		t.Fatalf("insert agent: %v", err)
 	}
 
-	h := hub.New(queries, nil)
+	h := hub.New(queries, nil, opts...)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/connect", h.ConnectHandler)

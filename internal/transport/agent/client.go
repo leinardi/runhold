@@ -45,11 +45,17 @@ import (
 )
 
 const (
-	heartbeatInterval = 30 * time.Second
-	backoffMin        = 1 * time.Second
-	backoffMax        = 60 * time.Second
-	// composeCapabilityTimeout bounds one capability evaluation. Well under heartbeatInterval, so a
-	// slow evaluation delays a heartbeat rather than displacing the next one.
+	// defaultHeartbeatInterval is the cadence used when the process was not given one — see
+	// WithHeartbeatInterval. It matches controller.heartbeat_interval's own default, so a client
+	// built without the option behaves like a configured one.
+	defaultHeartbeatInterval = 30 * time.Second
+	backoffMin               = 1 * time.Second
+	backoffMax               = 60 * time.Second
+	// composeCapabilityTimeout is the ceiling on one capability evaluation. The evaluation runs
+	// inline in sendHeartbeat, so the budget actually used is capped at half the configured
+	// heartbeat interval as well (see capabilityBudget): the interval is operator-set with a 5 s
+	// floor, and a fixed 10 s would displace the next heartbeat rather than delay this one at the
+	// low end of that range.
 	composeCapabilityTimeout = 10 * time.Second
 	// composeDeclarationsInterval is how often the whole declared project set is republished. Set
 	// to the collector's own resync interval so declarations and the inventory they are matched
@@ -89,6 +95,11 @@ type Client struct {
 	// is inventory, it is bigger, and it changes on the timescale of a config edit rather than of a
 	// health transition.
 	declarations DeclarationsFunc
+
+	// heartbeatInterval is the configured heartbeat cadence; 0 means "not configured", which
+	// heartbeatEvery resolves to defaultHeartbeatInterval. Read once per session by the heartbeat
+	// loop and never written after construction.
+	heartbeatInterval time.Duration
 
 	helloMu  sync.Mutex    // protects hello payload updates from probe callbacks
 	mu       sync.Mutex    // protects concurrent wsjson.Write calls on the same conn
@@ -184,6 +195,26 @@ func (cli *Client) WithComposeDeclarations(declarations DeclarationsFunc) *Clien
 	cli.declarations = declarations
 
 	return cli
+}
+
+// WithHeartbeatInterval sets the heartbeat cadence and returns cli, for chaining at construction.
+// A non-positive interval is ignored so a caller holding an unset config keeps
+// defaultHeartbeatInterval — a zero here would otherwise panic time.NewTicker.
+func (cli *Client) WithHeartbeatInterval(interval time.Duration) *Client {
+	if interval > 0 {
+		cli.heartbeatInterval = interval
+	}
+
+	return cli
+}
+
+// heartbeatEvery is the cadence a client with this configured interval actually beats at.
+func heartbeatEvery(configured time.Duration) time.Duration {
+	if configured <= 0 {
+		return defaultHeartbeatInterval
+	}
+
+	return configured
 }
 
 // Run connects to the controller and reconnects on failure until ctx is canceled.
@@ -392,8 +423,32 @@ func (cli *Client) handleIncoming(
 		cli.handleTerminalInput(env)
 	case wire.TypeTerminalResize:
 		cli.handleTerminalResize(ctx, env)
+	case wire.TypePing:
+		handlePing(env, cli.makeSendFnWithID(ctx, conn, env.ID))
 	default:
 		// All other message types are agent-originated; the controller never sends them.
+	}
+}
+
+// handlePing answers the controller's liveness probe. reply is a send function already bound to the
+// ping's envelope ID, which is what correlates the two halves.
+//
+// The probe is answered from the read loop itself, synchronously and without touching Docker: what
+// the controller is asking is whether this socket still carries messages, and routing the answer
+// through anything that can block would turn a slow local daemon into a closed session.
+func handlePing(env *wire.Envelope, reply collector.SendFn) {
+	var ping wire.PingPayload
+
+	jsonErr := json.Unmarshal(env.Payload, &ping)
+	if jsonErr != nil {
+		// A malformed payload is still a ping. The echoed envelope ID is what proves liveness, so
+		// answer with an empty timestamp rather than staying silent and being counted as a miss.
+		ping = wire.PingPayload{}
+	}
+
+	err := reply(wire.TypePong, ping)
+	if err != nil {
+		logger.L().Warn("send pong", slog.String("err", err.Error()))
 	}
 }
 
@@ -596,7 +651,7 @@ func (cli *Client) handleTerminalResize(ctx context.Context, env *wire.Envelope)
 // the updated hello payload is re-sent so the hub refreshes engine metadata, followed
 // by a heartbeat carrying the new docker health status.
 func (cli *Client) heartbeatLoop(ctx context.Context, sendFn collector.SendFn) {
-	ticker := time.NewTicker(heartbeatInterval)
+	ticker := time.NewTicker(heartbeatEvery(cli.heartbeatInterval))
 	defer ticker.Stop()
 
 	// Immediately, not on the first tick. The controller clears Compose capability on every
@@ -743,8 +798,21 @@ func (cli *Client) composeCapability(ctx context.Context) *wire.ComposeCapabilit
 		return nil
 	}
 
-	capCtx, cancel := context.WithTimeout(ctx, composeCapabilityTimeout)
+	capCtx, cancel := context.WithTimeout(
+		ctx,
+		capabilityBudget(heartbeatEvery(cli.heartbeatInterval)),
+	)
 	defer cancel()
 
 	return cli.capability(capCtx)
+}
+
+// capabilityBudget is how long one capability evaluation may take at a given heartbeat cadence.
+//
+// Half the interval, capped at composeCapabilityTimeout. The cap alone was enough when the cadence
+// was a fixed 30 s constant; now that it is operator-set with a 5 s floor, a fixed 10 s would let a
+// slow evaluation displace the next heartbeat instead of delaying this one — and an agent that stops
+// heartbeating is marked degraded over what is only an unanswerable question about Compose.
+func capabilityBudget(interval time.Duration) time.Duration {
+	return min(composeCapabilityTimeout, interval/2)
 }

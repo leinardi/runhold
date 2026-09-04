@@ -139,6 +139,7 @@ func run() error {
 		cfg.Resources,
 		cfg.Notifications,
 		cfg.Metrics,
+		cfg.Agents,
 		registryHosts,
 		auditor,
 		queries,

@@ -158,6 +158,7 @@ func newMaintenanceControllerWithNotifications(
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		notifCfg,
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		auditor,
 		queries,

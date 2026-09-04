@@ -141,6 +141,9 @@ image:
   release_check: ""
   release_check_interval: 6h
   release_tag_hard_limit: 50000
+agents:
+  ping_interval: 30s
+  ping_timeout: 10s
 terminal:
   enabled: true
   default_shells: ["/bin/bash", "/bin/sh"]
@@ -422,6 +425,20 @@ type ImageConfig struct {
 	ReleaseTagHardLimit int `koanf:"release_tag_hard_limit"`
 }
 
+// AgentsConfig controls controller-side agent-session liveness (v0.7).
+//
+// The controller probes each agent session itself rather than relying on the agent's own heartbeat:
+// a half-open socket absorbs heartbeats silently, so only the absence of an answer to something the
+// controller sent is evidence it can act on. See internal/transport/hub.pingLoop.
+type AgentsConfig struct {
+	// PingInterval is how often each connected agent session is probed.
+	PingInterval time.Duration `koanf:"ping_interval"`
+	// PingTimeout is how long one probe waits for its pong before counting as missed. Two
+	// consecutive misses close the session, so the worst-case detection delay is roughly
+	// 2 × (PingInterval + PingTimeout).
+	PingTimeout time.Duration `koanf:"ping_timeout"`
+}
+
 // TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3).
 // MaxIdle, RequireReauth, and RecordMetadata are accepted and validated but not yet enforced —
 // idle timeout, re-authentication, and session metadata recording are deferred to v0.8.
@@ -639,6 +656,7 @@ type Config struct {
 	DB                   DBConfig                   `koanf:"db"`
 	Auth                 AuthConfig                 `koanf:"auth"`
 	Image                ImageConfig                `koanf:"image"`
+	Agents               AgentsConfig               `koanf:"agents"`
 	Terminal             TerminalConfig             `koanf:"terminal"`
 	Maintenance          MaintenanceConfig          `koanf:"maintenance"`
 	Inventory            InventoryConfig            `koanf:"inventory"`
@@ -668,6 +686,11 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	err = validateImage(&cfg.Image)
+	if err != nil {
+		return nil, err
+	}
+
+	err = validateAgents(&cfg.Agents)
 	if err != nil {
 		return nil, err
 	}
@@ -897,6 +920,46 @@ func validateImage(cfg *ImageConfig) error {
 			"image.release_tag_hard_limit %d: must be at least %d",
 			cfg.ReleaseTagHardLimit,
 			minReleaseTagHardLimit,
+		)
+	}
+
+	return nil
+}
+
+// Agent-liveness bounds. The interval floor stops an operator turning every agent session into a
+// per-second probe exchange; the timeout floor keeps a probe from being declared missed before a
+// loaded agent could plausibly have answered one.
+const (
+	minAgentPingInterval = 5 * time.Second
+	minAgentPingTimeout  = 1 * time.Second
+)
+
+// validateAgents bounds the liveness probe. The timeout must stay strictly below the interval:
+// otherwise a probe would still be awaiting its answer when the next one is sent, and the miss
+// counter would be counting overlapping probes rather than consecutive unanswered ones — which is
+// what "two consecutive misses" is supposed to mean before a live session is closed.
+func validateAgents(cfg *AgentsConfig) error {
+	if cfg.PingInterval < minAgentPingInterval {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"agents.ping_interval %q: must be at least %s",
+			cfg.PingInterval,
+			minAgentPingInterval,
+		)
+	}
+
+	if cfg.PingTimeout < minAgentPingTimeout {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"agents.ping_timeout %q: must be at least %s",
+			cfg.PingTimeout,
+			minAgentPingTimeout,
+		)
+	}
+
+	if cfg.PingTimeout >= cfg.PingInterval {
+		return fmt.Errorf( //nolint:err113 // dynamic values from user config
+			"agents.ping_timeout %q: must be less than agents.ping_interval %q",
+			cfg.PingTimeout,
+			cfg.PingInterval,
 		)
 	}
 

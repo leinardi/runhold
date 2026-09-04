@@ -108,6 +108,7 @@ func newLiveServerWithQueries(
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		auditor,
 		queries,

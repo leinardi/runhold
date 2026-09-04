@@ -93,6 +93,7 @@ func TestE2E_V0_3_DockerUnavailableAtStartup(t *testing.T) {
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
 		config.NotificationsConfig{},
 		config.MetricsConfig{},
+		config.AgentsConfig{},
 		nil,
 		auditor,
 		queries,

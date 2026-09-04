@@ -149,8 +149,8 @@ func TestHeartbeatLoop_ASlowReporterDoesNotStopTheHeartbeat(t *testing.T) {
 		t.Error("the reporter was given no deadline")
 	}
 
-	if until := time.Until(deadline); until > heartbeatInterval {
+	if until := time.Until(deadline); until > defaultHeartbeatInterval {
 		t.Errorf("reporter deadline is %s away, want well under the %s heartbeat interval",
-			until, heartbeatInterval)
+			until, defaultHeartbeatInterval)
 	}
 }

@@ -24,6 +24,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/leinardi/runhold/internal/config"
 )
@@ -300,4 +301,57 @@ func writeFile(path, content string) error {
 	}
 
 	return nil
+}
+
+func TestLoadAgent_HeartbeatIntervalDefault(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.LoadAgent("")
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if cfg.Controller.HeartbeatInterval != 30*time.Second {
+		t.Errorf("default controller.heartbeat_interval = %s, want 30s",
+			cfg.Controller.HeartbeatInterval)
+	}
+}
+
+func TestLoadAgent_HeartbeatIntervalFromYAML(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/agent.yaml"
+
+	err := writeFile(tmp, "controller:\n  heartbeat_interval: 15s\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.LoadAgent(tmp)
+	if err != nil {
+		t.Fatalf("LoadAgent: %v", err)
+	}
+
+	if cfg.Controller.HeartbeatInterval != 15*time.Second {
+		t.Errorf("controller.heartbeat_interval = %s, want 15s",
+			cfg.Controller.HeartbeatInterval)
+	}
+}
+
+// TestLoadAgent_HeartbeatIntervalBelowFloorRejected: refused at load rather than clamped, so an
+// operator who wrote a value learns it was not accepted instead of running at a cadence nobody chose.
+func TestLoadAgent_HeartbeatIntervalBelowFloorRejected(t *testing.T) {
+	t.Parallel()
+
+	tmp := t.TempDir() + "/agent.yaml"
+
+	err := writeFile(tmp, "controller:\n  heartbeat_interval: 1s\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.LoadAgent(tmp)
+	if err == nil {
+		t.Fatal("LoadAgent: want error for a heartbeat interval below the floor, got nil")
+	}
 }

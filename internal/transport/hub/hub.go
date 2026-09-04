@@ -31,6 +31,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -69,6 +70,18 @@ const (
 	// name, and doubles as the Docker actor-attribute allow-list key for the same in
 	// docker_events.go.
 	payloadKeyName = "name"
+
+	// defaultPingInterval and defaultPingTimeout are the liveness-probe cadence used when a Hub is
+	// built without WithPingConfig — the same values config.AgentsConfig defaults to, so a hub
+	// constructed in a test behaves like the configured one.
+	defaultPingInterval = 30 * time.Second
+	defaultPingTimeout  = 10 * time.Second
+
+	// maxMissedPongs is how many consecutive probes may go unanswered before the socket is closed.
+	// Two rather than one: a single miss is routinely just a busy read loop (an agent processing a
+	// large inventory write is not reading its socket at that moment), and closing on it would churn
+	// sessions on exactly the clusters where reconnects cost the most.
+	maxMissedPongs = 2
 )
 
 var (
@@ -112,6 +125,12 @@ type Hub struct {
 	streams    map[string]*streamEntry // streamID → routing entry for active log streams
 	termMu     sync.RWMutex
 	termSinks  map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+
+	// pingInterval and pingTimeout drive each session's liveness probe (see pingLoop). Set once at
+	// construction and never mutated afterwards, so the per-session goroutines read them without
+	// synchronization.
+	pingInterval time.Duration
+	pingTimeout  time.Duration
 
 	// clusterAuthorityMu guards clusterAuthorityAgent/Streak below AND is held for the full
 	// decide-then-apply span of every cluster-wide (services/configs/secrets) snapshot step — see
@@ -218,12 +237,49 @@ type session struct {
 	// matching lastDockerStatus above. Starts at 0, so any real agent's first snapshot (Generation
 	// >= 1 — see collector.go's Collector.generation) is always accepted.
 	lastGeneration int64
+	// lastPongAt is the Unix-nanosecond arrival time of the most recent pong on this session, as
+	// measured by the controller. Unlike the two fields above it is genuinely cross-goroutine —
+	// written by the read loop, read by this session's ping loop — so it is atomic.
+	lastPongAt atomic.Int64
+	// protocolVersion is what this session's agent advertised in Hello, 0 until one arrives, and
+	// helloSeen is whether one arrived at all. Both are read by the ping loop, which needs to tell
+	// "this agent said 0" from "this agent has said nothing": the first is a pre-v0.7 peer that must
+	// not be probed, the second is a socket that has produced no message since the handshake — which
+	// is exactly the condition the probe exists to catch. Atomic for the same reason as lastPongAt.
+	protocolVersion atomic.Int64
+	helloSeen       atomic.Bool
+}
+
+// Option customizes a Hub at construction.
+type Option func(*Hub)
+
+// WithPingConfig sets the per-session liveness-probe cadence, ignoring non-positive values so a
+// caller holding a zero-valued config keeps the package defaults.
+//
+// A timeout at or above the interval is clamped rather than accepted: config.Load already rejects
+// that combination, and a Hub built directly (tests, embedders) must not be able to arrange a probe
+// still awaiting its answer when the next one is already due — the miss counter would then be
+// counting overlapping probes rather than consecutive ones.
+func WithPingConfig(interval, timeout time.Duration) Option {
+	return func(hub *Hub) {
+		if interval > 0 {
+			hub.pingInterval = interval
+		}
+
+		if timeout > 0 {
+			hub.pingTimeout = timeout
+		}
+
+		if hub.pingTimeout >= hub.pingInterval {
+			hub.pingTimeout = hub.pingInterval / 2
+		}
+	}
 }
 
 // New returns a Hub backed by queries. bus may be nil; when non-nil, the hub publishes
 // inventory updates, agent status changes, and log events to it.
-func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
-	return &Hub{
+func New(queries *db.Queries, bus *eventbus.Bus, opts ...Option) *Hub {
+	hub := &Hub{
 		queries:                queries,
 		bus:                    bus,
 		sessions:               make(map[string]*session),
@@ -232,7 +288,15 @@ func New(queries *db.Queries, bus *eventbus.Bus) *Hub {
 		streams:                make(map[string]*streamEntry),
 		termSinks:              make(map[string]*terminalSink),
 		clusterAuthorityFenced: make(map[*session]bool),
+		pingInterval:           defaultPingInterval,
+		pingTimeout:            defaultPingTimeout,
 	}
+
+	for _, opt := range opts {
+		opt(hub)
+	}
+
+	return hub
 }
 
 // RegisterStream records that streamID is served by agentID.
@@ -900,6 +964,7 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 	}()
 
 	go writeLoop(ctx, sess)
+	go hub.pingLoop(ctx, sess)
 
 	defer close(sess.done)
 
@@ -927,6 +992,18 @@ func (hub *Hub) runSession(ctx context.Context, sess *session) {
 				slog.String("type", string(env.Type)))
 
 			return
+		}
+
+		// A pong is recorded here, before the per-agent write lock and outside handleMessage. It is
+		// one atomic store that touches no database, and what the probe asks is whether this socket
+		// still carries messages — not how fast the controller can persist an inventory snapshot.
+		// Queued behind the write lock it would answer the second question: a run of handler calls
+		// each slower than ping_timeout would close a healthy session, whose reconnect resends the
+		// very snapshot that caused the delay.
+		if env.Type == wire.TypePong {
+			sess.lastPongAt.Store(time.Now().UnixNano())
+
+			continue
 		}
 
 		// Hold the per-agent write lock for the whole of handleMessage, then re-check currency
@@ -1002,11 +1079,133 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 		hub.handleComposeDeclarations(ctx, sess, env)
 	case wire.TypeHello:
 		hub.handleHello(ctx, sess, env)
+	case wire.TypePong:
+		// Recorded in runSession before the write lock, never here — see the comment there.
 	case wire.TypeError, wire.TypePing:
 		// not sent by agents in this direction; ignore
 	}
 
 	return nil
+}
+
+// pingLoop probes one session's liveness for as long as it lives, closing the socket after
+// maxMissedPongs consecutive unanswered probes so the ordinary teardown path (runSession's defer →
+// becomeOfflineIfCurrent) marks the agent offline.
+//
+// This exists because the agent's own heartbeat cannot detect a half-open socket: a dropped NAT
+// entry or a proxy that quietly stopped forwarding absorbs heartbeats without either side
+// erroring, and the controller would keep listing the agent online until something tried to
+// dispatch an action to it. A probe the controller sends itself is the only signal whose *absence*
+// it is entitled to act on.
+//
+// Closing the connection is the whole intervention: no status is written here. Ownership of the
+// online/offline transition stays with becomeOfflineIfCurrent, which is the only place that knows
+// whether this session is still the agent's current one — a reconnect that raced this close must
+// not be marked offline by the session it replaced.
+func (hub *Hub) pingLoop(ctx context.Context, sess *session) {
+	ticker := time.NewTicker(hub.pingInterval)
+	defer ticker.Stop()
+
+	missed := 0
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-sess.done:
+			return
+		case <-ticker.C:
+		}
+
+		// An agent that has said hello and advertised less than ProtocolVersionPingPong is not
+		// probed at all. It would discard the ping — which this protocol requires of it — and
+		// counting that as a miss would put every not-yet-upgraded agent into a permanent
+		// close-and-redial loop for the whole of a controller-first upgrade, sweeping its terminals
+		// and log streams on every cycle.
+		//
+		// A session that has said nothing at all is probed normally, and that is the point of
+		// tracking hello arrival separately from the version it carried. Hello is every agent's
+		// first message, old builds included, so by the time the first probe is due a real peer has
+		// declared itself; a socket that completed the handshake and then went half-open before
+		// saying anything would otherwise read as "version 0, leave it alone" and never be closed —
+		// the exact failure this loop exists to catch.
+		if sess.helloSeen.Load() && sess.protocolVersion.Load() < wire.ProtocolVersionPingPong {
+			missed = 0
+
+			continue
+		}
+
+		sentAt := time.Now().UTC()
+
+		// A send failure counts as a miss in its own right: an agent whose outbound buffer is full
+		// is exactly as unreachable as one that never answers, and treating it as neutral would
+		// leave such a session probing forever without a verdict. A session that has already closed
+		// is the one exception — it is being torn down through its own path, and manufacturing a
+		// miss on the way out would log a liveness failure that never happened.
+		sendErr := sendPing(sess, sentAt)
+		if errors.Is(sendErr, ErrAgentSessionClosed) {
+			return
+		}
+
+		answered := sendErr == nil && hub.awaitPong(ctx, sess, sentAt)
+		if answered {
+			missed = 0
+
+			continue
+		}
+
+		missed++
+		if missed < maxMissedPongs {
+			continue
+		}
+
+		logger.L().Warn("agent missed consecutive liveness pongs; closing session",
+			slog.String("agent_id", sess.agentID),
+			slog.Int("missed", missed),
+			slog.Duration("ping_interval", hub.pingInterval),
+			slog.Duration("ping_timeout", hub.pingTimeout),
+		)
+
+		_ = sess.conn.CloseNow()
+
+		return
+	}
+}
+
+// sendPing queues one liveness probe. The error is returned rather than collapsed to a boolean so
+// the caller can tell "this agent is not taking messages" (a miss) from "this session has already
+// closed" (nothing to report).
+func sendPing(sess *session, sentAt time.Time) error {
+	payload, err := json.Marshal(wire.PingPayload{SentAt: sentAt})
+	if err != nil {
+		return fmt.Errorf("marshal ping payload: %w", err)
+	}
+
+	return enqueue(sess, &wire.Envelope{
+		Type:    wire.TypePing,
+		ID:      uuid.NewString(),
+		TS:      sentAt,
+		Payload: payload,
+	})
+}
+
+// awaitPong waits up to hub.pingTimeout for a pong that arrived after sentAt, reporting whether one
+// did. A canceled context or an already-closing session reports "answered": the session is going
+// away through its own path, and manufacturing a miss on the way out would close a socket that is
+// already closing and log a liveness failure that never happened.
+func (hub *Hub) awaitPong(ctx context.Context, sess *session, sentAt time.Time) bool {
+	timer := time.NewTimer(hub.pingTimeout)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return true
+	case <-sess.done:
+		return true
+	case <-timer.C:
+	}
+
+	return sess.lastPongAt.Load() >= sentAt.UnixNano()
 }
 
 // handleHeartbeat processes a heartbeat envelope: refreshes last_seen_at, applies the agent's
@@ -1196,6 +1395,13 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 	}
 
 	hub.updateDockerHealth(ctx, sess, hello.DockerAvailable, hello.DockerError)
+
+	// Kept on the session as well as in the database because the ping loop reads it on every probe
+	// and must not go to SQLite to find out whether this peer speaks pong. Order matters: the
+	// version must be visible before the session counts as having said hello, or a probe landing
+	// between the two stores would read "hello seen, version 0" and skip a v0.7 agent.
+	sess.protocolVersion.Store(int64(hello.ProtocolVersion))
+	sess.helloSeen.Store(true)
 
 	// What the agent says about itself, not what it omits: an agent that never sends a capability
 	// report is unsupported if this says so, and merely not-yet-reported if it does not.

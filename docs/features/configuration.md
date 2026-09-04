@@ -28,6 +28,8 @@ auth:
 agents:
   mode: direct
   auth: mtls             # alternative: token (simpler, no certs required)
+  ping_interval: 30s     # controller-side liveness probe; see 13.6
+  ping_timeout: 10s
 
 # This is the canonical maintenance config schema. The maintenance.jobs[] array is the
 # internal normalized form that Runhold builds from these keys at startup — do not
@@ -230,7 +232,53 @@ Environment variable overrides: `RUNHOLD_IMAGE__RELEASE_CHECK`,
 underscore separates config sections, so a single one would name a top-level key that does not
 exist and would be dropped without a diagnostic.
 
-### 13.6 Secrets
+### 13.6 Agent Liveness (v0.7+)
+
+The controller probes each connected agent session itself; the agent separately pushes a heartbeat.
+The two are not redundant. A heartbeat says "here is what this agent currently sees" — Docker
+health, node identity, Compose capability. The probe asks "is this socket still carrying messages",
+and a half-open connection (a dropped NAT entry, a proxy that quietly stopped forwarding) answers
+the first and not the second, which is why only the probe can detect one.
+
+Controller side:
+
+```yaml
+agents:
+  ping_interval: 30s   # minimum 5s
+  ping_timeout: 10s    # minimum 1s, and strictly less than ping_interval
+```
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `agents.ping_interval` | `30s` | At least `5s`. How often each connected agent session is probed. |
+| `agents.ping_timeout` | `10s` | At least `1s`, and strictly below `ping_interval`. How long one probe waits for its answer before counting as missed. A timeout at or above the interval is rejected at load: a probe still awaiting its answer when the next one is sent would make "two consecutive misses" count overlapping probes rather than consecutive ones. |
+
+Two consecutive missed probes close the session, so an unreachable agent is marked offline within
+roughly `2 × (ping_interval + ping_timeout)`. Two rather than one because a single miss is routinely
+just a busy agent — one processing a large inventory write is not reading its socket at that moment
+— and closing on it would churn sessions on exactly the clusters where reconnects cost the most.
+
+This applies only to agents advertising `hello.protocolVersion >= 2`, i.e. v0.7 or newer. An older
+agent is never probed at all, and its half-open sockets are still detected only when the read loop
+errors — a pre-v0.7 agent discards the unknown `ping` exactly as the protocol tells it to, and
+closing its socket for that would put every not-yet-upgraded agent into a permanent close-and-redial
+loop during a controller-first upgrade. See [Wire protocol — Versioning](wire-protocol.md#versioning).
+
+Agent side:
+
+```yaml
+controller:
+  heartbeat_interval: 30s   # minimum 5s
+```
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `controller.heartbeat_interval` | `30s` | At least `5s`. How often this agent pushes a heartbeat. A value below the floor is refused at load rather than clamped silently: an operator who wrote a value is owed the answer that it was not accepted. |
+
+Environment variable overrides: `RUNHOLD_AGENTS__PING_INTERVAL`, `RUNHOLD_AGENTS__PING_TIMEOUT` on
+the controller, and `RUNHOLD_CONTROLLER__HEARTBEAT_INTERVAL` on the agent.
+
+### 13.7 Secrets
 
 Use Docker secrets or mounted secret files for:
 

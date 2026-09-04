@@ -54,7 +54,14 @@ const (
 	// a per-project message cannot express disappearance: a project removed from an agent's config
 	// simply stops producing messages, and nothing would ever retract what it last said.
 	TypeComposeProjectsSnapshot MessageType = "compose.projects_snapshot"
-	TypePing                    MessageType = "ping"
+	// TypePing is the controller's liveness probe, sent per session on agents.ping_interval.
+	// TypePong is the agent's answer, echoing the ping's envelope ID. The pair exists because the
+	// agent's own heartbeat only proves the agent still believes it is connected: a half-open socket
+	// (a NAT table entry dropped, a proxy that stopped forwarding) absorbs heartbeats silently, and
+	// the controller would keep an agent listed online until something else tried to use it. A probe
+	// the controller sends itself is the only signal whose absence it can act on.
+	TypePing MessageType = "ping"
+	TypePong MessageType = "pong"
 )
 
 // ActionType identifies the target operation in an action.request envelope.
@@ -159,7 +166,7 @@ type HelloPayload struct {
 }
 
 // ProtocolVersion is the protocol version this build's agent advertises in Hello.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 // ProtocolVersionComposeCapability is the lowest protocol version whose agent reports Compose
 // capability at all. Below it, an absent report is permanent and the answer is to upgrade the agent.
@@ -172,6 +179,17 @@ const ProtocolVersionComposeCapability = 1
 // say -- and reading one as the other is how every network on a node ends up unknown over a report
 // that build never sends.
 const ProtocolVersionComposeDeclarations = 1
+
+// ProtocolVersionPingPong is the lowest protocol version whose agent answers the controller's
+// liveness ping with a pong.
+//
+// The controller must not read silence from a lower version as a liveness failure: this protocol
+// requires a peer to ignore a message type it does not know (see docs/features/wire-protocol.md,
+// "Message envelope"), so a pre-v0.7 agent conformantly discards `ping` — and closing its socket
+// for it would put every not-yet-upgraded agent in a permanent disconnect loop for the whole of a
+// controller-first upgrade. A Hello that predates the ProtocolVersion field decodes to 0, which is
+// below this and therefore also not probed.
+const ProtocolVersionPingPong = 2
 
 // HeartbeatPayload carries the agent's current Docker engine health, plus a versioned Report of
 // periodically-refreshed agent facts (see AgentReport). It is sent periodically and immediately on
@@ -355,6 +373,17 @@ type NodeRecord struct {
 	MemBytes      int64             `json:"memBytes"`
 	CollectedAt   string            `json:"collectedAt"` // RFC 3339 UTC
 	Version       int64             `json:"version"`     // Swarm raft object version; see dockerclient.ServiceInfo.Version
+}
+
+// PingPayload carries the controller's send time on a liveness ping, and is echoed back verbatim in
+// the matching pong.
+//
+// SentAt is informational — round-trip timing for logs and future diagnostics. Liveness itself is
+// decided from the envelope ID and the arrival time of the pong on the controller side, never from
+// a timestamp the peer could restate: a clock the controller does not own is not evidence about
+// when anything happened.
+type PingPayload struct {
+	SentAt time.Time `json:"sentAt"`
 }
 
 // ErrorPayload carries a structured error description.
