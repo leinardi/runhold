@@ -51,7 +51,15 @@ Rules:
 - The number reflects live state, refreshed on the same cadence as the page it represents. It must agree with the count rendered inside that page when
   the user lands there.
 - The accessible name of the sidebar link includes the count (for example, `Dashboard, 4 items need attention`) so screen readers do not read the
-  badge as a bare number.
+  badge as a bare number. The badge element itself is `aria-hidden`, or the number would be announced twice.
+
+Implemented in `web/src/layouts/Sidebar.vue`. Where each count comes from:
+
+| Badge | Source |
+| --- | --- |
+| Dashboard | `useProblems()` — the same projection the dashboard's Problems section renders, so the two cannot disagree. Error severity when any problem is one. |
+| Workloads | `counts.needsAttention` from `GET /api/workloads`, the server's count over the whole matching set. The list is paginated, so a count taken from a loaded page would understate the chip the operator lands on. Any count above zero is error severity: the chip counts failed workloads and active rollbacks, both of which the console treats as errors everywhere else. |
+| Maintenance | `useMaintenanceAttention()` — jobs whose last run failed or was partial. Error severity when a counted run failed. A skipped run is never counted: the only run-level skip the controller writes is a lock conflict, the scheduler declining to start a job that is already running, and nothing in the jobs list distinguishes any other kind. |
 
 ## Global Layout
 

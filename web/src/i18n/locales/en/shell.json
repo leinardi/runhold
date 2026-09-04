@@ -57,7 +57,8 @@
     "sidebar": {
       "mainNav": "Main navigation",
       "mainLabel": "Main",
-      "attentionTitle": "{count} items need attention",
+      "attentionTitle": "{count} item needs attention | {count} items need attention",
+      "attentionAria": "{name}, {count} item needs attention | {name}, {count} items need attention",
       "demoMode": "DEMO MODE",
       "shortcutsHint": "Press {key} for shortcuts · {nav} then a key to navigate",
       "nav": {

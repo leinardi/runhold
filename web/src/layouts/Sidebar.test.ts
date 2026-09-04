@@ -1,0 +1,175 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+import Sidebar from './Sidebar.vue'
+import { makeTestI18n } from '@/test/i18n'
+
+const state = vi.hoisted(() => ({
+  problems: [] as { severity: 'danger' | 'warn' }[],
+  maintenanceCount: 0,
+  maintenanceHasError: false,
+  needsAttention: 0,
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ name: 'dashboard' }),
+}))
+
+// RouterLink is a global component registered by the router plugin, which this test does not
+// install; a plain anchor keeps the attributes the sidebar puts on the link.
+const RouterLink = {
+  props: ['to'],
+  template: '<a :href="to"><slot /></a>',
+}
+
+vi.mock('@/composables/useProblems', () => ({
+  useProblems: () => ({
+    problems: computed(() => state.problems),
+    count: computed(() => state.problems.length),
+  }),
+}))
+
+vi.mock('@/composables/useMaintenanceAttention', () => ({
+  useMaintenanceAttention: () => ({
+    count: computed(() => state.maintenanceCount),
+    hasError: computed(() => state.maintenanceHasError),
+  }),
+}))
+
+vi.mock('@tanstack/vue-query', () => ({
+  useQuery: () => ({
+    data: ref({
+      items: [],
+      total: 0,
+      projects: [],
+      counts: {
+        all: 0,
+        needsAttention: state.needsAttention,
+        updatesAvailable: 0,
+        releasesAvailable: 0,
+      },
+    }),
+  }),
+}))
+
+vi.mock('@/api/workloads', () => ({
+  workloadKeys: { list: (params?: unknown) => ['workloads', 'list', params ?? {}] },
+  listWorkloads: vi.fn(),
+}))
+
+function mountSidebar() {
+  return mount(Sidebar, { global: { components: { RouterLink }, plugins: [makeTestI18n()] } })
+}
+
+function link(wrapper: ReturnType<typeof mountSidebar>, name: string) {
+  return wrapper.findAll('a').find((anchor) => anchor.text().startsWith(name))!
+}
+
+// docs/features/ui/navigation.md, Attention-count badges.
+describe('Sidebar attention badges', () => {
+  beforeEach(() => {
+    state.problems = []
+    state.maintenanceCount = 0
+    state.maintenanceHasError = false
+    state.needsAttention = 0
+  })
+
+  // The badge exists to say something is wrong; a 0 says nothing, and the accessible name must not
+  // claim attention that nothing needs.
+  it('renders no badge, and no attention name, when nothing needs attention', async () => {
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(wrapper.findAll('.sidebar__count')).toHaveLength(0)
+    expect(link(wrapper, 'Dashboard').attributes('aria-label')).toBeUndefined()
+  })
+
+  it('badges the three exception surfaces and puts the count in the accessible name', async () => {
+    state.problems = [{ severity: 'warn' }, { severity: 'warn' }]
+    state.needsAttention = 3
+    state.maintenanceCount = 1
+
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Dashboard').find('.sidebar__count').text()).toBe('2')
+    expect(link(wrapper, 'Workloads').find('.sidebar__count').text()).toBe('3')
+    expect(link(wrapper, 'Maintenance').find('.sidebar__count').text()).toBe('1')
+
+    // A screen reader would otherwise read the badge as a bare number beside the destination — and
+    // the badge is hidden from it, or the count would be announced twice.
+    expect(link(wrapper, 'Workloads').attributes('aria-label'))
+      .toBe('Workloads, 3 items need attention')
+    expect(link(wrapper, 'Workloads').find('.sidebar__count').attributes('aria-hidden'))
+      .toBe('true')
+
+    // One item is one item.
+    expect(link(wrapper, 'Maintenance').attributes('aria-label'))
+      .toBe('Maintenance, 1 item needs attention')
+
+    // Inventories and logs never carry one: the badge counts problems, not rows.
+    for (const name of ['Containers', 'Resources', 'Nodes', 'Activity', 'Settings']) {
+      expect(link(wrapper, name).findAll('.sidebar__count')).toHaveLength(0)
+      expect(link(wrapper, name).attributes('aria-label')).toBeUndefined()
+    }
+  })
+
+  // Warn by default, error when a counted item is itself at error severity.
+  it('promotes the badge to error severity only where a counted item is one', async () => {
+    state.problems = [{ severity: 'danger' }]
+    state.maintenanceCount = 1
+    state.maintenanceHasError = false
+
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Dashboard').find('.sidebar__count').classes())
+      .toContain('sidebar__count--error')
+    // A partial run is a warning about part of a run, not a failure.
+    expect(link(wrapper, 'Maintenance').find('.sidebar__count').classes())
+      .not.toContain('sidebar__count--error')
+  })
+
+  // Every workload the server's needsAttention chip counts is a failed status or an active
+  // rollback, and both are danger everywhere else in the console. A warn badge here beside an error
+  // badge on Dashboard for the same failure would be the console disagreeing with itself.
+  it('treats any workload needing attention as an error', async () => {
+    state.needsAttention = 1
+
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Workloads').find('.sidebar__count').classes())
+      .toContain('sidebar__count--error')
+  })
+
+  it('promotes the maintenance badge when a counted run failed', async () => {
+    state.maintenanceCount = 2
+    state.maintenanceHasError = true
+
+    const wrapper = mountSidebar()
+    await flushPromises()
+
+    expect(link(wrapper, 'Maintenance').find('.sidebar__count').classes())
+      .toContain('sidebar__count--error')
+  })
+})
