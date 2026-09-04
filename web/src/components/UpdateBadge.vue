@@ -18,10 +18,11 @@
   -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertCircle, ArrowDownCircle, ArrowUpCircle, CheckCircle, Eye, KeyRound, Lock, Pin, ShieldAlert, Tag } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { useLongPress } from '@/composables/useLongPress'
 
 type UpdateStatus =
   | 'current'
@@ -123,14 +124,24 @@ const title = computed(() => {
   const withReason = props.reason ? `${base} — ${props.reason}` : base
   return decisionLabel.value ? `${withReason} · ${decisionLabel.value}` : withReason
 })
+
+// A badge whose only explanation is a hover tooltip explains nothing on a phone. Long-press is the
+// substitute viewports.md names, so the tooltip's open state is controlled here rather than left
+// entirely to hover.
+const tipOpen = ref(false)
+const longPress = useLongPress(() => { tipOpen.value = true })
 </script>
 
 <template>
+  <!-- disable-closing-trigger: Reka closes a tooltip on a click of its trigger, and the click that
+       follows a long press would shut the tooltip the press just opened. Nothing is lost on a
+       pointer that has hover — it still closes when the cursor leaves. -->
   <TooltipProvider
     v-if="config"
     :delay-duration="150"
+    :disable-closing-trigger="true"
   >
-    <Tooltip>
+    <Tooltip v-model:open="tipOpen">
       <TooltipTrigger as-child>
         <span
           class="update-badge"
@@ -139,6 +150,7 @@ const title = computed(() => {
           @click.stop
           @keydown.enter.stop
           @keydown.space.stop.prevent
+          v-on="longPress.handlers"
         >
           <component
             :is="config.icon"
@@ -158,6 +170,9 @@ const title = computed(() => {
 
 <style scoped>
 .update-badge {
+  /* A long press is a gesture here, not a text selection or a platform callout. */
+  user-select: none;
+  -webkit-touch-callout: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);

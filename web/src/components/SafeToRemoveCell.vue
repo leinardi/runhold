@@ -32,7 +32,7 @@
 -->
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Lock, CircleHelp } from '@lucide/vue'
 import {
@@ -41,6 +41,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useLongPress } from '@/composables/useLongPress'
 import type { components } from '@/api/types.gen'
 
 type SafeToRemove = components['schemas']['SafeToRemove']
@@ -71,19 +72,29 @@ const reason = computed(() =>
     ? (props.unknownReason ?? t('resources.safety.unknownFallback'))
     : '',
 )
+
+// The reason this pill gives is the whole answer to "why can I not remove this", and on a phone
+// there is no hover to ask with. Long-press is the substitute viewports.md names.
+const tipOpen = ref(false)
+const longPress = useLongPress(() => { tipOpen.value = true })
 </script>
 
 <template>
+  <!-- disable-closing-trigger: Reka closes a tooltip on a click of its trigger, and the click that
+       follows a long press would shut the tooltip the press just opened. Nothing is lost on a
+       pointer that has hover — it still closes when the cursor leaves. -->
   <TooltipProvider
     v-if="reason"
     :delay-duration="150"
+    :disable-closing-trigger="true"
   >
-    <Tooltip>
+    <Tooltip v-model:open="tipOpen">
       <TooltipTrigger as-child>
         <span
           class="safe"
           :class="view.cls"
           tabindex="0"
+          v-on="longPress.handlers"
         >
           <component
             :is="view.icon"

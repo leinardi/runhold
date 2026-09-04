@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TerminalSession from './TerminalSession.vue'
 import { makeTestI18n } from '@/test/i18n'
+import { COMPACT_QUERY } from '@/composables/useMediaQuery'
 import type { TerminalStreamHandlers } from '@/composables/useTerminalStream'
 
 const streamMocks = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ const xtermMocks = vi.hoisted(() => ({
   loadAddon: vi.fn(),
   onData: vi.fn(),
   reset: vi.fn(),
+  focus: vi.fn(),
   fit: vi.fn(),
 }))
 
@@ -57,6 +59,7 @@ vi.mock('@xterm/xterm', () => ({
       loadAddon: xtermMocks.loadAddon,
       onData: xtermMocks.onData,
       reset: xtermMocks.reset,
+      focus: xtermMocks.focus,
     }
   }),
 }))
@@ -182,5 +185,114 @@ describe('TerminalSession', () => {
     const wrapper = mountSession()
     wrapper.unmount()
     expect(streamMocks.close).toHaveBeenCalled()
+  })
+})
+
+// viewports.md: "xterm.js terminal: full-screen sheet on mobile; on-screen toolbar exposes Esc, Tab,
+// Ctrl, arrow keys". A soft keyboard has none of them, and a shell without Esc, Tab or Ctrl-C is not
+// one anyone can work in.
+describe('TerminalSession mobile key toolbar', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === COMPACT_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    lastHandlers = null
+    streamMocks.useTerminalStream.mockImplementation((_params: unknown, handlers: TerminalStreamHandlers) => {
+      lastHandlers = handlers
+      return { sendInput: streamMocks.sendInput, sendResize: streamMocks.sendResize, close: streamMocks.close }
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function runningSession() {
+    const wrapper = mountSession()
+    lastHandlers!.onStarted('/bin/sh')
+    await wrapper.vm.$nextTick()
+
+    return wrapper
+  }
+
+  function keyButton(wrapper: Awaited<ReturnType<typeof runningSession>>, label: string) {
+    return wrapper.findAll('.term-key').find((button) =>
+      button.text() === label || button.attributes('aria-label') === label)!
+  }
+
+  it('appears only once a session is running', async () => {
+    const wrapper = mountSession()
+    expect(wrapper.find('.term-keys').exists()).toBe(false)
+
+    lastHandlers!.onStarted('/bin/sh')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.term-keys').exists()).toBe(true)
+  })
+
+  it('sends the escape sequence a real key would', async () => {
+    const wrapper = await runningSession()
+
+    await keyButton(wrapper, 'Esc').trigger('click')
+    expect(streamMocks.sendInput).toHaveBeenCalledWith(new TextEncoder().encode('\u001b'))
+
+    // Focus goes back to the terminal after every toolbar press: a soft keyboard closes the moment
+    // its input loses focus, and an operator who tapped Esc wants to keep typing.
+    expect(xtermMocks.focus).toHaveBeenCalled()
+
+    await keyButton(wrapper, 'Tab').trigger('click')
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('\t'))
+
+    await keyButton(wrapper, 'Up arrow').trigger('click')
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('\u001b[A'))
+  })
+
+  // There is no chord to press on a touch screen: Ctrl arms the next key and disarms itself, and
+  // the key it applies to comes from the soft keyboard, which is why it is applied on the way in
+  // rather than by the toolbar.
+  it('arms Ctrl for the next key typed, then disarms', async () => {
+    const wrapper = await runningSession()
+    const onDataCb = xtermMocks.onData.mock.calls[0][0] as (data: string) => void
+
+    await keyButton(wrapper, 'Ctrl').trigger('click')
+    expect(keyButton(wrapper, 'Ctrl').attributes('aria-pressed')).toBe('true')
+
+    onDataCb('c')
+    // 0x03 — the control character for C, which is what Ctrl-C is.
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('\u0003'))
+
+    await wrapper.vm.$nextTick()
+    expect(keyButton(wrapper, 'Ctrl').attributes('aria-pressed')).toBe('false')
+
+    onDataCb('c')
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('c'))
+  })
+
+  // Ctrl means nothing for an arrow key. Spending the modifier on it would leave the operator
+  // typing the next key unmodified without knowing the armed Ctrl had gone.
+  it('keeps Ctrl armed for a key it cannot modify', async () => {
+    const wrapper = await runningSession()
+
+    await keyButton(wrapper, 'Ctrl').trigger('click')
+    await keyButton(wrapper, 'Up arrow').trigger('click')
+
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('\u001b[A'))
+    expect(keyButton(wrapper, 'Ctrl').attributes('aria-pressed')).toBe('true')
+  })
+
+  // A character that uppercases to two would otherwise be read as its first letter — 0x13 is XOFF,
+  // which freezes the terminal's output and looks like a hang.
+  it('sends a character Ctrl cannot modify as typed', async () => {
+    const wrapper = await runningSession()
+    const onDataCb = xtermMocks.onData.mock.calls[0][0] as (data: string) => void
+
+    await keyButton(wrapper, 'Ctrl').trigger('click')
+    onDataCb('ß')
+
+    expect(streamMocks.sendInput).toHaveBeenLastCalledWith(new TextEncoder().encode('ß'))
   })
 })

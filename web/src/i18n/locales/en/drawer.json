@@ -58,7 +58,17 @@
       "taskLabel": "task",
       "taskSelectAriaLabel": "Terminal target task",
       "chooseTask": "Choose a task…",
-      "chooseTaskPrompt": "Choose a task above to attach a terminal session."
+      "chooseTaskPrompt": "Choose a task above to attach a terminal session.",
+      "keysAriaLabel": "Terminal keys",
+      "key": {
+        "esc": "Esc",
+        "tab": "Tab",
+        "ctrl": "Ctrl",
+        "left": "Left arrow",
+        "right": "Right arrow",
+        "up": "Up arrow",
+        "down": "Down arrow"
+      }
     },
     "inspect": {
       "sectionAriaLabel": "Inspect JSON",

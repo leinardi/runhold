@@ -111,14 +111,25 @@ Surfaces that cannot trivially reflow need explicit mobile design:
 - **Audit log filters:** filter chips collapse into a bottom-sheet form on mobile.
 - **Action bar:** desktop sticky bar becomes a fixed bottom action bar on mobile, with the primary safe action exposed and the rest in a menu.
 
+Implemented at ≤ 768 px in `components/detail/DetailActionBar.vue` (fixed bottom bar, primary safe
+action plus an overflow sheet), `components/FilterSheet.vue` (filters behind a "Filters (n)" button),
+`components/TerminalSession.vue` (the on-screen key row) and `components/RuntimeDrawer.vue` (the
+replica picker as a full-screen list). All four read the same breakpoint through
+`composables/useMediaQuery.ts` rather than restating it.
+
 ## Touch Targets and Gestures
 
 - Minimum touch target: **44 × 44 px** on mobile.
 - Hover-only affordances must have a touch equivalent — typically a tap to reveal, or a swipe.
 - Suggested gestures:
-    - Swipe-left on a list row reveals quick actions.
-    - Swipe-down from the top of a full-sheet panel dismisses it.
-    - Long-press on a status badge opens its explanation tooltip (mobile substitute for hover).
+    - Swipe-left on a list row reveals quick actions. **Not implemented.** A card's actions are
+      already on the card, and a hidden gesture that removes a workload is not one to add before
+      there is a reason to.
+    - Swipe-down from the top of a full-sheet panel dismisses it — `composables/useSwipeDismiss.ts`,
+      on the header rather than the body, since the content of a sheet scrolls.
+    - Long-press on a status badge opens its explanation tooltip (mobile substitute for hover) —
+      `composables/useLongPress.ts`, on the two pills whose whole point is the explanation they
+      carry: `UpdateBadge` and `SafeToRemoveCell`.
 
 ## Dangerous-Action Preflight
 

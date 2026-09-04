@@ -35,6 +35,7 @@ import { SlidersHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useIsCompact } from '@/composables/useMediaQuery'
+import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 
 withDefaults(defineProps<{
   // What the sheet is called, and the accessible name of the group the chips form.
@@ -54,6 +55,10 @@ const isOpen = ref(false)
 function close() {
   isOpen.value = false
 }
+
+// "Swipe-down from the top of a full-sheet panel dismisses it" (viewports.md). On the header, not
+// the body: the chips inside scroll.
+const swipe = useSwipeDismiss(close)
 </script>
 
 <template>
@@ -74,7 +79,10 @@ function close() {
         </Button>
       </SheetTrigger>
       <SheetContent side="bottom">
-        <SheetHeader>
+        <SheetHeader
+          class="filtersheet__header"
+          v-on="swipe.handlers"
+        >
           <SheetTitle>{{ label }}</SheetTitle>
         </SheetHeader>
 
@@ -103,6 +111,11 @@ function close() {
 <style scoped>
 .filtersheet__trigger {
   min-height: 44px;
+}
+
+/* The header is the swipe handle, so it takes the whole pointer sequence rather than scrolling. */
+.filtersheet__header {
+  touch-action: none;
 }
 
 .filtersheet__body {

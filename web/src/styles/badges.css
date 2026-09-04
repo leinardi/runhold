@@ -215,6 +215,10 @@
   align-items: center;
   gap: var(--space-1-5);
   font-size: var(--text-caption);
+  /* A long press on this pill opens its explanation (viewports.md), so it is a gesture target
+     rather than text to select or a platform callout to raise. */
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .safe.yes {

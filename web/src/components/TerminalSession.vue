@@ -19,8 +19,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { Loader2, PowerOff, TriangleAlert } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Loader2, PowerOff, TriangleAlert } from '@lucide/vue'
 import { useTerminalStream, type TerminalStreamHandle } from '@/composables/useTerminalStream'
+import { useIsCompact } from '@/composables/useMediaQuery'
 import '@xterm/xterm/css/xterm.css'
 
 const props = defineProps<{
@@ -38,6 +39,15 @@ const exitCode = ref<number | null>(null)
 const exitReason = ref('')
 const errorMessage = ref('')
 const customCmd = ref('')
+
+// The on-screen key row viewports.md asks for on a phone: "on-screen toolbar exposes Esc, Tab,
+// Ctrl, arrow keys". A soft keyboard has none of them, and a shell without Esc, Tab or Ctrl-C is
+// not a shell anyone can work in.
+const isCompact = useIsCompact()
+
+// Sticky, not held: there is no chord to press on a touch screen, so Ctrl arms the next key and
+// then disarms itself — the modifier the operator can actually reach.
+const ctrlArmed = ref(false)
 
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
@@ -102,6 +112,65 @@ function connect(cmd?: string) {
   )
 }
 
+// Everything the toolbar sends goes through the same path as a keystroke typed into the terminal:
+// the session's input stream. Nothing here writes to the local screen — what appears is whatever
+// the process on the other end echoes back, exactly as for a physical key.
+function sendInput(data: string) {
+  if (phase.value !== 'running') return
+
+  handle?.sendInput(new TextEncoder().encode(data))
+}
+
+// The keys Ctrl means something for, matched as written rather than by arithmetic on a code point:
+// uppercasing first and then measuring would treat a character that uppercases to two (German ß,
+// say) as its first letter and send that letter's control code — 0x13 is XOFF, which freezes the
+// terminal's output and looks like a hang.
+const CONTROLLABLE_KEY = /^[a-zA-Z@[\\\]^_]$/
+
+// The control character for a key, per the ASCII rule the terminal itself uses: Ctrl-C is 0x03
+// because C is 0x43.
+function controlCharacter(data: string): string | null {
+  if (!CONTROLLABLE_KEY.test(data)) return null
+
+  return String.fromCharCode(data.toUpperCase().charCodeAt(0) - 64)
+}
+
+function sendKey(data: string) {
+  if (phase.value !== 'running') return
+
+  if (!ctrlArmed.value) {
+    sendInput(data)
+
+    return
+  }
+
+  const control = controlCharacter(data)
+  if (control === null) {
+    // Ctrl means nothing for this key — an arrow, a paste, a character outside the control range.
+    // Send it as typed and stay armed: the operator asked for a modifier and has not spent it yet,
+    // and silently discarding it would leave them typing the next key unmodified without knowing.
+    sendInput(data)
+
+    return
+  }
+
+  ctrlArmed.value = false
+  sendInput(control)
+}
+
+// Focus goes back to the terminal after every toolbar press, and the press itself never takes it:
+// a soft keyboard closes the moment its input loses focus, and an operator who tapped Esc wants to
+// keep typing.
+function toolbarKey(data: string) {
+  sendKey(data)
+  term?.focus()
+}
+
+function toggleCtrl() {
+  ctrlArmed.value = !ctrlArmed.value
+  term?.focus()
+}
+
 function runCustomCommand() {
   if (!customCmd.value.trim()) return
   connect(customCmd.value.trim())
@@ -118,8 +187,10 @@ onMounted(() => {
   if (termEl.value) term.open(termEl.value)
   fit()
 
+  // Armed Ctrl applies to the next key from any source, the soft keyboard included — which is the
+  // whole point: the toolbar has no letters on it.
   term.onData((data) => {
-    if (phase.value === 'running') handle?.sendInput(new TextEncoder().encode(data))
+    sendKey(data)
   })
 
   resizeObserver = new ResizeObserver(() => fit())
@@ -141,6 +212,90 @@ onBeforeUnmount(() => {
       ref="termEl"
       class="term-canvas"
     />
+
+    <div
+      v-if="isCompact && phase === 'running'"
+      class="term-keys"
+      role="group"
+      :aria-label="t('drawer.terminal.keysAriaLabel')"
+    >
+      <button
+        type="button"
+        class="term-key"
+        @mousedown.prevent
+        @click="toolbarKey('\u001b')"
+      >
+        {{ t('drawer.terminal.key.esc') }}
+      </button>
+      <button
+        type="button"
+        class="term-key"
+        @mousedown.prevent
+        @click="toolbarKey('\t')"
+      >
+        {{ t('drawer.terminal.key.tab') }}
+      </button>
+      <button
+        type="button"
+        class="term-key"
+        :class="{ 'term-key--armed': ctrlArmed }"
+        :aria-pressed="ctrlArmed"
+        @mousedown.prevent
+        @click="toggleCtrl"
+      >
+        {{ t('drawer.terminal.key.ctrl') }}
+      </button>
+      <!-- The arrows are icons, with the words in each button's accessible name: the glyph is the
+           key as it is printed on a keyboard, and there is nothing to translate about it. -->
+      <button
+        type="button"
+        class="term-key"
+        :aria-label="t('drawer.terminal.key.left')"
+        @mousedown.prevent
+        @click="toolbarKey('\u001b[D')"
+      >
+        <ArrowLeft
+          :size="16"
+          aria-hidden="true"
+        />
+      </button>
+      <button
+        type="button"
+        class="term-key"
+        :aria-label="t('drawer.terminal.key.down')"
+        @mousedown.prevent
+        @click="toolbarKey('\u001b[B')"
+      >
+        <ArrowDown
+          :size="16"
+          aria-hidden="true"
+        />
+      </button>
+      <button
+        type="button"
+        class="term-key"
+        :aria-label="t('drawer.terminal.key.up')"
+        @mousedown.prevent
+        @click="toolbarKey('\u001b[A')"
+      >
+        <ArrowUp
+          :size="16"
+          aria-hidden="true"
+        />
+      </button>
+      <button
+        type="button"
+        class="term-key"
+        :aria-label="t('drawer.terminal.key.right')"
+        @mousedown.prevent
+        @click="toolbarKey('\u001b[C')"
+      >
+        <ArrowRight
+          :size="16"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
     <div
       v-if="phase === 'connecting'"
       class="term-overlay"
@@ -226,6 +381,40 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.term-keys {
+  display: flex;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-2-5);
+  padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  overflow-x: auto;
+}
+
+.term-key {
+  flex: 1 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* Armed Ctrl has to be visible: the operator is holding a modifier they cannot feel. */
+.term-key--armed {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-fg);
+}
+
+.term-key:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .term-session {
   position: relative;
   min-height: 0;

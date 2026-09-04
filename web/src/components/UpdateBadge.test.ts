@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import UpdateBadge from './UpdateBadge.vue'
 import { makeTestI18n } from '@/test/i18n'
@@ -139,5 +139,46 @@ describe('UpdateBadge event propagation inside a clickable card', () => {
     wrapper.find('.update-badge').element.dispatchEvent(evt)
 
     expect(evt.defaultPrevented).toBe(true)
+  })
+})
+
+// viewports.md: a long press is the mobile substitute for hover on a badge whose whole point is the
+// explanation it carries. The press ends in a click, and a tooltip that closed on that click would
+// flash and vanish — which is why the trigger does not close it.
+describe('UpdateBadge long press', () => {
+  it('opens the explanation on a held press and keeps it open when the finger lifts', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mount(UpdateBadge, {
+      props: { updateStatus: 'major-available' },
+      global: { plugins: [makeTestI18n()] },
+      attachTo: document.body,
+    })
+
+    const badge = wrapper.get('.update-badge')
+    badge.element.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), {
+      pointerType: 'touch', clientX: 0, clientY: 0,
+    }))
+
+    // Nothing yet: a tap is not a press.
+    vi.advanceTimersByTime(100)
+    expect(document.body.textContent).not.toContain('informational')
+
+    vi.advanceTimersByTime(600)
+    vi.useRealTimers()
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('informational')
+
+    // The click the browser dispatches when the finger lifts must not take it away again.
+    badge.element.dispatchEvent(Object.assign(new Event('pointerup', { bubbles: true }), {
+      pointerType: 'touch',
+    }))
+    await badge.trigger('click')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('informational')
+
+    wrapper.unmount()
   })
 })

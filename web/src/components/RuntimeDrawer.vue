@@ -52,6 +52,9 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { useShortcutContext, type ShortcutEntityType } from '@/composables/useShortcutContext'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { useIsCompact } from '@/composables/useMediaQuery'
+import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 import { containerActions, workloadActions } from '@/actions/actionDefs'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
@@ -482,6 +485,22 @@ function onKeyDown(event: KeyboardEvent) {
 // drawer to full screen and swallowing the key.
 const contentRef = useTemplateRef<ComponentPublicInstance>('contentRef')
 const shortcuts = useShortcutContext()
+const isCompact = useIsCompact()
+
+// The replica picker, on a phone. Closing it is what enters the terminal, so the swipe that
+// dismisses a full sheet has to leave the choice untouched — it only closes.
+const replicaSheetOpen = ref(false)
+const replicaSwipe = useSwipeDismiss(() => { replicaSheetOpen.value = false })
+
+const selectedReplicaLabel = computed(() =>
+  terminalContainers.value.find((option) => option.containerId === terminalContainerId.value)?.label
+  ?? t('drawer.terminal.chooseTask'),
+)
+
+function selectReplica(containerId: string) {
+  terminalContainerId.value = containerId
+  replicaSheetOpen.value = false
+}
 
 function contentElement(): Element | null {
   return (contentRef.value?.$el as Element | undefined) ?? null
@@ -538,6 +557,7 @@ watch(
   ([open, tab], [, , prevType, prevId]) => {
     if (!open) {
       fullScreen.value = false
+      replicaSheetOpen.value = false
       copied.value = false
       return
     }
@@ -919,6 +939,55 @@ onUnmounted(() => {
             >
               {{ t('drawer.terminal.noRunningTask') }}
             </div>
+            <!-- viewports.md: "desktop dropdown becomes a full-screen list on mobile; user picks
+                 the replica, then enters terminal". A select on a phone opens the platform's own
+                 picker over the terminal, and picking a replica is a decision worth a screen: the
+                 labels are task names that do not fit a dropdown line. -->
+            <div
+              v-else-if="terminalContainers.length > 1 && isCompact"
+              class="runtime-toolbar term-toolbar"
+            >
+              <Sheet v-model:open="replicaSheetOpen">
+                <SheetTrigger as-child>
+                  <button
+                    type="button"
+                    class="replica-trigger"
+                  >
+                    <span class="faint">{{ t('drawer.terminal.taskLabel') }}</span>
+                    <span class="replica-trigger__value">{{ selectedReplicaLabel }}</span>
+                  </button>
+                </SheetTrigger>
+                <!-- Geometry as utilities rather than a scoped rule: the sheet's content is
+                     teleported to the body and never carries this component's scope id, so a
+                     scoped selector would match nothing. -->
+                <SheetContent
+                  side="bottom"
+                  class="top-0 h-dvh flex flex-col"
+                >
+                  <SheetHeader
+                    class="replica-sheet__header"
+                    v-on="replicaSwipe.handlers"
+                  >
+                    <SheetTitle>{{ t('drawer.terminal.chooseTask') }}</SheetTitle>
+                  </SheetHeader>
+                  <ul class="replica-list">
+                    <li
+                      v-for="option in terminalContainers"
+                      :key="option.containerId"
+                    >
+                      <button
+                        type="button"
+                        class="replica-list__item"
+                        :class="{ 'replica-list__item--active': option.containerId === terminalContainerId }"
+                        @click="selectReplica(option.containerId)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    </li>
+                  </ul>
+                </SheetContent>
+              </Sheet>
+            </div>
             <div
               v-else-if="terminalContainers.length > 1"
               class="runtime-toolbar term-toolbar"
@@ -1068,6 +1137,67 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* The replica picker on a phone: a full-screen list rather than a dropdown, per viewports.md. */
+.replica-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  width: 100%;
+  padding: 0 var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.replica-trigger__value {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The header is the swipe handle, so it takes the whole pointer sequence rather than scrolling. */
+.replica-sheet__header {
+  touch-action: none;
+}
+
+.replica-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) 0 env(safe-area-inset-bottom, 0px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.replica-list__item {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.replica-list__item--active {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+}
+
+.replica-list__item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 .runtime-scrim {
   position: fixed;
   inset: 0;
