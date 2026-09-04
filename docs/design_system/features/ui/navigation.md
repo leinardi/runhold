@@ -36,7 +36,7 @@ Eligible items and what each badge counts:
 
 | Sidebar item | Counts |
 | --- | --- |
-| Dashboard | Total rows in the dashboard's **Problems** section (services with failed tasks, services that rolled back, unhealthy containers, agents offline, image-refresh failures, registry-auth failures, prune failures, nodes with disk pressure). |
+| Dashboard | The `total` from `GET /api/problems` — the same projection the dashboard's **Problems** section renders, so the badge and the list can never disagree (services short of replicas, with failed tasks or rolling back, unhealthy or restarting containers, agents offline, image-refresh failures, registry auth/check failures, prune failures, nodes with disk pressure). |
 | Workloads | Workloads whose status would land them in the **Needs attention** filter on the Workloads list. |
 | Maintenance | Scheduled jobs whose last run failed or was skipped due to an error condition. |
 | Activity | Never. Activity is a log, not an exception surface. |

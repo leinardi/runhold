@@ -24,6 +24,7 @@ import { useI18n } from 'vue-i18n'
 import { Server, Boxes, Box, FileJson, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import type { Node } from '@/api/nodes'
+import { formatBytes } from '@/lib/pruneFormat'
 import AgentPill from './AgentPill.vue'
 import RuntimeDrawer from './RuntimeDrawer.vue'
 
@@ -37,6 +38,11 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
   node: Node
+  // The disk-pressure verdict for this node, as the problems projection reported it — the page
+  // passes it in rather than the card comparing a percentage itself. The thresholds are controller
+  // config, and a card that computed its own answer would disagree with the dashboard row for the
+  // same node the first time an operator retuned them.
+  diskPressure?: 'danger' | 'warn'
 }>()
 
 const router = useRouter()
@@ -44,6 +50,14 @@ const router = useRouter()
 const isOffline = computed(() => props.node.agentStatus === 'offline')
 const isLeader = computed(() => props.node.managerStatus === 'leader')
 const showInspect = ref(false)
+
+const pressure = computed(() => (isOffline.value ? undefined : props.diskPressure))
+
+// An offline agent's last reading is stale by definition, and the card says so rather than showing
+// a number that stopped being true when the heartbeat did.
+const disk = computed(() => (isOffline.value ? undefined : props.node.telemetry))
+const usedPercent = computed(() => disk.value?.diskUsedPercent ?? null)
+const reclaimableBytes = computed(() => disk.value?.reclaimableBytes ?? null)
 
 function navigateToDetail() {
   void router.push(`/nodes/${props.node.nodeId}`)
@@ -100,25 +114,45 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
       />
     </div>
 
-    <!-- Disk gauge (no disk data in API yet — show empty bar) -->
+    <!-- Disk gauge — the reading this node's own agent took; empty until one arrives -->
     <div class="ncard-disk">
       <div class="bar-row">
         <div class="lab">
-          <span>{{ t('nodes.card.disk') }}</span>
-          <span class="mono">{{ isOffline ? t('nodes.card.diskUnknown') : '—' }}</span>
+          <span>
+            {{ t('nodes.card.disk') }}
+            <span
+              v-if="pressure"
+              class="pressure-tag"
+              :class="pressure"
+              :title="pressure === 'danger'
+                ? t('nodes.card.diskPressure.dangerTitle')
+                : t('nodes.card.diskPressure.warnTitle')"
+            >{{ pressure === 'danger'
+              ? t('nodes.card.diskPressure.danger')
+              : t('nodes.card.diskPressure.warn') }}</span>
+          </span>
+          <span class="mono">{{
+            isOffline
+              ? t('nodes.card.diskUnknown')
+              : usedPercent === null ? '—' : t('nodes.card.diskUsedPercent', { percent: Math.round(usedPercent) })
+          }}</span>
         </div>
         <div
           class="gauge"
           aria-hidden="true"
         >
-          <i />
+          <i
+            v-if="usedPercent !== null"
+            :class="pressure ? `gauge--${pressure}` : undefined"
+            :style="{ width: `${Math.min(100, Math.max(0, usedPercent))}%` }"
+          />
         </div>
         <div class="lab">
           <span class="faint">{{ isOffline ? t('nodes.card.diskOfflineStale') : t('nodes.card.diskReclaimable') }}</span>
           <span
             class="mono"
-            :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--fg)' }"
-          >—</span>
+            :class="{ faint: isOffline }"
+          >{{ reclaimableBytes === null ? '—' : formatBytes(reclaimableBytes) }}</span>
         </div>
       </div>
     </div>
@@ -320,6 +354,40 @@ function toAgentStatus(s: string | null | undefined): AgentStatus {
   display: block;
   height: 100%;
   border-radius: var(--radius-full);
+  background: var(--fg-faint);
+}
+
+.gauge i.gauge--warn {
+  background: var(--warn);
+}
+
+.gauge i.gauge--danger {
+  background: var(--danger);
+}
+
+/* Color alone never carries the verdict: the tag spells it out beside the gauge. */
+.pressure-tag {
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  border: 1px solid;
+  border-radius: var(--radius-xs);
+  padding: 1px var(--space-1-5);
+  margin-left: var(--space-1-5);
+}
+
+.pressure-tag.warn {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.pressure-tag.danger {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
 .ncard-stats {

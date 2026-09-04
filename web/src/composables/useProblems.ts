@@ -20,278 +20,147 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { CircleX, ImageOff, Trash2, Undo2, WifiOff } from '@lucide/vue'
-import { formatRelative } from '@/composables/useTimeFormat'
-import { serviceKeys, listServices } from '@/api/services'
-import type { Service } from '@/api/services'
-import { agentKeys, listAgents } from '@/api/agents'
-import type { Agent } from '@/api/agents'
-import { imageKeys, listImages, listFailedImageRefreshHistory } from '@/api/images'
-import type { Image, RefreshHistoryList } from '@/api/images'
-import { listJobs, maintenanceKeys } from '@/api/maintenance'
-import type { Job } from '@/api/maintenance'
-import { isActiveRollback } from '@/lib/serviceStatus'
+import { useI18n } from 'vue-i18n'
+import { CircleX, HardDrive, ImageOff, RefreshCw, ShieldAlert, Trash2, Undo2, WifiOff } from '@lucide/vue'
+import type { Component } from 'vue'
+import { listProblems, problemKeys } from '@/api/problems'
+import type { Problem, ProblemKind } from '@/api/problems'
 
-type Problem = {
-  icon: typeof WifiOff
-  severity: 'danger' | 'warn'
+// DisplayProblem is one API problem prepared for a row: the icon and tag the console renders it
+// with, and where clicking it goes. Everything else — what is wrong, how bad it is, since when — is
+// the controller's answer and is passed through untouched. The browser no longer decides what a
+// problem is; ui/dashboard.md makes that the projection's job so that the sidebar count, the
+// dashboard list and the node badges cannot disagree with each other.
+interface DisplayProblem {
+  id: string
+  icon: Component
+  severity: Problem['severity']
   title: string
   detail: string
   kind: string
   navigate: () => void
 }
 
+const KIND_ICONS: Record<ProblemKind, Component> = {
+  replica_deficit: CircleX,
+  task_failed: CircleX,
+  rollback_active: Undo2,
+  container_unhealthy: ShieldAlert,
+  container_restarting: RefreshCw,
+  agent_offline: WifiOff,
+  image_refresh_failed: ImageOff,
+  registry_auth_failed: ImageOff,
+  registry_check_failed: ImageOff,
+  prune_failed: Trash2,
+  node_disk_pressure: HardDrive,
+}
+
+type Translate = (key: string) => string
+
+// The tag pill each kind renders with. Every key is written out at its own call site rather than
+// interpolated from the kind: a key assembled at runtime is one no linter can check and no
+// translator can find. The switch is exhaustive over the API enum, so a kind added upstream fails
+// typecheck here instead of rendering a raw snake_case token at an operator.
 // fallow-ignore-next-line complexity
-function serviceProblem(svc: Service, navigate: (id: string) => void): Problem | undefined {
-  const isJob = svc.mode === 'replicated-job' || svc.mode === 'global-job'
-  const desired = svc.replicasDesired ?? 0
-  const running = svc.replicasRunning ?? 0
-  const hasDeficit = !isJob && desired > 0 && running < desired
-  const rollbackPhase = svc.forensics?.rollbackPhase
-
-  if (isActiveRollback(svc)) {
-    const deficitDetail = hasDeficit ? ` · ${running}/${desired} replicas running` : ''
-    return {
-      icon: Undo2,
-      severity: 'danger',
-      title: svc.name,
-      detail: `rollback ${rollbackPhase}${deficitDetail}`,
-      kind: `rollback ${rollbackPhase}`,
-      navigate: () => navigate(svc.serviceId),
-    }
-  }
-
-  if (!hasDeficit) return undefined
-  const failureReason = svc.forensics?.failures?.[0]?.reason
-  return {
-    icon: CircleX,
-    severity: 'danger',
-    title: svc.name,
-    detail: `${running}/${desired} replicas running${failureReason ? ` · ${failureReason}` : ''}`,
-    kind: 'replica deficit',
-    navigate: () => navigate(svc.serviceId),
+function kindLabel(kind: ProblemKind, t: Translate): string {
+  switch (kind) {
+    case 'replica_deficit': return t('dashboard.page.problemKind.replicaDeficit')
+    case 'task_failed': return t('dashboard.page.problemKind.taskFailed')
+    case 'rollback_active': return t('dashboard.page.problemKind.rollbackActive')
+    case 'container_unhealthy': return t('dashboard.page.problemKind.containerUnhealthy')
+    case 'container_restarting': return t('dashboard.page.problemKind.containerRestarting')
+    case 'agent_offline': return t('dashboard.page.problemKind.agentOffline')
+    case 'image_refresh_failed': return t('dashboard.page.problemKind.imageRefreshFailed')
+    case 'registry_auth_failed': return t('dashboard.page.problemKind.registryAuthFailed')
+    case 'registry_check_failed': return t('dashboard.page.problemKind.registryCheckFailed')
+    case 'prune_failed': return t('dashboard.page.problemKind.pruneFailed')
+    case 'node_disk_pressure': return t('dashboard.page.problemKind.nodeDiskPressure')
   }
 }
 
-function serviceProblems(services: Service[], navigate: (id: string) => void): Problem[] {
-  return services.map((svc) => serviceProblem(svc, navigate)).filter((problem) => problem !== undefined)
-}
-
-function agentOfflineProblems(agents: Agent[], navigate: (nodeId?: string | null) => void): Problem[] {
-  return agents
-    .filter((a) => a.status === 'offline')
-    .map((a) => ({
-      icon: WifiOff,
-      severity: 'warn' as const,
-      title: a.displayName || a.hostname,
-      detail: a.lastSeenAt ? `agent offline · last contact ${formatRelative(a.lastSeenAt)}` : 'agent offline',
-      kind: 'agent offline',
-      navigate: () => navigate(a.nodeId),
-    }))
-}
-
-// fallow-ignore-next-line complexity
-function pruneFailureProblem(job: Job, navigate: (name: string) => void): Problem | undefined {
-  const run = job.lastRun
-  if (job.type !== 'prune' || !run || (run.status !== 'failed' && run.status !== 'partial')) return undefined
-  const failed = run.summary?.failed
-  const age = ` · ${formatRelative(run.startedAt)}`
-  return {
-    icon: Trash2,
-    severity: run.status === 'failed' ? 'danger' : 'warn',
-    title: job.name,
-    detail: failed
-      ? `prune ${run.status} · ${failed} target${failed === 1 ? '' : 's'} failed${age}`
-      : `prune ${run.status}${age}`,
-    kind: 'prune failure',
-    navigate: () => navigate(job.name),
+// problemRoute is where a row takes the operator: the surface that shows the thing that is wrong,
+// not a filtered list of problems. An offline agent goes to its node, because the node page is
+// where its disabled actions and its heartbeat are (ui/dashboard.md).
+function problemRoute(problem: Problem): string {
+  switch (problem.targetType) {
+    case 'service':
+      return `/workloads/${problem.targetId}`
+    case 'compose_service':
+      return `/workloads/${encodeURIComponent(problem.targetId)}`
+    case 'container':
+      return `/containers/${problem.targetId}`
+    case 'node':
+      return `/nodes/${problem.targetId}`
+    case 'agent':
+      // An agent has no page of its own; the node it runs on is what an operator acts on.
+      return problem.nodeId ? `/nodes/${problem.nodeId}` : '/nodes'
+    case 'job':
+      return `/maintenance/${encodeURIComponent(problem.targetId)}`
+    case 'image':
+      return '/resources/images'
   }
-}
-
-function pruneFailureProblems(jobs: Job[], navigate: (name: string) => void): Problem[] {
-  return jobs.map((job) => pruneFailureProblem(job, navigate)).filter((problem) => problem !== undefined)
-}
-
-function imageAuthFailedProblems(images: Image[], navigate: () => void): Problem[] {
-  return images
-    .filter((img) => img.updateState === 'auth-failed')
-    .map((img) => ({
-      icon: ImageOff,
-      severity: 'warn' as const,
-      title: img.imageRef,
-      detail: img.failureDetail ?? 'registry auth failed',
-      kind: 'registry auth failed',
-      navigate,
-    }))
-}
-
-function imageRegistryErrorProblems(images: Image[], navigate: () => void): Problem[] {
-  const errorStates = ['forbidden', 'registry-error', 'manifest-mismatch', 'no-credential']
-  return images
-    .filter((img) => img.updateState != null && errorStates.includes(img.updateState))
-    .map((img) => ({
-      icon: ImageOff,
-      severity: 'warn' as const,
-      title: img.imageRef,
-      detail: img.failureDetail ?? `registry check failed (${img.updateState})`,
-      kind: `registry check failed (${img.updateState})`,
-      navigate,
-    }))
-}
-
-// refreshFailureUpdateState mirrors internal/imagecheck.FailureState: a refresh-history entry
-// records a failureClass (the image_update_history / RefreshRun outcome vocabulary), while
-// current image state is reported as an updateState — different vocabularies for the same
-// underlying registry problem. Mapping lets the caller tell "the history entry documents the same
-// problem the image currently has" apart from "the history entry is for something else / stale".
-function refreshFailureUpdateState(failureClass: string | null | undefined): string | undefined {
-  switch (failureClass) {
-    case 'auth': return 'auth-failed'
-    case 'forbidden': return 'forbidden'
-    case 'manifest_mismatch': return 'manifest-mismatch'
-    case 'no_credential': return 'no-credential'
-    case 'not_found':
-    case 'rate_limited':
-    case 'tls':
-    case 'transport':
-      return 'registry-error'
-    default:
-      return undefined
-  }
-}
-
-// This feed lists every refresh that needs looking at, which since the outcome vocabulary grew is
-// no longer only the failures. A `timeout` is precisely the case where Runhold cannot say the
-// refresh failed — it may well have taken effect — and a `partial` half-landed, so both get their
-// own words rather than being announced as failures on the one surface an operator reads first.
-function refreshOutcomeKind(outcome: string): string {
-  switch (outcome) {
-    case 'partial': return 'refresh partially applied'
-    case 'timeout': return 'refresh outcome unknown'
-    default: return 'refresh failed'
-  }
-}
-
-function refreshOutcomeDetail(
-  outcome: string,
-  failureClass: string | null | undefined,
-  failureDetail: string | null | undefined,
-): string {
-  // A timeout is the one outcome whose recorded detail is the mechanical text that produced it
-  // ("agent action timed out"), which is exactly what does not tell an operator what they need to
-  // know — that the refresh may have taken effect anyway. Everywhere else the recorded detail is
-  // the specific one and wins.
-  if (outcome === 'timeout') return 'the refresh may or may not have taken effect'
-  if (failureDetail) return failureDetail
-  if (outcome === 'partial') return 'some instances refreshed and some did not'
-  return `digest refresh failed (${failureClass ?? 'unknown'})`
-}
-
-function imageRefreshFailureProblems(
-  history: RefreshHistoryList | undefined,
-  navigate: () => void,
-): { problems: Problem[]; refs: Map<string, Set<string | undefined>> } {
-  if (!history) return { problems: [], refs: new Map() }
-  const seen = new Set<string>()
-  // Maps imageRef to the set of equivalent updateStates seen across every history entry for that
-  // ref, so the caller can suppress a current registry-check problem only when it is one of the
-  // *same* failures a refresh attempt hit. A Set, not a single value: multiple services can share
-  // one imageRef with different failure classes, and a single-value map would let whichever
-  // service's entry is processed last silently overwrite the others — making suppression depend
-  // on history ordering rather than on what actually failed.
-  const refs = new Map<string, Set<string | undefined>>()
-  const problems = history.items
-    .filter((run) => {
-      // Deduplicated by target, not by service ID: a Compose workload has no service ID, so
-      // keying off one would collapse every such run into a single undefined entry and hide all
-      // but the first.
-      if (seen.has(run.targetId)) return false
-      seen.add(run.targetId)
-
-      const states = refs.get(run.imageRef) ?? new Set<string | undefined>()
-      states.add(refreshFailureUpdateState(run.failureClass))
-      refs.set(run.imageRef, states)
-
-      return true
-    })
-    .map((run) => {
-      const base = refreshOutcomeDetail(run.outcome, run.failureClass, run.failureDetail)
-      const detail = run.startedAt ? `${base} · ${formatRelative(run.startedAt)}` : base
-      return {
-        icon: ImageOff,
-        severity: 'warn' as const,
-        title: run.imageRef,
-        detail,
-        kind: refreshOutcomeKind(run.outcome),
-        navigate,
-      }
-    })
-  return { problems, refs }
 }
 
 export function useProblems() {
   const router = useRouter()
+  const { t } = useI18n()
 
-  const { data: servicesData } = useQuery({
-    queryKey: serviceKeys.list(),
-    queryFn: ({ signal }) => listServices({ limit: 200 }, signal),
+  const { data, isPending, isError } = useQuery({
+    queryKey: problemKeys.list(),
+    queryFn: ({ signal }) => listProblems(signal),
+    // The event stream invalidates this on anything that announces itself, which is most of what
+    // the projection reads. Disk telemetry is the exception: it rides the agent heartbeat and
+    // publishes no event, so on a quiet cluster a node crossing its threshold would otherwise reach
+    // the always-mounted sidebar badge only when something unrelated happened to fire. A bounded
+    // poll puts a ceiling on that; it is a backstop, not the mechanism.
+    refetchInterval: 60_000,
   })
 
-  const { data: agentsData } = useQuery({
-    queryKey: agentKeys.list(),
-    queryFn: ({ signal }) => listAgents(signal),
+  const items = computed<Problem[]>(() => data.value?.items ?? [])
+
+  const problems = computed<DisplayProblem[]>(() =>
+    items.value.map((problem) => ({
+      id: problem.id,
+      icon: KIND_ICONS[problem.kind],
+      severity: problem.severity,
+      title: problem.title,
+      detail: problem.detail,
+      kind: kindLabel(problem.kind, t),
+      navigate: () => { void router.push(problemRoute(problem)) },
+    })),
+  )
+
+  return {
+    problems,
+    items,
+    isPending,
+    isError,
+    // total is the projection's own count rather than the length of what was rendered: the two are
+    // the same today, and keeping the server's number is what stops a future cap on the list from
+    // quietly shrinking the sidebar badge.
+    count: computed(() => data.value?.total ?? 0),
+  }
+}
+
+// useNodeDiskPressure reports the disk-pressure problem for one node, so a node surface renders the
+// same verdict the dashboard does. The thresholds live in controller config and are deliberately
+// not duplicated here: a badge computed from a percentage the browser compared itself would drift
+// from the row the operator sees on the dashboard the moment an operator retunes them.
+export function useNodeDiskPressure() {
+  const { items } = useProblems()
+
+  const byNode = computed(() => {
+    const map = new Map<string, Problem>()
+    for (const problem of items.value) {
+      if (problem.kind === 'node_disk_pressure' && problem.nodeId) {
+        map.set(problem.nodeId, problem)
+      }
+    }
+
+    return map
   })
 
-  const { data: imagesData } = useQuery({
-    queryKey: imageKeys.list(),
-    queryFn: ({ signal }) => listImages(signal),
-  })
-
-  const { data: failedRefreshData } = useQuery({
-    queryKey: imageKeys.failedRefreshHistory(),
-    queryFn: ({ signal }) => listFailedImageRefreshHistory(signal),
-    staleTime: 30_000,
-  })
-
-  const { data: jobsData } = useQuery({
-    queryKey: maintenanceKeys.jobs(),
-    queryFn: ({ signal }) => listJobs(signal),
-  })
-
-  const problems = computed<Problem[]>(() => {
-    const images = imagesData.value?.items ?? []
-    const navigateToImages = () => { void router.push('/resources/images') }
-
-    const { problems: refreshFailures, refs: refreshFailureRefs } =
-      imageRefreshFailureProblems(failedRefreshData.value, navigateToImages)
-
-    const nonHistoryImages = images.filter((img) => {
-      const historyStates = refreshFailureRefs.get(img.imageRef)
-      if (!historyStates) return true
-      // Suppress only when the current failure is equivalent to one of the historical ones for
-      // this imageRef — a different (or resolved) current state must still surface as its own
-      // problem, regardless of what other services sharing this ref have failed with.
-      return !historyStates.has(img.updateState ?? undefined)
-    })
-
-    return [
-      ...serviceProblems(
-        servicesData.value?.items ?? [],
-        (id) => { void router.push(`/workloads/${id}`) },
-      ),
-      ...agentOfflineProblems(
-        agentsData.value ?? [],
-        (nodeId) => { void router.push(nodeId ? `/nodes/${nodeId}` : '/nodes') },
-      ),
-      ...imageAuthFailedProblems(nonHistoryImages, navigateToImages),
-      ...imageRegistryErrorProblems(nonHistoryImages, navigateToImages),
-      ...refreshFailures,
-      ...pruneFailureProblems(
-        jobsData.value?.items ?? [],
-        (name) => { void router.push(`/maintenance/${encodeURIComponent(name)}`) },
-      ),
-    ]
-  })
-
-  return { problems, count: computed(() => problems.value.length) }
+  return {
+    severityFor: (nodeId: string): Problem['severity'] | undefined => byNode.value.get(nodeId)?.severity,
+  }
 }

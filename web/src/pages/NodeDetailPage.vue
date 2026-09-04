@@ -32,6 +32,7 @@ import {
   Box,
   ScrollText,
   Boxes,
+  HardDrive,
   History,
   WifiOff,
   RotateCw,
@@ -44,7 +45,8 @@ import { serviceKeys, listServices } from '@/api/services'
 import { imageKeys, listImages } from '@/api/images'
 import { prunePlanForNode } from '@/api/mutations'
 import { maintenanceKeys } from '@/api/maintenance'
-import { prunePolicyNote } from '@/lib/pruneFormat'
+import { formatBytes, prunePolicyNote } from '@/lib/pruneFormat'
+import { useNodeDiskPressure } from '@/composables/useProblems'
 import { targetResultToOutcome } from '@/lib/maintenanceOutcome'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AgentPill from '@/components/AgentPill.vue'
@@ -112,6 +114,28 @@ const platformByImageRef = computed<Map<string, string>>(() => {
 const isOffline = computed(() => isAgentUnreachable(node.value?.agentStatus))
 const isLeader = computed(() => node.value?.managerStatus === 'leader')
 const auditEvents = computed(() => auditData.value?.events ?? [])
+
+// Disk pressure is the same verdict the dashboard's Problems list reports for this node, read from
+// the same projection rather than recomputed from a percentage: the thresholds are controller
+// config, and two places comparing them independently is how the two surfaces come to disagree.
+// It reads as a header badge as well as the reclaimable tile's colour, because the tile is a
+// number and the badge is the verdict (ui/nodes.md).
+const { severityFor } = useNodeDiskPressure()
+
+// Telemetry is gated on the agent's session, not on whether actions are available. The rest of this
+// page keys off isAgentUnreachable, which also covers `degraded` — an agent whose socket is up but
+// whose Docker daemon is not — and that is right for actions and wrong here: a degraded agent still
+// takes and reports host readings, and hiding them would leave this page saying "unknown" about a
+// node the dashboard is at that moment reporting disk pressure for.
+const readingStale = computed(() => node.value?.agentStatus === 'offline')
+const pressure = computed(() => (readingStale.value ? undefined : severityFor(nodeId.value)))
+
+// An offline agent's last reading stopped being true when its heartbeat did, so the page marks it
+// stale rather than showing it as current.
+const telemetry = computed(() => (readingStale.value ? undefined : node.value?.telemetry))
+const usedPercent = computed(() => telemetry.value?.diskUsedPercent ?? null)
+const diskTotalBytes = computed(() => telemetry.value?.diskTotalBytes ?? null)
+const reclaimableBytes = computed(() => telemetry.value?.reclaimableBytes ?? null)
 
 // Node-scoped prune preview dispatches to an admin-only endpoint (server.go's adminRouter
 // group) — the toggle/note computeds below, not a raw `isAdmin` read in the template.
@@ -226,6 +250,20 @@ async function handleInspect() {
               v-if="isLeader"
               class="leadtag"
             >{{ t('nodes.detail.role.leader') }}</span>
+            <span
+              v-if="pressure"
+              class="disktag"
+              :class="pressure"
+              :title="pressure === 'danger'
+                ? t('nodes.card.diskPressure.dangerTitle')
+                : t('nodes.card.diskPressure.warnTitle')"
+            >
+              <HardDrive
+                :size="12"
+                :stroke-width="1.75"
+              />
+              {{ t('nodes.detail.diskPressure') }}
+            </span>
           </h1>
           <div class="meta">
             <span>{{ node.role === 'manager' ? t('nodes.detail.role.manager') : t('nodes.detail.role.worker') }}</span>
@@ -353,12 +391,21 @@ async function handleInspect() {
           </div>
           <div
             class="v mono summary-small"
-            :style="{ color: isOffline ? 'var(--fg-faint)' : 'var(--warn-fg)' }"
+            :class="{ 'disk-v--stale': readingStale, 'disk-v--reclaimable': !readingStale && reclaimableBytes !== null }"
           >
-            —
+            {{ reclaimableBytes === null ? '—' : formatBytes(reclaimableBytes) }}
           </div>
           <div class="sub">
-            {{ isOffline ? t('nodes.detail.sumcard.diskUnknown') : t('nodes.detail.sumcard.diskPending') }}
+            {{
+              readingStale
+                ? t('nodes.detail.sumcard.diskUnknown')
+                : usedPercent !== null && diskTotalBytes !== null
+                  ? t('nodes.detail.sumcard.diskUsed', {
+                    percent: Math.round(usedPercent),
+                    total: formatBytes(diskTotalBytes),
+                  })
+                  : t('nodes.detail.sumcard.diskPending')
+            }}
           </div>
         </div>
       </div>
@@ -752,6 +799,42 @@ async function handleInspect() {
 
 .summary-small {
   font-size: var(--text-base);
+}
+
+/* Reclaimable space is an opportunity, not a fault: it reads in the warn family because it is
+   worth acting on, and greys out when the agent that measured it is gone. */
+.disk-v--reclaimable {
+  color: var(--warn-fg);
+}
+
+.disk-v--stale {
+  color: var(--fg-faint);
+}
+
+.disktag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-cond);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps-tight);
+  border: 1px solid;
+  border-radius: var(--radius-xs);
+  padding: var(--space-0-5) var(--space-2);
+}
+
+.disktag.warn {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.disktag.danger {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
 }
 
 .section-count {

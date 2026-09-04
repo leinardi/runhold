@@ -207,6 +207,35 @@ describe('useEventStream / onmessage dispatch', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['containers'] })
   })
 
+  // The Problems feed and the sidebar badge are one server-side projection over services,
+  // containers, agents, telemetry, image checks and maintenance runs. The sidebar is mounted for
+  // the whole session, so an event that changed any of those and did not invalidate the projection
+  // would freeze the badge until the operator navigated away — visible only as a count that stops
+  // moving, which is the kind of bug nobody reports.
+  it.each([
+    'inventory.updated',
+    'service.status_changed',
+    'service.update_status_changed',
+    'container.status_changed',
+    'agent.status_changed',
+    'image.check_completed',
+    'registry.auth_failed',
+    'digest_refresh.applied',
+    'digest_refresh.failed',
+    'digest_refresh.skipped',
+    'job.run_started',
+    'job.run_completed',
+    'job.run_skipped',
+  ])('%s invalidates the problems projection', (type) => {
+    fireMessage({ type, payload: {} })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['problems'] })
+  })
+
+  it('leaves the problems projection alone for an event that cannot change it', () => {
+    fireMessage({ type: 'stream.heartbeat' })
+    expect(mockInvalidateQueries).not.toHaveBeenCalledWith({ queryKey: ['problems'] })
+  })
+
   it('image.check_completed invalidates images, services, and containers (digest-drift badge)', () => {
     fireMessage({ type: 'image.check_completed' })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['images'] })

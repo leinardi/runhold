@@ -46,6 +46,8 @@ vi.mock('@/api/errors', () => ({
   errorMessage: (_err: unknown, fallback: string) => fallback,
 }))
 
+const problemFixtures = vi.hoisted(() => ({ items: [] as unknown[] }))
+
 const nodeFixture = vi.hoisted(() => ({
   nodeId: 'node-1',
   hostname: 'castor',
@@ -89,6 +91,14 @@ vi.mock('@/api/mutations', () => ({
 
 vi.mock('@/api/maintenance', () => ({
   maintenanceKeys: { nodePrunePlan: (id: string) => ['maintenance', 'node-prune-plan', id] },
+}))
+
+vi.mock('@/api/problems', () => ({
+  problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
+  listProblems: vi.fn().mockImplementation(() => Promise.resolve({
+    items: problemFixtures.items,
+    total: problemFixtures.items.length,
+  })),
 }))
 
 const globalStubs = {
@@ -181,5 +191,119 @@ describe('NodeDetailPage prune preview admin gate', () => {
     await flushPromises()
 
     expect(prunePlanForNode).toHaveBeenCalledWith('node-1')
+  })
+})
+
+// The reading comes from this node's own agent, and the verdict on it comes from the problems
+// projection — never from this page comparing a percentage against a threshold it guessed.
+describe('NodeDetailPage disk telemetry', () => {
+  const telemetry = {
+    diskUsedPercent: 91.2,
+    diskTotalBytes: 120_000_000_000,
+    reclaimableBytes: 8_200_000_000,
+    collectedAt: '2026-06-03T14:30:00Z',
+  }
+
+  beforeEach(() => {
+    problemFixtures.items = []
+    sessionMocks.isAdmin.value = false
+    vi.clearAllMocks()
+  })
+
+  it('shows the reclaimable figure and what it is a share of', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry } as unknown as Node)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('8.2 GB')
+    expect(wrapper.text()).toContain('91% of 120.0 GB used')
+  })
+
+  it('says no reading has arrived rather than showing a zero', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('no reading reported yet')
+    expect(wrapper.find('.disktag').exists()).toBe(false)
+  })
+
+  it('badges the head with the verdict the projection reported for this node', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry } as unknown as Node)
+    problemFixtures.items = [{
+      id: 'node_disk_pressure:node:node-1',
+      kind: 'node_disk_pressure',
+      severity: 'warn',
+      title: 'castor',
+      detail: 'disk 91% used',
+      targetType: 'node',
+      targetId: 'node-1',
+      nodeId: 'node-1',
+    }]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const tag = wrapper.get('.disktag')
+    expect(tag.text()).toContain('Disk pressure')
+    expect(tag.classes()).toContain('warn')
+  })
+
+  // An offline agent's last reading stopped being true when its heartbeat did.
+  it('marks an offline agent\'s reading stale instead of reporting it', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, telemetry, agentStatus: 'offline' } as unknown as Node)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('unknown · stale')
+    expect(wrapper.text()).not.toContain('91% of 120.0 GB used')
+  })
+})
+
+// A degraded agent's socket is up and its host readings keep arriving; only its Docker daemon is
+// unreachable. Actions stay disabled, but the reading is current — and the projection reports
+// pressure for that node, so hiding it here would make this page contradict the dashboard.
+describe('NodeDetailPage disk telemetry on a degraded agent', () => {
+  beforeEach(() => {
+    problemFixtures.items = []
+    sessionMocks.isAdmin.value = false
+    vi.clearAllMocks()
+  })
+
+  it('keeps showing the reading and the verdict while the agent is degraded', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue({
+      ...nodeFixture,
+      agentStatus: 'degraded',
+      telemetry: {
+        diskUsedPercent: 91.2,
+        diskTotalBytes: 120_000_000_000,
+        reclaimableBytes: 8_200_000_000,
+        collectedAt: '2026-06-03T14:30:00Z',
+      },
+    } as unknown as Node)
+    problemFixtures.items = [{
+      id: 'node_disk_pressure:node:node-1',
+      kind: 'node_disk_pressure',
+      severity: 'warn',
+      title: 'castor',
+      detail: 'disk 91% used',
+      targetType: 'node',
+      targetId: 'node-1',
+      nodeId: 'node-1',
+    }]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('91% of 120.0 GB used')
+    expect(wrapper.get('.disktag').text()).toContain('Disk pressure')
   })
 })

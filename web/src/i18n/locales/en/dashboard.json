@@ -5,6 +5,23 @@
       "sub": "What needs your attention",
       "lastChecked": "· last checked {relative}",
       "problems": "Problems",
+      "problemsError": {
+        "message": "Problems unavailable.",
+        "detail": "Could not read the current problems feed — this is not an all-clear."
+      },
+      "problemKind": {
+        "replicaDeficit": "Replica deficit",
+        "taskFailed": "Failed tasks",
+        "rollbackActive": "Rollback",
+        "containerUnhealthy": "Container unhealthy",
+        "containerRestarting": "Container restarting",
+        "agentOffline": "Agent offline",
+        "imageRefreshFailed": "Image refresh",
+        "registryAuthFailed": "Registry auth",
+        "registryCheckFailed": "Registry check",
+        "pruneFailed": "Prune failure",
+        "nodeDiskPressure": "Disk pressure"
+      },
       "availableMaintenance": "Available maintenance",
       "recentActivity": "Recent activity",
       "viewAll": "View all",
@@ -12,6 +29,7 @@
         "prune": {
           "name": "{name} · Prune preview available",
           "description": "Review configured targets and protected resources before running prune.",
+          "reclaimable": "≈ {size} reclaimable across {count} node | ≈ {size} reclaimable across {count} nodes",
           "action": "Preview & run prune"
         },
         "digestUpdate": {
@@ -33,7 +51,7 @@
       "empty": {
         "noProblems": {
           "heading": "Nothing needs your attention.",
-          "body": "No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs."
+          "body": "No replica deficits, active rollbacks, unhealthy or restarting containers, offline agents, image failures, disk pressure, or failed maintenance runs."
         },
         "noMaintenance": {
           "heading": "No maintenance opportunities right now.",

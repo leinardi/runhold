@@ -29,6 +29,7 @@ import { agentKeys } from '@/api/agents'
 import { auditKeys } from '@/api/audit'
 import { imageKeys } from '@/api/images'
 import { maintenanceKeys } from '@/api/maintenance'
+import { problemKeys } from '@/api/problems'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
 import {
@@ -100,6 +101,35 @@ function invalidateService(queryClient: QueryClient, serviceId?: string) {
   if (serviceId) void queryClient.invalidateQueries({ queryKey: serviceKeys.detail(serviceId) })
   void queryClient.invalidateQueries({ queryKey: serviceKeys.all })
   void queryClient.invalidateQueries({ queryKey: workloadKeys.all })
+}
+
+// The events that can change what the current-problems projection answers. It reads services,
+// containers, agents, node telemetry, image checks, refresh history and maintenance runs, so an
+// event that moves any of those moves the Problems list and the sidebar badge with it.
+//
+// One set, checked once after dispatch, rather than a line in each handler: the badge is mounted
+// for the whole session, and a handler that forgot its line would freeze it silently — visible only
+// as a count that stops changing, which is exactly the kind of bug nobody reports.
+const PROBLEM_EVENTS = new Set([
+  'inventory.updated',
+  'service.status_changed',
+  'service.update_status_changed',
+  'container.status_changed',
+  'agent.status_changed',
+  'image.check_completed',
+  'registry.auth_failed',
+  'digest_refresh.applied',
+  'digest_refresh.failed',
+  'digest_refresh.skipped',
+  'job.run_started',
+  'job.run_completed',
+  'job.run_skipped',
+])
+
+function invalidateProblems(queryClient: QueryClient, eventType: string) {
+  if (!PROBLEM_EVENTS.has(eventType)) return
+
+  void queryClient.invalidateQueries({ queryKey: problemKeys.all })
 }
 
 function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<string, EventHandler> {
@@ -268,6 +298,7 @@ function connect(queryClient: ReturnType<typeof useQueryClient>, getToken: () =>
       return
     }
     handlers[envelope.type]?.(envelope.payload)
+    invalidateProblems(queryClient, envelope.type)
   }
 
   ws.onclose = () => {

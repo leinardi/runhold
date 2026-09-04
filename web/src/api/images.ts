@@ -52,6 +52,9 @@ export function listImageRefreshHistory(ref: string, signal?: AbortSignal): Prom
   return apiFetch<RefreshHistoryList>(`/api/images/${encodeURIComponent(ref)}/refresh-history`, { signal })
 }
 
+// The controller still serves this feed; the console reads refresh failures from /api/problems
+// instead, where they arrive already resolved against the target's current state.
+// fallow-ignore-next-line unused-export
 export function listFailedImageRefreshHistory(signal?: AbortSignal): Promise<RefreshHistoryList> {
   return apiFetch<RefreshHistoryList>('/api/images/refresh-history/failed', { signal })
 }

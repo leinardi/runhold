@@ -24,8 +24,13 @@ The list is a `.cardgrid.narrow` auto-fill grid (`repeat(auto-fill, minmax(300px
 `.ncard` anatomy (top to bottom):
 
 - **Header:** server icon tile + node ID + optional "leader" tag + address/role sub-line + agent status pill (pulsing when online).
-- **Disk section:** a two-segment gauge bar (used + reclaimable), with labels for used/total and reclaimable amount. A "pressure" tag appears on the
-  label when reclaimable exceeds **5 GB**.
+- **Disk section:** a gauge bar showing the share of the Docker data root's filesystem in use, with labels for used percentage and reclaimable
+  amount. A "pressure" / "critical" tag appears on the label when the controller's problems projection reports `node_disk_pressure` for this node —
+  the same verdict the Dashboard row carries, read from the same source rather than recomputed here, so a retuned threshold cannot leave the two
+  disagreeing. Reclaimable space is never pressure evidence: it is a maintenance opportunity, and a node can have gigabytes of it on a half-empty
+  disk. A node whose agent has never reported a reading shows no figures at all — absent is not zero — and an offline agent's last reading is marked
+  stale rather than shown as current: the projection stops reporting pressure for a host whose session is gone, because the reading froze when the
+  heartbeat did, and the offline agent is reported instead.
 - **Stats row:** services count, containers count, CPU %.
 - **Footer:** Inspect + Prune icon buttons in a `.qa` quick-action toolbar. No "Open" CTA — the whole card is the click target (`role="button"`),
   matching the workload and container cards.
@@ -69,8 +74,9 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
 - Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. Actions are disabled with explanatory tooltips when the
   agent is offline; `Run prune` is disabled permanently (see [Operational Actions](#operational-actions)).
 
-**Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. Collapses to 2 columns at
-≤ 1024 px.
+**Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. The reclaimable tile carries
+the byte figure, with the share of the filesystem in use as its sub-line; it reads "no reading reported yet" until this node's agent reports one.
+Collapses to 2 columns at ≤ 1024 px.
 
 **Left column (main):**
 

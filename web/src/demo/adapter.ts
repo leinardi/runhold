@@ -32,6 +32,7 @@ import { composeWorkloadId, standaloneWorkloadId, swarmWorkloadId } from '@/lib/
 type Agent = components['schemas']['Agent']
 type Me = components['schemas']['Me']
 type Node = components['schemas']['Node']
+type NodeTelemetry = components['schemas']['NodeTelemetry']
 type Service = components['schemas']['Service']
 type Task = components['schemas']['Task']
 type Container = components['schemas']['Container']
@@ -90,8 +91,46 @@ DL.activity.forEach((_, i) => auditId(i))
 
 // ─── Conversion helpers ────────────────────────────────────────────────────
 
+// The design fixture states disk as human strings ("120 GB", "8.2 GB", "—"), because the mock was
+// read by a human. The API states it as a percentage and two byte counts, so the demo converts
+// rather than inventing a second set of numbers: what the console renders in demo is then the same
+// arithmetic it does against a real agent's reading. Decimal units, matching lib/pruneFormat.
+const SIZE_UNITS: Record<string, number> = {
+  B: 1,
+  KB: 1e3,
+  MB: 1e6,
+  GB: 1e9,
+  TB: 1e12,
+}
+
+function parseSize(value: string | undefined): number | null {
+  if (!value) return null
+  const match = /^([\d.]+)\s*([A-Z]+)$/.exec(value.trim())
+  const unit = match ? SIZE_UNITS[match[2]] : undefined
+  if (!match || unit === undefined) return null
+
+  return Number.parseFloat(match[1]) * unit
+}
+
+// A node whose agent never reported a reading has no telemetry at all, which is a different fact
+// from a reading of zero — the fixture spells that case "—".
+function toNodeTelemetry(n: (typeof DL.nodes)[number]): NodeTelemetry | undefined {
+  const total = parseSize(n.disk.total)
+  const used = parseSize(n.disk.used)
+  const reclaimable = parseSize(n.disk.reclaimable)
+  if (used === null && reclaimable === null) return undefined
+
+  return {
+    diskUsedPercent: total !== null && used !== null ? (used / total) * 100 : null,
+    diskTotalBytes: total !== null && used !== null ? total : null,
+    reclaimableBytes: reclaimable,
+    collectedAt: relativeToISO(n.lastSeen),
+  }
+}
+
 function toNode(n: (typeof DL.nodes)[number]): Node {
   return {
+    telemetry: toNodeTelemetry(n),
     nodeId: nodeId(n.id),
     hostname: n.id,
     role: n.role as Node['role'],

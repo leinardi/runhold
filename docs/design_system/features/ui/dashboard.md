@@ -50,25 +50,39 @@ Show rows for actionable problems:
 - Prune failures.
 - Nodes with disk pressure.
 
+### Where the rows come from
+
+The controller projects this list; the console renders it. `GET /api/problems` returns one row per
+problem — kind, severity, title, one line of detail, and what it is about — and the Dashboard, the
+sidebar's attention badge and the node surfaces all read that one answer. Nothing about what counts
+as a problem is decided in the browser, which is what stops the badge, the list and a node's own
+page disagreeing with each other about the same host.
+
 ### Signal availability
 
 Problem rows must be backed by current runtime data; the demo must not invent signals that
-the production API cannot return. As of v0.5:
+the production API cannot return. As of v0.7 every kind the list names is available:
 
-- Replica deficits, active rollback phases, offline agents, registry/image failures, and failed or
-  partial prune runs are available.
+- Replica deficits, active rollback phases, failed tasks, offline agents, registry/image failures,
+  and failed or partial prune runs.
+- Unhealthy and restarting containers, from the health verdict and restart counter the agent's
+  inventory now reports. Only a container the engine is currently running is read: Docker keeps a
+  stopped container's last verdict, and reporting that would raise a danger row from a health check
+  that has not run since.
+- Nodes with disk pressure, from the reading each agent takes of its own host against
+  `telemetry.disk.warn_used_percent` / `critical_used_percent` (85 and 95 by default). A reading
+  from an offline agent is not reported: like that agent's container rows, it froze when the
+  heartbeat did, and the offline agent itself is the honest row to show. Reclaimable space is *not*
+  pressure evidence — it is a maintenance opportunity, reported in the section below.
+- A recorded image-refresh failure stays a problem only while it is unresolved: it drops off once a
+  later refresh landed for that target, once the target's own check reads `current`, or once the
+  target is gone.
 - A prune failure remains actionable when its job is disabled because `enabled` controls scheduling;
   disabled jobs can still be run manually.
 - Completed rollbacks remain visible in service forensics and condition badges, but are not active
   Dashboard problems.
 - Failed-task reasons may be shown from service forensics when Docker reports one. `OOMKilled`
   is detail text, not a separately guaranteed condition.
-- Container health/restart problems are deferred until inventory collection supplies reliable
-  health and restart-count values.
-- Disk-pressure problems are deferred until cached disk telemetry and threshold semantics exist.
-  Reclaimable space from a prune plan is a maintenance opportunity, not disk-pressure evidence.
-- Historical image-refresh failures must only remain problems while unresolved; resolution
-  semantics require a controller-side current-problems projection and remain an implementation gap.
 
 The section has a header row — icon + "Problems" label + danger count badge. If there are problems, they render inside a single `.card` as clickable
 `.prob-row` rows. Each row contains:
@@ -94,8 +108,15 @@ Show useful maintenance opportunities:
 - Newer major releases (v0.7): one row per service whose `release.status` is `major-available`.
 
 The console renders one row per service with an available same-reference digest, then one per
-service on a newer major, then one per enabled prune job. It does not infer reclaimable space:
-cluster-wide reclaimable bytes need cached telemetry that is not available yet.
+service on a newer major, then one per enabled prune job.
+
+The prune row states what a prune would free, summed from the reading each node's own agent
+reported and counting only nodes a prune could currently run on: `≈ 10.3 GB reclaimable across 2
+nodes`. Nodes whose agent is offline are left out — prune is disabled there, so their space is not
+space this row can offer. The node count is part of the claim — a total spanning only the nodes that
+answered would otherwise read as a cluster-wide figure. It is an
+estimate (hence `≈`): the last reading, not a live measurement. When no node has reported one, the
+row describes the job instead rather than inventing a total.
 
 The newer-major row is informational in a section of opportunities, and says so: it names both
 versions (`api · New major available — 5.1.4 → 6.0.0`), states that Runhold will not upgrade, and

@@ -25,8 +25,15 @@
       "leader": "leader",
       "disk": "Disk",
       "diskUnknown": "unknown",
+      "diskUsedPercent": "{percent}% used",
       "diskOfflineStale": "agent offline · stale",
       "diskReclaimable": "reclaimable",
+      "diskPressure": {
+        "warn": "pressure",
+        "warnTitle": "Above the disk-pressure warning threshold",
+        "danger": "critical",
+        "dangerTitle": "Above the critical disk-pressure threshold"
+      },
       "services": "services",
       "containers": "containers",
       "cpu": "CPU",
@@ -47,6 +54,7 @@
         "workerLabel": "Worker",
         "leader": "leader"
       },
+      "diskPressure": "Disk pressure",
       "offlineBanner": "This node's agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
       "sumcard": {
         "agent": "Agent",
@@ -54,7 +62,8 @@
         "swarmRole": "Swarm role",
         "diskReclaimable": "Disk reclaimable",
         "lastSeen": "last seen {relative}",
-        "diskPending": "disk data pending v0.3",
+        "diskPending": "no reading reported yet",
+        "diskUsed": "{percent}% of {total} used",
         "diskUnknown": "unknown · stale",
         "availability": "availability {value}"
       },

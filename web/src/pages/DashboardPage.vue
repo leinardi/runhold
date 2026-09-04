@@ -31,6 +31,7 @@ import { auditKeys, listAuditEvents } from '@/api/audit'
 import { listJobs, maintenanceKeys } from '@/api/maintenance'
 import { refreshDigest } from '@/api/mutations'
 import { useProblems } from '@/composables/useProblems'
+import { formatBytes } from '@/lib/pruneFormat'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { useRelativeTime } from '@/composables/useTimeFormat'
@@ -46,7 +47,7 @@ import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import type { Service } from '@/api/services'
 
 const { t } = useI18n()
-const { problems } = useProblems()
+const { problems, count: problemCount, isPending: problemsPending, isError: problemsError } = useProblems()
 const { isAdmin, isSessionPending } = useSession()
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -123,6 +124,23 @@ const newMajors = computed(
   () => services.value.filter((service) => service.release?.status === 'major-available'),
 )
 const pruneJobs = computed(() => (jobsData.value?.items ?? []).filter((job) => job.type === 'prune' && job.enabled))
+
+// What a prune would free, from the reading each node's own agent took. Only nodes that reported
+// one *and* could currently be pruned are counted — prune is disabled on an offline agent, so its
+// space is not space this row can offer — and the count is named in the row: "across 2 nodes" on a
+// four-node cluster is the honest answer, and is a different claim from a total that quietly spans
+// whatever happened to be available. An estimate, hence the ≈ — it is the last reading, not a live
+// measurement (ui/dashboard.md).
+const reclaimable = computed(() => {
+  const reporting = nodes.value.filter(
+    (node) => node.agentStatus !== 'offline' && typeof node.telemetry?.reclaimableBytes === 'number',
+  )
+
+  return {
+    nodeCount: reporting.length,
+    bytes: reporting.reduce((total, node) => total + (node.telemetry?.reclaimableBytes ?? 0), 0),
+  }
+})
 const maintenancePending = computed(() => servicesPending.value || jobsPending.value || isSessionPending.value)
 const maintenanceError = computed(() => servicesError.value || jobsError.value)
 const maintenanceCount = computed(
@@ -210,14 +228,21 @@ const lastChecked = useRelativeTime(() =>
         />
         <span class="t">{{ t('dashboard.page.problems') }}</span>
         <span
-          v-if="problems.length > 0"
+          v-if="problemCount > 0"
           class="count"
-        >{{ problems.length }}</span>
+        >{{ problemCount }}</span>
       </div>
 
-      <template v-if="isLoading">
+      <template v-if="problemsPending">
         <div class="card skel-block" />
       </template>
+      <!-- Never the all-clear when the feed could not be read: an empty list and an unanswered
+           question look identical, and only one of them means nothing is wrong. -->
+      <ErrorBanner
+        v-else-if="problemsError"
+        :message="t('dashboard.page.problemsError.message')"
+        :detail="t('dashboard.page.problemsError.detail')"
+      />
       <template v-else-if="problems.length === 0">
         <div class="card">
           <EmptyState
@@ -239,8 +264,8 @@ const lastChecked = useRelativeTime(() =>
         class="card card--flush"
       >
         <ProblemRow
-          v-for="(p, i) in problems"
-          :key="i"
+          v-for="p in problems"
+          :key="p.id"
           :icon="p.icon"
           :severity="p.severity"
           :title="p.title"
@@ -360,7 +385,14 @@ const lastChecked = useRelativeTime(() =>
           </span>
           <span class="mo-main">
             <span class="mo-main__nm">{{ t('dashboard.page.maintenance.prune.name', { name: job.name }) }}</span>
-            <span class="mo-main__dt">{{ t('dashboard.page.maintenance.prune.description') }}</span>
+            <span class="mo-main__dt">{{
+              reclaimable.nodeCount > 0
+                ? t('dashboard.page.maintenance.prune.reclaimable', {
+                  size: formatBytes(reclaimable.bytes),
+                  count: reclaimable.nodeCount,
+                }, reclaimable.nodeCount)
+                : t('dashboard.page.maintenance.prune.description')
+            }}</span>
           </span>
           <RouterLink
             :to="`/maintenance/${encodeURIComponent(job.name)}?confirm=dryrun`"

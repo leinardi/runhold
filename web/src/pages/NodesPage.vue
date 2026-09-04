@@ -29,6 +29,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useNodeDiskPressure } from '@/composables/useProblems'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
@@ -37,6 +38,9 @@ type AgentFilter = 'all' | 'online' | 'offline'
 
 const searchQuery = ref('')
 const agentFilter = ref<AgentFilter>('all')
+
+// One projection answers for the whole grid: the cards render the verdict, the page fetches it.
+const { severityFor: diskPressureFor } = useNodeDiskPressure()
 
 const { data, isPending, isError } = useQuery({
   queryKey: nodeKeys.list(),
@@ -167,6 +171,7 @@ function clearFilters() {
           v-for="node in filtered"
           :key="node.nodeId"
           :node="node"
+          :disk-pressure="diskPressureFor(node.nodeId)"
           v-bind="{ [SHORTCUT_ROW_ATTR]: node.nodeId }"
           :tabindex="rowTabIndex(node.nodeId)"
         />

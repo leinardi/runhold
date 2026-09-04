@@ -22,6 +22,7 @@
 import { ApiError } from '@/api/errors'
 import { dispatchLogChunk, dispatchLogEnd } from '@/api/logEvents'
 import * as adapter from './adapter'
+import { problemsData } from './problems'
 import { DL } from './dataset'
 
 type Handler = (match: RegExpMatchArray, params: URLSearchParams, body?: unknown) => unknown
@@ -108,6 +109,8 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/images\/refresh-history\/failed$/, () => adapter.listFailedRefreshHistoryData()],
   ['GET', /^\/api\/images\/([^/]+)\/refresh-history$/, m => adapter.listImageRefreshHistoryData(m[1])],
   ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
+  // Problems
+  ['GET', /^\/api\/problems$/, () => problemsData()],
   // Audit
   ['GET', /^\/api\/audit$/, (_, p) => adapter.listAuditData(p)],
   ['GET', /^\/api\/audit\/([^/]+)$/, m => req(adapter.getAuditData(m[1]), 'audit', m[1])],

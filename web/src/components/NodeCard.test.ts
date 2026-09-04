@@ -59,3 +59,62 @@ describe('NodeCard attribute pass-through', () => {
     expect(card.attributes('tabindex')).toBe('-1')
   })
 })
+
+function mountCard(overrides: Partial<Node>, diskPressure?: 'danger' | 'warn') {
+  return mount(NodeCard, {
+    props: { node: { ...node, ...overrides } as Node, diskPressure },
+    global: { stubs: { StatusBadge: true, AgentPill: true }, plugins: [makeTestI18n()] },
+  })
+}
+
+describe('NodeCard disk row', () => {
+  const telemetry = {
+    diskUsedPercent: 73.4,
+    diskTotalBytes: 120_000_000_000,
+    reclaimableBytes: 8_200_000_000,
+    collectedAt: '2026-06-03T14:30:00Z',
+  }
+
+  it('shows the reading the node reported', () => {
+    const wrapper = mountCard({ telemetry })
+
+    expect(wrapper.text()).toContain('73% used')
+    expect(wrapper.text()).toContain('8.2 GB')
+    expect(wrapper.get('.gauge i').attributes('style')).toContain('width: 73.4%')
+  })
+
+  // A node whose agent has never reported one has no reading, which is not a reading of zero.
+  it('shows nothing rather than zero when no reading has arrived', () => {
+    const wrapper = mountCard({})
+
+    expect(wrapper.find('.gauge i').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('% used')
+  })
+
+  // An offline agent's last reading stopped being true when its heartbeat did.
+  it('marks an offline agent\'s reading unknown rather than showing it', () => {
+    const wrapper = mountCard({ telemetry, agentStatus: 'offline' })
+
+    expect(wrapper.text()).toContain('unknown')
+    expect(wrapper.text()).toContain('agent offline · stale')
+    expect(wrapper.text()).not.toContain('73% used')
+  })
+
+  // Colour never carries the verdict on its own — the tag spells it out.
+  it.each([
+    ['warn' as const, 'pressure'],
+    ['danger' as const, 'critical'],
+  ])('names the %s verdict the projection reported', (severity, label) => {
+    const wrapper = mountCard({ telemetry }, severity)
+
+    const tag = wrapper.get('.pressure-tag')
+    expect(tag.text()).toBe(label)
+    expect(tag.classes()).toContain(severity)
+  })
+
+  it('drops the verdict when the agent that measured it is gone', () => {
+    const wrapper = mountCard({ telemetry, agentStatus: 'offline' }, 'danger')
+
+    expect(wrapper.find('.pressure-tag').exists()).toBe(false)
+  })
+})

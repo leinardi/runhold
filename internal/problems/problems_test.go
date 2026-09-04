@@ -1074,6 +1074,26 @@ func TestDiskUnavailableIsNotPressure(t *testing.T) {
 	}
 }
 
+// A telemetry row is only ever written by its own agent, so once that agent's session is gone the
+// reading freezes at whatever it last said — the same rule the container rows carry. The offline
+// agent is reported instead, which is the honest answer about a host nobody can currently see.
+func TestOfflineAgentDiskReadingIsNotReported(t *testing.T) {
+	t.Parallel()
+
+	snap := diskSnapshot(reading(true, 100, 99))
+	snap.Agents[0].Status = "offline"
+
+	found := problems.Project(snap, testOptions())
+
+	if has(found, problems.KindNodeDiskPressure) {
+		t.Errorf("a frozen reading must not be reported as current pressure: %v", kinds(found))
+	}
+
+	if !has(found, problems.KindAgentOffline) {
+		t.Error("the offline agent must still be reported")
+	}
+}
+
 // An unconfigured ladder must not manufacture a cluster-wide alarm.
 func TestDiskThresholdsUnconfigured(t *testing.T) {
 	t.Parallel()
@@ -1128,11 +1148,22 @@ func TestOrderingIsDeterministic(t *testing.T) {
 	svc := service(testDigest)
 	svc.ReplicasRunning = number(0)
 
+	// Two agents, because the disk reading has to come from one that is still reporting: an
+	// offline agent's telemetry is frozen and deliberately not projected.
+	full := *reading(true, 100, 99)
+	full.AgentID = "agent2"
+
 	snap := &problems.Snapshot{
-		Services:  []db.Service{svc},
-		Agents:    []db.Agent{{AgentID: testAgentID, Hostname: "worker-1", Status: "offline"}},
-		Nodes:     []db.Node{{NodeID: "node1", AgentID: text(testAgentID), Hostname: "worker-1"}},
-		Telemetry: []db.AgentTelemetry{*reading(true, 100, 99)},
+		Services: []db.Service{svc},
+		Agents: []db.Agent{
+			{AgentID: testAgentID, Hostname: "worker-1", Status: "offline"},
+			{AgentID: "agent2", Hostname: "worker-2", Status: "online"},
+		},
+		Nodes: []db.Node{
+			{NodeID: "node1", AgentID: text(testAgentID), Hostname: "worker-1"},
+			{NodeID: "node2", AgentID: text("agent2"), Hostname: "worker-2"},
+		},
+		Telemetry: []db.AgentTelemetry{full},
 		Containers: []db.Container{{
 			ContainerID: "c1", Name: "web", Status: "running", HealthStatus: text("unhealthy"),
 		}},

@@ -17,9 +17,22 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { Service } from '@/api/services'
+import { apiFetch } from './client'
+import type { components } from './types.gen'
 
-export function isActiveRollback(service: Pick<Service, 'flags' | 'forensics'>): boolean {
-  const phase = service.forensics?.rollbackPhase
-  return Boolean(service.flags?.includes('rollback-detected') && (phase === 'started' || phase === 'paused'))
+export type Problem = components['schemas']['Problem']
+export type ProblemKind = Problem['kind']
+
+export interface ListProblemsResponse {
+  items: Problem[]
+  total: number
+}
+
+export const problemKeys = {
+  all: ['problems'] as const,
+  list: () => [...problemKeys.all, 'list'] as const,
+}
+
+export function listProblems(signal?: AbortSignal): Promise<ListProblemsResponse> {
+  return apiFetch<ListProblemsResponse>('/api/problems', { signal })
 }

@@ -35,6 +35,8 @@ const releaseToastMocks = vi.hoisted(() => ({ showReleaseToast: vi.fn() }))
 const fixtures = vi.hoisted(() => ({
   services: [] as Service[],
   jobs: [] as Job[],
+  nodes: [] as unknown[],
+  problemsError: false,
   jobsError: false,
   admin: true,
   sessionPending: false,
@@ -65,7 +67,14 @@ vi.mock('@/api/services', () => ({
 
 vi.mock('@/api/nodes', () => ({
   nodeKeys: { list: () => ['nodes', 'list'] },
-  listNodes: vi.fn().mockResolvedValue([{ nodeId: 'node-1', hostname: 'pollux' }]),
+  listNodes: vi.fn().mockImplementation(() => Promise.resolve(fixtures.nodes)),
+}))
+
+vi.mock('@/api/problems', () => ({
+  problemKeys: { all: ['problems'], list: () => ['problems', 'list'] },
+  listProblems: vi.fn().mockImplementation(() => fixtures.problemsError
+    ? Promise.reject(new Error('problems unavailable'))
+    : Promise.resolve({ items: [], total: 0 })),
 }))
 
 vi.mock('@/api/containers', () => ({
@@ -146,6 +155,8 @@ describe('DashboardPage maintenance opportunities', () => {
   beforeEach(() => {
     fixtures.services = []
     fixtures.jobs = []
+    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.problemsError = false
     fixtures.jobsError = false
     fixtures.admin = true
     fixtures.sessionPending = false
@@ -310,6 +321,41 @@ describe('DashboardPage maintenance opportunities', () => {
     expect(section.text()).toContain('No maintenance opportunities right now.')
   })
 
+  // What a prune would free is now a measurement each agent reports, so the row says the number
+  // instead of describing the job. The node count is part of the claim: a total that spanned only
+  // the nodes that happened to answer, without saying so, would read as a cluster-wide figure.
+  it('states reclaimable space across the nodes that reported a reading', async () => {
+    fixtures.jobs = [
+      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
+    ]
+    fixtures.nodes = [
+      { nodeId: 'node-1', hostname: 'pollux', telemetry: { reclaimableBytes: 8_200_000_000, collectedAt: '2026-06-03T14:30:00Z' } },
+      { nodeId: 'node-2', hostname: 'castor', telemetry: { reclaimableBytes: 2_100_000_000, collectedAt: '2026-06-03T14:30:00Z' } },
+      { nodeId: 'node-3', hostname: 'vega' },
+    ]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.text()).toContain('≈ 10.3 GB reclaimable across 2 nodes')
+  })
+
+  // No agent has reported a reading, so the row describes the job rather than inventing a total.
+  it('falls back to describing the prune job when no node reported a reading', async () => {
+    fixtures.jobs = [
+      { name: 'prune', type: 'prune', source: 'file', enabled: true, schedule: '30 4 * * 0', targetNodes: [] },
+    ]
+    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Available maintenance"]')
+    expect(section.text()).toContain('Review configured targets and protected resources')
+    expect(section.text()).not.toContain('reclaimable across')
+  })
+
   it('shows an error instead of an empty state when jobs fail to load', async () => {
     fixtures.jobsError = true
 
@@ -362,6 +408,8 @@ describe('DashboardPage new-major rows', () => {
   beforeEach(() => {
     fixtures.services = []
     fixtures.jobs = []
+    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.problemsError = false
     fixtures.jobsError = false
     fixtures.admin = true
     fixtures.sessionPending = false
@@ -432,5 +480,38 @@ describe('DashboardPage new-major rows', () => {
 
     expect(wrapper.find('[aria-label="Available maintenance"]').text())
       .toContain('No maintenance opportunities')
+  })
+})
+
+// One query now stands behind the whole Problems feed. An empty list and an unanswered question
+// look identical on screen, and only one of them means nothing is wrong.
+describe('DashboardPage problems feed', () => {
+  beforeEach(() => {
+    fixtures.services = []
+    fixtures.jobs = []
+    fixtures.nodes = [{ nodeId: 'node-1', hostname: 'pollux' }]
+    fixtures.problemsError = false
+    fixtures.jobsError = false
+    fixtures.admin = true
+    fixtures.sessionPending = false
+  })
+
+  it('says the feed could not be read instead of giving an all-clear', async () => {
+    fixtures.problemsError = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Problems"]')
+    expect(section.text()).toContain('Problems unavailable.')
+    expect(section.text()).not.toContain('Nothing needs your attention.')
+  })
+
+  it('gives the all-clear only when the feed answered and was empty', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const section = wrapper.find('[aria-label="Problems"]')
+    expect(section.text()).toContain('Nothing needs your attention.')
   })
 })
