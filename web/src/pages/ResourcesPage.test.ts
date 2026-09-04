@@ -17,13 +17,14 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { makeTestI18n } from '@/test/i18n'
 import ResourcesPage from './ResourcesPage.vue'
 import ConsumersPopover from '@/components/ConsumersPopover.vue'
 import { deleteNetwork, deleteVolume } from '@/api/mutations'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const push = vi.fn()
 const route = reactive({ params: { type: 'volumes' as string | undefined } })
@@ -127,8 +128,23 @@ const resourceFixtures = {
   images: [{ imageRef: 'registry.example/app:latest' }],
 }
 
-function mountPage() {
-  return mount(ResourcesPage, { global: { stubs, plugins: [makeTestI18n()] } })
+// Every mounted page is unmounted after its test. The page's dialogs are portalled to the body, so
+// a page left mounted keeps its dialog content in the document — and an open dialog is what decides
+// which surface owns the keyboard, so one leaked from an earlier test would make the next test's
+// page answer no keys at all.
+const mounted: ReturnType<typeof mount>[] = []
+
+// attach: shortcut registrations are located by where they sit in the document, so a page that is
+// never inserted into one answers no keys. Only the keyboard tests need it.
+function mountPage(attach = false) {
+  const wrapper = mount(ResourcesPage, {
+    attachTo: attach ? document.body : undefined,
+    global: { stubs, plugins: [makeTestI18n()] },
+  })
+
+  mounted.push(wrapper)
+
+  return wrapper
 }
 
 beforeEach(() => {
@@ -138,11 +154,15 @@ beforeEach(() => {
   })
   route.params.type = 'volumes'
   sessionState.admin = true
+  __resetShortcutContext()
   push.mockClear()
   for (const key of Object.keys(queryItems) as (keyof typeof queryItems)[]) queryItems[key] = []
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  vi.unstubAllGlobals()
+})
 
 describe('ResourcesPage routing', () => {
   it('uses the route type param as the active tab', () => {
@@ -773,5 +793,85 @@ describe('ResourcesPage image release and size columns', () => {
 
     expect(wrapper.findAll('tbody td[data-label="Release"]').map((cell) => cell.text()))
       .toEqual(['Major available', 'No newer release'])
+  })
+})
+
+// The tables are lists, so they answer j/k (docs/features/ui/keyboard-shortcuts.md) — but a resource
+// has no detail page, so Enter opens nothing except the multi-arch expansion an image row carries.
+describe('ResourcesPage keyboard list navigation', () => {
+  it('walks the rows of the tab that is showing', async () => {
+    route.params.type = 'volumes'
+    queryItems.volumes = resourceFixtures.volumes
+
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    const { moveFocus } = useShortcutContext()
+
+    expect(moveFocus(1)).toBe(true)
+    await nextTick()
+    await nextTick()
+
+    expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('volume-a')
+
+    wrapper.unmount()
+  })
+
+  // A tab switch replaces the rows entirely: a focus carried across would name a row from the table
+  // the operator has left.
+  it('drops the focused row when the tab changes', async () => {
+    route.params.type = 'volumes'
+    queryItems.volumes = resourceFixtures.volumes
+    queryItems.networks = resourceFixtures.networks
+
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    useShortcutContext().moveFocus(1)
+    await nextTick()
+
+    route.params.type = 'networks'
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr').map((row) => row.attributes('tabindex'))).toEqual(['0'])
+
+    wrapper.unmount()
+  })
+
+  it('declines Enter on a tab whose rows open nothing, and expands an image row', async () => {
+    route.params.type = 'volumes'
+    queryItems.volumes = resourceFixtures.volumes
+
+    const volumesPage = mountPage(true)
+    await flushPromises()
+
+    const { moveFocus, openFocused } = useShortcutContext()
+    moveFocus(1)
+
+    // Declined, so the keyboard map leaves Enter to the browser rather than consuming it.
+    expect(openFocused()).toBe(false)
+
+    volumesPage.unmount()
+    __resetShortcutContext()
+
+    route.params.type = 'images'
+    queryItems.images = [{
+      imageRef: 'registry.example/app:latest',
+      nodes: [{ nodeId: 'n1' }, { nodeId: 'n2' }],
+    }]
+
+    const imagesPage = mountPage(true)
+    await flushPromises()
+
+    const images = useShortcutContext()
+    images.moveFocus(1)
+
+    expect(images.openFocused()).toBe(true)
+    await flushPromises()
+
+    // The expansion row an image carries is the one thing a resource row opens.
+    expect(imagesPage.find('tr.multiarch-row').exists()).toBe(true)
+
+    imagesPage.unmount()
   })
 })

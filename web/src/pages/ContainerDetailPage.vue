@@ -97,6 +97,7 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 import { containerActions, type ContainerActionCtx, type ContainerActionTarget } from '@/actions/actionDefs'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
@@ -531,6 +532,26 @@ function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
   runtimeTab.value = tab
   showRuntime.value = true
 }
+
+// The letter shortcuts for this container (docs/features/ui/keyboard-shortcuts.md). Bound rather
+// than registered once: an action that is blocked — agent offline, viewer role, a stopped container
+// — is left out entirely, and that changes while the page is open.
+//
+// R and X open their confirmation rather than dispatching. A keystroke is easy to fire by accident,
+// and these restart and delete things; the deep-link path already treats a non-pointer trigger this
+// way (command-search.md), and a shortcut is the same kind of trigger. There is no letter for Stop:
+// keyboard-shortcuts.md defines six, and none of them is stop.
+useShortcutContext().bindActions(() => ({
+  entityType: 'container',
+  defs: containerActions,
+  actions: {
+    ...(isOffline.value ? {} : { L: () => openRuntime('logs') }),
+    ...(terminalDisabled.value ? {} : { T: () => openRuntime('terminal') }),
+    I: () => openRuntime('inspect'),
+    ...(restartBlocked.value ? {} : { R: () => { showRestartConfirm.value = true } }),
+    ...(removeBlocked.value ? {} : { X: () => { showRemoveConfirm.value = true } }),
+  },
+}))
 
 async function confirmRestart() {
   showRestartConfirm.value = false

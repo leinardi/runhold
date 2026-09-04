@@ -19,16 +19,19 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import WorkloadsPage from './WorkloadsPage.vue'
 import WorkloadCard from '@/components/WorkloadCard.vue'
 import { makeTestI18n } from '@/test/i18n'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import type { ListWorkloadsParams, Workload } from '@/api/workloads'
 
-const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, string>, push: vi.fn() }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: routeMocks.query }),
+  useRouter: () => ({ push: routeMocks.push }),
 }))
 
 const response = vi.hoisted(() => ({
@@ -67,10 +70,14 @@ function workload(overrides: Partial<Workload> = {}): Workload {
   }
 }
 
-function mountPage() {
+// attach: the shortcut registrations are located by where they sit in the document, so a page that
+// is never inserted into one answers no keys. Only the keyboard tests need it; the rest mount
+// detached as they always have.
+function mountPage(attach = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   return mount(WorkloadsPage, {
+    attachTo: attach ? document.body : undefined,
     global: {
       // FilterChip stays real: the chips are the page's whole filtering surface, and a stub would
       // let a chip that never re-queries pass.
@@ -95,6 +102,8 @@ function chipByText(wrapper: ReturnType<typeof mount>, text: string) {
 
 beforeEach(() => {
   routeMocks.query = {}
+  routeMocks.push.mockReset()
+  __resetShortcutContext()
   response.items = []
   response.total = 0
   response.projects = []
@@ -309,5 +318,67 @@ describe('WorkloadsPage project grouping', () => {
 
     const card = wrapper.findAllComponents(WorkloadCard)[0]
     expect((card.props('workload') as Workload).id).toBe('svc-9')
+  })
+})
+
+// The page is a list, so it answers j/k/Enter (docs/features/ui/keyboard-shortcuts.md). The rows it
+// registers are the ones on screen, groups flattened in reading order, which is what makes the
+// keyboard follow the eye rather than the fetch.
+describe('WorkloadsPage keyboard list navigation', () => {
+  it('walks the rendered cards in reading order', async () => {
+    response.items = [
+      workload({ id: 'svc-b', name: 'beta', project: 'media' }),
+      workload({ id: 'svc-a', name: 'alpha', project: null }),
+    ]
+    response.total = 2
+
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    const { moveFocus } = useShortcutContext()
+
+    // Grouped output puts the project section first and the project-less one last, and j follows
+    // what is on screen rather than the order the page fetched.
+    expect(moveFocus(1)).toBe(true)
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('svc-b')
+
+    moveFocus(1)
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement?.getAttribute('data-shortcut-row')).toBe('svc-a')
+
+    wrapper.unmount()
+  })
+
+  // The card is a role="button" and owns Enter: it navigates itself. The page registers no opener,
+  // so nothing here can send the operator somewhere the card would not have.
+  it('leaves Enter to the focused card', async () => {
+    response.items = [workload()]
+    response.total = 1
+
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    const { moveFocus, openFocused } = useShortcutContext()
+    moveFocus(1)
+
+    expect(openFocused()).toBe(false)
+    expect(routeMocks.push).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it('stops answering once the page is gone', async () => {
+    response.items = [workload()]
+    response.total = 1
+
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    wrapper.unmount()
+
+    expect(useShortcutContext().moveFocus(1)).toBe(false)
   })
 })

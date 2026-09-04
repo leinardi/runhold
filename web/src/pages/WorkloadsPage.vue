@@ -18,7 +18,14 @@
   -->
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
@@ -35,6 +42,8 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -164,6 +173,21 @@ const grouped = computed<ProjectGroup[]>(() => {
 // says nothing.
 const showGroupHeadings = computed(() => grouped.value.length > 1)
 
+// j/k walk the cards in the order they are rendered, groups included — the flat reading order, not
+// the fetch order, so the keyboard follows the eye across project sections.
+const rowIds = computed(() => grouped.value.flatMap((group) => group.items.map((item) => item.id)))
+
+// No `open`: a card is a role="button" and owns Enter itself, so pressing it on a focused card runs
+// the card's own handler and navigates. Registering a second opener here would be a second
+// destination that could disagree with the one a click produces.
+const { rowTabIndex } = useListRowFocus({ rows: rowIds })
+
+// `/` lands in this page's own filter rather than the command palette.
+const searchRef = useTemplateRef<ComponentPublicInstance>('searchRef')
+useShortcutContext().registerSearchInput(
+  () => searchRef.value?.$el?.querySelector('input') ?? null,
+)
+
 const hasFilters = computed(
   () =>
     !!searchQuery.value.trim() ||
@@ -206,6 +230,7 @@ function loadMore() {
       :aria-label="t('workloads.page.filterAriaLabel')"
     >
       <SearchInput
+        ref="searchRef"
         v-model="searchQuery"
         :placeholder="t('workloads.page.searchPlaceholder')"
         variant="filter"
@@ -357,6 +382,8 @@ function loadMore() {
             v-for="workload in group.items"
             :key="workload.id"
             :workload="workload"
+            v-bind="{ [SHORTCUT_ROW_ATTR]: workload.id }"
+            :tabindex="rowTabIndex(workload.id)"
           />
         </div>
       </section>

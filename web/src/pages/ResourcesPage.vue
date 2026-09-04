@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -37,6 +37,8 @@ import BlockedBtn from '@/components/BlockedBtn.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
 import TableScrollWrap from '@/components/TableScrollWrap.vue'
+import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { components } from '@/api/types.gen'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
@@ -290,6 +292,50 @@ const sortedSecrets = computed(() =>
   sortResourceRows(filteredSecrets.value, sortKey.value, sortDir.value),
 )
 
+const sortedImages = computed(() =>
+  sortKey.value
+    ? sortRows(imageRows.value, sortKey.value as keyof typeof imageRows.value[0], sortDir.value)
+    : imageRows.value,
+)
+
+// j/k walk the rows of whichever tab is showing. Enter expands an image row — the only thing a
+// resource row opens, since resources have no detail page of their own.
+// fallow-ignore-next-line complexity
+const currentRowIds = computed<string[]>(() => {
+  switch (activeTab.value) {
+    case 'networks': return sortedNetworks.value.map((row) => row.networkId)
+    case 'volumes': return sortedVolumes.value.map((row) => row.volumeName)
+    case 'configs': return sortedConfigs.value.map((row) => row.configId)
+    case 'secrets': return sortedSecrets.value.map((row) => row.secretId)
+    case 'images': return sortedImages.value.map((row) => row.imageRef)
+    default: return []
+  }
+})
+
+const { focusedId, rowTabIndex } = useListRowFocus({
+  rows: currentRowIds,
+  // These rows were not focusable before, so the tables stay one tab stop apiece rather than adding
+  // one per row to the console's densest surfaces.
+  singleTabStop: true,
+  open: (id) => {
+    // Declined on every tab but Images, so Enter stays with the browser there instead of being
+    // consumed by a handler with nothing to do.
+    if (activeTab.value !== 'images') return false
+
+    toggleImageExpand(id)
+  },
+})
+
+// A tab switch replaces the rows entirely, so a focus carried across would point at a row from the
+// table the operator has left.
+watch(activeTab, () => { focusedId.value = null })
+
+// `/` lands in this page's own filter rather than the command palette.
+const searchRef = useTemplateRef<ComponentPublicInstance>('searchRef')
+useShortcutContext().registerSearchInput(
+  () => searchRef.value?.$el?.querySelector('input') ?? null,
+)
+
 // fallow-ignore-next-line complexity
 const currentRows = computed(() => {
   switch (activeTab.value) {
@@ -525,6 +571,7 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
       :aria-label="t('resources.page.filterAriaLabel', { tab: activeTab })"
     >
       <SearchInput
+        ref="searchRef"
         v-model="searchQuery"
         :placeholder="t('resources.page.searchPlaceholder', { tab: activeTab })"
         variant="filter"
@@ -600,6 +647,8 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
               <tr
                 v-for="n in sortedNetworks"
                 :key="n.networkId"
+                v-bind="{ [SHORTCUT_ROW_ATTR]: n.networkId }"
+                :tabindex="rowTabIndex(n.networkId)"
               >
                 <th
                   scope="row"
@@ -751,6 +800,8 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
               <tr
                 v-for="v in sortedVolumes"
                 :key="v.volumeName"
+                v-bind="{ [SHORTCUT_ROW_ATTR]: v.volumeName }"
+                :tabindex="rowTabIndex(v.volumeName)"
               >
                 <th
                   scope="row"
@@ -937,6 +988,8 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
               <tr
                 v-for="c in sortedConfigs"
                 :key="c.configId"
+                v-bind="{ [SHORTCUT_ROW_ATTR]: c.configId }"
+                :tabindex="rowTabIndex(c.configId)"
               >
                 <th
                   scope="row"
@@ -1093,6 +1146,8 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
               <tr
                 v-for="s in sortedSecrets"
                 :key="s.secretId"
+                v-bind="{ [SHORTCUT_ROW_ATTR]: s.secretId }"
+                :tabindex="rowTabIndex(s.secretId)"
               >
                 <th
                   scope="row"
@@ -1304,10 +1359,13 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
             </thead>
             <tbody>
               <template
-                v-for="img in sortKey ? sortRows(imageRows, sortKey as keyof typeof imageRows[0], sortDir) : imageRows"
+                v-for="img in sortedImages"
                 :key="img.imageRef"
               >
-                <tr>
+                <tr
+                  v-bind="{ [SHORTCUT_ROW_ATTR]: img.imageRef }"
+                  :tabindex="rowTabIndex(img.imageRef)"
+                >
                   <th
                     scope="row"
                     class="rowhead mono"
@@ -1517,6 +1575,14 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
 </template>
 
 <style scoped>
+/* A row reached with j/k takes real focus, so it shows the same ring every other focusable surface
+   in the console does. Rows are only focusable while the keyboard is walking them (roving
+   tabindex), so this never fires for a mouse user. */
+.tbl tbody tr:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 /* The one action on this page that destroys something reads as destructive on hover, rather than
    looking like the neutral icon buttons beside it. */
 .iconact--danger:hover {

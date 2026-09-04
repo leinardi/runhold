@@ -18,7 +18,15 @@
   -->
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   AlertCircle,
@@ -43,6 +51,8 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { useShortcutContext, type ShortcutEntityType } from '@/composables/useShortcutContext'
+import { containerActions, workloadActions } from '@/actions/actionDefs'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
 import { inspectNode } from '@/api/nodes'
@@ -457,6 +467,72 @@ function onKeyDown(event: KeyboardEvent) {
   fullScreen.value = false
 }
 
+// The drawer's own keys: `F` for Pane Control and L/T/I for its three tabs
+// (docs/features/ui/keyboard-shortcuts.md). While the drawer is open it is the surface the operator
+// is looking at, and the detail page underneath is inert — so if the drawer registered nothing, no
+// letter would do anything at all.
+//
+// The owner points at the drawer's portalled content rather than this component's mount site: the
+// content is teleported to the body, and a registration located at the mount site would be judged
+// to be outside the drawer it belongs to.
+//
+// Registered only while open, and released on close. This component is mounted persistently on
+// every card and detail page — forty cards on a list page are forty of these — so a registration
+// that outlived its open drawer would answer `F` from a panel nobody can see, flipping a hidden
+// drawer to full screen and swallowing the key.
+const contentRef = useTemplateRef<ComponentPublicInstance>('contentRef')
+const shortcuts = useShortcutContext()
+
+function contentElement(): Element | null {
+  return (contentRef.value?.$el as Element | undefined) ?? null
+}
+
+function drawerEntityType(kind: RuntimeTargetType): ShortcutEntityType {
+  if (kind === 'container') return 'container'
+  if (kind === 'node') return 'node'
+
+  return 'workload'
+}
+
+const drawerTabActions = computed(() => ({
+  ...(hasLogs.value
+    ? {
+        L: () => { activeTab.value = 'logs' },
+        T: () => { activeTab.value = 'terminal' },
+      }
+    : {}),
+  I: () => { activeTab.value = 'inspect' },
+}))
+
+let releaseShortcuts: (() => void)[] = []
+
+// Re-made whenever what it says would change — opened or closed, a different target kind, a tab set
+// that gained or lost logs. A registration is read as given, never observed, so replacing it is how
+// it stays true.
+watch(() => [props.open, props.targetType, drawerTabActions.value] as const, ([isOpen, kind]) => {
+  for (const release of releaseShortcuts) release()
+  releaseShortcuts = []
+
+  if (!isOpen) return
+
+  const owner = { owner: contentElement }
+
+  releaseShortcuts = [
+    shortcuts.registerFullScreen(() => { fullScreen.value = !fullScreen.value }, owner),
+    shortcuts.registerActions({
+      // What the ? overlay calls this group. A node drawer is a node's, not a workload's; a task
+      // has no entity of its own in that vocabulary and reads as the workload it belongs to.
+      entityType: drawerEntityType(kind),
+      defs: kind === 'container' ? containerActions : workloadActions,
+      actions: drawerTabActions.value,
+    }, owner),
+  ]
+}, { immediate: true })
+
+onUnmounted(() => {
+  for (const release of releaseShortcuts) release()
+})
+
 watch(
   () => [props.open, props.initialTab, props.targetType, props.targetId] as const,
   ([open, tab], [, , prevType, prevId]) => {
@@ -530,6 +606,7 @@ onUnmounted(() => {
     <DialogPortal>
       <DialogOverlay class="runtime-scrim" />
       <DialogContent
+        ref="contentRef"
         :class="[
           'runtime-drawer',
           { 'runtime-drawer--full': fullScreen },

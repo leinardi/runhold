@@ -27,6 +27,7 @@ import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { makeTestI18n } from '@/test/i18n'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
 import type { Service } from '@/api/services'
 import type { Workload } from '@/api/workloads'
@@ -181,9 +182,12 @@ const globalStubs = {
   DropdownMenuSeparator: true,
 }
 
-function mountPage() {
+// attach: shortcut registrations are located by where they sit in the document, so a page that is
+// never inserted into one answers no keys. Only the keyboard tests need it.
+function mountPage(attach = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return mount(WorkloadDetailPage, {
+    attachTo: attach ? document.body : undefined,
     global: {
       stubs: globalStubs,
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
@@ -924,5 +928,68 @@ describe('WorkloadDetailPage release panel', () => {
     expect(wrapper.findAll('.pill.release')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('Newer release visible')
     expect(wrapper.text()).not.toContain('Release state')
+  })
+})
+
+// keyboard-shortcuts.md's Row and Detail Actions, on the surface that owns them. The letters open
+// the same confirmation the action bar opens and never dispatch on their own: a keystroke is easy to
+// fire by accident, and restart/refresh/remove are not.
+describe('WorkloadDetailPage keyboard actions', () => {
+  beforeEach(() => {
+    routeMocks.query = {}
+    routeMocks.params = { workloadId: 'svc-1' }
+    routerMocks.push.mockClear()
+    routerMocks.replace.mockClear()
+    __resetShortcutContext()
+  })
+
+  it('opens the remove confirmation on X for an admin, and never removes outright', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    const { runAction } = useShortcutContext()
+    expect(runAction('X')).toBe(true)
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    expect(dialogs[dialogs.length - 1]!.props('open')).toBe(true)
+
+    const { deleteService } = await import('@/api/mutations')
+    expect(vi.mocked(deleteService)).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it('opens the restart confirmation on R rather than restarting', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    expect(useShortcutContext().runAction('R')).toBe(true)
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(ConfirmDangerDialog)[0]!.props('open')).toBe(true)
+
+    const { restartService } = await import('@/api/mutations')
+    expect(vi.mocked(restartService)).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  // An action a viewer cannot perform is not registered at all: the overlay lists what is
+  // registered, and a documented key that 403s is worse than one that is not offered.
+  it('binds no admin-only letter for a viewer', async () => {
+    sessionMocks.isAdmin.value = false
+    const wrapper = mountPage(true)
+    await flushPromises()
+
+    const { runAction, activeContext } = useShortcutContext()
+
+    expect(runAction('X')).toBe(false)
+    expect(runAction('R')).toBe(false)
+    expect(activeContext().actionKeys).not.toContain('X')
+
+    wrapper.unmount()
   })
 })

@@ -18,11 +18,13 @@
  */
 
 import {
+  computed,
   getCurrentInstance,
   getCurrentScope,
   onScopeDispose,
   shallowRef,
   toValue,
+  watch,
   type MaybeRefOrGetter,
   type Ref,
   type ShallowRef,
@@ -69,7 +71,11 @@ interface ShortcutListNav {
   // The row the operator is on, owned by the page so its own focus ring and roving tabindex read
   // from the same value the keyboard moves.
   focusedId: Ref<string | null>
-  open: (id: string) => void
+  // What Enter does with the focused row. Optional, and allowed to decline by returning false: a
+  // resource table's rows have no detail view to open, and which rows open anything can depend on
+  // which tab is showing. A surface with nothing to open must leave Enter alone rather than consume
+  // it and do nothing.
+  open?: (id: string) => boolean | void
 }
 
 interface ShortcutActionsContext {
@@ -151,8 +157,13 @@ function instanceOwner(): OwnerRef | null {
   }
 }
 
-function push<T>(stack: ShallowRef<StackEntry<T>[]>, value: T, opts?: RegisterOptions): Unregister {
-  const entry: StackEntry<T> = { value, owner: opts?.owner ?? instanceOwner() }
+function push<T>(
+  stack: ShallowRef<StackEntry<T>[]>,
+  value: T,
+  owner: OwnerRef | null,
+  autoRelease = true,
+): Unregister {
+  const entry: StackEntry<T> = { value, owner }
   stack.value = [...stack.value, entry]
 
   let released = false
@@ -163,8 +174,10 @@ function push<T>(stack: ShallowRef<StackEntry<T>[]>, value: T, opts?: RegisterOp
   }
 
   // Auto-released with the registering component, so a page that navigates away cannot leave the
-  // keyboard pointed at rows that are gone.
-  if (getCurrentScope()) onScopeDispose(release)
+  // keyboard pointed at rows that are gone. bindActions opts out and disposes once for the whole
+  // binding instead, since it re-registers on every availability change and would otherwise add a
+  // dispose callback per change for the life of the component.
+  if (autoRelease && getCurrentScope()) onScopeDispose(release)
 
   return release
 }
@@ -323,11 +336,9 @@ function moveFocus(step: 1 | -1): boolean {
 
 function openFocused(): boolean {
   const nav = dispatchTarget(listNavStack)
-  if (!nav?.focusedId.value) return false
+  if (!nav?.open || !nav.focusedId.value) return false
 
-  nav.open(nav.focusedId.value)
-
-  return true
+  return nav.open(nav.focusedId.value) !== false
 }
 
 function clearFocus(): boolean {
@@ -372,13 +383,48 @@ export function useShortcutContext() {
 
     /** Registers the rows j/k move through and what Enter opens. */
     registerListNav: (nav: ShortcutListNav, opts?: RegisterOptions): Unregister =>
-      push(listNavStack, nav, opts),
+      push(listNavStack, nav, opts?.owner ?? instanceOwner()),
     /** Registers the letter actions for the entity currently in focus. */
     registerActions: (ctx: ShortcutActionsContext, opts?: RegisterOptions): Unregister =>
-      push(actionsStack, { ...ctx, actions: catalogBackedActions(ctx) }, opts),
+      push(
+        actionsStack,
+        { ...ctx, actions: catalogBackedActions(ctx) },
+        opts?.owner ?? instanceOwner(),
+      ),
+    /**
+     * registerActions kept in step with availability. The registered actions object is read as
+     * given, never observed, so a surface whose gating changes — an agent goes offline, a container
+     * stops, a refresh starts — must replace its registration rather than mutate it. This does that:
+     * whatever reactive state getContext reads is tracked, and each change releases the previous
+     * registration and pushes a fresh one.
+     */
+    bindActions: (getContext: () => ShortcutActionsContext, opts?: RegisterOptions): void => {
+      // Resolved here, in setup, where the component instance still exists — inside the effect it
+      // would not, and every binding would look like it belongs to no surface at all.
+      const owner = opts?.owner ?? instanceOwner()
+
+      // The context is tracked through a computed and applied from a watch callback, which is not
+      // tracked. Registering inside the tracked effect itself would read and write the same stack,
+      // and an effect that mutates its own dependency re-triggers forever.
+      const context = computed(getContext)
+
+      let release: Unregister | null = null
+
+      watch(context, (ctx) => {
+        release?.()
+        release = push(
+          actionsStack,
+          { ...ctx, actions: catalogBackedActions(ctx) },
+          owner,
+          false,
+        )
+      }, { immediate: true })
+
+      if (getCurrentScope()) onScopeDispose(() => release?.())
+    },
     /** Registers the panel `F` expands and collapses. */
     registerFullScreen: (toggle: () => void, opts?: RegisterOptions): Unregister =>
-      push(fullScreenStack, toggle, opts),
+      push(fullScreenStack, toggle, opts?.owner ?? instanceOwner()),
     /**
      * Registers the input `/` focuses. A getter rather than the element itself, because a page's
      * search field is rendered conditionally and a captured reference would outlive it.
@@ -386,7 +432,7 @@ export function useShortcutContext() {
     registerSearchInput: (
       getElement: () => HTMLElement | null,
       opts?: RegisterOptions,
-    ): Unregister => push(searchStack, getElement, opts),
+    ): Unregister => push(searchStack, getElement, opts?.owner ?? instanceOwner()),
 
     /** Whether something is on screen that owns the keyboard — see OVERLAY_SELECTOR. */
     isDialogOpen,

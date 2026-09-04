@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX } from '@lucide/vue'
@@ -28,6 +28,8 @@ import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import FilterChip from '@/components/FilterChip.vue'
+import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
 
@@ -65,6 +67,17 @@ const filtered = computed(() => {
   return list
 })
 
+// No `open`: a card is a role="button" and owns Enter itself — see WorkloadsPage.
+const { rowTabIndex } = useListRowFocus({
+  rows: () => filtered.value.map((node) => node.nodeId),
+})
+
+// `/` lands in this page's own filter rather than the command palette.
+const searchRef = useTemplateRef<ComponentPublicInstance>('searchRef')
+useShortcutContext().registerSearchInput(
+  () => searchRef.value?.$el?.querySelector('input') ?? null,
+)
+
 const tallies = computed(() => ({
   all: nodes.value.length,
   online: nodes.value.filter((n) => n.agentStatus === 'online').length,
@@ -94,6 +107,7 @@ function clearFilters() {
       :aria-label="t('nodes.page.filterAriaLabel')"
     >
       <SearchInput
+        ref="searchRef"
         v-model="searchQuery"
         :placeholder="t('nodes.page.searchPlaceholder')"
         variant="filter"
@@ -153,6 +167,8 @@ function clearFilters() {
           v-for="node in filtered"
           :key="node.nodeId"
           :node="node"
+          v-bind="{ [SHORTCUT_ROW_ATTR]: node.nodeId }"
+          :tabindex="rowTabIndex(node.nodeId)"
         />
       </div>
     </template>

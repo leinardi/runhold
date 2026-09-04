@@ -24,6 +24,7 @@ import ContainerDetailPage from './ContainerDetailPage.vue'
 import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import { makeTestI18n } from '@/test/i18n'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import SiblingList from '@/components/detail/SiblingList.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
@@ -138,10 +139,13 @@ const globalStubs = {
   DropdownMenuSeparator: true,
 }
 
-function mountPage(seedCache?: (queryClient: QueryClient) => void) {
+// attach: shortcut registrations are located by where they sit in the document, so a page that is
+// never inserted into one answers no keys. Only the keyboard tests need it.
+function mountPage(seedCache?: (queryClient: QueryClient) => void, attach = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   seedCache?.(queryClient)
   return mount(ContainerDetailPage, {
+    attachTo: attach ? document.body : undefined,
     global: {
       stubs: globalStubs,
       plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
@@ -452,5 +456,59 @@ describe('ContainerDetailPage parent workload link', () => {
 
     const labels = wrapper.findAllComponents(ActionBtn).map((b) => b.props('label'))
     expect(labels).not.toContain('web')
+  })
+})
+
+// keyboard-shortcuts.md's Row and Detail Actions on the container surface. What is registered is
+// what can be performed: an action a viewer or an offline agent blocks is left out rather than
+// offered and refused.
+describe('ContainerDetailPage keyboard actions', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+  })
+
+  it('binds the letters an admin can perform on a running container', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage(undefined, true)
+    await flushPromises()
+
+    const { activeContext } = useShortcutContext()
+
+    expect(activeContext().entityType).toBe('container')
+    expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L', 'R', 'T', 'X'])
+
+    wrapper.unmount()
+  })
+
+  it('opens the remove confirmation on X rather than removing', async () => {
+    sessionMocks.isAdmin.value = true
+    const wrapper = mountPage(undefined, true)
+    await flushPromises()
+
+    expect(useShortcutContext().runAction('X')).toBe(true)
+    await flushPromises()
+
+    const dialogs = wrapper.findAllComponents(ConfirmDangerDialog)
+    expect(dialogs.some((dialog) => dialog.props('open') === true)).toBe(true)
+
+    const { deleteContainer } = await import('@/api/mutations')
+    expect(vi.mocked(deleteContainer)).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  // Terminal, restart and remove are admin-only; logs and inspect are not.
+  it('binds only the read-only letters for a viewer', async () => {
+    sessionMocks.isAdmin.value = false
+    const wrapper = mountPage(undefined, true)
+    await flushPromises()
+
+    const { activeContext, runAction } = useShortcutContext()
+
+    expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L'])
+    expect(runAction('X')).toBe(false)
+    expect(runAction('T')).toBe(false)
+
+    wrapper.unmount()
   })
 })

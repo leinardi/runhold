@@ -18,7 +18,7 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Search } from '@lucide/vue'
@@ -31,6 +31,8 @@ import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { composeWorkloadId } from '@/lib/workloadId'
+import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
 
@@ -132,6 +134,17 @@ const filtered = computed(() => {
   return list
 })
 
+// No `open`: a card is a role="button" and owns Enter itself, so Enter on a focused card runs the
+// card's own handler — including its rule about whether the destination is the owning Swarm workload
+// or the container. Repeating that rule here would be a second answer that can disagree with it.
+const { rowTabIndex } = useListRowFocus({
+  rows: () => filtered.value.map((container) => container.containerId),
+})
+
+// `/` lands in this page's own filter rather than the command palette.
+const searchRef = useTemplateRef<HTMLInputElement>('searchRef')
+useShortcutContext().registerSearchInput(() => searchRef.value)
+
 const tallies = computed(() => ({
   all: containers.value.length,
   running: containers.value.filter((c) => c.status === 'running').length,
@@ -206,6 +219,7 @@ function clearFilters() {
           aria-hidden="true"
         />
         <input
+          ref="searchRef"
           v-model="searchQuery"
           class="search-wrap__input"
           :placeholder="t('containers.page.searchPlaceholder')"
@@ -272,6 +286,8 @@ function clearFilters() {
           :container="container"
           :stale="container.nodeId ? offlineNodeIds.has(container.nodeId) : false"
           :workload="workloadFor(container)"
+          v-bind="{ [SHORTCUT_ROW_ATTR]: container.containerId }"
+          :tabindex="rowTabIndex(container.containerId)"
         />
       </div>
     </template>

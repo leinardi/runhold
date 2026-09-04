@@ -100,6 +100,7 @@ import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useSession } from '@/composables/useSession'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
 import { workloadActions } from '@/actions/actionDefs'
+import { useShortcutContext } from '@/composables/useShortcutContext'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
 
 const route = useRoute()
@@ -932,6 +933,30 @@ function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
   runtimeTab.value = tab
   showRuntime.value = true
 }
+
+// The letter shortcuts for this workload (docs/features/ui/keyboard-shortcuts.md). Bound rather
+// than registered once: an action that is blocked — agent offline, viewer role, a refresh already
+// in flight — is left out entirely, and that changes while the page is open, so the binding is
+// re-made whenever the gating does.
+//
+// R, D and X open their confirmation rather than dispatching. A keystroke is easy to fire by
+// accident, and these three restart, re-resolve and delete things; the deep-link path already
+// treats a non-pointer trigger this way (command-search.md: the palette opens the confirmation, it
+// never executes), and the shortcut is the same kind of trigger.
+useShortcutContext().bindActions(() => ({
+  entityType: 'workload',
+  defs: workloadActions,
+  actions: {
+    ...(logsDisabled.value ? {} : { L: () => openRuntime('logs') }),
+    ...(terminalDisabled.value ? {} : { T: () => openRuntime('terminal') }),
+    ...(inspectDisabled.value ? {} : { I: () => openRuntime('inspect') }),
+    ...(restartBlocked.value ? {} : { R: () => { showRestartConfirm.value = true } }),
+    ...(refreshBlocked.value || isBlocked.value || actionPending.value
+      ? {}
+      : { D: openRefreshConfirm }),
+    ...(removeBlocked.value ? {} : { X: () => { showRemoveConfirm.value = true } }),
+  },
+}))
 
 async function handleCopyId() {
   // The workload id, not the service id: for the two derived kinds the service id is empty, and

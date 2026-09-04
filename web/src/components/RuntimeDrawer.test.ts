@@ -23,6 +23,7 @@ import RuntimeDrawer from './RuntimeDrawer.vue'
 import type { LogLine } from '@/api/logs'
 import type { LogEndInfo } from '@/api/logEvents'
 import { makeTestI18n } from '@/test/i18n'
+import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 type RuntimeDrawerProps = InstanceType<typeof RuntimeDrawer>['$props']
 
@@ -90,8 +91,11 @@ function resetMocks() {
   logMocks.onEnd = null
 }
 
-function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}) {
+// attach: the drawer's shortcut registrations are located by where its content sits in the
+// document, so a drawer never inserted into one answers no keys.
+function mountRuntimeDrawer(props: Partial<RuntimeDrawerProps> = {}, attach = false) {
   return mount(RuntimeDrawer, {
+    attachTo: attach ? document.body : undefined,
     props: {
       initialTab: 'logs',
       open: true,
@@ -395,5 +399,75 @@ describe('RuntimeDrawer tab switching', () => {
     await flushPromises()
 
     expect(logMocks.stopLogStream).toHaveBeenCalledWith('stream-1')
+  })
+})
+
+// While the drawer is open it is the surface the operator is looking at, and the page underneath is
+// inert — so the drawer has to answer the keys itself (docs/features/ui/keyboard-shortcuts.md).
+describe('RuntimeDrawer keyboard shortcuts', () => {
+  beforeEach(() => {
+    __resetShortcutContext()
+    resetMocks()
+  })
+
+  it('answers F and its three tab letters while open', async () => {
+    const wrapper = mountRuntimeDrawer({ initialTab: 'inspect' }, true)
+    await flushPromises()
+
+    const { toggleFullScreen, runAction, activeContext } = useShortcutContext()
+
+    expect(activeContext().hasFullScreen).toBe(true)
+    expect([...activeContext().actionKeys].sort()).toEqual(['I', 'L', 'T'])
+
+    expect(toggleFullScreen()).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('.runtime-drawer--full').exists()).toBe(true)
+
+    expect(runAction('L')).toBe(true)
+    await flushPromises()
+    expect(wrapper.findAll('.runtime-tab').find((tab) => tab.classes('active'))?.text())
+      .toBe('Logs')
+
+    wrapper.unmount()
+  })
+
+  // This component is mounted on every card and both detail pages, closed nearly all of the time.
+  // A closed drawer that still answered F would flip a panel nobody can see to full screen and
+  // swallow the key on every list page in the console.
+  it('answers nothing while closed', async () => {
+    const wrapper = mountRuntimeDrawer({ open: false }, true)
+    await flushPromises()
+
+    const { toggleFullScreen, runAction, activeContext } = useShortcutContext()
+
+    expect(activeContext().hasFullScreen).toBe(false)
+    expect(toggleFullScreen()).toBe(false)
+    expect(runAction('I')).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('gives the keys back when it closes', async () => {
+    const wrapper = mountRuntimeDrawer({}, true)
+    await flushPromises()
+
+    expect(useShortcutContext().toggleFullScreen()).toBe(true)
+
+    await wrapper.setProps({ open: false })
+    await flushPromises()
+
+    expect(useShortcutContext().toggleFullScreen()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  // A node has no logs and no terminal, so those letters are not offered for one.
+  it('offers only Inspect for a target with no logs', async () => {
+    const wrapper = mountRuntimeDrawer({ targetType: 'node', targetId: 'node-1', initialTab: 'inspect' }, true)
+    await flushPromises()
+
+    expect([...useShortcutContext().activeContext().actionKeys]).toEqual(['I'])
+
+    wrapper.unmount()
   })
 })
