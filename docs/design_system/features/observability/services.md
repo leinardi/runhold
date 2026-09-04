@@ -28,7 +28,8 @@ Show:
 - Recent tasks.
 - Failed tasks.
 - Last update time.
-- Update/rollback state.
+- Update/rollback state, with the intermediate rollout phases it passed through: `service_update_transitions` holds them, and since v0.7 the
+  forensics panel renders that history rather than only the current state, so an operator can see how a rollout reached where it is.
 - Runtime condition badges.
 - Event timeline.
 

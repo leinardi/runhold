@@ -18,7 +18,7 @@ targets only).
 
 - **Dashboard** is exception-first: a small inventory strip, then **Problems** (clickable rows that
   jump to the affected workload/node), **Available maintenance** (digest refreshes + configured prune
-  previews, plus a prototype-only future v0.7 new-major visual), and a compact **Recent activity**
+  previews, plus the new-major row that shipped in v0.7), and a compact **Recent activity**
   stream. Shows a **loading skeleton** on first paint.
 - **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status badges, an
   **Update** column that always discloses the policy outcome, node chips, and the canonical quick-action

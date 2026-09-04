@@ -8,16 +8,20 @@ These should be decided during implementation planning:
    the post-OIDC shape is TBD.
 2. Should the controller support multi-cluster environments?
 3. Should agents connect outbound by default, or should direct mode be default?
-4. Should release detection use registry tag listing only, or allow custom release feeds?
-   **Decided: registry tag listing only** for v0.7 (roadmap §16.7); custom release feeds stay
-   unscheduled. Moved to "Resolved and removed" when v0.7 closes.
-5. Should failed service updates trigger notifications by default?
-6. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
+4. Should failed service updates trigger notifications by default?
+5. Should service rollback be supported as a recovery action? Current answer: **No** — rollback is observation only (forensic panel shows rollback
    state; no Runhold-triggered rollback). Re-evaluate after v0.5 forensics lands.
-7. Should OIDC be available before or after the local admin bootstrap flow is considered stable? Current answer: **after** — roadmap places OIDC at
+6. Should OIDC be available before or after the local admin bootstrap flow is considered stable? Current answer: **after** — roadmap places OIDC at
    v0.8 once local admin + reverse-proxy auth is stable.
 
 Resolved and removed:
+
+- _Should release detection use registry tag listing only, or allow custom release feeds?_
+  **Registry tag listing only.** v0.7 discovers releases by listing a repository's tags and ranking
+  the semver-like ones; nothing else is consulted, and a release candidate never becomes a refresh
+  target. Custom release feeds — vendor feeds, changelog sources, non-tag release channels — stay
+  unscheduled (roadmap §16.9). Resolved when v0.7 shipped. See [Images §9.2](images.md) and
+  [Roadmap §16.7](roadmap.md#167-version-07-release-detection--done).
 
 - _What integration test infrastructure should Runhold use for multi-node Swarm testing?_
   **Two-tier Go harness**: DinD provider (default, CI) for fast smoke tests on stock

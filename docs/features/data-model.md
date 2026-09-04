@@ -535,6 +535,80 @@ Index: `CREATE INDEX ON ops_history(job_type)`.
 
 ---
 
+## image_tag_lists
+
+What a repository's tag listing last returned, keyed by repository (registry host + path, no tag).
+Introduced in v0.7 (migration 035) for release detection.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `repository` | TEXT | PK | Registry host + path, no tag. |
+| `tags_json` | TEXT |  | JSON array of tags. NULL until a fetch succeeds — a different fact from an empty list: NULL means Runhold has never seen this repository's tags, `[]` means the repository has none. |
+| `fetched_at` | INTEGER | NOT NULL | Unix seconds; when the last attempt ran. |
+| `last_success_at` | INTEGER |  | Unix seconds; NULL if never succeeded. |
+| `failure_class` | TEXT |  | §9.9 vocabulary; NULL on success. |
+| `failure_detail` | TEXT |  |  |
+| `next_attempt_at` | INTEGER |  | Unix seconds; NULL when nothing is deferred. |
+
+---
+
+## image_release_checks
+
+What release detection found for one running reference. Introduced in v0.7 (migration 035).
+
+Two column groups with two writers, deliberately never conflated. The `latest_*` columns and
+everything beside them are *detection* state, rewritten by the engine on every pass; they describe
+what the registry publishes. `notified_major` and `notified_minor_patch` are the *delivery
+watermark*, written only by the notifier and only after a route matched and every resolved channel
+accepted the notification — advancing a watermark because detection ran would silently drop a
+notification nobody received.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `image_ref` | TEXT | PK |  |
+| `repository` | TEXT | NOT NULL | Joins to `image_tag_lists.repository`. |
+| `running_tag` | TEXT | NOT NULL |  |
+| `status` | TEXT | NOT NULL, CHECK | `none`, `patch-available`, `minor-available`, `major-available`, `scheme-not-understood`, `check-failed`, `digest-pinned`. `disabled` is absent on purpose: it is per target, and one reference can be used by targets whose policies disagree, so it is derived when the row is projected rather than stored as one target's answer for all of them. |
+| `latest_patch` | TEXT |  | Highest candidate of each kind, if any. |
+| `latest_minor` | TEXT |  |  |
+| `latest_major` | TEXT |  |  |
+| `candidates_json` | TEXT | NOT NULL DEFAULT `[]` | `[{"tag":…,"kind":…}]`, newest first, capped. |
+| `checked_at` | INTEGER | NOT NULL | Unix seconds. |
+| `last_success_at` | INTEGER |  | Unix seconds; NULL if never succeeded. |
+| `failure_class` | TEXT |  |  |
+| `failure_detail` | TEXT |  |  |
+| `notified_major` | TEXT |  | Delivery watermark; notifier-owned. |
+| `notified_minor_patch` | TEXT |  | Delivery watermark; notifier-owned. |
+
+Index: `CREATE INDEX ON image_release_checks(repository)`.
+
+---
+
+## registry_host_backoff
+
+What a registry said about being asked too often (§15.6). Introduced in v0.7 (migration 035).
+
+Keyed by `(host, class)`, not by host alone: a registry that rate-limits Runhold for listing tags
+has said nothing about resolving digests, and digest resolution is the path a same-reference refresh
+runs immediately before applying it. Release detection must never be able to refuse an operator
+action.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `host` | TEXT | PK (with `class`) | Canonical registry host. |
+| `class` | TEXT | PK, CHECK | `manifests` (digest resolution) or `tags` (release-detection tag listing). |
+| `attempt` | INTEGER | NOT NULL DEFAULT 0 | Consecutive 429s; drives the doubling. |
+| `next_attempt_at` | INTEGER | NOT NULL | Unix **nanoseconds**. |
+| `set_at` | INTEGER | NOT NULL | Unix nanoseconds; the ordering fence — a success clears only a backoff recorded before that request started. |
+| `last_error` | TEXT |  | Fixed description; never a response body. |
+| `updated_at` | INTEGER | NOT NULL | Unix nanoseconds. |
+
+Timestamps here are nanoseconds, unlike the second-resolution timestamps elsewhere in this schema:
+the ordering rule they exist for is decided precisely when two requests overlap inside the same
+second, which is what second resolution cannot represent.
+
+---
+
 ## docker_events
 
 Raw Docker daemon events forwarded by agents (§16.5). Append-only history — unlike the

@@ -312,6 +312,32 @@ read — mounting the data root read-only into the agent is what makes the figur
 
 Environment variable override: `RUNHOLD_TELEMETRY__DISK_INTERVAL`.
 
+#### Thresholds (controller)
+
+What counts as too full is a judgement, not a measurement, so it lives in the **controller's**
+configuration rather than the agent's: the agent's job is to say how full the disk is, and an
+operator running a build host at 90% by design and an appliance that should never pass 70% needs one
+place to say so. An agent shipping its own opinion would make that decision per host and invisible.
+
+```yaml
+telemetry:
+  disk:
+    warn_used_percent: 85       # 1-100, strictly below critical
+    critical_used_percent: 95   # 1-100
+  container:
+    restart_recent_window: 15m  # must be > 0
+```
+
+| Key | Default | Values |
+| --- | --- | --- |
+| `telemetry.disk.warn_used_percent` | `85` | 1–100, and strictly below `critical_used_percent`. At or above it a node is reported as under disk pressure with warn severity. |
+| `telemetry.disk.critical_used_percent` | `95` | 1–100. At or above it the same node is reported with danger severity instead. Equal thresholds are refused at load: a ladder whose steps are the same height has one step. |
+| `telemetry.container.restart_recent_window` | `15m` | Greater than zero. How recently a container's restart counter must have increased for it to be reported as restarting. The counter alone proves nothing — it is a running total that never decreases — so it is only ever read together with when it last moved. |
+
+These are what `GET /api/problems` judges each agent's reading against; the console never compares a
+percentage itself, so retuning a threshold moves every surface at once. See
+[UI — Dashboard](ui/dashboard.md).
+
 ### 13.7 Secrets
 
 Use Docker secrets or mounted secret files for:

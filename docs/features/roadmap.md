@@ -49,7 +49,7 @@
   Images table columns: Reference, Registry, Update state, Failure, Policy source, Running digest,
   Remote digest, Last checked, Used by, Actions. Platform is surfaced via multi-arch row expansion.
   Image Size column is not part of v0.1 — it requires an extra registry manifest round-trip per
-  image — and lands in v0.7 (see [§16.7](#167-version-07-release-detection)).
+  image — and shipped in v0.7 (see [§16.7](#167-version-07-release-detection--done)).
 - Activity page (audit/event log). See [UI — Activity and settings](ui/activity-settings.md).
 - Settings page (read-only at v0.1 — view config, schedules, agent registrations; no UI-side editing).
   See [UI — Activity and settings](ui/activity-settings.md).
@@ -119,7 +119,7 @@ Features:
   for Semver-pinned and Monitor states (resolves registry digest against the tag and dispatches,
   bypassing the policy gate). Digest-only pinned refs (`repo/img@sha256:…`) display as a read-only
   Pinned badge — no force refresh because there is no mutable tag to resolve. Major detection and its
-  pill are deferred to v0.7 (§16.7). Registry failure states (auth-failed, forbidden, registry-error,
+  pill landed in v0.7 (§16.7). Registry failure states (auth-failed, forbidden, registry-error,
   manifest-mismatch) are not override-eligible — they display as read-only badges.
 - Registry interop: generic OCI client via go-containerregistry (Docker Hub, GHCR, GitLab Registry,
   Quay, private registries); unit-tested. Live cross-registry integration tests deferred.
@@ -184,8 +184,8 @@ minimum gate; OIDC is not required. See [Security](security.md#authorization).
   `prune.completed/threshold_exceeded/failed`, `service.update_failed`, `service.rolled_back`,
   `agent.offline`, `node.unhealthy`. Emitters ship only for events with an existing runtime signal
   (`digest_refresh.*`, `image_scan.completed`, `prune.*`, `agent.offline`, `node.unhealthy`);
-  `service.update_failed`/`service.rolled_back` emitters land with v0.5 drift detection, `release.*`
-  with v0.7. See [Notifications](notifications.md).
+  `service.update_failed`/`service.rolled_back` emitters landed with v0.5 drift detection, `release.*`
+  with v0.7 (§16.7). See [Notifications](notifications.md).
 - Notification deduplication + throttling: default 15-minute dedup window; `agent.offline`
   flap-suppression window (default 5 min). See [Notifications](notifications.md).
 - Notification routing config, including explicit suppression (`send_to: []`).
@@ -288,7 +288,7 @@ service-scoped endpoints. Refresh digest is the one exception: as of Phase 6 a C
 refresh is a workload-scoped action on both the card and the detail action bar, confirmed through a
 preflight that shows the exact command the owning node will run.
 
-### 16.7 Version 0.7: Release Detection
+### 16.7 Version 0.7: Release Detection ✅ **Done**
 
 Features:
 
@@ -305,16 +305,23 @@ changes a tag, and no release candidate may become a refresh target. See
 [Principles §2.4](principles.md), [Product §1.4](product.md) and
 [Image Intelligence §9.2](images.md).
 
-Note: basic "release status" badges in the UI (v0.2 onwards) are acceptable as stubs. Full release
-detection (tag listing, semver parsing, configurable policy) lands in v0.7.
+Note: basic "release status" badges in the UI (v0.2 onwards) were acceptable as stubs. Full release
+detection (tag listing, semver parsing, configurable policy) shipped in v0.7.
 
-**Also committed to v0.7** — enhancements sibling docs previously carried as future work, promoted
-into this milestone:
+Releases are discovered by **listing the repository's tags** and ranking the semver-like ones; no
+other feed is consulted. Vendor release feeds and changelog sources stay unscheduled (§16.9) — see
+[Open questions](open-questions.md).
+
+**Also committed to v0.7 — all shipped** — enhancements sibling docs previously carried as future
+work, promoted into this milestone:
 
 - **Images table Size column** — the extra registry manifest round-trip per image that v0.1 declined
   (see §16.1 above and [UI — Resources](ui/resources.md)).
 - **Per-node Run prune** — a real per-node trigger with its own dangerous-action preflight,
   replacing the permanently disabled action bar entry. See [UI — Nodes](ui/nodes.md#operational-actions).
+  It applies the prune job's own policy to one node and records the run in the same history, so
+  prune history stays one story; it takes the prune job-type lock cluster-wide, which a per-node key
+  could narrow later. See [Maintenance §10.6.1](maintenance.md).
 - **Agent ping/pong liveness + configurable `heartbeat_interval`** — the reserved `ping` surface gets
   a `pong` counterpart and a hub-side liveness loop, and the agent's 30 s heartbeat becomes
   configurable. See [Wire protocol](wire-protocol.md). The existing heartbeat already satisfies
@@ -326,8 +333,8 @@ into this milestone:
   catalog instead: routing is config-owned and the label has no specified semantics. See
   [Labels](labels.md) and [UI — Workloads](ui/workloads.md).
 
-**Carry-overs closed in v0.7** — contracts claimed complete in v0.1–v0.6 that code does not yet
-meet, closed as part of this milestone:
+**Carry-overs closed in v0.7** — contracts claimed complete in v0.1–v0.6 that the code did not yet
+meet, all closed in this milestone:
 
 - **Full keyboard shortcut set** — `/`, `j`/`k`/`Enter`/`Esc`, `L`/`T`/`I`/`R`/`D`/`X`, `F`, and the
   contextual group in the shortcuts overlay. See [UI — Keyboard shortcuts](ui/keyboard-shortcuts.md).
@@ -336,13 +343,17 @@ meet, closed as part of this milestone:
 - **Three-state topbar health**, including `degraded`. See [UI — Navigation](ui/navigation.md).
 - **`.tbl.flip` on dense tables** — Instances, run history and target results. See
   [UI — Viewports](ui/viewports.md).
-- **Registry backoff and batch-by-registry** — 429 is classified today but nothing throttles. See
-  [Edge cases §15.6](edge-cases.md).
+- **Registry backoff and batch-by-registry** — a 429 was classified but nothing throttled. Backoff is
+  now keyed by (host, operation class), and batch-by-registry is a per-host concurrency gate shared
+  by both classes. See [Edge cases §15.6](edge-cases.md).
 - **Service forensics rollout transitions** — `service_update_transitions` holds the intermediate
   phases the panel drops. See [Observability — Services](observability/services.md).
 - **Dashboard image-failure resolution semantics**, via a controller-side current-problems
-  projection. See [UI — Dashboard](ui/dashboard.md).
-- **Dashboard telemetry** — container health and restart problems, disk pressure, and
+  projection — `internal/problems` behind `GET /api/problems`, which the dashboard, the sidebar
+  badge and the node surfaces all read, so none of them can disagree about what is wrong. See
+  [UI — Dashboard](ui/dashboard.md).
+- **Dashboard telemetry** — container health and restart problems (inventory now collects both from
+  a per-container inspect), disk pressure from the reading each agent takes of its own host, and
   reclaimable-space aggregation. See [UI — Dashboard](ui/dashboard.md) and
   [UI — Navigation](ui/navigation.md).
 - **Mobile dense-surface rules** — fixed bottom action bar, filter bottom sheets, terminal mobile
@@ -368,6 +379,12 @@ Items that sibling docs acknowledge as future work, with no committed version:
   [Architecture](architecture.md) and [Technical stack — Decisions](technical-stack/decisions.md).
 - **Cordon / drain node actions** — would change Swarm scheduling state; deferred to keep Runhold
   IaC-safe. See [UI — Nodes](ui/nodes.md).
+- **Compose project detail page** — a page for the project itself, above its services. Dropped from
+  v0.7 during planning; the project is reachable today through its services' detail pages. See
+  [UI — Containers](ui/containers.md).
+- **Custom release feeds** — release detection reads repository tag lists and nothing else. Vendor
+  feeds, changelog sources and non-tag release channels have no committed version. See
+  [Images §9.2](images.md) and [Open questions](open-questions.md).
 - **Multi-cluster controller** — single Runhold instance managing multiple Docker clusters. See
   [Open questions](open-questions.md) and [UI — Navigation](ui/navigation.md).
 - **Podman support** — Podman containers and pods. See [Environments](environments.md).

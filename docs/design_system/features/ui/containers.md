@@ -183,10 +183,12 @@ page is open (polled every 5 s, paused when the tab is backgrounded). Nothing is
 running is never polled and reads `—`; a running container the agent could not sample reads `—` with a note saying so. The **Resource limits**
 section keeps showing the declared CPU/memory limits from `inspectContainer.HostConfig` — those are configuration, not usage.
 
-#### Available in v0.6
+#### Sibling instances
 
-The **Sibling instances** section shows only Swarm siblings today (from `listContainers({serviceId})`). Full Compose sibling grouping and the Compose
-project detail page are deferred to v0.6.
+**Sibling instances** covers Swarm tasks (from `listContainers({serviceId})`) and, since v0.6, Compose siblings scoped to the project — a
+container-backed workload links back to its Compose parent by the same encoded identity. There is no Compose *project* detail page: it was dropped
+from v0.7 during planning and is unscheduled (see [Roadmap §16.9](../roadmap.md#169-beyond-v08--unscheduled)). A project is reached through its
+services.
 
 ### Required Information
 

@@ -64,7 +64,7 @@ underlying signals, the following placeholders are used:
 | Header CPU figure (`r/d · X% cpu`) | Renders `r/d · —` | Not planned — CPU/Mem is sampled on demand from the open detail page (v0.5), and a card grid cannot fan out a sample per workload on every render. The figure is live on Workload Detail, not on the card. |
 | Update pill | Defaults to `Current` when `updateState` is absent | v0.2 (image digest intelligence) |
 | Update available, Pinned, Monitor, Registry auth pills | Rendered only when `updateState` carries the matching policy-outcome value | v0.2 |
-| Major available pill | Rendered only when `updateState === 'major-available'` — requires tag listing and semver detection | v0.7 |
+| Major available pill | Rendered when `updateState === 'major-available'`, naming the version it found | v0.7 (shipped) |
 | Force refresh against policy overflow action | Hidden until a Semver-pinned or Monitor state is present; resolves registry digest against the tag and dispatches (bypasses policy gate). Digest-only pinned is not override-eligible. | v0.2 |
 | Node(s) field chips | Populated client-side from `listTasks` at v0.1; future versions will expose node info directly on the service payload | v0.1 (task join) |
 | Condition badges: rollback-detected, image-digest-drift | Rendered only when `service.flags` contains the matching key | v0.5 (runtime truth milestone) |

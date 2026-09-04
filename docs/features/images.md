@@ -67,16 +67,26 @@ Key labels for image policy:
 
 Release detection is visual-only.
 
-Possible statuses:
+Shipped in v0.7 (`internal/imagecheck/release.go`). The release status is its own vocabulary, kept
+separate from the update state because they answer different questions: the update state is about
+the reference a workload runs, the release status is about what the repository publishes. Every
+value below is part of that wire vocabulary; all but `disabled` are also persisted:
 
-- Same-reference digest refresh available.
-- Newer patch version available.
-- Newer minor version available.
-- Newer major version available.
-- Tag scheme not understood.
-- Registry check failed.
-- Image appears digest-pinned.
-- Image appears abandoned/stale.
+| Status | Means |
+| --- | --- |
+| `none` | The repository publishes nothing newer than the running tag. |
+| `patch-available` / `minor-available` / `major-available` | The highest kind of newer release found. Only `major-available` changes the update state; a newer minor or patch is reported beside it. |
+| `scheme-not-understood` | The running tag is not a version this scheme reads — `latest`, a build date, a convention Runhold has no rule for. A fact about the repository, not a failure. |
+| `check-failed` | Runhold could not find out. Deliberately distinct from `none`, which asserts there is nothing newer. |
+| `digest-pinned` | The reference names a digest and no tag, so there is no version to compare and no tag list is fetched. |
+| `disabled` | Release checks are off for this target by policy. Derived per target at projection time and never persisted, because one reference can be used by targets whose policies disagree. |
+
+Two statuses an earlier draft of this list carried live elsewhere, because they are not facts about
+what a repository publishes. A same-reference digest refresh being available is an *update state*
+(§9.2). "Image appears abandoned/stale" is **check staleness**, not a release status: it is about how
+long ago Runhold last managed to check, tracked on `image_checks.last_success_at` and reported as the
+`image_check.stale` notification (§9.10.4). Keeping it here as well would have made one condition
+answerable two ways.
 
 Heads-up:
 
