@@ -223,6 +223,27 @@ Requirements:
 - Label filters and age filters should be shown in the preview.
 - A real prune run should reference the preview or regenerate one immediately before execution.
 
+The preview is also available for one node on its own — the node detail page's **Prune preview** —
+using the same policy and reporting the same per-target shape as the job's own dry run.
+
+### 10.6.1 Per-node prune (v0.7)
+
+A node can also be pruned on its own, from its detail page, without waiting for the schedule or
+pruning the whole cluster. It is the prune job's policy applied to a single target, not a second
+definition of what a prune means:
+
+- It is recorded in the same run history as a scheduled prune — job `prune`, trigger `manual`, one
+  target — so prune history reads as one story whatever triggered a given run.
+- It takes the prune job-type lock, so it excludes the scheduled prune job and is excluded by it.
+  A conflict is recorded as a skipped run and refused; it is never queued. The lock is cluster-wide
+  rather than per node; a per-node key is a possible follow-up.
+- It is refused outright when the node's agent is not reporting, and nothing is recorded. A sweep
+  reports an unreachable node as a failed target because it must account for every node it set out
+  to visit; a request naming one node has an operator waiting for an answer about that node.
+- `runhold.prune.protect` is honoured unless an admin explicitly overrides it, which records the
+  same `prune.protect_override` audit event a manual job run does.
+- Admin-only, and audited twice over: the run itself, and the prune dispatched to the node.
+
 ### 10.7 Maintenance Run Reports
 
 Every scheduled update, scan, and prune run should produce a durable report.

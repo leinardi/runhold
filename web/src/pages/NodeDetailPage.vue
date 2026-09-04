@@ -21,7 +21,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useQuery } from '@tanstack/vue-query'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/api/errors'
 import {
@@ -43,7 +43,7 @@ import { taskKeys, listTasks } from '@/api/tasks'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { serviceKeys, listServices } from '@/api/services'
 import { imageKeys, listImages } from '@/api/images'
-import { prunePlanForNode } from '@/api/mutations'
+import { prunePlanForNode, pruneNode } from '@/api/mutations'
 import { maintenanceKeys } from '@/api/maintenance'
 import { formatBytes, prunePolicyNote } from '@/lib/pruneFormat'
 import { useNodeDiskPressure } from '@/composables/useProblems'
@@ -54,6 +54,7 @@ import InspectDrawer from '@/components/InspectDrawer.vue'
 import ActionBtn from '@/components/detail/ActionBtn.vue'
 import RunOutcome from '@/components/maintenance/RunOutcome.vue'
 import PrunePlanCategories from '@/components/maintenance/PrunePlanCategories.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { fmtEventTime, eventKind } from '@/lib/eventFormat'
 import { isAgentUnreachable } from '@/composables/useAgentReachability'
 import { useConfirmDeepLink } from '@/composables/useConfirmDeepLink'
@@ -68,6 +69,7 @@ const auditResultLabel = useAuditResultLabel()
 const toast = useToast()
 const { watchQueryAction } = useConfirmDeepLink()
 const { isAdmin } = useSession()
+const queryClient = useQueryClient()
 const nodeId = computed(() => route.params['nodeId'] as string)
 
 const showPrune = ref(true)
@@ -204,6 +206,82 @@ const nodeServices = computed(() => {
   return (servicesData.value.items ?? []).filter((s) => localServiceIds.value.has(s.serviceId))
 })
 
+// Run prune — the node-scoped sibling of the prune job's manual trigger, behind the same
+// blast-radius confirmation. The preflight embeds this node's own dry-run plan rather than a
+// generic warning: what a prune will delete here is knowable before it runs, and an operator
+// confirming a destructive action should be reading that, not a category list.
+const showRunPruneConfirm = ref(false)
+const pruneRunning = ref(false)
+
+// Each reason names the action the operator is hovering, and the one that applies: an unreachable
+// agent, the admin role this action needs, or a prune already on its way.
+const runPruneDisabledReason = computed(() => {
+  if (isOffline.value) return t('nodes.detail.action.actionsOfflineTitle')
+  if (pruneNotAdmin.value) return t('nodes.detail.prune.adminOnly')
+
+  return t('nodes.detail.prune.inProgress')
+})
+
+// The plan *is* the target result, with the policy alongside it — one flattened shape, the same one
+// the prune job's own dry run reports per node.
+const pruneTarget = computed(() => prunePlan.value)
+
+// The plan is a preview and can be stale or absent — the card may never have loaded, or the node
+// may have changed since. Its absence disables nothing: the confirmation says so instead, because
+// refusing to prune because a preview failed would leave the operator with no way to act on a full
+// disk (ui/nodes.md).
+const pruneWhatWillHappen = computed(() => {
+  const lines: Array<{ kind: 'info' | 'warning' | 'destructive'; text: string }> = []
+  const target = pruneTarget.value
+
+  // A failed preview's detail is an error string, not a deletion plan; rendering it as the blast
+  // radius would put "agent offline" where "what this will delete" belongs.
+  const planned = target?.result !== 'failed' && !!target?.detail
+
+  lines.push({
+    kind: 'destructive',
+    text: planned
+      ? t('nodes.detail.prune.confirm.plan', { detail: target.detail })
+      : t('nodes.detail.prune.confirm.planUnknown'),
+  })
+
+  if (prunePlan.value?.prunePolicy) {
+    lines.push({ kind: 'info', text: prunePolicyNote(prunePlan.value.prunePolicy) })
+  }
+
+  lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.neverTouches') })
+  lines.push({ kind: 'info', text: t('nodes.detail.prune.confirm.auditRecorded') })
+
+  return lines
+})
+
+async function confirmRunPrune(override: boolean) {
+  showRunPruneConfirm.value = false
+  pruneRunning.value = true
+
+  try {
+    await pruneNode(nodeId.value, override)
+    toast.success(t('toast.node.pruneStarted', { name: node.value?.hostname ?? nodeId.value }), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+    // The run lands in the same history as a scheduled prune, and the space it frees changes this
+    // node's own telemetry — both are read from caches this page and the dashboard share.
+    //
+    // The run *list* is refreshed, not maintenanceKeys.all: the node's prune preview hangs off the
+    // same prefix, and invalidating it here would re-dispatch a preview to the agent while the real
+    // prune is still running, rendering a mid-prune snapshot as the plan.
+    void queryClient.invalidateQueries({ queryKey: maintenanceKeys.runs() })
+    void queryClient.invalidateQueries({ queryKey: maintenanceKeys.jobs() })
+    void queryClient.invalidateQueries({ queryKey: auditKeys.all })
+    void queryClient.invalidateQueries({ queryKey: nodeKeys.all })
+  } catch (err) {
+    toast.error(errorMessage(err, t('nodes.detail.prune.failed')))
+  } finally {
+    pruneRunning.value = false
+  }
+}
+
 async function handleInspect() {
   showInspect.value = true
   inspectLoading.value = true
@@ -315,12 +393,13 @@ async function handleInspect() {
           @click="showPrune = !showPrune"
         />
 
-        <!-- Run prune — a per-node trigger isn't available yet; use the Maintenance prune job. -->
+        <!-- Run prune — the node-scoped sibling of the prune job's manual trigger (v0.7). -->
         <ActionBtn
           :icon="Trash2"
           :label="t('nodes.detail.action.runPrune')"
-          disabled
-          :reason="isOffline ? t('nodes.detail.action.actionsOfflineTitle') : t('nodes.detail.action.runPruneUnavailable')"
+          :disabled="isOffline || pruneNotAdmin || pruneRunning"
+          :reason="runPruneDisabledReason"
+          @click="showRunPruneConfirm = true"
         />
 
         <!-- View containers -->
@@ -638,6 +717,23 @@ async function handleInspect() {
     :data="inspectData"
     :loading="inspectLoading"
     @close="showInspect = false"
+  />
+
+  <!-- The blast radius is this node's own dry-run plan, not a category list: what a prune deletes
+       here is knowable before it runs. The protect-label override is an explicit opt-in and only
+       offered to an admin, who is the only role that can reach the endpoint at all. -->
+  <ConfirmDangerDialog
+    :open="showRunPruneConfirm"
+    :title="t('nodes.detail.prune.confirm.title', { name: node?.hostname ?? nodeId })"
+    :description="t('nodes.detail.prune.confirm.description')"
+    :confirm-label="t('nodes.detail.action.runPrune')"
+    scope="node"
+    :scope-node="node?.hostname ?? nodeId"
+    :what-will-happen="pruneWhatWillHappen"
+    :opt-in-label="isAdmin ? t('maintenance.dialog.protectOverrideOptInLabel') : undefined"
+    :opt-in-description="isAdmin ? t('maintenance.dialog.protectOverrideOptInDescription') : undefined"
+    @confirm="confirmRunPrune"
+    @cancel="showRunPruneConfirm = false"
   />
 </template>
 

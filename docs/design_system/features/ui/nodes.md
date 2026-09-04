@@ -72,7 +72,8 @@ The node detail view uses the `.detail-grid` with a `1fr 320px` two-column layou
 
 - Back button, H1 with node name + agent pill + optional leader pill + optional disk pressure badge.
 - Action bar: Inspect / Prune preview / Run prune / View containers / View agent logs. Actions are disabled with explanatory tooltips when the
-  agent is offline; `Run prune` is disabled permanently (see [Operational Actions](#operational-actions)).
+  agent is unreachable, and the admin-only ones — Prune preview and Run prune — when the viewer is not an admin (see
+  [Operational Actions](#operational-actions)).
 
 **Top of body:** a four-column `.nd-grid` summary tile row — Agent / Docker engine / Swarm role / Disk reclaimable. The reclaimable tile carries
 the byte figure, with the share of the filesystem in use as its sub-line; it reads "no reading reported yet" until this node's agent reports one.
@@ -94,11 +95,14 @@ At ≤ 1024 px the grid collapses to single column.
 
 - **Inspect** — read-only engine info, labels, and Docker version data.
 - **Prune preview** — dry-run of `docker system prune`, broken out by category (containers, images, networks, volumes, build cache).
-- **Run prune** — present in the action bar but disabled until v0.7: "Not available as a per-node action yet — run this node's prune from the
-  Maintenance page's prune job." A real per-node trigger, with its own dangerous-action preflight (see
-  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)), **lands in v0.7**
-  (see [Roadmap §16.7](../roadmap.md#167-version-07-release-detection)); until then pruning runs via the prune job on
-  [Maintenance](maintenance.md) (manual trigger or schedule).
+- **Run prune** (v0.7) — prunes this node now, applying the prune job's configured policy to this one target. Admin-only, and disabled while the
+  agent is unreachable. It opens a dangerous-action preflight (see
+  [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight)) whose blast radius is this node's *own* dry-run plan rather than a
+  generic category list — what a prune deletes here is knowable before it runs — followed by the policy that produced it, the statement that nothing
+  declared is touched, and the note that the run is recorded. `runhold.prune.protect` is honoured unless an admin turns on the explicit override
+  switch, which is audited as `prune.protect_override`. The run is recorded in the same history as a scheduled prune — job `prune`, trigger
+  `manual` — so prune history reads as one story whatever triggered a given run, and it takes the prune job-type lock: asking for one while a prune
+  job is running is refused and recorded as skipped, never queued. See [Maintenance](maintenance.md).
 - **View containers on this node** — filtered jump into the Containers page scoped to the selected node.
 - **View agent logs** — opens the agent log stream in a contextual panel (see
   [Panels and overlays](panels-and-overlays.md#progressive-panel-states)).
@@ -125,7 +129,7 @@ Offline nodes are also surfaced cluster-wide via a banner (see
 ## Mobile and Responsive
 
 The card grid reflows naturally (it is already breakpoint-free). The `.detail-grid` collapses to single column at ≤ 1024 px. The action bar,
-including the disabled `Run prune` placeholder, remains accessible behind a bottom-sheet action menu. Prune preview opens as a full-screen sheet.
+`Run prune` included, remains accessible behind a bottom-sheet action menu. Prune preview opens as a full-screen sheet.
 See [Viewports](viewports.md#dense-surface-notes).
 
 ## Related

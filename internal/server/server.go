@@ -835,8 +835,11 @@ func (srv *Server) buildRouter() *chi.Mux {
 				// Maintenance job trigger (v0.4a).
 				adminRouter.Post("/jobs/{jobName}/run", srv.jobsHdl.Run)
 
-				// Node-scoped prune plan preview (v0.4b).
+				// Node-scoped prune plan preview (v0.4b) and its execution (v0.7). Both are admin
+				// only: the preview dispatches a dry-run prune to the node, and the run reclaims
+				// space on it.
 				adminRouter.Post("/nodes/{id}/prune/plan", srv.nodesHdl.PrunePlan)
+				adminRouter.Post("/nodes/{id}/prune", srv.nodesHdl.Prune)
 
 				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
 				adminRouter.Get("/stream/terminal", srv.terminalHdl.StreamHandler)

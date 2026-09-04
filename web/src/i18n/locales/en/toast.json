@@ -36,6 +36,9 @@
       "recheckDone": "Image check complete — {count} service(s) checked",
       "recheckPartialFailure": "{count} of {total} service(s) had registry failures",
       "recheckError": "Image check failed"
+    },
+    "node": {
+      "pruneStarted": "Pruning {name}"
     }
   }
 }

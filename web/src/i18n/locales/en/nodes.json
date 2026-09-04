@@ -55,6 +55,19 @@
         "leader": "leader"
       },
       "diskPressure": "Disk pressure",
+      "prune": {
+        "confirm": {
+          "title": "Run prune on {name}?",
+          "description": "Deletes unused Docker objects on this node, following the prune job's configured policy. Runhold never changes what is deployed — only what is left behind.",
+          "plan": "{detail}",
+          "planUnknown": "No preview is available for this node right now, so what a prune would delete here is unknown. The policy below still applies.",
+          "neverTouches": "Never touches service definitions, Compose files, images in use, or anything a deployment declares.",
+          "auditRecorded": "Recorded in prune history and the audit log, under the prune job with trigger manual."
+        },
+        "failed": "Could not start the prune on this node.",
+        "adminOnly": "Running a prune requires the admin role.",
+        "inProgress": "A prune is already starting on this node."
+      },
       "offlineBanner": "This node's agent is unreachable. Last contact {relative}. Read-only inventory is shown below and may be stale — logs, terminal, prune, restart, and remove are unavailable on this node.",
       "sumcard": {
         "agent": "Agent",
@@ -96,7 +109,6 @@
         "inspectOfflineTitle": "Agent offline — cannot reach the Docker engine",
         "actionsOfflineTitle": "Agent offline — actions are disabled on this node",
         "runPrune": "Run prune",
-        "runPruneUnavailable": "Not available as a per-node action yet — run this node's prune from the Maintenance page's prune job.",
         "pruneRetry": "Retry",
         "viewContainers": "View containers",
         "viewAgentLogs": "View agent logs",

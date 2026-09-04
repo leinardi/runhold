@@ -25,6 +25,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -32,10 +33,12 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/maintenance"
+	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -46,9 +49,14 @@ const contentTypeJSON = "application/json"
 const percentScale = 100
 
 // planner is the subset of *maintenance.Runner the handler needs for the node-scoped prune
-// preview — kept narrow so tests can fake it without a real Runner.
+// preview and its execution — kept narrow so tests can fake it without a real Runner.
 type planner interface {
 	PlanNodePrune(ctx context.Context, nodeID string) (maintenance.NodePrunePlan, error)
+	RunNodePrune(
+		ctx context.Context,
+		nodeID string,
+		opts maintenance.RunOptions,
+	) (maintenance.RunReport, error)
 }
 
 // Handler provides the HTTP handler for the /api/nodes route.
@@ -160,6 +168,112 @@ func (hdl *Handler) PrunePlan(resp http.ResponseWriter, req *http.Request) {
 	encErr := json.NewEncoder(resp).Encode(target)
 	if encErr != nil {
 		logger.L().Error("encode node prune plan", slog.String("err", encErr.Error()))
+	}
+}
+
+// nodePruneRequestJSON is the body of a node prune. Only the protect override is a choice the
+// request makes; everything else — which categories, whether volumes are included — is the prune
+// job's configured policy, and a per-request policy would be a second place to define what a prune
+// means (maintenance.md §10.6).
+type nodePruneRequestJSON struct {
+	Override bool `json:"override"`
+}
+
+// nodePruneAcceptedJSON is the run this request started, the same shape a job run is accepted with,
+// so a client polls one endpoint for the outcome of either.
+type nodePruneAcceptedJSON struct {
+	RunID  string `json:"runId"`
+	Status string `json:"status"`
+}
+
+// Prune handles POST /api/nodes/{id}/prune — a prune of one node now, on an operator's request.
+//
+// It is the prune job's own policy applied to a single target, recorded in the same run history
+// under job_name `prune` with trigger `manual`, so prune history reads as one story regardless of
+// what triggered a given run. Admin-only (server.go's adminRouter) and audited twice over: the run
+// itself through recordRunAudit, and the node.prune dispatch through dispatcher.Run.
+//
+// 202 with the run id rather than the outcome: a prune reclaims space on a live daemon and can take
+// as long as it takes, and the run report is where the answer lands.
+func (hdl *Handler) Prune(resp http.ResponseWriter, req *http.Request) {
+	nodeID := chi.URLParam(req, "id")
+
+	var body nodePruneRequestJSON
+
+	// An empty body is a prune with no override, which is the ordinary request; anything else that
+	// fails to decode is malformed. Chunked requests report ContentLength == -1, so the body itself
+	// is what is gated on rather than the header.
+	decErr := json.NewDecoder(req.Body).Decode(&body)
+	if decErr != nil && !errors.Is(decErr, io.EOF) {
+		apierr.WriteError(resp, http.StatusBadRequest, "invalid_body", "invalid request body")
+
+		return
+	}
+
+	ident, _ := identity.FromContext(req.Context())
+
+	actor := ident.Actor
+	if actor == "" {
+		actor = "unknown"
+	}
+
+	// Either spelling of the override is honored, the same as the prune job's own manual run: the
+	// body for a client that has one, the header/query for a command that does not.
+	override := body.Override || protectoverride.Requested(req)
+
+	report, err := hdl.planner.RunNodePrune(req.Context(), nodeID, maintenance.RunOptions{
+		Trigger:  audit.TriggerManual,
+		Actor:    actor,
+		Persist:  true,
+		Override: override,
+	})
+	if err != nil {
+		writeNodePruneError(resp, err)
+
+		return
+	}
+
+	resp.Header().Set("Content-Type", contentTypeJSON)
+	resp.WriteHeader(http.StatusAccepted)
+
+	encErr := json.NewEncoder(resp).Encode(nodePruneAcceptedJSON{
+		RunID:  report.RunID,
+		Status: report.Status,
+	})
+	if encErr != nil {
+		logger.L().Error("encode node prune acceptance", slog.String("err", encErr.Error()))
+	}
+}
+
+func writeNodePruneError(resp http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		apierr.WriteNotFound(resp)
+	case errors.Is(err, maintenance.ErrUnknownJob):
+		// No prune job is configured, so there is no policy to apply. A 404 on the node would be a
+		// lie about the node; this says the action has nothing to run.
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"no_prune_job",
+			"no prune job is configured, so there is no prune policy to apply",
+		)
+	case errors.Is(err, maintenance.ErrAgentOffline):
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"agent_offline",
+			"the node's agent is offline, so a prune cannot be dispatched to it",
+		)
+	case errors.Is(err, maintenance.ErrJobLocked):
+		apierr.WriteError(
+			resp,
+			http.StatusConflict,
+			"job_locked",
+			"a conflicting maintenance job is already running",
+		)
+	default:
+		apierr.WriteInternal(resp, "run node prune", err)
 	}
 }
 

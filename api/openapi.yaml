@@ -2475,6 +2475,63 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/nodes/{nodeId}/prune:
+    post:
+      tags: [nodes, maintenance]
+      operationId: pruneNode
+      summary: Prune this node now
+      description: >
+        Requires admin role. Applies the configured prune job's policy to this one node and records
+        the outcome in the same run history as a scheduled prune — job_name `prune`, trigger
+        `manual` — so prune history reads as one story whatever triggered a given run. The run is
+        persisted and executed asynchronously; callers poll GET /api/maintenance/runs/{runId} for
+        the outcome. It takes the prune job-type lock, so it excludes the scheduled prune job and is
+        excluded by it: 409 `job_locked` when one is already running, with the blocked attempt
+        recorded as a skipped run. 409 `agent_offline` when the node's agent is not reporting —
+        nothing is dispatched and no run is recorded, because a request naming one node is answered
+        rather than logged as that node's failure. 409 `no_prune_job` when no prune job is
+        configured, since there is then no policy to apply. A job configured `dry_run: true` is
+        honoured: the run previews and deletes nothing, and records itself as a dry run. Pass
+        `override: true` (or
+        X-Runhold-Override: true) to drop runhold.prune.protect enforcement for this run; it records
+        an additional prune.protect_override audit event. Runs even if the prune job is disabled,
+        since enablement only gates scheduling. Never touches declared deployment intent.
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                override:
+                  type: boolean
+                  description: >
+                    Drop runhold.prune.protect enforcement for this run. Admin-only by virtue of the
+                    route, and audited as prune.protect_override.
+      responses:
+        "202":
+          description: Run accepted and started asynchronously
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobRunAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   # ---------- Services ----------
 
   /api/services:

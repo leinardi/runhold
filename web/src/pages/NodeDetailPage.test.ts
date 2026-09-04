@@ -21,6 +21,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import NodeDetailPage from './NodeDetailPage.vue'
+import ActionBtn from '@/components/detail/ActionBtn.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import { makeTestI18n } from '@/test/i18n'
 import type { Node } from '@/api/nodes'
 
@@ -86,7 +88,13 @@ vi.mock('@/api/images', () => ({
 }))
 
 vi.mock('@/api/mutations', () => ({
-  prunePlanForNode: vi.fn().mockResolvedValue({ result: 'ok', prune: {}, prunePolicy: {} }),
+  prunePlanForNode: vi.fn().mockResolvedValue({
+    result: 'would_prune',
+    detail: 'would delete 3 containers · ~1.2 GB reclaimable',
+    prune: {},
+    prunePolicy: { volumes: false, allImages: false },
+  }),
+  pruneNode: vi.fn().mockResolvedValue({ runId: 'run-1', status: 'running' }),
 }))
 
 vi.mock('@/api/maintenance', () => ({
@@ -305,5 +313,135 @@ describe('NodeDetailPage disk telemetry on a degraded agent', () => {
 
     expect(wrapper.text()).toContain('91% of 120.0 GB used')
     expect(wrapper.get('.disktag').text()).toContain('Disk pressure')
+  })
+})
+
+// Run prune is a destructive, admin-only action on one node. The dialog is what makes it safe to
+// offer at all: it names what will be deleted, on which node, and that nothing declared is touched.
+describe('NodeDetailPage run prune', () => {
+  beforeEach(async () => {
+    problemFixtures.items = []
+    sessionMocks.isAdmin.value = true
+    vi.clearAllMocks()
+
+    // clearAllMocks strips the module mocks' return values too, so the fixtures this describe
+    // depends on — a reachable node and a preview with something in it — are re-established here.
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue(nodeFixture)
+
+    const { prunePlanForNode, pruneNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'would_prune',
+      detail: 'would delete 3 containers · ~1.2 GB reclaimable',
+      prune: {},
+      prunePolicy: { volumes: false, allImages: false },
+    } as never)
+    vi.mocked(pruneNode).mockResolvedValue({ runId: 'run-1', status: 'running' } as never)
+  })
+
+  async function openConfirm() {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const runPrune = wrapper.findAllComponents(ActionBtn)
+      .find((btn) => btn.props('label') === 'Run prune')
+    expect(runPrune).toBeDefined()
+
+    runPrune!.vm.$emit('click')
+    await flushPromises()
+
+    return wrapper
+  }
+
+  it('offers the action to an admin on a reachable node', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const runPrune = wrapper.findAllComponents(ActionBtn)
+      .find((btn) => btn.props('label') === 'Run prune')
+
+    expect(runPrune?.props('disabled')).toBe(false)
+  })
+
+  it('refuses it to a viewer', async () => {
+    sessionMocks.isAdmin.value = false
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const runPrune = wrapper.findAllComponents(ActionBtn)
+      .find((btn) => btn.props('label') === 'Run prune')
+
+    expect(runPrune?.props('disabled')).toBe(true)
+  })
+
+  it('refuses it while the agent is unreachable', async () => {
+    const { getNode } = await import('@/api/nodes')
+    vi.mocked(getNode).mockResolvedValue({ ...nodeFixture, agentStatus: 'offline' } as unknown as Node)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const runPrune = wrapper.findAllComponents(ActionBtn)
+      .find((btn) => btn.props('label') === 'Run prune')
+
+    expect(runPrune?.props('disabled')).toBe(true)
+  })
+
+  // The blast radius is this node's own dry-run plan, not a generic warning.
+  it('shows what the prune would delete here, and that nothing declared is touched', async () => {
+    const wrapper = await openConfirm()
+
+    const dialog = wrapper.findComponent(ConfirmDangerDialog)
+    expect(dialog.props('open')).toBe(true)
+    expect(dialog.props('scopeNode')).toBe('castor')
+
+    const lines = dialog.props('whatWillHappen') as Array<{ kind: string; text: string }>
+    expect(lines[0].kind).toBe('destructive')
+    expect(lines[0].text).toContain('would delete 3 containers')
+    expect(lines.some((line) => line.text.includes('Policy:'))).toBe(true)
+    expect(lines.some((line) => line.text.includes('Never touches service definitions'))).toBe(true)
+  })
+
+  // A failed preview's detail is an error string; putting it where the deletion plan goes would
+  // read as if the error were what the prune will do.
+  it('falls back to saying the plan is unknown when the preview failed', async () => {
+    const { prunePlanForNode } = await import('@/api/mutations')
+    vi.mocked(prunePlanForNode).mockResolvedValue({
+      result: 'failed',
+      detail: 'agent offline',
+      prunePolicy: { volumes: false, allImages: false },
+    } as never)
+
+    const wrapper = await openConfirm()
+
+    const lines = wrapper.findComponent(ConfirmDangerDialog)
+      .props('whatWillHappen') as Array<{ kind: string; text: string }>
+
+    expect(lines[0].text).toContain('No preview is available')
+    expect(lines[0].text).not.toContain('agent offline')
+  })
+
+  // The tooltip names the action being hovered and the reason that actually applies to it.
+  it('tells a viewer why running a prune is refused, in terms of this action', async () => {
+    sessionMocks.isAdmin.value = false
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const runPrune = wrapper.findAllComponents(ActionBtn)
+      .find((btn) => btn.props('label') === 'Run prune')
+
+    expect(runPrune?.props('reason')).toBe('Running a prune requires the admin role.')
+  })
+
+  it('starts the run and reports it, carrying the protect override the operator opted into', async () => {
+    const { pruneNode } = await import('@/api/mutations')
+    const wrapper = await openConfirm()
+
+    wrapper.findComponent(ConfirmDangerDialog).vm.$emit('confirm', true)
+    await flushPromises()
+
+    expect(pruneNode).toHaveBeenCalledWith('node-1', true)
   })
 })

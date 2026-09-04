@@ -139,6 +139,14 @@ var auditCoverageCases = []struct {
 		verify:     verifyNodePrunePlanAudit,
 	},
 	{
+		name:       "node prune run",
+		method:     http.MethodPost,
+		path:       "/api/nodes/" + auditTestNodeID + "/prune",
+		specRoute:  "POST /api/nodes/{nodeId}/prune",
+		wantAction: "job.run",
+		verify:     verifyNodePruneRunAudit,
+	},
+	{
 		name:           "network remove",
 		method:         http.MethodDelete,
 		path:           "/api/networks/" + auditTestNetworkID,
@@ -711,10 +719,39 @@ func verifyNodePrunePlanAudit(
 	}, waitTimeout, waitPoll)
 }
 
+// nodePruneAuditQuery finds every audited prune dispatched to the fixture node, whatever triggered
+// it.
+const nodePruneAuditQuery = "/api/audit?target_id=" + auditTestNodeID + "&action=node.prune"
+
+// countAuditEvents reports how many events the query currently matches, so a test can assert that
+// an action added one rather than that one exists.
+func countAuditEvents(ctx context.Context, testSrvURL, query string) int {
+	auditResp, err := doGet(ctx, testSrvURL, query)
+	if err != nil {
+		return 0
+	}
+
+	defer auditResp.Body.Close()
+
+	if auditResp.StatusCode != http.StatusOK {
+		return 0
+	}
+
+	var list struct {
+		Events []struct {
+			OperationID string `json:"operationId"`
+		} `json:"events"`
+	}
+
+	if json.NewDecoder(auditResp.Body).Decode(&list) != nil {
+		return 0
+	}
+
+	return len(list.Events)
+}
+
 func nodePruneAuditRecorded(ctx context.Context, testSrvURL string) bool {
-	auditResp, err := doGet(
-		ctx, testSrvURL, "/api/audit?target_id="+auditTestNodeID+"&action=node.prune",
-	)
+	auditResp, err := doGet(ctx, testSrvURL, nodePruneAuditQuery)
 	if err != nil {
 		return false
 	}
@@ -742,6 +779,59 @@ func nodePruneAuditRecorded(ctx context.Context, testSrvURL string) bool {
 	}
 
 	return false
+}
+
+// verifyNodePruneRunAudit exercises the node-scoped prune run. Like the job trigger it answers 202
+// with a runId rather than an operationId, and it produces two audit events: the node.prune
+// dispatch, and the run's own job.run recorded under the prune job's name once the background run
+// finishes. Both are asserted, because either one alone would leave half the action unaccounted
+// for — the dispatch says what was done to the node, the run says who asked and how it came out.
+func verifyNodePruneRunAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	_ *db.Queries,
+) {
+	t.Helper()
+
+	dispatchesBefore := countAuditEvents(ctx, testSrvURL, nodePruneAuditQuery)
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		testSrvURL+"/api/nodes/"+auditTestNodeID+"/prune",
+		strings.NewReader(`{}`),
+	)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+
+	var accepted struct {
+		RunID  string `json:"runId"`
+		Status string `json:"status"`
+	}
+
+	err = json.NewDecoder(resp.Body).Decode(&accepted)
+	require.NoError(t, err)
+	require.NotEmpty(t, accepted.RunID)
+	require.Equal(t, "running", accepted.Status)
+
+	// Counted rather than merely present: the preview case above already recorded a successful
+	// node.prune against this same node, so "an event exists" would be satisfied by that one
+	// whether or not this run dispatched anything.
+	require.Eventually(t, func() bool {
+		return countAuditEvents(ctx, testSrvURL, nodePruneAuditQuery) > dispatchesBefore
+	}, waitTimeout, waitPoll, "the prune dispatched to the node must be audited")
+
+	require.Eventually(t, func() bool {
+		return successAuditRecorded(ctx, testSrvURL, "/api/audit?target_id=prune&action=job.run")
+	}, waitTimeout, waitPoll, "the run itself must be audited under the prune job")
 }
 
 // verifyMaintenanceJobRunAudit exercises the async maintenance job trigger separately from the
@@ -788,7 +878,16 @@ func verifyMaintenanceJobRunAudit(
 }
 
 func jobRunAuditRecorded(ctx context.Context, testSrvURL string) bool {
-	auditResp, err := doGet(ctx, testSrvURL, "/api/audit?target_id=digest-refresh&action=job.run")
+	return successAuditRecorded(
+		ctx,
+		testSrvURL,
+		"/api/audit?target_id=digest-refresh&action=job.run",
+	)
+}
+
+// successAuditRecorded reports whether the audit query names at least one successful event.
+func successAuditRecorded(ctx context.Context, testSrvURL, query string) bool {
+	auditResp, err := doGet(ctx, testSrvURL, query)
 	if err != nil {
 		return false
 	}

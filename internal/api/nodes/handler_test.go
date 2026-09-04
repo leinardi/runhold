@@ -25,13 +25,16 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/leinardi/runhold/internal/api/nodes"
+	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/maintenance"
 )
 
 const (
@@ -314,5 +317,192 @@ func TestNodeTelemetryAbsentWhenNeverReported(t *testing.T) {
 	rec := getNode(t, nodes.New(queries, nil, nil))
 	if rec.Telemetry != nil {
 		t.Errorf("telemetry = %+v, want absent", rec.Telemetry)
+	}
+}
+
+// --- node prune ---------------------------------------------------------------------------------
+
+// stubPlanner answers the prune endpoints with whatever the test wants, so the handler's own
+// contract — status codes and error codes — can be pinned without a real Runner behind it.
+type stubPlanner struct {
+	report maintenance.RunReport
+	runErr error
+	nodeID string
+	opts   maintenance.RunOptions
+}
+
+func (*stubPlanner) PlanNodePrune(
+	_ context.Context,
+	_ string,
+) (maintenance.NodePrunePlan, error) {
+	return maintenance.NodePrunePlan{}, nil
+}
+
+func (s *stubPlanner) RunNodePrune(
+	_ context.Context,
+	nodeID string,
+	opts maintenance.RunOptions,
+) (maintenance.RunReport, error) {
+	s.nodeID = nodeID
+	s.opts = opts
+
+	return s.report, s.runErr
+}
+
+func postPrune(t *testing.T, hdl *nodes.Handler, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodPost,
+		"/api/nodes/"+testNodeID+"/prune",
+		strings.NewReader(body),
+	)
+
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add("id", testNodeID)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, routeCtx))
+
+	rec := httptest.NewRecorder()
+	hdl.Prune(rec, req)
+
+	return rec
+}
+
+func errorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+
+	var body struct {
+		Code string `json:"code"`
+	}
+
+	err := json.Unmarshal(rec.Body.Bytes(), &body)
+	if err != nil {
+		t.Fatalf("decode error envelope %q: %v", rec.Body.String(), err)
+	}
+
+	return body.Code
+}
+
+// A prune is answered with the run it started, not with its outcome: the run is what the operator
+// polls, and reclaiming space on a live daemon takes as long as it takes.
+func TestNodePruneAcceptedReturnsTheRun(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
+
+	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":true}`)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var body struct {
+		RunID  string `json:"runId"`
+		Status string `json:"status"`
+	}
+
+	err := json.Unmarshal(rec.Body.Bytes(), &body)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if body.RunID != "run-1" || body.Status != "running" {
+		t.Errorf("body = %+v, want the started run", body)
+	}
+
+	if planner.nodeID != testNodeID {
+		t.Errorf("nodeId = %q, want %q", planner.nodeID, testNodeID)
+	}
+
+	if !planner.opts.Override {
+		t.Error("an override asked for in the body must reach the runner")
+	}
+
+	if planner.opts.Trigger != audit.TriggerManual || !planner.opts.Persist {
+		t.Errorf("opts = %+v, want a persisted manual run", planner.opts)
+	}
+}
+
+// An empty body is the ordinary request — a prune with no override — not a malformed one.
+func TestNodePruneEmptyBodyIsNoOverride(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
+
+	rec := postPrune(t, nodes.New(queries, nil, planner), "")
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	if planner.opts.Override {
+		t.Error("a request that asked for nothing must not override the protect label")
+	}
+}
+
+// Each refusal says which one it is: an operator retries a locked prune and fixes an offline agent.
+func TestNodePruneConflictsAreDistinguished(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		err      error
+		wantCode string
+	}{
+		{"locked", maintenance.ErrJobLocked, "job_locked"},
+		{"offline", maintenance.ErrAgentOffline, "agent_offline"},
+		{"no job", maintenance.ErrUnknownJob, "no_prune_job"},
+	}
+
+	for _, tc := range cases {
+		queries := openTestDB(t)
+		planner := &stubPlanner{runErr: tc.err}
+
+		rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
+
+		if rec.Code != http.StatusConflict {
+			t.Errorf("%s: status = %d, want 409: %s", tc.name, rec.Code, rec.Body.String())
+
+			continue
+		}
+
+		if got := errorCode(t, rec); got != tc.wantCode {
+			t.Errorf("%s: code = %q, want %q", tc.name, got, tc.wantCode)
+		}
+	}
+}
+
+// A node that does not exist is a 404, not a conflict and not an internal error.
+func TestNodePruneUnknownNodeIsNotFound(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	planner := &stubPlanner{runErr: sql.ErrNoRows}
+
+	rec := postPrune(t, nodes.New(queries, nil, planner), `{}`)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A body that is neither empty nor valid JSON is a malformed request, not a silent default.
+func TestNodePruneMalformedBodyIsRejected(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	planner := &stubPlanner{report: maintenance.RunReport{RunID: "run-1", Status: "running"}}
+
+	rec := postPrune(t, nodes.New(queries, nil, planner), `{"override":`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+
+	if planner.nodeID != "" {
+		t.Error("a malformed request must not reach the runner")
 	}
 }

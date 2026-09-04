@@ -487,6 +487,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nodes/{nodeId}/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prune this node now
+         * @description Requires admin role. Applies the configured prune job's policy to this one node and records the outcome in the same run history as a scheduled prune — job_name `prune`, trigger `manual` — so prune history reads as one story whatever triggered a given run. The run is persisted and executed asynchronously; callers poll GET /api/maintenance/runs/{runId} for the outcome. It takes the prune job-type lock, so it excludes the scheduled prune job and is excluded by it: 409 `job_locked` when one is already running, with the blocked attempt recorded as a skipped run. 409 `agent_offline` when the node's agent is not reporting — nothing is dispatched and no run is recorded, because a request naming one node is answered rather than logged as that node's failure. 409 `no_prune_job` when no prune job is configured, since there is then no policy to apply. A job configured `dry_run: true` is honoured: the run previews and deletes nothing, and records itself as a dry run. Pass `override: true` (or X-Runhold-Override: true) to drop runhold.prune.protect enforcement for this run; it records an additional prune.protect_override audit event. Runs even if the prune job is disabled, since enablement only gates scheduling. Never touches declared deployment intent.
+         */
+        post: operations["pruneNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services": {
         parameters: {
             query?: never;
@@ -3861,6 +3881,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    pruneNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Drop runhold.prune.protect enforcement for this run. Admin-only by virtue of the route, and audited as prune.protect_override. */
+                    override?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Run accepted and started asynchronously */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     listJobs: {
         parameters: {
             query?: never;

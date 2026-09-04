@@ -161,3 +161,16 @@ export function runJob(
 export function prunePlanForNode(nodeId: string): Promise<NodePrunePlan> {
   return apiFetch<NodePrunePlan>(`/api/nodes/${nodeId}/prune/plan`, { method: 'POST' })
 }
+
+/**
+ * Prune this node now, using the configured prune job's policy. The run is recorded in the same
+ * history as a scheduled prune (job `prune`, trigger `manual`) and executed asynchronously — poll
+ * getMaintenanceRun with the returned runId for the outcome. override drops
+ * runhold.prune.protect enforcement for this run, and is audited as prune.protect_override.
+ */
+export function pruneNode(nodeId: string, override = false): Promise<JobRunAccepted> {
+  return apiFetch<JobRunAccepted>(`/api/nodes/${nodeId}/prune`, {
+    method: 'POST',
+    body: JSON.stringify({ override }),
+  })
+}
