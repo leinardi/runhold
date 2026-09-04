@@ -32,14 +32,19 @@
 --  along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
 
 -- name: InsertAgent :exec
-INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?);
+-- display_name starts as the hostname the agent enrolled with: an agent nobody has named is shown
+-- by the name its host answers to, and an operator renaming it later replaces that rather than
+-- filling a blank.
+INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at, display_name)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?);
 
 -- name: GetAgentByID :one
+-- display_name is selected last so the projection matches the table's own column order, which is
+-- what lets sqlc hand back the shared row type every reader already converts from.
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at
+       compose_capability_at, display_name
 FROM agents
 WHERE agent_id = ?;
 
@@ -70,9 +75,15 @@ WHERE status <> 'offline' OR offline_since IS NULL;
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at
+       compose_capability_at, display_name
 FROM agents
 ORDER BY enrolled_at DESC;
+
+-- name: SetAgentDisplayNameIfEmpty :exec
+-- Names an agent that has never been named, from the hostname its hello carried. Guarded on empty
+-- rather than written unconditionally: display_name is the operator's answer to what this host is
+-- called, and a hello arriving after a rename must not overwrite it with the machine's own idea.
+UPDATE agents SET display_name = ? WHERE agent_id = ? AND display_name = '';
 
 -- name: SetAgentProtocolVersion :exec
 -- The agent's own advertisement, from Hello. Persisted separately from the capability report

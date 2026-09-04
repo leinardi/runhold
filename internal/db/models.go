@@ -26,9 +26,14 @@ import (
 
 // Agent mirrors a row in the agents table.
 type Agent struct {
-	AgentID       string
-	TokenHash     string
-	Hostname      string
+	AgentID   string
+	TokenHash string
+	Hostname  string
+	// DisplayName is what an operator calls this host, kept apart from Hostname because the two
+	// answer different questions: Hostname is what the machine calls itself and is rewritten from
+	// every hello, while this survives a rename of the host. Empty means nobody has named this one
+	// — readers fall back to Hostname. See migration 037.
+	DisplayName   string
 	OS            string
 	Arch          string
 	EngineVersion string

@@ -36,6 +36,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/audit"
+	"github.com/leinardi/runhold/internal/auth/agenttoken"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/registry"
@@ -266,6 +267,150 @@ func TestAgentEnrollAndList(t *testing.T) {
 	require.Len(t, agents, 1)
 	assert.Equal(t, agentID, agents[0].AgentID)
 	assert.Equal(t, "test-host", agents[0].Hostname)
+}
+
+// TestAgentDisplayNameFromHostname: an agent nobody has named is shown by the name its host answers
+// to, and a hello arriving after that must not rewrite it — display_name is the operator's answer
+// to what a host is called, and there is no endpoint to restore it if a hello overwrites it (the
+// admin CLI that would carry one is out of scope for v0.7).
+func TestAgentDisplayNameFromHostname(t *testing.T) {
+	t.Parallel()
+
+	testSrv := newLiveServer(t, testBootstrapToken)
+	agentID, rawToken := enrollTestAgent(t, testSrv.URL, testBootstrapToken)
+
+	readDisplayName := func() string {
+		resp, httpErr := doGet(context.Background(), testSrv.URL, "/api/agents")
+		require.NoError(t, httpErr)
+
+		defer resp.Body.Close()
+
+		var agents []struct {
+			AgentID     string `json:"agentId"`
+			Hostname    string `json:"hostname"`
+			DisplayName string `json:"displayName"`
+		}
+
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&agents))
+		require.Len(t, agents, 1)
+		assert.Equal(t, agentID, agents[0].AgentID)
+
+		return agents[0].DisplayName
+	}
+
+	assert.Equal(t, "test-host", readDisplayName(),
+		"an agent enrolls named by its host, not blank")
+
+	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
+	defer cancel()
+
+	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
+
+	// The host has been renamed since enrollment. The console keeps the name it already had.
+	sendTestMessage(t, ctx, conn, wire.TypeHello, wire.HelloPayload{
+		Hostname:        "test-host-renamed",
+		OS:              "linux",
+		Arch:            "amd64",
+		EngineVersion:   testEngineVersion,
+		SwarmRole:       "manager",
+		DockerAvailable: true,
+	})
+
+	assert.Eventually(t, func() bool {
+		resp, httpErr := doGet(context.Background(), testSrv.URL, "/api/agents")
+		if httpErr != nil {
+			return false
+		}
+
+		defer resp.Body.Close()
+
+		var agents []struct {
+			Hostname string `json:"hostname"`
+		}
+
+		if json.NewDecoder(resp.Body).Decode(&agents) != nil || len(agents) != 1 {
+			return false
+		}
+
+		// Wait for the hello to have landed before judging what it did to the name.
+		return agents[0].Hostname == "test-host-renamed"
+	}, waitTimeout, waitPoll, "hello never updated the hostname")
+
+	assert.Equal(t, "test-host", readDisplayName(),
+		"a later hello must not overwrite the name the console already had")
+}
+
+// TestAgentDisplayNameFilledByHello is the other direction, and the only one that proves the hub
+// ever writes: an agent whose row carries no name at all — migration 037 backfilled it from a
+// hostname that was itself empty, or the row predates the column and was never named since — gets
+// one from the next hello it sends. The row is seeded directly because enrollment always names an
+// agent, so there is no API path that produces a blank display_name.
+func TestAgentDisplayNameFilledByHello(t *testing.T) {
+	t.Parallel()
+
+	testSrv, queries := newLiveServerWithQueries(t, testBootstrapToken)
+	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
+
+	defer cancel()
+
+	rawToken, tokenHash, err := agenttoken.Generate()
+	require.NoError(t, err)
+
+	agentID := uuid.New().String()
+
+	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      "",
+		DisplayName:   "",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: testEngineVersion,
+		SwarmRole:     "manager",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	require.NoError(t, err)
+
+	seeded, err := queries.GetAgentByID(ctx, agentID)
+	require.NoError(t, err)
+	require.Empty(
+		t,
+		seeded.DisplayName,
+		"the seeded row must start unnamed for this to prove anything",
+	)
+
+	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
+
+	sendTestMessage(t, ctx, conn, wire.TypeHello, wire.HelloPayload{
+		Hostname:        "pollux",
+		OS:              "linux",
+		Arch:            "amd64",
+		EngineVersion:   testEngineVersion,
+		SwarmRole:       "manager",
+		DockerAvailable: true,
+	})
+
+	assert.Eventually(t, func() bool {
+		named, getErr := queries.GetAgentByID(context.Background(), agentID)
+
+		return getErr == nil && named.DisplayName == "pollux"
+	}, waitTimeout, waitPoll, "an unnamed agent was never named by the hostname in its hello")
+
+	// And the console reports what was written rather than falling back to hostname behind it.
+	resp, err := doGet(context.Background(), testSrv.URL, "/api/agents")
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	var agents []struct {
+		AgentID     string `json:"agentId"`
+		DisplayName string `json:"displayName"`
+	}
+
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&agents))
+	require.Len(t, agents, 1)
+	assert.Equal(t, agentID, agents[0].AgentID)
+	assert.Equal(t, "pollux", agents[0].DisplayName)
 }
 
 // TestAgentHeartbeatUpdatesLastSeen verifies that a heartbeat message from the

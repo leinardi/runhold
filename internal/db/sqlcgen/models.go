@@ -48,6 +48,7 @@ type Agent struct {
 	ComposeCapability        sql.NullString
 	ComposeCapabilitySession sql.NullString
 	ComposeCapabilityAt      sql.NullString
+	DisplayName              string
 }
 
 type AgentNodeBinding struct {

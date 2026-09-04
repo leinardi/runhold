@@ -23,7 +23,7 @@ links to the Swarm node ID reported by the Docker Engine; it is `NULL` for a sta
 | --- | --- | --- | --- |
 | `id` | INTEGER | PK | Rowid alias. |
 | `agent_id` | TEXT | NOT NULL UNIQUE | Stable opaque ID assigned at enrollment (UUID v4). |
-| `display_name` | TEXT | NOT NULL | **Not implemented.** Planned human label defaulting to hostname; present in no migration, and the API has never emitted it (the `Agent` schema's `displayName` is correspondingly optional). The UI falls back to `hostname`. |
+| `display_name` | TEXT | NOT NULL DEFAULT `''` | What an operator calls this host (migration 037, backfilled from `hostname`). Kept apart from `hostname` because the two answer different questions: `hostname` is what the machine calls itself and is rewritten from every hello, while this survives a rename of the host. The hub sets it from the hello's hostname **only while empty**, so a later hello cannot overwrite a chosen name. Empty means nobody has named this one — one absent value rather than a NULL and an empty string meaning the same thing — and every reader (API, `useNodeHostname`) falls back to `hostname`. **No endpoint changes it in v0.7**: the admin CLI that would carry one is out of scope for the milestone, so the only writer is enrollment and the hello backfill. |
 | `token_hash` | TEXT | NOT NULL | bcrypt hash of the persistent agent token. |
 | `node_id` | TEXT |  | Docker Swarm node ID; NULL on standalone hosts. |
 | `hostname` | TEXT | NOT NULL | As reported by Docker `Info.Name`. |

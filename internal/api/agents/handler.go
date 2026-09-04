@@ -67,8 +67,12 @@ type enrollResponse struct {
 
 // agentJSON is the JSON representation returned by GET /api/agents.
 type agentJSON struct {
-	AgentID       string  `json:"agentId"`
-	Hostname      string  `json:"hostname"`
+	AgentID  string `json:"agentId"`
+	Hostname string `json:"hostname"`
+	// DisplayName is what an operator calls this host; Hostname is what the machine calls itself.
+	// Both are sent, because a console that showed only the chosen name would hide the identity a
+	// `docker node ls` prints.
+	DisplayName   string  `json:"displayName"`
 	OS            string  `json:"os"`
 	Arch          string  `json:"arch"`
 	EngineVersion string  `json:"engineVersion"`
@@ -78,6 +82,17 @@ type agentJSON struct {
 	LastSeenAt    *string `json:"lastSeenAt"`
 	LastError     *string `json:"lastError"`
 	NodeID        *string `json:"nodeId"`
+}
+
+// displayName is what to call this agent. Empty means nobody has named it — a row written before
+// migration 037's backfill, or one whose hello has not arrived yet — and the host's own name is the
+// honest answer there rather than a blank.
+func displayName(row *db.Agent) string {
+	if row.DisplayName != "" {
+		return row.DisplayName
+	}
+
+	return row.Hostname
 }
 
 // Enroll handles POST /api/agents/enroll.
@@ -143,9 +158,12 @@ func (hdl *Handler) Enroll(resp http.ResponseWriter, req *http.Request) {
 		agentID = uuid.New().String()
 
 		insertErr := hdl.queries.InsertAgent(req.Context(), &db.InsertAgentParams{
-			AgentID:       agentID,
-			TokenHash:     hash,
-			Hostname:      body.Hostname,
+			AgentID:   agentID,
+			TokenHash: hash,
+			Hostname:  body.Hostname,
+			// Named by its host until an operator says otherwise: an unnamed agent would show as a
+			// blank in every list that prefers the display name.
+			DisplayName:   body.Hostname,
 			OS:            body.OS,
 			Arch:          body.Arch,
 			EngineVersion: body.EngineVersion,
@@ -192,6 +210,7 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		rec := agentJSON{
 			AgentID:       row.AgentID,
 			Hostname:      row.Hostname,
+			DisplayName:   displayName(row),
 			OS:            row.OS,
 			Arch:          row.Arch,
 			EngineVersion: row.EngineVersion,

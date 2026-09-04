@@ -73,11 +73,13 @@ const getAgentByID = `-- name: GetAgentByID :one
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at
+       compose_capability_at, display_name
 FROM agents
 WHERE agent_id = ?
 `
 
+// display_name is selected last so the projection matches the table's own column order, which is
+// what lets sqlc hand back the shared row type every reader already converts from.
 func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, error) {
 	row := q.db.QueryRowContext(ctx, getAgentByID, agentID)
 	var i Agent
@@ -99,6 +101,7 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 		&i.ComposeCapability,
 		&i.ComposeCapabilitySession,
 		&i.ComposeCapabilityAt,
+		&i.DisplayName,
 	)
 	return i, err
 }
@@ -106,8 +109,8 @@ func (q *Queries) GetAgentByID(ctx context.Context, agentID string) (Agent, erro
 const insertAgent = `-- name: InsertAgent :exec
 
 
-INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?)
+INSERT INTO agents (agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status, enrolled_at, display_name)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'offline', ?, ?)
 `
 
 type InsertAgentParams struct {
@@ -119,38 +122,44 @@ type InsertAgentParams struct {
 	EngineVersion string
 	SwarmRole     string
 	EnrolledAt    string
+	DisplayName   string
 }
 
-// This file is part of Runhold.
+//	This file is part of Runhold.
 //
-// # Copyright (c) 2026 Roberto Leinardi
+//	Copyright (c) 2026 Roberto Leinardi
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
-// This file is part of Runhold.
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//	This file is part of Runhold.
 //
-// Runhold is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
 //
-// Runhold is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
+//	Runhold is free software: you can redistribute it and/or modify
+//	it under the terms of the GNU General Public License as published by
+//	the Free Software Foundation, either version 3 of the License, or
+//	(at your option) any later version.
 //
-// You should have received a copy of the GNU General Public License
-// along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//	Runhold is distributed in the hope that it will be useful,
+//	but WITHOUT ANY WARRANTY; without even the implied warranty of
+//	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//	GNU General Public License for more details.
+//
+//	You should have received a copy of the GNU General Public License
+//	along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+//
+// display_name starts as the hostname the agent enrolled with: an agent nobody has named is shown
+// by the name its host answers to, and an operator renaming it later replaces that rather than
+// filling a blank.
 func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) error {
 	_, err := q.db.ExecContext(ctx, insertAgent,
 		arg.AgentID,
@@ -161,6 +170,7 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) error 
 		arg.EngineVersion,
 		arg.SwarmRole,
 		arg.EnrolledAt,
+		arg.DisplayName,
 	)
 	return err
 }
@@ -169,7 +179,7 @@ const listAgents = `-- name: ListAgents :many
 SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role, status,
        enrolled_at, last_seen_at, last_error, offline_since, protocol_version,
        compose_cli_version, compose_capability, compose_capability_session,
-       compose_capability_at
+       compose_capability_at, display_name
 FROM agents
 ORDER BY enrolled_at DESC
 `
@@ -201,6 +211,7 @@ func (q *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 			&i.ComposeCapability,
 			&i.ComposeCapabilitySession,
 			&i.ComposeCapabilityAt,
+			&i.DisplayName,
 		); err != nil {
 			return nil, err
 		}
@@ -242,6 +253,23 @@ func (q *Queries) ReconcileAgentLiveness(ctx context.Context, offlineSince sql.N
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setAgentDisplayNameIfEmpty = `-- name: SetAgentDisplayNameIfEmpty :exec
+UPDATE agents SET display_name = ? WHERE agent_id = ? AND display_name = ''
+`
+
+type SetAgentDisplayNameIfEmptyParams struct {
+	DisplayName string
+	AgentID     string
+}
+
+// Names an agent that has never been named, from the hostname its hello carried. Guarded on empty
+// rather than written unconditionally: display_name is the operator's answer to what this host is
+// called, and a hello arriving after a rename must not overwrite it with the machine's own idea.
+func (q *Queries) SetAgentDisplayNameIfEmpty(ctx context.Context, arg SetAgentDisplayNameIfEmptyParams) error {
+	_, err := q.db.ExecContext(ctx, setAgentDisplayNameIfEmpty, arg.DisplayName, arg.AgentID)
+	return err
 }
 
 const setAgentProtocolVersion = `-- name: SetAgentProtocolVersion :exec

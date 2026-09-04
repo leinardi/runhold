@@ -2764,7 +2764,7 @@ export interface components {
             source: string;
         };
         AgentEnrollRequest: {
-            displayName: string;
+            /** @description What the machine calls itself. Enrollment also uses it as the agent's initial displayName; there is no separate name to send, because an agent cannot decide what an operator calls it. */
             hostname: string;
             os: string;
             arch: string;
@@ -2779,7 +2779,9 @@ export interface components {
         Agent: {
             /** Format: uuid */
             agentId: string;
-            displayName?: string;
+            /** @description What an operator calls this host. Set from the hostname the agent first reported and never overwritten from a later hello, so it survives a rename of the machine; an agent that has never been named answers with its hostname rather than a blank. There is no endpoint to change it in v0.7 — the admin CLI that would carry one is out of scope. */
+            displayName: string;
+            /** @description What the machine calls itself, refreshed from every hello. */
             hostname: string;
             os: string;
             arch: string;

@@ -1413,6 +1413,19 @@ func (hub *Hub) handleHello(ctx context.Context, sess *session, env *wire.Envelo
 		)
 	}
 
+	// The name an operator sees, set once from the host's own and never overwritten here: a hello
+	// after a rename must not undo a name someone chose. There is no endpoint to choose one yet —
+	// the admin CLI that would carry it is out of scope for v0.7 (data-model.md).
+	if hello.Hostname != "" {
+		nameErr := hub.queries.SetAgentDisplayNameIfEmpty(ctx, sess.agentID, hello.Hostname)
+		if nameErr != nil {
+			logger.L().Warn("set agent display name",
+				slog.String("agent_id", sess.agentID),
+				slog.String("err", nameErr.Error()),
+			)
+		}
+	}
+
 	if hello.DockerAvailable && hello.EngineVersion != "" {
 		infoErr := hub.queries.UpdateAgentEngineInfo(ctx, &db.UpdateAgentEngineInfoParams{
 			AgentID:       sess.agentID,

@@ -30,9 +30,12 @@ import (
 
 // InsertAgentParams holds the parameters for InsertAgent.
 type InsertAgentParams struct {
-	AgentID       string
-	TokenHash     string
-	Hostname      string
+	AgentID   string
+	TokenHash string
+	Hostname  string
+	// DisplayName is what the agent is called in the console. Enrollment passes the hostname: an
+	// agent nobody has named is shown by the name its host answers to.
+	DisplayName   string
 	OS            string
 	Arch          string
 	EngineVersion string
@@ -46,6 +49,7 @@ func (qrs *Queries) InsertAgent(ctx context.Context, params *InsertAgentParams) 
 		AgentID:       params.AgentID,
 		TokenHash:     params.TokenHash,
 		Hostname:      params.Hostname,
+		DisplayName:   params.DisplayName,
 		Os:            params.OS,
 		Arch:          params.Arch,
 		EngineVersion: params.EngineVersion,
@@ -64,12 +68,13 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 	// The full column set, because the row is handed to the shared agentFromRow: selecting less
 	// would return an Agent that silently reports protocol version 0 and no capability whatever the
 	// stored row says.
-	const q = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
+	const query = `SELECT agent_id, token_hash, hostname, os, arch, engine_version, swarm_role,
 	status, last_error, enrolled_at, last_seen_at, offline_since, protocol_version,
-	compose_cli_version, compose_capability, compose_capability_session, compose_capability_at
+	compose_cli_version, compose_capability, compose_capability_session, compose_capability_at,
+	display_name
 	FROM agents WHERE hostname = ? LIMIT 1`
 
-	row := qrs.raw().QueryRowContext(ctx, q, hostname)
+	row := qrs.raw().QueryRowContext(ctx, query, hostname)
 
 	var gen sqlcgen.Agent
 
@@ -78,7 +83,7 @@ func (qrs *Queries) GetAgentByHostname(ctx context.Context, hostname string) (*A
 		&gen.EngineVersion, &gen.SwarmRole, &gen.Status, &gen.LastError,
 		&gen.EnrolledAt, &gen.LastSeenAt, &gen.OfflineSince, &gen.ProtocolVersion,
 		&gen.ComposeCliVersion, &gen.ComposeCapability, &gen.ComposeCapabilitySession,
-		&gen.ComposeCapabilityAt,
+		&gen.ComposeCapabilityAt, &gen.DisplayName,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("get agent by hostname %q: %w", hostname, err)
@@ -286,9 +291,9 @@ func (qrs *Queries) SetAgentOfflineSince(
 // ListAgents returns all agents ordered by enrolled_at DESC.
 func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	const query = `
-		SELECT a.agent_id, a.token_hash, a.hostname, a.os, a.arch, a.engine_version,
-		       a.swarm_role, a.status, a.enrolled_at, a.last_seen_at, a.last_error,
-		       a.offline_since, a.protocol_version, a.compose_capability,
+		SELECT a.agent_id, a.token_hash, a.hostname, a.display_name, a.os, a.arch,
+		       a.engine_version, a.swarm_role, a.status, a.enrolled_at, a.last_seen_at,
+		       a.last_error, a.offline_since, a.protocol_version, a.compose_capability,
 		       a.compose_capability_session, n.node_id
 		FROM agents a
 		LEFT JOIN nodes n ON n.agent_id = a.agent_id
@@ -318,6 +323,26 @@ func (qrs *Queries) ListAgents(ctx context.Context) ([]Agent, error) {
 	}
 
 	return agents, nil
+}
+
+// SetAgentDisplayNameIfEmpty names an agent that has never been named.
+//
+// Guarded on empty rather than written on every hello: display_name is the operator's answer to
+// what this host is called, and a hello arriving after a rename must not overwrite it with the
+// machine's own idea. There is no endpoint to set it to anything else yet — see data-model.md.
+func (qrs *Queries) SetAgentDisplayNameIfEmpty(
+	ctx context.Context,
+	agentID, displayName string,
+) error {
+	err := qrs.generated.SetAgentDisplayNameIfEmpty(ctx, sqlcgen.SetAgentDisplayNameIfEmptyParams{
+		DisplayName: displayName,
+		AgentID:     agentID,
+	})
+	if err != nil {
+		return fmt.Errorf("set agent display name %q: %w", agentID, err)
+	}
+
+	return nil
 }
 
 // SetAgentProtocolVersion records what the agent advertises about itself.
@@ -391,6 +416,7 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 		AgentID:                  row.AgentID,
 		TokenHash:                row.TokenHash,
 		Hostname:                 row.Hostname,
+		DisplayName:              row.DisplayName,
 		OS:                       row.Os,
 		Arch:                     row.Arch,
 		EngineVersion:            row.EngineVersion,
@@ -443,9 +469,14 @@ func agentFromRow(row *sqlcgen.Agent) (Agent, error) {
 
 func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 	var (
-		agentID       string
-		tokenHash     string
-		hostname      string
+		agentID   string
+		tokenHash string
+		hostname  string
+		// displayName is what an operator calls this host; empty when nobody has named it, which
+		// every reader answers with the hostname instead. Selected here because the console lists
+		// agents to label nodes, and a list that dropped the name would show the machine's own
+		// everywhere the operator's should be.
+		displayName   string
 		agentOS       string
 		arch          string
 		engineVersion string
@@ -474,7 +505,7 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 	)
 
 	err := row.Scan(
-		&agentID, &tokenHash, &hostname, &agentOS, &arch, &engineVersion,
+		&agentID, &tokenHash, &hostname, &displayName, &agentOS, &arch, &engineVersion,
 		&swarmRole, &status, &enrolledAtStr, &lastSeenAt, &lastError, &offlineSince,
 		&protocolVersion, &composeCapability, &composeCapabilitySession, &nodeID,
 	)
@@ -491,6 +522,7 @@ func agentFromJoinRow(row *sql.Rows) (Agent, error) {
 		AgentID:                  agentID,
 		TokenHash:                tokenHash,
 		Hostname:                 hostname,
+		DisplayName:              displayName,
 		OS:                       agentOS,
 		Arch:                     arch,
 		EngineVersion:            engineVersion,
