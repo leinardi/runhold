@@ -22,6 +22,16 @@ row is focused, the overlay shows `L` Logs, `T` Terminal, etc.).
 Shortcuts must never fire while a text input, textarea, code editor, or terminal pane is focused. Use the standard `Esc` to drop focus before
 issuing a shortcut.
 
+Two further cases follow from the same principle — a shortcut may not take a key its target already owns:
+
+- **While a dialog, drawer or overlay is open**, the contextual keys (`j`/`k`/`Enter`/`Esc`, the letter actions, `F`) reach only that dialog. The
+  surface behind it does not move, open, or act — an `x` read off the shortcut overlay must not open a removal preflight the operator cannot see.
+- **`Enter` belongs to whatever is focused.** With a button, link, tab or menu item focused, `Enter` activates it; only when focus is on the row
+  itself (or nowhere in particular) does `Enter` open the focused row.
+
+The `?` overlay is sampled the moment before it opens, so it lists what a key would have reached: with a drawer or a confirmation already on screen
+it shows that surface's keys, not the page's.
+
 ## Global Navigation
 
 Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 second.
@@ -42,7 +52,7 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 | Key | Action |
 | --- | --- |
 | `Ctrl+K` | Open the command palette (also `Cmd+K` on macOS). See [Command palette and search](command-search.md). |
-| `/` | Focus the global search input. |
+| `/` | Focus the search input of the surface in view. On a page with no search field it opens the command palette instead — the console has no separate always-present search box (`ui_kits/console/App.jsx` binds `/` straight to the palette), and the palette is the other place an operator types to find something. Either way the key lands the cursor somewhere. |
 | `?` | Open the contextual shortcut overlay. |
 
 ## List Navigation
@@ -52,7 +62,7 @@ Use the Gmail-style `g` chord — press `g`, then the destination key, within 1 
 | `j` | Move focus to the next row. |
 | `k` | Move focus to the previous row. |
 | `Enter` | Open the focused row's detail view. |
-| `Esc` | Close drawer/panel; or back to list. |
+| `Esc` | Close drawer/panel; or back to list — leaving the focused row. Each panel, drawer and dialog dismisses itself on `Esc`; the global handler only gives up row focus, and it is inert while any dialog is open, so one keypress never closes two things. |
 
 ## Row and Detail Actions
 

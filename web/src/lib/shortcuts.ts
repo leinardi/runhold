@@ -29,3 +29,22 @@ function detectMacPlatform(): boolean {
 
 const isMacPlatform = detectMacPlatform()
 export const commandPaletteShortcutLabel = isMacPlatform ? '⌘K' : 'Ctrl+K'
+
+// The conflict rule from docs/features/ui/keyboard-shortcuts.md: a shortcut must never fire while
+// the operator is typing. A terminal pane counts as typing — every keystroke in it belongs to the
+// shell on the other end, so `x` inside xterm must reach the process rather than open a removal
+// preflight. xterm.js focuses a helper textarea inside `.xterm`, which the tag check catches on its
+// own; the ancestor check also covers the renderer element itself holding focus.
+//
+// Shared rather than restated per handler: `?` and the contextual keys are governed by the same
+// sentence in the spec, and two copies of it are two chances to update only one.
+const TYPING_TAGS = new Set(['input', 'textarea', 'select'])
+
+export function isTypingTarget(): boolean {
+  const el = document.activeElement
+  if (!el) return false
+  if (el.closest('.xterm')) return true
+  if (TYPING_TAGS.has(el.tagName.toLowerCase())) return true
+
+  return Boolean((el as HTMLElement).isContentEditable)
+}

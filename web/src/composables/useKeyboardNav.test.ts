@@ -18,8 +18,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { mount } from '@vue/test-utils'
+import { workloadActions } from '@/actions/actionDefs'
+import { useShortcutContext, __resetShortcutContext } from './useShortcutContext'
 
 const mockPush = vi.fn()
 const mockToggle = vi.fn()
@@ -44,6 +46,7 @@ describe('useKeyboardNav / onKeyDown', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    __resetShortcutContext()
     const { useKeyboardNav } = await import('./useKeyboardNav')
     wrapper = mount(
       defineComponent({
@@ -140,5 +143,143 @@ describe('useKeyboardNav / onKeyDown', () => {
     fireKey({ key: 'g', ctrlKey: true })
     fireKey({ key: 'd' })
     expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('ignores keys while a terminal pane has focus', () => {
+    // xterm.js keeps focus on a helper element inside .xterm; every keystroke there belongs to the
+    // shell on the other end, so `x` must not open a removal preflight.
+    const pane = document.createElement('div')
+    pane.className = 'xterm'
+    const helper = document.createElement('div')
+    helper.tabIndex = 0
+    pane.appendChild(helper)
+    document.body.appendChild(pane)
+    helper.focus()
+
+    const remove = vi.fn()
+    useShortcutContext().registerActions({ entityType: 'workload', defs: workloadActions, actions: { X: remove } })
+
+    fireKey({ key: 'x' })
+    expect(remove).not.toHaveBeenCalled()
+
+    pane.remove()
+  })
+
+  it('/ focuses the registered search input', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    useShortcutContext().registerSearchInput(() => input)
+
+    fireKey({ key: '/' })
+
+    expect(document.activeElement).toBe(input)
+    expect(mockOpenPalette).not.toHaveBeenCalled()
+
+    input.blur()
+    input.remove()
+  })
+
+  it('/ opens the command palette when no search input is registered', () => {
+    fireKey({ key: '/' })
+    expect(mockOpenPalette).toHaveBeenCalledOnce()
+  })
+
+  it('j/k move the focused row and Enter opens it', () => {
+    const focusedId = ref<string | null>(null)
+    const open = vi.fn()
+    useShortcutContext().registerListNav({ rows: ['a', 'b'], focusedId, open })
+
+    fireKey({ key: 'j' })
+    expect(focusedId.value).toBe('a')
+
+    fireKey({ key: 'j' })
+    expect(focusedId.value).toBe('b')
+
+    fireKey({ key: 'k' })
+    expect(focusedId.value).toBe('a')
+
+    fireKey({ key: 'Enter' })
+    expect(open).toHaveBeenCalledWith('a')
+  })
+
+  it('Escape leaves the focused row', () => {
+    const focusedId = ref<string | null>('a')
+    useShortcutContext().registerListNav({ rows: ['a'], focusedId, open: vi.fn() })
+
+    fireKey({ key: 'Escape' })
+    expect(focusedId.value).toBeNull()
+  })
+
+  it('letter keys run the registered actions, upper or lower case', () => {
+    const logs = vi.fn()
+    const remove = vi.fn()
+    useShortcutContext().registerActions({ entityType: 'workload', defs: workloadActions, actions: { L: logs, X: remove } })
+
+    fireKey({ key: 'l' })
+    fireKey({ key: 'X', shiftKey: true })
+
+    expect(logs).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
+  })
+
+  it('F toggles the registered panel', () => {
+    const toggleFull = vi.fn()
+    useShortcutContext().registerFullScreen(toggleFull)
+
+    fireKey({ key: 'f' })
+    expect(toggleFull).toHaveBeenCalledOnce()
+  })
+
+  it('g d still navigates rather than running the digest-refresh action', () => {
+    const refresh = vi.fn()
+    useShortcutContext().registerActions({ entityType: 'workload', defs: workloadActions, actions: { D: refresh } })
+
+    fireKey({ key: 'g' })
+    fireKey({ key: 'd' })
+
+    expect(mockPush).toHaveBeenCalledWith('/')
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('leaves Enter to a focused button rather than opening the row', () => {
+    const focusedId = ref<string | null>('a')
+    const open = vi.fn()
+    useShortcutContext().registerListNav({ rows: ['a'], focusedId, open })
+
+    const button = document.createElement('button')
+    document.body.appendChild(button)
+    button.focus()
+
+    const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    window.dispatchEvent(event)
+
+    // Both halves matter: the row must not open, and the key must not be preventDefault()ed —
+    // cancelling keydown is what would leave the button itself dead.
+    expect(open).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+
+    button.blur()
+    button.remove()
+  })
+
+  it('opens the focused row on Enter when nothing else claims the key', () => {
+    const focusedId = ref<string | null>('a')
+    const open = vi.fn()
+    useShortcutContext().registerListNav({ rows: ['a'], focusedId, open })
+
+    fireKey({ key: 'Enter' })
+    expect(open).toHaveBeenCalledWith('a')
+  })
+
+  it('does not stack the command palette on an open dialog when / is pressed', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    document.body.appendChild(dialog)
+
+    fireKey({ key: '/' })
+
+    expect(mockOpenPalette).not.toHaveBeenCalled()
+
+    dialog.remove()
   })
 })

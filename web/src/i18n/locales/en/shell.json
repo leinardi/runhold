@@ -149,7 +149,32 @@
         "settings": "Go to Settings",
         "toggleSidebar": "Toggle sidebar",
         "openCommandPalette": "Open command palette",
-        "showOverlay": "Show this overlay"
+        "showOverlay": "Show this overlay",
+        "focusSearch": "Focus search",
+        "nextRow": "Next row",
+        "prevRow": "Previous row",
+        "openRow": "Open the focused row",
+        "clearFocus": "Leave the focused row",
+        "toggleFullScreen": "Expand the panel to full screen",
+        "logs": "Logs",
+        "terminal": "Terminal",
+        "inspect": "Inspect",
+        "restart": "Restart",
+        "refreshDigest": "Refresh digest",
+        "remove": "Remove"
+      },
+      "group": {
+        "navigation": "Navigation",
+        "search": "Search",
+        "list": "List",
+        "pane": "Pane",
+        "actions": "Actions on the focused {entity}"
+      },
+      "entity": {
+        "workload": "workload",
+        "container": "container",
+        "node": "node",
+        "resource": "resource"
       }
     },
     "notFound": {

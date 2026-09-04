@@ -21,12 +21,53 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
-import { commandPaletteShortcutLabel } from '@/lib/shortcuts'
+import { commandPaletteShortcutLabel, isTypingTarget } from '@/lib/shortcuts'
+import {
+  useShortcutContext,
+  type ShortcutActionKey,
+  type ShortcutEntityType,
+} from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
 const isOpen = ref(false)
+const { activeContext } = useShortcutContext()
 
-const SHORTCUTS = computed(() => [
+// Snapshotted when the overlay opens, not read live: activeContext inspects the DOM to decide which
+// surface is in charge, and this overlay is itself a dialog — asking again mid-render would answer
+// about the overlay rather than about what is behind it.
+const context = ref(activeContext())
+
+interface ShortcutRow { keys: string; description: string }
+interface ShortcutGroup { id: string; title: string; rows: ShortcutRow[] }
+
+// keyboard-shortcuts.md: the overlay is mandatory and must reflect the current context — a
+// shortcut nobody can discover is a shortcut nobody uses. Groups the surface behind this overlay
+// does not offer are left out entirely rather than shown greyed, since an inert row teaches the
+// operator the wrong thing.
+//
+// "The surface behind this overlay" is exact: the overlay is itself a dialog, and no contextual key
+// fires while a dialog is open. What is listed is what responds once this closes.
+//
+// Both lookups are spelled out with literal message keys rather than composed from the letter or
+// the entity name: a computed key is invisible to the i18n lint, which is what keeps a renamed or
+// missing string from reaching an operator as a raw key path.
+const actionDescriptions = computed<Record<ShortcutActionKey, string>>(() => ({
+  L: t('shell.shortcuts.description.logs'),
+  T: t('shell.shortcuts.description.terminal'),
+  I: t('shell.shortcuts.description.inspect'),
+  R: t('shell.shortcuts.description.restart'),
+  D: t('shell.shortcuts.description.refreshDigest'),
+  X: t('shell.shortcuts.description.remove'),
+}))
+
+const entityLabels = computed<Record<ShortcutEntityType, string>>(() => ({
+  workload: t('shell.shortcuts.entity.workload'),
+  container: t('shell.shortcuts.entity.container'),
+  node: t('shell.shortcuts.entity.node'),
+  resource: t('shell.shortcuts.entity.resource'),
+}))
+
+const navigationRows = computed<ShortcutRow[]>(() => [
   { keys: 'g d', description: t('shell.shortcuts.description.dashboard') },
   { keys: 'g w', description: t('shell.shortcuts.description.workloads') },
   { keys: 'g c', description: t('shell.shortcuts.description.containers') },
@@ -36,22 +77,70 @@ const SHORTCUTS = computed(() => [
   { keys: 'g a', description: t('shell.shortcuts.description.activity') },
   { keys: 'g s', description: t('shell.shortcuts.description.settings') },
   { keys: '\\', description: t('shell.shortcuts.description.toggleSidebar') },
+])
+
+const searchRows = computed<ShortcutRow[]>(() => [
   { keys: commandPaletteShortcutLabel, description: t('shell.shortcuts.description.openCommandPalette') },
+  {
+    keys: '/',
+    // On a surface with no search field the key opens the palette instead, so the row says which
+    // of the two it will actually do here rather than promising a field that is not there.
+    description: context.value.hasSearch
+      ? t('shell.shortcuts.description.focusSearch')
+      : t('shell.shortcuts.description.openCommandPalette'),
+  },
   { keys: '?', description: t('shell.shortcuts.description.showOverlay') },
 ])
 
-function open() { isOpen.value = true }
-function close() { isOpen.value = false }
+const listRows = computed<ShortcutRow[]>(() => context.value.hasListNav
+  ? [
+      { keys: 'j', description: t('shell.shortcuts.description.nextRow') },
+      { keys: 'k', description: t('shell.shortcuts.description.prevRow') },
+      { keys: 'Enter', description: t('shell.shortcuts.description.openRow') },
+      { keys: 'Esc', description: t('shell.shortcuts.description.clearFocus') },
+    ]
+  : [])
 
-function isInputActive(): boolean {
-  const el = document.activeElement
-  const tag = el?.tagName.toLowerCase()
-  return tag === 'input' || tag === 'textarea' || Boolean((el as HTMLElement)?.isContentEditable)
+const paneRows = computed<ShortcutRow[]>(() => context.value.hasFullScreen
+  ? [{ keys: 'F', description: t('shell.shortcuts.description.toggleFullScreen') }]
+  : [])
+
+const actionRows = computed<ShortcutRow[]>(() => context.value.actionKeys.map((key) => ({
+  keys: key,
+  description: actionDescriptions.value[key],
+})))
+
+const GROUPS = computed<ShortcutGroup[]>(() => {
+  const entityType = context.value.entityType
+  const groups: ShortcutGroup[] = [
+    { id: 'navigation', title: t('shell.shortcuts.group.navigation'), rows: navigationRows.value },
+    { id: 'search', title: t('shell.shortcuts.group.search'), rows: searchRows.value },
+    { id: 'list', title: t('shell.shortcuts.group.list'), rows: listRows.value },
+    { id: 'pane', title: t('shell.shortcuts.group.pane'), rows: paneRows.value },
+  ]
+
+  if (entityType && actionRows.value.length > 0) {
+    groups.push({
+      id: 'actions',
+      title: t('shell.shortcuts.group.actions', { entity: entityLabels.value[entityType] }),
+      rows: actionRows.value,
+    })
+  }
+
+  return groups.filter((group) => group.rows.length > 0)
+})
+
+function open() {
+  context.value = activeContext()
+  isOpen.value = true
 }
+function close() { isOpen.value = false }
 
 // fallow-ignore-next-line complexity
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === '?' && !isOpen.value && !isInputActive()) { open(); return }
+  // Same conflict rule as every other shortcut, terminal panes included: `?` typed into a shell is
+  // a character the shell is owed, not a request for this overlay.
+  if (e.key === '?' && !isOpen.value && !isTypingTarget()) { open(); return }
   if (e.key === 'Escape' && isOpen.value) close()
 }
 
@@ -89,15 +178,26 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </button>
           </div>
 
-          <div class="overlay__grid">
-            <div
-              v-for="s in SHORTCUTS"
-              :key="s.keys"
-              class="shortcut-row"
+          <div class="overlay__body">
+            <section
+              v-for="group in GROUPS"
+              :key="group.id"
+              class="shortcut-group"
             >
-              <kbd class="shortcut-row__keys">{{ s.keys }}</kbd>
-              <span class="shortcut-row__desc">{{ s.description }}</span>
-            </div>
+              <h3 class="shortcut-group__title">
+                {{ group.title }}
+              </h3>
+              <div class="overlay__grid">
+                <div
+                  v-for="row in group.rows"
+                  :key="row.keys"
+                  class="shortcut-row"
+                >
+                  <kbd class="shortcut-row__keys">{{ row.keys }}</kbd>
+                  <span class="shortcut-row__desc">{{ row.description }}</span>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -156,11 +256,28 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .overlay__close:hover { background: var(--surface-3); color: var(--fg); }
 
+.overlay__body {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.shortcut-group__title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+  margin: 0 var(--space-3) var(--space-1);
+}
+
 .overlay__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-0-5);
-  padding: var(--space-4);
 }
 
 .shortcut-row {
