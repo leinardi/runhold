@@ -77,7 +77,7 @@
 
 - **Workload Detail** (`WorkloadDetailPage.vue`) — single-scroll page with sticky identity + action band,
   Signal banner stack, and 10-section 12-column grid. Wired: `getService`, `inspectService`, `listTasks`,
-  `listAuditEvents`, `listAgents`, `listNodes`. Deferred fields render with `[vX.Y]` future-badges:
+  `listAuditEvents`, `listAgents`, `listNodes`. Fields deferred at the time were badged `[vX.Y]`; each has since shipped:
     - Update forensics section (declared/resolved/previous digest, rollback phase, failed tasks) → v0.2.
     - Refresh digest action → v0.2.
     - Runtime metrics (CPU% / Mem) → v0.5.

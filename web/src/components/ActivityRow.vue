@@ -57,8 +57,13 @@ const ACT_ICON: Record<string, ReturnType<typeof defineComponent>> = {
   'container_remove': Trash2,
   'node.prune': Trash2,
   'node_prune': Trash2,
-  'terminal.session': TerminalSquare,
-  'terminal_session': TerminalSquare,
+  // The terminal lifecycle records five distinct actions (start, attach, detach, end_requested,
+  // end); the singular terminal.session key was never emitted by any of them.
+  'terminal.start': TerminalSquare,
+  'terminal.attach': TerminalSquare,
+  'terminal.detach': TerminalSquare,
+  'terminal.end_requested': TerminalSquare,
+  'terminal.end': TerminalSquare,
   'image.scan': ScanSearch,
   'image_scan': ScanSearch,
 }

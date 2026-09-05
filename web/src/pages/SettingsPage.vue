@@ -34,18 +34,30 @@ import {
   Sun,
   Moon,
   ExternalLink,
+  Square,
 } from '@lucide/vue'
-import { useRouter } from 'vue-router'
-import { useQuery } from '@tanstack/vue-query'
+import { RouterLink, useRouter } from 'vue-router'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useTheme } from '@/composables/useTheme'
 import { useDensity } from '@/composables/useDensity'
+import { useSession } from '@/composables/useSession'
+import { useToast } from '@/composables/useToast'
 import EmptyState from '@/components/EmptyState.vue'
-import FutureBadge from '@/components/detail/FutureBadge.vue'
+import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
+import NodeChip from '@/components/NodeChip.vue'
+import RelTime from '@/components/RelTime.vue'
+import TableScrollWrap from '@/components/TableScrollWrap.vue'
 import { serverKeys, getServerInfo } from '@/api/server'
 import { agentKeys, listAgents } from '@/api/agents'
+import { listTerminalSessions, terminalSessionKeys, type TerminalSession } from '@/api/terminal'
+import { endTerminalSession } from '@/api/mutations'
+import { errorMessage } from '@/api/errors'
 
 const { t } = useI18n()
 const router = useRouter()
+const queryClient = useQueryClient()
+const toast = useToast()
+const { isAdmin } = useSession()
 
 const { data: serverInfo, isError: serverInfoError } = useQuery({
   queryKey: serverKeys.info(),
@@ -73,9 +85,82 @@ const SECTIONS: { id: Section; icon: typeof Shield }[] = [
 ]
 
 const activeSection = ref<Section>('appearance')
+
 const currentSection = computed(() => SECTIONS.find((s) => s.id === activeSection.value))
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const currentSectionLabel = computed(() => currentSection.value ? t(`settings.page.sections.${currentSection.value.id}`) : activeSection.value)
+
+// Only while the section is open, and never for a viewer: both terminal endpoints are admin-only,
+// so a viewer's request would 403 and read as a broken section rather than as a role. The event
+// stream invalidates this key whenever a session changes anywhere (useEventStream).
+const {
+  data: terminalSessions,
+  isError: terminalSessionsError,
+} = useQuery({
+  queryKey: terminalSessionKeys.list(),
+  queryFn: ({ signal }) => listTerminalSessions(signal),
+  enabled: computed(() => activeSection.value === 'terminal' && isAdmin.value),
+})
+
+const endTarget = ref<TerminalSession | null>(null)
+
+// The session whose end is in flight, not a page-wide flag: one confirm must not disable the End
+// button of every other row.
+const endingSessionId = ref<string | null>(null)
+
+// The consequences of ending a session do not depend on where it was ended from, so the copy the
+// drawer introduced (D9) is the copy here; only the title and description name this row's target.
+const endWhatWillHappen = computed(() => [
+  { kind: 'destructive' as const, text: t('drawer.terminal.endNote') },
+  { kind: 'info' as const, text: t('drawer.terminal.endNoteAudit') },
+])
+
+function terminalStateLabel(state: TerminalSession['state']): string {
+  switch (state) {
+    case 'starting': return t('settings.terminal.stateStarting')
+    case 'attached': return t('settings.terminal.stateAttached')
+    case 'detached': return t('settings.terminal.stateDetached')
+    case 'ending': return t('settings.terminal.stateEnding')
+    default: return state
+  }
+}
+
+// Detached is neutral, not a warning: a session nobody is attached to is the normal resting state
+// of a resumable session, not a fault.
+function terminalStateTone(state: TerminalSession['state']): string {
+  switch (state) {
+    case 'attached': return 'ok'
+    case 'starting': return 'info'
+    case 'ending': return 'warn'
+    default: return 'neutral'
+  }
+}
+
+async function confirmEndTerminalSession() {
+  const target = endTarget.value
+  if (!target) return
+
+  // Closed before the request, like the drawer's End: the confirm has been given, and the outcome
+  // is reported by a toast rather than by a dialog left hanging over the table.
+  endTarget.value = null
+  endingSessionId.value = target.sessionId
+
+  try {
+    await endTerminalSession(target.sessionId)
+    toast.success(t('toast.terminalSessionEnded'), {
+      actionLabel: t('common.action.viewInActivity'),
+      actionTo: '/activity',
+    })
+  }
+  catch (err) {
+    toast.error(errorMessage(err, t('toast.terminalSessionEndFailed')))
+  }
+  finally {
+    endingSessionId.value = null
+    // Refetched either way: a 404 means it was already gone, and the list is what says so.
+    void queryClient.invalidateQueries({ queryKey: terminalSessionKeys.all })
+  }
+}
 
 const { theme, setTheme } = useTheme()
 const { density, setDensity } = useDensity()
@@ -584,7 +669,8 @@ function toggleReducedMotion() {
           </div>
         </template>
 
-        <!-- Terminal policy (session controls deferred to v0.8) -->
+        <!-- Terminal policy: policy itself is file-defined, so what this section offers is the
+             live sessions that policy produced, and the one intervention over them. -->
         <template v-else-if="activeSection === 'terminal'">
           <div class="card-b">
             <div class="set-sechead">
@@ -597,18 +683,125 @@ function toggleReducedMotion() {
                 </div>
               </div>
             </div>
+            <p class="set-help term-policy-note">
+              {{ t('settings.terminal.policyNote') }}
+            </p>
             <EmptyState
+              v-if="!isAdmin"
               variant="plain"
-              :heading="t('settings.terminal.emptyHeading')"
+              :heading="t('settings.terminal.adminOnly')"
+              :body="t('settings.terminal.adminOnlyBody')"
             >
               <template #icon>
                 <SquareTerminal :size="20" />
               </template>
-              <template #body>
-                <span><FutureBadge
-                  version="v0.8"
-                  style="margin-right: var(--space-1)"
-                /> {{ t('settings.terminal.futureNote') }}</span>
+            </EmptyState>
+            <div
+              v-else-if="terminalSessionsError"
+              class="set-error"
+            >
+              {{ t('settings.terminal.loadError') }}
+            </div>
+            <TableScrollWrap v-else-if="terminalSessions?.items.length">
+              <table class="tbl flip">
+                <thead>
+                  <tr>
+                    <th>{{ t('settings.terminal.tableContainer') }}</th>
+                    <th>{{ t('settings.terminal.tableNode') }}</th>
+                    <th>{{ t('settings.terminal.tableOwner') }}</th>
+                    <th>{{ t('settings.terminal.tableShell') }}</th>
+                    <th>{{ t('settings.terminal.tableState') }}</th>
+                    <th>{{ t('settings.terminal.tableStarted') }}</th>
+                    <th>{{ t('settings.terminal.tableLastInput') }}</th>
+                    <th class="col-actions">
+                      {{ t('settings.terminal.tableActions') }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="session in terminalSessions.items"
+                    :key="session.sessionId"
+                  >
+                    <th
+                      scope="row"
+                      class="rowhead"
+                    >
+                      <RouterLink :to="`/containers/${session.containerId}`">
+                        {{ session.containerName || session.containerId.slice(0, 12) }}
+                      </RouterLink>
+                    </th>
+                    <td :data-label="t('settings.terminal.tableNode')">
+                      <!-- Falls back to the node ID: a hostname the inventory has not resolved is
+                           still better named by the node than left blank. -->
+                      <NodeChip
+                        :node-id="session.nodeId"
+                        :fallback="session.nodeId"
+                      />
+                    </td>
+                    <td :data-label="t('settings.terminal.tableOwner')">
+                      {{ session.owner.actor }}
+                    </td>
+                    <td
+                      :data-label="t('settings.terminal.tableShell')"
+                      class="mono"
+                    >
+                      {{ session.shell || '—' }}
+                    </td>
+                    <td :data-label="t('settings.terminal.tableState')">
+                      <span
+                        class="pill"
+                        :class="terminalStateTone(session.state)"
+                      >
+                        <span
+                          class="d"
+                          aria-hidden="true"
+                        />
+                        {{ terminalStateLabel(session.state) }}
+                      </span>
+                    </td>
+                    <td :data-label="t('settings.terminal.tableStarted')">
+                      <RelTime :value="session.startedAt" />
+                    </td>
+                    <td :data-label="t('settings.terminal.tableLastInput')">
+                      <RelTime :value="session.lastInputAt" />
+                    </td>
+                    <td
+                      :data-label="t('settings.terminal.tableActions')"
+                      class="col-actions"
+                    >
+                      <!-- No role check on the button: the whole table sits behind the admin
+                           branch above, so a viewer never reaches this affordance. -->
+                      <div
+                        class="qa"
+                        role="toolbar"
+                        :aria-label="t('settings.terminal.tableActions')"
+                      >
+                        <button
+                          class="iconact iconact--danger"
+                          :disabled="endingSessionId === session.sessionId"
+                          :aria-label="t('settings.terminal.endAction')"
+                          :title="t('settings.terminal.endAction')"
+                          @click="endTarget = session"
+                        >
+                          <Square :size="15" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </TableScrollWrap>
+            <!-- Only once the list has actually arrived: "nothing is running" is an answer, not
+                 something to claim while the request is still in flight. -->
+            <EmptyState
+              v-else-if="terminalSessions"
+              variant="plain"
+              :heading="t('settings.terminal.empty')"
+              :body="t('settings.terminal.emptyBody')"
+            >
+              <template #icon>
+                <SquareTerminal :size="20" />
               </template>
             </EmptyState>
           </div>
@@ -635,6 +828,18 @@ function toggleReducedMotion() {
       </div>
     </div>
   </div>
+
+  <ConfirmDangerDialog
+    v-if="endTarget"
+    :open="!!endTarget"
+    :title="t('settings.terminal.endTitle')"
+    :description="t('settings.terminal.endDescription', { container: endTarget.containerName || endTarget.containerId.slice(0, 12) })"
+    :confirm-label="t('settings.terminal.endAction')"
+    :danger="true"
+    :what-will-happen="endWhatWillHappen"
+    @confirm="confirmEndTerminalSession"
+    @cancel="endTarget = null"
+  />
 </template>
 
 <style scoped>
@@ -879,6 +1084,20 @@ function toggleReducedMotion() {
   color: var(--danger);
   font-size: var(--text-sm);
   padding: var(--space-4);
+}
+
+/* The note that says where terminal policy actually lives. Full section width rather than the
+   420px .set-help column, since it sits above a table rather than beside a control. */
+.term-policy-note {
+  max-width: none;
+  margin: 0 0 var(--space-3);
+}
+
+/* The one action in Settings that stops something reads as destructive on hover, like the removal
+   buttons on Resources. */
+.iconact--danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger-border, var(--danger));
 }
 
 .set-tbl {

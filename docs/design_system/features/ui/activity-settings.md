@@ -37,7 +37,7 @@ Example rows:
 ```text
 2026-06-02 03:00:00  scheduler  image_digest_refresh  traefik       updated sha256:aaa -> sha256:bbb  ›
 2026-06-02 03:01:00  scheduler  image_digest_refresh  qbittorrent   skipped: pinned tag               ›
-2026-06-02 03:30:00  roberto    terminal_session      jellyfin       opened shell on castor            ›
+2026-06-02 03:30:00  roberto    terminal.start        jellyfin      started /bin/sh on castor         ›
 2026-06-02 04:00:00  scheduler  node_prune            pollux         reclaimed 1.4 GB                 ›
 ```
 
@@ -60,7 +60,7 @@ Known actions may use either dotted API names or legacy snake_case aliases while
 | `container.restart` | `rotate-cw` | Container restart. |
 | `container.remove`, `container_remove` | `trash-2` | Container removal. |
 | `node.prune`, `node_prune` | `trash-2` | Node prune. |
-| `terminal.session`, `terminal_session` | `terminal-square` | Terminal/exec session. |
+| `terminal.start`, `terminal.attach`, `terminal.detach`, `terminal.end_requested`, `terminal.end` | `terminal-square` | The five records one terminal session produces: it starts, an attachment comes and goes as the browser reconnects, an operator asks for it to end, and it ends. |
 | `image.scan`, `image_scan` | `scan-search` | Image scan / monitor-only run. |
 | unknown action | `dot` | Preserve the row even when the action type is newer than the UI. |
 
@@ -94,8 +94,8 @@ The Settings page uses a two-column `.settings-grid` layout: a **232px** left na
 Left-nav sections (in order): Authentication, RBAC, Agents, Registries, Notifications, Maintenance config source, Terminal policy, Audit sinks,
 Appearance.
 
-Only the **Appearance** section is wired up in the kit; all other sections render a placeholder empty state — see
-[Error, empty, and loading states](error-empty-loading-states.md).
+Only the **Appearance** section is wired up in the kit. In the product, Appearance and **Terminal policy** (below) are live; the remaining
+sections render a placeholder empty state — see [Error, empty, and loading states](error-empty-loading-states.md).
 
 At ≤ 1024 px the `.settings-grid` collapses to single column; the settings left nav becomes a horizontally wrapping row of buttons.
 
@@ -106,6 +106,18 @@ The Appearance section renders `.set-row` rows. Each row has a label + help text
 - **Theme** — segmented button group: System / Light / Dark. See [Theming and i18n](theming-and-i18n.md#dark-mode).
 - **Reduce motion** — toggle switch. See [Accessibility — Motion and Reduced Motion](accessibility.md#motion-and-reduced-motion).
 - **Density** — segmented button group: Comfortable / Compact. See [Theming and i18n — Density](theming-and-i18n.md#density).
+
+### Terminal policy
+
+Terminal policy itself is file-defined and read at startup, so this section has nothing to edit. What it shows instead is the live sessions
+that policy produced: one `.tbl.flip` row per session with container (linking to Container Detail), node, owner, shell, a state pill
+(`starting` / `attached` / `detached` / `ending`), started, and last input. `detached` is neutral, not a warning — a session nobody is
+attached to is the resting state of a resumable session.
+
+Each row carries one action, **End session**, behind the same danger confirm as the terminal drawer's: it stops Runhold managing the session
+and asks the node agent to detach, which is not the same as terminating the container process. Any admin may see and end a session; only the
+identity that started one may attach to it. The list refreshes from the `terminal.session_changed` event, and shows an empty state when
+nothing is running.
 
 ## Related
 
