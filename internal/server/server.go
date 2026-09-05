@@ -857,6 +857,13 @@ func (srv *Server) buildRouter() *chi.Mux {
 
 				// Terminal sessions (v0.3) — admin role required (roadmap §16.3).
 				adminRouter.Get("/stream/terminal", srv.terminalHdl.StreamHandler)
+				// Live-session visibility and the end action (roadmap §16.8). Ownership limits
+				// who may attach; any admin may see a session and end it.
+				adminRouter.Get("/terminal/sessions", srv.terminalHdl.ListSessions)
+				adminRouter.Delete(
+					"/terminal/sessions/{sessionId}",
+					srv.terminalHdl.EndSession,
+				)
 			})
 		})
 	})

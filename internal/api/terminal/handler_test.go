@@ -23,6 +23,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -31,6 +33,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/go-chi/chi/v5"
 
 	apiTerminal "github.com/leinardi/runhold/internal/api/terminal"
 	"github.com/leinardi/runhold/internal/audit"
@@ -43,6 +46,8 @@ import (
 const (
 	testAgentID     = "stream-test-agent"
 	testContainerID = "stream-test-container"
+	testShell       = "/bin/sh"
+	testNodeID      = "stream-test-node"
 )
 
 // stubHub stands in for the agent hub so these tests exercise real WebSockets against a real
@@ -81,8 +86,8 @@ func (*stubHub) Send(string, *wire.Envelope) error { return nil }
 func (*stubHub) SendWait(context.Context, string, *wire.Envelope) error { return nil }
 
 // deliverStarted plays the agent's terminal.started for whichever session is registered, waiting
-// for the sink to appear first.
-func (h *stubHub) deliverStarted(t *testing.T, shell string) string {
+// for the sink to appear first. It returns the session ID the controller assigned.
+func (h *stubHub) deliverStarted(t *testing.T) string {
 	t.Helper()
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -95,7 +100,7 @@ func (h *stubHub) deliverStarted(t *testing.T, shell string) string {
 
 			payload, err := json.Marshal(wire.TerminalStartedPayload{
 				SessionID: sessionID,
-				Shell:     shell,
+				Shell:     testShell,
 			})
 			if err != nil {
 				t.Fatalf("marshal started payload: %v", err)
@@ -128,6 +133,31 @@ type serverFrame struct {
 func newStreamServer(t *testing.T) (*httptest.Server, *stubHub, *terminal.Manager) {
 	t.Helper()
 
+	return newStreamServerWithAuditor(t, nil)
+}
+
+// failingAuditor fails every write of one action, so the fail-closed paths can be exercised.
+type failingAuditor struct {
+	inner  audit.Auditor
+	action string
+}
+
+func (aud *failingAuditor) Record(ctx context.Context, evt *audit.Event) error {
+	if evt.Action == aud.action {
+		return errAuditRefused
+	}
+
+	return aud.inner.Record(ctx, evt) //nolint:wrapcheck // pass-through to the real auditor
+}
+
+var errAuditRefused = errors.New("audit refused")
+
+func newStreamServerWithAuditor(
+	t *testing.T,
+	failAction *string,
+) (*httptest.Server, *stubHub, *terminal.Manager) {
+	t.Helper()
+
 	ctx := context.Background()
 
 	sqlDB, err := db.Open(ctx, ":memory:")
@@ -158,9 +188,25 @@ func newStreamServer(t *testing.T) (*httptest.Server, *stubHub, *terminal.Manage
 		t.Fatalf("seed agent: %v", err)
 	}
 
+	err = queries.UpsertNode(ctx, &db.UpsertNodeParams{
+		NodeID:        testNodeID,
+		Hostname:      testNodeID + ".local",
+		Role:          "worker",
+		Availability:  "active",
+		Status:        "ready",
+		EngineVersion: "27.0.0",
+		OS:            "linux",
+		Arch:          "amd64",
+		CollectedAt:   time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		t.Fatalf("seed node: %v", err)
+	}
+
 	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
 		ContainerID: testContainerID,
 		AgentID:     sql.NullString{String: testAgentID, Valid: true},
+		NodeID:      sql.NullString{String: testNodeID, Valid: true},
 		Name:        "stream-test-container",
 		ImageRef:    "alpine:3",
 		Status:      "running",
@@ -179,11 +225,24 @@ func newStreamServer(t *testing.T) (*httptest.Server, *stubHub, *terminal.Manage
 	}
 
 	hub := newStubHub()
-	mgr := terminal.New(queries, hub, audit.New(queries), nil, cfg)
+
+	auditor := audit.New(queries)
+	if failAction != nil {
+		auditor = &failingAuditor{inner: auditor, action: *failAction}
+	}
+
+	mgr := terminal.New(queries, hub, auditor, nil, cfg)
 
 	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 
-	srv := httptest.NewServer(http.HandlerFunc(apiTerminal.New(mgr, cfg).StreamHandler))
+	hdl := apiTerminal.New(mgr, cfg)
+
+	router := chi.NewRouter()
+	router.Get("/", hdl.StreamHandler)
+	router.Get("/api/terminal/sessions", hdl.ListSessions)
+	router.Delete("/api/terminal/sessions/{sessionId}", hdl.EndSession)
+
+	srv := httptest.NewServer(router)
 	t.Cleanup(srv.Close)
 
 	return srv, hub, mgr
@@ -247,7 +306,7 @@ func TestStream_AttachFencingOverRealSockets(t *testing.T) {
 
 	first := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
 
-	sessionID := hub.deliverStarted(t, "/bin/sh")
+	sessionID := hub.deliverStarted(t)
 
 	started := readFrame(t, first)
 	if started.Type != "started" {
@@ -295,7 +354,7 @@ func TestStream_SameClientReconnectIsAdmittedWithoutTakeover(t *testing.T) {
 	srv, hub, _ := newStreamServer(t)
 
 	first := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
-	sessionID := hub.deliverStarted(t, "/bin/sh")
+	sessionID := hub.deliverStarted(t)
 
 	started := readFrame(t, first)
 	if started.Type != "started" {
@@ -330,7 +389,7 @@ func TestStream_ReadDeadlineDetachesWithoutEnding(t *testing.T) {
 	srv, hub, mgr := newStreamServer(t)
 
 	conn := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
-	hub.deliverStarted(t, "/bin/sh")
+	hub.deliverStarted(t)
 
 	started := readFrame(t, conn)
 	if started.Type != "started" {
@@ -340,7 +399,7 @@ func TestStream_ReadDeadlineDetachesWithoutEnding(t *testing.T) {
 	// The client says nothing at all from here on.
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		sessions := mgr.Sessions()
+		sessions := mgr.Sessions(context.Background())
 		if len(sessions) == 1 && sessions[0].State == "detached" {
 			return
 		}
@@ -348,5 +407,235 @@ func TestStream_ReadDeadlineDetachesWithoutEnding(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Fatalf("session state = %+v, want one detached session", mgr.Sessions())
+	t.Fatalf("session state = %+v, want one detached session", mgr.Sessions(context.Background()))
+}
+
+// TestEndSession_AuditFailureChangesNothing is the fail-closed half of the end path: the request
+// is recorded before the session is touched, so a record that cannot be written means the session
+// keeps running and the caller is told the truth.
+func TestEndSession_AuditFailureChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	failAction := "terminal.end_requested"
+	srv, hub, mgr := newStreamServerWithAuditor(t, &failAction)
+
+	conn := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
+	sessionID := hub.deliverStarted(t)
+
+	started := readFrame(t, conn)
+	if started.Type != "started" {
+		t.Fatalf("first frame = %+v, want started", started)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodDelete,
+		srv.URL+"/api/terminal/sessions/"+sessionID,
+		http.NoBody,
+	)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("execute request: %v", err)
+	}
+
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusInternalServerError)
+	}
+
+	sessions := mgr.Sessions(context.Background())
+	if len(sessions) != 1 || sessions[0].State != "attached" {
+		t.Fatalf("sessions = %+v, want the session untouched and still attached", sessions)
+	}
+}
+
+// TestListSessions_ReportsLiveSessions covers the list surface: a live session is visible with the
+// facts an operator needs to decide whether to end it, and no terminal output is ever included.
+func TestListSessions_ReportsLiveSessions(t *testing.T) {
+	t.Parallel()
+
+	srv, hub, _ := newStreamServer(t)
+
+	conn := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
+	hub.deliverStarted(t)
+
+	started := readFrame(t, conn)
+	if started.Type != "started" {
+		t.Fatalf("first frame = %+v, want started", started)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(
+		ctx, http.MethodGet, srv.URL+"/api/terminal/sessions", http.NoBody,
+	)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("execute request: %v", err)
+	}
+
+	defer resp.Body.Close()
+
+	// Decoded twice on purpose. The typed shape checks the values; the raw map checks that the
+	// keys the schema publishes are actually the keys on the wire, which a typed decode cannot —
+	// a renamed or missing key leaves a zero value that most assertions accept.
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read list: %v", err)
+	}
+
+	assertSessionKeys(t, raw)
+
+	var body struct {
+		Items []struct {
+			SessionID     string `json:"sessionId"`
+			ContainerID   string `json:"containerId"`
+			ContainerName string `json:"containerName"`
+			NodeID        string `json:"nodeId"`
+			AgentID       string `json:"agentId"`
+			Owner         struct {
+				Source string `json:"source"`
+				Actor  string `json:"actor"`
+			} `json:"owner"`
+			State       string `json:"state"`
+			Shell       string `json:"shell"`
+			StartedAt   string `json:"startedAt"`
+			LastInputAt string `json:"lastInputAt"`
+			AttachedAt  string `json:"attachedAt"`
+			DetachedAt  string `json:"detachedAt"`
+			AttachCount int    `json:"attachCount"`
+		} `json:"items"`
+		Total int `json:"total"`
+	}
+
+	err = json.Unmarshal(raw, &body)
+	if err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+
+	if body.Total != 1 || len(body.Items) != 1 {
+		t.Fatalf("list = %+v, want exactly one session", body)
+	}
+
+	item := body.Items[0]
+
+	if item.SessionID == "" || item.ContainerID != testContainerID ||
+		item.ContainerName != testContainerID || item.AgentID != testAgentID ||
+		item.NodeID != testNodeID {
+		t.Errorf("session identity = %+v, want it to name the container, node and agent", item)
+	}
+
+	if item.State != "attached" || item.Shell != testShell || item.AttachCount != 1 {
+		t.Errorf("session state = %+v, want the attached session's facts", item)
+	}
+
+	if item.StartedAt == "" || item.LastInputAt == "" {
+		t.Errorf("session timestamps = %+v, want startedAt and lastInputAt", item)
+	}
+
+	// The starting browser is an attachment, so a session that has never been resumed still
+	// reports when it was attached — and reports no detach.
+	if item.AttachedAt == "" {
+		t.Error("attachedAt is absent for a session that is attached")
+	}
+
+	if item.DetachedAt != "" {
+		t.Errorf("detachedAt = %q, want it absent while attached", item.DetachedAt)
+	}
+}
+
+// assertSessionKeys pins the wire field names of a listed session against the published schema. A
+// typed decode cannot do this: a renamed or dropped key simply leaves the Go zero value.
+func assertSessionKeys(t *testing.T, raw []byte) {
+	t.Helper()
+
+	var envelope struct {
+		Items []map[string]json.RawMessage `json:"items"`
+	}
+
+	err := json.Unmarshal(raw, &envelope)
+	if err != nil {
+		t.Fatalf("decode list envelope: %v", err)
+	}
+
+	if len(envelope.Items) != 1 {
+		t.Fatalf("items = %d, want 1", len(envelope.Items))
+	}
+
+	item := envelope.Items[0]
+
+	required := []string{
+		"sessionId", "containerId", "containerName", "nodeId", "agentId", "owner",
+		"state", "shell", "startedAt", "lastInputAt", "attachedAt", "attachCount",
+	}
+	for _, key := range required {
+		if _, ok := item[key]; !ok {
+			t.Errorf("listed session is missing the %q field", key)
+		}
+	}
+
+	var owner map[string]json.RawMessage
+
+	err = json.Unmarshal(item["owner"], &owner)
+	if err != nil {
+		t.Fatalf("decode owner: %v", err)
+	}
+
+	for _, key := range []string{"source", "actor"} {
+		if _, ok := owner[key]; !ok {
+			t.Errorf("listed session owner is missing the %q field", key)
+		}
+	}
+}
+
+// TestListSessions_ReportsDetachedSessions covers the state the list exists for: a session nobody
+// is watching. It keeps both timestamps — when it was last attached and when it was detached —
+// because "when did anyone last look at this" is the question an operator is asking.
+func TestListSessions_ReportsDetachedSessions(t *testing.T) {
+	t.Parallel()
+
+	srv, hub, mgr := newStreamServer(t)
+
+	conn := dialStream(t, srv, "containerId="+testContainerID+"&cols=80&rows=24")
+	hub.deliverStarted(t)
+
+	started := readFrame(t, conn)
+	if started.Type != "started" {
+		t.Fatalf("first frame = %+v, want started", started)
+	}
+
+	conn.CloseNow()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		sessions := mgr.Sessions(context.Background())
+		if len(sessions) == 1 && sessions[0].State == "detached" {
+			if sessions[0].AttachedAt == nil {
+				t.Error("a detached session forgot when it was last attached")
+			}
+
+			if sessions[0].DetachedAt == nil {
+				t.Error("a detached session does not report when it was detached")
+			}
+
+			return
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("sessions = %+v, want one detached session", mgr.Sessions(context.Background()))
 }

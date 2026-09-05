@@ -471,7 +471,12 @@ func (mgr *Manager) End(
 
 // Sessions lists every live session. Terminal access is admin-only, so visibility is not scoped by
 // ownership — ownership limits who may attach, not who may see that a session exists.
-func (mgr *Manager) Sessions() []SessionInfo {
+//
+// Each session is asked for its own facts, so ctx bounds how long the caller waits on actors that
+// may be busy; a session that cannot answer before ctx expires is left out rather than holding up
+// the list. Callers are expected to pass a context with a deadline — a request context alone has
+// none, and one wedged actor would then hold the whole list.
+func (mgr *Manager) Sessions(ctx context.Context) []SessionInfo {
 	mgr.mu.Lock()
 	snapshot := make([]*session, 0, len(mgr.sessions))
 
@@ -484,8 +489,17 @@ func (mgr *Manager) Sessions() []SessionInfo {
 	infos := make([]SessionInfo, 0, len(snapshot))
 
 	for _, sess := range snapshot {
-		res, err := mgr.submit(context.Background(), sess, &command{kind: cmdInfo})
+		res, err := mgr.submit(ctx, sess, &command{kind: cmdInfo})
 		if err != nil {
+			// A session left out of a list whose purpose is revealing unwatched sessions is
+			// worth saying out loud, even though the list itself still answers.
+			if ctx.Err() != nil {
+				logger.L().Warn("terminal session omitted from the list",
+					slog.String("session_id", sess.id),
+					slog.String("err", err.Error()),
+				)
+			}
+
 			continue
 		}
 
@@ -573,14 +587,23 @@ func closeBudgets(ctx context.Context) (orderly, auditBudget time.Duration) {
 	return orderly, auditBudget
 }
 
-// RecordEndRequested writes terminal.end_requested on the caller's goroutine and fails closed. The
-// REST end path calls it before End, so a session is never stopped without the request being
-// recorded against the caller who asked for it — which is a different actor from the owner the
-// terminal.end record names.
-func (mgr *Manager) RecordEndRequested(
+// RecordEndRequest writes terminal.end_requested on the caller's goroutine and fails closed.
+//
+// The REST end path calls it twice: once with a success outcome before submitting End, so a
+// session is never stopped without the request being recorded against the caller who asked for it
+// — a different actor from the owner the terminal.end record names — and once with a failure
+// outcome if the end is then refused, so the trail does not show a request that appears to have
+// been granted.
+//
+// The failure call needs the session to still exist, since that is where the record's target comes
+// from. When the session vanished entirely, there is nothing left to record against and the
+// session's own terminal.end is the account of what happened to it.
+func (mgr *Manager) RecordEndRequest(
 	ctx context.Context,
 	ident identity.Identity,
 	sessionID string,
+	outcome audit.Result,
+	cause error,
 ) error {
 	sess, err := mgr.lookup(sessionID)
 	if err != nil {
@@ -606,9 +629,13 @@ func (mgr *Manager) RecordEndRequested(
 			AgentID:   sess.agentID,
 			Owner:     sess.owner.Actor,
 		}),
-		Result:    audit.ResultSuccess,
+		Result:    outcome,
 		StartedAt: now,
 		EndedAt:   now,
+	}
+
+	if cause != nil {
+		evt.ErrorDetails = cause.Error()
 	}
 
 	return mgr.recordSync(ctx, evt)
@@ -837,6 +864,12 @@ func (mgr *Manager) newSession(
 	sess.attCancel = attCancel
 	sess.att = newAttachment(uuid.New().String(), sess.attGen, 0)
 	sess.attachCount = 1
+
+	// The starting browser is attached from this moment, so the session says when — otherwise a
+	// session that is never resumed would report state "attached" with no attachedAt, while its
+	// attachCount already counted this one.
+	attachedAt := sess.startedAt
+	sess.attachedAt = &attachedAt
 
 	att := sess.att.external(sess, false)
 

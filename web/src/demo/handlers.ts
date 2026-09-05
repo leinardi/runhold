@@ -109,6 +109,9 @@ const ROUTES: [string, RegExp, Handler][] = [
   ['GET', /^\/api\/images\/refresh-history\/failed$/, () => adapter.listFailedRefreshHistoryData()],
   ['GET', /^\/api\/images\/([^/]+)\/refresh-history$/, m => adapter.listImageRefreshHistoryData(m[1])],
   ['POST', /^\/api\/images\/check$/, () => adapter.demoActionData()],
+  // Terminal sessions
+  ['GET', /^\/api\/terminal\/sessions$/, () => adapter.listTerminalSessionsData()],
+  ['DELETE', /^\/api\/terminal\/sessions\/([^/]+)$/, () => null],
   // Problems
   ['GET', /^\/api\/problems$/, () => problemsData()],
   // Audit

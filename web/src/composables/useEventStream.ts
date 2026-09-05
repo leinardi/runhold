@@ -30,6 +30,7 @@ import { auditKeys } from '@/api/audit'
 import { imageKeys } from '@/api/images'
 import { maintenanceKeys } from '@/api/maintenance'
 import { problemKeys } from '@/api/problems'
+import { terminalSessionKeys } from '@/api/terminal'
 import { dispatchLogChunk, dispatchLogEnd, type LogLine } from '@/api/logEvents'
 import { showReleaseToast } from '@/lib/releaseToast'
 import {
@@ -186,6 +187,12 @@ function buildHandlers(queryClient: ReturnType<typeof useQueryClient>): Record<s
         void queryClient.invalidateQueries({ queryKey: serviceKeys.timeline(p.serviceId) })
       }
       if (p?.containerId) void queryClient.invalidateQueries({ queryKey: containerKeys.detail(p.containerId) })
+    },
+    // A terminal session started, was attached, was detached, or ended. The payload carries no
+    // terminal output — session contents leave the controller only through the owner's terminal
+    // WebSocket — so the list is refetched rather than patched from the event.
+    'terminal.session_changed': () => {
+      void queryClient.invalidateQueries({ queryKey: terminalSessionKeys.all })
     },
     // A notification-dispatch attempt was persisted (the timeline's `notify` lane). The
     // controller only publishes this after the write succeeds, so refetching here is safe.

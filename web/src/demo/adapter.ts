@@ -43,6 +43,7 @@ type SafeToRemove = components['schemas']['SafeToRemove']
 type Volume = components['schemas']['Volume']
 type SwarmConfig = components['schemas']['SwarmConfig']
 type SwarmSecret = components['schemas']['SwarmSecret']
+type TerminalSession = components['schemas']['TerminalSession']
 type AuditEvent = components['schemas']['AuditEvent']
 type PaginationMeta = components['schemas']['PaginationMeta']
 type ActionAccepted = components['schemas']['ActionAccepted']
@@ -804,6 +805,52 @@ export function getMeData(): Me {
     role: 'admin',
     source: 'demo',
   }
+}
+
+/**
+ * Two live terminal sessions, one attached and one detached — the state the Settings list exists
+ * to make visible, since a detached session is exactly the one nobody is looking at.
+ *
+ * No terminal output appears here, and none ever will: session contents leave the controller only
+ * through an authenticated owner's terminal WebSocket.
+ */
+export function listTerminalSessionsData(): { items: TerminalSession[]; total: number } {
+  const hosts = ALL_CONTAINERS.slice(0, 2)
+  if (hosts.length < 2) return { items: [], total: 0 }
+
+  const items: TerminalSession[] = [
+    {
+      sessionId: '4f1c0a2e-9d3b-4c77-8f21-0a1b2c3d4e5f',
+      containerId: hosts[0].containerId,
+      containerName: hosts[0].name,
+      nodeId: hosts[0].nodeId ?? '',
+      agentId: hosts[0].agentId ?? '',
+      owner: { source: 'demo', actor: 'roberto' },
+      shell: '/bin/bash',
+      state: 'attached',
+      startedAt: relativeToISO('-18m'),
+      lastInputAt: relativeToISO('-40s'),
+      attachedAt: relativeToISO('-18m'),
+      attachCount: 1,
+    },
+    {
+      sessionId: '7b2d5e14-3c86-4a90-9e55-6f7a8b9c0d1e',
+      containerId: hosts[1].containerId,
+      containerName: hosts[1].name,
+      nodeId: hosts[1].nodeId ?? '',
+      agentId: hosts[1].agentId ?? '',
+      owner: { source: 'demo', actor: 'roberto' },
+      shell: '/bin/sh',
+      state: 'detached',
+      startedAt: relativeToISO('-2h'),
+      lastInputAt: relativeToISO('-26m'),
+      attachedAt: relativeToISO('-52m'),
+      detachedAt: relativeToISO('-26m'),
+      attachCount: 3,
+    },
+  ]
+
+  return { items, total: items.length }
 }
 
 export function getAgentData(id: string): Agent | undefined {

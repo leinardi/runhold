@@ -349,3 +349,112 @@ func agentLastSeen(
 
 	return agent.LastSeenAt.Time
 }
+
+// TestTerminalSessions_EndLifecycle drives the end endpoint through the real routing: an unknown
+// session is a 404, a live one is a 204 whose attached socket learns it was ended by an operator,
+// and a second end while the first is still in flight is a 409 rather than a second stop.
+func TestTerminalSessions_EndLifecycle(t *testing.T) {
+	t.Parallel()
+
+	const bootstrapToken = "end-session-bootstrap"
+
+	sq, queries := newTerminalTestServer(t, config.AuthConfig{BootstrapToken: bootstrapToken},
+		config.TerminalConfig{
+			Enabled:             true,
+			DefaultShells:       []string{"/bin/sh"},
+			MaxSessions:         8,
+			MaxSessionsPerOwner: 8,
+			MaxSessionsPerAgent: 8,
+		})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
+	agentConn := dialTestAgent(t, ctx, sq.URL, agentID, rawToken)
+
+	const containerID = "end-session-container"
+
+	require.NoError(t, queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: containerID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        containerID,
+		ImageRef:    "alpine:3",
+		Status:      "running",
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	}))
+
+	// An unknown session is a 404 before any session exists.
+	require.Equal(t, http.StatusNotFound, deleteTerminalSession(t, ctx, sq.URL, "no-such-session"))
+
+	wsURL := "ws" + sq.URL[len("http"):] +
+		"/api/stream/terminal?containerId=" + containerID + "&cols=80&rows=24"
+
+	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
+	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	require.NoError(t, dialErr)
+
+	defer browserConn.CloseNow()
+
+	var dispatched wire.Envelope
+
+	require.NoError(t, wsjson.Read(ctx, agentConn, &dispatched))
+
+	var request wire.ActionRequestPayload
+
+	require.NoError(t, json.Unmarshal(dispatched.Payload, &request))
+
+	sessionID := request.Params["session_id"]
+	require.NotEmpty(t, sessionID)
+
+	sendTestMessage(t, ctx, agentConn, wire.TypeTerminalStarted, wire.TerminalStartedPayload{
+		SessionID: sessionID,
+		Shell:     "/bin/sh",
+	})
+
+	var started struct {
+		Type string `json:"type"`
+	}
+
+	require.NoError(t, wsjson.Read(ctx, browserConn, &started))
+	require.Equal(t, "started", started.Type)
+
+	require.Equal(t, http.StatusNoContent, deleteTerminalSession(t, ctx, sq.URL, sessionID))
+
+	// The attached browser is told why its session ended.
+	var exit struct {
+		Type   string `json:"type"`
+		Reason string `json:"reason"`
+	}
+
+	require.NoError(t, wsjson.Read(ctx, browserConn, &exit))
+	require.Equal(t, "exit", exit.Type)
+	require.Equal(t, "ended_by_operator", exit.Reason)
+
+	// The agent has not answered the stop, so the session is still ending — a second end is a
+	// conflict, not a second stop.
+	require.Equal(t, http.StatusConflict, deleteTerminalSession(t, ctx, sq.URL, sessionID))
+}
+
+func deleteTerminalSession(
+	t *testing.T,
+	ctx context.Context,
+	serverURL, sessionID string,
+) int {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodDelete,
+		serverURL+"/api/terminal/sessions/"+sessionID,
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	return resp.StatusCode
+}

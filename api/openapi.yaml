@@ -973,6 +973,85 @@ components:
           type: string
           format: date-time
 
+    TerminalSession:
+      type: object
+      description: >-
+        A live browser terminal session. A session is not tied to a browser connection: it survives
+        the tab closing, and stays alive until it is ended, its idle or lifetime bound expires, or
+        its agent goes away. Only the identity that started a session may attach to it; any admin
+        may see it and end it.
+      required:
+        - sessionId
+        - containerId
+        - containerName
+        - nodeId
+        - agentId
+        - owner
+        - state
+        - startedAt
+        - lastInputAt
+        - attachedAt
+        - attachCount
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        containerId:
+          type: string
+        containerName:
+          type: string
+        nodeId:
+          type: string
+        agentId:
+          type: string
+        owner:
+          $ref: "#/components/schemas/TerminalSessionOwner"
+        shell:
+          type: string
+          description: The interpreter the agent resolved. Empty while the session is still starting.
+        state:
+          type: string
+          enum: [starting, attached, detached, ending]
+        startedAt:
+          type: string
+          format: date-time
+        lastInputAt:
+          type: string
+          format: date-time
+          description: >-
+            When input was last admitted from a browser. The idle timeout is measured from this;
+            output and resizes do not reset it.
+        attachedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the current — or, while detached, the most recent — attachment was installed.
+            Present for every live session: the browser that starts one is its first attachment,
+            and detaching records `detachedAt` rather than forgetting when the session was last
+            being watched.
+        detachedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the session was last detached. Absent while attached, and absent for a session
+            that has never been detached.
+        attachCount:
+          type: integer
+          description: How many attachments this session has had, including the first.
+
+    TerminalSessionOwner:
+      type: object
+      description: >-
+        Who a session belongs to. Ownership is the identity pair, not the connection. Local-admin
+        logins all share `(local_admin, admin)`, so they are one owner however many people use the
+        account.
+      required: [source, actor]
+      properties:
+        source:
+          type: string
+        actor:
+          type: string
+
     Problem:
       type: object
       description: >-
@@ -4417,6 +4496,75 @@ paths:
           description: Switching Protocols (WebSocket upgrade)
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  # ---------- Terminal sessions ----------
+
+  /api/terminal/sessions:
+    get:
+      tags: [terminal]
+      summary: List live terminal sessions
+      description: >-
+        Admin only. Lists every live terminal session on the controller, whoever started it —
+        terminal access is admin-only to begin with, so ownership limits who may attach, not who
+        may see that a session exists.
+
+        Returns an empty list when terminal sessions are disabled by config
+        (`terminal.enabled: false`).
+      responses:
+        "200":
+          description: Terminal session list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TerminalSession"
+                  total:
+                    type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/terminal/sessions/{sessionId}:
+    delete:
+      tags: [terminal]
+      summary: End a terminal session
+      description: >-
+        Admin only, and audited as `terminal.end_requested` against the caller before anything
+        changes — a session is never stopped without a record of who asked.
+
+        `204` means the controller has stopped managing the session and has asked the node agent to
+        detach from the exec. It does **not** mean the container process exited. Docker does not
+        terminate an exec on detach: a shell exits on end-of-input, while a program still running
+        in the foreground may keep running until it exits on its own. Declared configuration is
+        untouched either way.
+
+        The session's audit trail records separately, as `terminal.end`, whether the agent
+        confirmed it stopped.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: End requested — the controller released the session and asked the agent to detach
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/stream/terminal:
     get:

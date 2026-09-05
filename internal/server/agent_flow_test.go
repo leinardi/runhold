@@ -103,7 +103,15 @@ func newLiveServerWithQueries(
 		cfg,
 		config.AuthConfig{BootstrapToken: bootstrapToken},
 		config.ImageConfig{},
-		config.TerminalConfig{},
+		// Terminals are enabled with real limits: the audit-coverage suite drives the terminal
+		// end endpoint through this server, and a zero limit would refuse every session.
+		config.TerminalConfig{
+			Enabled:             true,
+			DefaultShells:       []string{"/bin/sh"},
+			MaxSessions:         8,
+			MaxSessionsPerOwner: 8,
+			MaxSessionsPerAgent: 8,
+		},
 		maintenanceCfg,
 		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},

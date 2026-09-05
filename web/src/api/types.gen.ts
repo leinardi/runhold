@@ -2740,6 +2740,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/terminal/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List live terminal sessions
+         * @description Admin only. Lists every live terminal session on the controller, whoever started it — terminal access is admin-only to begin with, so ownership limits who may attach, not who may see that a session exists.
+         *     Returns an empty list when terminal sessions are disabled by config (`terminal.enabled: false`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Terminal session list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["TerminalSession"][];
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/terminal/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a terminal session
+         * @description Admin only, and audited as `terminal.end_requested` against the caller before anything changes — a session is never stopped without a record of who asked.
+         *     `204` means the controller has stopped managing the session and has asked the node agent to detach from the exec. It does **not** mean the container process exited. Docker does not terminate an exec on detach: a shell exits on end-of-input, while a program still running in the foreground may keep running until it exits on its own. Declared configuration is untouched either way.
+         *     The session's audit trail records separately, as `terminal.end`, whether the agent confirmed it stopped.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sessionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description End requested — the controller released the session and asked the agent to detach */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                500: components["responses"]["InternalError"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stream/terminal": {
         parameters: {
             query?: never;
@@ -3215,6 +3306,44 @@ export interface components {
             reason: "indeterminate_outcome" | "orphaned_intent";
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description A live browser terminal session. A session is not tied to a browser connection: it survives the tab closing, and stays alive until it is ended, its idle or lifetime bound expires, or its agent goes away. Only the identity that started a session may attach to it; any admin may see it and end it. */
+        TerminalSession: {
+            /** Format: uuid */
+            sessionId: string;
+            containerId: string;
+            containerName: string;
+            nodeId: string;
+            agentId: string;
+            owner: components["schemas"]["TerminalSessionOwner"];
+            /** @description The interpreter the agent resolved. Empty while the session is still starting. */
+            shell?: string;
+            /** @enum {string} */
+            state: "starting" | "attached" | "detached" | "ending";
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When input was last admitted from a browser. The idle timeout is measured from this; output and resizes do not reset it.
+             */
+            lastInputAt: string;
+            /**
+             * Format: date-time
+             * @description When the current — or, while detached, the most recent — attachment was installed. Present for every live session: the browser that starts one is its first attachment, and detaching records `detachedAt` rather than forgetting when the session was last being watched.
+             */
+            attachedAt: string;
+            /**
+             * Format: date-time
+             * @description When the session was last detached. Absent while attached, and absent for a session that has never been detached.
+             */
+            detachedAt?: string;
+            /** @description How many attachments this session has had, including the first. */
+            attachCount: number;
+        };
+        /** @description Who a session belongs to. Ownership is the identity pair, not the connection. Local-admin logins all share `(local_admin, admin)`, so they are one owner however many people use the account. */
+        TerminalSessionOwner: {
+            source: string;
+            actor: string;
         };
         /** @description One thing an operator should be looking at now. Projected controller-side from current inventory, refresh history, registry checks, maintenance runs and agent telemetry — the console renders this list, it does not infer one. */
         Problem: {

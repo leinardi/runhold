@@ -241,7 +241,7 @@ func TestManager_MaxIdleZeroNeverFires(t *testing.T) {
 
 	time.Sleep(200 * time.Millisecond)
 
-	if len(mgr.Sessions()) != 1 {
+	if len(mgr.Sessions(context.Background())) != 1 {
 		t.Error("session ended despite max_idle being disabled")
 	}
 }

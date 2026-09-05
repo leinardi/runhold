@@ -99,6 +99,17 @@ var auditCoverageCases = []struct {
 		wantTargetType: audit.TargetContainer,
 	},
 	{
+		// Placed before the container-remove case: that one deletes the container this session
+		// is opened against, and a terminal session needs its container to still exist.
+		name:           "terminal session end",
+		method:         http.MethodDelete,
+		path:           "/api/terminal/sessions/placeholder",
+		specRoute:      "DELETE /api/terminal/sessions/{sessionId}",
+		wantAction:     "terminal.end_requested",
+		wantTargetType: audit.TargetContainer,
+		verify:         verifyTerminalEndRequestedAudit,
+	},
+	{
 		name:           "container remove",
 		method:         http.MethodDelete,
 		path:           "/api/containers/" + auditTestContainerID,
@@ -1093,4 +1104,118 @@ func TestMutatingSpecRoutesAreCovered(t *testing.T) {
 			strings.Join(missing, "\n  "),
 		)
 	}
+}
+
+// verifyTerminalEndRequestedAudit opens a terminal session against the seeded container, ends it
+// through the admin endpoint, and asserts the request was audited against the caller.
+//
+// The endpoint is not a dispatcher route, so it audits explicitly and fail-closed: the record is
+// written before anything changes, and it names who asked rather than who owns the session.
+func verifyTerminalEndRequestedAudit(
+	t *testing.T,
+	ctx context.Context,
+	testSrvURL string,
+	_ *db.Queries,
+) {
+	t.Helper()
+
+	wsURL := "ws" + testSrvURL[len("http"):] +
+		"/api/stream/terminal?containerId=" + auditTestContainerID + "&cols=80&rows=24"
+
+	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
+	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	require.NoError(t, dialErr, "open terminal session")
+
+	defer browserConn.CloseNow()
+
+	sessionID := awaitTerminalSessionID(t, ctx, testSrvURL)
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodDelete,
+		testSrvURL+"/api/terminal/sessions/"+sessionID,
+		http.NoBody,
+	)
+	require.NoError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	require.Eventually(t, func() bool {
+		auditResp, getErr := doGet(
+			ctx, testSrvURL,
+			"/api/audit?target_id="+auditTestContainerID+"&action=terminal.end_requested",
+		)
+		if getErr != nil {
+			return false
+		}
+
+		defer auditResp.Body.Close()
+
+		var body struct {
+			Events []struct {
+				Action     string `json:"action"`
+				TargetType string `json:"targetType"`
+			} `json:"events"`
+		}
+
+		if json.NewDecoder(auditResp.Body).Decode(&body) != nil {
+			return false
+		}
+
+		if len(body.Events) != 1 {
+			return false
+		}
+
+		// The target type is what makes the row legal rather than merely present: a record filed
+		// under the wrong type is a record nobody looking at the container will find.
+		assert.Equal(t, string(audit.TargetContainer), body.Events[0].TargetType)
+
+		return true
+	}, waitTimeout, waitPoll, "ending a terminal session must be audited")
+}
+
+// awaitTerminalSessionID polls the session list until the freshly opened session appears. The
+// WebSocket handshake returns before the controller has finished accepting the session, so the
+// list is the observable point at which it exists.
+func awaitTerminalSessionID(t *testing.T, ctx context.Context, testSrvURL string) string {
+	t.Helper()
+
+	var sessionID string
+
+	require.Eventually(t, func() bool {
+		listResp, getErr := doGet(ctx, testSrvURL, "/api/terminal/sessions")
+		if getErr != nil {
+			return false
+		}
+
+		defer listResp.Body.Close()
+
+		var body struct {
+			Items []struct {
+				SessionID   string `json:"sessionId"`
+				ContainerID string `json:"containerId"`
+			} `json:"items"`
+		}
+
+		if json.NewDecoder(listResp.Body).Decode(&body) != nil {
+			return false
+		}
+
+		for _, item := range body.Items {
+			if item.ContainerID == auditTestContainerID {
+				sessionID = item.SessionID
+
+				return true
+			}
+		}
+
+		return false
+	}, waitTimeout, waitPoll, "the opened terminal session never appeared in the list")
+
+	return sessionID
 }

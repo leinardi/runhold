@@ -644,7 +644,7 @@ func TestStart_AuditFailureDispatchesNothing(t *testing.T) {
 		t.Error("a start was dispatched despite its audit record failing")
 	}
 
-	if len(mgr.Sessions()) != 0 {
+	if len(mgr.Sessions(context.Background())) != 0 {
 		t.Error("a session survived a failed start audit")
 	}
 
@@ -842,7 +842,7 @@ func TestDetach_KeepsSessionAliveAndAudits(t *testing.T) {
 		t.Fatal("Abort was not closed on detach")
 	}
 
-	sessions := mgr.Sessions()
+	sessions := mgr.Sessions(context.Background())
 	if len(sessions) != 1 || sessions[0].State != "detached" {
 		t.Fatalf("sessions = %+v, want one detached session", sessions)
 	}
@@ -921,7 +921,7 @@ func TestDetach_StaleAttachmentIsNoop(t *testing.T) {
 	// The first connection's deferred cleanup finally runs, naming an attachment that is gone.
 	mgr.Detach(first.SessionID, first.ID, "client_disconnected")
 
-	sessions := mgr.Sessions()
+	sessions := mgr.Sessions(context.Background())
 	if len(sessions) != 1 || sessions[0].State != "attached" {
 		t.Fatalf("sessions = %+v, want one attached session", sessions)
 	}
@@ -1550,8 +1550,12 @@ func TestLimits_ConcurrentStartsNeverExceed(t *testing.T) {
 		t.Errorf("%d concurrent starts succeeded, want at most %d", succeeded, cfg.MaxSessions)
 	}
 
-	if len(mgr.Sessions()) > cfg.MaxSessions {
-		t.Errorf("live sessions = %d, want at most %d", len(mgr.Sessions()), cfg.MaxSessions)
+	if len(mgr.Sessions(context.Background())) > cfg.MaxSessions {
+		t.Errorf(
+			"live sessions = %d, want at most %d",
+			len(mgr.Sessions(context.Background())),
+			cfg.MaxSessions,
+		)
 	}
 }
 
@@ -1590,7 +1594,7 @@ func TestSlowClient_DetachesWithoutStallingTheAgent(t *testing.T) {
 		t.Fatal("a reader that never acknowledged was not detached")
 	}
 
-	sessions := mgr.Sessions()
+	sessions := mgr.Sessions(context.Background())
 	if len(sessions) != 1 || sessions[0].State != "detached" {
 		t.Fatalf("sessions = %+v, want one detached session", sessions)
 	}
@@ -1753,8 +1757,8 @@ func TestClose_EndsEverySessionAndDrainsAudits(t *testing.T) {
 		t.Errorf("terminal.end records = %d, want 2", got)
 	}
 
-	if len(mgr.Sessions()) != 0 {
-		t.Errorf("live sessions = %d after Close, want 0", len(mgr.Sessions()))
+	if len(mgr.Sessions(context.Background())) != 0 {
+		t.Errorf("live sessions = %d after Close, want 0", len(mgr.Sessions(context.Background())))
 	}
 }
 
@@ -1822,14 +1826,14 @@ func waitForNoSessions(t *testing.T, mgr *terminal.Manager) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if len(mgr.Sessions()) == 0 {
+		if len(mgr.Sessions(context.Background())) == 0 {
 			return
 		}
 
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Fatalf("live sessions = %d, want 0", len(mgr.Sessions()))
+	t.Fatalf("live sessions = %d, want 0", len(mgr.Sessions(context.Background())))
 }
 
 func waitForAudit(t *testing.T, auditor *fakeAuditor, action string, want int) {
@@ -2274,7 +2278,7 @@ func TestRace_IdleVersusInput(t *testing.T) {
 
 	wg.Go(func() {
 		for range 20 {
-			_ = mgr.Sessions()
+			_ = mgr.Sessions(context.Background())
 
 			time.Sleep(2 * time.Millisecond)
 		}
