@@ -150,10 +150,14 @@ function ineligibleReason(
   // as Container Detail does for the same container and the same endpoint.
   overridable = false,
 ): string | undefined {
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
-
+  // Reachability before role, matching the action bar: on a sole-instance workload the bar button
+  // and this row target the same container, and the two must not explain one block two ways. An
+  // unreachable agent makes the action impossible for anyone, so "Admin role required" would tell
+  // a viewer to go and find someone who could not do it either.
   const unreachable = unreachableReason(instance)
   if (unreachable) return unreachable
+
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
 
   if (action === 'remove' && isProtected(instance) && !overridable) {
     return t('workloads.instances.reason.protected', { label: PROTECT_LABEL })
@@ -167,10 +171,11 @@ function ineligibleReason(
 }
 
 function terminalReason(instance: Container): string | undefined {
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
-
+  // Reachability before role, for the same reason as ineligibleReason above.
   const unreachable = unreachableReason(instance)
   if (unreachable) return unreachable
+
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
 
   if (instance.status !== 'running') return t('workloads.instances.reason.notRunning')
 

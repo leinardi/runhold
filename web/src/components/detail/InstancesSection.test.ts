@@ -292,6 +292,25 @@ describe('InstancesSection instance-scoped actions', () => {
     expect(rowAction(wrapper, 0, 'Restart this instance').attributes('disabled')).toBeDefined()
     expect(rowAction(wrapper, 0, 'Remove this instance').attributes('disabled')).toBeDefined()
   })
+
+  // Reachability outranks role, the same order the action bar uses — on a sole-instance workload
+  // the bar button and this row are the same container, and the two must not explain one block two
+  // ways. An unreachable agent makes the action impossible for anyone, so "Admin role required"
+  // would send a viewer after an admin who could not do it either.
+  it('reports an offline agent rather than the role when a viewer is both', async () => {
+    sessionMocks.isAdmin.value = false
+    agentsFixture.splice(0, agentsFixture.length, { agentId: 'agent-1', status: 'offline' })
+
+    const wrapper = mountSection([container()])
+    await flushPromises()
+
+    for (const label of ['Terminal', 'Restart this instance', 'Remove this instance']) {
+      const button = rowAction(wrapper, 0, label)
+
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.attributes('title')).toBe('Agent offline — action unavailable')
+    }
+  })
 })
 
 describe('InstancesSection all-instances runs', () => {
