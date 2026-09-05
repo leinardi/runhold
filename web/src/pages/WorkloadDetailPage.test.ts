@@ -613,6 +613,7 @@ describe('WorkloadDetailPage per-type rendering', () => {
     routeMocks.query = {}
     routeMocks.params = { workloadId: composeId }
     routerMocks.push.mockClear()
+    routerMocks.replace.mockClear()
 
     // A Compose workload's runtime target is its backing container, so the bar's state depends on
     // this list rather than on a service.
@@ -750,6 +751,102 @@ describe('WorkloadDetailPage per-type rendering', () => {
 
     expectActionDisabled(wrapper, 'Terminal', 'Container is not running')
     expectActionEnabled(wrapper, 'Logs')
+  })
+
+  // The palette's ?runtime= link waited on a service, which never arrives for these kinds, so it
+  // never fired and the param sat in the URL doing nothing.
+  it('opens the drawer from ?runtime=inspect on a Compose workload', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { runtime: 'inspect' }
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const drawer = openedDrawer(wrapper)
+    expect(drawer?.props('targetType')).toBe('container')
+    expect(drawer?.props('targetId')).toBe('ctr-1')
+    // The tab the link named, not the drawer's default — which is 'inspect', so only naming the
+    // drawer would pass for a link that lost its tab entirely.
+    expect(drawer?.props('initialTab')).toBe('inspect')
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  // Without these the link opens the service drawer, which a Compose workload has no service for:
+  // an empty target id, or nothing rendered at all.
+  it.each(['inspect', 'logs'])(
+    'opens nothing from ?runtime=%s when more than one container backs the workload',
+    async (tab) => {
+      sessionMocks.isAdmin.value = true
+      routeMocks.query = { runtime: tab }
+      await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
+
+      const wrapper = mountPage()
+      await flushPromises()
+
+      expect(openedDrawer(wrapper)).toBeUndefined()
+    },
+  )
+
+  // The container list and the projection race, and the projection is where the stale flag comes
+  // from. Acting on the list alone would open a terminal on a workload that is about to be reported
+  // offline — and the param is stripped either way, so the link would be gone with no retry.
+  it('waits for the workload before acting on a container-backed deep link', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { runtime: 'terminal' }
+
+    const { getWorkload } = await import('@/api/workloads')
+    const composeWorkload = {
+      ...workloadFixture,
+      id: composeId,
+      type: 'compose',
+      name: 'web',
+      project: 'media',
+      updateState: null,
+    }
+
+    let releaseWorkload: (workload: unknown) => void = () => {}
+    vi.mocked(getWorkload).mockImplementationOnce(
+      () => new Promise((resolve) => {
+        releaseWorkload = resolve
+      }) as never,
+    )
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // The list has resolved and the projection has not: nothing may open, and nothing may be
+    // consumed either.
+    expect(openedDrawer(wrapper)).toBeUndefined()
+    expect(routerMocks.replace).not.toHaveBeenCalled()
+
+    releaseWorkload(composeWorkload)
+    await flushPromises()
+
+    expect(openedDrawer(wrapper)?.props('targetId')).toBe('ctr-1')
+    expect(openedDrawer(wrapper)?.props('initialTab')).toBe('terminal')
+    expect(routerMocks.replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('leaves a stale workload blocked when the deep link fires', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.query = { runtime: 'terminal' }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      id: composeId,
+      type: 'compose',
+      name: 'web',
+      project: 'media',
+      updateState: null,
+      stale: true,
+    } as never)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(openedDrawer(wrapper)).toBeUndefined()
+    expectActionDisabled(wrapper, 'Terminal', 'Agent offline — action unavailable')
   })
 
   // A standalone workload is always sole-instance and reaches its container through getContainer

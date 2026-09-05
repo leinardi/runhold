@@ -858,11 +858,24 @@ function parseRuntimeParam(raw: string): RuntimeParam | null {
 }
 
 // Command palette deep link (?runtime=…) — opens the same drawer tab the action bar buttons open.
-watchQueryAction('runtime', parseRuntimeParam, () => !!service.value, (tab) => {
-  if (tab === 'terminal' && terminalDisabled.value) return
-  if (tab === 'logs' && isBlocked.value) return
-  openRuntime(tab)
-})
+//
+// Readiness is per kind, because what the drawer opens on differs: a Swarm workload waits for its
+// service, a container-backed one for the list that names its sole instance. Waiting on the service
+// for both left the link permanently unready on a Compose or standalone workload, so it never fired
+// and `?runtime=` sat in the URL doing nothing. Firing early is the opposite hazard: a link that
+// runs is consumed whether or not a guard below turns it away, so both kinds also wait on the
+// projection, which is where the stale flag those guards read comes from.
+watchQueryAction(
+  'runtime',
+  parseRuntimeParam,
+  () => !!workload.value && (isSwarm.value ? !!service.value : !containerInstancesPending.value),
+  (tab) => {
+    if (tab === 'terminal' && terminalDisabled.value) return
+    if (tab === 'logs' && logsDisabled.value) return
+    if (tab === 'inspect' && inspectDisabled.value) return
+    openRuntime(tab)
+  },
+)
 
 // Instances rows from tasks
 const instances = computed(() => tasks.value.map(task => task))
