@@ -41,11 +41,14 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/metrics"
+	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
-// sessionFrameBufSize buffers a few agent-origin envelopes between hub routing and the
-// browser WS handler's pump, so a brief handler stall does not stall the agent's hub session.
+// sessionFrameBufSize buffers a few envelopes between the session pump and the browser WS
+// handler, so a brief handler stall does not stall the pump. The agent-origin side of the pump is
+// buffered with hub.TerminalSinkBufSize instead — that cap is the hub's, because the hub is what
+// drops a frame and signals overflow when it is exceeded.
 const sessionFrameBufSize = 16
 
 // startupTimeout bounds how long a session waits for the agent's first response
@@ -70,7 +73,7 @@ type agentHub interface {
 		sessionID, agentID string,
 		ch chan wire.Envelope,
 		env *wire.Envelope,
-	) (<-chan struct{}, error)
+	) (disconnect, overflow <-chan struct{}, err error)
 	UnregisterTerminalSink(sessionID string)
 	Send(agentID string, env *wire.Envelope) error
 	SendWait(ctx context.Context, agentID string, env *wire.Envelope) error
@@ -184,9 +187,11 @@ func (mgr *Manager) Start(
 		return nil, fmt.Errorf("build terminal start envelope: %w", buildErr)
 	}
 
-	rawCh := make(chan wire.Envelope, sessionFrameBufSize)
+	rawCh := make(chan wire.Envelope, hub.TerminalSinkBufSize)
 
-	disconnectCh, sendErr := mgr.hub.SendAndRegisterTerminalSink(sessionID, agentID, rawCh, &env)
+	// The overflow signal is discarded here: acting on it means ending the session with a
+	// controller_overrun reason, which needs the session actor that replaces this pump.
+	disconnectCh, _, sendErr := mgr.hub.SendAndRegisterTerminalSink(sessionID, agentID, rawCh, &env)
 	if sendErr != nil {
 		mgr.recordStartFailureAudit(
 			ctx,

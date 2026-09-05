@@ -2374,7 +2374,7 @@ func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
 
 	const sessionID = "term-atomic"
 
-	disconnect, err := agentHub.SendAndRegisterTerminalSink(
+	disconnect, _, err := agentHub.SendAndRegisterTerminalSink(
 		sessionID,
 		agentID,
 		make(chan wire.Envelope, 1),
@@ -2413,11 +2413,11 @@ func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
 }
 
 // TestSendAndRegisterTerminalSink_NoAgentRegistersNothing proves a failed dispatch leaves no sink
-// and returns no disconnect channel.
+// and returns neither channel.
 func TestSendAndRegisterTerminalSink_NoAgentRegistersNothing(t *testing.T) {
 	_, agentHub, agentID := setupHubServer(t)
 
-	disconnect, err := agentHub.SendAndRegisterTerminalSink(
+	disconnect, overflow, err := agentHub.SendAndRegisterTerminalSink(
 		"term-orphan",
 		agentID,
 		make(chan wire.Envelope, 1),
@@ -2431,8 +2431,208 @@ func TestSendAndRegisterTerminalSink_NoAgentRegistersNothing(t *testing.T) {
 		t.Error("disconnect channel returned despite send failure")
 	}
 
+	if overflow != nil {
+		t.Error("overflow channel returned despite send failure")
+	}
+
 	if _, ok := agentHub.TerminalSessionAgentID("term-orphan"); ok {
 		t.Error("terminal sink registered despite send failure")
+	}
+}
+
+// registerTerminalSinkForTest dispatches a terminal sink registration on a live agent connection
+// and drains the dispatched envelope off the socket, so the agent's outbound buffer is not left
+// holding it. The sink it registers is never drained, which is the point: both callers are proving
+// what the hub does once it is full.
+func registerTerminalSinkForTest(
+	t *testing.T,
+	agentHub *hub.Hub,
+	conn *websocket.Conn,
+	sessionID, agentID string,
+) <-chan struct{} {
+	t.Helper()
+
+	sink := make(chan wire.Envelope, hub.TerminalSinkBufSize)
+
+	_, overflow, err := agentHub.SendAndRegisterTerminalSink(
+		sessionID,
+		agentID,
+		sink,
+		&wire.Envelope{Type: wire.TypeActionRequest, ID: "term-start-" + sessionID},
+	)
+	if err != nil {
+		t.Fatalf("SendAndRegisterTerminalSink: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var dispatched wire.Envelope
+
+	readErr := wsjson.Read(ctx, conn, &dispatched)
+	if readErr != nil {
+		t.Fatalf("read dispatched terminal.start: %v", readErr)
+	}
+
+	return overflow
+}
+
+// writeTerminalOutput sends one agent-origin terminal.output envelope for sessionID.
+func writeTerminalOutput(
+	t *testing.T,
+	ctx context.Context,
+	conn *websocket.Conn,
+	sessionID string,
+	seq int,
+) {
+	t.Helper()
+
+	payload, marshalErr := json.Marshal(wire.TerminalOutputPayload{
+		SessionID: sessionID,
+		Data:      []byte("chunk-" + strconv.Itoa(seq)),
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal terminal output payload: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeTerminalOutput,
+		ID:      "term-output-" + strconv.Itoa(seq),
+		Payload: payload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write terminal.output %d: %v", seq, writeErr)
+	}
+}
+
+// TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop is the reason terminal routing is
+// non-blocking. The agent's read loop is the single goroutine that also dispatches that agent's
+// heartbeats, inventory and action results, so a browser tab that stops reading its terminal must
+// not be able to hold the rest of the node hostage. The sink here is never drained; the
+// action.result written after it still has to come back promptly.
+func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
+	srv, agentHub, agentID := setupHubServer(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+	defer conn.CloseNow()
+
+	const sessionID = "term-sess-stalled"
+
+	overflow := registerTerminalSinkForTest(t, agentHub, conn, sessionID, agentID)
+
+	defer agentHub.UnregisterTerminalSink(sessionID)
+
+	const envelopeID = "action-req-during-stall"
+
+	resultCh := make(chan wire.ActionResultPayload, 1)
+	agentHub.RegisterPending(envelopeID, resultCh)
+
+	defer agentHub.UnregisterPending(envelopeID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// One more frame than the sink can hold, so the last ones are certain to be dropped.
+	for seq := range hub.TerminalSinkBufSize * 2 {
+		writeTerminalOutput(t, ctx, conn, sessionID, seq)
+	}
+
+	resultPayload, marshalErr := json.Marshal(wire.ActionResultPayload{
+		OperationID: "op-during-stall",
+		Status:      wire.ActionStatusSuccess,
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal action result: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeActionResult,
+		ID:      envelopeID,
+		Payload: resultPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write action.result: %v", writeErr)
+	}
+
+	select {
+	case got := <-resultCh:
+		if got.OperationID != "op-during-stall" {
+			t.Errorf("operationID = %q, want op-during-stall", got.OperationID)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("action.result did not arrive: the undrained terminal sink stalled the read loop")
+	}
+
+	select {
+	case <-overflow:
+	case <-time.After(3 * time.Second):
+		t.Fatal("overflow was not signaled after the sink was overrun")
+	}
+}
+
+// TestRouteTerminalFrame_OverflowSignalledOnce pins the idempotence of the overflow signal. Every
+// dropped frame after the first is the same condition, and a second close would panic on the
+// agent's read loop — taking the whole agent connection down. The connection staying usable
+// afterwards is what proves it did not happen.
+func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
+	srv, agentHub, agentID := setupHubServer(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+	defer conn.CloseNow()
+
+	const sessionID = "term-sess-overflow-once"
+
+	overflow := registerTerminalSinkForTest(t, agentHub, conn, sessionID, agentID)
+
+	defer agentHub.UnregisterTerminalSink(sessionID)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Far more frames than the sink can hold: many separate drops, one signal.
+	for seq := range hub.TerminalSinkBufSize * 4 {
+		writeTerminalOutput(t, ctx, conn, sessionID, seq)
+	}
+
+	select {
+	case <-overflow:
+	case <-time.After(3 * time.Second):
+		t.Fatal("overflow was not signaled after the sink was overrun")
+	}
+
+	// A second receive on a closed channel returns immediately; what matters is that the read
+	// loop survived every subsequent drop, which an action.result round trip demonstrates.
+	const envelopeID = "action-req-after-overflow"
+
+	resultCh := make(chan wire.ActionResultPayload, 1)
+	agentHub.RegisterPending(envelopeID, resultCh)
+
+	defer agentHub.UnregisterPending(envelopeID)
+
+	resultPayload, marshalErr := json.Marshal(wire.ActionResultPayload{
+		OperationID: "op-after-overflow",
+		Status:      wire.ActionStatusSuccess,
+	})
+	if marshalErr != nil {
+		t.Fatalf("marshal action result: %v", marshalErr)
+	}
+
+	writeErr := wsjson.Write(ctx, conn, wire.Envelope{
+		Type:    wire.TypeActionResult,
+		ID:      envelopeID,
+		Payload: resultPayload,
+	})
+	if writeErr != nil {
+		t.Fatalf("write action.result: %v", writeErr)
+	}
+
+	select {
+	case got := <-resultCh:
+		if got.OperationID != "op-after-overflow" {
+			t.Errorf("operationID = %q, want op-after-overflow", got.OperationID)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("agent read loop died after repeated terminal-sink overflow")
 	}
 }
 

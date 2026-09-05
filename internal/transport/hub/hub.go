@@ -195,6 +195,13 @@ type Hub struct {
 // decideClusterWideAuthorityLocked.
 const clusterAuthorityConfirmThreshold = 2
 
+// TerminalSinkBufSize is the buffer a terminal sink channel must be created with. The cap belongs
+// to the hub rather than to the sink's owner because the hub is what enforces it: routeTerminalFrame
+// drops a frame and signals overflow when the channel is full, so how much slack the owner gets
+// before that happens is the hub's policy, and an owner that allocated its own smaller buffer would
+// trip the policy sooner than the hub documents.
+const TerminalSinkBufSize = 64
+
 // streamEntry records which agent serves a log stream and, so cleanup can be scoped to the
 // socket that owns it, which session that agent was on when the stream started. A reconnect
 // registers a replacement session; the dead session must reap only its own streams, never the
@@ -219,6 +226,21 @@ type terminalSink struct {
 	// notification can never be dropped for lack of buffer room on ch — close() always
 	// succeeds regardless of whether the terminal manager's pump is currently draining ch.
 	disconnect chan struct{}
+	// overflow is closed (never sent on) the first time routeTerminalFrame has to drop a frame
+	// because ch is full. It exists because the alternative to dropping is blocking the agent's
+	// read loop, which would stall that agent's heartbeats, inventory and every other action
+	// behind one browser tab that stopped reading. Dropping loses bytes, so the owner is told:
+	// a session whose output has a hole in it must end rather than serve a silent gap.
+	overflow chan struct{}
+	// overflowOnce keeps the close idempotent — every subsequent dropped frame on the same sink
+	// is the same condition, and closing twice would panic in the agent's read loop.
+	overflowOnce sync.Once
+}
+
+// signalOverflow closes the sink's overflow channel the first time a frame is dropped. Safe to
+// call from the agent read loop and from any number of goroutines.
+func (sink *terminalSink) signalOverflow() {
+	sink.overflowOnce.Do(func() { close(sink.overflow) })
 }
 
 type session struct {
@@ -525,6 +547,7 @@ func (hub *Hub) RegisterTerminalSink(
 		ch:         sinkCh,
 		owner:      owner,
 		disconnect: disconnect,
+		overflow:   make(chan struct{}),
 	}
 
 	return disconnect
@@ -543,40 +566,53 @@ func (hub *Hub) UnregisterTerminalSink(sessionID string) {
 // SendAndRegisterTerminalSink atomically registers a terminal sink and dispatches its
 // terminal.start action on the agent's current session, binding the sink's owner to that exact
 // session. It is the terminal counterpart of SendAndRegisterStream and closes the same reconnect
-// race (see that method). On send failure the sink is removed and no disconnect channel is
-// returned.
+// race (see that method). On send failure the sink is removed and neither channel is returned.
+//
+// sinkCh must be buffered with TerminalSinkBufSize.
+//
+// Two channels come back. disconnect closes when the agent's socket goes away; overflow closes the
+// first time a frame is dropped because sinkCh was full. Both are closed, never sent on, so
+// neither notification can be lost.
+//
+// Lock order: this method takes hub.mu then hub.termMu, and never calls out into the terminal
+// manager — not here, and not from routeTerminalFrame or cleanupAgentTerminalSessions, which only
+// enqueue on channels the manager owns. A caller may therefore hold its own lock across this call
+// without risking a cycle. Any future hub→manager callback must keep that property, or the
+// manager's lock and hub.mu become orderable in both directions.
 func (hub *Hub) SendAndRegisterTerminalSink(
 	sessionID, agentID string,
 	sinkCh chan wire.Envelope,
 	env *wire.Envelope,
-) (<-chan struct{}, error) {
+) (disconnect, overflow <-chan struct{}, err error) {
 	hub.mu.RLock()
 	defer hub.mu.RUnlock()
 
 	sess, ok := hub.sessions[agentID]
 	if !ok {
-		return nil, fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
+		return nil, nil, fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
 	}
 
-	disconnect := make(chan struct{})
+	disconnectCh := make(chan struct{})
+	overflowCh := make(chan struct{})
 
 	hub.termMu.Lock()
 	hub.termSinks[sessionID] = &terminalSink{
 		agentID:    agentID,
 		ch:         sinkCh,
 		owner:      sess,
-		disconnect: disconnect,
+		disconnect: disconnectCh,
+		overflow:   overflowCh,
 	}
 	hub.termMu.Unlock()
 
-	err := enqueue(sess, env)
-	if err != nil {
+	sendErr := enqueue(sess, env)
+	if sendErr != nil {
 		hub.UnregisterTerminalSink(sessionID)
 
-		return nil, err
+		return nil, nil, sendErr
 	}
 
-	return disconnect, nil
+	return disconnectCh, overflowCh, nil
 }
 
 // TerminalSessionAgentID returns the agentID associated with sessionID, if registered.
@@ -643,10 +679,15 @@ func (hub *Hub) currentSession(agentID string) *session {
 }
 
 // routeTerminalFrame forwards an agent-origin terminal.output/started/end envelope to the
-// registered sink for its session, blocking until the sink accepts it or ctx is canceled
-// (mirrors SendWait: terminal output must never be silently dropped). It is a no-op when no
-// sink is registered for the session — e.g. the browser tab already disconnected.
-func (hub *Hub) routeTerminalFrame(ctx context.Context, env *wire.Envelope) {
+// registered sink for its session. It is a no-op when no sink is registered for the session —
+// e.g. the browser tab already disconnected.
+//
+// The send never blocks. It runs on the agent's read loop, which is the single goroutine that also
+// dispatches that agent's heartbeats, inventory deltas, Docker events and action results, so
+// waiting for one terminal sink to drain would stall everything else the node reports. A frame
+// that does not fit is dropped and the sink's overflow channel is signaled; the owner ends the
+// session rather than serving output with an unannounced hole in it.
+func (hub *Hub) routeTerminalFrame(env *wire.Envelope) {
 	var ident struct {
 		SessionID string `json:"sessionId"`
 	}
@@ -666,7 +707,8 @@ func (hub *Hub) routeTerminalFrame(ctx context.Context, env *wire.Envelope) {
 
 	select {
 	case sink.ch <- *env:
-	case <-ctx.Done():
+	default:
+		sink.signalOverflow()
 	}
 }
 
@@ -1074,7 +1116,7 @@ func (hub *Hub) handleMessage(ctx context.Context, sess *session, env *wire.Enve
 	case wire.TypeLogsEnd:
 		hub.handleLogsEnd(env.Payload)
 	case wire.TypeTerminalOutput, wire.TypeTerminalStarted, wire.TypeTerminalEnd:
-		hub.routeTerminalFrame(ctx, env)
+		hub.routeTerminalFrame(env)
 	case wire.TypeTerminalInput, wire.TypeTerminalResize:
 		// controller→agent only; ignore if agent sends it
 	case wire.TypeComposeProjectsSnapshot:

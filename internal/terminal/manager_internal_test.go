@@ -49,13 +49,13 @@ func (f *internalFakeHub) SendAndRegisterTerminalSink(
 	sessionID, _ string,
 	ch chan wire.Envelope,
 	_ *wire.Envelope,
-) (<-chan struct{}, error) {
+) (disconnect, overflow <-chan struct{}, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.sinks[sessionID] = ch
 
-	return make(chan struct{}), nil
+	return make(chan struct{}), make(chan struct{}), nil
 }
 
 func (f *internalFakeHub) UnregisterTerminalSink(sessionID string) {

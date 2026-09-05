@@ -48,6 +48,7 @@ type fakeHub struct {
 	sinks         map[string]chan wire.Envelope
 	sinkAgent     map[string]string
 	disconnects   map[string]chan struct{}
+	overflows     map[string]chan struct{}
 	sent          []wire.Envelope
 	sendWaitCalls []wire.Envelope
 	sendErr       error
@@ -58,6 +59,7 @@ func newFakeHub() *fakeHub {
 		sinks:       make(map[string]chan wire.Envelope),
 		sinkAgent:   make(map[string]string),
 		disconnects: make(map[string]chan struct{}),
+		overflows:   make(map[string]chan struct{}),
 	}
 }
 
@@ -65,22 +67,24 @@ func (f *fakeHub) SendAndRegisterTerminalSink(
 	sessionID, agentID string,
 	ch chan wire.Envelope,
 	env *wire.Envelope,
-) (<-chan struct{}, error) {
+) (disconnect, overflow <-chan struct{}, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	if f.sendErr != nil {
-		return nil, f.sendErr
+		return nil, nil, f.sendErr
 	}
 
 	f.sent = append(f.sent, *env)
 
-	disconnect := make(chan struct{})
+	disconnectCh := make(chan struct{})
+	overflowCh := make(chan struct{})
 	f.sinks[sessionID] = ch
 	f.sinkAgent[sessionID] = agentID
-	f.disconnects[sessionID] = disconnect
+	f.disconnects[sessionID] = disconnectCh
+	f.overflows[sessionID] = overflowCh
 
-	return disconnect, nil
+	return disconnectCh, overflowCh, nil
 }
 
 func (f *fakeHub) UnregisterTerminalSink(sessionID string) {
@@ -90,6 +94,7 @@ func (f *fakeHub) UnregisterTerminalSink(sessionID string) {
 	delete(f.sinks, sessionID)
 	delete(f.sinkAgent, sessionID)
 	delete(f.disconnects, sessionID)
+	delete(f.overflows, sessionID)
 }
 
 func (f *fakeHub) Send(_ string, env *wire.Envelope) error {
