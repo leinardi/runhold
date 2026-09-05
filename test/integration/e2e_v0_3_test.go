@@ -330,16 +330,19 @@ func terminalWSURL(baseURL, containerID string, params url.Values) string {
 	return "ws" + strings.TrimPrefix(baseURL, "http") + "/api/stream/terminal?" + params.Encode()
 }
 
-// termFrame mirrors the browser-facing terminal WS frame shapes (started/stdout/exit/error/
-// pong). Code is left raw since its JSON type differs between exit (number) and error (string).
+// termFrame mirrors the browser-facing terminal WS frame shapes (started/attached/stdout/exit/
+// error/pong). Code is left raw since its JSON type differs between exit (number) and error
+// (string).
 type termFrame struct {
-	Type      string          `json:"type"`
-	SessionID string          `json:"sessionId,omitempty"`
-	Shell     string          `json:"shell,omitempty"`
-	Data      []byte          `json:"data,omitempty"`
-	Reason    string          `json:"reason,omitempty"`
-	Code      json.RawMessage `json:"code,omitempty"`
-	Message   string          `json:"message,omitempty"`
+	Type            string          `json:"type"`
+	SessionID       string          `json:"sessionId,omitempty"`
+	AttachmentID    string          `json:"attachmentId,omitempty"`
+	Shell           string          `json:"shell,omitempty"`
+	Data            []byte          `json:"data,omitempty"`
+	Reason          string          `json:"reason,omitempty"`
+	Code            json.RawMessage `json:"code,omitempty"`
+	Message         string          `json:"message,omitempty"`
+	ReplayTruncated bool            `json:"replayTruncated,omitempty"`
 }
 
 func (f termFrame) exitCode() *int {
