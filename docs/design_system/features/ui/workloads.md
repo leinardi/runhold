@@ -279,14 +279,31 @@ its own grid, built from its backing containers rather than from a service:
 empty.** None of them exists for a Compose service or a standalone container, and an empty panel
 would say Runhold looked and found nothing — a different claim from "this does not apply here".
 
-Every action in the detail **action bar** except Refresh digest dispatches to a service endpoint,
-which only a Swarm workload has an id for, so on the other two kinds those are disabled with that
-reason. **Refresh digest is the exception as of v0.6 Phase 6**: a Compose service dispatches to
-`POST /api/workloads/{id}/refresh-digest`, which takes the workload id, and its confirmation shows
-the exact command the node will run. The remaining actions for a container-backed workload live in
-the Instances section, scoped to an instance — see [Instance actions](#instance-actions-v06). An id
-that does not decode, or that no workload answers to, renders an explanation rather than an empty
-page.
+A workload-level action needs **one unambiguous target**. A Swarm service has a service id. A
+container-backed workload has one only when it has exactly one backing container; with more than
+one, the action is instance-scoped — picking one of several silently would attach the operator to a
+container they did not choose.
+
+That rule decides the detail **action bar**, action by action:
+
+- **Logs, Terminal and Inspect, as of v0.8**, resolve to the sole backing container and dispatch to
+  `/api/containers/{id}/…`, so they are available on a single-instance Compose service or
+  standalone container and open the runtime drawer on that container. With two or more instances
+  they are disabled and point at the Instances section — the rows carry Logs and Terminal, and
+  Inspect lives on Container Detail, which a row click opens.
+- **Restart and Remove** are specified for the sole-instance case too, but the workload-level wiring
+  **is not built**: in the implementation both still dispatch to a service endpoint, which only a
+  Swarm workload has an id for, so **for now** they are disabled with that reason on the other two
+  kinds and remain instance-scoped in the Instances section — see
+  [Instance actions](#instance-actions-v06). **Stop** is specified for the sole-instance case too —
+  an overflow item on Compose and standalone workloads in the console kit — and is likewise not
+  built: **for now** it has no action-bar button at all and is instance-scoped.
+- **Refresh digest is the exception as of v0.6 Phase 6**: a Compose service dispatches to
+  `POST /api/workloads/{id}/refresh-digest`, which takes the workload id, and its confirmation
+  shows the exact command the node will run.
+
+An id that does not decode, or that no workload answers to, renders an explanation rather than an
+empty page.
 
 ### Required Information
 
@@ -316,6 +333,13 @@ only. Any field that is unavailable from the Docker API or not yet collected sho
 | Inspect | Service inspect plus related task/container inspect entry points | Container/Compose-label inspect entry points | Container inspect |
 | Stop | Not a service-level action | Container-level action, with Compose/IaC recreation warning | Container-level action |
 | Remove | Service remove with dangerous-action preflight | Container-level remove with Compose/IaC recreation warning | Container remove with dangerous-action preflight |
+
+The table says what each action *means* for each workload kind, not where its button sits: a
+workload-level action still needs one unambiguous target, so on a container-backed workload the
+action bar can offer one at all only when exactly one container backs the workload. Today it
+resolves Logs, Terminal and Inspect that way; Restart, Stop and Remove are specified for the
+sole-instance case but not built, so they stay instance-scoped for now. Nothing here promises a
+workload-level aggregate across several instances.
 
 Action availability must follow [Actions and edge cases](actions-and-edge-cases.md). Runtime actions, logs, and terminal must be disabled for
 resources on offline agents; read-only inventory remains visible and marked stale.

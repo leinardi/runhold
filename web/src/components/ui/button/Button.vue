@@ -182,9 +182,55 @@ const props = withDefaults(defineProps<Props>(), {
   text-decoration: underline;
 }
 
-.dl-btn:disabled {
+.dl-btn:disabled,
+.dl-btn[aria-disabled="true"] {
   opacity: 0.45;
+}
+
+.dl-btn:disabled {
   pointer-events: none;
+}
+
+/* A control blocked with a reason carries aria-disabled and never disabled
+   (components/states.md), so it keeps its place in the tab order and its reason tooltip
+   stays reachable. Without the rules below such a button renders identically to an
+   enabled one — full opacity, pointer cursor, live hover — while its handler swallows
+   every click. Interactive states are neutralised rather than switched off with
+   pointer-events, which would take the tooltip's own hover trigger with them. */
+.dl-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.dl-btn-primary[aria-disabled="true"]:hover,
+.dl-btn-primary[aria-disabled="true"]:active {
+  background: var(--primary);
+}
+
+.dl-btn-secondary[aria-disabled="true"]:hover {
+  background: var(--surface-3);
+}
+
+.dl-btn-ghost[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.dl-btn-danger[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.dl-btn-danger-solid[aria-disabled="true"]:hover {
+  background: var(--danger-solid);
+}
+
+.dl-btn-card-action[aria-disabled="true"]:hover {
+  border-color: var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--fg-subtle);
+}
+
+.dl-btn-link[aria-disabled="true"]:hover {
+  text-decoration: none;
 }
 
 .dl-btn:focus-visible {

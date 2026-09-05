@@ -284,9 +284,12 @@ get is a refresh action — knowing an image moved is not the same as having som
 and where no check has run the field stays unpopulated rather than defaulting to "current", because
 "no answer" and "up to date" are different facts. Stop, restart and remove remain instance actions, living on the
 workload's Instances section rather than on the card, whose remaining actions dispatch to
-service-scoped endpoints. Refresh digest is the one exception: as of Phase 6 a Compose service's
+service-scoped endpoints. Refresh digest is the exception: as of Phase 6 a Compose service's
 refresh is a workload-scoped action on both the card and the detail action bar, confirmed through a
-preflight that shows the exact command the owning node will run.
+preflight that shows the exact command the owning node will run. The detail action bar gains a
+second exception in v0.8 — Logs, Terminal and Inspect resolving to the sole backing container when
+exactly one backs the workload, specified in `ui/workloads.md` with the wiring landing alongside it
+(§16.8); on the card refresh digest stays the only one.
 
 ### 16.7 Version 0.7: Release Detection ✅ **Done**
 
@@ -373,6 +376,11 @@ Features:
   [Terminal](observability/terminal.md) and [Technical decisions #11](technical-stack/decisions.md).
 - Configurable terminal security policy. `terminal.require_reauth` and `terminal.record_metadata`
   are still accepted and unenforced, and there is no Settings policy editor.
+- Sole-instance runtime actions on Workload Detail. Logs, Terminal and Inspect resolve to the one
+  backing container of a single-instance Compose service or standalone container instead of being
+  Swarm-only; with two or more instances they stay instance-scoped. Restart, Stop and Remove at
+  workload level are specified for the same case but not built. See
+  [UI — Workloads](ui/workloads.md).
 
 ### 16.9 Beyond v0.8 — Unscheduled
 
