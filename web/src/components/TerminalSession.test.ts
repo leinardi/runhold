@@ -35,6 +35,50 @@ vi.mock('@/composables/useTerminalStream', () => ({
   useTerminalStream: streamMocks.useTerminalStream,
 }))
 
+const sessionMocks = vi.hoisted(() => {
+  return {
+    user: null as { subject: string; displayName: string; role: string; source: string } | null,
+    pending: false,
+    loadSession: vi.fn(),
+  }
+})
+
+vi.mock('@/composables/useSession', async () => {
+  const { ref, computed } = await import('vue')
+  const user = ref(sessionMocks.user)
+  const isSessionPending = ref(sessionMocks.pending)
+
+  return {
+    useSession: () => {
+      // The refs follow the hoisted fixture so a test can change identity between mounts, and
+      // loadSession() re-reads it the way a real revalidation would.
+      user.value = sessionMocks.user
+      isSessionPending.value = sessionMocks.pending
+
+      return {
+        user,
+        isSessionPending,
+        isAdmin: computed(() => user.value?.role === 'admin'),
+        userInitials: () => 'ad',
+        loadSession: vi.fn(async () => {
+          await sessionMocks.loadSession()
+          user.value = sessionMocks.user
+        }),
+      }
+    },
+  }
+})
+
+const mutationMocks = vi.hoisted(() => ({ endTerminalSession: vi.fn() }))
+
+vi.mock('@/api/mutations', () => ({ endTerminalSession: mutationMocks.endTerminalSession }))
+
+const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+
+vi.mock('@/composables/useToast', () => ({
+  useToast: () => ({ success: toastMocks.success, error: toastMocks.error }),
+}))
+
 const xtermMocks = vi.hoisted(() => ({
   write: vi.fn(),
   open: vi.fn(),
@@ -79,6 +123,33 @@ class MockResizeObserver {
 
 let lastHandlers: TerminalStreamHandlers | null = null
 
+const ADMIN = { subject: 'admin', displayName: 'Admin', role: 'admin', source: 'local_admin' }
+
+function attachInfo(overrides: Partial<{
+  sessionId: string
+  attachmentId: string
+  shell: string
+  idleTimeoutMs: number
+  replayTruncated: boolean
+}> = {}) {
+  return {
+    sessionId: 'sess-1',
+    attachmentId: 'att-1',
+    shell: '/bin/bash',
+    idleTimeoutMs: 1_800_000,
+    ...overrides,
+  }
+}
+
+function storageKeyFor(containerId: string): string {
+  return `runhold.terminal.session:${ADMIN.source}:${ADMIN.subject}:${containerId}`
+}
+
+function lastParams(): Record<string, unknown> {
+  const calls = streamMocks.useTerminalStream.mock.calls
+  return calls[calls.length - 1][0] as Record<string, unknown>
+}
+
 function mountSession() {
   return mount(TerminalSession, {
     props: { containerId: 'ctr-1' },
@@ -91,6 +162,9 @@ describe('TerminalSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    window.sessionStorage.clear()
+    sessionMocks.user = ADMIN
+    sessionMocks.pending = false
     lastHandlers = null
     streamMocks.useTerminalStream.mockImplementation((_params: unknown, handlers: TerminalStreamHandlers) => {
       lastHandlers = handlers
@@ -110,14 +184,15 @@ describe('TerminalSession', () => {
     expect(params.cmd).toBeUndefined()
   })
 
-  it('shows the connecting state before the session starts', () => {
+  it('shows the connecting state before the session starts', async () => {
     const wrapper = mountSession()
+    await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('Connecting')
   })
 
   it('writes stdout bytes to the terminal once running', async () => {
     const wrapper = mountSession()
-    lastHandlers!.onStarted('/bin/bash')
+    lastHandlers!.onStarted(attachInfo())
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('running as /bin/bash')
 
@@ -133,7 +208,7 @@ describe('TerminalSession', () => {
     onDataCb('a')
     expect(streamMocks.sendInput).not.toHaveBeenCalled()
 
-    lastHandlers!.onStarted('/bin/sh')
+    lastHandlers!.onStarted(attachInfo({ shell: '/bin/sh' }))
     onDataCb('a')
     expect(streamMocks.sendInput).toHaveBeenCalledWith(new TextEncoder().encode('a'))
   })
@@ -188,6 +263,492 @@ describe('TerminalSession', () => {
   })
 })
 
+// A session outlives the socket that opened it, so everything below is about which connection a
+// callback belongs to and what the browser is allowed to do on its own.
+describe('TerminalSession resume', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    window.sessionStorage.clear()
+    sessionMocks.user = ADMIN
+    sessionMocks.pending = false
+    lastHandlers = null
+    streamMocks.useTerminalStream.mockImplementation((_params: unknown, handlers: TerminalStreamHandlers) => {
+      lastHandlers = handlers
+      return { sendInput: streamMocks.sendInput, sendResize: streamMocks.sendResize, close: streamMocks.close }
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  async function running(wrapper: ReturnType<typeof mountSession>) {
+    lastHandlers!.onStarted(attachInfo())
+    await wrapper.vm.$nextTick()
+
+    return lastHandlers!
+  }
+
+  // The gate exists because storage is keyed by identity: reading it before /api/me has answered
+  // could offer one operator a session belonging to another.
+  it('opens no socket while identity is still pending', async () => {
+    sessionMocks.pending = true
+
+    const wrapper = mountSession()
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Checking your session')
+  })
+
+  it('asks for sign-in instead of connecting when there is no identity', async () => {
+    sessionMocks.user = null
+
+    const wrapper = mountSession()
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Sign in again')
+  })
+
+  it('keys remembered sessions per identity', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    sessionMocks.user = { ...ADMIN, subject: 'someone-else' }
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+
+    // A different identity sees no remembered session, so it starts one rather than being offered
+    // a session it could not attach to.
+    expect(lastParams().containerId).toBe('ctr-1')
+    expect(lastParams().sessionId).toBeUndefined()
+  })
+
+  // Deliberately not an automatic attach: the remembered ID may belong to a session another tab is
+  // using now, and taking it without asking is how two tabs fight over one PTY.
+  it('prompts rather than auto-attaching to a remembered session', async () => {
+    const first = mountSession()
+    await running(first)
+    first.unmount()
+
+    streamMocks.useTerminalStream.mockClear()
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(second.text()).toContain('Session still running')
+
+    const resume = second.findAll('button').find((b) => b.text().includes('Resume'))
+    await resume!.trigger('click')
+
+    expect(lastParams()).toMatchObject({
+      sessionId: 'sess-1',
+      previousAttachmentId: 'att-1',
+      takeover: true,
+    })
+  })
+
+  it('retries three times with the previous attachment, then offers the manual prompt', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    for (const [attempt, delay] of [[1, 1000], [2, 2000], [3, 4000]] as const) {
+      streamMocks.useTerminalStream.mockClear()
+
+      lastHandlers!.onClose()
+      await vi.advanceTimersByTimeAsync(0)
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.text()).toContain('reconnecting')
+      expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(delay)
+
+      expect(streamMocks.useTerminalStream, `attempt ${attempt}`).toHaveBeenCalledTimes(1)
+      expect(lastParams()).toMatchObject({ sessionId: 'sess-1', previousAttachmentId: 'att-1' })
+      expect(lastParams().takeover).toBeUndefined()
+    }
+
+    streamMocks.useTerminalStream.mockClear()
+
+    lastHandlers!.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.findAll('button').some((b) => b.text().includes('Resume here'))).toBe(true)
+  })
+
+  // A reconnect loop against an expired token is a loop that cannot succeed.
+  it('stops retrying and asks for sign-in when identity is gone', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    sessionMocks.user = null
+    streamMocks.useTerminalStream.mockClear()
+
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Sign in again')
+  })
+
+  it('reports the admin requirement when an initial connection fails for a viewer', async () => {
+    sessionMocks.user = { ...ADMIN, role: 'viewer' }
+
+    const wrapper = mountSession()
+    await wrapper.vm.$nextTick()
+
+    lastHandlers!.onClose()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('admin role'))
+  })
+
+  // A close after a definitive frame is the socket finishing, not a drop worth reconnecting.
+  it('ignores a close that follows an exit', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onExit(0, 'eof')
+    streamMocks.useTerminalStream.mockClear()
+
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('session exited')
+  })
+
+  it('ignores callbacks from a superseded connection', async () => {
+    const wrapper = mountSession()
+    const stale = await running(wrapper)
+
+    // Start a new session; the old socket's callbacks must not drive the new one's state.
+    const newSessionBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))
+    expect(newSessionBtn).toBeTruthy()
+
+    lastHandlers!.onExit(0, 'eof')
+    await wrapper.vm.$nextTick()
+
+    const retry = wrapper.findAll('button').find((b) => b.text().includes('New session'))
+    await retry!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    stale.onError('internal', 'from the old socket')
+    stale.onExit(9, 'eof')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('from the old socket')
+  })
+
+  // A displaced or slow attachment is told through an exit frame, not an error frame — the server
+  // records it as a control event on that attachment's stream. The session is still alive, so the
+  // remembered ID has to survive.
+  it.each([
+    ['superseded', 'Resumed in another tab'],
+    ['slow_client', 'stopped reading'],
+  ])('treats exit{%s} as a detach and keeps the session resumable', async (reason, message) => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    streamMocks.useTerminalStream.mockClear()
+
+    handlers.onExit(null, reason)
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain(message)
+    expect(wrapper.text()).not.toContain('session exited')
+
+    // The session outlived this attachment, so the tab that lost it can still come back to it —
+    // but the attachment it lost is not worth remembering: the server would answer it with the
+    // abort reason before considering the takeover.
+    const stored = window.sessionStorage.getItem(storageKeyFor('ctr-1'))
+    expect(stored).toContain('sess-1')
+    expect(JSON.parse(stored!)).toMatchObject({ sessionId: 'sess-1', attachmentId: '' })
+
+    const resumeHere = wrapper.findAll('button').find((b) => b.text().includes('Resume here'))
+    await resumeHere!.trigger('click')
+
+    expect(lastParams()).toMatchObject({ sessionId: 'sess-1', takeover: true })
+    // The server answers an attach naming an aborted attachment with the abort reason, before it
+    // considers the takeover — sending it back would make this button loop.
+    expect(lastParams().previousAttachmentId).toBeUndefined()
+  })
+
+  it('shows a manual prompt for already_attached and never auto-retries', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    streamMocks.useTerminalStream.mockClear()
+
+    handlers.onError('already_attached', 'server message')
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('attached in another tab')
+
+    const resumeHere = wrapper.findAll('button').find((b) => b.text().includes('Resume here'))
+    await resumeHere!.trigger('click')
+
+    expect(lastParams()).toMatchObject({ sessionId: 'sess-1', takeover: true })
+  })
+
+  it('forgets a session the server no longer knows about', async () => {
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onError('session_not_found', 'gone')
+    await wrapper.vm.$nextTick()
+
+    // Nothing to resume: offering it would only fail again.
+    expect(wrapper.findAll('button').some((b) => b.text().includes('Resume here'))).toBe(false)
+    expect(wrapper.findAll('button').some((b) => b.text().includes('New session'))).toBe(true)
+
+    wrapper.unmount()
+
+    streamMocks.useTerminalStream.mockClear()
+
+    const second = mountSession()
+    await second.vm.$nextTick()
+
+    // No prompt: a remembered ID that the server has forgotten is worse than none.
+    expect(second.text()).not.toContain('Session still running')
+    expect(lastParams().containerId).toBe('ctr-1')
+  })
+
+  it('reports discarded replay and dropped input without ending the session', async () => {
+    const wrapper = mountSession()
+    await wrapper.vm.$nextTick()
+
+    lastHandlers!.onAttached(attachInfo({ attachmentId: 'att-2', replayTruncated: true }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('Earlier output discarded')
+
+    lastHandlers!.onError('input_dropped', 'saturated')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('Input dropped')
+    // Still live: a dropped chunk is a notice about one write, not about the session.
+    expect(wrapper.text()).toContain('session live')
+  })
+
+  // A tab that unmounts mid-reconnect must not come back to life: the socket a late timer opened
+  // would attach the session and block the next reopen until the server's read deadline.
+  it('schedules no retry after unmount', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    streamMocks.useTerminalStream.mockClear()
+
+    handlers.onClose()
+    wrapper.unmount()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+  })
+
+  // The server's exit frame may never arrive — a forced closure tears the writer out mid-write,
+  // which is exactly the situation an operator reaches for End in. The 204 is what the copy rests
+  // on, so the tab settles on that rather than on a frame it may never see.
+  it('settles a live tab on the end response, not on an exit frame', async () => {
+    vi.useFakeTimers()
+    mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    const endBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))
+    await endBtn!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    dialog.vm.$emit('confirm', false)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('session ended by an operator'))
+
+    streamMocks.useTerminalStream.mockClear()
+
+    // The socket closes with no exit frame behind it.
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('session ended by an operator')
+    expect(wrapper.text()).not.toContain('session live')
+  })
+
+  // Ending while a revalidation is in flight must stick: a retry scheduled after the await would
+  // reconnect the session that was just ended and drag the UI off the screen saying so.
+  it('does not reconnect after the session is ended mid-revalidation', async () => {
+    vi.useFakeTimers()
+
+    let releaseIdentity: () => void = () => {}
+    sessionMocks.loadSession.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { releaseIdentity = resolve }),
+    )
+    mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(0)
+
+    streamMocks.useTerminalStream.mockClear()
+
+    const endBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))
+    await endBtn!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    dialog.vm.$emit('confirm', false)
+
+    // Waited for the end to have settled the tab, not merely to have been requested: releasing the
+    // revalidation before that would be testing a different race than the one this pins.
+    await vi.waitFor(() => expect(wrapper.text()).toContain('session ended by an operator'))
+
+    releaseIdentity()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('session ended by an operator')
+  })
+
+  // Ending from a detached tab has no socket to hear the server's exit frame, so the tab has to
+  // settle itself rather than keep offering to resume what it just ended.
+  it('settles a detached tab after an explicit end', async () => {
+    vi.useFakeTimers()
+    mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onExit(null, 'superseded')
+    await wrapper.vm.$nextTick()
+
+    const endBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))
+    await endBtn!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    dialog.vm.$emit('confirm', false)
+
+    await vi.waitFor(() => expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1'))
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('session ended by an operator')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('Resume here'))).toBe(false)
+    expect(window.sessionStorage.getItem(storageKeyFor('ctr-1'))).toBeNull()
+  })
+
+  it('clears the dropped-input notice on its own', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onError('input_dropped', 'saturated')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Input dropped')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('Input dropped')
+    expect(wrapper.text()).toContain('session live')
+  })
+
+  // A pending retry belongs to the session it was scheduled for. If the operator starts a new one
+  // in the meantime, the timer must not reconnect the old session over the top of it.
+  it('drops a pending retry when the operator starts a new session', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mountSession()
+    const handlers = await running(wrapper)
+
+    handlers.onClose()
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('reconnecting')
+
+    streamMocks.useTerminalStream.mockClear()
+
+    // Explicitly starting a fresh session while the retry is pending.
+    handlers.onExit(0, 'eof')
+    await wrapper.vm.$nextTick()
+
+    const retry = wrapper.findAll('button').find((b) => b.text().includes('New session'))
+    await retry!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1)
+    expect(lastParams().containerId).toBe('ctr-1')
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    // Only the fresh start: the pending retry for the old session never ran.
+    expect(streamMocks.useTerminalStream).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the session through the confirm dialog', async () => {
+    mutationMocks.endTerminalSession.mockResolvedValueOnce(undefined)
+
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    const endBtn = wrapper.findAll('button').find((b) => b.text().includes('End session'))
+    await endBtn!.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = wrapper.findComponent({ name: 'ConfirmDangerDialog' })
+    dialog.vm.$emit('confirm', false)
+    await vi.waitFor(() => expect(mutationMocks.endTerminalSession).toHaveBeenCalledWith('sess-1'))
+    await vi.waitFor(() => expect(toastMocks.success).toHaveBeenCalled())
+  })
+
+  it('shows the idle timeout the server reported', async () => {
+    const wrapper = mountSession()
+    await running(wrapper)
+
+    expect(wrapper.text()).toContain('idle timeout 30m · resumable')
+
+    lastHandlers!.onAttached(attachInfo({ idleTimeoutMs: 0 }))
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('no idle timeout')
+  })
+})
+
 // viewports.md: "xterm.js terminal: full-screen sheet on mobile; on-screen toolbar exposes Esc, Tab,
 // Ctrl, arrow keys". A soft keyboard has none of them, and a shell without Esc, Tab or Ctrl-C is not
 // one anyone can work in.
@@ -195,6 +756,9 @@ describe('TerminalSession mobile key toolbar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    window.sessionStorage.clear()
+    sessionMocks.user = ADMIN
+    sessionMocks.pending = false
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === COMPACT_QUERY,
       addEventListener: vi.fn(),
@@ -213,7 +777,7 @@ describe('TerminalSession mobile key toolbar', () => {
 
   async function runningSession() {
     const wrapper = mountSession()
-    lastHandlers!.onStarted('/bin/sh')
+    lastHandlers!.onStarted(attachInfo({ shell: '/bin/sh' }))
     await wrapper.vm.$nextTick()
 
     return wrapper
@@ -228,7 +792,7 @@ describe('TerminalSession mobile key toolbar', () => {
     const wrapper = mountSession()
     expect(wrapper.find('.term-keys').exists()).toBe(false)
 
-    lastHandlers!.onStarted('/bin/sh')
+    lastHandlers!.onStarted(attachInfo({ shell: '/bin/sh' }))
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.term-keys').exists()).toBe(true)

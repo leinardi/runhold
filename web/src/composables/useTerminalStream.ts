@@ -25,15 +25,41 @@ import { useAuthToken } from '@/api/auth'
 const STDIN_CHUNK_BYTES = 8192
 const PING_INTERVAL_MS = 30_000
 
+/**
+ * Either a start (containerId) or an attach (sessionId). A session outlives the socket that opened
+ * it, so reconnecting means attaching to the one already running rather than starting another.
+ */
 export interface TerminalStreamParams {
-  containerId: string
+  containerId?: string
+  cmd?: string
+  /** Attach mode: the session to re-attach to. */
+  sessionId?: string
+  /**
+   * The attachment this client believes it holds. When it names the live one the server admits
+   * the reconnect without a takeover; when it names one that was aborted, the server answers with
+   * the reason it was aborted instead.
+   */
+  previousAttachmentId?: string
+  /** Claim a live attachment held by another connection of the same owner. */
+  takeover?: boolean
   cols: number
   rows: number
-  cmd?: string
+}
+
+/** What the server tells a client about the session it just started or attached to. */
+export interface TerminalAttachInfo {
+  sessionId: string
+  attachmentId: string
+  shell: string
+  /** 0 when no idle timeout is configured. */
+  idleTimeoutMs: number
+  /** Attach only: output older than the replay buffer was discarded. */
+  replayTruncated?: boolean
 }
 
 export interface TerminalStreamHandlers {
-  onStarted: (shell: string) => void
+  onStarted: (info: TerminalAttachInfo) => void
+  onAttached: (info: TerminalAttachInfo) => void
   onStdout: (data: Uint8Array) => void
   onExit: (code: number | null, reason: string) => void
   onError: (code: string, message: string) => void
@@ -54,7 +80,15 @@ interface ClientFrame {
 }
 
 type ServerFrame =
-  | { type: 'started'; sessionId: string; shell: string }
+  | { type: 'started'; sessionId: string; attachmentId: string; shell: string; idleTimeoutMs: number }
+  | {
+      type: 'attached'
+      sessionId: string
+      attachmentId: string
+      shell: string
+      idleTimeoutMs: number
+      replayTruncated: boolean
+    }
   | { type: 'stdout'; data: string }
   | { type: 'exit'; code: number | null; reason: string }
   | { type: 'error'; code: string; message: string }
@@ -76,19 +110,32 @@ function base64ToBytes(base64: string): Uint8Array {
 function buildWsUrl(params: TerminalStreamParams, token: string | null): string {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   const query = new URLSearchParams({
-    containerId: params.containerId,
     cols: String(params.cols),
     rows: String(params.rows),
   })
-  if (params.cmd) query.set('cmd', params.cmd)
+
+  // sessionId wins: an attach is a different request from a start, and sending both would let the
+  // server pick one while the caller believed it had asked for the other.
+  if (params.sessionId) {
+    query.set('sessionId', params.sessionId)
+    if (params.previousAttachmentId) query.set('previousAttachmentId', params.previousAttachmentId)
+    if (params.takeover) query.set('takeover', 'true')
+  } else {
+    if (params.containerId) query.set('containerId', params.containerId)
+    if (params.cmd) query.set('cmd', params.cmd)
+  }
+
   if (token) query.set('token', token)
   return `${protocol}://${window.location.host}/api/stream/terminal?${query.toString()}`
 }
 
 /**
- * Opens a single terminal WebSocket session. Non-singleton by design (D3): each call creates a
- * fresh connection scoped to its own closures, unlike the shared useEventStream connection —
- * reconnecting after a drop means opening a brand new PTY, never resuming the old one (v0.8).
+ * Opens a single terminal WebSocket connection. Non-singleton by design: each call creates a fresh
+ * connection scoped to its own closures, unlike the shared useEventStream connection.
+ *
+ * Closing this socket detaches; it does not end the session. Reconnecting attaches to the PTY that
+ * kept running, replaying its recent output — the caller decides whether to attach or to start
+ * something new.
  */
 export function useTerminalStream(params: TerminalStreamParams, handlers: TerminalStreamHandlers): TerminalStreamHandle {
   const { getToken } = useAuthToken()
@@ -114,7 +161,21 @@ export function useTerminalStream(params: TerminalStreamParams, handlers: Termin
     }
     switch (frame.type) {
       case 'started':
-        handlers.onStarted(frame.shell)
+        handlers.onStarted({
+          sessionId: frame.sessionId,
+          attachmentId: frame.attachmentId,
+          shell: frame.shell,
+          idleTimeoutMs: frame.idleTimeoutMs,
+        })
+        break
+      case 'attached':
+        handlers.onAttached({
+          sessionId: frame.sessionId,
+          attachmentId: frame.attachmentId,
+          shell: frame.shell,
+          idleTimeoutMs: frame.idleTimeoutMs,
+          replayTruncated: frame.replayTruncated,
+        })
         break
       case 'stdout':
         handlers.onStdout(base64ToBytes(frame.data))

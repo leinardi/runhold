@@ -21,7 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
-import type { TerminalStreamHandle, TerminalStreamHandlers } from './useTerminalStream'
+import type { TerminalAttachInfo, TerminalStreamHandle, TerminalStreamHandlers } from './useTerminalStream'
 
 const mockAuth = vi.hoisted(() => ({ token: null as string | null }))
 
@@ -87,7 +87,8 @@ describe('useTerminalStream', () => {
     vi.stubGlobal('WebSocket', MockWebSocket)
 
     handlers = {
-      onStarted: vi.fn<(shell: string) => void>(),
+      onStarted: vi.fn<(info: TerminalAttachInfo) => void>(),
+      onAttached: vi.fn<(info: TerminalAttachInfo) => void>(),
       onStdout: vi.fn<(data: Uint8Array) => void>(),
       onExit: vi.fn<(code: number | null, reason: string) => void>(),
       onError: vi.fn<(code: string, message: string) => void>(),
@@ -131,9 +132,62 @@ describe('useTerminalStream', () => {
     expect(lastWs!.url).toContain('cmd=%2Fbusybox%2Fsh')
   })
 
+  // Attach mode is a different request from a start. Sending containerId alongside sessionId would
+  // let the server pick one while the caller believed it had asked for the other.
+  it('builds an attach URL and omits the start-only params', async () => {
+    const { useTerminalStream } = await import('./useTerminalStream')
+    mount(defineComponent({
+      setup() {
+        useTerminalStream(
+          {
+            sessionId: 'sess-9',
+            previousAttachmentId: 'att-8',
+            containerId: 'ctr-ignored',
+            cmd: '/bin/sh',
+            cols: 100,
+            rows: 40,
+          },
+          handlers,
+        )
+      },
+      template: '<div/>',
+    }))
+
+    expect(lastWs!.url).toContain('sessionId=sess-9')
+    expect(lastWs!.url).toContain('previousAttachmentId=att-8')
+    expect(lastWs!.url).toContain('cols=100')
+    expect(lastWs!.url).not.toContain('containerId')
+    expect(lastWs!.url).not.toContain('cmd=')
+    expect(lastWs!.url).not.toContain('takeover')
+  })
+
+  it('sends takeover only when it is asked for', async () => {
+    const { useTerminalStream } = await import('./useTerminalStream')
+    mount(defineComponent({
+      setup() {
+        useTerminalStream({ sessionId: 'sess-9', takeover: true, cols: 80, rows: 24 }, handlers)
+      },
+      template: '<div/>',
+    }))
+
+    expect(lastWs!.url).toContain('takeover=true')
+    expect(lastWs!.url).not.toContain('previousAttachmentId')
+  })
+
   it('dispatches started/stdout/exit/error frames to handlers', () => {
-    fireMessage({ type: 'started', sessionId: 'sess-1', shell: '/bin/sh' })
-    expect(handlers.onStarted).toHaveBeenCalledWith('/bin/sh')
+    fireMessage({
+      type: 'started',
+      sessionId: 'sess-1',
+      attachmentId: 'att-1',
+      shell: '/bin/sh',
+      idleTimeoutMs: 1_800_000,
+    })
+    expect(handlers.onStarted).toHaveBeenCalledWith({
+      sessionId: 'sess-1',
+      attachmentId: 'att-1',
+      shell: '/bin/sh',
+      idleTimeoutMs: 1_800_000,
+    })
 
     const payload = new TextEncoder().encode('hello')
     const b64 = btoa(String.fromCharCode(...payload))
@@ -147,6 +201,28 @@ describe('useTerminalStream', () => {
 
     fireMessage({ type: 'error', code: 'shell_not_found', message: 'tried /bin/bash: no shell found' })
     expect(handlers.onError).toHaveBeenCalledWith('shell_not_found', 'tried /bin/bash: no shell found')
+  })
+
+  // An attach is a distinct frame from a start: it carries the replay marker, and the caller has
+  // to know which of the two it got in order to decide what to show.
+  it('dispatches an attached frame with its replay marker', () => {
+    fireMessage({
+      type: 'attached',
+      sessionId: 'sess-1',
+      attachmentId: 'att-2',
+      shell: '/bin/sh',
+      idleTimeoutMs: 0,
+      replayTruncated: true,
+    })
+
+    expect(handlers.onAttached).toHaveBeenCalledWith({
+      sessionId: 'sess-1',
+      attachmentId: 'att-2',
+      shell: '/bin/sh',
+      idleTimeoutMs: 0,
+      replayTruncated: true,
+    })
+    expect(handlers.onStarted).not.toHaveBeenCalled()
   })
 
   it('ignores malformed JSON messages', () => {

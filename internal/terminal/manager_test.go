@@ -1103,6 +1103,40 @@ func TestAttach_LiveAttachmentNeedsTakeover(t *testing.T) {
 	}
 }
 
+// TestAttach_AfterAnOrdinaryDropIsAdmitted is the resume path itself: a browser that lost its
+// socket comes back naming the attachment it held, and is attached.
+//
+// Remembering an ordinary drop as an abort would answer this — every reconnect the frontend
+// makes — with "your attachment was aborted" instead, and no session could ever be resumed.
+func TestAttach_AfterAnOrdinaryDropIsAdmitted(t *testing.T) {
+	t.Parallel()
+
+	for _, reason := range []string{"client_disconnected", "read_deadline"} {
+		t.Run(reason, func(t *testing.T) {
+			t.Parallel()
+
+			mgr, fake, _ := setupManager(t, enabledCfg())
+
+			first := startAndAwaitStarted(t, mgr, fake, aliceIdent)
+			mgr.Detach(first.SessionID, first.ID, reason)
+
+			second, err := mgr.Attach(context.Background(), aliceIdent, terminal.AttachParams{
+				SessionID:            first.SessionID,
+				PreviousAttachmentID: first.ID,
+				Cols:                 80,
+				Rows:                 24,
+			})
+			if err != nil {
+				t.Fatalf("Attach after %s: %v", reason, err)
+			}
+
+			if second.ID == first.ID {
+				t.Error("the reconnect reused the dropped attachment's ID")
+			}
+		})
+	}
+}
+
 // TestAttach_PreviousAbortedReportsWhy covers the client that comes back with the ID that was
 // taken from it: it learns it was superseded, rather than a generic conflict it cannot act on.
 func TestAttach_PreviousAbortedReportsWhy(t *testing.T) {

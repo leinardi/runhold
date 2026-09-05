@@ -1108,15 +1108,20 @@ func (sess *session) onCommitAttach(cmd *command, timers *sessionTimers) {
 // a missed reason costs a nicer message and nothing more. It gets a grace period only if it is
 // caught up; a reader already behind has proved it will not drain in time.
 func (sess *session) retireAttachment(att *attachment, reason string, timers *sessionTimers) {
-	sess.rememberAbort(att, reason)
 	sess.purgeGeneration(att.gen)
 	sess.cancelGeneration()
 
 	if reason == reasonClientDisconnected || reason == reasonReadDeadline {
+		// Nothing is remembered for an ordinary drop. The abort memory exists to tell a client
+		// its attachment was taken away — and a client that merely lost its socket did not lose
+		// it to anyone. Remembering these would answer every reconnect with "your attachment was
+		// aborted" instead of attaching it, which is the whole resume path.
 		att.abortNow()
 
 		return
 	}
+
+	sess.rememberAbort(att, reason)
 
 	_, end := sess.log.Bounds()
 	att.pushControl(end, &Frame{Kind: FrameExit, Reason: reason, SessionID: sess.id})

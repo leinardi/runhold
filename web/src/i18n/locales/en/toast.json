@@ -39,6 +39,8 @@
     },
     "node": {
       "pruneStarted": "Pruning {name}"
-    }
+    },
+    "terminalSessionEnded": "Terminal session end requested",
+    "terminalSessionEndFailed": "Could not end the terminal session"
   }
 }
