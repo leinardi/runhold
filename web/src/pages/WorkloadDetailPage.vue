@@ -53,6 +53,7 @@ import {
 import { taskKeys, listTasks } from '@/api/tasks'
 import { getWorkload, workloadKeys } from '@/api/workloads'
 import { parseWorkloadId } from '@/lib/workloadId'
+import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
 import { auditKeys, listAuditEvents } from '@/api/audit'
 import { agentKeys, listAgents } from '@/api/agents'
 import { nodeKeys, listNodes } from '@/api/nodes'
@@ -147,6 +148,27 @@ const { data: workload, isPending: workloadPending, isError: workloadErrored } =
   queryFn: ({ signal }) => getWorkload(workloadId.value, signal),
   enabled: computed(() => !!identity.value),
 })
+
+// The containers backing a Compose or standalone workload — the same list, through the same query
+// keys, that the section grid below reads. Named apart from `instances` further down, which is the
+// Swarm task projection this page has always had.
+const { instances: containerInstances, pending: containerInstancesPending } =
+  useWorkloadInstances(containerIdentity)
+
+// One unambiguous runtime target: a Swarm service id, or the single container that *is* this
+// workload. Two instances have no such target, and picking one silently would attach the operator
+// to a container they did not choose.
+//
+// `workload` is required, not incidental: the container list and the workload projection are
+// separate queries that race, and isBlocked reads its stale flag off the projection
+// (confirmedOffline below). Resolving a target before the projection arrives would report an
+// offline workload as actionable — to the bar, to the L/T/I shortcuts and to a ?runtime= deep
+// link, which is consumed either way.
+const soleInstance = computed(() =>
+  containerIdentity.value && workload.value && containerInstances.value.length === 1
+    ? containerInstances.value[0]
+    : null,
+)
 
 // Service detail
 const { data: service } = useQuery({
@@ -361,30 +383,70 @@ const blockedReason = computed(() => {
     : t('workloads.detail.actionReason.agentOffline')
 })
 
-// Every action in this bar dispatches to /api/services/{id}, which only a Swarm workload has an id
-// for. Sending an empty one is not a narrower request but an unfiltered one, so these are disabled
-// instead. Logs and a terminal do exist for the other kinds — per instance, in the Instances
-// section — so those two point there rather than reading as unavailable.
+// Restart, Remove and Force refresh dispatch to /api/services/{id}, which only a Swarm workload has
+// an id for. Sending an empty one is not a narrower request but an unfiltered one, so those are
+// disabled instead.
 const swarmOnly = computed(() => !isSwarm.value)
 const swarmOnlyReason = computed(() =>
   swarmOnly.value ? t('workloads.detail.actionReason.workloadLevelOnly') : undefined,
 )
-const instanceScopedReason = computed(() =>
-  swarmOnly.value ? t('workloads.detail.actionReason.useInstanceActions') : undefined,
+
+// Logs, Terminal and Inspect are container-scoped endpoints, so they need a target rather than a
+// service id: the Swarm service, or the sole backing container. Why they have none, in one place,
+// so the three can never disagree about it — a list that has not arrived yet is not evidence that
+// the workload has no single instance, and must not be reported as one.
+//
+// `instanceScoped` is the multi-instance copy, which differs per action: the instance rows carry
+// Logs and Terminal, but no Inspect, so Inspect has to send the operator to Container Detail.
+function runtimeTargetReason(instanceScoped: string): string | undefined {
+  if (isSwarm.value) return undefined
+  // An id that names neither kind resolves to no endpoint at all.
+  if (!containerIdentity.value) return t('workloads.detail.actionReason.workloadLevelOnly')
+  if (containerInstancesPending.value || !workload.value) {
+    return t('workloads.detail.actionReason.notLoaded')
+  }
+  if (!soleInstance.value) return instanceScoped
+
+  return undefined
+}
+
+const instanceActionTargetReason = computed(() =>
+  runtimeTargetReason(t('workloads.detail.actionReason.useInstanceActions')),
+)
+const inspectTargetReason = computed(() =>
+  runtimeTargetReason(t('workloads.detail.actionReason.inspectFromInstance')),
 )
 
-const logsDisabled = computed(() => swarmOnly.value || isBlocked.value)
+const logsDisabled = computed(() => !!instanceActionTargetReason.value || isBlocked.value)
 const logsReason = computed(
-  () => instanceScopedReason.value ?? (isBlocked.value ? blockedReason.value : undefined),
+  () => instanceActionTargetReason.value ?? (isBlocked.value ? blockedReason.value : undefined),
 )
 
-const inspectDisabled = computed(() => swarmOnly.value)
+const inspectDisabled = computed(() => !!inspectTargetReason.value)
+const inspectReason = computed(() => inspectTargetReason.value)
 
-const terminalDisabled = computed(() => swarmOnly.value || isBlocked.value || !isAdmin.value)
+// A shell needs a running process to attach to, so the sole instance's own state gates the button
+// the same way the instance row's does.
+const soleInstanceStopped = computed(
+  () => !!soleInstance.value && soleInstance.value.status !== 'running',
+)
+
+// Reachability before role, and the same order the instance rows use (InstancesSection's
+// terminalReason): the bar button and the row button are the same container on a sole-instance
+// workload, and the two must not explain one block two ways.
+const terminalDisabled = computed(
+  () =>
+    !!instanceActionTargetReason.value
+    || isBlocked.value
+    || !isAdmin.value
+    || soleInstanceStopped.value,
+)
 const terminalReason = computed(() => {
-  if (swarmOnly.value) return instanceScopedReason.value
+  if (instanceActionTargetReason.value) return instanceActionTargetReason.value
   if (isBlocked.value) return blockedReason.value
-  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnly')
+  if (!isAdmin.value) return t('workloads.detail.actionReason.adminOnlyAction')
+  if (soleInstanceStopped.value) return t('workloads.instances.reason.notRunning')
+
   return ''
 })
 
@@ -924,15 +986,28 @@ function openRefreshConfirm() {
   showRefreshConfirm.value = true
 }
 
-// An instance's logs and terminal are the container's, not the service's: the drawer below is
-// opened against that container id rather than the workload.
-const instanceRuntime = ref<{ containerId: string; name: string; tab: 'logs' | 'terminal' } | null>(null)
+// An instance's logs, terminal and inspect are the container's, not the service's: the drawer below
+// is opened against that container id rather than the workload. The rows emit only 'logs' and
+// 'terminal'; 'inspect' arrives from the action bar of a sole-instance workload, which has the same
+// container to show.
+const instanceRuntime = ref<{ containerId: string; name: string; tab: RuntimeParam } | null>(null)
 
-function openInstanceRuntime(payload: { containerId: string; name: string; tab: 'logs' | 'terminal' }) {
+function openInstanceRuntime(payload: { containerId: string; name: string; tab: RuntimeParam }) {
   instanceRuntime.value = payload
 }
 
-function openRuntime(tab: 'logs' | 'terminal' | 'inspect') {
+function openRuntime(tab: RuntimeParam) {
+  // A container-backed workload with exactly one instance has a runtime target after all, and it is
+  // that container — the service drawer would have nothing to open. Null for a Swarm workload by
+  // construction, so the service path below is untouched.
+  const one = soleInstance.value
+
+  if (one) {
+    openInstanceRuntime({ containerId: one.containerId, name: one.name.replace(/^\//, ''), tab })
+
+    return
+  }
+
   runtimeTab.value = tab
   showRuntime.value = true
 }
@@ -1082,7 +1157,7 @@ async function handleCopyId() {
             :icon="FileJson"
             :label="t('workloads.detail.action.inspect')"
             :disabled="inspectDisabled"
-            :reason="swarmOnlyReason"
+            :reason="inspectReason"
             @click="openRuntime('inspect')"
           />
           <DropdownMenu>

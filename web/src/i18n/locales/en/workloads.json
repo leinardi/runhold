@@ -167,13 +167,13 @@
         "remove": "Remove"
       },
       "actionReason": {
-        "adminOnly": "Admin role required for terminal access",
         "adminOnlyAction": "Admin role required",
         "agentOffline": "Agent offline — action unavailable",
         "controllerUnreachable": "Controller unreachable — actions unavailable",
         "reachabilityUnknown": "Node reachability unknown — action unavailable",
         "inFlight": "Update in progress — wait for completion",
         "useInstanceActions": "Open this from an instance in the Instances section",
+        "inspectFromInstance": "Open an instance from the Instances section, then Inspect there",
         "workloadLevelOnly": "Not available for this workload type",
         "noCheckYet": "No image check has run for this service yet",
         "alreadyCurrent": "Running digest matches remote — no update available",

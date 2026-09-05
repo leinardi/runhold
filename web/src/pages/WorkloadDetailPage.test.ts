@@ -25,7 +25,8 @@ import ConfirmDangerDialog from '@/components/ConfirmDangerDialog.vue'
 import DigestRefreshDialog from '@/components/DigestRefreshDialog.vue'
 import DropdownMenuItem from '@/components/ui/dropdown-menu/DropdownMenuItem.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
-import { composeWorkloadId } from '@/lib/workloadId'
+import RuntimeDrawer from '@/components/RuntimeDrawer.vue'
+import { composeWorkloadId, standaloneWorkloadId } from '@/lib/workloadId'
 import { makeTestI18n } from '@/test/i18n'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { actionButton, expectActionDisabled, expectActionEnabled } from '@/test/actions'
@@ -234,7 +235,9 @@ describe('WorkloadDetailPage terminal action gating', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expectActionDisabled(wrapper, 'Terminal', 'Admin role required for terminal access')
+    // The same sentence the instance rows print for the same block — the bar button and a row
+    // button are one container on a sole-instance workload, so they must not word it differently.
+    expectActionDisabled(wrapper, 'Terminal', 'Admin role required')
   })
 
   it('enables the Terminal action for an admin with no offline agents', async () => {
@@ -579,11 +582,41 @@ describe('WorkloadDetailPage event timeline', () => {
 // asked them anyway — four guaranteed 404s — and rendered nothing at all.
 describe('WorkloadDetailPage per-type rendering', () => {
   const composeId = composeWorkloadId('agent-1', 'media', 'web')
+  const standaloneId = standaloneWorkloadId('agent-1', 'ctr-solo')
+
+  function container(overrides: Record<string, unknown> = {}) {
+    return {
+      containerId: 'ctr-1',
+      name: '/media-web-1',
+      agentId: 'agent-1',
+      nodeId: 'node-1',
+      imageRef: 'nginx:1.27',
+      status: 'running',
+      restartCount: 0,
+      collectedAt: '2026-01-01T00:00:00Z',
+      flags: [],
+      ...overrides,
+    }
+  }
+
+  /** The drawer the page opened, whichever of the three it is. */
+  function openedDrawer(wrapper: ReturnType<typeof mountPage>) {
+    return wrapper.findAllComponents(RuntimeDrawer).find((d) => d.props('open') === true)
+  }
+
+  async function backedBy(instances: ReturnType<typeof container>[]) {
+    const { listContainers } = await import('@/api/containers')
+    vi.mocked(listContainers).mockResolvedValue({ items: instances, total: instances.length } as never)
+  }
 
   beforeEach(async () => {
     routeMocks.query = {}
     routeMocks.params = { workloadId: composeId }
     routerMocks.push.mockClear()
+
+    // A Compose workload's runtime target is its backing container, so the bar's state depends on
+    // this list rather than on a service.
+    await backedBy([container()])
 
     const { getWorkload } = await import('@/api/workloads')
     vi.mocked(getWorkload).mockResolvedValue({
@@ -602,6 +635,10 @@ describe('WorkloadDetailPage per-type rendering', () => {
 
     const { getWorkload } = await import('@/api/workloads')
     vi.mocked(getWorkload).mockResolvedValue(workloadFixture)
+
+    const { listContainers, getContainer } = await import('@/api/containers')
+    vi.mocked(listContainers).mockResolvedValue({ items: [], total: 0 })
+    vi.mocked(getContainer).mockResolvedValue(null as never)
   })
 
   it('renders the container-backed grid and asks no service endpoint', async () => {
@@ -618,19 +655,134 @@ describe('WorkloadDetailPage per-type rendering', () => {
     expect(listTasks).not.toHaveBeenCalled()
   })
 
-  // Restart and Inspect post to /api/services/{id}, and this workload has no service id. An
-  // enabled button would send an empty one, which the tasks endpoint reads as "no filter".
-  it.each(['Restart', 'Inspect'])(
-    'disables %s, which has no equivalent for this workload type',
+  // Restart posts to /api/services/{id}, and this workload has no service id. An enabled button
+  // would send an empty one, which the tasks endpoint reads as "no filter".
+  it('disables Restart, which has no equivalent for this workload type', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Restart', 'Not available for this workload type')
+  })
+
+  // Inspect, Logs and Terminal are container-scoped, and a workload with one backing container has
+  // exactly one thing to open them on. Nothing about them needs a service.
+  it('enables Logs, Terminal and Inspect on a workload with one backing container', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    for (const label of ['Logs', 'Terminal', 'Inspect']) {
+      expectActionEnabled(wrapper, label)
+    }
+  })
+
+  it.each(['Logs', 'Terminal', 'Inspect'])(
+    'opens %s on the sole backing container rather than on the workload',
     async (label) => {
       sessionMocks.isAdmin.value = true
 
       const wrapper = mountPage()
       await flushPromises()
 
-      expectActionDisabled(wrapper, label, 'Not available for this workload type')
+      await actionButton(wrapper, label).find('button').trigger('click')
+      await flushPromises()
+
+      const drawer = openedDrawer(wrapper)
+      expect(drawer?.props('targetType')).toBe('container')
+      expect(drawer?.props('targetId')).toBe('ctr-1')
     },
   )
+
+  // Two instances are two possible targets. Picking one silently would attach the operator to a
+  // container they did not choose, so the bar sends them to the Instances section instead — and
+  // Inspect has to name Container Detail, because the instance rows carry no Inspect button.
+  it('disables all three, instance-scoped, when more than one container backs the workload', async () => {
+    sessionMocks.isAdmin.value = true
+    await backedBy([container(), container({ containerId: 'ctr-2', name: '/media-web-2' })])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const fromInstance = 'Open this from an instance in the Instances section'
+    expectActionDisabled(wrapper, 'Logs', fromInstance)
+    expectActionDisabled(wrapper, 'Terminal', fromInstance)
+    expectActionDisabled(
+      wrapper,
+      'Inspect',
+      'Open an instance from the Instances section, then Inspect there',
+    )
+  })
+
+  // The list and the projection are separate queries. Until both have answered there is no target
+  // and no stale flag, and reporting either as settled would offer an action on a workload nothing
+  // has vouched for yet.
+  it('reports the list as still loading rather than as instance-scoped', async () => {
+    sessionMocks.isAdmin.value = true
+
+    const { listContainers } = await import('@/api/containers')
+    let release: (page: unknown) => void = () => {}
+    vi.mocked(listContainers).mockImplementationOnce(
+      () => new Promise((resolve) => {
+        release = resolve
+      }) as never,
+    )
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Logs', 'Still loading this workload')
+
+    release({ items: [container()], total: 1 })
+    await flushPromises()
+
+    expectActionEnabled(wrapper, 'Logs')
+  })
+
+  it('disables Terminal when the sole instance is not running', async () => {
+    sessionMocks.isAdmin.value = true
+    await backedBy([container({ status: 'exited' })])
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expectActionDisabled(wrapper, 'Terminal', 'Container is not running')
+    expectActionEnabled(wrapper, 'Logs')
+  })
+
+  // A standalone workload is always sole-instance and reaches its container through getContainer
+  // rather than a list, so it is the branch most likely to be silently wrong.
+  it('opens the drawer on the container of a standalone workload', async () => {
+    sessionMocks.isAdmin.value = true
+    routeMocks.params = { workloadId: standaloneId }
+
+    const { getWorkload } = await import('@/api/workloads')
+    vi.mocked(getWorkload).mockResolvedValue({
+      ...workloadFixture,
+      id: standaloneId,
+      type: 'standalone',
+      name: 'solo',
+      project: null,
+      updateState: null,
+    } as never)
+
+    const { getContainer } = await import('@/api/containers')
+    vi.mocked(getContainer).mockResolvedValue(
+      container({ containerId: 'ctr-solo', name: '/solo' }) as never,
+    )
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    await actionButton(wrapper, 'Logs').find('button').trigger('click')
+    await flushPromises()
+
+    const drawer = openedDrawer(wrapper)
+    expect(drawer?.props('targetType')).toBe('container')
+    expect(drawer?.props('targetId')).toBe('ctr-solo')
+  })
 
   // Refresh digest does have an equivalent as of v0.6 Phase 6 — a workload-scoped endpoint — so
   // when it is unavailable the bar states the server's own reason rather than the workload kind.
@@ -680,17 +832,6 @@ describe('WorkloadDetailPage per-type rendering', () => {
 
     expect(refreshWorkloadDigest).toHaveBeenCalledWith(composeId)
     expect(refreshDigest).not.toHaveBeenCalled()
-  })
-
-  // Logs and a terminal do exist for these kinds — per instance. The bar points there rather than
-  // reading as "unavailable", which would send the operator looking for a feature that is present.
-  it.each(['Logs', 'Terminal'])('points %s at the per-instance actions', async (label) => {
-    sessionMocks.isAdmin.value = true
-
-    const wrapper = mountPage()
-    await flushPromises()
-
-    expectActionDisabled(wrapper, label, 'Open this from an instance in the Instances section')
   })
 
   it('copies the workload id, not the empty service id', async () => {
