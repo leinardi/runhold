@@ -41,11 +41,16 @@ targets only).
 - **Command palette** — `Ctrl+K` / `⌘K` or `/`; destructive commands are tagged *confirm* and open the same
   preflight as the buttons — they never run on Enter. **g-chord** nav (`g d`, `g w`, …) and `?` shortcuts.
 - **Logs viewer** (single **Live tail** toggle / search / download; `rabbitmq` shows the **driver-
-  unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, kill session).
+  unavailable** state) and a resumable **terminal/exec** session (task + shell pickers, End session).
 - **Activity** — the audit/event log: snake_case action types, `HH:MM:SS`, actor, target, and a result
   detail column; filters include Resource / Node / Action type / Result / Trigger / Time range.
 - **Settings → Appearance** owns the full **theme** selector (**System / Light / Dark**) and reduce-motion;
   the top bar includes a quick theme-cycle button that uses the same theme state.
+
+> **Bundle note:** `docs/design_system/_ds_bundle.js` is an upstream Claude Design export, not built
+> from this directory by any repo script. Edits made to the `.jsx` sources here reach `index.html`
+> (it loads them directly) and the committed screenshots, but the bundle keeps the previously
+> exported copy until the next export — so it can lag on kit copy such as the terminal session bar.
 
 ## Files
 

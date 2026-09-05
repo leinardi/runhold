@@ -341,7 +341,7 @@ function TerminalView({ service, data }) {
   const replicas = service.replicas[1];
   const [shell, setShell] = _useStateOv((data.shells && data.shells[0]) || "/bin/sh");
   const [task, setTask] = _useStateOv(service.id + ".1");
-  const [killed, setKilled] = _useStateOv(false);
+  const [ended, setEnded] = _useStateOv(false);
   const taskOpts = Array.from({ length: replicas }, (_, i) => service.id + "." + (i + 1));
 
   return (
@@ -366,27 +366,31 @@ function TerminalView({ service, data }) {
         </span>
           {/* Session recording disclosure at open — auditability principle (§7.3). */}
           <span className="faint" style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1-5)" }}
-                title="Start, attach, and close are written to the Activity audit log">
+                title="Start, attach, detach and end are written to the Activity audit log">
           <Icon name="circle-dot" size={13} />session recorded to the audit log
         </span>
-          {!killed ? (
+          {!ended ? (
               <span className="live"><span className="led" />session live</span>
           ) : (
               <span className="warn-fg" style={{ color: "var(--warn-fg)" }}>session closed</span>
           )}
-          <button className="btn danger sm kill" onClick={() => setKilled(true)} disabled={killed}>
-            <Icon name="square" size={13} />Kill session
+          {/* "End session", never "kill": Runhold stops managing the session and asks the node
+              agent to detach. Docker does not terminate an exec on detach, so no string here may
+              claim the container process exited. */}
+          <button className="btn danger sm end-session" onClick={() => setEnded(true)} disabled={ended}>
+            <Icon name="square" size={13} />End session
           </button>
         </div>
-        {killed ? (
+        {ended ? (
             <div className="term" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
               <div className="empty" style={{ padding: "var(--space-10) var(--space-6)" }}>
                 <div className="eg"><Icon name="power-off" size={20} /></div>
                 <div className="et">Session closed</div>
-                <div className="em">The PTY was terminated and recorded in the audit log (start, attach, close). Reopen the terminal to start a new
-                  session.
+                <div className="em">Runhold stopped managing this session and asked the node agent to detach; start, attach, detach and end are
+                  in the audit log. A shell exits on end-of-input, but a program still running in the foreground may keep running — Docker does
+                  not terminate an exec on detach. Reopen the terminal to start a new session.
                 </div>
-                <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }} onClick={() => setKilled(false)}><Icon
+                <button className="btn secondary sm" style={{ marginTop: "var(--space-1)" }} onClick={() => setEnded(false)}><Icon
                     name="terminal-square" size={14} />New session
                 </button>
               </div>

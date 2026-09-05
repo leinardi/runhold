@@ -105,9 +105,44 @@ convention already used across `internal/dispatcher` and `internal/terminal`. Lo
 terminal sessions became the first non-dispatcher writer of audit events, so future writers do not
 invent a different naming scheme.
 
-Terminal audit records (`terminal.start`/`terminal.end`) carry only session metadata (session ID,
-agent ID, shell or command, duration, exit code, end reason) — never PTY input/output — consistent
-with "Recording terminal contents by default" in Stack Decisions to Avoid.
+Terminal audit records — `terminal.start`, `terminal.attach`, `terminal.detach`,
+`terminal.end_requested`, `terminal.end` — carry only session metadata (session ID, agent ID, shell
+or command, attach flags, detach or end reason, duration, exit code) — never PTY input/output —
+consistent with "Recording terminal contents by default" in Stack Decisions to Avoid.
+
+`terminal.start` records the controller **accepting** a session, written before the start is
+dispatched to the agent, so a start the node then refuses still names who asked for it. The five
+records split by who is waiting on them: user-driven ones (`terminal.start`, `terminal.attach`,
+`terminal.end_requested`) are written synchronously and fail closed before the state change becomes
+final, while automatic ones (`terminal.detach`, `terminal.end`) go through a bounded retrying
+worker that never blocks the session actor, drops nothing, and is drained at shutdown.
+
+### 11. Terminal reconnect model — controller-side session actor with replay (v0.8)
+
+A terminal session is owned by the controller, not by a browser socket. One session actor goroutine
+per session owns every state transition (`starting` → `attached` ⇄ `detached` → `ending`), holds a
+256 KiB in-memory ring of recent output, and admits exactly one attachment at a time. Closing the
+browser socket detaches; the exec on the node keeps running until Runhold stops managing the
+session — an operator ending it, the idle or lifetime bound expiring, the agent going away, or the
+controller shutting down — at which point the agent is asked to detach and what happens to the
+process itself is Docker's business, not Runhold's.
+
+- **Fencing over auto-takeover**: an attach that names the live attachment as
+  `previousAttachmentId` is the same client reconnecting; anything else needs an explicit
+  `takeover=true`. The session remembers the last aborted attachment and why, so a retry gets the
+  reason rather than an attachment — which is what makes takeover loops impossible.
+- **Replay is memory-only**: the ring is never persisted, logged, audited, exported or published,
+  and leaves the controller only through an authenticated owner attachment.
+- **No durable session table**: live sessions exist only in the controller's memory; the audit
+  trail is the durable record. A controller restart ends every session rather than pretending to
+  adopt PTYs it no longer has a sink for.
+- **Ends go through `ending`**: every end, including a controller-side overrun, enqueues a
+  `terminal.stop` for the agent before the controller forgets the session — and the record says
+  whether the agent confirmed it, never that the container process exited.
+
+**Not chosen:** a per-session DB row (durability that would outlive the sink it needs), agent-side
+session ownership across reconnects (the agent has no way to hand a PTY back), and browser-driven
+auto-takeover from a session list (a second tab silently stealing a live shell).
 
 ## Open Technical Decisions
 
@@ -116,7 +151,6 @@ Deferred; must be revisited at the milestone noted.
 | # | Decision | Milestone |
 | --- | --- | --- |
 | 10 | Whether logs are streamed only or optionally persisted/indexed | v0.3 |
-| 11 | Terminal reconnect model | v0.3 |
 | 12 | Whether Postgres support is needed and when | v0.8+ |
 | 13 | mTLS as alternative agent auth | v0.8 |
 | 14 | Multi-cluster controller support (affects DB tenancy model) | post-v0.8 |

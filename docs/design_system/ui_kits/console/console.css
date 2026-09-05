@@ -1314,7 +1314,7 @@ button {
     animation: dlpulse 1.9s var(--ease-out) infinite;
 }
 
-.sess-bar .kill {
+.sess-bar .end-session {
     margin-left: auto;
 }
 

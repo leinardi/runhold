@@ -365,8 +365,14 @@ meet, all closed in this milestone:
 Features:
 
 - OIDC login. See [Security](security.md).
-- Resumable terminal sessions.
-- Configurable terminal security policy.
+- Resumable terminal sessions. ✅ **Done** — a session is owned by the controller and survives the
+  browser socket: detach on drawer close or network loss, re-attach with a 256 KiB output replay,
+  attach fencing with explicit takeover, session ownership, `max_idle` and session limits enforced,
+  an End session action in the drawer and in Settings → Terminal policy, and a
+  start/attach/detach/end_requested/end audit trail that never carries PTY contents. See
+  [Terminal](observability/terminal.md) and [Technical decisions #11](technical-stack/decisions.md).
+- Configurable terminal security policy. `terminal.require_reauth` and `terminal.record_metadata`
+  are still accepted and unenforced, and there is no Settings policy editor.
 
 ### 16.9 Beyond v0.8 — Unscheduled
 

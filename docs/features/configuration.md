@@ -107,12 +107,10 @@ terminal:
   record_metadata: true
 ```
 
-`terminal.enabled`, `terminal.default_shells`, and `terminal.max_session_lifetime` are enforced.
-`max_idle` and the three session limits are validated at load but only take effect once the
-session manager gains the idle clock and session reservation (v0.8 resumable terminal sessions).
-`require_reauth` and `record_metadata` remain unenforced and are deferred to the separate v0.8
-terminal security policy work (see
-[Terminal — current v0.3 implementation](observability/terminal.md#current-v03-implementation)).
+`terminal.enabled`, `terminal.default_shells`, `terminal.max_idle`, `terminal.max_session_lifetime`
+and the three session limits are enforced. `require_reauth` and `record_metadata` remain
+unenforced and are deferred to the separate v0.8 terminal security policy work (see
+[Terminal — current behaviour](observability/terminal.md#current-behaviour)).
 
 Validation rules:
 
@@ -124,11 +122,13 @@ Validation rules:
 | `max_sessions_per_owner` | live sessions for one identity; must be `> 0` and `<= max_sessions` |
 | `max_sessions_per_agent` | live sessions on one node; must be `> 0` and `<= max_sessions` |
 
-A session counts against all three limits while it is starting, attached, detached, or ending — a
-detached session still holds a PTY on its node. Setting `max_idle` and `max_session_lifetime` both
-to `0` on an enabled terminal logs a warning at startup: nothing expires a session by time, so a
-detached session lives until its agent or the controller restarts, or until `max_sessions` refuses
-new ones. To turn terminals off, set `terminal.enabled: false` rather than zeroing a limit.
+`max_idle` is measured from the last input the browser sent, or from the last attach — output and
+resize do not reset it, and time spent detached counts. A session counts against all three limits
+while it is starting, attached, detached, or ending — a detached session still holds a PTY on its
+node. Setting `max_idle` and `max_session_lifetime` both to `0` on an enabled terminal logs a
+warning at startup: nothing expires a session by time, so a detached session lives until its agent
+or the controller restarts, or until `max_sessions` refuses new ones. To turn terminals off, set
+`terminal.enabled: false` rather than zeroing a limit.
 
 ### 13.2 Default Ports
 

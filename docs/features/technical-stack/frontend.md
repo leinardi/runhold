@@ -145,7 +145,7 @@ Features:
 
 - Configurable idle timeout.
 - Reconnect support if feasible.
-- Explicit close/kill session.
+- Explicit end-session action (Runhold stops managing the session; it does not terminate the process).
 - Shell fallback from `/bin/bash` to `/bin/sh`.
 - Clear message for distroless images.
 - Audit metadata for terminal open/close.

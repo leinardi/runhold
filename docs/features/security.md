@@ -85,9 +85,16 @@ placement (private interface, reverse-proxy allowlist) rather than a viewer/admi
 
 Sensitive areas that always require `admin`:
 
-- Terminal sessions.
+- Terminal sessions — opening one, listing the live ones, and ending one.
 - Remove actions.
 - Any operation that mutates runtime state.
+
+A terminal session additionally has an **owner**: the identity that started it, as
+`(identity source, actor)`. Only the owner may attach to a running session, while any admin may see
+it in Settings → Terminal policy and end it. The caveat is local-admin auth: every local-admin
+login is the same identity `(local_admin, admin)`, so ownership does not separate two humans there.
+API-token and reverse-proxy identities do. See
+[Terminal — current behaviour](observability/terminal.md#current-behaviour).
 
 ### 5.4 Agent Authentication
 
@@ -129,6 +136,12 @@ Audit record fields:
 - End time.
 - Result.
 - Error details.
+
+Terminal sessions record `terminal.start` (acceptance, before the start is dispatched),
+`terminal.attach`, `terminal.detach`, `terminal.end_requested` (the admin who asked, who need not
+be the owner) and `terminal.end` (the reason, and whether the agent confirmed the stop). None of
+them carry PTY input or output — the replay buffer is memory-only and never reaches an audit
+record, a log line or a sink.
 
 ### 5.7 External Audit Sinks
 

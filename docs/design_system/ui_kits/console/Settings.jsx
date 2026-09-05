@@ -152,17 +152,84 @@ function RegistriesSection() {
   );
 }
 
-/* ---- Terminal policy — deferred to v0.8; session contents are never
-   recorded, permanently, not just "not yet implemented" — see AGENTS.md
-   "Never log/store/export ... terminal session contents." No recording-level
-   control is ever offered here. */
+/* ---- Terminal policy — policy is file-defined, so what this section offers
+   is the live sessions it produced plus the one intervention over them.
+   Session contents are never recorded, permanently, not just "not yet
+   implemented" — see AGENTS.md "Never log/store/export ... terminal session
+   contents." No recording-level control is ever offered here. */
+const TERMINAL_SESSIONS = [
+  {
+    id: "4f1c0a2e",
+    container: "jellyfin",
+    node: "castor",
+    owner: "roberto",
+    shell: "/bin/bash",
+    state: "attached",
+    started: "18m ago",
+    lastInput: "40s ago",
+  },
+  {
+    id: "7b2d5e14",
+    container: "qbittorrent",
+    node: "pollux",
+    owner: "roberto",
+    shell: "/bin/sh",
+    state: "detached",
+    started: "2h ago",
+    lastInput: "26m ago",
+  },
+];
+
 function TerminalSection() {
   return (
       <div>
         <SecHead title="Terminal policy"
-                 desc="Governs in-browser shell access to containers. Admin-only today; per-session policy controls are deferred." />
-        <SetEmpty icon="terminal-square" title="Session-policy controls deferred to v0.8"
-                  body="Terminal exec is available from the container and workload action bars. Every session is audited (start and end) — session contents are never recorded. Idle-timeout, resumable sessions, and session-ownership controls arrive in v0.8." />
+                 desc="Governs in-browser shell access to containers. Admin-only." />
+        <div className="set-help" style={{ marginTop: "var(--space-2)" }}>
+          Session policy — shell candidates, idle timeout, lifetime and limits — is file-defined and read at startup. This page lists what is
+          running now.
+        </div>
+        <div className="tbl-wrap" style={{ marginTop: "var(--space-3)" }}>
+          <table className="tbl">
+            <thead>
+            <tr>
+              <th>Container</th>
+              <th>Node</th>
+              <th>Owner</th>
+              <th>Shell</th>
+              <th>State</th>
+              <th>Started</th>
+              <th>Last input</th>
+              <th className="col-actions">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            {TERMINAL_SESSIONS.map((s) => (
+                <tr key={s.id}>
+                  <th scope="row" className="rowhead">{s.container}</th>
+                  <td style={{ color: "var(--fg-muted)" }}>{s.node}</td>
+                  <td>{s.owner}</td>
+                  <td><span className="mono" style={{ fontFamily: "var(--font-mono)" }}>{s.shell}</span></td>
+                  {/* Detached is neutral: a session nobody is attached to is the resting state of a
+                      resumable session, not a fault. */}
+                  <td>{s.state === "attached" ? <Pill variant="ok">attached</Pill> : <Pill variant="neutral">detached</Pill>}</td>
+                  <td style={{ color: "var(--fg-muted)" }}>{s.started}</td>
+                  <td style={{ color: "var(--fg-muted)" }}>{s.lastInput}</td>
+                  <td className="col-actions">
+                    <button className="btn danger sm" aria-label={`End session on ${s.container}`}>
+                      <Icon name="square" size={13} />End session
+                    </button>
+                  </td>
+                </tr>
+            ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card-b scope" style={{ marginTop: "var(--space-3-5)" }}>
+          <Icon name="info" size={14} />
+          <span>Only the identity that started a session may attach to it; any admin may see one here and end it. Ending stops Runhold managing
+            the session and asks the node agent to detach — it does not terminate the container process. Session contents are never recorded.</span>
+        </div>
       </div>
   );
 }

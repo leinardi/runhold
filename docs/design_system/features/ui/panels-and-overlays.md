@@ -71,9 +71,9 @@ All three tabs of the unified runtime drawer are live.
 - **Logs** is fully implemented: live tail, range picker, line cap, timestamps, wrap.
 - **Inspect** is fully implemented for workloads, containers, nodes, and tasks.
 - **Terminal** shipped in v0.3 (`web/src/components/TerminalSession.vue`, `internal/terminal/`): a real xterm.js session over
-  `/api/stream/terminal`, admin-gated, with shell-candidate probing and a custom-command fallback for shell-less and distroless images. Resumable
-  sessions, idle-timeout enforcement, session ownership and the kill-session action are deferred to v0.8 — see [Terminal
-  observability](../observability/terminal.md).
+  `/api/stream/terminal`, admin-gated, with shell-candidate probing and a custom-command fallback for shell-less and distroless images. v0.8 made
+  the session outlive the socket: closing the drawer detaches, reopening offers Resume, idle timeout and session ownership are enforced, and the
+  session bar carries an End session action — see [Terminal observability](../observability/terminal.md).
 
 ## Runtime Drawer Tabs
 
@@ -110,9 +110,13 @@ Toolbar contents:
 
 - **Target selector** — choose the task/container when more than one instance exists.
 - **Shell / command selector** — preferred shell candidates such as `/bin/sh`, `/bin/bash`, `/busybox/sh`, plus a custom command entry point.
-- **Session status** — connected, reconnecting, or disconnected state.
-- **Kill session action** — explicitly terminate the current session. Deferred to v0.8, with resumable sessions: closing the drawer ends the
-  session today, so there is nothing left to kill.
+- **Session status** — a pill in the session bar reading live, reconnecting, detached or closed, beside the idle-timeout line ("idle timeout 30m ·
+  resumable", or "no idle timeout") and the audit disclosure.
+- **End session action** — a danger action in the session bar, behind a confirm that states what it does: Runhold stops managing the session and
+  asks the node agent to detach. It is not process termination — a shell exits on end-of-input, a foreground program may keep running — and
+  declared configuration is untouched.
+- **Resume prompts** — reopening the drawer on a container with a remembered session offers "Resume" or "New session"; a session attached in
+  another tab offers "Resume here", which takes the attachment over and leaves the other tab told why it lost it.
 - **Full-screen toggle** — same drawer-level expansion behavior used by the other tabs.
 
 Function contract:
@@ -120,7 +124,9 @@ Function contract:
 - Terminal is an admin-gated feature. Shipped in v0.3.
 - It must support resize, keepalive, and clear no-shell / distroless error handling.
 - Browser-to-agent direct terminal access is not allowed; the controller remains in the path.
-- Session start/end must create audit records — today `terminal.start` / `terminal.end`, which never carry PTY contents.
+- Session start/end must create audit records — `terminal.start`, `terminal.attach`, `terminal.detach`, `terminal.end_requested` and
+  `terminal.end`, none of which carry PTY contents.
+- Closing the drawer detaches; it does not end the session. Live sessions are listed in Settings → Terminal policy, where any admin can end one.
 - Terminal contents must not be logged, stored, or exported by default.
 
 ### Inspect Tab

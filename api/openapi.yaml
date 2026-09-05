@@ -4586,7 +4586,7 @@ paths:
         explicitly with `takeover=true`, which is what makes takeover loops impossible.
 
         On attach, up to 256 KiB of recent output is replayed from an in-memory buffer, followed
-        by a resize nudge so full-screen programs repaint. Replayed output is never persisted,
+        by a resize nudge, after which full-screen programs usually repaint. Replayed output is never persisted,
         logged, audited, exported, or served over any other endpoint.
 
         Client→server JSON frames: `stdin` (`data`, base64), `resize` (`cols`, `rows`), `ping`.
@@ -4598,7 +4598,9 @@ paths:
 
         `exit.reason` values include `eof`, `shell_not_found`, `superseded`, `slow_client`,
         `idle_timeout`, `lifetime_exceeded`, `ended_by_operator`, `start_timeout`,
-        `start_failed`, `agent_disconnected`, `controller_shutdown` and `controller_overrun`.
+        `agent_disconnected`, `controller_shutdown` and `controller_overrun`. (`start_failed`
+        appears only in the `terminal.end` audit record: a session that never reached the agent
+        is answered with an `error` frame, since no attachment exists to send an `exit` to.)
         `error.code` values include `not_found`, `no_agent`, `terminal_disabled`,
         `session_not_found`, `not_owner`, `session_starting`, `session_ending`,
         `already_attached`, `superseded`, `slow_client`, `session_limit`, `closing` and

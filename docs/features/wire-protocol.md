@@ -804,10 +804,29 @@ exited (absent for `shell_not_found`).
 ```
 
 The controller also synthesizes `terminal.end`-shaped frames toward the *browser* (not over
-this agent wire) for `agent_disconnected` (the owning agent's WebSocket session ended),
-`lifetime_exceeded` (`terminal.max_session_lifetime` reached), and `start_timeout` (the agent
-never replied to `terminal.start`). See `/api/stream/terminal` in `api/openapi.yaml` for the
-browser-facing frame protocol.
+this agent wire). Beyond the agent's own reasons, a browser `exit` may carry `agent_disconnected`
+(the owning agent's WebSocket session ended), `lifetime_exceeded`
+(`terminal.max_session_lifetime` reached), `start_timeout` (the agent never replied to
+`terminal.start`), `idle_timeout` (`terminal.max_idle` elapsed), `ended_by_operator`
+(`DELETE /api/terminal/sessions/{id}`), `controller_shutdown`, `superseded` (another connection
+took the attachment over), `slow_client` (this browser fell behind the replay buffer), and
+`controller_overrun` (the controller's own routing buffer for the session overflowed).
+
+Resumable sessions (v0.8) are a **controller-side** feature: the agent still sees one
+`terminal.start`, a stream of `terminal.output`/`terminal.input`/`terminal.resize`, and one
+`terminal.stop`. Detach, re-attach, replay and takeover are invisible to it, an operator's "End
+session" is an ordinary `terminal.stop`, and the resize nudge after an attach is an ordinary
+`terminal.resize` pair. The hub's non-blocking routing of `terminal.output` into a session's sink
+— and the overflow that produces `controller_overrun` — is likewise controller-internal and
+changes nothing on this wire.
+
+On the browser side, `/api/stream/terminal` additionally accepts attach parameters
+(`sessionId`, `previousAttachmentId`, `takeover`), answers an attach with an
+`attached{sessionId, attachmentId, shell, idleTimeoutMs, replayTruncated}` frame followed by the
+replayed output, and can refuse with `error{code}` values `session_not_found`, `not_owner`,
+`session_starting`, `session_ending`, `already_attached`, `superseded`, `slow_client`,
+`session_limit`, `closing` and `input_dropped`. See `/api/stream/terminal` in `api/openapi.yaml`
+for the browser-facing frame protocol.
 
 #### `error`
 
