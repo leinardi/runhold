@@ -97,6 +97,12 @@ const (
 	// persisted to notification_dispatches (roadmap §16.5, the timeline's `notify` lane), so an
 	// open service timeline can refetch and pick up the new row.
 	EventNotificationDispatched EventType = "notification.dispatched"
+
+	// EventTerminalSessionChanged is published when a terminal session starts, is attached,
+	// is detached, or ends, so the Settings session list refreshes without polling. Its payload
+	// carries the session, container, owner and state only — never terminal output, which
+	// leaves the controller solely through an authenticated owner's terminal WebSocket.
+	EventTerminalSessionChanged EventType = "terminal.session_changed"
 )
 
 // Event is a single published message on the bus.

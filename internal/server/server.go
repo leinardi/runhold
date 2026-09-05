@@ -110,6 +110,7 @@ type Server struct {
 	logsHdl             *apiLogs.Handler
 	streamHdl           *stream.Handler
 	terminalHdl         *apiTerminal.Handler
+	terminalMgr         *terminal.Manager
 	auditHdl            *apiAudit.Handler
 	controllerStatusHdl *controllerstatus.Handler
 	imagesHdl           *apiImages.Handler
@@ -309,7 +310,7 @@ func New(
 	})
 	logsHdl := apiLogs.New(queries, agentHub)
 	streamHdl := stream.New(bus)
-	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, terminalCfg)
+	terminalMgr := terminal.New(queries, agentHub, wrappedAuditor, bus, terminalCfg)
 	terminalHdl := apiTerminal.New(terminalMgr, terminalCfg)
 	auditHdl := apiAudit.New(queries)
 	controllerStatusHdl, sinkStatus := newControllerStatus(queries, auditor)
@@ -376,6 +377,7 @@ func New(
 		logsHdl:             logsHdl,
 		streamHdl:           streamHdl,
 		terminalHdl:         terminalHdl,
+		terminalMgr:         terminalMgr,
 		auditHdl:            auditHdl,
 		controllerStatusHdl: controllerStatusHdl,
 		sinkStatus:          sinkStatus,
@@ -607,6 +609,18 @@ func (srv *Server) StopMaintenance(ctx context.Context) {
 	err := srv.scheduler.Stop(ctx)
 	if err != nil {
 		logger.L().Error("stop maintenance scheduler", slog.String("err", err.Error()))
+	}
+}
+
+// StopTerminal ends every live terminal session and drains their audit records.
+//
+// It runs first at shutdown, before the maintenance scheduler, the notifier and the HTTP server.
+// The order is not cosmetic: ending a session means asking its agent to detach, and the agent
+// sockets are the HTTP server's — once that is shut down there is nothing left to ask through.
+func (srv *Server) StopTerminal(ctx context.Context) {
+	err := srv.terminalMgr.Close(ctx)
+	if err != nil {
+		logger.L().Error("stop terminal sessions", slog.String("err", err.Error()))
 	}
 }
 

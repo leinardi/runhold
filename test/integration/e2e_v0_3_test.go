@@ -417,9 +417,12 @@ func TestE2E_V0_3_Terminal(t *testing.T) {
 	// a distinct TerminalConfig, and enrolling a fresh agent per subtest against the same DinD
 	// manager under heavy Swarm churn measurably slows (and can starve) inventory registration.
 	fix := setupTerminalController(t, config.TerminalConfig{
-		Enabled:            true,
-		DefaultShells:      []string{"/bin/sh"},
-		MaxSessionLifetime: 2 * time.Minute,
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/sh"},
+		MaxSessionLifetime:  2 * time.Minute,
+		MaxSessions:         8,
+		MaxSessionsPerOwner: 8,
+		MaxSessionsPerAgent: 8,
 	}, containerID)
 
 	t.Run("happy_path_echo_stdout_and_exit", func(subT *testing.T) {
@@ -498,9 +501,12 @@ func TestE2E_V0_3_Terminal(t *testing.T) {
 		distrolessContainerID := waitContainerID(subT, cluster, distrolessSvcID)
 
 		distrolessFix := setupTerminalController(subT, config.TerminalConfig{
-			Enabled:            true,
-			DefaultShells:      []string{"/bin/bash", "/bin/sh"},
-			MaxSessionLifetime: 2 * time.Minute,
+			Enabled:             true,
+			DefaultShells:       []string{"/bin/bash", "/bin/sh"},
+			MaxSessionLifetime:  2 * time.Minute,
+			MaxSessions:         8,
+			MaxSessionsPerOwner: 8,
+			MaxSessionsPerAgent: 8,
 		}, distrolessContainerID)
 
 		probeURL := terminalWSURL(distrolessFix.baseURL, distrolessContainerID, nil)
@@ -566,7 +572,13 @@ func TestE2E_V0_3_Terminal(t *testing.T) {
 			config.ServerConfig{},
 			authCfg,
 			config.ImageConfig{},
-			config.TerminalConfig{Enabled: true, DefaultShells: []string{"/bin/sh"}},
+			config.TerminalConfig{
+				Enabled:             true,
+				DefaultShells:       []string{"/bin/sh"},
+				MaxSessions:         8,
+				MaxSessionsPerOwner: 8,
+				MaxSessionsPerAgent: 8,
+			},
 			config.MaintenanceConfig{},
 			config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 			config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},

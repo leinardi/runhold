@@ -21,6 +21,8 @@ package server_test
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -30,12 +32,14 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
+	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // newTerminalTestServer starts an httptest.Server wired with the given auth and terminal
@@ -46,7 +50,7 @@ func newTerminalTestServer(
 	t *testing.T,
 	authCfg config.AuthConfig,
 	terminalCfg config.TerminalConfig,
-) *httptest.Server {
+) (*httptest.Server, *db.Queries) {
 	t.Helper()
 
 	sqlDB, err := db.Open(context.Background(), ":memory:")
@@ -82,7 +86,7 @@ func newTerminalTestServer(
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
-	return testSrv
+	return testSrv, queries
 }
 
 // TestTerminalStream_Disabled403 covers WP4: enabled=false must reject before the WebSocket
@@ -90,7 +94,7 @@ func newTerminalTestServer(
 func TestTerminalStream_Disabled403(t *testing.T) {
 	t.Parallel()
 
-	sq := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{Enabled: false})
+	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{Enabled: false})
 
 	req, err := http.NewRequestWithContext(
 		context.Background(),
@@ -133,7 +137,7 @@ func TestTerminalStream_ViewerForbidden(t *testing.T) {
 		},
 	}
 
-	sq := newTerminalTestServer(t, authCfg, config.TerminalConfig{Enabled: true})
+	sq, _ := newTerminalTestServer(t, authCfg, config.TerminalConfig{Enabled: true})
 
 	req, err := http.NewRequestWithContext(
 		context.Background(),
@@ -165,7 +169,7 @@ func TestTerminalStream_ViewerForbidden(t *testing.T) {
 func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 	t.Parallel()
 
-	sq := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{
+	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{
 		Enabled:       true,
 		DefaultShells: []string{"/bin/sh"},
 	})
@@ -201,4 +205,147 @@ func TestTerminalStream_MissingContainer_ErrorFrame(t *testing.T) {
 	if frame.Code != "not_found" {
 		t.Errorf("code = %q, want not_found", frame.Code)
 	}
+}
+
+// TestTerminalStream_UnknownSession_ErrorFrame covers attach mode through the real route: an
+// unknown sessionId is reported as a frame, not an HTTP status, because the socket has already
+// upgraded by the time the manager is asked.
+//
+// The socket-level attach arbitration and read-deadline cases live beside the handler in
+// internal/api/terminal, where a session can be created against a stub hub without a live agent
+// connection and the read deadline can be shortened.
+func TestTerminalStream_UnknownSession_ErrorFrame(t *testing.T) {
+	t.Parallel()
+
+	sq, _ := newTerminalTestServer(t, config.AuthConfig{}, config.TerminalConfig{
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/sh"},
+		MaxSessions:         8,
+		MaxSessionsPerOwner: 8,
+		MaxSessionsPerAgent: 8,
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + sq.URL[len("http"):] + "/api/stream/terminal?sessionId=does-not-exist"
+
+	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
+	conn, _, err := websocket.Dial(ctx, wsURL, nil)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	var frame struct {
+		Type string `json:"type"`
+		Code string `json:"code"`
+	}
+
+	err = wsjson.Read(ctx, conn, &frame)
+	if err != nil {
+		t.Fatalf("read error frame: %v", err)
+	}
+
+	if frame.Type != "error" || frame.Code != "session_not_found" {
+		t.Errorf("frame = %+v, want error/session_not_found", frame)
+	}
+}
+
+// TestTerminalStream_StalledBrowserDoesNotStallTheAgent is the reason terminal routing is
+// non-blocking, proved through the whole stack: a browser that stops reading its terminal must not
+// be able to hold up anything else its node reports. The agent floods output into a socket nobody
+// is draining, and its heartbeat still has to land.
+func TestTerminalStream_StalledBrowserDoesNotStallTheAgent(t *testing.T) {
+	t.Parallel()
+
+	const bootstrapToken = "stalled-browser-bootstrap"
+
+	sq, queries := newTerminalTestServer(t, config.AuthConfig{BootstrapToken: bootstrapToken},
+		config.TerminalConfig{
+			Enabled:             true,
+			DefaultShells:       []string{"/bin/sh"},
+			MaxSessions:         8,
+			MaxSessionsPerOwner: 8,
+			MaxSessionsPerAgent: 8,
+		})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	agentID, rawToken := enrollTestAgent(t, sq.URL, bootstrapToken)
+	agentConn := dialTestAgent(t, ctx, sq.URL, agentID, rawToken)
+
+	const containerID = "stalled-browser-container"
+
+	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+		ContainerID: containerID,
+		AgentID:     sql.NullString{String: agentID, Valid: true},
+		Name:        containerID,
+		ImageRef:    "alpine:3",
+		Status:      "running",
+		CollectedAt: time.Now().UTC().Format(time.RFC3339),
+	})
+	require.NoError(t, err)
+
+	wsURL := "ws" + sq.URL[len("http"):] +
+		"/api/stream/terminal?containerId=" + containerID + "&cols=80&rows=24"
+
+	//nolint:bodyclose // response body consumed internally by websocket upgrade handshake
+	browserConn, _, dialErr := websocket.Dial(ctx, wsURL, nil)
+	require.NoError(t, dialErr)
+
+	defer browserConn.CloseNow()
+
+	// The agent receives the start action and reports the session started.
+	var dispatched wire.Envelope
+
+	require.NoError(t, wsjson.Read(ctx, agentConn, &dispatched))
+	require.Equal(t, wire.TypeActionRequest, dispatched.Type)
+
+	var request wire.ActionRequestPayload
+
+	require.NoError(t, json.Unmarshal(dispatched.Payload, &request))
+
+	sessionID := request.Params["session_id"]
+	require.NotEmpty(t, sessionID)
+
+	sendTestMessage(t, ctx, agentConn, wire.TypeTerminalStarted, wire.TerminalStartedPayload{
+		SessionID: sessionID,
+		Shell:     "/bin/sh",
+	})
+
+	// From here the browser reads nothing at all while the agent floods output.
+	chunk := make([]byte, 16*1024)
+	for range 64 {
+		sendTestMessage(t, ctx, agentConn, wire.TypeTerminalOutput, wire.TerminalOutputPayload{
+			SessionID: sessionID,
+			Data:      chunk,
+		})
+	}
+
+	before := agentLastSeen(t, ctx, queries, agentID)
+
+	time.Sleep(50 * time.Millisecond)
+	sendTestMessage(t, ctx, agentConn, wire.TypeHeartbeat, wire.HeartbeatPayload{})
+
+	require.Eventually(t, func() bool {
+		return agentLastSeen(t, ctx, queries, agentID).After(before)
+	}, 10*time.Second, 20*time.Millisecond,
+		"the agent's heartbeat never landed while a browser stopped reading its terminal")
+}
+
+func agentLastSeen(
+	t *testing.T,
+	ctx context.Context,
+	queries *db.Queries,
+	agentID string,
+) time.Time {
+	t.Helper()
+
+	agent, err := queries.GetAgentByID(ctx, agentID)
+	require.NoError(t, err)
+
+	return agent.LastSeenAt.Time
 }

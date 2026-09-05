@@ -41,6 +41,11 @@ import (
 
 const shutdownGracePeriod = 30 * time.Second
 
+// terminalShutdownBudget is the terminal manager's share of the grace period. Ending a session
+// waits, briefly, on its agent; capping that keeps a stuck agent from consuming the whole budget
+// and leaving nothing for the scheduler, the notifier and the HTTP server.
+const terminalShutdownBudget = 10 * time.Second
+
 func main() {
 	err := run()
 	if err != nil {
@@ -241,11 +246,19 @@ func buildAuditor(queries *db.Queries, auditCfg config.AuditConfig) (audit.Audit
 	return sinkAuditor, sinkAuditor.Close, nil
 }
 
-// shutdownServer stops the maintenance scheduler, the notification engine, and the HTTP server in
-// turn, each within shutdownGracePeriod.
+// shutdownServer stops the terminal sessions, the maintenance scheduler, the notification engine,
+// and the HTTP server in turn, each within shutdownGracePeriod.
+//
+// Terminal sessions go first, on their own sub-budget. Ending one means asking its agent to detach
+// over the agent WebSocket, which the HTTP server owns, so it cannot run after srv.Shutdown; and
+// its own budget keeps it from starving what follows.
 func shutdownServer(srv *server.Server) error {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGracePeriod)
 	defer shutdownCancel()
+
+	terminalCtx, terminalCancel := context.WithTimeout(shutdownCtx, terminalShutdownBudget)
+	srv.StopTerminal(terminalCtx)
+	terminalCancel()
 
 	srv.StopMaintenance(shutdownCtx)
 	srv.StopNotifications(shutdownCtx)

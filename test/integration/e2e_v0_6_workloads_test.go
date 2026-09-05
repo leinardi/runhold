@@ -75,9 +75,12 @@ func TestE2E_V0_6_ComposeWorkloads(t *testing.T) {
 	// Terminal enabled: a Compose instance's terminal is the container exec path, and a controller
 	// with terminal disabled would prove only that the feature flag works.
 	fix := newControllerWithTerminal(t, config.TerminalConfig{
-		Enabled:            true,
-		DefaultShells:      []string{"/bin/sh"},
-		MaxSessionLifetime: 2 * time.Minute,
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/sh"},
+		MaxSessionLifetime:  2 * time.Minute,
+		MaxSessions:         8,
+		MaxSessionsPerOwner: 8,
+		MaxSessionsPerAgent: 8,
 	})
 
 	rawCli, err := dockerclient.NewClientWithOpts(

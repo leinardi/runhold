@@ -69,6 +69,17 @@ func (*internalFakeHub) Send(string, *wire.Envelope) error { return nil }
 
 func (*internalFakeHub) SendWait(context.Context, string, *wire.Envelope) error { return nil }
 
+// deliver pushes an agent-origin envelope into a session's sink, the way the hub would.
+func (f *internalFakeHub) deliver(sessionID string, env *wire.Envelope) {
+	f.mu.Lock()
+	sink := f.sinks[sessionID]
+	f.mu.Unlock()
+
+	if sink != nil {
+		sink <- *env
+	}
+}
+
 type internalFakeAuditor struct {
 	mu     sync.Mutex
 	events []audit.Event
@@ -90,13 +101,198 @@ func (f *internalFakeAuditor) recorded() []audit.Event {
 	return append([]audit.Event(nil), f.events...)
 }
 
-// TestManager_StartupTimeout covers the WP4 gap: an agent that accepts terminal.start but never
-// replies (no terminal.started, no terminal.end) must not strand the browser until
-// MaxSessionLifetime — a short startupTimeout must end the session first.
+// TestManager_StartupTimeout covers an agent that accepts terminal.start but never replies — no
+// terminal.started, no terminal.end. The session must not sit there until MaxSessionLifetime; the
+// startup timeout ends it, and it ends through ending like every other deliberate end.
 func TestManager_StartupTimeout(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
+	queries := seedInternalDB(t, ctx, "cont-startup-timeout")
+
+	auditor := &internalFakeAuditor{}
+	mgr := New(queries, newInternalFakeHub(), auditor, nil, config.TerminalConfig{
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/bash"},
+		MaxSessions:         4,
+		MaxSessionsPerOwner: 4,
+		MaxSessionsPerAgent: 4,
+	})
+	mgr.startupTimeout = 50 * time.Millisecond
+
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
+
+	ident := identity.Identity{Actor: "alice", Role: identity.RoleAdmin, Source: "local_admin"}
+
+	att, startErr := mgr.Start(ctx, ident, StartParams{ContainerID: "cont-startup-timeout"})
+	if startErr != nil {
+		t.Fatalf("Start: %v", startErr)
+	}
+
+	frame := awaitInternalFrame(t, att)
+	if frame.Kind != FrameExit {
+		t.Fatalf("frame kind = %q, want %q", frame.Kind, FrameExit)
+	}
+
+	if frame.Reason != reasonStartTimeout {
+		t.Errorf("reason = %q, want %q", frame.Reason, reasonStartTimeout)
+	}
+
+	// The end record goes through the audit queue, so the drain in Close is what makes the
+	// assertion below race-free.
+	closeErr := mgr.Close(context.Background())
+	if closeErr != nil {
+		t.Fatalf("Close: %v", closeErr)
+	}
+
+	actions := recordedActions(auditor)
+	if len(actions) != 2 {
+		t.Fatalf("audit actions = %v, want start + end", actions)
+	}
+
+	if actions[0] != "terminal.start" || actions[1] != "terminal.end" {
+		t.Errorf("audit actions = %v, want [terminal.start terminal.end]", actions)
+	}
+}
+
+// TestManager_IdleTimeoutEndsSession pins that idle is measured from admitted stdin: a session
+// nobody types into ends, and one that is typed into does not.
+func TestManager_IdleTimeoutEndsSession(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	queries := seedInternalDB(t, ctx, "cont-idle")
+
+	fake := newInternalFakeHub()
+	mgr := New(queries, fake, &internalFakeAuditor{}, nil, config.TerminalConfig{
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/sh"},
+		MaxIdle:             80 * time.Millisecond,
+		MaxSessions:         4,
+		MaxSessionsPerOwner: 4,
+		MaxSessionsPerAgent: 4,
+	})
+
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
+
+	ident := identity.Identity{Actor: "alice", Role: identity.RoleAdmin, Source: "local_admin"}
+
+	att, startErr := mgr.Start(ctx, ident, StartParams{ContainerID: "cont-idle"})
+	if startErr != nil {
+		t.Fatalf("Start: %v", startErr)
+	}
+
+	fake.deliver(att.SessionID, startedEnvelope(att.SessionID, "/bin/sh"))
+
+	started := awaitInternalFrame(t, att)
+	if started.Kind != FrameStarted {
+		t.Fatalf("first frame kind = %q, want %q", started.Kind, FrameStarted)
+	}
+
+	// Typing keeps it alive well past one idle window.
+	for range 6 {
+		time.Sleep(20 * time.Millisecond)
+
+		inputErr := mgr.Input(ctx, att.SessionID, att.ID, []byte("x"))
+		if inputErr != nil {
+			t.Fatalf("Input: %v", inputErr)
+		}
+	}
+
+	frame := awaitInternalFrame(t, att)
+	if frame.Kind != FrameExit {
+		t.Fatalf("frame kind = %q, want %q", frame.Kind, FrameExit)
+	}
+
+	if frame.Reason != reasonIdleTimeout {
+		t.Errorf("reason = %q, want %q", frame.Reason, reasonIdleTimeout)
+	}
+}
+
+// TestManager_MaxIdleZeroNeverFires pins that 0 disables the idle clock rather than expiring
+// immediately.
+func TestManager_MaxIdleZeroNeverFires(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	queries := seedInternalDB(t, ctx, "cont-idle-zero")
+
+	fake := newInternalFakeHub()
+	mgr := New(queries, fake, &internalFakeAuditor{}, nil, config.TerminalConfig{
+		Enabled:             true,
+		DefaultShells:       []string{"/bin/sh"},
+		MaxIdle:             0,
+		MaxSessions:         4,
+		MaxSessionsPerOwner: 4,
+		MaxSessionsPerAgent: 4,
+	})
+
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
+
+	ident := identity.Identity{Actor: "alice", Role: identity.RoleAdmin, Source: "local_admin"}
+
+	att, startErr := mgr.Start(ctx, ident, StartParams{ContainerID: "cont-idle-zero"})
+	if startErr != nil {
+		t.Fatalf("Start: %v", startErr)
+	}
+
+	fake.deliver(att.SessionID, startedEnvelope(att.SessionID, "/bin/sh"))
+	awaitInternalFrame(t, att)
+
+	time.Sleep(200 * time.Millisecond)
+
+	if len(mgr.Sessions()) != 1 {
+		t.Error("session ended despite max_idle being disabled")
+	}
+}
+
+func startedEnvelope(sessionID, shell string) *wire.Envelope {
+	payload, err := json.Marshal(wire.TerminalStartedPayload{SessionID: sessionID, Shell: shell})
+	if err != nil {
+		panic(err)
+	}
+
+	return &wire.Envelope{Type: wire.TypeTerminalStarted, Payload: payload}
+}
+
+func awaitInternalFrame(t *testing.T, att *Attachment) Frame {
+	t.Helper()
+
+	deadline := time.After(3 * time.Second)
+
+	for {
+		frame, ok := att.Poll()
+		if ok {
+			if frame.Kind == FrameOutput {
+				att.Ack(frame.Offset)
+			}
+
+			return frame
+		}
+
+		select {
+		case <-att.Notify:
+		case <-deadline:
+			t.Fatal("timeout waiting for a session frame")
+
+			return Frame{}
+		}
+	}
+}
+
+func recordedActions(auditor *internalFakeAuditor) []string {
+	events := auditor.recorded()
+	actions := make([]string, 0, len(events))
+
+	for i := range events {
+		actions = append(actions, events[i].Action)
+	}
+
+	return actions
+}
+
+func seedInternalDB(t *testing.T, ctx context.Context, containerID string) *db.Queries {
+	t.Helper()
 
 	sqlDB, err := db.Open(ctx, ":memory:")
 	if err != nil {
@@ -127,9 +323,9 @@ func TestManager_StartupTimeout(t *testing.T) {
 	}
 
 	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
-		ContainerID: "cont-startup-timeout",
+		ContainerID: containerID,
 		AgentID:     sql.NullString{String: "test-agent", Valid: true},
-		Name:        "startup-timeout-container",
+		Name:        containerID + "-name",
 		ImageRef:    "alpine:3",
 		Status:      "running",
 		CollectedAt: time.Now().UTC().Format(time.RFC3339),
@@ -138,59 +334,5 @@ func TestManager_StartupTimeout(t *testing.T) {
 		t.Fatalf("seed container: %v", err)
 	}
 
-	auditor := &internalFakeAuditor{}
-	mgr := New(queries, newInternalFakeHub(), auditor, config.TerminalConfig{
-		Enabled:       true,
-		DefaultShells: []string{"/bin/bash"},
-	})
-	mgr.startupTimeout = 50 * time.Millisecond
-
-	ident := identity.Identity{Actor: "alice", Role: identity.RoleAdmin, Source: "local_admin"}
-
-	sess, startErr := mgr.Start(ctx, ident, StartParams{ContainerID: "cont-startup-timeout"})
-	if startErr != nil {
-		t.Fatalf("Start: %v", startErr)
-	}
-
-	// The agent never replies: no terminal.started, no terminal.end. Only the startup timeout
-	// should end the session.
-	select {
-	case frame, ok := <-sess.Frames:
-		if !ok {
-			t.Fatal("Frames closed with no terminal.end frame")
-		}
-
-		if frame.Type != wire.TypeTerminalEnd {
-			t.Fatalf("frame type = %q, want %q", frame.Type, wire.TypeTerminalEnd)
-		}
-
-		var payload wire.TerminalEndPayload
-
-		unmarshalErr := json.Unmarshal(frame.Payload, &payload)
-		if unmarshalErr != nil {
-			t.Fatalf("unmarshal end payload: %v", unmarshalErr)
-		}
-
-		if payload.Reason != "start_timeout" {
-			t.Errorf("reason = %q, want start_timeout", payload.Reason)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timeout waiting for start_timeout terminal.end frame")
-	}
-
-	// Frames closes only after pump's end-of-session bookkeeping (including the audit write)
-	// has fully returned, so waiting for the close makes the audit check below race-free.
-	select {
-	case _, ok := <-sess.Frames:
-		if ok {
-			t.Fatal("expected no further frames after terminal.end")
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("timeout waiting for Frames to close")
-	}
-
-	events := auditor.recorded()
-	if len(events) != 2 {
-		t.Fatalf("audit events = %d, want 2 (start + end)", len(events))
-	}
+	return queries
 }
