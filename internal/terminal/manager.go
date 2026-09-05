@@ -121,6 +121,12 @@ type Manager struct {
 
 // New creates a Manager. agentHub is typically *hub.Hub, which satisfies the interface
 // structurally.
+//
+// cfg is passed by value like every other config struct in the wiring (see server.New). The
+// session limits pushed TerminalConfig past gocritic's hugeParam threshold, and the Manager keeps
+// its own copy for the life of the process rather than following a caller's pointer.
+//
+//nolint:gocritic // hugeParam: by-value config is the wiring convention, see above
 func New(
 	queries *db.Queries,
 	terminalHub agentHub,

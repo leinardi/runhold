@@ -98,6 +98,11 @@ func run() error {
 	logger.Configure(cfg.Log.Format, cfg.Log.Level, cfg.Log.IncludeTime)
 
 	log := logger.L()
+
+	for _, warning := range cfg.Warnings() {
+		log.Warn(warning)
+	}
+
 	log.Info("runhold controller starting")
 
 	database, err := db.Open(context.Background(), cfg.DB.Path)

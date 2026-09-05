@@ -66,6 +66,171 @@ func TestLoad_TerminalDefaults(t *testing.T) {
 	if !cfg.Terminal.RecordMetadata {
 		t.Error("default Terminal.RecordMetadata should be true")
 	}
+
+	if cfg.Terminal.MaxSessions != 32 {
+		t.Errorf("default MaxSessions = %d, want 32", cfg.Terminal.MaxSessions)
+	}
+
+	if cfg.Terminal.MaxSessionsPerOwner != 8 {
+		t.Errorf("default MaxSessionsPerOwner = %d, want 8", cfg.Terminal.MaxSessionsPerOwner)
+	}
+
+	if cfg.Terminal.MaxSessionsPerAgent != 8 {
+		t.Errorf("default MaxSessionsPerAgent = %d, want 8", cfg.Terminal.MaxSessionsPerAgent)
+	}
+
+	if len(cfg.Warnings()) != 0 {
+		t.Errorf("default config warnings = %v, want none", cfg.Warnings())
+	}
+}
+
+// TestLoad_TerminalValidation pins the terminal policy rules that keep an unenforceable
+// configuration from starting the controller. Each case is a single field away from the defaults,
+// so a failure names the rule that regressed rather than the whole section.
+func TestLoad_TerminalValidation(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		yamlCfg string
+		wantErr string
+	}{
+		{
+			name:    "negative max_idle rejected",
+			yamlCfg: "terminal:\n  max_idle: -1s\n",
+			wantErr: "terminal.max_idle",
+		},
+		{
+			name:    "negative max_session_lifetime rejected",
+			yamlCfg: "terminal:\n  max_session_lifetime: -1m\n",
+			wantErr: "terminal.max_session_lifetime",
+		},
+		{
+			name:    "empty default_shells rejected when enabled",
+			yamlCfg: "terminal:\n  enabled: true\n  default_shells: []\n",
+			wantErr: "terminal.default_shells",
+		},
+		{
+			name:    "blank shell entry rejected",
+			yamlCfg: "terminal:\n  default_shells: [\"/bin/sh\", \"  \"]\n",
+			wantErr: "terminal.default_shells[1]",
+		},
+		{
+			name:    "zero max_sessions rejected",
+			yamlCfg: "terminal:\n  max_sessions: 0\n",
+			wantErr: "terminal.max_sessions",
+		},
+		{
+			name:    "negative max_sessions_per_owner rejected",
+			yamlCfg: "terminal:\n  max_sessions_per_owner: -1\n",
+			wantErr: "terminal.max_sessions_per_owner",
+		},
+		{
+			name:    "zero max_sessions_per_agent rejected",
+			yamlCfg: "terminal:\n  max_sessions_per_agent: 0\n",
+			wantErr: "terminal.max_sessions_per_agent",
+		},
+		{
+			name:    "per-owner above global rejected",
+			yamlCfg: "terminal:\n  max_sessions: 4\n  max_sessions_per_owner: 5\n",
+			wantErr: "must not exceed terminal.max_sessions 4",
+		},
+		{
+			name:    "per-agent above global rejected",
+			yamlCfg: "terminal:\n  max_sessions: 4\n  max_sessions_per_agent: 5\n",
+			wantErr: "must not exceed terminal.max_sessions 4",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmp := t.TempDir() + "/runhold.yaml"
+
+			err := writeFile(tmp, tc.yamlCfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = config.Load(tmp)
+			if err == nil {
+				t.Fatalf("Load(%q) = nil error, want failure", tc.yamlCfg)
+			}
+
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Load error = %q, want it to mention %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// TestLoad_TerminalZeroDurationsAccepted pins that 0 means "no bound" rather than "expire
+// immediately", and that turning both bounds off is a warning rather than a load failure.
+func TestLoad_TerminalZeroDurationsAccepted(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+terminal:
+  max_idle: 0
+  max_session_lifetime: 0
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.Terminal.MaxIdle != 0 || cfg.Terminal.MaxSessionLifetime != 0 {
+		t.Fatalf("MaxIdle = %v, MaxSessionLifetime = %v, want both 0",
+			cfg.Terminal.MaxIdle, cfg.Terminal.MaxSessionLifetime)
+	}
+
+	warnings := cfg.Warnings()
+	if len(warnings) != 1 {
+		t.Fatalf("Warnings() = %v, want exactly one", warnings)
+	}
+
+	if !strings.Contains(warnings[0], "terminal.max_idle") {
+		t.Errorf("warning = %q, want it to name terminal.max_idle", warnings[0])
+	}
+}
+
+// TestLoad_TerminalDisabledSkipsShellAndWarning pins that an operator who has turned terminals off
+// is not held to the shell list, and is not warned about bounds that cannot apply.
+func TestLoad_TerminalDisabledSkipsShellAndWarning(t *testing.T) {
+	t.Parallel()
+
+	yamlCfg := `
+terminal:
+  enabled: false
+  default_shells: []
+  max_idle: 0
+  max_session_lifetime: 0
+`
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(tmp)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if len(cfg.Warnings()) != 0 {
+		t.Errorf("Warnings() = %v, want none when terminal is disabled", cfg.Warnings())
+	}
 }
 
 func TestLoad_TerminalYAMLOverride(t *testing.T) {

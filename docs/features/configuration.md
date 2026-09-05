@@ -100,14 +100,35 @@ terminal:
   default_shells: ["/bin/bash", "/bin/sh"]
   max_idle: 30m
   max_session_lifetime: 4h
+  max_sessions: 32
+  max_sessions_per_owner: 8
+  max_sessions_per_agent: 8
   require_reauth: true
   record_metadata: true
 ```
 
-v0.3 enforces `terminal.enabled`, `terminal.default_shells`, and `terminal.max_session_lifetime`.
-`max_idle`, `require_reauth`, and `record_metadata` are accepted and validated but not yet
-enforced — idle timeout, re-authentication, and session metadata recording are deferred to v0.8
-(see [Terminal — current v0.3 implementation](observability/terminal.md#current-v03-implementation)).
+`terminal.enabled`, `terminal.default_shells`, and `terminal.max_session_lifetime` are enforced.
+`max_idle` and the three session limits are validated at load but only take effect once the
+session manager gains the idle clock and session reservation (v0.8 resumable terminal sessions).
+`require_reauth` and `record_metadata` remain unenforced and are deferred to the separate v0.8
+terminal security policy work (see
+[Terminal — current v0.3 implementation](observability/terminal.md#current-v03-implementation)).
+
+Validation rules:
+
+| Setting | Rule |
+| --- | --- |
+| `max_idle`, `max_session_lifetime` | must not be negative; `0` disables that bound |
+| `default_shells` | when `enabled: true`, at least one entry and no blank entry |
+| `max_sessions` | live sessions across the controller; must be `> 0` |
+| `max_sessions_per_owner` | live sessions for one identity; must be `> 0` and `<= max_sessions` |
+| `max_sessions_per_agent` | live sessions on one node; must be `> 0` and `<= max_sessions` |
+
+A session counts against all three limits while it is starting, attached, detached, or ending — a
+detached session still holds a PTY on its node. Setting `max_idle` and `max_session_lifetime` both
+to `0` on an enabled terminal logs a warning at startup: nothing expires a session by time, so a
+detached session lives until its agent or the controller restarts, or until `max_sessions` refuses
+new ones. To turn terminals off, set `terminal.enabled: false` rather than zeroing a limit.
 
 ### 13.2 Default Ports
 

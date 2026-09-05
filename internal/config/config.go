@@ -118,6 +118,13 @@ var errAuditSinkSyslogMissingAddress = errors.New(
 	"audit.sinks: syslog sink requires address (udp://host:port or tcp://host:port)",
 )
 
+// errTerminalShellsEmpty is returned when the terminal is enabled with no candidate shell: the
+// session manager walks default_shells to pick an interpreter, so an empty list makes every
+// session start fail at the node instead of at load.
+var errTerminalShellsEmpty = errors.New(
+	"terminal.default_shells: must list at least one shell when terminal.enabled is true",
+)
+
 // errPruneVolumesNeedAcknowledgement is returned when maintenance.prune.policy.volumes is enabled
 // without the matching acknowledgement string (maintenance.md §10.10, edge-cases.md §15.10).
 var errPruneVolumesNeedAcknowledgement = errors.New(
@@ -155,6 +162,9 @@ terminal:
   default_shells: ["/bin/bash", "/bin/sh"]
   max_idle: 30m
   max_session_lifetime: 4h
+  max_sessions: 32
+  max_sessions_per_owner: 8
+  max_sessions_per_agent: 8
   require_reauth: true
   record_metadata: true
 maintenance:
@@ -480,16 +490,35 @@ type TelemetryContainerConfig struct {
 	RestartRecentWindow time.Duration `koanf:"restart_recent_window"`
 }
 
-// TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3).
-// MaxIdle, RequireReauth, and RecordMetadata are accepted and validated but not yet enforced —
-// idle timeout, re-authentication, and session metadata recording are deferred to v0.8.
+// TerminalConfig controls browser terminal sessions (roadmap §16.3, v0.3; §16.8 for the resumable
+// sessions the limits below bound).
+//
+// Enforcement lags validation on purpose. Enabled, DefaultShells, and MaxSessionLifetime are
+// enforced today. MaxIdle and the three session limits are validated here but only become
+// effective once the session manager gains the idle clock and the session reservation
+// (v0.8 resumable terminal sessions). RequireReauth and RecordMetadata remain unenforced and are
+// deferred to the separate v0.8 terminal security policy work.
 type TerminalConfig struct {
 	Enabled            bool          `koanf:"enabled"`
 	DefaultShells      []string      `koanf:"default_shells"`
 	MaxIdle            time.Duration `koanf:"max_idle"`
 	MaxSessionLifetime time.Duration `koanf:"max_session_lifetime"`
-	RequireReauth      bool          `koanf:"require_reauth"`
-	RecordMetadata     bool          `koanf:"record_metadata"`
+
+	// MaxSessions caps live terminal sessions across the whole controller. A session counts
+	// while it is starting, attached, detached, or ending — a detached session still holds a
+	// PTY on its node, so it has to count against the cap just like an attached one.
+	MaxSessions int `koanf:"max_sessions"`
+
+	// MaxSessionsPerOwner caps live sessions for one identity, so a single operator cannot
+	// consume the controller-wide budget on their own.
+	MaxSessionsPerOwner int `koanf:"max_sessions_per_owner"`
+
+	// MaxSessionsPerAgent caps live sessions on one node, so a single node cannot be loaded
+	// with every session the controller allows.
+	MaxSessionsPerAgent int `koanf:"max_sessions_per_agent"`
+
+	RequireReauth  bool `koanf:"require_reauth"`
+	RecordMetadata bool `koanf:"record_metadata"`
 }
 
 // ImageScanModeMonitorOnly is the only supported mode for the image_scan job — scan jobs never
@@ -735,6 +764,24 @@ func Load(configPath string) (*Config, error) {
 	return &cfg, nil
 }
 
+// Warnings returns configuration that loads and runs but is unlikely to be what an operator
+// intended. It is deliberately separate from validation: none of these is severe enough to refuse
+// to start, and the controller cannot log them from Load anyway — the logger is configured from
+// the very config being loaded, so the caller emits these once logging is up.
+func (c *Config) Warnings() []string {
+	var warnings []string
+
+	if c.Terminal.Enabled && c.Terminal.MaxIdle == 0 && c.Terminal.MaxSessionLifetime == 0 {
+		warnings = append(warnings,
+			"terminal.max_idle and terminal.max_session_lifetime are both 0: "+
+				"terminal sessions are never expired by time and a detached session lives until "+
+				"its agent or the controller restarts, or terminal.max_sessions refuses new ones",
+		)
+	}
+
+	return warnings
+}
+
 // validateAll runs every section validator in turn.
 //
 // It is one function rather than a chain inline in Load because the chain is the whole of Load's
@@ -750,6 +797,7 @@ func validateAll(cfg *Config) error {
 		func() error { return validateInventory(&cfg.Inventory) },
 		func() error { return validateResources(&cfg.Resources) },
 		func() error { return validateEvents(&cfg.Events) },
+		func() error { return validateTerminal(&cfg.Terminal) },
 		func() error { return validateTasks(&cfg.Tasks) },
 		func() error { return validateServiceUpdateHistory(&cfg.ServiceUpdateHistory) },
 		func() error { return validateMetrics(&cfg.Metrics) },
@@ -761,6 +809,109 @@ func validateAll(cfg *Config) error {
 		err := validate()
 		if err != nil {
 			return err
+		}
+	}
+
+	return nil
+}
+
+// validateTerminal rejects a terminal policy that cannot be enforced.
+//
+// The durations are the two ways a session can be bounded in time and the three counters are the
+// three ways it can be bounded in number. A negative duration is rejected rather than clamped: it
+// reads as "no limit" to an operator and would behave as "expire immediately" to a timer, and
+// guessing which one was meant is worse than refusing to start. Zero is accepted and means the
+// bound is off, which is a legitimate choice for an isolated lab controller.
+//
+// The counters must be positive, because zero would mean the terminal feature is enabled and
+// every session start is refused — an operator who wants that sets terminal.enabled: false. The
+// per-owner and per-agent caps must not exceed the global cap, which would otherwise be a
+// silently dead setting.
+func validateTerminal(cfg *TerminalConfig) error {
+	err := validateTerminalDurations(cfg)
+	if err != nil {
+		return err
+	}
+
+	if cfg.Enabled {
+		err = validateTerminalShells(cfg.DefaultShells)
+		if err != nil {
+			return err
+		}
+	}
+
+	return validateTerminalLimits(cfg)
+}
+
+// validateTerminalDurations rejects a negative idle or lifetime bound.
+func validateTerminalDurations(cfg *TerminalConfig) error {
+	if cfg.MaxIdle < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"terminal.max_idle %q: must not be negative (0 disables the idle timeout)",
+			cfg.MaxIdle,
+		)
+	}
+
+	if cfg.MaxSessionLifetime < 0 {
+		return fmt.Errorf( //nolint:err113 // dynamic value from user config
+			"terminal.max_session_lifetime %q: must not be negative (0 disables the lifetime cap)",
+			cfg.MaxSessionLifetime,
+		)
+	}
+
+	return nil
+}
+
+// validateTerminalShells rejects a shell list that cannot produce a working session. The list is
+// only meaningful when the terminal is enabled, so the caller gates on that: an operator who has
+// turned the feature off should not have to keep a valid shell list around.
+func validateTerminalShells(shells []string) error {
+	if len(shells) == 0 {
+		return errTerminalShellsEmpty
+	}
+
+	for idx, shell := range shells {
+		if strings.TrimSpace(shell) == "" {
+			return fmt.Errorf( //nolint:err113 // dynamic value: index into user config
+				"terminal.default_shells[%d]: must not be empty",
+				idx,
+			)
+		}
+	}
+
+	return nil
+}
+
+// validateTerminalLimits rejects non-positive session counters and per-scope caps above the
+// controller-wide one.
+func validateTerminalLimits(cfg *TerminalConfig) error {
+	limits := []struct {
+		key   string
+		value int
+	}{
+		{"terminal.max_sessions", cfg.MaxSessions},
+		{"terminal.max_sessions_per_owner", cfg.MaxSessionsPerOwner},
+		{"terminal.max_sessions_per_agent", cfg.MaxSessionsPerAgent},
+	}
+
+	for _, limit := range limits {
+		if limit.value <= 0 {
+			return fmt.Errorf( //nolint:err113 // dynamic value from user config
+				"%s %d: must be greater than 0 (use terminal.enabled: false to disable terminals)",
+				limit.key,
+				limit.value,
+			)
+		}
+	}
+
+	for _, limit := range limits[1:] {
+		if limit.value > cfg.MaxSessions {
+			return fmt.Errorf( //nolint:err113 // dynamic values from user config
+				"%s %d: must not exceed terminal.max_sessions %d",
+				limit.key,
+				limit.value,
+				cfg.MaxSessions,
+			)
 		}
 	}
 

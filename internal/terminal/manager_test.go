@@ -195,6 +195,8 @@ func (f *fakeAuditor) recorded() []audit.Event {
 
 // setupManager returns a Manager backed by a real in-memory DB (seeded with one container
 // owned by testAgentID) and a fakeHub/fakeAuditor for assertions.
+//
+//nolint:gocritic // mirrors terminal.New's by-value TerminalConfig so tests pass literals inline
 func setupManager(
 	t *testing.T,
 	cfg config.TerminalConfig,

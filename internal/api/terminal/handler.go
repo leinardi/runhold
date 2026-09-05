@@ -61,6 +61,12 @@ type Handler struct {
 }
 
 // New creates a Handler.
+//
+// cfg is passed by value like every other config struct in the wiring (see server.New). The
+// session limits pushed TerminalConfig past gocritic's hugeParam threshold, and a pointer here
+// would hand the handler a config other code could mutate under it.
+//
+//nolint:gocritic // hugeParam: by-value config is the wiring convention, see above
 func New(mgr *terminal.Manager, cfg config.TerminalConfig) *Handler {
 	return &Handler{mgr: mgr, cfg: cfg}
 }
