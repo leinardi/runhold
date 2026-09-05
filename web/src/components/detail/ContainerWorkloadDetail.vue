@@ -34,10 +34,11 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Boxes, History, Layers, MapPin, ScrollText, Settings2 } from '@lucide/vue'
-import { containerKeys, getContainer, inspectContainer, listContainers, type Container } from '@/api/containers'
+import { containerKeys, inspectContainer, type Container } from '@/api/containers'
 import { auditKeys, listAuditEvents, type AuditEvent } from '@/api/audit'
 import type { Workload } from '@/api/workloads'
 import type { ComposeIdentity, StandaloneIdentity } from '@/lib/workloadId'
+import { useWorkloadInstances } from '@/composables/useWorkloadInstances'
 import {
   inspectEnvNames,
   inspectLogDriver,
@@ -78,43 +79,13 @@ const router = useRouter()
 
 const isCompose = computed(() => props.identity.kind === 'compose')
 
-// A Compose service is (agent, project, service) — the server filters on all three, because a
-// project name is not unique across nodes and a service name is not unique across projects.
-const listParams = computed(() =>
-  props.identity.kind === 'compose'
-    ? {
-        agentId: props.identity.agentId,
-        composeProject: props.identity.project,
-        composeService: props.identity.service,
-      }
-    : {},
-)
-
-const { data: composeInstances, isPending: composePending } = useQuery({
-  queryKey: computed(() => containerKeys.list(listParams.value)),
-  queryFn: ({ signal }) => listContainers(listParams.value, signal),
-  enabled: isCompose,
-})
-
-const standaloneId = computed(() =>
-  props.identity.kind === 'standalone' ? props.identity.containerId : '',
-)
-
-const { data: standaloneInstance, isPending: standalonePending } = useQuery({
-  queryKey: computed(() => containerKeys.detail(standaloneId.value)),
-  queryFn: ({ signal }) => getContainer(standaloneId.value, signal),
-  enabled: computed(() => !!standaloneId.value),
-})
-
-const instancesPending = computed(() =>
-  isCompose.value ? composePending.value : standalonePending.value,
-)
-
-const instances = computed<Container[]>(() => {
-  if (isCompose.value) return composeInstances.value?.items ?? []
-
-  return standaloneInstance.value ? [standaloneInstance.value] : []
-})
+// The same list the page's action bar reads, through the same query keys — see
+// useWorkloadInstances.
+const {
+  instances,
+  pending: instancesPending,
+  refresh: refreshInstances,
+} = useWorkloadInstances(() => props.identity)
 
 // One instance stands in for the group's runtime shape: inspecting every backing container would
 // fan out a request per instance on every page load. Which one is named in the section header, so
@@ -154,20 +125,6 @@ const activityEvents = computed<AuditEvent[]>(() =>
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
     .slice(0, 5),
 )
-
-// Re-reads the instance list from the server after a multi-instance run, so the run can say which
-// instances appeared or disappeared while it was working rather than absorbing the change.
-async function refreshInstances(): Promise<Container[]> {
-  if (props.identity.kind === 'compose') {
-    const page = await listContainers(listParams.value)
-
-    return page.items
-  }
-
-  const one = await getContainer(standaloneId.value)
-
-  return one ? [one] : []
-}
 
 const envNames = computed(() => inspectEnvNames(inspectData.value))
 const mounts = computed(() => inspectMounts(inspectData.value))
