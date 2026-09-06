@@ -34,8 +34,17 @@ export function useToast() {
     })
   }
 
-  function error(message: string) {
-    toast.error(message)
+  // Same options as success: a failure an operator can act on (a registry check that could not
+  // authenticate, say) is exactly where a link to the settings that fix it belongs.
+  // fallow-ignore-next-line complexity
+  function error(message: string, opts?: { actionLabel?: string; actionTo?: string; description?: string }) {
+    toast.error(message, {
+      description: opts?.description,
+      action:
+        opts?.actionLabel && opts?.actionTo
+          ? { label: opts.actionLabel, onClick: () => router.push(opts.actionTo!) }
+          : undefined,
+    })
   }
 
   return { success, error }

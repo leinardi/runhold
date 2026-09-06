@@ -23,7 +23,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { makeTestI18n } from '@/test/i18n'
 import ResourcesPage from './ResourcesPage.vue'
 import ConsumersPopover from '@/components/ConsumersPopover.vue'
-import { deleteNetwork, deleteVolume } from '@/api/mutations'
+import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
 const push = vi.fn()
@@ -306,11 +306,16 @@ describe('ResourcesPage consumer safety', () => {
     expect(rowNames).toEqual(['safe-net'])
   })
 
-  it('hides the safe-to-remove chip on the Images tab', () => {
+  // Images has no consumer-safety verdict, so it gets no safe-to-remove chip. It gets the one chip
+  // only it can answer instead: the rows whose last check failed.
+  it('swaps the safe-to-remove chip for Check failed on the Images tab', () => {
     route.params.type = 'images'
     queryItems.images = resourceFixtures.images
 
-    expect(mountPage().findAll('button.filter-chip')).toHaveLength(0)
+    const chips = mountPage().findAll('button.filter-chip')
+
+    expect(chips).toHaveLength(1)
+    expect(chips[0]!.text()).toContain('Check failed')
   })
 
   // An admin gets the action on every row: the reason a removal cannot proceed belongs in the
@@ -798,6 +803,139 @@ describe('ResourcesPage image release and size columns', () => {
 
 // The tables are lists, so they answer j/k (docs/features/ui/keyboard-shortcuts.md) — but a resource
 // has no detail page, so Enter opens nothing except the multi-arch expansion an image row carries.
+// The Images tab is the one place the console holds registry evidence, and the one place a check
+// can fail. Both facts have to be visible without reading every row.
+describe('ResourcesPage image check evidence', () => {
+  const checked = vi.mocked(checkImage)
+
+  // Only the fields the page reads; the rest of ImageCheckResult says nothing about this contract.
+  function checkResult(imageRef: string, failureClass?: string) {
+    return {
+      serviceId: 'svc-1',
+      serviceName: 'app',
+      imageRef,
+      updateState: failureClass ? 'auth-failed' : 'current',
+      policySource: 'default',
+      ...(failureClass ? { failureClass, failureDetail: 'registry authentication failed' } : {}),
+    } as Awaited<ReturnType<typeof checkImage>>[number]
+  }
+
+  const imageRows = [
+    {
+      imageRef: 'registry.example/same:1.0.0',
+      registry: 'registry.example',
+      updateState: 'current',
+      runningDigest: 'sha256:aaaaaaaaaaaa',
+      remoteDigest: 'sha256:aaaaaaaaaaaa',
+      lastCheckAt: '2026-09-01T10:00:00Z',
+      lastSuccessAt: '2026-09-01T10:00:00Z',
+      usedByServices: [],
+      usedByContainers: [],
+    },
+    {
+      imageRef: 'registry.example/moved:1.0.0',
+      registry: 'registry.example',
+      updateState: 'update-available',
+      runningDigest: 'sha256:aaaaaaaaaaaa',
+      remoteDigest: 'sha256:bbbbbbbbbbbb',
+      lastCheckAt: '2026-09-01T10:00:00Z',
+      lastSuccessAt: '2026-09-01T10:00:00Z',
+      usedByServices: [],
+      usedByContainers: [],
+    },
+    {
+      imageRef: 'registry.example/blind:1.0.0',
+      registry: 'registry.example',
+      updateState: 'auth-failed',
+      runningDigest: 'sha256:aaaaaaaaaaaa',
+      failureClass: 'auth',
+      failureDetail: 'registry authentication failed',
+      lastCheckAt: '2026-09-01T10:00:00Z',
+      usedByServices: [],
+      usedByContainers: [],
+    },
+  ]
+
+  beforeEach(() => {
+    route.params.type = 'images'
+    queryItems.images = imageRows
+    checked.mockReset()
+  })
+
+  it('reads a matching remote digest as same and a differing one as a digest', () => {
+    const cells = mountPage().findAll('tbody td[data-label="Remote digest"] span')
+
+    expect(cells[0]!.text()).toBe('same')
+    expect(cells[0]!.classes()).not.toContain('diff')
+    expect(cells[1]!.text()).toBe('sha256:bbbbbbbbbbbb')
+    expect(cells[1]!.classes()).toContain('diff')
+  })
+
+  // An absent answer must never read as "same": nobody knows what the registry holds.
+  it('reads an absent remote digest as absent, with the reason', () => {
+    const cell = mountPage().findAll('tbody td[data-label="Remote digest"] span')[2]!
+
+    expect(cell.text()).toBe('—')
+    expect(cell.classes()).toContain('none')
+    expect(cell.attributes('title')).toContain('registry authentication failed')
+  })
+
+  it('tones the last-checked time by the last check outcome, not by whether one ever succeeded', () => {
+    const cells = mountPage().findAll('tbody td[data-label="Last checked"] .lc')
+
+    expect(cells[0]!.classes()).not.toContain('fail')
+    expect(cells[2]!.classes()).toContain('fail')
+  })
+
+  it('narrows to the rows whose check failed', async () => {
+    const wrapper = mountPage()
+    const chip = wrapper.findAll('button.filter-chip')[0]!
+
+    expect(chip.text()).toContain('1')
+
+    await chip.trigger('click')
+
+    const rows = wrapper.findAll('tbody > tr > th.rowhead').map((cell) => cell.text())
+    expect(rows).toEqual(['registry.example/blind:1.0.0'])
+  })
+
+  it('shows check progress on the button and settles on done', async () => {
+    // Held open on purpose: a check that resolves in the same tick never renders its running state,
+    // which is the state this test exists to pin.
+    let finish: (results: unknown[]) => void = () => {}
+    checked.mockReturnValue(new Promise((resolve) => { finish = resolve as typeof finish }))
+
+    const wrapper = mountPage()
+
+    await wrapper.findAll('td.col-actions button')[0]!.trigger('click')
+    await nextTick()
+
+    expect(wrapper.findAll('td.col-actions button')[0]!.classes()).toContain('is-running')
+
+    finish([checkResult('registry.example/same:1.0.0')])
+    await flushPromises()
+
+    expect(wrapper.findAll('td.col-actions button')[0]!.classes()).toContain('is-done')
+  })
+
+  // A failed check returns to idle rather than to a dead button: the reason is in the toast and in
+  // the row, and the next move is to try again.
+  it('returns the button to idle when the check fails', async () => {
+    checked.mockResolvedValue([checkResult('registry.example/blind:1.0.0', 'auth')])
+
+    const wrapper = mountPage()
+    const button = wrapper.findAll('td.col-actions button')[2]!
+
+    await button.trigger('click')
+    await flushPromises()
+
+    const settled = wrapper.findAll('td.col-actions button')[2]!
+    expect(settled.classes()).not.toContain('is-running')
+    expect(settled.classes()).not.toContain('is-done')
+    expect(settled.attributes('disabled')).toBeUndefined()
+  })
+})
+
 describe('ResourcesPage keyboard list navigation', () => {
   it('walks the rows of the tab that is showing', async () => {
     route.params.type = 'volumes'

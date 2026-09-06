@@ -71,8 +71,8 @@
         "usedBy": "Used by",
         "actions": "Actions"
       },
-      "recheck": "Recheck",
-      "recheckTitle": "Trigger a fresh registry digest check for this image",
+      "recheck": "Re-check for updates",
+      "recheckTitle": "Re-check for updates",
       "anonymousLabel": "anon",
       "anonymousTooltip": "Resolved anonymously — no credential configured for this registry.",
       "lastSuccessAtTooltip": "Last successful check: {when}",
@@ -84,7 +84,19 @@
       "platform": "Platform",
       "platforms": "Platforms",
       "digest": "Digest",
-      "node": "Node"
+      "node": "Node",
+      "recheckPinnedTitle": "Re-check for updates — policy skips this tag; a check still reports what it resolves to",
+      "recheckRunning": "Checking registry…",
+      "recheckRunningLabel": "Checking registry",
+      "recheckDone": "Check complete",
+      "checking": "checking…",
+      "monitorOnly": "Checks are monitor-only — re-checking reads the registry and never changes what is running.",
+      "remoteSame": "same",
+      "remoteSameTitle": "Registry resolves to the digest already running.",
+      "remoteDiffTitle": "Registry resolves this reference to a different digest — a refresh would move to it.",
+      "remoteNoneTitle": "No answer — {reason}",
+      "remoteNotResolved": "Not resolved",
+      "checkFailedChip": "Check failed"
     },
     "action": {
       "inspect": "Inspect",
@@ -142,6 +154,7 @@
       "blocked": {
         "inUse": "Still in use by the consumers listed above — remove or detach them first."
       }
-    }
+    },
+    "actionsForAriaLabel": "Actions for {name}"
   }
 }

@@ -34,8 +34,10 @@
     },
     "images": {
       "recheckDone": "Image check complete — {count} service(s) checked",
-      "recheckPartialFailure": "{count} of {total} service(s) had registry failures",
-      "recheckError": "Image check failed"
+      "recheckError": "Image check failed",
+      "recheckFailedFor": "Check failed for {ref}",
+      "recheckFailedDetail": "{reason} — Runhold can't see whether an update exists.",
+      "registrySettings": "Registry settings"
     },
     "node": {
       "pruneStarted": "Pruning {name}"

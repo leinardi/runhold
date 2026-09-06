@@ -497,6 +497,35 @@
   border-color: transparent;
 }
 
+/* Inline progress ON the button, never a modal, for a read-only action that changes nothing:
+   idle -> checking -> done (states.md). The running and done states are not clickable, but they
+   stay in the toolbar so the row never reflows mid-check. */
+.iconact.is-running {
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.iconact.is-done {
+  color: var(--ok-fg);
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  pointer-events: none;
+}
+
+.m-spin {
+  animation: m-spin 0.9s linear infinite;
+}
+
+@keyframes m-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-spin {
+    animation: none;
+  }
+}
+
 /* Touch-friendly card action button (≥36px hit area). */
 .cardact {
   width: 36px;

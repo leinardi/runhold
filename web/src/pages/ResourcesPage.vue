@@ -18,18 +18,19 @@
   -->
 
 <script setup lang="ts">
-import { ref, computed, watch, useTemplateRef, type ComponentPublicInstance } from 'vue'
+import { ref, computed, watch, onBeforeUnmount, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, EyeOff, FilterX, RefreshCw, Check, Shield } from '@lucide/vue'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, Eye, EyeOff, FilterX, RefreshCw, Loader, Check, Lock, Shield } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
-import { imageKeys, listImages } from '@/api/images'
+import { imageKeys, listImages, type Image } from '@/api/images'
 import { checkImage } from '@/api/mutations'
 import { useToast } from '@/composables/useToast'
 import UpdateBadge from '@/components/UpdateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import FilterBar from '@/components/FilterBar.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import SafeToRemoveCell from '@/components/SafeToRemoveCell.vue'
 import ConsumersPopover from '@/components/ConsumersPopover.vue'
@@ -87,6 +88,9 @@ const searchQuery = ref(searchQueryFromRoute())
 // Safe-to-remove filter. Hidden on Images, which has no consumer-safety answer — assess
 // removability there from Used by and Policy instead (resources.md).
 const safeOnly = ref(false)
+// Check-failed filter, Images only: a failed check is the row an operator is looking for on a tab
+// long enough that scanning the Failure column for one is not a plan.
+const failedOnly = ref(false)
 const sortKey = ref<string | null>(null)
 const sortDir = ref<SortDir>(null)
 
@@ -96,6 +100,7 @@ watch(
     activeTab.value = tabFromRouteParam(value)
     searchQuery.value = searchQueryFromRoute()
     safeOnly.value = false
+    failedOnly.value = false
     sortKey.value = null
     sortDir.value = null
   },
@@ -121,18 +126,89 @@ function toggleImageExpand(ref: string) {
   expandedImageRefs.value = next
 }
 
+// A check reads the registry and changes nothing on any node, so it needs no confirmation and its
+// progress belongs on the button rather than in a modal: idle -> checking -> done, and back to idle
+// so it can be run again. states.md.
+type CheckState = 'running' | 'done'
+
+const checkStates = ref<Record<string, CheckState>>({})
+const DONE_LINGER_MS = 2600
+const doneTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+onBeforeUnmount(() => {
+  for (const timer of doneTimers.values()) clearTimeout(timer)
+  doneTimers.clear()
+})
+
+function settleCheck(imageRef: string, ok: boolean) {
+  if (!ok) {
+    // A failed check returns to idle, not to a dead "failed" button: the reason is in the toast and
+    // in the row's own Failure column, and the operator's next move is to try again.
+    delete checkStates.value[imageRef]
+
+    return
+  }
+
+  checkStates.value[imageRef] = 'done'
+  doneTimers.set(imageRef, setTimeout(() => {
+    delete checkStates.value[imageRef]
+    doneTimers.delete(imageRef)
+  }, DONE_LINGER_MS))
+}
+
 async function handleRecheckImage(imageRef: string) {
+  if (checkStates.value[imageRef]) return
+
+  checkStates.value[imageRef] = 'running'
+
   try {
     const results = await checkImage(imageRef)
     void queryClient.invalidateQueries({ queryKey: imageKeys.all })
     const failed = results.filter((r) => r.failureClass)
     if (failed.length > 0) {
-      toast.error(t('toast.images.recheckPartialFailure', { count: failed.length, total: results.length }))
+      settleCheck(imageRef, false)
+      toast.error(t('toast.images.recheckFailedFor', { ref: imageRef }), {
+        description: t('toast.images.recheckFailedDetail', {
+          reason: failed[0]?.failureDetail ?? failed[0]?.failureClass ?? '',
+        }),
+        actionLabel: t('toast.images.registrySettings'),
+        actionTo: '/settings',
+      })
     } else {
+      settleCheck(imageRef, true)
       toast.success(t('toast.images.recheckDone', { count: results.length }))
     }
   } catch {
-    toast.error(t('toast.images.recheckError'))
+    settleCheck(imageRef, false)
+    toast.error(t('toast.images.recheckError'), {
+      actionLabel: t('toast.images.registrySettings'),
+      actionTo: '/settings',
+    })
+  }
+}
+
+// The evidence behind the Update verdict. Same-as-running is deliberately quiet; a differing digest
+// carries the warn tone the forensics vocabulary uses; and no answer at all — the policy skipped the
+// check, or it failed — reads as absent, never as "same".
+function remoteDigestCell(img: Image): { text: string, cls: string, title: string } {
+  if (!img.remoteDigest) {
+    return {
+      text: '—',
+      cls: 'dg none',
+      title: img.failureDetail
+        ? t('resources.images.remoteNoneTitle', { reason: img.failureDetail })
+        : t('resources.images.remoteNotResolved'),
+    }
+  }
+
+  const differs = img.remoteDigest !== img.runningDigest
+
+  return {
+    text: differs ? img.remoteDigest.slice(0, 19) : t('resources.images.remoteSame'),
+    cls: differs ? 'dg diff' : 'dg',
+    title: differs
+      ? t('resources.images.remoteDiffTitle')
+      : t('resources.images.remoteSameTitle'),
   }
 }
 
@@ -172,13 +248,16 @@ const tabCounts = computed(() => ({
   images: images.value.length,
 }))
 
+const failedCount = computed(() => images.value.filter((img) => !!img.failureClass).length)
+
 const filteredImages = computed(() =>
   images.value.filter(
     (img) =>
-      !ql.value ||
-      img.imageRef.toLowerCase().includes(ql.value) ||
-      (img.updateState ?? '').toLowerCase().includes(ql.value) ||
-      (img.policySource ?? '').toLowerCase().includes(ql.value),
+      (!failedOnly.value || !!img.failureClass) &&
+      (!ql.value ||
+        img.imageRef.toLowerCase().includes(ql.value) ||
+        (img.updateState ?? '').toLowerCase().includes(ql.value) ||
+        (img.policySource ?? '').toLowerCase().includes(ql.value)),
   ),
 )
 
@@ -354,13 +433,17 @@ function changeTab(id: ResTab) {
   activeTab.value = id
   searchQuery.value = ''
   safeOnly.value = false
+  failedOnly.value = false
   void router.push(`/resources/${id}`)
 }
 
 function clearFilters() {
   searchQuery.value = ''
   safeOnly.value = false
+  failedOnly.value = false
 }
+
+const hasFilters = computed(() => searchQuery.value !== '' || safeOnly.value || failedOnly.value)
 
 // The Used by count is only meaningful when the evidence behind it was complete. Under `unknown`
 // the list may be missing entries, so a bare "0" beside an "Unknown" verdict would read as a
@@ -564,11 +647,12 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
       </div>
     </div>
 
-    <!-- Filter bar -->
-    <div
-      class="filterbar"
-      role="group"
-      :aria-label="t('resources.page.filterAriaLabel', { tab: activeTab })"
+    <FilterBar
+      :label="t('resources.page.filterAriaLabel', { tab: activeTab })"
+      :shown="currentRows"
+      :total="totalRows"
+      :dirty="hasFilters"
+      @clear="clearFilters"
     >
       <SearchInput
         ref="searchRef"
@@ -577,6 +661,9 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
         variant="filter"
         :max-width="240"
       />
+      <!-- Both chips are role 4: an independent boolean narrowing, not one value out of many. Each
+           belongs to the tabs that can answer it — Images has no consumer-safety verdict, and only
+           Images records a failed check. -->
       <FilterChip
         v-if="supportsSafeFilter"
         :active="safeOnly"
@@ -586,8 +673,16 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
         <Check :size="13" />
         {{ t('resources.safety.filterChip') }}
       </FilterChip>
-      <span class="fb-count">{{ currentRows }} {{ t('common.of') }} {{ totalRows }}</span>
-    </div>
+      <FilterChip
+        v-if="activeTab === 'images'"
+        :active="failedOnly"
+        :count="failedCount"
+        @click="failedOnly = !failedOnly"
+      >
+        <Lock :size="13" />
+        {{ t('resources.images.checkFailedChip') }}
+      </FilterChip>
+    </FilterBar>
 
     <!-- Networks -->
     <template v-if="activeTab === 'networks'">
@@ -1265,8 +1360,17 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
         v-else
         class="card resource-table-card"
       >
+        <!-- Said once, above the table, rather than on every re-check button: the whole tab is
+             read-only, and a check that changed something would be the one thing it must not do. -->
+        <div class="res-note">
+          <Eye
+            :size="14"
+            :stroke-width="1.75"
+          />
+          {{ t('resources.images.monitorOnly') }}
+        </div>
         <TableScrollWrap>
-          <table class="tbl flip">
+          <table class="tbl flip imgtbl">
             <thead>
               <tr>
                 <SortTh
@@ -1453,25 +1557,41 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                   >
                     {{ img.runningDigest ? img.runningDigest.slice(0, 19) : '—' }}
                   </td>
-                  <td
-                    :data-label="t('resources.images.col.remoteDigest')"
-                    class="mono faint"
-                  >
-                    {{ img.remoteDigest ? img.remoteDigest.slice(0, 19) : '—' }}
+                  <td :data-label="t('resources.images.col.remoteDigest')">
+                    <span
+                      :class="remoteDigestCell(img).cls"
+                      :title="remoteDigestCell(img).title"
+                    >{{ remoteDigestCell(img).text }}</span>
                   </td>
-                  <td
-                    :data-label="t('resources.images.col.lastCheckAt')"
-                    class="faint"
-                  >
-                    <template v-if="img.lastCheckAt">
-                      <div>{{ new Date(img.lastCheckAt).toLocaleString() }}</div>
+                  <td :data-label="t('resources.images.col.lastCheckAt')">
+                    <span
+                      v-if="checkStates[img.imageRef] === 'running'"
+                      class="lc checking"
+                      aria-live="polite"
+                    >
+                      <Loader
+                        :size="12"
+                        class="m-spin"
+                        aria-hidden="true"
+                      />{{ t('resources.images.checking') }}
+                    </span>
+                    <template v-else-if="img.lastCheckAt">
+                      <!-- Toned by the LAST check's outcome, not by whether one ever succeeded: a
+                           timestamp that reads as fresh while the check behind it failed is how an
+                           operator concludes there is no update when nobody knows. -->
+                      <div :class="['lc', { fail: !!img.failureClass }]">
+                        {{ new Date(img.lastCheckAt).toLocaleString() }}
+                      </div>
                       <div class="last-success-sub">
                         {{ img.lastSuccessAt
                           ? t('resources.images.lastSuccessAtTooltip', { when: new Date(img.lastSuccessAt).toLocaleString() })
                           : t('resources.images.lastSuccessAtNever') }}
                       </div>
                     </template>
-                    <span v-else>—</span>
+                    <span
+                      v-else
+                      class="lc none"
+                    >—</span>
                   </td>
                   <td
                     :data-label="t('resources.images.col.usedBy')"
@@ -1483,14 +1603,45 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                     :data-label="t('resources.images.col.actions')"
                     class="col-actions"
                   >
-                    <button
-                      class="recheck-btn"
-                      :title="t('resources.images.recheckTitle')"
-                      @click.stop="handleRecheckImage(img.imageRef)"
+                    <div
+                      class="qa"
+                      role="toolbar"
+                      :aria-label="t('resources.actionsForAriaLabel', { name: img.imageRef })"
                     >
-                      <RefreshCw :size="13" />
-                      {{ t('resources.images.recheck') }}
-                    </button>
+                      <button
+                        v-if="checkStates[img.imageRef] === 'running'"
+                        class="iconact is-running"
+                        disabled
+                        aria-live="polite"
+                        :title="t('resources.images.recheckRunning')"
+                        :aria-label="t('resources.images.recheckRunningLabel')"
+                      >
+                        <Loader
+                          :size="15"
+                          class="m-spin"
+                        />
+                      </button>
+                      <button
+                        v-else-if="checkStates[img.imageRef] === 'done'"
+                        class="iconact is-done"
+                        disabled
+                        :title="t('resources.images.recheckDone')"
+                        :aria-label="t('resources.images.recheckDone')"
+                      >
+                        <Check :size="15" />
+                      </button>
+                      <button
+                        v-else
+                        class="iconact"
+                        :title="img.updateState === 'pinned'
+                          ? t('resources.images.recheckPinnedTitle')
+                          : t('resources.images.recheckTitle')"
+                        :aria-label="t('resources.images.recheck')"
+                        @click.stop="handleRecheckImage(img.imageRef)"
+                      >
+                        <RefreshCw :size="15" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
                 <!-- Multi-arch expansion row -->
@@ -1711,23 +1862,38 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
   text-align: left;
 }
 
-.recheck-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  background: none;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 2px var(--space-2);
-  font-size: var(--text-micro);
+/* Digest evidence. Same-as-running is quiet on purpose; a differing digest borrows the warn tone
+   the forensics vocabulary uses for a diff; and an absent answer is faint, never "same". */
+.imgtbl .dg {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
   color: var(--fg-muted);
-  cursor: pointer;
   white-space: nowrap;
 }
 
-.recheck-btn:hover {
-  background: var(--surface-3);
-  color: var(--fg);
+.imgtbl .dg.diff {
+  color: var(--warn-fg);
+}
+
+.imgtbl .dg.none {
+  color: var(--fg-faint);
+}
+
+.imgtbl .lc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-caption);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+
+.imgtbl .lc.fail {
+  color: var(--danger-fg);
+}
+
+.imgtbl .lc.none {
+  color: var(--fg-faint);
 }
 
 .multiarch-row td {
