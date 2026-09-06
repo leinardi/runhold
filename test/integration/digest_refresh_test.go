@@ -65,7 +65,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 	pushTestImage(t, semverRef, "version=1.2.3\n")
 
 	// In-process controller. Uses registry.New(nil,0) which talks HTTP to loopback.
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	// Deploy Swarm services inside DinD. Tasks will fail to pull (DinD cannot reach
 	// 127.0.0.1:PORT on the host) but the service specs are accepted immediately.

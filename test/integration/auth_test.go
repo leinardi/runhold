@@ -23,19 +23,13 @@ package integration_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 )
 
 // TestAuth_RolesAndTokens exercises viewer and admin RBAC with api_tokens mode.
@@ -48,47 +42,19 @@ func TestAuth_RolesAndTokens(t *testing.T) {
 	require.NoError(t, os.WriteFile(viewerTokFile, []byte("viewer-tok"), 0o600))
 	require.NoError(t, os.WriteFile(adminTokFile, []byte("admin-tok"), 0o600))
 
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err)
-
-	queries := db.New(sqlDB)
-	auditor := audit.New(queries)
-
-	authCfg := config.AuthConfig{
-		BootstrapToken: testBootstrapToken,
-		Mode:           config.AuthModeAPITokens,
-		APITokens: []config.APITokenAuthConfig{
-			{Name: "viewer", Role: "viewer", TokenFile: viewerTokFile},
-			{Name: "admin", Role: "admin", TokenFile: adminTokFile},
+	fix, _ := newController(t, &controllerOpts{
+		auth: &config.AuthConfig{
+			BootstrapToken: testBootstrapToken,
+			Mode:           config.AuthModeAPITokens,
+			APITokens: []config.APITokenAuthConfig{
+				{Name: "viewer", Role: "viewer", TokenFile: viewerTokFile},
+				{Name: "admin", Role: "admin", TokenFile: adminTokFile},
+			},
 		},
-	}
+	})
 
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
-	)
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	cli := testSrv.Client()
-	baseURL := testSrv.URL
+	cli := fix.client
+	baseURL := fix.baseURL
 
 	t.Run("viewer_can_list_agents", func(subT *testing.T) {
 		status := requestWithToken(subT, cli, baseURL, http.MethodGet, "/api/agents", "viewer-tok")

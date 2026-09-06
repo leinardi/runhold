@@ -77,7 +77,11 @@ func TestMaintenance_Jobs(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	svcID := deploySwarmService(t, cluster, floatingRef, "v04-app")
 

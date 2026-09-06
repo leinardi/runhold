@@ -65,7 +65,7 @@ func TestRelease_Detection(t *testing.T) {
 
 	runningRef := regAddr + "/test/app:1.2.3"
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	svcID := deploySwarmService(t, cluster, runningRef, "v07-release")
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
@@ -323,14 +323,16 @@ func TestRelease_PrivateRegistry(t *testing.T) {
 	t.Setenv("RUNHOLD_TEST_REGISTRY_PASSWORD", password)
 
 	t.Run("with_a_credential_the_tags_are_listed", func(subT *testing.T) {
-		fix := newControllerWithRegistries(subT, []config.RegistryConfig{{
-			Host: authAddr,
-			Auth: config.RegistryAuthConfig{
-				Type:        "env",
-				UsernameEnv: "RUNHOLD_TEST_REGISTRY_USER",
-				PasswordEnv: "RUNHOLD_TEST_REGISTRY_PASSWORD",
-			},
-		}})
+		fix, _ := newController(subT, &controllerOpts{
+			registries: []config.RegistryConfig{{
+				Host: authAddr,
+				Auth: config.RegistryAuthConfig{
+					Type:        "env",
+					UsernameEnv: "RUNHOLD_TEST_REGISTRY_USER",
+					PasswordEnv: "RUNHOLD_TEST_REGISTRY_PASSWORD",
+				},
+			}},
+		})
 
 		seedReleaseService(subT, fix, "svc-private", runningRef)
 
@@ -343,7 +345,7 @@ func TestRelease_PrivateRegistry(t *testing.T) {
 	})
 
 	t.Run("without_one_the_listing_fails_rather_than_reporting_none", func(subT *testing.T) {
-		fix := newControllerWithRegistries(subT, nil)
+		fix, _ := newController(subT, nil)
 
 		seedReleaseService(subT, fix, "svc-private", runningRef)
 

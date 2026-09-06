@@ -72,7 +72,11 @@ func TestPrune_ScheduledJob(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	launchAgentPerNode(t, fix)
 
@@ -304,7 +308,11 @@ func TestPrune_LockedByDigestRefresh(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -426,7 +434,11 @@ func TestPrune_NodeOnRequest(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -548,7 +560,11 @@ func TestPrune_NodeOfflineAgentIsRefused(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 

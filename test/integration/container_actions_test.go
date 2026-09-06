@@ -39,7 +39,7 @@ import (
 func TestActions_RestartRemove(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	dockerServiceID := fixtures.DeployNginxReplicated(t, cluster)
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -115,7 +115,7 @@ func TestActions_RestartRemove(t *testing.T) {
 func TestActions_ProtectLabel(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	t.Run("service_remove_blocked_by_protect_label", func(subT *testing.T) {
 		realAgentID, _ := fix.enroll(subT, testBootstrapToken, "protect-svc-node")

@@ -24,7 +24,6 @@ package integration_test
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
@@ -37,12 +36,8 @@ import (
 	"github.com/leinardi/runhold/internal/agent/executor"
 	"github.com/leinardi/runhold/internal/agent/logstream"
 	"github.com/leinardi/runhold/internal/agent/termsession"
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dockerclient"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 	agentTransport "github.com/leinardi/runhold/internal/transport/agent"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -73,37 +68,7 @@ func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 	t.Cleanup(cancel)
 
 	// In-process controller.
-	sqlDB, err := db.Open(ctx, ":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	dbMigrateErr := db.Migrate(ctx, sqlDB)
-	require.NoError(t, dbMigrateErr)
-
-	queries := db.New(sqlDB)
-	auditor := audit.New(queries)
-
-	srv := server.New(
-		config.ServerConfig{},
-		config.AuthConfig{BootstrapToken: testBootstrapToken},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-	fix := &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}
+	fix, _ := newController(t, nil)
 
 	// Enroll using a hostname that has no real Docker daemon behind it.
 	hostname := "docker-unavailable-host"
@@ -134,7 +99,7 @@ func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 	termMgr := termsession.New(dockerCli)
 
 	agentClient := agentTransport.New(
-		testSrv.URL,
+		fix.baseURL,
 		agentID,
 		rawToken,
 		hello,
@@ -223,9 +188,12 @@ func TestAgent_PingPongKeepsSessionOnline(t *testing.T) {
 		sampleEvery = 200 * time.Millisecond
 	)
 
-	fix := newControllerWithAgents(t, testBootstrapToken, config.AgentsConfig{
-		PingInterval: pingInterval,
-		PingTimeout:  pingTimeout,
+	fix, _ := newController(t, &controllerOpts{
+		debugEndpoints: true,
+		agents: config.AgentsConfig{
+			PingInterval: pingInterval,
+			PingTimeout:  pingTimeout,
+		},
 	})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)

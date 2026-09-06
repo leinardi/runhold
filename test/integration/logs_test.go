@@ -44,7 +44,7 @@ import (
 func TestLogs_Basic(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	// A global service guarantees a running task on the manager node,
 	// which the manager agent will collect into inventory.
@@ -147,7 +147,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		)
 		containerID := waitContainerID(subT, cluster, svcID)
 
-		fix := newController(subT, testBootstrapToken)
+		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
 		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)
@@ -210,7 +210,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 
 		waitDockerLogsContain(subT, cluster, containerID, "after")
 
-		fix := newController(subT, testBootstrapToken)
+		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
 		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)
@@ -289,7 +289,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		)
 		containerID := waitContainerID(subT, cluster, svcID)
 
-		fix := newController(subT, testBootstrapToken)
+		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
 		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)

@@ -70,7 +70,12 @@ func TestNotifications_WebhookBatchAndDedup(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceControllerWithNotifications(t, testBootstrapToken, maintCfg, notifCfg)
+	fix, _ := newController(t, &controllerOpts{
+		maintenance:        maintCfg,
+		notifications:      notifCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	// One agent per node: a node with no agent bound to it makes its prune target fail, and a run
 	// with a failed target classifies as prune.failed rather than the prune.completed this route
@@ -197,9 +202,11 @@ func TestNotifications_ServiceUpdateFailed(t *testing.T) {
 		},
 	}
 
-	fix, _ := newMaintenanceControllerWithNotifications(
-		t, testBootstrapToken, config.MaintenanceConfig{}, notifCfg,
-	)
+	fix, _ := newController(t, &controllerOpts{
+		notifications:      notifCfg,
+		startMaintenance:   true,
+		startNotifications: true,
+	})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)

@@ -151,7 +151,7 @@ func TestCompose_DigestRefresh(t *testing.T) {
 			"down", "--volumes", "--remove-orphans", "--timeout", "1")
 	})
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchComposeAgent(t, fix.baseURL, agentID, rawToken, dockerHost, projects, dockerConfig)
 
@@ -302,7 +302,7 @@ func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 	createComposeContainer(t, rawCli,
 		testenv.ResourceName(cluster.Spec.EnvID, "unconfigured-web-1"), project, "web", floating)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 
 	// No compose_projects at all: the agent can say nothing about a project it was never told about.

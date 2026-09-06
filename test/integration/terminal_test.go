@@ -26,7 +26,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
@@ -38,11 +37,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -55,7 +51,7 @@ func setupTerminalController(
 ) *ctrlFixture {
 	t.Helper()
 
-	fix := newControllerWithTerminal(t, termCfg)
+	fix, _ := newController(t, &controllerOpts{terminal: termCfg})
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 	waitControllerHasContainer(t, fix, containerID)
@@ -299,50 +295,29 @@ func TestTerminal_Session(t *testing.T) {
 		require.NoError(subT, os.WriteFile(viewerTokFile, []byte("term-viewer-tok"), 0o600))
 		require.NoError(subT, os.WriteFile(adminTokFile, []byte("term-admin-tok"), 0o600))
 
-		sqlDB, err := db.Open(subT.Context(), ":memory:")
-		require.NoError(subT, err)
-		subT.Cleanup(func() { _ = sqlDB.Close() })
-		require.NoError(subT, db.Migrate(subT.Context(), sqlDB))
-
-		queries := db.New(sqlDB)
-		auditor := audit.New(queries)
-
-		authCfg := config.AuthConfig{
-			BootstrapToken: testBootstrapToken,
-			Mode:           config.AuthModeAPITokens,
-			APITokens: []config.APITokenAuthConfig{
-				{Name: "viewer", Role: "viewer", TokenFile: viewerTokFile},
-				{Name: "admin", Role: "admin", TokenFile: adminTokFile},
+		viewerFix, _ := newController(subT, &controllerOpts{
+			auth: &config.AuthConfig{
+				BootstrapToken: testBootstrapToken,
+				Mode:           config.AuthModeAPITokens,
+				APITokens: []config.APITokenAuthConfig{
+					{Name: "viewer", Role: "viewer", TokenFile: viewerTokFile},
+					{Name: "admin", Role: "admin", TokenFile: adminTokFile},
+				},
 			},
-		}
-
-		srv := server.New(
-			config.ServerConfig{},
-			authCfg,
-			config.ImageConfig{},
-			config.TerminalConfig{
+			terminal: config.TerminalConfig{
 				Enabled:             true,
 				DefaultShells:       []string{"/bin/sh"},
 				MaxSessions:         8,
 				MaxSessionsPerOwner: 8,
 				MaxSessionsPerAgent: 8,
 			},
-			config.MaintenanceConfig{},
-			config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-			config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-			config.NotificationsConfig{},
-			config.MetricsConfig{},
-			config.AgentsConfig{},
-			config.TelemetryConfig{},
-			nil,
-			auditor,
-			queries,
-			registry.New(nil, 0),
-		)
-		testSrv := httptest.NewServer(srv.Handler())
-		subT.Cleanup(testSrv.Close)
+		})
 
-		wsURL := terminalWSURL(testSrv.URL, "irrelevant", url.Values{"token": {"term-viewer-tok"}})
+		wsURL := terminalWSURL(
+			viewerFix.baseURL,
+			"irrelevant",
+			url.Values{"token": {"term-viewer-tok"}},
+		)
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 10*time.Second)
 		defer wsCancel()
 
@@ -359,9 +334,12 @@ func TestTerminal_Session(t *testing.T) {
 	})
 
 	t.Run("disabled_forbidden", func(subT *testing.T) {
-		fix := newControllerWithTerminal(subT, config.TerminalConfig{Enabled: false})
+		disabledFix, _ := newController(
+			subT,
+			&controllerOpts{terminal: config.TerminalConfig{Enabled: false}},
+		)
 
-		wsURL := terminalWSURL(fix.baseURL, "irrelevant", nil)
+		wsURL := terminalWSURL(disabledFix.baseURL, "irrelevant", nil)
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 10*time.Second)
 		defer wsCancel()
 

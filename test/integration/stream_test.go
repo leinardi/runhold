@@ -39,7 +39,7 @@ import (
 func TestStream_InventoryEvents(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
 
@@ -86,7 +86,7 @@ func TestStream_InventoryEvents(t *testing.T) {
 func TestStream_DockerEvents(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)

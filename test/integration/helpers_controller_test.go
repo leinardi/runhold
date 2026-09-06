@@ -56,72 +56,51 @@ type ctrlFixture struct {
 	client  *http.Client
 }
 
-// newController spins up an in-process controller backed by an in-memory SQLite DB.
-// Auth mode is empty (passthrough admin) so all routes are accessible.
-func newController(t *testing.T, bootstrapTok string) *ctrlFixture {
-	t.Helper()
+// controllerOpts is what a test needs of a controller that differs from the defaults. It is passed
+// by pointer because it embeds several config structs — config.TerminalConfig on its own is
+// already heavy enough that gocritic's hugeParam has to be silenced for it — and nil means every
+// default. Every flag defaults to false, so nothing is implicitly turned on and each caller states
+// what it needs.
+type controllerOpts struct {
+	// auth is the auth configuration. nil means {BootstrapToken: testBootstrapToken}, which is
+	// passthrough admin.
+	auth          *config.AuthConfig
+	terminal      config.TerminalConfig
+	maintenance   config.MaintenanceConfig
+	notifications config.NotificationsConfig
+	agents        config.AgentsConfig
+	// registries, when non-empty, builds the credential store and the configured-host list a
+	// credential-facing case needs.
+	registries []config.RegistryConfig
+	// auditor builds the Auditor the server records through. nil means audit.New(queries). It is
+	// called after the DB cleanup is registered and before the server is built, so a factory that
+	// registers its own t.Cleanup has it run between the two.
+	auditor func(t *testing.T, queries *db.Queries) audit.Auditor
 
-	return newControllerWithAgents(t, bootstrapTok, config.AgentsConfig{})
+	// debugEndpoints sets RUNHOLD_DEBUG_ENDPOINTS, which gates _debug/audit (server.go) and is
+	// never set in a real deployment: it lets a test generate audit rows without driving a real
+	// mutating action.
+	debugEndpoints bool
+	// startMaintenance starts the scheduler, so /api/jobs reports a real nextRun and manual
+	// triggers exercise the full wiring rather than the Runner in isolation.
+	startMaintenance bool
+	// startNotifications starts the notifier, so configured routes and channels deliver.
+	startNotifications bool
 }
 
-// newControllerWithAgents is newController with an explicit agent-liveness configuration, for the
-// tests that need a probe cadence they can observe inside a test's lifetime rather than the
-// 30-second default.
-func newControllerWithAgents(
-	t *testing.T,
-	bootstrapTok string,
-	agentsCfg config.AgentsConfig,
-) *ctrlFixture {
+// newController spins up an in-process controller backed by an in-memory SQLite DB, and returns
+// the server alongside the fixture for the cases that need what no HTTP route exposes
+// (StopTerminal, StartMaintenance).
+func newController(t *testing.T, opts *controllerOpts) (*ctrlFixture, *server.Server) {
 	t.Helper()
 
-	// _debug/audit is gated behind this env var (server.go) and never set in a real deployment;
-	// e2e tests need it to generate audit rows without driving a real mutating action.
-	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
-
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-	auditor := audit.New(queries)
-
-	authCfg := config.AuthConfig{BootstrapToken: bootstrapTok}
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		agentsCfg,
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	return &ctrlFixture{
-		baseURL: testSrv.URL,
-		queries: queries,
-		client:  testSrv.Client(),
+	if opts == nil {
+		opts = &controllerOpts{}
 	}
-}
 
-// newControllerWithTerminal spins up an in-process controller with passthrough-admin auth
-// (like newController) but an explicit TerminalConfig, since newController hardcodes a
-// disabled/zero-value one.
-func newControllerWithTerminal(t *testing.T, termCfg config.TerminalConfig) *ctrlFixture {
-	t.Helper()
+	if opts.debugEndpoints {
+		t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
+	}
 
 	sqlDB, err := db.Open(t.Context(), ":memory:")
 	require.NoError(t, err, "open in-memory DB")
@@ -131,152 +110,46 @@ func newControllerWithTerminal(t *testing.T, termCfg config.TerminalConfig) *ctr
 	require.NoError(t, err, "migrate DB")
 
 	queries := db.New(sqlDB)
+
 	auditor := audit.New(queries)
+	if opts.auditor != nil {
+		auditor = opts.auditor(t, queries)
+	}
 
 	authCfg := config.AuthConfig{BootstrapToken: testBootstrapToken}
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		termCfg,
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	return &ctrlFixture{
-		baseURL: testSrv.URL,
-		queries: queries,
-		client:  testSrv.Client(),
+	if opts.auth != nil {
+		authCfg = *opts.auth
 	}
-}
 
-// newMaintenanceController spins up an in-process controller like newController, but with a
-// caller-supplied MaintenanceConfig and its scheduler started — so /api/jobs reports a real
-// nextRun and manual job triggers exercise the full v0.4a wiring (server.New + StartMaintenance),
-// not just the Runner in isolation.
-func newMaintenanceController(
-	t *testing.T,
-	bootstrapTok string,
-	maintCfg config.MaintenanceConfig,
-) (*ctrlFixture, *server.Server) {
-	t.Helper()
-
-	return newMaintenanceControllerWithNotifications(
-		t, bootstrapTok, maintCfg, config.NotificationsConfig{},
-	)
-}
-
-// newMaintenanceControllerWithNotifications is newMaintenanceController plus a caller-supplied
-// NotificationsConfig, so a test can also exercise the v0.4c notifier (routes + channels) wired
-// into the same real server.New + StartMaintenance path.
-func newMaintenanceControllerWithNotifications(
-	t *testing.T,
-	bootstrapTok string,
-	maintCfg config.MaintenanceConfig,
-	notifCfg config.NotificationsConfig,
-) (*ctrlFixture, *server.Server) {
-	t.Helper()
-
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-	auditor := audit.New(queries)
-
-	authCfg := config.AuthConfig{BootstrapToken: bootstrapTok}
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		maintCfg,
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		notifCfg,
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
+	var (
+		credStore *registry.CredentialStore
+		hosts     []string
 	)
 
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
+	if len(opts.registries) > 0 {
+		credStore, err = registry.NewCredentialStore(opts.registries)
+		require.NoError(t, err, "build the credential store")
 
-	srv.StartMaintenance(context.Background())
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.StopMaintenance(ctx)
-	})
-
-	srv.StartNotifications(context.Background())
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.StopNotifications(ctx)
-	})
-
-	return &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}, srv
-}
-
-// newControllerWithRegistries is newController with configured registry credentials, which is what
-// a credential-facing case needs and no other fixture provides.
-func newControllerWithRegistries(
-	t *testing.T,
-	registries []config.RegistryConfig,
-) *ctrlFixture {
-	t.Helper()
-
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-
-	credStore, err := registry.NewCredentialStore(registries)
-	require.NoError(t, err, "build the credential store")
-
-	hosts := make([]string, 0, len(registries))
-	for _, reg := range registries {
-		hosts = append(hosts, reg.Host)
+		hosts = make([]string, 0, len(opts.registries))
+		for _, reg := range opts.registries {
+			hosts = append(hosts, reg.Host)
+		}
 	}
 
 	srv := server.New(
 		config.ServerConfig{},
-		config.AuthConfig{BootstrapToken: testBootstrapToken},
+		authCfg,
 		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
+		opts.terminal,
+		opts.maintenance,
 		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
 		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
+		opts.notifications,
 		config.MetricsConfig{},
-		config.AgentsConfig{},
+		opts.agents,
 		config.TelemetryConfig{},
 		hosts,
-		audit.New(queries),
+		auditor,
 		queries,
 		registry.New(credStore, 0),
 	)
@@ -284,15 +157,37 @@ func newControllerWithRegistries(
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
+	// Registered after the server's own cleanup so t.Cleanup runs them LIFO: notifications stop
+	// first, then maintenance, then the server, then the DB.
+	if opts.startMaintenance {
+		srv.StartMaintenance(context.Background())
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			srv.StopMaintenance(ctx)
+		})
+	}
+
+	if opts.startNotifications {
+		srv.StartNotifications(context.Background())
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			srv.StopNotifications(ctx)
+		})
+	}
+
 	return &ctrlFixture{
 		baseURL: testSrv.URL,
 		queries: queries,
 		client:  testSrv.Client(),
-	}
+	}, srv
 }
 
-// newSessionController builds a controller with two admin API tokens and returns the server itself
-// alongside the fixture: the shutdown subtest needs StopTerminal, which no HTTP route exposes.
+// newSessionController builds a controller with two admin API tokens: ownership is per identity,
+// and the not_owner path cannot be exercised at all with a single fixed identity.
 //
 //nolint:gocritic // hugeParam: by-value config mirrors server.New and every other test fixture
 func newSessionController(
@@ -306,48 +201,17 @@ func newSessionController(
 	require.NoError(t, os.WriteFile(ownerFile, []byte(sessionOwnerToken), 0o600))
 	require.NoError(t, os.WriteFile(otherFile, []byte(sessionOtherToken), 0o600))
 
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	require.NoError(t, db.Migrate(t.Context(), sqlDB), "migrate DB")
-
-	queries := db.New(sqlDB)
-	authCfg := config.AuthConfig{
-		BootstrapToken: testBootstrapToken,
-		Mode:           config.AuthModeAPITokens,
-		APITokens: []config.APITokenAuthConfig{
-			{Name: sessionOwnerActor, Role: "admin", TokenFile: ownerFile},
-			{Name: sessionOtherActor, Role: "admin", TokenFile: otherFile},
+	return newController(t, &controllerOpts{
+		auth: &config.AuthConfig{
+			BootstrapToken: testBootstrapToken,
+			Mode:           config.AuthModeAPITokens,
+			APITokens: []config.APITokenAuthConfig{
+				{Name: sessionOwnerActor, Role: "admin", TokenFile: ownerFile},
+				{Name: sessionOtherActor, Role: "admin", TokenFile: otherFile},
+			},
 		},
-	}
-
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		termCfg,
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		audit.New(queries),
-		queries,
-		registry.New(nil, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	return &ctrlFixture{
-		baseURL: testSrv.URL,
-		queries: queries,
-		client:  testSrv.Client(),
-	}, srv
+		terminal: termCfg,
+	})
 }
 
 // enroll enrolls an agent and returns the agentId and raw token.

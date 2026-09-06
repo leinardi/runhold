@@ -32,7 +32,7 @@ import (
 func TestController_Healthz(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	assert.Equal(t, http.StatusOK, fix.get(t, "/healthz", nil))
 	assert.Equal(t, http.StatusOK, fix.get(t, "/readyz", nil))
@@ -42,7 +42,7 @@ func TestController_Healthz(t *testing.T) {
 func TestAgent_Enrollment(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	t.Run("valid_enroll_succeeds", func(subT *testing.T) {
 		agentID, token := fix.enroll(subT, testBootstrapToken, "node-enroll-1")

@@ -80,7 +80,7 @@ type volumeListJSON struct {
 func TestResources_ConsumerInventory(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	rawCli, err := rawdocker.NewClientWithOpts(
 		rawdocker.WithHost(cluster.Manager.DockerHost),

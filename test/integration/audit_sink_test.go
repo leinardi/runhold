@@ -33,8 +33,6 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 )
 
 // TestAudit_WebhookSink drives the real controller audit path (busAuditor → SinkAuditor →
@@ -56,45 +54,24 @@ func TestAudit_WebhookSink(t *testing.T) {
 	}))
 	defer hook.Close()
 
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-
+	// The sinks need only the hook URL, so they are built before the controller; the SinkAuditor
+	// itself needs the queries, so it is built by the factory the constructor calls — which is
+	// what puts its Close between the DB and server cleanups, where it sits today.
 	sinks, err := audit.SinksFromConfig(config.AuditConfig{
 		Sinks: []config.AuditSinkConfig{{Type: "webhook", URL: hook.URL}},
 	})
 	require.NoError(t, err, "build audit sinks")
 
-	sinkAud := audit.NewSinkAuditor(audit.New(queries), sinks)
-	t.Cleanup(sinkAud.Close)
+	fix, _ := newController(t, &controllerOpts{
+		auditor: func(t *testing.T, queries *db.Queries) audit.Auditor {
+			t.Helper()
 
-	srv := server.New(
-		config.ServerConfig{},
-		config.AuthConfig{BootstrapToken: testBootstrapToken},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		sinkAud,
-		queries,
-		registry.New(nil, 0),
-	)
+			sinkAud := audit.NewSinkAuditor(audit.New(queries), sinks)
+			t.Cleanup(sinkAud.Close)
 
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	fix := &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}
+			return sinkAud
+		},
+	})
 
 	// _debug/audit records an event with an empty OperationID, exactly like terminal/maintenance
 	// callers — the dbAuditor must generate one and the sink must export it.

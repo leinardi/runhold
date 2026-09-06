@@ -42,7 +42,7 @@ import (
 func TestInventory_NodesAndAudit(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
@@ -131,7 +131,7 @@ func TestInventory_NodesAndAudit(t *testing.T) {
 func TestInventory_Read(t *testing.T) {
 	requireCluster(t)
 
-	fix := newController(t, testBootstrapToken)
+	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	endpoints := []string{
 		"/api/nodes",
