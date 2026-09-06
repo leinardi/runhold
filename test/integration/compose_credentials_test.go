@@ -83,7 +83,7 @@ func runTool(
 ) (stdout, stderr string, exitCode int64) {
 	t.Helper()
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	created, err := cli.ContainerCreate(ctx, &container.Config{
@@ -98,7 +98,7 @@ func runTool(
 	require.NoError(t, err, "create the tool container")
 
 	t.Cleanup(func() {
-		removeCtx, cancelRemove := opCtx(registryWait)
+		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
 		_ = cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
@@ -140,7 +140,7 @@ func copyInto(t *testing.T, cli *rawdocker.Client, containerID string, files map
 
 	require.NoError(t, writer.Close(), "close the archive")
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	err := cli.CopyToContainer(ctx, containerID, "/", &buf, container.CopyToContainerOptions{})
@@ -156,6 +156,8 @@ func localPluginStub(t *testing.T) string {
 
 	path := filepath.Join(t.TempDir(), "docker-compose")
 
+	//nolint:gosec // G306: the stub is a script the probe has to be able to execute, so 0o600
+	// would defeat the point; it lives in the test's own temp directory.
 	require.NoError(t, os.WriteFile(path, []byte("#!/bin/sh\n"), 0o700), "write the probe stub")
 
 	return path
@@ -175,7 +177,7 @@ func TestComposeCLI_PullNeedsInlineCredential(t *testing.T) {
 	t.Run("with no credential the pull is refused", func(t *testing.T) {
 		fix := newComposeFixture(t, map[string]string{"compose.yaml": project})
 
-		res := fix.run(t, refreshArgv("web", 1)...)
+		res := fix.run(t, refreshArgv()...)
 
 		// The wording belongs to the daemon and the registry, not to Runhold, so the assertion is
 		// on the outcome plus the phrasings either of them uses for a credential it did not get.
@@ -186,9 +188,7 @@ func TestComposeCLI_PullNeedsInlineCredential(t *testing.T) {
 
 		assert.Regexpf(
 			t,
-			regexp.MustCompile(
-				`(?i)no basic auth credentials|unauthorized|authentication required|401`,
-			),
+			`(?i)no basic auth credentials|unauthorized|authentication required|401`,
 			res.combined(),
 			"the failure is not an authentication failure: %s",
 			res.combined(),
@@ -205,7 +205,7 @@ func TestComposeCLI_PullNeedsInlineCredential(t *testing.T) {
 		// whose only key is `auths`, with inline material and no helper.
 		fix.dockerConfig = inlineAuthConfig(t)
 
-		res := fix.run(t, refreshArgv("web", 1)...)
+		res := fix.run(t, refreshArgv()...)
 		require.Zerof(t, res.exitCode, "the credentialed pull failed: %s", res.combined())
 
 		require.Lenf(t, fix.serviceContainers(t, "web"), 1,
@@ -213,8 +213,6 @@ func TestComposeCLI_PullNeedsInlineCredential(t *testing.T) {
 	})
 
 	t.Run("the agent's policy agrees with what the daemon just did", func(t *testing.T) {
-		t.Parallel()
-
 		// The same config file, read by the code that decides whether a refresh may be dispatched.
 		// Without this, the policy and the measurement could drift apart: the agent would allow a
 		// pull the registry refuses, or refuse one it would have served.
@@ -230,7 +228,7 @@ func TestComposeCLI_PullNeedsInlineCredential(t *testing.T) {
 		assert.NoError(t, config.Permit(registryHost, false),
 			"the policy refuses a registry the daemon just pulled from with this file")
 
-		assert.ErrorIs(t, config.Permit("registry.invalid:5000", false),
+		require.ErrorIs(t, config.Permit("registry.invalid:5000", false),
 			composeauth.ErrNoCredential,
 			"the policy permits a registry this file names no credential for")
 
@@ -257,7 +255,7 @@ func TestComposeCLI_PinnedToolsSpeakToClusterDaemon(t *testing.T) {
 		// A version, not a mismatch: an API version the daemon refuses is reported by the client
 		// as an error rather than as a failure to connect, so the exit code alone proves little.
 		assert.NotEmpty(t, strings.TrimSpace(stdout), "no server version was reported")
-		assert.NotRegexpf(t, regexp.MustCompile(`(?i)client version .* too new|API version`),
+		assert.NotRegexpf(t, `(?i)client version .* too new|API version`,
 			stdout+stderr, "the client and the daemon disagree on the API version")
 	})
 
@@ -268,6 +266,8 @@ func TestComposeCLI_PinnedToolsSpeakToClusterDaemon(t *testing.T) {
 		// rejects would make a correctly deployed agent report Compose unavailable, and nothing
 		// else in this suite would notice.
 		version, err := composeprobe.ProbeCLI(t.Context(),
+			//nolint:contextcheck // the runner ignores the probe's context on purpose: it drives
+			// the pinned plugin in a container, bounded by opCtx instead.
 			func(_ context.Context, _ string, args ...string) ([]byte, error) {
 				res := fix.run(t, args...)
 				require.Zerof(t, res.exitCode, "compose %v failed: %s", args, res.combined())

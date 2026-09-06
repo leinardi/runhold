@@ -169,8 +169,10 @@ func TestPrune_ScheduledJob(t *testing.T) {
 		require.NotEmpty(subT, accepted.RunID)
 
 		var report maintenanceRunPayload
+
 		completed := poll(subT, inventoryWait, func() bool {
 			st := fix.get(subT, "/api/maintenance/runs/"+accepted.RunID, &report)
+
 			return st == http.StatusOK && report.Status != "running"
 		})
 		require.True(
@@ -257,6 +259,7 @@ func TestPrune_ScheduledJob(t *testing.T) {
 		var jobAudit struct {
 			Events []map[string]any `json:"events"`
 		}
+
 		jobAuditStatus := fix.get(
 			subT,
 			"/api/audit?target_type=job&target_id=prune&action=job.run",
@@ -268,6 +271,7 @@ func TestPrune_ScheduledJob(t *testing.T) {
 		var nodeAudit struct {
 			Events []map[string]any `json:"events"`
 		}
+
 		nodeAuditStatus := fix.get(
 			subT,
 			"/api/audit?target_type=node&action=node.prune",
@@ -314,7 +318,7 @@ func TestPrune_LockedByDigestRefresh(t *testing.T) {
 		startNotifications: true,
 	})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Enough eligible filler services that the digest-refresh run (concurrency=1) stays in flight
@@ -388,8 +392,10 @@ func TestPrune_LockedByDigestRefresh(t *testing.T) {
 
 	// Drain the digest-refresh run so it doesn't bleed into other tests.
 	var digestReport maintenanceRunPayload
+
 	completed := poll(t, inventoryWait, func() bool {
 		st := fix.get(t, "/api/maintenance/runs/"+digestRun.RunID, &digestReport)
+
 		return st == http.StatusOK && digestReport.Status != "running"
 	})
 	require.True(
@@ -416,7 +422,7 @@ func TestPrune_LockedByDigestRefresh(t *testing.T) {
 //
 // The point of the endpoint is that it is the prune job's own policy applied to one node, so this
 // asserts on the things that make that true rather than on "something got deleted": the run is
-// recorded under the prune job with trigger manual, the protect label is honoured without an
+// recorded under the prune job with trigger manual, the protect label is honored without an
 // override, and the containers on the node afterwards are exactly the ones the policy spares.
 func TestPrune_NodeOnRequest(t *testing.T) {
 	requireCluster(t)
@@ -440,7 +446,7 @@ func TestPrune_NodeOnRequest(t *testing.T) {
 		startNotifications: true,
 	})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// The node to prune is the one this test's agent claimed for itself, not simply the first node
@@ -538,7 +544,7 @@ func TestPrune_NodeOnRequest(t *testing.T) {
 	require.Len(t, report.Targets, 1)
 	assert.Equal(t, "pruned", report.Targets[0].Result)
 
-	// The label is honoured without an override, exactly as it is for the scheduled job.
+	// The label is honored without an override, exactly as it is for the scheduled job.
 	assertContainerExists(t, rawCli, junkCtrID, false)
 	assertContainerExists(t, rawCli, protectedCtrID, true)
 }
@@ -566,7 +572,7 @@ func TestPrune_NodeOfflineAgentIsRefused(t *testing.T) {
 		startNotifications: true,
 	})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 
 	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 

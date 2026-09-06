@@ -46,13 +46,13 @@ import (
 // containerID has been collected into inventory.
 func setupTerminalController(
 	t *testing.T,
-	termCfg config.TerminalConfig,
+	termCfg *config.TerminalConfig,
 	containerID string,
 ) *ctrlFixture {
 	t.Helper()
 
-	fix, _ := newController(t, &controllerOpts{terminal: termCfg})
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	fix, _ := newController(t, &controllerOpts{terminal: *termCfg})
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 	waitControllerHasContainer(t, fix, containerID)
 
@@ -86,20 +86,22 @@ type termFrame struct {
 	ReplayTruncated bool            `json:"replayTruncated,omitempty"`
 }
 
-func (f termFrame) exitCode() *int {
+func (f *termFrame) exitCode() *int {
 	if len(f.Code) == 0 || string(f.Code) == "null" {
 		return nil
 	}
 
 	var code int
-	if err := json.Unmarshal(f.Code, &code); err != nil {
+
+	err := json.Unmarshal(f.Code, &code)
+	if err != nil {
 		return nil
 	}
 
 	return &code
 }
 
-func (f termFrame) errorCode() string {
+func (f *termFrame) errorCode() string {
 	var code string
 
 	_ = json.Unmarshal(f.Code, &code)
@@ -160,7 +162,7 @@ func TestTerminal_Session(t *testing.T) {
 	// happy_path, resize, and audit_records_no_io share one controller+agent: none of them need
 	// a distinct TerminalConfig, and enrolling a fresh agent per subtest against the same DinD
 	// manager under heavy Swarm churn measurably slows (and can starve) inventory registration.
-	fix := setupTerminalController(t, config.TerminalConfig{
+	fix := setupTerminalController(t, &config.TerminalConfig{
 		Enabled:             true,
 		DefaultShells:       []string{"/bin/sh"},
 		MaxSessionLifetime:  2 * time.Minute,
@@ -171,12 +173,14 @@ func TestTerminal_Session(t *testing.T) {
 
 	t.Run("happy_path_echo_stdout_and_exit", func(subT *testing.T) {
 		wsURL := terminalWSURL(fix.baseURL, containerID, url.Values{"cmd": {"/bin/echo hello"}})
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 15*time.Second)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
+
 		defer conn.CloseNow()
 
 		frames, output := drainTerminalSession(subT, wsCtx, conn)
@@ -195,12 +199,14 @@ func TestTerminal_Session(t *testing.T) {
 
 	t.Run("resize_mid_session_does_not_break_stream", func(subT *testing.T) {
 		wsURL := terminalWSURL(fix.baseURL, containerID, url.Values{"cmd": {"/bin/sleep 2"}})
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 15*time.Second)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
+
 		defer conn.CloseNow()
 
 		var started termFrame
@@ -244,7 +250,7 @@ func TestTerminal_Session(t *testing.T) {
 		)
 		distrolessContainerID := waitContainerID(subT, cluster, distrolessSvcID)
 
-		distrolessFix := setupTerminalController(subT, config.TerminalConfig{
+		distrolessFix := setupTerminalController(subT, &config.TerminalConfig{
 			Enabled:             true,
 			DefaultShells:       []string{"/bin/bash", "/bin/sh"},
 			MaxSessionLifetime:  2 * time.Minute,
@@ -254,12 +260,14 @@ func TestTerminal_Session(t *testing.T) {
 		}, distrolessContainerID)
 
 		probeURL := terminalWSURL(distrolessFix.baseURL, distrolessContainerID, nil)
+
 		probeCtx, probeCancel := context.WithTimeout(subT.Context(), 15*time.Second)
 		defer probeCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		probeConn, _, dialErr := websocket.Dial(probeCtx, probeURL, nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
+
 		defer probeConn.CloseNow()
 
 		var errFrame termFrame
@@ -275,12 +283,14 @@ func TestTerminal_Session(t *testing.T) {
 			distrolessContainerID,
 			url.Values{"cmd": {"/pause"}},
 		)
+
 		cmdCtx, cmdCancel := context.WithTimeout(subT.Context(), 15*time.Second)
 		defer cmdCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		cmdConn, _, dialErr2 := websocket.Dial(cmdCtx, cmdURL, nil)
 		require.NoError(subT, dialErr2, "dial terminal WS with custom command")
+
 		defer cmdConn.CloseNow()
 
 		var started termFrame
@@ -318,6 +328,7 @@ func TestTerminal_Session(t *testing.T) {
 			"irrelevant",
 			url.Values{"token": {"term-viewer-tok"}},
 		)
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 10*time.Second)
 		defer wsCancel()
 
@@ -340,6 +351,7 @@ func TestTerminal_Session(t *testing.T) {
 		)
 
 		wsURL := terminalWSURL(disabledFix.baseURL, "irrelevant", nil)
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 10*time.Second)
 		defer wsCancel()
 
@@ -373,12 +385,14 @@ func TestTerminal_Session(t *testing.T) {
 		sessionStart := time.Now().UTC()
 
 		wsURL := terminalWSURL(fix.baseURL, containerID, nil)
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), 15*time.Second)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial terminal WS")
+
 		defer conn.CloseNow()
 
 		var started termFrame

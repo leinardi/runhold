@@ -38,7 +38,7 @@ func TestStats_OnDemand(t *testing.T) {
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	svcID := deployService(

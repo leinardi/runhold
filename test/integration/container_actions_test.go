@@ -41,7 +41,7 @@ func TestActions_RestartRemove(t *testing.T) {
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	dockerServiceID := fixtures.DeployNginxReplicated(t, cluster)
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Wait for the agent to appear.
@@ -98,6 +98,7 @@ func TestActions_RestartRemove(t *testing.T) {
 
 		// Dispatcher writes the audit row synchronously before returning 202.
 		var auditRow map[string]any
+
 		auditStatus := fix.get(subT, "/api/audit/"+accepted.OperationID, &auditRow)
 		require.Equal(
 			subT,
@@ -118,7 +119,7 @@ func TestActions_ProtectLabel(t *testing.T) {
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	t.Run("service_remove_blocked_by_protect_label", func(subT *testing.T) {
-		realAgentID, _ := fix.enroll(subT, testBootstrapToken, "protect-svc-node")
+		realAgentID, _ := fix.enroll(subT, "protect-svc-node")
 		upsertErr := fix.queries.UpsertService(subT.Context(), &db.UpsertServiceParams{
 			ServiceID:   "svc-protect-001",
 			AgentID:     sql.NullString{String: realAgentID, Valid: true},
@@ -141,7 +142,7 @@ func TestActions_ProtectLabel(t *testing.T) {
 	})
 
 	t.Run("swarm_managed_container_stop_returns_409", func(subT *testing.T) {
-		realAgentID, _ := fix.enroll(subT, testBootstrapToken, "protect-ctr-node")
+		realAgentID, _ := fix.enroll(subT, "protect-ctr-node")
 		upsertErr := fix.queries.UpsertContainer(subT.Context(), &db.UpsertContainerParams{
 			ContainerID:  "ctr-swarm-001",
 			AgentID:      sql.NullString{String: realAgentID, Valid: true},

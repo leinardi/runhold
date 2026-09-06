@@ -82,30 +82,32 @@ func TestNotifications_WebhookBatchAndDedup(t *testing.T) {
 	// matches (internal/notify/classify.go).
 	launchAgentPerNode(t, fix)
 
-	runPruneToCompletion := func(subT *testing.T) {
-		subT.Helper()
+	runPruneToCompletion := func(t *testing.T) {
+		t.Helper()
 
 		var accepted struct {
 			RunID string `json:"runId"`
 		}
 		fix.mustPost(
-			subT, "/api/jobs/prune/run", map[string]bool{"dryRun": false},
+			t, "/api/jobs/prune/run", map[string]bool{"dryRun": false},
 			http.StatusAccepted, &accepted,
 		)
-		require.NotEmpty(subT, accepted.RunID)
+		require.NotEmpty(t, accepted.RunID)
 
 		var report maintenanceRunPayload
-		completed := poll(subT, inventoryWait, func() bool {
-			st := fix.get(subT, "/api/maintenance/runs/"+accepted.RunID, &report)
+
+		completed := poll(t, inventoryWait, func() bool {
+			st := fix.get(t, "/api/maintenance/runs/"+accepted.RunID, &report)
+
 			return st == http.StatusOK && report.Status != "running"
 		})
 		require.True(
-			subT,
+			t,
 			completed,
 			"prune run must reach a terminal status within %s",
 			inventoryWait,
 		)
-		require.Equal(subT, "completed", report.Status)
+		require.Equal(t, "completed", report.Status)
 	}
 
 	t.Run("run_delivers_one_batched_webhook", func(subT *testing.T) {
@@ -208,7 +210,7 @@ func TestNotifications_ServiceUpdateFailed(t *testing.T) {
 		startNotifications: true,
 	})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	nodesUp := poll(t, inventoryWait, func() bool {

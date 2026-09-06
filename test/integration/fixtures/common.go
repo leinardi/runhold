@@ -40,22 +40,28 @@ import (
 const (
 	serviceReadyWait = 90 * time.Second
 	serviceReadyPoll = 2 * time.Second
+
+	// singleReplica is a typed 1 for swarm.ReplicatedService.Replicas, which takes a *uint64.
+	singleReplica = uint64(1)
 )
 
 // newClient returns a Docker client connected to the cluster manager and
 // registers t.Cleanup to close it.
 func newClient(t *testing.T, cluster *testenv.Cluster) *dockerclient.Client {
 	t.Helper()
+
 	cli, err := dockerclient.NewClientWithOpts(
 		dockerclient.WithHost(cluster.Manager.DockerHost),
 		dockerclient.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create Docker client for cluster manager")
 	t.Cleanup(func() {
-		if closeErr := cli.Close(); closeErr != nil {
+		closeErr := cli.Close()
+		if closeErr != nil {
 			t.Logf("close Docker client: %v", closeErr)
 		}
 	})
+
 	return cli
 }
 
@@ -67,16 +73,19 @@ func waitForRunning(t *testing.T, cli *dockerclient.Client, serviceID string, wa
 	filterArgs := filters.NewArgs(filters.Arg("service", serviceID))
 
 	deadline := time.Now().Add(serviceReadyWait)
+
 	for {
 		tasks, err := cli.TaskList(ctx, swarm.TaskListOptions{Filters: filterArgs})
 		require.NoError(t, err, "list tasks for service %s", serviceID)
 
 		running := 0
-		for _, task := range tasks {
-			if task.Status.State == swarm.TaskStateRunning {
+
+		for idx := range tasks {
+			if tasks[idx].Status.State == swarm.TaskStateRunning {
 				running++
 			}
 		}
+
 		if running >= wantRunning {
 			return
 		}
@@ -90,6 +99,7 @@ func waitForRunning(t *testing.T, cli *dockerclient.Client, serviceID string, wa
 				serviceReadyWait,
 			)
 		}
+
 		time.Sleep(serviceReadyPoll)
 	}
 }
@@ -98,7 +108,9 @@ func waitForRunning(t *testing.T, cli *dockerclient.Client, serviceID string, wa
 // since cleanup always runs even on test failure paths.
 func removeService(t *testing.T, cli *dockerclient.Client, serviceID string) {
 	t.Helper()
+
 	ctx := context.Background()
+
 	err := cli.ServiceRemove(ctx, serviceID)
 	if err != nil {
 		t.Logf("cleanup: remove service %s: %v", serviceID, err)
@@ -109,12 +121,6 @@ func removeService(t *testing.T, cli *dockerclient.Client, serviceID string) {
 // belonging to the integration test env.
 func serviceLabel(cluster *testenv.Cluster) map[string]string {
 	return map[string]string{testenv.LabelEnvID: cluster.Spec.EnvID}
-}
-
-// replicaCount is a convenience helper to get a *uint64 suitable for
-// swarm.ReplicatedService.Replicas.
-func replicaCount(count uint64) *uint64 {
-	return &count
 }
 
 // serviceName returns a uniquely scoped service name for a test.

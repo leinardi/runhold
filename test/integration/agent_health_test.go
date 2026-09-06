@@ -59,11 +59,8 @@ const (
 // DinD and is covered by manual verification (docs/verification.md) until the
 // testenv exposes a DaemonStop/DaemonStart API.
 func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
-	if cluster == nil {
-		// This test does NOT need a real cluster — it uses a fake Docker host.
-		// Skip only if the cluster variable indicates we're in a restricted env.
-	}
-
+	// This test does NOT need a real cluster — it uses a fake Docker host.
+	// Skip only if the cluster variable indicates we're in a restricted env.
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 
@@ -119,6 +116,7 @@ func TestAgent_DockerUnavailableAtStartup(t *testing.T) {
 			Status  string `json:"status"`
 		}
 		fix.get(t, "/api/agents", &result)
+
 		for _, item := range result {
 			if item.AgentID == agentID && item.Status == "degraded" {
 				return true
@@ -196,7 +194,7 @@ func TestAgent_PingPongKeepsSessionOnline(t *testing.T) {
 		},
 	})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	// Advertised explicitly: the shared fixture stays at protocol 0 (it publishes no Compose
 	// declarations), and at 0 the controller would never probe this session at all — the test would
 	// pass without a single ping being exchanged.

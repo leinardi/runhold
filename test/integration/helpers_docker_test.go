@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/image"
@@ -119,6 +120,7 @@ func deployService(
 	require.NoError(t, err, "create service %q", spec.Name)
 
 	svcID := resp.ID
+
 	t.Cleanup(func() {
 		rmErr := cli.ServiceRemove(context.Background(), svcID)
 		if rmErr != nil {
@@ -159,6 +161,7 @@ func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string
 		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err)
+
 	defer func() { _ = cli.Close() }()
 
 	var containerID string
@@ -171,7 +174,8 @@ func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string
 			return false
 		}
 
-		for _, task := range tasks {
+		for idx := range tasks {
+			task := &tasks[idx]
 			if task.Status.State == swarm.TaskStateRunning &&
 				task.Status.ContainerStatus != nil &&
 				task.Status.ContainerStatus.ContainerID != "" {
@@ -204,6 +208,7 @@ func waitDockerLogsContain(t *testing.T, cl *testenv.Cluster, containerID, subst
 		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err)
+
 	defer func() { _ = cli.Close() }()
 
 	ok := poll(t, containerRegisterWait, func() bool {
@@ -404,7 +409,7 @@ func assertContainerExists(
 	} else {
 		assert.True(
 			t,
-			rawdocker.IsErrNotFound(err),
+			errdefs.IsNotFound(err),
 			"container %s must have been removed, got err=%v",
 			containerID,
 			err,
@@ -422,7 +427,7 @@ func assertImageExists(t *testing.T, cli *rawdocker.Client, imageID string, want
 	} else {
 		assert.True(
 			t,
-			rawdocker.IsErrNotFound(err),
+			errdefs.IsNotFound(err),
 			"image %s must have been removed, got err=%v",
 			imageID,
 			err,

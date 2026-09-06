@@ -96,7 +96,7 @@ func setupSessionTerminal(
 	t.Helper()
 
 	fix, srv := newSessionController(t, termCfg)
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	ok := poll(t, containerRegisterWait, func() bool {
@@ -528,6 +528,8 @@ func TestTerminal_DetachedSessions(t *testing.T) {
 // sessionDetachResumeCase covers the core promise: closing the socket detaches rather than kills, and
 // reattaching with the previous attachment ID replays what the terminal missed.
 func sessionDetachResumeCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	const marker = "session-resume-marker"
 
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
@@ -578,6 +580,8 @@ func sessionDetachResumeCase(t *testing.T, fix *ctrlFixture, containerID string)
 // the displaced socket is told why, and a retry naming the aborted attachment learns the reason
 // instead of silently attaching.
 func sessionTakeoverCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	const marker = "session-takeover-ready"
 
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
@@ -630,6 +634,8 @@ func sessionTakeoverCase(t *testing.T, fix *ctrlFixture, containerID string) {
 // sessionNotOwnerCase covers ownership: another admin sees the session and may end it, but cannot
 // attach to it, not even with takeover.
 func sessionNotOwnerCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
 	defer cancel()
 
@@ -666,6 +672,8 @@ func sessionNotOwnerCase(t *testing.T, fix *ctrlFixture, containerID string) {
 // sessionEndSessionCase covers the operator end action: the attached socket exits with
 // ended_by_operator, and the audit trail records both the request and the end the agent confirmed.
 func sessionEndSessionCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	since := time.Now().UTC()
 
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
@@ -708,6 +716,8 @@ func sessionEndSessionCase(t *testing.T, fix *ctrlFixture, containerID string) {
 // sessionAuditTrailCase covers the audit contract for a whole session life: every step is recorded, and
 // nothing that traveled over the PTY is.
 func sessionAuditTrailCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	// The marker travels only over stdin/stdout, never through the terminal.start params that
 	// legitimately are recorded — which is what makes it a real test of "no PTY contents".
 	const marker = "session-audit-secret-marker"
@@ -810,6 +820,8 @@ func assertSessionAuditStep(
 // sessionSlowReaderCase covers the case the non-blocking hub routing exists for: a browser that stops
 // reading while output floods must cost its own attachment and nothing else on that agent.
 func sessionSlowReaderCase(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
 	since := time.Now().UTC()
 
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
@@ -885,6 +897,8 @@ func sessionSlowReaderCase(t *testing.T, fix *ctrlFixture, containerID string) {
 // sessionIdleTimeoutCase covers max_idle on its own controller: the policy is load-time configuration,
 // so it cannot be varied on the shared fixture.
 func sessionIdleTimeoutCase(t *testing.T, containerID string) {
+	t.Helper()
+
 	cfg := sessionTerminalConfig()
 	cfg.MaxIdle = sessionIdleTimeout
 
@@ -916,6 +930,8 @@ func sessionControllerShutdownCase(
 	srv *server.Server,
 	containerID string,
 ) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(t.Context(), sessionWSTimeout)
 	defer cancel()
 

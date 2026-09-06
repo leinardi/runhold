@@ -25,11 +25,12 @@ import (
 	"testing"
 )
 
-// requireCluster skips the test if the shared cluster was not initialised.
+// requireCluster skips the test if the shared cluster was not initialized.
 // This guards against running individual test functions without TestMain.
 func requireCluster(t *testing.T) {
 	t.Helper()
+
 	if cluster == nil {
-		t.Skip("cluster not initialised — run via go test -tags=integration")
+		t.Skip("cluster not initialized — run via go test -tags=integration")
 	}
 }

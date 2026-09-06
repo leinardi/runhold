@@ -36,7 +36,7 @@ import (
 const clusterUpTimeout = 10 * time.Minute
 
 // cluster is the shared Swarm cluster for all integration tests in this package.
-// Initialised once in TestMain; read-only in individual test functions.
+// Initialized once in TestMain; read-only in individual test functions.
 var cluster *testenv.Cluster
 
 // provider is kept to call Down in cleanup.
@@ -54,6 +54,7 @@ func runTests(testBinary *testing.M) int {
 
 	// Allow Ctrl-C to trigger cleanup.
 	sigCh := make(chan os.Signal, 1)
+
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		sig, ok := <-sigCh
@@ -62,19 +63,23 @@ func runTests(testBinary *testing.M) int {
 			cancel()
 		}
 	}()
+
 	defer signal.Stop(sigCh)
 
 	spec, err := testenv.SpecFromEnv()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[testenv] spec from env: %v\n", err)
+
 		return 1
 	}
 
 	prov, err := testenv.New()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[testenv] create provider: %v\n", err)
+
 		return 1
 	}
+
 	provider = prov
 
 	fmt.Fprintf(os.Stderr, "[testenv] bringing up %s cluster (envid=%s, managers=%d, workers=%d)\n",
@@ -83,14 +88,17 @@ func runTests(testBinary *testing.M) int {
 	activeCluster, err := prov.Up(ctx, spec)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "[testenv] cluster up: %v\n", err)
+
 		return 1
 	}
+
 	cluster = activeCluster
 
 	code := testBinary.Run()
 
 	if !spec.KeepOnFailure || code == 0 {
 		fmt.Fprintf(os.Stderr, "[testenv] tearing down cluster (envid=%s)\n", spec.EnvID)
+
 		downErr := prov.Down(context.Background(), cluster)
 		if downErr != nil {
 			fmt.Fprintf(os.Stderr, "[testenv] cluster down: %v\n", downErr)

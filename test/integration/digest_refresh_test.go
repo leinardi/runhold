@@ -73,7 +73,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 	semverSvcID := deploySwarmService(t, cluster, semverRef, "v02-app-semver")
 
 	// Enroll and start the agent goroutine.
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Wait until both services appear in inventory.
@@ -85,9 +85,11 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 			} `json:"items"`
 		}
 		fix.get(t, "/api/services", &result)
+
 		for _, item := range result.Items {
 			seen[item.ServiceID] = true
 		}
+
 		return seen[floatingSvcID] && seen[semverSvcID]
 	})
 	require.True(t, ready, "both services must appear in /api/services within %s", inventoryWait)
@@ -108,6 +110,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 		assert.Equal(subT, "accepted", accepted.Status)
 
 		var auditRow map[string]any
+
 		auditStatus := fix.get(subT, "/api/audit/"+accepted.OperationID, &auditRow)
 		require.Equal(
 			subT,
@@ -126,11 +129,13 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 			} `json:"items"`
 			Total int `json:"total"`
 		}
+
 		histStatus := fix.get(subT, "/api/services/"+floatingSvcID+"/refresh-history", &history)
 		require.Equal(subT, http.StatusOK, histStatus)
 		require.Equal(subT, 1, history.Total, "exactly one history row expected")
 		assert.Equal(subT, "applied", history.Items[0].Outcome)
 		assert.Equal(subT, floatingRef, history.Items[0].ImageRef)
+
 		if assert.NotNil(
 			subT,
 			history.Items[0].NewDigest,
@@ -155,6 +160,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 				floatingSvcID,
 				dockerswarm.ServiceInspectOptions{},
 			)
+
 			return err == nil &&
 				strings.Contains(svc.Spec.TaskTemplate.ContainerSpec.Image, digest2)
 		})
@@ -170,7 +176,9 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 			nil,
 		)
 		require.Equal(subT, http.StatusConflict, status)
+
 		var errResp map[string]any
+
 		err := json.Unmarshal(body, &errResp)
 		require.NoError(subT, err)
 		assert.Equal(subT, "policy_blocked", errResp["code"])
@@ -186,6 +194,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 		assert.Equal(subT, "accepted", accepted.Status)
 
 		var auditRow map[string]any
+
 		auditStatus := fix.get(subT, "/api/audit/"+accepted.OperationID, &auditRow)
 		require.Equal(
 			subT,
@@ -219,9 +228,11 @@ func postRefreshOverride(
 
 	resp, err := fix.client.Do(req)
 	require.NoError(t, err)
+
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, wantStatus, resp.StatusCode)
+
 	if out != nil && resp.StatusCode == wantStatus {
 		err = json.NewDecoder(resp.Body).Decode(out)
 		require.NoError(t, err)

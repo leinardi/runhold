@@ -214,15 +214,13 @@ func newSessionController(
 	})
 }
 
-// enroll enrolls an agent and returns the agentId and raw token.
-func (fix *ctrlFixture) enroll(
-	t *testing.T,
-	bootstrapTok, hostname string,
-) (agentID, rawToken string) {
+// enroll enrolls an agent under testBootstrapToken -- the only bootstrap token any case enrolls
+// with -- and returns the agentId and raw token.
+func (fix *ctrlFixture) enroll(t *testing.T, hostname string) (agentID, rawToken string) {
 	t.Helper()
 
 	body := map[string]string{
-		"bootstrapToken": bootstrapTok,
+		"bootstrapToken": testBootstrapToken,
 		"hostname":       hostname,
 		"os":             "linux",
 		"arch":           "amd64",
@@ -258,6 +256,7 @@ func (fix *ctrlFixture) mustPost(t *testing.T, path string, body any, wantStatus
 
 	resp, err := fix.client.Do(req)
 	require.NoError(t, err, "POST %s", path)
+
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, wantStatus, resp.StatusCode, "POST %s", path)
@@ -281,6 +280,7 @@ func (fix *ctrlFixture) get(t *testing.T, path string, out any) int {
 
 	resp, err := fix.client.Do(req)
 	require.NoError(t, err, "GET %s", path)
+
 	defer func() { _ = resp.Body.Close() }()
 
 	if out != nil && resp.StatusCode == http.StatusOK {
@@ -291,27 +291,35 @@ func (fix *ctrlFixture) get(t *testing.T, path string, out any) int {
 }
 
 // request performs an arbitrary HTTP request and returns status + body bytes.
-func (fix *ctrlFixture) request(t *testing.T, method, path string, reqBody any) (int, []byte) {
+func (fix *ctrlFixture) request(
+	t *testing.T,
+	method, path string,
+	reqBody any,
+) (status int, body []byte) {
 	t.Helper()
 
 	var bodyReader io.Reader = http.NoBody
+
 	if reqBody != nil {
 		data, err := json.Marshal(reqBody)
 		require.NoError(t, err)
+
 		bodyReader = bytes.NewReader(data)
 	}
 
 	req, err := http.NewRequestWithContext(t.Context(), method, fix.baseURL+path, bodyReader)
 	require.NoError(t, err)
+
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
 	resp, err := fix.client.Do(req)
 	require.NoError(t, err)
+
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err = io.ReadAll(resp.Body)
 	require.NoError(t, err)
 
 	return resp.StatusCode, body
@@ -327,6 +335,7 @@ func requestWithToken(t *testing.T, client *http.Client, baseURL, method, path, 
 
 	resp, err := client.Do(req)
 	require.NoError(t, err)
+
 	defer func() { _ = resp.Body.Close() }()
 
 	return resp.StatusCode

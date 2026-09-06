@@ -44,7 +44,7 @@ func TestInventory_NodesAndAudit(t *testing.T) {
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Wait for the agent to appear in /api/agents.
@@ -84,7 +84,7 @@ func TestInventory_NodesAndAudit(t *testing.T) {
 		}
 
 		fix.get(subT, "/api/audit", &result)
-		assert.Greater(subT, result.Meta.Total, 0)
+		assert.Positive(subT, result.Meta.Total)
 	})
 
 	t.Run("audit_get_by_operation_id", func(subT *testing.T) {
@@ -145,7 +145,6 @@ func TestInventory_Read(t *testing.T) {
 	}
 
 	for _, ep := range endpoints {
-		ep := ep
 		t.Run(fmt.Sprintf("GET_%s_returns_200", ep), func(subT *testing.T) {
 			status := fix.get(subT, ep, nil)
 			assert.Equal(subT, http.StatusOK, status)

@@ -45,7 +45,7 @@ func TestAgent_Enrollment(t *testing.T) {
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
 	t.Run("valid_enroll_succeeds", func(subT *testing.T) {
-		agentID, token := fix.enroll(subT, testBootstrapToken, "node-enroll-1")
+		agentID, token := fix.enroll(subT, "node-enroll-1")
 
 		assert.NotEmpty(subT, agentID)
 		assert.NotEmpty(subT, token)
@@ -65,7 +65,7 @@ func TestAgent_Enrollment(t *testing.T) {
 	})
 
 	t.Run("duplicate_hostname_reenrolls", func(subT *testing.T) {
-		firstAgentID, firstToken := fix.enroll(subT, testBootstrapToken, "dup-node")
+		firstAgentID, firstToken := fix.enroll(subT, "dup-node")
 
 		body := map[string]string{
 			"bootstrapToken": testBootstrapToken,

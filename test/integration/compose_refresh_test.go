@@ -47,7 +47,7 @@ import (
 //
 // Everything below the API is the product's own code path — `internal/api/workloads`,
 // `internal/dispatcher`, `internal/agent/composerefresh`, `internal/composecli` — and the pinned
-// Compose plugin's own behaviour is established separately in `compose_cli_test.go`. What
+// Compose plugin's own behavior is established separately in `compose_cli_test.go`. What
 // this case adds is that the parts agree: the availability the projection advertises, the command
 // the endpoint echoes, the argv the node runs, the postcondition the agent verifies, the audit row
 // written under `compose_service`, and the digest the next inventory cycle reports.
@@ -152,7 +152,7 @@ func TestCompose_DigestRefresh(t *testing.T) {
 	})
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchComposeAgent(t, fix.baseURL, agentID, rawToken, dockerHost, projects, dockerConfig)
 
 	// --- the projection offers the refresh, and says what it would run -------------------------
@@ -293,7 +293,7 @@ func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 
 	pullTestImage(t, rawCli, composeAppImage)
 
-	tagCtx, cancelTag := opCtx(registryWait)
+	tagCtx, cancelTag := opCtx()
 	defer cancelTag()
 
 	require.NoError(t, rawCli.ImageTag(tagCtx, composeAppImage, floating),
@@ -303,7 +303,7 @@ func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 		testenv.ResourceName(cluster.Spec.EnvID, "unconfigured-web-1"), project, "web", floating)
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 
 	// No compose_projects at all: the agent can say nothing about a project it was never told about.
 	launchComposeAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost,
@@ -381,11 +381,9 @@ func composeProjectFile(reference string) string {
 func writeComposeProject(t *testing.T, reference string) string {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("", "runhold-compose")
-	require.NoError(t, err, "create the project directory")
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := t.TempDir()
 
-	err = os.WriteFile(filepath.Join(dir, "compose.yaml"),
+	err := os.WriteFile(filepath.Join(dir, "compose.yaml"),
 		[]byte(composeProjectFile(reference)), 0o600)
 	require.NoError(t, err, "write the project's Compose file")
 
@@ -397,11 +395,9 @@ func writeComposeProject(t *testing.T, reference string) string {
 func writeDockerConfig(t *testing.T) string {
 	t.Helper()
 
-	dir, err := os.MkdirTemp("", "runhold-dockercfg")
-	require.NoError(t, err, "create the Docker config directory")
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	dir := t.TempDir()
 
-	err = os.WriteFile(filepath.Join(dir, composeauth.ConfigFileName),
+	err := os.WriteFile(filepath.Join(dir, composeauth.ConfigFileName),
 		[]byte(inlineAuthConfig(t)), 0o600)
 	require.NoError(t, err, "write the Docker config")
 
@@ -443,7 +439,7 @@ func composeCommand(
 ) (string, error) {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	argv := append([]string{

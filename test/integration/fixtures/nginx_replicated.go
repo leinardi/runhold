@@ -58,7 +58,7 @@ func DeployNginxReplicated(t *testing.T, cluster *testenv.Cluster) string {
 		},
 		Mode: swarm.ServiceMode{
 			Replicated: &swarm.ReplicatedService{
-				Replicas: replicaCount(nginxReplicaNum),
+				Replicas: new(nginxReplicaNum),
 			},
 		},
 		EndpointSpec: &swarm.EndpointSpec{
@@ -74,9 +74,11 @@ func DeployNginxReplicated(t *testing.T, cluster *testenv.Cluster) string {
 	require.NoError(t, err, "create nginx-replicated service")
 
 	serviceID := resp.ID
+
 	t.Cleanup(func() { removeService(t, cli, serviceID) })
 
 	waitForRunning(t, cli, serviceID, int(nginxReplicaNum))
+
 	return serviceID
 }
 
@@ -105,7 +107,7 @@ func DeployNginxReplicatedBare(t *testing.T, cluster *testenv.Cluster) string {
 		},
 		Mode: swarm.ServiceMode{
 			Replicated: &swarm.ReplicatedService{
-				Replicas: replicaCount(nginxReplicaNum),
+				Replicas: new(nginxReplicaNum),
 			},
 		},
 	}
@@ -114,6 +116,8 @@ func DeployNginxReplicatedBare(t *testing.T, cluster *testenv.Cluster) string {
 	require.NoError(t, err, "create nginx-replicated-bare service")
 
 	serviceID := resp.ID
+
 	t.Cleanup(func() { removeService(t, cli, serviceID) })
+
 	return serviceID
 }

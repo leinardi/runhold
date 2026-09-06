@@ -44,6 +44,7 @@ func TestAudit_WebhookSink(t *testing.T) {
 	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")
 
 	received := make(chan map[string]any, 4)
+
 	hook := httptest.NewServer(http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
 		var payload map[string]any
 

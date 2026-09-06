@@ -66,7 +66,7 @@ type workloadListJSON struct {
 //
 // Compose containers are ordinary containers wearing Compose's labels — that is all the Engine
 // knows about a Compose project, and all Runhold reads. So the projection is exercised the way the
-// product meets it: two labelled containers on one node must become one workload with two
+// product meets it: two labeled containers on one node must become one workload with two
 // instances, addressable by the id the list hands out, actionable per instance through the
 // container endpoints, and marked stale the moment the agent that owns them goes away.
 func TestWorkloads_ComposeProjection(t *testing.T) {
@@ -109,10 +109,10 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 	orphanName := testenv.ResourceName(cluster.Spec.EnvID, "media-orphan")
 	createComposeContainer(t, rawCli, orphanName, project, "", fixtures.NginxReplicatedImage)
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
-	// --- the two labelled containers become one workload with two instances ------------------
+	// --- the two labeled containers become one workload with two instances ------------------
 	var composeWorkload workloadJSON
 
 	grouped := poll(t, inventoryWait, func() bool {
@@ -135,7 +135,7 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 		return false
 	})
 	require.True(t, grouped,
-		"the two labelled containers must project as one Compose workload within %s", inventoryWait)
+		"the two labeled containers must project as one Compose workload within %s", inventoryWait)
 
 	assert.Equal(t, "web", composeWorkload.Name,
 		"a Compose workload is named by its service, not by a container")
@@ -162,7 +162,7 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 	assert.Equal(t, "standalone", orphan.Type,
 		"a container carrying only a project label is not a Compose service")
 	assert.Nil(t, orphan.Project,
-		"a standalone container reports no Compose project, whatever it is labelled with")
+		"a standalone container reports no Compose project, whatever it is labeled with")
 
 	// And the project itself has exactly one Compose workload — the service that really declared
 	// one. A regression that named the orphan after its project would add a second.
@@ -187,7 +187,7 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 	// --- logs stream from the instance --------------------------------------------------------
 	//
 	// The Instances section opens logs against the container a row names, so what has to work is
-	// the container log stream for a Compose-labelled container — a workload-level stream does not
+	// the container log stream for a Compose-labeled container — a workload-level stream does not
 	// exist for this kind and must not be what the test proves.
 	var streamResp struct {
 		StreamID string `json:"streamId"`
@@ -244,9 +244,9 @@ func TestWorkloads_ComposeProjection(t *testing.T) {
 func findWorkload(t *testing.T, list workloadListJSON, name string) workloadJSON {
 	t.Helper()
 
-	for _, item := range list.Items {
-		if item.Name == name {
-			return item
+	for idx := range list.Items {
+		if list.Items[idx].Name == name {
+			return list.Items[idx]
 		}
 	}
 
@@ -258,7 +258,7 @@ func findWorkload(t *testing.T, list workloadListJSON, name string) workloadJSON
 // createComposeContainer starts a running container wearing Compose's labels.
 //
 // An empty service label leaves the container carrying the project label only — which is a
-// container anything could have labelled, not a member of a Compose service.
+// container anything could have labeled, not a member of a Compose service.
 //
 // The image is the caller's, because it is not incidental: the refresh matrix answers on the
 // image's own update policy before it answers on anything Compose-shaped, so a case about Compose

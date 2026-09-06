@@ -58,8 +58,10 @@ func DeployNginxGlobal(t *testing.T, cluster *testenv.Cluster, wantRunning int) 
 	require.NoError(t, err, "create nginx-global service")
 
 	serviceID := resp.ID
+
 	t.Cleanup(func() { removeService(t, cli, serviceID) })
 
 	waitForRunning(t, cli, serviceID, wantRunning)
+
 	return serviceID
 }

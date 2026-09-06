@@ -22,6 +22,7 @@
 package integration_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -40,8 +41,8 @@ import (
 //     `default` network, which no file declares.
 //   - Every field ServiceHash excludes — Build, PullPolicy, Scale, Deploy.Replicas, DependsOn,
 //     Profiles — leaves the hash equal on this build, so the pinned argv is the only thing standing
-//     between a digest refresh and a different mutation. Each is neutralised by it. Which flag does
-//     the neutralising was measured by removing them one at a time: `--scale` is what holds the
+//     between a digest refresh and a different mutation. Each is neutralized by it. Which flag does
+//     the neutralizing was measured by removing them one at a time: `--scale` is what holds the
 //     replica count, `--no-deps` is what leaves a dependency unstarted, `--pull always` is what
 //     overrides `pull_policy: never`. `--no-build` turned out not to be the operative flag for a
 //     service that declares both `image:` and `build:` — `--pull always` already sends Compose to
@@ -76,22 +77,22 @@ func TestComposeCLI_ConfigHashIsStableAndDigestIndependent(t *testing.T) {
 	removeImageIfPresent(t, fix.cli, composeAppImage)
 	requireImageAbsent(t, fix.cli, composeAppImage)
 
-	beforePull := fix.hash(t, "web")
+	beforePull := fix.hash(t)
 
 	pullTestImage(t, fix.cli, composeAppImage)
 
-	afterPull := fix.hash(t, "web")
+	afterPull := fix.hash(t)
 	assert.Equal(t, beforePull, afterPull,
 		"config --hash moved when the image was pulled, so it is not digest-independent")
 
 	// Twice in a row, unchanged: a hash that varied run to run could never be compared with one
 	// recorded earlier.
-	assert.Equal(t, afterPull, fix.hash(t, "web"),
+	assert.Equal(t, afterPull, fix.hash(t),
 		"config --hash is not stable across two invocations of the same declaration")
 
 	// The parity claim itself: the hash the CLI reports is the hash Compose stamps on what it
 	// creates, so the two are comparable at all.
-	fix.mustRun(t, refreshArgv("web", 1)...)
+	fix.mustRun(t, refreshArgv()...)
 
 	running := fix.serviceContainers(t, "web")
 	require.Len(t, running, 1, "the fixture project must start exactly one container")
@@ -102,7 +103,7 @@ func TestComposeCLI_ConfigHashIsStableAndDigestIndependent(t *testing.T) {
 	// An edit that is not the image reference must move it, or the gate would pass a changed
 	// declaration as unchanged.
 	fix.write("compose.yaml", baseProject+"    environment:\n      TZ: UTC\n")
-	assert.NotEqual(t, afterPull, fix.hash(t, "web"),
+	assert.NotEqual(t, afterPull, fix.hash(t),
 		"config --hash did not move when the declaration changed")
 }
 
@@ -226,6 +227,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
       replicas: 2
 `,
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Len(t, fix.serviceContainers(t, "web"), 1,
 					"the replica count changed under a refresh that only pins the image")
 			},
@@ -235,6 +238,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 			edited: baseProject + `    scale: 3
 `,
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Len(t, fix.serviceContainers(t, "web"), 1,
 					"the service scaled under a refresh that only pins the image")
 			},
@@ -254,11 +259,15 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
       context: ./nowhere
 `,
 			before: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				fix.mustRun(t, "down", "--timeout", "1")
 				removeImageIfPresent(t, fix.cli, composeAppImage)
 				requireImageAbsent(t, fix.cli, composeAppImage)
 			},
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Len(
 					t,
 					fix.serviceContainers(t, "web"),
@@ -275,6 +284,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
     command: ["sleep", "600"]
 `,
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Empty(t, fix.serviceContainers(t, "helper"),
 					"a dependency was started under --no-deps")
 			},
@@ -290,11 +301,15 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 			edited: baseProject + `    pull_policy: never
 `,
 			before: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				fix.mustRun(t, "down", "--timeout", "1")
 				removeImageIfPresent(t, fix.cli, composeAppImage)
 				requireImageAbsent(t, fix.cli, composeAppImage)
 			},
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Len(t, fix.serviceContainers(t, "web"), 1,
 					"the service did not come up, so --pull always did not override pull_policy")
 			},
@@ -310,6 +325,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 `,
 			profile: "manual",
 			assert: func(t *testing.T, fix *composeFixture) {
+				t.Helper()
+
 				assert.Len(t, fix.serviceContainers(t, "web"), 1,
 					"naming the service did not start exactly the one service")
 			},
@@ -330,8 +347,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 				prefix = []string{"--profile", testCase.profile}
 			}
 
-			before := fix.hash(t, "web", prefix...)
-			fix.mustRun(t, append(prefix, refreshArgv("web", 1)...)...)
+			before := fix.hash(t, prefix...)
+			fix.mustRun(t, append(prefix, refreshArgv()...)...)
 
 			if testCase.before != nil {
 				testCase.before(t, fix)
@@ -339,11 +356,11 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 
 			fix.write("compose.yaml", testCase.edited)
 
-			assert.Equal(t, before, fix.hash(t, "web", prefix...),
+			assert.Equal(t, before, fix.hash(t, prefix...),
 				"this build now hashes the edit; the parity gate catches it on its own, and this "+
 					"case is no longer measuring what makes the argv load-bearing")
 
-			res := fix.run(t, append(prefix, refreshArgv("web", 1)...)...)
+			res := fix.run(t, append(prefix, refreshArgv()...)...)
 			require.Zerof(t, res.exitCode, "the pinned argv failed: %s", res.combined())
 
 			testCase.assert(t, fix)
@@ -458,10 +475,10 @@ volumes:
 				fix.precreate(t, name)
 			}
 
-			res := fix.run(t, refreshArgv("web", 1)...)
+			res := fix.run(t, refreshArgv()...)
 			require.Zerof(t, res.exitCode, "the pinned argv failed: %s", res.combined())
 
-			// Measured behaviour of the pinned plugin: `up` reconciles the project's own resources,
+			// Measured behavior of the pinned plugin: `up` reconciles the project's own resources,
 			// so anything the *targeted service* needs is created if missing. Phase 6's existence
 			// gate has to account for that: a refresh cannot be described as "only the image
 			// reference changes" if it can also bring a network or a volume into being.
@@ -472,9 +489,13 @@ volumes:
 
 			// The other half of the measurement: whether a declared resource nothing in the
 			// targeted service references is created too.
-			assert.Equal(t, sliceContains(testCase.present, "unused"), fix.hasNetwork(t, "unused"),
-				"a declared network the targeted service does not use changed presence")
-			assert.Equal(t, sliceContains(testCase.present, "unused-data"),
+			assert.Equal(
+				t,
+				slices.Contains(testCase.present, "unused"),
+				fix.hasNetwork(t, "unused"),
+				"a declared network the targeted service does not use changed presence",
+			)
+			assert.Equal(t, slices.Contains(testCase.present, "unused-data"),
 				fix.hasVolume(t, "unused-data"),
 				"a declared volume the targeted service does not use changed presence")
 		})
@@ -513,7 +534,7 @@ volumes:
 	// be indistinguishable from the original for reasons that have nothing to do with the daemon.
 	time.Sleep(replacementGap)
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	require.NoError(t, fix.cli.VolumeRemove(ctx, fix.name+"_used-data", true), "remove the volume")

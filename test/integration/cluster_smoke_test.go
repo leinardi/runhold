@@ -63,8 +63,10 @@ func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create Docker client")
+
 	defer func() {
-		if closeErr := cli.Close(); closeErr != nil {
+		closeErr := cli.Close()
+		if closeErr != nil {
 			t.Logf("close Docker client: %v", closeErr)
 		}
 	}()
@@ -75,8 +77,8 @@ func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 	wantNodes := activeCluster.Spec.Managers + activeCluster.Spec.Workers
 	assert.Len(t, nodes, wantNodes, "expected %d nodes", wantNodes)
 
-	for _, node := range nodes {
-		assert.Equal(t, swarm.NodeStateReady, node.Status.State,
-			"node %s should be Ready", node.Description.Hostname)
+	for idx := range nodes {
+		assert.Equal(t, swarm.NodeStateReady, nodes[idx].Status.State,
+			"node %s should be Ready", nodes[idx].Description.Hostname)
 	}
 }

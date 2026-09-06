@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/image"
@@ -83,13 +84,14 @@ const baseProject = `services:
     command: ["sleep", "600"]
 `
 
-// opCtx bounds one Docker API call.
+// opCtx bounds one Docker API call at composeWait, the only bound any caller ever asked for --
+// long enough to cover an image pull, which the registry-facing calls need as well.
 //
 // Derived from context.Background rather than from t.Context(): teardown runs after the test's own
 // context is canceled, and a fixture that could not clean up would leave a project's containers,
 // networks and volumes behind for every later case to trip over.
-func opCtx(bound time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), bound)
+func opCtx() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), composeWait)
 }
 
 // composeResult is one plugin invocation's outcome.
@@ -207,7 +209,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 
 	argv := append([]string{"--project-name", fix.name, "--project-directory", "/project"}, args...)
 
-	createCtx, cancelCreate := opCtx(composeWait)
+	createCtx, cancelCreate := opCtx()
 	defer cancelCreate()
 
 	created, createErr := fix.cli.ContainerCreate(createCtx, &container.Config{
@@ -225,7 +227,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 	}
 
 	t.Cleanup(func() {
-		removeCtx, cancelRemove := opCtx(composeWait)
+		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
 		_ = fix.cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
@@ -236,7 +238,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 		return composeResult{}, err
 	}
 
-	startCtx, cancelStart := opCtx(composeWait)
+	startCtx, cancelStart := opCtx()
 	defer cancelStart()
 
 	err = fix.cli.ContainerStart(startCtx, created.ID, container.StartOptions{})
@@ -244,7 +246,7 @@ func (fix *composeFixture) tryRun(t *testing.T, args ...string) (composeResult, 
 		return composeResult{}, fmt.Errorf("start the compose plugin container: %w", err)
 	}
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	statusCh, errCh := fix.cli.ContainerWait(ctx, created.ID, container.WaitConditionNotRunning)
@@ -333,7 +335,7 @@ func (fix *composeFixture) copyProject(t *testing.T, containerID string) error {
 		return fmt.Errorf("close the project archive: %w", err)
 	}
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	err = fix.cli.CopyToContainer(ctx, containerID, "/", &buf,
@@ -366,7 +368,7 @@ func (fix *composeFixture) down(t *testing.T) {
 func (fix *composeFixture) containers(t *testing.T) []container.Summary {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	found, err := fix.cli.ContainerList(ctx, container.ListOptions{
@@ -385,9 +387,10 @@ func (fix *composeFixture) serviceContainers(t *testing.T, service string) []con
 
 	var matched []container.Summary
 
-	for _, found := range fix.containers(t) {
-		if found.Labels["com.docker.compose.service"] == service {
-			matched = append(matched, found)
+	all := fix.containers(t)
+	for idx := range all {
+		if all[idx].Labels["com.docker.compose.service"] == service {
+			matched = append(matched, all[idx])
 		}
 	}
 
@@ -398,7 +401,7 @@ func (fix *composeFixture) serviceContainers(t *testing.T, service string) []con
 func (fix *composeFixture) volumeCreatedAt(t *testing.T, name string) string {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	found, err := fix.cli.VolumeList(ctx, volume.ListOptions{
@@ -417,12 +420,12 @@ func (fix *composeFixture) volumeCreatedAt(t *testing.T, name string) string {
 	return ""
 }
 
-// precreate creates one of the project's declared resources ahead of `up`, labelled the way Compose
+// precreate creates one of the project's declared resources ahead of `up`, labeled the way Compose
 // labels its own, so the plugin adopts it instead of treating it as a stranger.
 func (fix *composeFixture) precreate(t *testing.T, name string) {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	labels := map[string]string{
@@ -454,7 +457,7 @@ func (fix *composeFixture) precreate(t *testing.T, name string) {
 func (fix *composeFixture) hasNetwork(t *testing.T, name string) bool {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	found, err := fix.cli.NetworkList(ctx, network.ListOptions{
@@ -462,8 +465,8 @@ func (fix *composeFixture) hasNetwork(t *testing.T, name string) bool {
 	})
 	require.NoError(t, err, "list networks")
 
-	for _, candidate := range found {
-		if candidate.Name == fix.name+"_"+name {
+	for idx := range found {
+		if found[idx].Name == fix.name+"_"+name {
 			return true
 		}
 	}
@@ -474,7 +477,7 @@ func (fix *composeFixture) hasNetwork(t *testing.T, name string) bool {
 func (fix *composeFixture) hasVolume(t *testing.T, name string) bool {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	found, err := fix.cli.VolumeList(ctx, volume.ListOptions{
@@ -491,10 +494,13 @@ func (fix *composeFixture) hasVolume(t *testing.T, name string) bool {
 	return false
 }
 
-// hash returns `config --hash <service>`'s answer, which the plugin prints as "<service> <hash>".
-// extra carries any invocation-wide flags the case needs, such as an enabled profile.
-func (fix *composeFixture) hash(t *testing.T, service string, extra ...string) string {
+// hash returns `config --hash web`'s answer, which the plugin prints as "web <hash>". Every case
+// hashes the "web" service, so the name is fixed here rather than passed in. extra carries any
+// invocation-wide flags the case needs, such as an enabled profile.
+func (fix *composeFixture) hash(t *testing.T, extra ...string) string {
 	t.Helper()
+
+	const service = "web"
 
 	res := fix.mustRun(t, append(append([]string{}, extra...), "config", "--hash", service)...)
 
@@ -511,7 +517,14 @@ func (fix *composeFixture) hash(t *testing.T, service string, extra ...string) s
 // refreshArgv is the exact argv the milestone pins for a Compose digest refresh. Every assertion in
 // TestComposeCLI_ArgvNeutralizesExcludedHashFields is made against this and nothing else: the
 // point is not that Compose can be made to behave, but that *these* flags make it behave.
-func refreshArgv(service string, frozenCount int) []string {
+// The service is always "web" and the replica count it freezes is always 1, so both are fixed here
+// rather than passed in.
+func refreshArgv() []string {
+	const (
+		service     = "web"
+		frozenCount = 1
+	)
+
 	return []string{
 		"up", "--detach", "--pull", "always", "--no-deps", "--no-build",
 		"--scale", fmt.Sprintf("%s=%d", service, frozenCount),
@@ -527,11 +540,11 @@ func refreshArgv(service string, frozenCount int) []string {
 func requireImageAbsent(t *testing.T, cli *rawdocker.Client, ref string) {
 	t.Helper()
 
-	ctx, cancel := opCtx(composeWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	_, err := cli.ImageInspect(ctx, ref)
-	require.Truef(t, rawdocker.IsErrNotFound(err),
+	require.Truef(t, errdefs.IsNotFound(err),
 		"image %q is still present (inspect returned %v), so this case would compare two "+
 			"post-pull answers and prove nothing", ref, err)
 }
@@ -541,14 +554,17 @@ func removeImageIfPresent(t *testing.T, cli *rawdocker.Client, ref string) {
 	t.Helper()
 
 	_, err := cli.ImageRemove(t.Context(), ref, image.RemoveOptions{Force: true})
-	if err != nil && !rawdocker.IsErrNotFound(err) {
+	if err != nil && !errdefs.IsNotFound(err) {
 		t.Logf("remove image %q: %v", ref, err)
 	}
 }
 
 // containerOutput reads a finished container's streams, demultiplexed.
-func containerOutput(cli *rawdocker.Client, containerID string) (string, string, error) {
-	ctx, cancel := opCtx(composeWait)
+func containerOutput(
+	cli *rawdocker.Client,
+	containerID string,
+) (stdout, stderr string, err error) {
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	logs, err := cli.ContainerLogs(ctx, containerID, container.LogsOptions{
@@ -561,34 +577,24 @@ func containerOutput(cli *rawdocker.Client, containerID string) (string, string,
 
 	defer func() { _ = logs.Close() }()
 
-	var stdout, stderr bytes.Buffer
+	var outBuf, errBuf bytes.Buffer
 
-	_, err = stdcopy.StdCopy(&stdout, &stderr, logs)
+	_, err = stdcopy.StdCopy(&outBuf, &errBuf, logs)
 	if err != nil {
 		return "", "", fmt.Errorf("demultiplex the plugin container's output: %w", err)
 	}
 
-	return stdout.String(), stderr.String(), nil
+	return outBuf.String(), errBuf.String(), nil
 }
 
 func nonEmptyLines(out string) []string {
 	var lines []string
 
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if trimmed := strings.TrimSpace(line); trimmed != "" {
 			lines = append(lines, trimmed)
 		}
 	}
 
 	return lines
-}
-
-func sliceContains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-
-	return false
 }

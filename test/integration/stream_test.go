@@ -49,6 +49,7 @@ func TestStream_InventoryEvents(t *testing.T) {
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 	require.NoError(t, dialErr, "dial WS event stream")
+
 	defer conn.CloseNow()
 
 	// POST a debug audit event; the busAuditor wrapping publishes it on the event bus.
@@ -88,7 +89,7 @@ func TestStream_DockerEvents(t *testing.T) {
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	nodesUp := poll(t, inventoryWait, func() bool {

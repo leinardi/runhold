@@ -38,7 +38,7 @@ import (
 // TestResources_Removal covers v0.6 Phase 3's Docker-side removals against a real engine.
 //
 // The unit tests in internal/removal prove the allowlist decides correctly; what only a real daemon
-// can prove is that internal/dockerclient asks it about the object's *live* facts and then honours
+// can prove is that internal/dockerclient asks it about the object's *live* facts and then honors
 // the answer — that a supported resource really is removed, and that an unsupported one is refused
 // before anything is attempted rather than sent to the daemon to fail.
 func TestResources_Removal(t *testing.T) {
@@ -130,7 +130,7 @@ func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *do
 // removed, and a volume in use survives.
 //
 // Note what the second half does and does not prove: Docker refuses to remove a mounted volume with
-// or without the force flag, so this case pins the reported behaviour, not the flag. The flag's
+// or without the force flag, so this case pins the reported behavior, not the flag. The flag's
 // actual effect — reporting success for a volume that was already gone — is not observable here.
 func assertVolumeRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *dockerclient.Client) {
 	t.Helper()

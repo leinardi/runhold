@@ -85,7 +85,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 
 	svcID := deploySwarmService(t, cluster, floatingRef, "v04-app")
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	ready := poll(t, inventoryWait, func() bool {
@@ -95,11 +95,13 @@ func TestMaintenance_Jobs(t *testing.T) {
 			} `json:"items"`
 		}
 		fix.get(t, "/api/services", &result)
+
 		for _, item := range result.Items {
 			if item.ServiceID == svcID {
 				return true
 			}
 		}
+
 		return false
 	})
 	require.True(t, ready, "service must appear in /api/services within %s", inventoryWait)
@@ -113,6 +115,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 			} `json:"items"`
 			Total int `json:"total"`
 		}
+
 		status := fix.get(subT, "/api/jobs", &list)
 		require.Equal(subT, http.StatusOK, status)
 		require.Len(
@@ -153,8 +156,10 @@ func TestMaintenance_Jobs(t *testing.T) {
 
 	var digest2 string
 
-	var dryRunSvcID string
-	var dryDigest2 string
+	var (
+		dryRunSvcID string
+		dryDigest2  string
+	)
 
 	t.Run("manual_real_run_converges_the_eligible_service", func(subT *testing.T) {
 		digest2 = pushTestImage(subT, floatingRef, "version=2\n")
@@ -174,8 +179,10 @@ func TestMaintenance_Jobs(t *testing.T) {
 		require.NotEmpty(subT, accepted.RunID)
 
 		var report maintenanceRunPayload
+
 		completed := poll(subT, inventoryWait, func() bool {
 			st := fix.get(subT, "/api/maintenance/runs/"+accepted.RunID, &report)
+
 			return st == http.StatusOK && report.Status != "running"
 		})
 		require.True(subT, completed, "run must reach a terminal status within %s", inventoryWait)
@@ -202,6 +209,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 				svcID,
 				dockerswarm.ServiceInspectOptions{},
 			)
+
 			return err == nil &&
 				strings.Contains(svc.Spec.TaskTemplate.ContainerSpec.Image, digest2)
 		})
@@ -211,6 +219,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 		var jobAudit struct {
 			Events []map[string]any `json:"events"`
 		}
+
 		jobAuditStatus := fix.get(
 			subT,
 			"/api/audit?target_type=job&target_id=digest-refresh&action=job.run",
@@ -226,6 +235,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 		var svcAudit struct {
 			Events []map[string]any `json:"events"`
 		}
+
 		svcAuditStatus := fix.get(
 			subT,
 			"/api/audit?target_type=service&target_id="+svcID+"&action=service.image_digest_refresh",
@@ -259,11 +269,13 @@ func TestMaintenance_Jobs(t *testing.T) {
 				} `json:"items"`
 			}
 			fix.get(subT, "/api/services", &result)
+
 			for _, item := range result.Items {
 				if item.ServiceID == dryRunSvcID {
 					return true
 				}
 			}
+
 			return false
 		})
 		require.True(
@@ -290,6 +302,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 		assert.True(subT, report.DryRun)
 
 		var target *maintenanceRunTargetPayload
+
 		for i := range report.Targets {
 			if report.Targets[i].ServiceID == dryRunSvcID {
 				target = &report.Targets[i]
@@ -297,6 +310,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 				break
 			}
 		}
+
 		require.NotNil(subT, target, "report must include a target for the dry-run service")
 		assert.Equal(subT, "would_refresh", target.Result)
 		assert.Equal(subT, dryDigest2, target.NewDigest)
@@ -344,8 +358,10 @@ func TestMaintenance_Jobs(t *testing.T) {
 		require.NotEmpty(subT, accepted.RunID)
 
 		var report maintenanceRunPayload
+
 		completed := poll(subT, inventoryWait, func() bool {
 			st := fix.get(subT, "/api/maintenance/runs/"+accepted.RunID, &report)
+
 			return st == http.StatusOK && report.Status != "running"
 		})
 		require.True(
@@ -364,6 +380,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 		// actually exercises "never mutates an eligible target", unlike asserting against svcID,
 		// which was already pinned to digest2 by the earlier real run and is no longer eligible.
 		var scanTarget *maintenanceRunTargetPayload
+
 		for i := range report.Targets {
 			if report.Targets[i].ServiceID == dryRunSvcID {
 				scanTarget = &report.Targets[i]
@@ -371,6 +388,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 				break
 			}
 		}
+
 		require.NotNil(
 			subT,
 			scanTarget,
@@ -428,6 +446,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 			fix.get(subT, "/api/services", &result)
 
 			seen := 0
+
 			for _, item := range result.Items {
 				if fillerIDs[item.ServiceID] {
 					seen++
@@ -475,8 +494,10 @@ func TestMaintenance_Jobs(t *testing.T) {
 
 		// Drain the first run so it doesn't bleed into cleanup / a later run of this suite.
 		var firstReport maintenanceRunPayload
+
 		completed := poll(subT, inventoryWait, func() bool {
 			st := fix.get(subT, "/api/maintenance/runs/"+first.RunID, &firstReport)
+
 			return st == http.StatusOK && firstReport.Status != "running"
 		})
 		require.True(

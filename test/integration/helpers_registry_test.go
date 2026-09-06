@@ -75,6 +75,7 @@ func pushTestImage(t *testing.T, imageRef, content string) string {
 	t.Helper()
 
 	var buf bytes.Buffer
+
 	tw := tar.NewWriter(&buf)
 	data := []byte(content)
 	err := tw.WriteHeader(&tar.Header{Name: "content.txt", Size: int64(len(data)), Mode: 0o644})
@@ -84,7 +85,11 @@ func pushTestImage(t *testing.T, imageRef, content string) string {
 	err = tw.Close()
 	require.NoError(t, err)
 
-	layer, err := tarball.LayerFromReader(&buf)
+	// LayerFromOpener, not the deprecated LayerFromReader: the latter spools the reader into a
+	// temp file it never removes, and the buffer is already in memory.
+	layer, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(buf.Bytes())), nil
+	})
 	require.NoError(t, err)
 
 	img, err := mutate.AppendLayers(empty.Image, layer)
@@ -134,6 +139,7 @@ func deploySwarmService(t *testing.T, cl *testenv.Cluster, imageRef, baseName st
 	require.NoError(t, err, "create service %q", spec.Name)
 
 	svcID := resp.ID
+
 	t.Cleanup(func() {
 		rmErr := cli.ServiceRemove(context.Background(), svcID)
 		if rmErr != nil {
@@ -156,7 +162,7 @@ func privateImage(t *testing.T, cli *rawdocker.Client) string {
 
 	reference := registryHost + "/" + testenv.ResourceName(cluster.Spec.EnvID, "private") + ":1"
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	err := cli.ImageTag(ctx, composeAppImage, reference)
@@ -180,7 +186,7 @@ func startPrivateRegistry(t *testing.T, cli *rawdocker.Client) {
 
 	pullTestImage(t, cli, registryImage)
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	created, err := cli.ContainerCreate(ctx, &container.Config{
@@ -201,7 +207,7 @@ func startPrivateRegistry(t *testing.T, cli *rawdocker.Client) {
 	require.NoError(t, err, "create the private registry")
 
 	t.Cleanup(func() {
-		removeCtx, cancelRemove := opCtx(registryWait)
+		removeCtx, cancelRemove := opCtx()
 		defer cancelRemove()
 
 		_ = cli.ContainerRemove(removeCtx, created.ID, container.RemoveOptions{Force: true})
@@ -228,6 +234,8 @@ func htpasswdLine(t *testing.T) string {
 func pushPrivateImage(t *testing.T, cli *rawdocker.Client, reference string) {
 	t.Helper()
 
+	//nolint:gosec // G117: Password is a field of the Docker SDK type the push API requires, and
+	// the value is this test registry's own throwaway password.
 	auth, err := json.Marshal(registry.AuthConfig{
 		Username:      registryUser,
 		Password:      registryPassword,
@@ -240,7 +248,7 @@ func pushPrivateImage(t *testing.T, cli *rawdocker.Client, reference string) {
 	// The registry is a container that has just been started; a first push can land before it is
 	// listening. Retried rather than slept on, so a slow node costs time and not a failure.
 	require.Eventuallyf(t, func() bool {
-		ctx, cancel := opCtx(registryWait)
+		ctx, cancel := opCtx()
 		defer cancel()
 
 		body, pushErr := cli.ImagePush(ctx, reference, image.PushOptions{RegistryAuth: encoded})
@@ -312,7 +320,7 @@ func basicAuthRegistry(next http.Handler, user, password string) http.Handler {
 func pushAs(t *testing.T, cli *rawdocker.Client, base, reference string) {
 	t.Helper()
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)
@@ -333,7 +341,7 @@ func pushAs(t *testing.T, cli *rawdocker.Client, base, reference string) {
 func pushOver(t *testing.T, cli *rawdocker.Client, base, reference, restore string) {
 	t.Helper()
 
-	ctx, cancel := opCtx(registryWait)
+	ctx, cancel := opCtx()
 	defer cancel()
 
 	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)

@@ -96,6 +96,7 @@ func TestAuth_RolesAndTokens(t *testing.T) {
 
 		resp, respErr := cli.Do(req)
 		require.NoError(subT, respErr)
+
 		defer func() { _ = resp.Body.Close() }()
 
 		assert.Equal(subT, http.StatusUnauthorized, resp.StatusCode)

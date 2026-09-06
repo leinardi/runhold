@@ -60,6 +60,7 @@ func DeployWhoamiWithSecret(t *testing.T, cluster *testenv.Cluster) string {
 	require.NoError(t, err, "create whoami secret")
 
 	secretID := secretResp.ID
+
 	t.Cleanup(func() {
 		rmErr := cli.SecretRemove(context.Background(), secretID)
 		if rmErr != nil {
@@ -90,7 +91,7 @@ func DeployWhoamiWithSecret(t *testing.T, cluster *testenv.Cluster) string {
 		},
 		Mode: swarm.ServiceMode{
 			Replicated: &swarm.ReplicatedService{
-				Replicas: replicaCount(1),
+				Replicas: new(singleReplica),
 			},
 		},
 	}
@@ -99,8 +100,10 @@ func DeployWhoamiWithSecret(t *testing.T, cluster *testenv.Cluster) string {
 	require.NoError(t, err, "create whoami service")
 
 	serviceID := resp.ID
+
 	t.Cleanup(func() { removeService(t, cli, serviceID) })
 
 	waitForRunning(t, cli, serviceID, 1)
+
 	return serviceID
 }

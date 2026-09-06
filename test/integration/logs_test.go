@@ -51,7 +51,7 @@ func TestLogs_Basic(t *testing.T) {
 	totalNodes := cluster.Spec.Managers + cluster.Spec.Workers
 	_ = fixtures.DeployNginxGlobal(t, cluster, totalNodes)
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// Wait for at least one container to appear in inventory.
@@ -90,6 +90,7 @@ func TestLogs_Basic(t *testing.T) {
 	//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 	conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 	require.NoError(t, dialErr, "dial WS event stream")
+
 	defer conn.CloseNow()
 
 	// Start a container log stream; nginx emits startup lines that arrive immediately.
@@ -148,17 +149,19 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		containerID := waitContainerID(subT, cluster, svcID)
 
 		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
-		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
+		agentID, rawToken := fix.enroll(subT, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)
 
 		wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), inventoryWait)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
+
 		defer conn.CloseNow()
 
 		var streamResp struct {
@@ -211,17 +214,19 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		waitDockerLogsContain(subT, cluster, containerID, "after")
 
 		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
-		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
+		agentID, rawToken := fix.enroll(subT, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)
 
 		wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), inventoryWait)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
+
 		defer conn.CloseNow()
 
 		var fullResp struct {
@@ -290,17 +295,19 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 		containerID := waitContainerID(subT, cluster, svcID)
 
 		fix, _ := newController(subT, &controllerOpts{debugEndpoints: true})
-		agentID, rawToken := fix.enroll(subT, testBootstrapToken, cluster.Manager.Name)
+		agentID, rawToken := fix.enroll(subT, cluster.Manager.Name)
 		launchAgent(subT, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 		waitControllerHasContainer(subT, fix, containerID)
 
 		wsURL := "ws" + strings.TrimPrefix(fix.baseURL, "http") + "/api/stream/events"
+
 		wsCtx, wsCancel := context.WithTimeout(subT.Context(), inventoryWait)
 		defer wsCancel()
 
 		//nolint:bodyclose // body is hijacked by the WebSocket library after upgrade
 		conn, _, dialErr := websocket.Dial(wsCtx, wsURL, nil)
 		require.NoError(subT, dialErr, "dial WS event stream")
+
 		defer conn.CloseNow()
 
 		var streamResp struct {

@@ -57,6 +57,7 @@ func DeployOverlayPair(t *testing.T, cluster *testenv.Cluster) OverlayPair {
 	require.NoError(t, err, "create overlay test network")
 
 	networkID := netResp.ID
+
 	t.Cleanup(func() {
 		rmErr := cli.NetworkRemove(context.Background(), networkID)
 		if rmErr != nil {
@@ -105,7 +106,7 @@ func deployOverlayService(
 		},
 		Mode: swarm.ServiceMode{
 			Replicated: &swarm.ReplicatedService{
-				Replicas: replicaCount(1),
+				Replicas: new(singleReplica),
 			},
 		},
 	}
@@ -114,11 +115,13 @@ func deployOverlayService(
 	require.NoError(t, err, "create overlay service %s", base)
 
 	serviceID := resp.ID
+
 	t.Cleanup(func() {
 		rmErr := cli.ServiceRemove(context.Background(), serviceID)
 		if rmErr != nil {
 			t.Logf("cleanup: remove overlay service %s: %v", serviceID, rmErr)
 		}
 	})
+
 	return serviceID
 }

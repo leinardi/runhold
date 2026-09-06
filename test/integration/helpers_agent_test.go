@@ -135,7 +135,7 @@ func launchAgentPerNode(t *testing.T, fix *ctrlFixture) {
 	t.Helper()
 
 	for _, node := range cluster.Nodes {
-		agentID, rawToken := fix.enroll(t, testBootstrapToken, node.Name)
+		agentID, rawToken := fix.enroll(t, node.Name)
 		launchAgent(t, fix.baseURL, agentID, rawToken, node.DockerHost)
 	}
 
@@ -312,13 +312,17 @@ func unixProxy(t *testing.T, dockerHost string) string {
 
 	// Not t.TempDir(): a Unix socket path is capped near 108 bytes on Linux, and a temp directory
 	// named after a long test path can exceed it.
+	//
+	//nolint:usetesting // t.TempDir() is unusable here for the socket-path reason stated above.
 	dir, err := os.MkdirTemp("", "runhold-sock")
 	require.NoError(t, err, "create the socket directory")
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
 	path := filepath.Join(dir, "docker.sock")
 
-	listener, err := net.Listen("unix", path)
+	// context.Background(), not t.Context(): the proxy has to keep splicing during t.Cleanup,
+	// which runs after t.Context() is already canceled.
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", path)
 	require.NoError(t, err, "listen on %s", path)
 
 	var (
@@ -355,7 +359,8 @@ func unixProxy(t *testing.T, dockerHost string) string {
 				return
 			}
 
-			up, dialErr := net.Dial("tcp", upstream)
+			// context.Background() for the same reason as the listener above.
+			up, dialErr := (&net.Dialer{}).DialContext(context.Background(), "tcp", upstream)
 			if dialErr != nil {
 				_ = down.Close()
 
@@ -378,14 +383,12 @@ func unixProxy(t *testing.T, dockerHost string) string {
 
 			closers = append(closers, closeBoth)
 			mutex.Unlock()
-			wg.Add(1)
 
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				defer closeBoth()
 
 				splice(down, up)
-			}()
+			})
 		}
 	}()
 
@@ -403,5 +406,6 @@ func splice(down, up net.Conn) {
 	}()
 
 	_, _ = io.Copy(down, up)
+
 	<-done
 }

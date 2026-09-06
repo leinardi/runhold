@@ -105,7 +105,7 @@ func TestResources_ConsumerInventory(t *testing.T) {
 	ctrName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-ctr")
 	ctrID := createAttachedContainer(t, rawCli, ctrName, netName, volName)
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	// --- both resources become in-use, naming the container ---------------------------------

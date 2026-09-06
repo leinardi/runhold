@@ -68,7 +68,7 @@ func TestRelease_Detection(t *testing.T) {
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 	svcID := deploySwarmService(t, cluster, runningRef, "v07-release")
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	agentID, rawToken := fix.enroll(t, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	ready := poll(t, inventoryWait, func() bool {
