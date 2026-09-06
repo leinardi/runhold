@@ -1,5 +1,11 @@
 version: "2"
 
+run:
+  # test/integration, test/integration/fixtures and internal/testenv are all behind this
+  # tag; without it the linter loads them and analyzes nothing.
+  build-tags:
+    - integration
+
 linters:
   default: all
 
@@ -126,9 +132,12 @@ linters:
       - path: (.+)_test\.go
         linters:
           - dupl
+          - funlen
+          - gocognit
           - goconst
           - gocyclo
           - lll
+          - maintidx
           - mnd
           - paralleltest
           - testpackage

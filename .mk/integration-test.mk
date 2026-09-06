@@ -32,6 +32,10 @@ go-test-integration: go-build ## Run integration tests (DinD provider — fast, 
 	  $(if $(RUN),-run $(RUN),) \
 	  $(INTEGRATION_PKG)
 
+.PHONY: go-vet-integration
+go-vet-integration: ## Static checks for the integration-tagged packages
+	$(GO) vet -tags=integration $(GO_PKG)
+
 .PHONY: go-test-integration-vm
 go-test-integration-vm: go-build ## Run integration tests with real VMs (Multipass provider — requires multipass)
 	RUNHOLD_TEST_PROVIDER=multipass \
