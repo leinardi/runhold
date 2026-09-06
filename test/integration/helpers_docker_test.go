@@ -301,10 +301,24 @@ func containerByID(
 	return dockerclient.ContainerInfo{}, false
 }
 
-// pullTestImage pulls ref into the Docker daemon reachable via cli, draining the pull stream to
-// completion. Idempotent — a no-op layer check if the image is already present.
+// pullTestImage makes sure ref is present on the Docker daemon reachable via cli. It inspects
+// first and pulls (draining the pull stream to completion) only when the image is absent; an
+// inspect failure that is not a not-found fails the test.
 func pullTestImage(t *testing.T, cli *rawdocker.Client, ref string) {
 	t.Helper()
+
+	// A pull always round-trips to the registry, even for an image the daemon already has, and the
+	// fixtures pull the same handful of public tags dozens of times per run. Inspect first and skip
+	// the pull when the image is present. Only a genuine not-found means "pull it"; any other
+	// inspect failure is a real problem and must not be mistaken for a cache hit.
+	_, inspectErr := cli.ImageInspect(t.Context(), ref)
+	if inspectErr == nil {
+		return
+	}
+
+	if !errdefs.IsNotFound(inspectErr) {
+		require.NoError(t, inspectErr, "inspect image %q", ref)
+	}
 
 	rc, err := cli.ImagePull(t.Context(), ref, image.PullOptions{})
 	require.NoError(t, err, "pull image %q", ref)

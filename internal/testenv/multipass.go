@@ -53,6 +53,8 @@ const (
 	envVMMemory     = "RUNHOLD_TEST_VM_MEMORY"
 	envVMDisk       = "RUNHOLD_TEST_VM_DISK"
 	envVMImage      = "RUNHOLD_TEST_VM_IMAGE"
+	// pollInterval is deliberately slow: every poll here shells out to a VM.
+	pollInterval = 2 * time.Second
 )
 
 // multipassVMNode holds per-VM metadata during Up.

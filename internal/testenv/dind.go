@@ -46,7 +46,11 @@ const (
 	daemonReadyWait  = 30 * time.Second
 	swarmReadyWait   = 60 * time.Second
 	sweepMaxAge      = time.Hour
-	pollInterval     = 2 * time.Second
+	// dindPollInterval is how often readiness is re-checked: the daemons are local containers, so
+	// polling them is cheap and a tighter interval takes seconds off every suite bring-up. The
+	// Multipass provider polls far more slowly (see pollInterval there), because each of its polls
+	// shells out to a VM.
+	dindPollInterval = 500 * time.Millisecond
 )
 
 // dindNode holds per-node metadata collected during Up.
@@ -400,7 +404,7 @@ func (*DinDProvider) waitForOneDaemon(
 
 	deadline := time.Now().Add(daemonReadyWait)
 
-	ticker := time.NewTicker(pollInterval)
+	ticker := time.NewTicker(dindPollInterval)
 	defer ticker.Stop()
 
 	for {
@@ -494,7 +498,7 @@ func (*DinDProvider) waitForSwarmReady(
 
 	deadline := time.Now().Add(swarmReadyWait)
 
-	ticker := time.NewTicker(pollInterval)
+	ticker := time.NewTicker(dindPollInterval)
 	defer ticker.Stop()
 
 	for {

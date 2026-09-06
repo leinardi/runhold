@@ -39,7 +39,7 @@ import (
 
 const (
 	serviceReadyWait = 90 * time.Second
-	serviceReadyPoll = 2 * time.Second
+	serviceReadyPoll = 500 * time.Millisecond
 
 	// singleReplica is a typed 1 for swarm.ReplicatedService.Replicas, which takes a *uint64.
 	singleReplica = uint64(1)
