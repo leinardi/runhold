@@ -120,6 +120,86 @@ function UpdateBadge({ update, from, to, stale }) {
   );
 }
 
+/* Release badge — the repository publishes a newer version TAG than the one
+   running. Informational only (principles.md § 2.4): Runhold never re-tags, so
+   this wears the violet --release family and never amber, and it sits BESIDE
+   the update badge rather than replacing it — `update` is what Runhold may do
+   to the declared reference, `release` is only what upstream published. */
+/* Shape is the API's ReleaseInfo (api/openapi.yaml): { status, runningTag,
+   latestPatch, latestMinor, latestMajor, candidates[], policySource, … }. The
+   three *-available statuses are the only ones that name a newer version; every
+   other status (none, scheme-not-understood, check-failed, digest-pinned,
+   disabled) is an answer the detail panel explains, not a badge. */
+const RELEASE_BADGE = {
+  "patch-available": { label: "Patch", tip: "newer patch release", pick: (r) => r.latestPatch },
+  "minor-available": { label: "Minor", tip: "newer minor release", pick: (r) => r.latestMinor || r.latestPatch },
+  "major-available": { label: "Major", tip: "newer major release", pick: (r) => r.latestMajor || r.latestMinor || r.latestPatch }
+};
+
+/* Single predicate behind the "New releases" quick filter — one definition so
+   the list count, the badge, and the Dashboard tile can never disagree. */
+function hasNewRelease(w) {
+  return !!w && !!w.release && Object.prototype.hasOwnProperty.call(RELEASE_BADGE, w.release.status);
+}
+
+/* The newest tag this status names, read from the field that status refers to
+   rather than from a single "latest" — the API reports one per kind. */
+function releaseLatest(release) {
+  const m = release && RELEASE_BADGE[release.status];
+  return m ? (m.pick(release) || null) : null;
+}
+
+function ReleaseBadge({ release }) {
+  const m = release && RELEASE_BADGE[release.status];
+  if (!m) return null;
+  const latest = releaseLatest(release);
+  return (
+      <span className="relbadge"
+            title={"Upstream " + m.tip + (latest ? " (" + latest + ")" : "") + " is published. Informational only — adopt it in your IaC; Runhold will not change the tag."}>
+      <Icon name="arrow-up-circle" size={12} />{m.label}
+        {latest && <span className="v">{latest}</span>}
+    </span>
+  );
+}
+
+/* Release pill for the Images tab — every ReleaseInfo status, not only the three
+   that name a newer version, because that column has to answer for a reference
+   Runhold could not check as well as one it could. Violet --release only when a
+   newer version actually exists; every explanatory answer (nothing newer, a tag
+   scheme this does not read, a failed check, a digest-pinned reference, detection
+   turned off) is neutral — the colour means "there is something newer", never
+   "something is wrong" (principles.md § 2.4). */
+const RELEASE_STATUS_LABEL = {
+  "none": "Current",
+  "patch-available": "Patch available",
+  "minor-available": "Minor available",
+  "major-available": "Major available",
+  "scheme-not-understood": "Not versioned",
+  "check-failed": "Check failed",
+  "digest-pinned": "Digest-pinned",
+  "disabled": "Detection off"
+};
+
+function ReleasePill({ release }) {
+  if (!release || !RELEASE_STATUS_LABEL[release.status]) return <span className="subtle">—</span>;
+  const newer = hasNewRelease({ release: release });
+  const latest = releaseLatest(release);
+  return (
+      <span className={"pill " + (newer ? "release" : "neutral")}
+            title={newer
+                ? "Upstream published " + latest + " — informational; adopt it in your IaC. Runhold will not change the tag."
+                : (release.failureDetail || "Release detection is informational only; Runhold never re-tags.")}>
+      <span className="d" />{RELEASE_STATUS_LABEL[release.status]}{newer && latest ? " · " + latest : ""}
+    </span>
+  );
+}
+
+/* Canonical project of a workload — the Compose project, else the Swarm stack
+   namespace. Standalone containers belong to no project. */
+function projectOf(w) {
+  return (w && (w.compose || w.stack)) || null;
+}
+
 /* Canonical workload-type label — ONE form per type across the list, the detail
    header, and the Containers owner column (workloads.md § Workload types). */
 function typeLabel(t) {
@@ -271,6 +351,127 @@ function OverflowMenu({ items, label, size = 15, btnClass = "iconact" }) {
         )}
     </span>
   );
+}
+
+/* Filter chip with a value menu — the canonical filter-bar control for
+   single-select facets (activity log and other audit surfaces). The chip shows
+   the facet name while unset and the chosen value once set, and turns selected
+   so an active filter is never invisible. Same popover vocabulary as ⋯. */
+function FilterChip({ label, value = "all", options, onChange, allLabel }) {
+  const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState(null);
+  const menuRef = React.useRef(null);
+  const btnRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const b = btnRef.current;
+    if (b) {
+      const r = b.getBoundingClientRect();
+      setPos({ top: Math.round(r.bottom + 6), left: Math.round(r.left) });
+    }
+    const onDoc = (e) => {
+      if (!(menuRef.current && menuRef.current.contains(e.target)) && !(btnRef.current && btnRef.current.contains(e.target))) setOpen(false);
+    };
+    const onEsc = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const close = () => setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onEsc, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onEsc, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+  const items = [{ value: "all", label: allLabel || label }].concat((options || []).filter(Boolean));
+  const sel = items.find((o) => o.value === value) || items[0];
+  const active = value !== "all";
+  return (
+      <span className="ovf">
+      <button ref={btnRef} className={"chip filter" + (active ? " on" : "")} aria-haspopup="menu" aria-expanded={open}
+              aria-label={label + ": " + sel.label} onClick={() => setOpen((o) => !o)}>
+        {sel.label}<Icon name="chevron-down" size={13} />
+      </button>
+        {open && pos && (
+            <div ref={menuRef} className="ovf-menu fc-menu" role="menu" aria-label={label}
+                 style={{ position: "fixed", top: pos.top, left: pos.left }}>
+              {items.map((o) => (
+                  <button key={o.value} role="menuitemradio" aria-checked={o.value === value} className="ovf-item"
+                          onClick={() => {
+                            setOpen(false);
+                            onChange && onChange(o.value);
+                          }}>
+                    {o.label}
+                    {typeof o.n === "number" && <span className="fc-n">{o.n}</span>}
+                    <span className="ovf-check">{o.value === value && <Icon name="check" size={15} />}</span>
+                  </button>
+              ))}
+            </div>
+        )}
+    </span>
+  );
+}
+
+/* ---- Filter bar ----------------------------------------------------------
+   ONE bar shape for every list view, four control roles in a fixed order:
+     1. <SearchInput>    free text
+     2. <QuickFilters>   the ONE exclusive axis for the page — segmented and
+                         counted, so "pick one of these" reads differently from
+                         a facet menu
+     3. <FilterChip>     single-select facet with many values (Type, Project…)
+     4. .chip toggle     independent boolean narrowing ("Safe to remove")
+   then Clear filters + the "X of Y" tally, pinned right. A page uses only the
+   roles it needs, but never invents a fifth one. */
+function QuickFilters({ label = "Quick filter", value, onChange, options }) {
+  return (
+      <span className="fb-seg" role="radiogroup" aria-label={label}>
+      {(options || []).filter(Boolean).map((o) => (
+          <button key={o.value} type="button" role="radio" className="seg" aria-checked={value === o.value}
+                  onClick={() => onChange && onChange(o.value)}>
+            {o.icon && <Icon name={o.icon} size={13} />}{o.label}
+            {typeof o.n === "number" && <span className="n">{o.n}</span>}
+          </button>
+      ))}
+    </span>
+  );
+}
+
+function FilterBar({ label, children, dirty, onClear, shown, total, unit }) {
+  return (
+      <div className="filterbar" role="group" aria-label={label}>
+        {children}
+        <span className="fb-tail">
+        {dirty && onClear && (
+            <button className="btn ghost sm" onClick={onClear}><Icon name="x" size={14} />Clear filters</button>
+        )}
+          <span className="fb-count" aria-live="polite">
+          {shown} of {total}{unit ? " " + unit : ""}
+        </span>
+      </span>
+      </div>
+  );
+}
+
+/* Facet option list built from rows — value + label + count, "all" excluded
+   (FilterChip prepends it). Values with no rows are dropped, so a menu never
+   offers a filter that can only return nothing. */
+function facetOptions(rows, get, label) {
+  const seen = [];
+  const n = {};
+  (rows || []).forEach((r) => {
+    const v = get(r);
+    if (v == null || v === "") return;
+    if (!(v in n)) {
+      n[v] = 0;
+      seen.push(v);
+    }
+    n[v]++;
+  });
+  return seen.sort().map((v) => ({ value: v, label: label ? label(v) : v, n: n[v] }));
 }
 
 /* Stale-data marker — controller has not heard from the agent in-window. */
@@ -464,6 +665,7 @@ function SearchInput({ value, onChange, placeholder, width = 240 }) {
   );
 }
 
+Object.assign(window, { ReleaseBadge, ReleasePill, hasNewRelease, releaseLatest, projectOf, QuickFilters, FilterBar, facetOptions });
 Object.assign(window, {
   Pill,
   StatusPill,
@@ -477,6 +679,7 @@ Object.assign(window, {
   SearchInput,
   Copyable,
   OverflowMenu,
+  FilterChip,
   BlockedBtn,
   RelTime,
   Pager,

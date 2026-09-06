@@ -1442,6 +1442,14 @@ button {
     flex-wrap: wrap;
 }
 
+/* Tail — Clear filters + tally, pinned right and kept together when the bar wraps. */
+.filterbar .fb-tail {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
 /* .chip (filter chip) — canonical definition lives in badges.css. */
 
 /* Filter-bar search input (shared across list views) */
@@ -1482,7 +1490,6 @@ button {
 .filterbar .fb-count {
     font-size: var(--text-caption);
     color: var(--fg-faint);
-    margin-left: auto;
     white-space: nowrap;
 }
 
@@ -1505,10 +1512,30 @@ button {
     display: flex;
     flex-direction: column;
     gap: var(--space-1-5);
+    text-align: left;
+    font: inherit;
     background: var(--surface-1);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     padding: var(--space-3) var(--space-3-5);
+    transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+
+.inv-item:hover {
+    background: var(--surface-2);
+    border-color: var(--border-default);
+}
+
+.inv-item .inv-go {
+    margin-left: auto;
+    opacity: 0;
+    color: var(--fg-faint);
+    transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+
+.inv-item:hover .inv-go, .inv-item:focus-visible .inv-go {
+    opacity: 1;
+    transform: translateX(2px);
 }
 
 .inv-item .ik {
@@ -1947,7 +1974,174 @@ button {
     color: var(--fg-subtle);
 }
 
+/* ---- Resource drawer · consumers list ----------------------------------- */
+/* Answers “what breaks if I remove this” before Remove is reached. Rows are
+   navigational (they open the workload), so they get the .rowlink affordance. */
+.rescon {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.rescon-h {
+    padding: var(--space-3) var(--space-4);
+    font-family: var(--font-cond);
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.rescon-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: var(--space-3) var(--space-4);
+    cursor: pointer;
+    color: var(--fg);
+    font: inherit;
+}
+
+.rescon-row:hover {
+    background: var(--surface-1);
+}
+
+.rescon-row .nm {
+    font-weight: var(--weight-semibold);
+    font-size: var(--text-sm);
+}
+
+.rescon-row .ty {
+    font-family: var(--font-cond);
+    font-size: var(--text-nano);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-caps-tight);
+    color: var(--fg-faint);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+}
+
+.rescon-row .how {
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+}
+
+.rescon-row .nd {
+    margin-left: auto;
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+    white-space: nowrap;
+}
+
+.rescon-f {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--fg-faint);
+}
+
+.rescon-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-5);
+    color: var(--ok-fg);
+}
+
+.rescon-empty .t {
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    color: var(--fg);
+}
+
+.rescon-empty .m {
+    margin-top: var(--space-1-5);
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+}
+
 /* ---- Resources ---------------------------------------------------------- */
+/* Images table: digest evidence + check freshness. Running is always known
+   (read from the node); remote is the registry's answer, absent when policy
+   skipped the check or the check failed. Diff tone comes from the same warn
+   triad as forensics.css .hash.diff, at table density (no chip). */
+.imgtbl .dg {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-muted);
+    white-space: nowrap;
+}
+
+.imgtbl .dg.diff {
+    color: var(--warn-fg);
+}
+
+.imgtbl .dg.none {
+    color: var(--fg-faint);
+}
+
+/* Platform rides under the reference rather than taking a 13th column — the
+   product table surfaces it through multi-arch row expansion. */
+.imgtbl .im-plat {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--text-nano);
+    color: var(--fg-faint);
+}
+
+.imgtbl .lc {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--fg-subtle);
+    white-space: nowrap;
+}
+
+.imgtbl .lc.fail {
+    color: var(--danger-fg);
+}
+
+.imgtbl .lc.none {
+    color: var(--fg-faint);
+}
+
+/* Failure class — the kind of registry answer, in the registry's own vocabulary
+   (auth, rate_limited, …). A label, not a verdict: the Update badge carries that. */
+.imgtbl .failure-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: var(--text-micro);
+    color: var(--danger-fg);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: var(--radius-xs);
+    padding: 1px var(--space-1-5);
+    white-space: nowrap;
+}
+
+.imgtbl .iconact.is-running {
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+.imgtbl .iconact.is-done {
+    color: var(--ok-fg);
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    pointer-events: none;
+}
+
 .res-note {
     display: flex;
     align-items: center;
@@ -2489,6 +2683,28 @@ button {
     width: 16px;
     justify-content: center;
     color: var(--primary);
+}
+
+/* Filter-chip value menu — anchored under the chip's left edge, scrolls when a
+   facet has many values (nodes, targets). */
+.fc-menu {
+    transform-origin: top left;
+    min-width: 0;
+    width: max-content;
+    max-width: 320px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.fc-menu .ovf-item .fc-n {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--fg-faint);
+}
+
+.fc-menu .ovf-item .fc-n + .ovf-check {
+    margin-left: var(--space-2);
 }
 
 /* Top-bar omni search: two shortcut hints (/ and ⌘K) grouped at the right. */

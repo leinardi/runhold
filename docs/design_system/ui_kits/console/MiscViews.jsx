@@ -94,20 +94,23 @@ function NodeCard({ n, onOpenNode }) {
 
 function Nodes({ data, onOpenNode }) {
   const [agent, setAgent] = React.useState("all");
+  const [role, setRole] = React.useState("all");
   const [q, setQ] = React.useState("");
-  const counts = {
-    all: data.nodes.length,
-    online: data.nodes.filter((n) => n.agent === "online").length,
-    offline: data.nodes.filter((n) => n.agent !== "online").length
-  };
   const ql = q.trim().toLowerCase();
-  const shown = data.nodes.filter((n) => {
-    const byChip = agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
-    const byQuery = !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
-    return byChip && byQuery;
-  });
+  const byQuery = (n) => !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
+  const byAgent = (n) => agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
+  const byRole = (n) => role === "all" || n.role === role;
+  const forState = data.nodes.filter((n) => byRole(n) && byQuery(n));
+  const agentOptions = [
+    { value: "all", label: "All", n: forState.length },
+    { value: "online", label: "Online", n: forState.filter((n) => n.agent === "online").length },
+    { value: "offline", label: "Offline / degraded", n: forState.filter((n) => n.agent !== "online").length }
+  ];
+  const shown = data.nodes.filter((n) => byAgent(n) && byRole(n) && byQuery(n));
+  const dirty = agent !== "all" || role !== "all" || q !== "";
   const clearAll = () => {
     setAgent("all");
+    setRole("all");
     setQ("");
   };
   return (
@@ -117,17 +120,15 @@ function Nodes({ data, onOpenNode }) {
             <div className="sub">Swarm node health &amp; agent connectivity · multi-node is first-class</div>
           </div>
         </div>
-        <div className="filterbar" role="group" aria-label="Filter nodes">
+        <FilterBar label="Filter nodes" shown={shown.length} total={data.nodes.length} dirty={dirty} onClear={clearAll}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by node, address, role…" />
-          {[["all", "All"], ["online", "Online"], ["offline", "Offline / degraded"]].map(([k, lbl]) => (
-              <button key={k} className={"chip" + (agent === k ? " on" : "")} aria-pressed={agent === k} onClick={() => setAgent(k)}>
-                {lbl}<span className="n">{counts[k]}</span>
-              </button>
-          ))}
-          <span className="fb-count">{shown.length} of {data.nodes.length}</span>
-        </div>
+          <QuickFilters label="Agent connectivity" value={agent} onChange={setAgent} options={agentOptions} />
+          <span className="fb-sep" aria-hidden="true" />
+          <FilterChip label="Role" allLabel="All roles" value={role} onChange={setRole}
+                      options={facetOptions(data.nodes.filter((n) => byAgent(n) && byQuery(n)), (n) => n.role)} />
+        </FilterBar>
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No nodes match this filter." cta="Clear filters" onCta={clearAll} />
+            <Empty icon="filter-x" title="No nodes match these filters." cta="Clear filters" onCta={clearAll} />
         ) : (
             <div className="cardgrid narrow" role="list" aria-label="Nodes">
               {shown.map((n) => <NodeCard key={n.id} n={n} onOpenNode={onOpenNode} />)}
@@ -144,8 +145,11 @@ const ACT_ICON = {
 };
 
 /* Shared activity rows — used by the Dashboard stream and the full Activity log.
-   Carries a column header so the stream reads like the Recent-runs table. */
-function ActivityRows({ rows, compact, onNav }) {
+   Carries a column header so the stream reads like the Recent-runs table.
+   The trailing arrow opens the row's subject: on the Dashboard it jumps to the
+   full log; on the Activity log it opens the affected resource, and is omitted
+   when the target has no detail route (review: no dead affordances). */
+function ActivityRows({ rows, compact, onNav, onOpenTarget, resolveTarget }) {
   return (
       <div className="act-list">
         <div className="act-head" aria-hidden="true">
@@ -157,35 +161,101 @@ function ActivityRows({ rows, compact, onNav }) {
           <span>Detail</span>
           {!compact && <span></span>}
         </div>
-        {rows.map((a, i) => (
-            <div key={i} className="act-row">
-              <RelTime className="act-t" rel={a.rel} abs={a.t + " UTC"} dateTime={a.t.replace(" ", "T") + "Z"} />
-              <span className={"act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")}>
+        {rows.map((a, i) => {
+          const dest = !compact && resolveTarget ? resolveTarget(a) : null;
+          return (
+              <div key={i} className="act-row">
+                <RelTime className="act-t" rel={a.rel} abs={a.t + " UTC"} dateTime={a.t.replace(" ", "T") + "Z"} />
+                <span className={"act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")}>
             <Icon name={ACT_ICON[a.action] || "dot"} size={14} />
           </span>
-              <span className="act-actor">{a.actor}</span>
-              <span className="act-action mono">{a.action}</span>
-              <span className="act-target">{a.target}</span>
-              <span className="act-detail">{a.detail}</span>
-              {!compact &&
-                  <button className="act-jump" title="View in activity" onClick={() => onNav && onNav("activity")}><Icon name="arrow-up-right"
-                                                                                                                         size={13} /></button>}
-            </div>
-        ))}
+                <span className="act-actor">{a.actor}</span>
+                <span className="act-action mono">{a.action}</span>
+                <span className="act-target">{a.target}</span>
+                <span className="act-detail">{a.detail}</span>
+                {!compact && (dest
+                    ? <button className="act-jump" title={dest.label} aria-label={dest.label} onClick={() => onOpenTarget && onOpenTarget(dest)}><Icon
+                        name="arrow-up-right" size={13} /></button>
+                    : <span />)}
+              </div>
+          );
+        })}
       </div>
   );
 }
 
-function Activity({ data }) {
+/* Activity facets. Each chip is a real single-select filter over one row field;
+   "resource" is the acted-on target. Relative age is parsed from the row's rel
+   string so the range chip needs no clock. */
+const REL_UNIT = { m: 1, h: 60, d: 1440, w: 10080 };
+
+function relMinutes(rel) {
+  const m = /^(\d+)\s*([mhdw])/.exec(rel || "");
+  return m ? Number(m[1]) * REL_UNIT[m[2]] : Infinity;
+}
+
+const ACT_RANGES = [{ value: "1h", label: "Last hour", max: 60 }, { value: "24h", label: "Last 24h", max: 1440 }, {
+  value: "7d",
+  label: "Last 7 days",
+  max: 10080
+}];
+const RESULT_LABEL = { ok: "OK", warn: "Warning", fail: "Failed", skip: "Skipped" };
+const prettyAction = (a) => a.replace(/_/g, " ");
+
+function Activity({ data, onOpenWorkload, onOpenNode, onOpenContainer }) {
   const PAGE = 8;
   const [q, setQ] = React.useState("");
+  const [f, setF] = React.useState({ target: "all", node: "all", action: "all", result: "all", trigger: "all", range: "all" });
   // Load-older pagination (review 4.1): the audit log is unbounded; the list
   // grows in pages from a footer button. Loading keeps existing rows and shows
   // the slim top progress bar; the end state names the first entry.
   const [shown, setShown] = React.useState(PAGE);
   const [loadingOlder, setLoadingOlder] = React.useState(false);
+  /* Row → its subject's detail route. Targets are workload ids, container slots,
+     or node ids; anything else (a maintenance job, a registry) has no route. */
+  const resolveTarget = (a) => {
+    const w = (data.workloads || []).find((x) => x.id === a.target);
+    if (w) return { kind: "workload", id: w.id, label: "Open workload " + w.id };
+    const c = (data.containers || []).find((x) => x.slot === a.target || x.name === a.target || x.id === a.target);
+    if (c) return { kind: "container", id: c.id, label: "Open container " + (c.name || c.id) };
+    const n = (data.nodes || []).find((x) => x.id === a.target);
+    if (n) return { kind: "node", id: n.id, label: "Open node " + n.id };
+    return null;
+  };
+  const openTarget = (d) => {
+    if (d.kind === "workload") onOpenWorkload && onOpenWorkload(d.id);
+    else if (d.kind === "container") onOpenContainer && onOpenContainer(d.id);
+    else if (d.kind === "node") onOpenNode && onOpenNode(d.id);
+  };
+  const facet = (key, label) => {
+    const seen = [];
+    data.activity.forEach((a) => {
+      if (!seen.includes(a[key])) seen.push(a[key]);
+    });
+    return seen.sort().map((v) => ({
+      value: v, label: label ? label(v) : v,
+      n: data.activity.filter((a) => a[key] === v).length
+    }));
+  };
+  const range = ACT_RANGES.find((r) => r.value === f.range);
   const all = data.activity.filter((a) =>
-      !q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()));
+      (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()))
+      && (f.target === "all" || a.target === f.target)
+      && (f.node === "all" || a.node === f.node)
+      && (f.action === "all" || a.action === f.action)
+      && (f.result === "all" || a.result === f.result)
+      && (f.trigger === "all" || a.trigger === f.trigger)
+      && (!range || relMinutes(a.rel) <= range.max));
+  const dirty = q !== "" || Object.keys(f).some((k) => f[k] !== "all");
+  const setFacet = (k) => (v) => {
+    setF((p) => Object.assign({}, p, { [k]: v }));
+    setShown(PAGE);
+  };
+  const clearAll = () => {
+    setQ("");
+    setF({ target: "all", node: "all", action: "all", result: "all", trigger: "all", range: "all" });
+    setShown(PAGE);
+  };
   const rows = all.slice(0, shown);
   const atEnd = shown >= all.length;
   const loadOlder = () => {
@@ -211,26 +281,29 @@ function Activity({ data }) {
             <button className="btn secondary"><Icon name="download" size={15} />Export</button>
           </div>
         </div>
-        <div className="filterbar" role="group" aria-label="Filter activity">
-          <div className="logs-search" style={{ maxWidth: 260 }}>
-            <Icon name="search" size={14} />
-            <input placeholder="Filter by actor, action, target…" value={q} onChange={(e) => setQuery(e.target.value)} aria-label="Filter activity" />
-          </div>
-          <button className="chip filter">All resources<Icon name="chevron-down" size={13} /></button>
-          <button className="chip filter">All nodes<Icon name="chevron-down" size={13} /></button>
-          <button className="chip filter">All action types<Icon name="chevron-down" size={13} /></button>
-          <button className="chip filter">All results<Icon name="chevron-down" size={13} /></button>
-          <button className="chip filter">All triggers<Icon name="chevron-down" size={13} /></button>
-          <button className="chip filter">Last 24h<Icon name="chevron-down" size={13} /></button>
-          <span className="tz-badge" title="Activity timestamps are shown in UTC">UTC</span>
-        </div>
+        <FilterBar label="Filter activity" shown={all.length} total={data.activity.length} unit="events" dirty={dirty} onClear={clearAll}>
+          <SearchInput value={q} onChange={setQuery} placeholder="Filter by actor, action, target…" width={260} />
+          <span className="fb-sep" aria-hidden="true" />
+          <FilterChip label="Resource" allLabel="All resources" value={f.target} onChange={setFacet("target")} options={facet("target")} />
+          <FilterChip label="Node" allLabel="All nodes" value={f.node} onChange={setFacet("node")} options={facet("node")} />
+          <FilterChip label="Action type" allLabel="All action types" value={f.action} onChange={setFacet("action")}
+                      options={facet("action", prettyAction)} />
+          <FilterChip label="Result" allLabel="All results" value={f.result} onChange={setFacet("result")}
+                      options={facet("result", (v) => RESULT_LABEL[v] || v)} />
+          <FilterChip label="Trigger" allLabel="All triggers" value={f.trigger} onChange={setFacet("trigger")} options={facet("trigger")} />
+          <FilterChip label="Time range" allLabel="Any time" value={f.range} onChange={setFacet("range")}
+                      options={ACT_RANGES.map((r) => ({
+                        value: r.value,
+                        label: r.label,
+                        n: data.activity.filter((a) => relMinutes(a.rel) <= r.max).length
+                      }))} />
+        </FilterBar>
         <div className="card" style={{ overflow: "hidden" }}>
           {all.length === 0
-              ? <Empty icon="history" title="No activity in this range." cta="Clear filter" onCta={() => setQuery("")} />
+              ? <Empty icon="history" title="No activity matches these filters." cta="Clear filters" onCta={clearAll} />
               : (
                   <React.Fragment>
-                    <ActivityRows rows={rows} onNav={() => {
-                    }} />
+                    <ActivityRows rows={rows} resolveTarget={resolveTarget} onOpenTarget={openTarget} />
                     <div className="pager stream" aria-live="polite">
                       {loadingOlder && <div className="progress-top" aria-hidden="true"><i /></div>}
                       <span className="pg-range">1–{rows.length} of {all.length}</span>

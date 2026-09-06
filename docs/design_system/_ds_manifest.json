@@ -114,6 +114,13 @@
       "group": "Components"
     },
     {
+      "path": "preview/filter-bar.html",
+      "group": "Components",
+      "viewport": "1100x760",
+      "subtitle": "One bar, four control roles — every list view",
+      "name": "Filter bar"
+    },
+    {
       "path": "preview/iconography.html",
       "group": "Components"
     },

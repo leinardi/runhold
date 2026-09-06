@@ -119,6 +119,56 @@ for the behavioral matrix.
 The Online dot pulses identically to the Running status dot. Honour
 `prefers-reduced-motion`.
 
+## Release badge
+
+The repository publishes a newer version **tag** than the one running. Purely
+informational (`principles.md` § 2.4): adopting a release means editing a
+declared reference, which is the deployment's change to make, so this badge
+offers nothing to click.
+
+Rendered as `.relbadge` — violet `--release-bg` / `--release-border` /
+`--release-fg`, `--radius-xs`, height 20px, an `arrow-up-circle` glyph, the kind
+(`Patch` · `Minor` · `Major`) and the version in mono at 85% opacity.
+
+It sits **beside** the update badge, never replacing it: `update` is what Runhold
+may do to the declared reference, `release` is only what upstream published. The
+one exception is a `Major available` update badge, which already names the newer
+version — saying it twice adds nothing.
+
+**Never amber.** A newly published tag is awareness, not a warning. On the Images
+tab the same information is a `.pill` instead, and there it must answer for every
+status, not only the three that name a version: violet `.pill.release` when
+something newer exists, neutral for every explanatory answer (nothing newer, a tag
+scheme not read, a failed check, a digest-pinned reference, detection off). The
+colour means "there is something newer", never "something is wrong".
+
+## Filter-bar controls
+
+The filter bar has **four control roles in a fixed order**, and a page uses only
+the ones it needs — never a fifth. See the [Filter bar](../preview/filter-bar.html)
+spec card.
+
+1. **Search** — free text over the row's identifying fields. Always leftmost.
+2. **Quick filters** (`.fb-seg` + `.seg[role=radio]`) — the page's **one
+   exclusive axis**, segmented in a single track with live counts. The enclosing
+   track is what says "pick exactly one of these", which loose chips could not
+   once facet menus joined the same bar. `--surface-2` track, `--border-default`,
+   `--radius-full`; the checked segment takes `--primary-bg` / `--primary-border`
+   / `--primary`. The track never breaks internally — the bar wraps and the group
+   moves down whole.
+3. **Facet chip** (`.chip.filter` + a value menu) — single-select menu for an axis
+   with many values (Type, Project, Node, Role, Time range), AND-ed with the quick
+   filter. The chip shows the facet name while unset and the **chosen value** once
+   set, and turns selected, so an active filter is never invisible. Counts are
+   computed against the other active filters, and a value with no rows is omitted:
+   a menu never offers a filter that returns nothing.
+4. **Toggle chip** (`.chip`) — independent boolean narrowing ("Safe to remove",
+   "Check failed"). Stays a loose chip precisely because it is *not* part of an
+   axis.
+
+**Tail** — `Clear filters` appears the moment any control leaves its default,
+then the `X of Y` tally. Both pinned right and kept together when the bar wraps.
+
 ## Type chip
 
 One canonical type label per workload: `Swarm` · `Compose` · `Standalone`.
@@ -148,6 +198,7 @@ See [states.md — Stale data](states.md#stale-data) for the rendering context.
 - [Prototype: `common.jsx`](../ui_kits/console/common.jsx)
 - [Preview: `status-badges.html`](../preview/status-badges.html)
 - [Preview: `update-badges.html`](../preview/update-badges.html)
+- [Preview: `filter-bar.html`](../preview/filter-bar.html)
 - [Preview: `drift-badges.html`](../preview/drift-badges.html)
 - [Preview: `agent-status.html`](../preview/agent-status.html)
 - [Preview: `status-pills.html`](../preview/status-pills.html)

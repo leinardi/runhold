@@ -34,7 +34,13 @@ A single horizontal row (`.inv-strip`) shows four bare numbers for quick orienta
 - **Healthy containers** — running count / total count.
 - **Agents online** — online agent count / total node count.
 
-This strip is **orientation context only** — it is not interactive and carries no actions. Beyond the strip, counts serve exceptions, not totals.
+Each tile is an **entry point** to the list view that owns that resource: Nodes → Nodes,
+Workloads → Workloads, Healthy containers → Containers, and Agents online → Nodes, because agent
+state is a column there rather than a page of its own. The tile's accessible name carries the
+figure and the destination ("Nodes: 4 · View all nodes"), and a chevron appears on hover and focus
+so the affordance is visible before the click.
+
+The strip carries **no other actions**: it orients, it does not act. Beyond the strip, counts serve exceptions, not totals.
 
 ## Problems
 

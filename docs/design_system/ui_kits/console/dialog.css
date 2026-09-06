@@ -156,17 +156,22 @@
     overflow: hidden;
 }
 
+/* One row contract for every child of .preflight — the grid rows and the
+   compact .pf-diff block share the same inset and divider. */
+.preflight > * {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.preflight > :last-child {
+    border-bottom: none;
+}
+
 .pf-row {
     display: grid;
     grid-template-columns: 130px 1fr;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
     font-size: var(--text-sm);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.pf-row:last-child {
-    border-bottom: none;
 }
 
 .pf-k {

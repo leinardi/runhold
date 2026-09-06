@@ -99,26 +99,35 @@ function App() {
   useEffect(() => {
     const root = mainRef.current;
     if (!root) return;
+    const upd = (w) => {
+      const scrollable = w.scrollWidth - w.clientWidth > 1;
+      const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
+      w.classList.toggle("show-pin-shadow", scrollable && !atRight);
+    };
     let wraps = [];
-    const raf = requestAnimationFrame(() => {
+    // Re-queries the wraps each pass, so tables swapped in by an in-view tab
+    // change (Resources) are picked up too, not just view changes.
+    const scan = () => {
       wraps = [...root.querySelectorAll(".tbl-wrap")];
-      const upd = (w) => {
-        const scrollable = w.scrollWidth - w.clientWidth > 1;
-        const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
-        w.classList.toggle("show-pin-shadow", scrollable && !atRight);
-      };
       wraps.forEach((w) => {
-        w.__upd = () => upd(w);
+        if (!w.__upd) {
+          w.__upd = () => upd(w);
+          w.addEventListener("scroll", w.__upd, { passive: true });
+        }
         upd(w);
-        w.addEventListener("scroll", w.__upd, { passive: true });
       });
-    });
-    const onResize = () => wraps.forEach((w) => w.__upd && w.__upd());
-    window.addEventListener("resize", onResize);
+    };
+    const raf = requestAnimationFrame(scan);
+    window.addEventListener("resize", scan);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", onResize);
-      wraps.forEach((w) => w.__upd && w.removeEventListener("scroll", w.__upd));
+      window.removeEventListener("resize", scan);
+      wraps.forEach((w) => {
+        if (w.__upd) {
+          w.removeEventListener("scroll", w.__upd);
+          w.__upd = null;
+        }
+      });
     };
   }, [view, loading]);
 
@@ -500,6 +509,10 @@ function App() {
   const openTerminal = (w) => setPanel({ service: w, mode: "terminal" });
   const openInspect = (w) => setPanel({ service: w, mode: "inspect" });
 
+  /* Resources actions — Inspect and Show consumers open the SAME drawer as the
+     workload actions, in resource mode (Consumers | Inspect). Both are read-only. */
+  const openResource = (kind, obj, mode) => setPanel({ resource: { kind: kind, obj: obj }, mode: mode || "consumers" });
+
   /* ---- Container-level actions (ownership-aware) -------------------------
      Available actions, confirmation copy, and post-action expectation reflect
      what owns the container (actions-and-edge-cases.md § Ownership-aware).
@@ -677,7 +690,8 @@ function App() {
                   )}
                   {view === "containers" && <Containers data={data} onOpenContainer={openContainer} onOpenWorkload={openWorkload} onLogs={openLogs}
                                                         onTerminal={openTerminal} onRestart={doContainerRestart} />}
-                  {view === "resources" && <Resources data={data} onPreflight={doPreflight} />}
+                  {view === "resources" &&
+                      <Resources data={data} onPreflight={doPreflight} onToast={pushToast} onNav={nav} onOpenResource={openResource} />}
                   {view === "nodes" && <Nodes data={data} onOpenNode={openNode} />}
                   {view === "node" && selectedNode && (
                       <NodeDetail node={selectedNode} data={data} onBack={() => nav("nodes")}
@@ -693,7 +707,8 @@ function App() {
                                          onToggleEnabled={doToggleJob} onEditSchedule={doEditSchedule} onDelete={doDeleteJob}
                                          onCopy={doCopy} onNav={nav} onOpenNode={openNode} />
                   )}
-                  {view === "activity" && <Activity data={data} />}
+                  {view === "activity" &&
+                      <Activity data={data} onOpenWorkload={openWorkload} onOpenNode={openNode} onOpenContainer={openContainer} />}
                   {view === "settings" &&
                       <Settings theme={theme} onTheme={setTheme} reducedMotion={reducedMotion} onReducedMotion={setReducedMotion} density={density}
                                 onDensity={setDensity} />}
@@ -719,7 +734,7 @@ function App() {
                        onClose={() => setJobEditor(null)} onCreate={createJob}
                        onSave={(patch) => saveJobSchedule(jobEditor.job, patch)} />
         )}
-        {panel && <LogsDrawer panel={panel} data={data} onClose={() => setPanel(null)} />}
+        {panel && <LogsDrawer panel={panel} data={data} onClose={() => setPanel(null)} onOpenWorkload={(w) => openWorkload(w.id)} />}
         <Toasts toasts={toasts} onDismiss={(id) => setToasts((ts) => ts.filter((x) => x.id !== id))} />
       </div>
   );

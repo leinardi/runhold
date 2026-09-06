@@ -18,13 +18,21 @@ Activity is the full audit/event log for all Runhold operations.
 
 The page header includes an **Export** button.
 
-A filter bar sits above the results:
+A filter bar sits above the results — the same bar every list view uses (see the **Filter bar**
+spec card). The audit log has no single exclusive axis, so it uses the search and six facet menus
+rather than a quick-filter group:
 
 ```text
-[ 🔍 Search…  ✕ ]  [All resources ▾]  [All nodes ▾]  [All action types ▾]  [All results ▾]  [All triggers ▾]  [Last 24h ▾]
+[ 🔍 Search… ✕ ]  │  [All resources ▾] [All nodes ▾] [All action types ▾] [All results ▾] [All triggers ▾] [Any time ▾]     ✕ Clear filters   40 of 312 events
 ```
 
-Six dropdown chip filters: All resources / All nodes / All action types / All results / All triggers / Last 24h.
+Six single-select facet menus: All resources / All nodes / All action types / All results / All
+triggers / Any time. Each shows the chosen value once set and turns selected, so an active filter
+is never invisible. They are **applied server-side** — the audit log is unbounded and paginated, and
+a filter that only narrowed the page already fetched would answer a different question than the one
+asked. **Clear filters** appears the moment any control leaves its default, followed by the
+"X of Y events" tally. On a phone the facets collapse into the filter bottom sheet
+([Viewports](viewports.md)).
 
 Results render in a single `.card` as `.act-row` rows. Each row is a 7-column CSS grid:
 
@@ -41,8 +49,11 @@ Example rows:
 2026-06-02 04:00:00  scheduler  node_prune            pollux         reclaimed 1.4 GB                 ›
 ```
 
-The jump icon navigates to the affected workload or node. The **dashboard compact variant** of ActivityRows omits the jump icon — see
-[Dashboard — Recent Activity](dashboard.md#recent-activity).
+The jump icon opens the row's **subject**: a workload, a container, or a node goes to its detail
+page, and a job-targeted event carrying a `runId` goes to that run report. When the target has no
+detail route — a registry, a maintenance job with no run — the cell is left empty rather than
+rendering a control that goes nowhere. The **dashboard compact variant** of ActivityRows omits the
+jump icon — see [Dashboard — Recent Activity](dashboard.md#recent-activity).
 
 At ≤ 768 px, `.act-row` drops the 7-column grid and collapses to a 2-column layout (icon | stacked text); the jump button is hidden.
 

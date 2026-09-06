@@ -7,8 +7,8 @@ shadcn-vue components on Reka UI primitives.
 
 ## Run it
 
-Open `index.html`. It loads React 18 + Babel from CDN, Lucide for icons, the design-system tokens
-(`../../colors_and_type.css`), and the kit styles (`console.css`).
+Open `index.html`. It loads React 18 + Babel from CDN, Lucide for icons, the design-system tokens (`../../colors_and_type.css`), and the kit styles
+(`console.css`).
 
 ## Try the flows
 
@@ -19,9 +19,11 @@ targets only).
 - **Dashboard** is exception-first: a small inventory strip, then **Problems** (clickable rows that
   jump to the affected workload/node), **Available maintenance** (digest refreshes + configured prune
   previews, plus the new-major row that shipped in v0.7), and a compact **Recent activity**
-  stream. Shows a **loading skeleton** on first paint.
-- **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status badges, an
-  **Update** column that always discloses the policy outcome, node chips, and the canonical quick-action
+  stream. Shows a **loading skeleton** on first paint. The inventory strip's tiles are entry points:
+  each navigates to the list view that owns that resource (Agents → Nodes, which is where agent state
+  is a column).
+- **Workloads** is the most-used screen — Type (Swarm/Compose/Standalone), icon-paired status badges, an **Update** column that always discloses the
+  policy outcome, node chips, and the canonical quick-action
   toolbar (Logs / Restart / Refresh digest / ⋯).
 - **Open a workload** → detail with the canonical action bar, an **Image & update** panel (declared /
   running / remote digest + framing), and **Update & rollback** forensics (open `traefik`).
@@ -30,8 +32,19 @@ targets only).
   is recorded in the Activity log, not surfaced as a runtime condition badge).
 - **Containers** — instance-scoped escape hatch with a full **Actions** column (Logs / Terminal /
   Restart / Inspect; disabled on offline-agent rows). Owner uses the canonical workload-type label.
-- **Resources** — Networks / Volumes / Configs / Secrets / Images; removals open the dangerous-action
-  **preflight**. Secrets show metadata only.
+- **Resources** — Networks / Volumes / Configs / Secrets / Images; removals open the dangerous-action **preflight**. Secrets show metadata only.
+  Images follow the column contract in `features/ui/resources.md` — identity (reference · registry) →
+  verdict (update state · release) → weight and failure (size · failure) → governance (policy source) →
+  evidence (running digest · remote digest) → freshness (last checked) → blast radius (used by) →
+  actions. **Release** and **Update state** stay separate columns: one says whether the tag already
+  running has moved, the other whether a newer version exists behind a different tag, and only the
+  first is something Runhold can act on. **Re-check** is monitor-only with inline button progress, and
+  a **Check failed** chip finds the failed rows across a long list. **Inspect** and **Show consumers**
+  are the same read-only pair on every tab: both open the shared drawer in resource mode
+  (**Consumers | Inspect**) — Inspect prints `docker <kind> inspect` JSON (secrets stay metadata-only),
+  Consumers lists the workloads that declare the object, derived from the workload specs (networks /
+  volume mounts / configs / secrets / image ref), each row opening that workload. **Safe to remove?**
+  has three states: an offline or incomplete consumer inventory reports **Unknown**, never safe.
 - **Nodes → a row** → node detail with **agent status** + expandable **prune preview**. `helios` is
   offline: its detail, the `redis-cache` / `rabbitmq` workloads, and instance rows show **stale** markers
   and **disabled** actions with reason tooltips.
@@ -63,7 +76,7 @@ targets only).
 | `DatePicker.jsx` | `<Calendar>` (keyboard-navigable month grid) + `<DatePicker>` (parsing input · popover/inline · min/max · disabled dates · week numbers · validation states). |
 | `TimePicker.jsx` | `<TimePicker>` — column picker (hour/minute/second/AM·PM), 12h/24h, granularity, min/max, presets, timezone, validation states. |
 | `RangePicker.jsx` | `<RangePicker>` — **composes** DatePicker + TimePicker for From/To; preset rail, shared range-highlight calendar, draft/commit, Apply/Cancel/Clear, full range validation. Drives the Logs time window. |
-| `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` (real button · copies the full value · announced), `<BlockedBtn>` (aria-disabled + focus-visible reason tooltip), `<RelTime>`, `<Pager>`, `<SortTh>`/`sortRows`, `<RetryCountdown>` + maps + `MOD_KEY`. |
+| `common.jsx` | `<Pill>`, `<StatusBadge>` (icon+text), `<UpdateBadge>`, `<AgentPill>`, `<ConditionBadge>`, `<Stale>`, `<Skeleton>`, `<Empty>`, `<Copyable>` (real button · copies the full value · announced), `<BlockedBtn>` (aria-disabled + focus-visible reason tooltip), `<FilterBar>` + `<QuickFilters>` + `<FilterChip>` + `facetOptions` (the four filter-bar roles — see the **Filter bar** spec card), `<ReleaseBadge>`/`<ReleasePill>`/`hasNewRelease` (release detection, informational), `<RelTime>`, `<Pager>`, `<SortTh>`/`sortRows`, `<RetryCountdown>` + maps + `MOD_KEY`. |
 | `Shell.jsx` | `<Sidebar>` (canonical 8-item nav, ARIA `navigation`, attention-only count) and `<Topbar>` (health indicator · search · palette · theme · user). |
 | `Dashboard.jsx` | Exception-first dashboard: inventory strip, Problems, Available maintenance, Recent activity. |
 | `Workloads.jsx` | Workload table with Type / status / update / flags / quick actions + filters + empty state. |

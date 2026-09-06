@@ -40,17 +40,23 @@ See [Viewports — Tables → Cards](viewports.md#tables--cards).
 
 ### Filter Bar
 
-A shared filter bar sits above the grid:
+A shared filter bar sits above the grid — the same bar every list view uses, with the four control
+roles in their fixed order (see the **Filter bar** spec card):
 
 ```text
-[ 🔍 Search node…  ✕ ]  [All 4]  [Online 3]  [Offline / Degraded 1]        3 of 4
+[ 🔍 Search node… ✕ ]  ( All 4 | Online 3 | Offline / Degraded 1 )  │  [All roles ▾]     ✕ Clear filters   3 of 4
 ```
 
 - **Search** — live substring match against node name. The `✕` button clears the input.
-- **Chips** — mutually exclusive agent-status filters with live counts:
+- **Quick filters** (role 2) — the page's one exclusive axis, segmented in a single track with live
+  counts, so "pick exactly one of these" reads differently from a facet menu:
     - **All** — no filter applied.
     - **Online** — nodes with a healthy agent heartbeat.
     - **Offline / Degraded** — nodes whose agent is late or unreachable (maps to Degraded + Offline from the [Agent Status](#agent-status) matrix).
+- **Role** (role 3) — single-select facet menu over the Swarm role (manager / worker), AND-ed with
+  the quick filter. Counts are computed against the other active filters, and a value with no rows
+  is omitted — a menu never offers a filter that returns nothing.
+- **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
 

@@ -29,7 +29,7 @@ function computeProblems(data) {
     const hasDeficit = !isJob && w.replicas && w.replicas[1] > 0 && w.replicas[0] < w.replicas[1];
     const rollbackPhase = w.forensics && w.forensics.rollbackPhase;
     const hasActiveRollback = w.flags && w.flags.includes("rollback-detected") &&
-      (rollbackPhase === "started" || rollbackPhase === "paused");
+        (rollbackPhase === "started" || rollbackPhase === "paused");
     if (hasActiveRollback) {
       out.push({
         kind: "rollback-" + rollbackPhase,
@@ -86,8 +86,8 @@ function computeProblems(data) {
         sev: run.outcome === "fail" ? "danger" : "warn",
         title: job.id,
         detail: `prune ${run.outcome === "fail" ? "failed" : "partial"}` +
-          (failedTargets ? ` · ${failedTargets} target${failedTargets === 1 ? "" : "s"} failed` : "") +
-          ` · ${run.age || run.at}`,
+            (failedTargets ? ` · ${failedTargets} target${failedTargets === 1 ? "" : "s"} failed` : "") +
+            ` · ${run.age || run.at}`,
         view: "maintenance"
       });
     }
@@ -95,24 +95,27 @@ function computeProblems(data) {
   return out;
 }
 
-function InventoryStrip({ data }) {
+/* Inventory tiles double as entry points: each one navigates to the list view
+   that owns that resource. Agents have no page of their own — agent state is a
+   column on Nodes — so that tile lands on Nodes too. */
+function InventoryStrip({ data, onNav }) {
   const running = data.containers.filter((c) => c.state === "running").length;
   const total = data.containers.length;
   const onlineAgents = data.nodes.filter((n) => n.agent !== "offline").length;
   const items = [
-    ["Nodes", data.nodes.length, "server"],
-    ["Workloads", data.workloads.length, "boxes"],
+    ["Nodes", data.nodes.length, "server", "nodes", "View all nodes"],
+    ["Workloads", data.workloads.length, "boxes", "workloads", "View all workloads"],
     // Exception-first: surface healthy/total, not a bare running count (review 2.4).
-    ["Containers", running + " / " + total, "container"],
-    ["Agents", onlineAgents + " / " + data.nodes.length, "radio"]
+    ["Containers", running + " / " + total, "container", "containers", "View all containers"],
+    ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "nodes", "View agent status on Nodes"]
   ];
   return (
       <div className="inv-strip" aria-label="Inventory">
-        {items.map(([k, v, ic]) => (
-            <div className="inv-item" key={k}>
-              <span className="ik"><Icon name={ic} size={13} className="faint" />{k}</span>
+        {items.map(([k, v, ic, dest, hint]) => (
+            <button type="button" className="inv-item" key={k} onClick={() => onNav(dest)} aria-label={k + ": " + v + " · " + hint} title={hint}>
+              <span className="ik"><Icon name={ic} size={13} className="faint" />{k}<Icon name="arrow-right" size={12} className="inv-go" /></span>
               <span className="iv">{v}</span>
-            </div>
+            </button>
         ))}
       </div>
   );
@@ -126,7 +129,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
   const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
 
   const go = (p) => p.view === "node" ? onOpenNode(p.id) :
-    p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
+      p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
 
   return (
       <div>
@@ -137,7 +140,7 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
           </div>
         </div>
 
-        <InventoryStrip data={data} />
+        <InventoryStrip data={data} onNav={onNav} />
 
         {/* PROBLEMS — actionable rows, each navigates to the affected resource. */}
         <section className="dash-section" aria-label="Problems">
@@ -177,38 +180,38 @@ function Dashboard({ data, onOpenWorkload, onOpenNode, onRefresh, onNav, onRelea
                      body="Digest refreshes and enabled prune previews will appear here." />
           ) : (
               <div className="card" style={{ overflow: "hidden" }}>
-            {digestRefreshes.map((w) => (
-                <div key={w.id} className="maint-opp">
-                  <span className="mo-ic info"><Icon name="arrow-down-circle" size={16} /></span>
-                  <span className="mo-main">
+                {digestRefreshes.map((w) => (
+                    <div key={w.id} className="maint-opp">
+                      <span className="mo-ic info"><Icon name="arrow-down-circle" size={16} /></span>
+                      <span className="mo-main">
                 <span className="nm">{w.id} · Digest refresh available</span>
                 <span className="dt">Same reference, new digest — Runhold can apply this.</span>
               </span>
-                  <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>
-                </div>
-            ))}
-            {pruneJobs.map((job) => (
-                <div key={job.id} className="maint-opp">
-                  <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
-                  <span className="mo-main">
+                      <button className="btn primary sm" onClick={() => onRefresh(w)}><Icon name="refresh-cw" size={14} />Refresh digest</button>
+                    </div>
+                ))}
+                {pruneJobs.map((job) => (
+                    <div key={job.id} className="maint-opp">
+                      <span className="mo-ic neutral"><Icon name="trash-2" size={16} /></span>
+                      <span className="mo-main">
                     <span className="nm">{job.id} · Prune preview available</span>
                     <span className="dt">Review configured targets and protected resources before running prune.</span>
                   </span>
-                  <button className="btn ghost sm" onClick={() => onNav("maintenance")}>Preview &amp; run prune<Icon
-                      name="chevron-right" size={14} /></button>
-                </div>
-            ))}
-            {majors.map((w) => (
-                <div key={w.id} className="maint-opp">
-                  <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
-                  <span className="mo-main">
+                      <button className="btn ghost sm" onClick={() => onNav("maintenance")}>Preview &amp; run prune<Icon
+                          name="chevron-right" size={14} /></button>
+                    </div>
+                ))}
+                {majors.map((w) => (
+                    <div key={w.id} className="maint-opp">
+                      <span className="mo-ic neutral"><Icon name="arrow-up-circle" size={16} /></span>
+                      <span className="mo-main">
                     <span className="nm">{w.id} · New major available — {w.major[0]} → {w.major[1]}</span>
                     <span className="dt">Future informational signal: Runhold will not upgrade. Update your IaC to adopt.</span>
                   </span>
-                  <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
-                      name="arrow-up-circle" size={14} /></button>
-                </div>
-            ))}
+                      <button className="btn ghost sm" onClick={() => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)}>How to adopt<Icon
+                          name="arrow-up-circle" size={14} /></button>
+                    </div>
+                ))}
               </div>
           )}
         </section>

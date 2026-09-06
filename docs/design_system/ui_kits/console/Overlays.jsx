@@ -54,8 +54,8 @@ function ConfirmModal({ config, onCancel, onConfirm }) {
                 {c.diff ? (
                     <div className="pf-diff">
                       <div className="digline"><span className="tag">Running</span><span className="hash declared">{c.diff.from}</span></div>
-                      <div className="digline"><span className="tag">Resolved</span><span className="arrow"><Icon name="arrow-right"
-                                                                                                                  size={14} /></span><span
+                      <div className="digline"><span className="tag">Resolved<span className="arrow"><Icon name="arrow-right"
+                                                                                                           size={14} /></span></span><span
                           className="hash diff">{c.diff.to}</span></div>
                       {c.diff.ref && <div className="pf-diff-ref">reference <span className="mono">{c.diff.ref}</span> — unchanged</div>}
                     </div>
@@ -610,12 +610,151 @@ function InspectView({ service, data }) {
   );
 }
 
-function LogsDrawer({ panel, data, onClose }) {
+/* ---- Resource drawer (Resources actions) ---------------------------------
+   Inspect and Show consumers are two tabs on ONE surface — the same drawer the
+   workload actions already use — so every Resources tab answers the same two
+   questions the same way: “what exactly is this object” (docker inspect JSON)
+   and “what breaks if I remove it” (who declares it). Neither action mutates. */
+const RES_KIND = {
+  network: { icon: "network", label: "Network", cmd: "docker network inspect" },
+  volume: { icon: "hard-drive", label: "Volume", cmd: "docker volume inspect" },
+  config: { icon: "file-cog", label: "Config", cmd: "docker config inspect" },
+  secret: { icon: "key-round", label: "Secret", cmd: "docker secret inspect" },
+  image: { icon: "layers", label: "Image", cmd: "docker image inspect" }
+};
+
+/* Consumers come from data.consumersOf — the SAME derivation that produces the
+   “Used by” counts and removability in the Resources tables, so the drawer can
+   never disagree with the row that opened it. */
+function resolveConsumers(kind, obj, data) {
+  return data.consumersOf ? data.consumersOf(kind, obj.name || obj.ref) : [];
+}
+
+function buildResourceInspect(kind, obj, data) {
+  const name = obj.name || obj.ref;
+  const cons = resolveConsumers(kind, obj, data);
+  if (kind === "network") return {
+    Name: name, Id: _hex(name, 64), Created: "2026-01-04T09:12:44.221084300Z",
+    Scope: obj.scope, Driver: obj.driver, EnableIPv6: false,
+    IPAM: { Driver: "default", Options: null, Config: [{ Subnet: "10.0.9.0/24", Gateway: "10.0.9.1" }] },
+    Internal: !!obj.internal, Attachable: !!obj.attachable, Ingress: name === "ingress",
+    Endpoints: obj.usedBy,
+    Options: obj.driver === "overlay" ? { "com.docker.network.driver.overlay.vxlanid_list": "4097" } : {},
+    Labels: {}
+  };
+  if (kind === "volume") return {
+    Name: name, Driver: obj.driver, Mountpoint: obj.mountpoint,
+    CreatedAt: "2026-01-04T09:13:02Z", Scope: "local",
+    Status: null, Options: {}, Labels: obj.protected ? { "runhold.protected": "true" } : {},
+    UsageData: { Size: -1, RefCount: obj.usedBy }
+  };
+  if (kind === "config") return {
+    ID: _hex(name, 25), Version: { Index: 431 },
+    CreatedAt: "2026-02-11T18:04:11.512200Z", UpdatedAt: "2026-02-11T18:04:11.512200Z",
+    Spec: {
+      Name: name, Labels: (obj.labels || []).reduce((a, l) => {
+        a[l] = "";
+        return a;
+      }, {}), Data: "<base64 payload>"
+    },
+    UsedBy: cons.map((c) => c.w.id)
+  };
+  if (kind === "secret") return {
+    ID: _hex(name, 25), Version: { Index: 512 },
+    CreatedAt: "2026-05-04T07:41:55.901000Z", UpdatedAt: "2026-05-04T07:41:55.901000Z",
+    Spec: { Name: name, Labels: {} },
+    UsedBy: cons.map((c) => c.w.id)
+  };
+  return {
+    Id: obj.running || "—", RepoTags: [name],
+    RepoDigests: obj.running && obj.running !== "—" ? [name + "@" + obj.running] : [],
+    Created: "2026-05-29T02:14:36.104Z", Size: obj.size,
+    Architecture: (obj.platform || "/").split("/")[1] || "—", Os: (obj.platform || "").split("/")[0] || "—",
+    Config: { Entrypoint: ["/entrypoint.sh"], Cmd: null, Labels: { "org.opencontainers.image.source": obj.registry || "—" } },
+    Runhold: { Policy: obj.policy, LastChecked: obj.lastChecked, RemoteDigest: obj.remote || null, CheckError: obj.checkError || null }
+  };
+}
+
+/* “What breaks if I remove this” — the same question the removal preflight asks,
+   answerable before you reach for Remove. Rows open the workload. */
+function ResourceConsumers({ res, data, onOpenWorkload }) {
+  const cons = resolveConsumers(res.kind, res.obj, data);
+  const name = res.obj.name || res.obj.ref;
+  if (!cons.length) {
+    return (
+        <div className="rescon-empty">
+          <Icon name="check" size={16} />
+          <div>
+            <div className="t">No consumers.</div>
+            <div className="m">No workload declares <span className="mono">{name}</span>. Removing it affects nothing that is running.</div>
+          </div>
+        </div>
+    );
+  }
+  return (
+      <div className="rescon">
+        <div className="rescon-h">{cons.length} workload{cons.length === 1 ? "" : "s"} declare this {RES_KIND[res.kind].label.toLowerCase()}</div>
+        {cons.map(({ w, how }) => (
+            <button key={w.id} className="rescon-row" onClick={() => onOpenWorkload && onOpenWorkload(w)}>
+              <Icon name="box" size={15} className="subtle" />
+              <span className="nm">{w.id}</span>
+              <span className="ty">{typeLabel(w.type)}</span>
+              <span className="how">{how}</span>
+              <span className="nd mono">{(w.nodes || []).join(", ") || "—"}</span>
+              <Icon name="arrow-up-right" size={14} className="faint" />
+            </button>
+        ))}
+        <div className="rescon-f"><Icon name="info" size={13} />Derived from the declared workload specs — removal stays blocked while any consumer
+          exists.
+        </div>
+      </div>
+  );
+}
+
+function ResourceInspectView({ res, data }) {
+  const obj = buildResourceInspect(res.kind, res.obj, data);
+  const name = res.obj.name || res.obj.ref;
+  const [pretty, setPretty] = _useStateOv(true);
+  const [copied, setCopied] = _useStateOv(false);
+  const text = pretty ? JSON.stringify(obj, null, 2) : JSON.stringify(obj);
+  const copy = () => {
+    try {
+      navigator.clipboard && navigator.clipboard.writeText(text);
+    } catch (e) {
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+  return (
+      <React.Fragment>
+        <div className="logs-bar inspect-bar">
+          <span className="mono faint" style={{ fontSize: "var(--text-caption)" }}>{RES_KIND[res.kind].cmd} {name}</span>
+          <div className="seg seg-sm" role="group" aria-label="JSON format" style={{ marginLeft: "var(--space-3)" }}>
+            <button className={"seg-btn" + (pretty ? " on" : "")} aria-pressed={pretty} onClick={() => setPretty(true)}>Pretty</button>
+            <button className={"seg-btn" + (!pretty ? " on" : "")} aria-pressed={!pretty} onClick={() => setPretty(false)}>Raw</button>
+          </div>
+          <button className="btn ghost sm" onClick={copy} style={{ marginLeft: "auto" }}>
+            <Icon name={copied ? "check" : "copy"} size={14} />{copied ? "Copied" : "Copy JSON"}
+          </button>
+        </div>
+        {res.kind === "secret" && (
+            <div className="res-note"><Icon name="eye-off" size={14} />Metadata only — Docker never returns a secret’s value, so there is nothing here
+              to leak.</div>
+        )}
+        <div className={"json-view" + (pretty ? "" : " raw")}>
+          <pre dangerouslySetInnerHTML={{ __html: highlightJSON(text) }} />
+        </div>
+      </React.Fragment>
+  );
+}
+
+function LogsDrawer({ panel, data, onClose, onOpenWorkload }) {
   if (!panel) return null;
-  const [tab, setTab] = _useStateOv(panel.mode || "logs");
+  const isRes = !!panel.resource;
+  const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
   const [full, setFull] = _useStateOv(false);
   _useEffectOv(() => {
-    setTab(panel.mode || "logs");
+    setTab(panel.mode || (panel.resource ? "consumers" : "logs"));
   }, [panel]);
   _useEffectOv(() => {
     const h = (e) => {
@@ -630,6 +769,43 @@ function LogsDrawer({ panel, data, onClose }) {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [full]);
+
+  if (isRes) {
+    const res = panel.resource;
+    const k = RES_KIND[res.kind];
+    const name = res.obj.name || res.obj.ref;
+    return (
+        <React.Fragment>
+          <div className="scrim" onClick={onClose} />
+          <div className={"drawer" + (full ? " full" : "")} role="dialog" aria-modal="true">
+            <div className="drawer-h">
+              <Icon name={k.icon} size={17} className="subtle" />
+              <div>
+                <div className="t">{name}</div>
+                <div className="sub">{k.label}{res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : ""}</div>
+              </div>
+              <div style={{ marginLeft: "auto", display: "flex", gap: "var(--space-0-5)" }}>
+                <button className={"tab" + (tab === "consumers" ? " active" : "")} onClick={() => setTab("consumers")}
+                        style={{ height: 32 }}>Consumers
+                </button>
+                <button className={"tab" + (tab === "inspect" ? " active" : "")} onClick={() => setTab("inspect")} style={{ height: 32 }}>Inspect
+                </button>
+                <button className="icon-btn" onClick={() => setFull((f) => !f)} title={full ? "Exit full screen" : "Full screen"}
+                        aria-label={full ? "Exit full screen" : "Full screen"} aria-pressed={full} style={{ marginLeft: "var(--space-2)" }}><Icon
+                    name={full ? "minimize-2" : "maximize-2"} size={15} /></button>
+                <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
+              </div>
+            </div>
+            {tab === "consumers"
+                ? <ResourceConsumers res={res} data={data} onOpenWorkload={(w) => {
+                  onClose();
+                  onOpenWorkload && onOpenWorkload(w);
+                }} />
+                : <ResourceInspectView res={res} data={data} />}
+          </div>
+        </React.Fragment>
+    );
+  }
 
   return (
       <React.Fragment>

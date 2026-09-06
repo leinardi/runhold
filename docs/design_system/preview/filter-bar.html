@@ -1,0 +1,198 @@
+<!--
+  ~ This file is part of Runhold.
+  ~
+  ~ Copyright (c) 2026 Roberto Leinardi
+  ~
+  ~ Runhold is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by
+  ~ the Free Software Foundation, either version 3 of the License, or
+  ~ (at your option) any later version.
+  ~
+  ~ Runhold is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  ~ GNU General Public License for more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License
+  ~ along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<!-- @dsCard group="Components" name="Filter bar" subtitle="One bar, four control roles — every list view" viewport="1100x760" -->
+<!doctype html>
+<html data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap"
+      rel="stylesheet">
+  <link href="../colors_and_type.css" rel="stylesheet">
+  <link href="card.css" rel="stylesheet">
+  <!-- Canonical filter-bar CSS — shared verbatim with the console kit. -->
+  <link href="../ui_kits/console/badges.css" rel="stylesheet">
+  <link href="../ui_kits/console/buttons.css" rel="stylesheet">
+  <link href="../ui_kits/console/inputs.css" rel="stylesheet">
+  <link href="../ui_kits/console/console.css" rel="stylesheet">
+  <style>
+      /* console.css is the app shell as well as the component layer, so it sets
+         html, body, #root { height: 100% } for the full-viewport console. A spec
+         card is sized to its content by the screenshot pass, so undo just that. */
+      html, body {
+          height: auto;
+      }
+
+      .lbl2 {
+          font-family: var(--font-cond);
+          font-weight: var(--weight-semibold);
+          font-size: var(--text-micro);
+          text-transform: uppercase;
+          letter-spacing: var(--tracking-caps);
+          color: var(--fg-faint);
+          margin: var(--space-6) 0 var(--space-3)
+      }
+
+      .cap {
+          font-size: var(--text-caption);
+          color: var(--fg-subtle);
+          line-height: 1.55;
+          max-width: 74ch
+      }
+
+      .cap b {
+          color: var(--fg-muted);
+          font-weight: var(--weight-semibold)
+      }
+
+      .roles {
+          display: grid;
+          grid-template-columns:auto 1fr;
+          gap: var(--space-2-5) var(--space-4);
+          align-items: baseline;
+          margin-top: var(--space-3)
+      }
+
+      .roles .k {
+          font-family: var(--font-mono);
+          font-size: var(--text-micro);
+          color: var(--fg-faint);
+          white-space: nowrap
+      }
+
+      .stage {
+          background: var(--surface-1);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-lg);
+          padding: var(--space-4)
+      }
+
+      .filterbar {
+          margin-bottom: 0
+      }
+
+      .input {
+          max-width: 280px
+      }
+
+      .ovf .chip.filter {
+          gap: var(--space-1-5)
+      }
+
+      .chev {
+          display: inline-block;
+          width: 0;
+          height: 0;
+          border-left: 4px solid transparent;
+          border-right: 4px solid transparent;
+          border-top: 5px solid currentColor;
+          opacity: .7;
+          margin-left: 2px
+      }
+
+      .input .ph {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis
+      }
+
+      .input svg {
+          width: 15px;
+          height: 15px;
+          flex: none
+      }
+
+      .btn.sm svg {
+          width: 14px;
+          height: 14px
+      }
+
+      .chip svg {
+          width: 13px;
+          height: 13px
+      }
+
+      .relbadge svg {
+          width: 12px;
+          height: 12px
+      }
+  </style>
+</head>
+<body>
+<div class="lbl">Filter bar · the same shape on Workloads, Containers, Nodes, Resources, and Activity</div>
+<div class="stage">
+  <div aria-label="Filter workloads" class="filterbar" role="group">
+    <span class="input"><i data-lucide="search"></i><span class="ph">Filter by name, image, node…</span></span>
+    <span aria-label="Workload state" class="fb-seg" role="radiogroup">
+        <button aria-checked="false" class="seg" role="radio">All<span class="n">14</span></button>
+        <button aria-checked="false" class="seg" role="radio">Needs attention<span class="n">2</span></button>
+        <button aria-checked="false" class="seg" role="radio">Updates available<span class="n">2</span></button>
+        <button aria-checked="true" class="seg" role="radio">New releases<span class="n">7</span></button>
+      </span>
+    <span aria-hidden="true" class="fb-sep"></span>
+    <span class="ovf"><button class="chip filter">All types<span class="chev"></span></button></span>
+    <span class="ovf"><button class="chip filter on">core<span class="chev"></span></button></span>
+    <span class="fb-tail">
+        <button class="btn ghost sm"><i data-lucide="x"></i>Clear filters</button>
+        <span class="fb-count">4 of 14</span>
+      </span>
+  </div>
+</div>
+
+<div class="lbl2">Four roles, fixed order — a page uses only the ones it needs, never a fifth</div>
+<div class="roles">
+  <span class="k">1 · SearchInput</span>
+  <span class="cap">Free text over the row's identifying fields. Always leftmost.</span>
+  <span class="k">2 · QuickFilters</span>
+  <span class="cap"><b>One exclusive axis per page</b>, segmented in a single track with live counts. The enclosing track is what says "pick exactly one of these" now that facet menus share the bar.</span>
+  <span class="k">3 · FilterChip</span>
+  <span class="cap">Single-select facet menu for an axis with many values (Type, Project, Node, Role, Time range). AND-ed with the quick filter. Counts are computed against the other active filters, and empty values are omitted — a menu never offers a filter that returns nothing.</span>
+  <span class="k">4 · .chip toggle</span>
+  <span class="cap">Independent boolean narrowing ("Safe to remove", "Check failed"). Stays a loose chip precisely because it is <i>not</i> part of an axis.</span>
+  <span class="k">tail</span>
+  <span class="cap"><b>Clear filters</b> appears the moment any control leaves its default, then the <b>X of Y</b> tally. Both pinned right and kept together when the bar wraps.</span>
+</div>
+
+<div class="lbl2">Independent toggles (role 4) · Resources</div>
+<div class="stage">
+  <div aria-label="Filter volumes" class="filterbar" role="group">
+    <span class="input"><i data-lucide="search"></i><span class="ph">Filter volumes by name…</span></span>
+    <button class="chip on"><i data-lucide="check"></i>Safe to remove<span class="n">6</span></button>
+    <button class="chip"><i data-lucide="lock"></i>Check failed<span class="n">1</span></button>
+    <span class="fb-tail">
+        <button class="btn ghost sm"><i data-lucide="x"></i>Clear filters</button>
+        <span class="fb-count">6 of 19</span>
+      </span>
+  </div>
+</div>
+
+<div class="lbl2">New-release badge · violet <span class="mono">--release</span>, informational only</div>
+<div style="display:flex;align-items:center;gap:var(--space-2-5);flex-wrap:wrap">
+  <span class="relbadge"><i data-lucide="arrow-up-circle"></i>Patch<span class="v">v3.0.4</span></span>
+  <span class="relbadge"><i data-lucide="arrow-up-circle"></i>Minor<span class="v">5.2.0</span></span>
+  <span class="relbadge"><i data-lucide="arrow-up-circle"></i>Major<span class="v">7.4</span></span>
+  <span class="cap">Sits <i>beside</i> the update badge, never replacing it: <b>update</b> is what Runhold may do to the declared reference, <b>release</b> is only what upstream published. Never amber — a new tag is awareness, not a warning.</span>
+</div>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body>
+</html>

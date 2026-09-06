@@ -17,7 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"f69c9a1deb11","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"76395675ae7d","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"bcc68ceb3642","ui_kits/console/NodeDetail.jsx":"f8649234bc02","ui_kits/console/Overlays.jsx":"37233b90e72c","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"0e4d9c31ae4e","ui_kits/console/Settings.jsx":"507a67f1daa3","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"ac49f061afd6","ui_kits/console/Workloads.jsx":"ce63f1af1405","ui_kits/console/common.jsx":"85ec4f4eb6de","ui_kits/console/data.js":"8e5fdc70a425","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"DriftLockDesignSystem_2aa18d","components":[{"name":"ConditionBadge","sourcePath":"components/core/ConditionBadge.jsx"},{"name":"Icon","sourcePath":"components/core/Icon.jsx"},{"name":"StatusBadge","sourcePath":"components/core/StatusBadge.jsx"},{"name":"StatusPill","sourcePath":"components/core/StatusPill.jsx"},{"name":"TypeChip","sourcePath":"components/core/TypeChip.jsx"},{"name":"UpdateBadge","sourcePath":"components/core/UpdateBadge.jsx"},{"name":"WorkloadCard","sourcePath":"components/core/WorkloadCard.jsx"}],"sourceHashes":{"components/core/ConditionBadge.jsx":"d30b646bf074","components/core/Icon.jsx":"d6d5fd49fbf5","components/core/StatusBadge.jsx":"507cbd9825e4","components/core/StatusPill.jsx":"4df96720ba11","components/core/TypeChip.jsx":"320ec207eef8","components/core/UpdateBadge.jsx":"b0637a5dbc8c","components/core/WorkloadCard.jsx":"88139028b017","explorations/design-canvas.jsx":"bd8746af6e58","ui_kits/console/App.jsx":"e1ae3ddc9925","ui_kits/console/ContainerDetail.jsx":"ede4db611e2f","ui_kits/console/Dashboard.jsx":"9400ccca0993","ui_kits/console/DatePicker.jsx":"4f4252923cbe","ui_kits/console/DetailParts.jsx":"60f6bb39ef9a","ui_kits/console/Maintenance.jsx":"8758aaf3b9f9","ui_kits/console/MaintenanceDetail.jsx":"81ed7730d51f","ui_kits/console/MaintenanceOverlays.jsx":"d7ddefc13f47","ui_kits/console/MiscViews.jsx":"dfe312aa8999","ui_kits/console/NodeDetail.jsx":"ce2139f0c6b3","ui_kits/console/Overlays.jsx":"d2d0479090fc","ui_kits/console/RangePicker.jsx":"81acfc7f1170","ui_kits/console/Resources.jsx":"25bfe1bb0ecb","ui_kits/console/Settings.jsx":"507a67f1daa3","ui_kits/console/Shell.jsx":"afeddcaf4106","ui_kits/console/TimePicker.jsx":"ff451c90d90a","ui_kits/console/WorkloadDetail.jsx":"99bb8310adb2","ui_kits/console/Workloads.jsx":"cb9e7465d21a","ui_kits/console/common.jsx":"dc342a33606b","ui_kits/console/data.js":"c8402cb2090f","ui_kits/console/icons.jsx":"1d0c09e674df","ui_kits/console/pickers-utils.js":"243a428b6b61","ui_kits/web/Landing.jsx":"e4d96425fad4"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -2141,28 +2141,37 @@
         useEffect(() => {
           const root = mainRef.current;
           if (!root) return;
+          const upd = w => {
+            const scrollable = w.scrollWidth - w.clientWidth > 1;
+            const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
+            w.classList.toggle("show-pin-shadow", scrollable && !atRight);
+          };
           let wraps = [];
-          const raf = requestAnimationFrame(() => {
+          // Re-queries the wraps each pass, so tables swapped in by an in-view tab
+          // change (Resources) are picked up too, not just view changes.
+          const scan = () => {
             wraps = [...root.querySelectorAll(".tbl-wrap")];
-            const upd = w => {
-              const scrollable = w.scrollWidth - w.clientWidth > 1;
-              const atRight = w.scrollLeft + w.clientWidth >= w.scrollWidth - 1;
-              w.classList.toggle("show-pin-shadow", scrollable && !atRight);
-            };
             wraps.forEach(w => {
-              w.__upd = () => upd(w);
+              if (!w.__upd) {
+                w.__upd = () => upd(w);
+                w.addEventListener("scroll", w.__upd, {
+                  passive: true
+                });
+              }
               upd(w);
-              w.addEventListener("scroll", w.__upd, {
-                passive: true
-              });
             });
-          });
-          const onResize = () => wraps.forEach(w => w.__upd && w.__upd());
-          window.addEventListener("resize", onResize);
+          };
+          const raf = requestAnimationFrame(scan);
+          window.addEventListener("resize", scan);
           return () => {
             cancelAnimationFrame(raf);
-            window.removeEventListener("resize", onResize);
-            wraps.forEach(w => w.__upd && w.removeEventListener("scroll", w.__upd));
+            window.removeEventListener("resize", scan);
+            wraps.forEach(w => {
+              if (w.__upd) {
+                w.removeEventListener("scroll", w.__upd);
+                w.__upd = null;
+              }
+            });
           };
         }, [view, loading]);
         const pushToast = useCallback(t => {
@@ -2703,6 +2712,16 @@
           mode: "inspect"
         });
 
+        /* Resources actions — Inspect and Show consumers open the SAME drawer as the
+     workload actions, in resource mode (Consumers | Inspect). Both are read-only. */
+        const openResource = (kind, obj, mode) => setPanel({
+          resource: {
+            kind: kind,
+            obj: obj
+          },
+          mode: mode || "consumers"
+        });
+
         /* ---- Container-level actions (ownership-aware) -------------------------
      Available actions, confirmation copy, and post-action expectation reflect
      what owns the container (actions-and-edge-cases.md § Ownership-aware).
@@ -2959,7 +2978,10 @@
           onRestart: doContainerRestart
         }), view === "resources" && /*#__PURE__*/React.createElement(Resources, {
           data: data,
-          onPreflight: doPreflight
+          onPreflight: doPreflight,
+          onToast: pushToast,
+          onNav: nav,
+          onOpenResource: openResource
         }), view === "nodes" && /*#__PURE__*/React.createElement(Nodes, {
           data: data,
           onOpenNode: openNode
@@ -2992,7 +3014,10 @@
           onNav: nav,
           onOpenNode: openNode
         }), view === "activity" && /*#__PURE__*/React.createElement(Activity, {
-          data: data
+          data: data,
+          onOpenWorkload: openWorkload,
+          onOpenNode: openNode,
+          onOpenContainer: openContainer
         }), view === "settings" && /*#__PURE__*/React.createElement(Settings, {
           theme: theme,
           onTheme: setTheme,
@@ -3033,7 +3058,8 @@
         }), panel && /*#__PURE__*/React.createElement(LogsDrawer, {
           panel: panel,
           data: data,
-          onClose: () => setPanel(null)
+          onClose: () => setPanel(null),
+          onOpenWorkload: w => openWorkload(w.id)
         }), /*#__PURE__*/React.createElement(Toasts, {
           toasts: toasts,
           onDismiss: id => setToasts(ts => ts.filter(x => x.id !== id))
@@ -3688,21 +3714,28 @@
       function computeProblems(data) {
         const out = [];
         data.workloads.forEach(w => {
-          if (w.status === "failed") out.push({
-            kind: "failed-task",
+          const isJob = w.mode === "job" || w.mode === "replicated-job" || w.mode === "global-job";
+          const hasDeficit = !isJob && w.replicas && w.replicas[1] > 0 && w.replicas[0] < w.replicas[1];
+          const rollbackPhase = w.forensics && w.forensics.rollbackPhase;
+          const hasActiveRollback = w.flags && w.flags.includes("rollback-detected") && (rollbackPhase === "started" || rollbackPhase === "paused");
+          if (hasActiveRollback) {
+            out.push({
+              kind: "rollback-" + rollbackPhase,
+              icon: "undo-2",
+              sev: "danger",
+              title: w.id,
+              detail: "rollback " + rollbackPhase + (hasDeficit ? ` · ${w.replicas[0]}/${w.replicas[1]} replicas running` : ""),
+              view: "workload",
+              id: w.id
+            });
+            return;
+          }
+          if (hasDeficit) out.push({
+            kind: "replica-deficit",
             icon: "circle-x",
             sev: "danger",
             title: w.id,
-            detail: w.health || "task failed",
-            view: "workload",
-            id: w.id
-          });
-          if (w.flags && w.flags.includes("rollback-detected")) out.push({
-            kind: "rolled-back",
-            icon: "undo-2",
-            sev: "danger",
-            title: w.id,
-            detail: "rolled back from a newer spec",
+            detail: `${w.replicas[0]}/${w.replicas[1]} replicas running${w.health ? ` · ${w.health}` : ""}`,
             view: "workload",
             id: w.id
           });
@@ -3717,41 +3750,68 @@
             view: "node",
             id: n.id
           });
-          if (n.agent !== "offline" && n.disk && parseFloat(n.disk.reclaimable) > 5) out.push({
-            kind: "disk-pressure",
-            icon: "hard-drive",
+        });
+        (data.resources?.images || []).forEach(image => {
+          if (image.update === "registry-auth") out.push({
+            kind: "registry-auth-failed",
+            icon: "image-off",
             sev: "warn",
-            title: n.id,
-            detail: n.disk.reclaimable + " reclaimable",
-            view: "node",
-            id: n.id
+            title: image.ref,
+            detail: "registry authentication failed",
+            view: "images"
           });
+        });
+        (data.maintenance || []).forEach(job => {
+          const run = job.history && job.history[0];
+          if (job.category === "prune" && run && (run.outcome === "fail" || run.outcome === "warn")) {
+            const failedTargets = (run.targets || []).filter(target => target.result === "fail").length;
+            out.push({
+              kind: "prune-failure",
+              icon: "trash-2",
+              sev: run.outcome === "fail" ? "danger" : "warn",
+              title: job.id,
+              detail: `prune ${run.outcome === "fail" ? "failed" : "partial"}` + (failedTargets ? ` · ${failedTargets} target${failedTargets === 1 ? "" : "s"} failed` : "") + ` · ${run.age || run.at}`,
+              view: "maintenance"
+            });
+          }
         });
         return out;
       }
 
+      /* Inventory tiles double as entry points: each one navigates to the list view
+   that owns that resource. Agents have no page of their own — agent state is a
+   column on Nodes — so that tile lands on Nodes too. */
       function InventoryStrip({
-                                data
+                                data,
+                                onNav
                               }) {
         const running = data.containers.filter(c => c.state === "running").length;
         const total = data.containers.length;
         const onlineAgents = data.nodes.filter(n => n.agent !== "offline").length;
-        const items = [["Nodes", data.nodes.length, "server"], ["Workloads", data.workloads.length, "boxes"],
+        const items = [["Nodes", data.nodes.length, "server", "nodes", "View all nodes"], ["Workloads", data.workloads.length, "boxes", "workloads", "View all workloads"],
           // Exception-first: surface healthy/total, not a bare running count (review 2.4).
-          ["Containers", running + " / " + total, "container"], ["Agents", onlineAgents + " / " + data.nodes.length, "radio"]];
+          ["Containers", running + " / " + total, "container", "containers", "View all containers"], ["Agents", onlineAgents + " / " + data.nodes.length, "radio", "nodes", "View agent status on Nodes"]];
         return /*#__PURE__*/React.createElement("div", {
           className: "inv-strip",
           "aria-label": "Inventory"
-        }, items.map(([k, v, ic]) => /*#__PURE__*/React.createElement("div", {
+        }, items.map(([k, v, ic, dest, hint]) => /*#__PURE__*/React.createElement("button", {
+          type: "button",
           className: "inv-item",
-          key: k
+          key: k,
+          onClick: () => onNav(dest),
+          "aria-label": k + ": " + v + " · " + hint,
+          title: hint
         }, /*#__PURE__*/React.createElement("span", {
           className: "ik"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: ic,
           size: 13,
           className: "faint"
-        }), k), /*#__PURE__*/React.createElement("span", {
+        }), k, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-right",
+          size: 12,
+          className: "inv-go"
+        })), /*#__PURE__*/React.createElement("span", {
           className: "iv"
         }, v))));
       }
@@ -3767,14 +3827,16 @@
         const problems = computeProblems(data);
         const digestRefreshes = data.workloads.filter(w => w.update === "available");
         const majors = data.workloads.filter(w => w.update === "major");
-        const reclaimable = data.nodes.filter(n => n.prune).reduce((a, n) => a + parseFloat(n.disk.reclaimable || 0), 0);
-        const go = p => p.view === "node" ? onOpenNode(p.id) : onOpenWorkload(p.id);
+        const pruneJobs = (data.maintenance || []).filter(job => job.category === "prune" && job.enabled);
+        const maintenanceCount = digestRefreshes.length + pruneJobs.length + majors.length;
+        const go = p => p.view === "node" ? onOpenNode(p.id) : p.view === "images" ? onNav("resources") : p.view === "maintenance" ? onNav("maintenance") : onOpenWorkload(p.id);
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Dashboard"), /*#__PURE__*/React.createElement("div", {
           className: "sub"
         }, "What needs your attention \xB7 last checked 4m ago"))), /*#__PURE__*/React.createElement(InventoryStrip, {
-          data: data
+          data: data,
+          onNav: onNav
         }), /*#__PURE__*/React.createElement("section", {
           className: "dash-section",
           "aria-label": "Problems"
@@ -3790,7 +3852,7 @@
         }, problems.length)), problems.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "shield-check",
           title: "Nothing needs your attention.",
-          body: "No failed tasks, rollbacks, offline agents, or disk pressure across the cluster."
+          body: "No replica deficits, active rollbacks, offline agents, image failures, or failed maintenance runs."
         }) : /*#__PURE__*/React.createElement("div", {
           className: "card",
           style: {
@@ -3827,7 +3889,11 @@
           size: 15
         }), /*#__PURE__*/React.createElement("span", {
           className: "t"
-        }, "Available maintenance")), /*#__PURE__*/React.createElement("div", {
+        }, "Available maintenance")), maintenanceCount === 0 ? /*#__PURE__*/React.createElement(Empty, {
+          icon: "calendar-clock",
+          title: "No maintenance opportunities right now.",
+          body: "Digest refreshes and enabled prune previews will appear here."
+        }) : /*#__PURE__*/React.createElement("div", {
           className: "card",
           style: {
             overflow: "hidden"
@@ -3852,7 +3918,27 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "refresh-cw",
           size: 14
-        }), "Refresh digest"))), majors.map(w => /*#__PURE__*/React.createElement("div", {
+        }), "Refresh digest"))), pruneJobs.map(job => /*#__PURE__*/React.createElement("div", {
+          key: job.id,
+          className: "maint-opp"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mo-ic neutral"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "trash-2",
+          size: 16
+        })), /*#__PURE__*/React.createElement("span", {
+          className: "mo-main"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "nm"
+        }, job.id, " \xB7 Prune preview available"), /*#__PURE__*/React.createElement("span", {
+          className: "dt"
+        }, "Review configured targets and protected resources before running prune.")), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: () => onNav("maintenance")
+        }, "Preview & run prune", /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-right",
+          size: 14
+        })))), majors.map(w => /*#__PURE__*/React.createElement("div", {
           key: w.id,
           className: "maint-opp"
         }, /*#__PURE__*/React.createElement("span", {
@@ -3866,32 +3952,13 @@
           className: "nm"
         }, w.id, " \xB7 New major available \u2014 ", w.major[0], " \u2192 ", w.major[1]), /*#__PURE__*/React.createElement("span", {
           className: "dt"
-        }, "Informational only: Runhold will not upgrade. Update your IaC to adopt.")), /*#__PURE__*/React.createElement("button", {
+        }, "Future informational signal: Runhold will not upgrade. Update your IaC to adopt.")), /*#__PURE__*/React.createElement("button", {
           className: "btn ghost sm",
           onClick: () => onReleaseInfo ? onReleaseInfo(w) : onOpenWorkload(w.id)
         }, "How to adopt", /*#__PURE__*/React.createElement(Icon, {
           name: "arrow-up-circle",
           size: 14
-        })))), /*#__PURE__*/React.createElement("div", {
-          className: "maint-opp"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "mo-ic neutral"
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "trash-2",
-          size: 16
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "mo-main"
-        }, /*#__PURE__*/React.createElement("span", {
-          className: "nm"
-        }, "Prune reclaimable space \u2014 ~", reclaimable.toFixed(1), " GB cluster-wide"), /*#__PURE__*/React.createElement("span", {
-          className: "dt"
-        }, "Stopped containers, dangling images, and build cache. Running resources are never touched.")), /*#__PURE__*/React.createElement("button", {
-          className: "btn ghost sm",
-          onClick: () => onNav("maintenance")
-        }, "Preview & run prune", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-right",
-          size: 14
-        }))))), /*#__PURE__*/React.createElement("section", {
+        })))))), /*#__PURE__*/React.createElement("section", {
           className: "dash-section",
           "aria-label": "Recent activity"
         }, /*#__PURE__*/React.createElement("div", {
@@ -6258,46 +6325,64 @@
                        onOpenNode
                      }) {
         const [agent, setAgent] = React.useState("all");
+        const [role, setRole] = React.useState("all");
         const [q, setQ] = React.useState("");
-        const counts = {
-          all: data.nodes.length,
-          online: data.nodes.filter(n => n.agent === "online").length,
-          offline: data.nodes.filter(n => n.agent !== "online").length
-        };
         const ql = q.trim().toLowerCase();
-        const shown = data.nodes.filter(n => {
-          const byChip = agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
-          const byQuery = !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
-          return byChip && byQuery;
-        });
+        const byQuery = n => !ql || (n.id + " " + n.addr + " " + n.role + (n.leader ? " leader" : "")).toLowerCase().includes(ql);
+        const byAgent = n => agent === "all" ? true : agent === "online" ? n.agent === "online" : n.agent !== "online";
+        const byRole = n => role === "all" || n.role === role;
+        const forState = data.nodes.filter(n => byRole(n) && byQuery(n));
+        const agentOptions = [{
+          value: "all",
+          label: "All",
+          n: forState.length
+        }, {
+          value: "online",
+          label: "Online",
+          n: forState.filter(n => n.agent === "online").length
+        }, {
+          value: "offline",
+          label: "Offline / degraded",
+          n: forState.filter(n => n.agent !== "online").length
+        }];
+        const shown = data.nodes.filter(n => byAgent(n) && byRole(n) && byQuery(n));
+        const dirty = agent !== "all" || role !== "all" || q !== "";
         const clearAll = () => {
           setAgent("all");
+          setRole("all");
           setQ("");
         };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Nodes"), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, "Swarm node health & agent connectivity \xB7 multi-node is first-class"))), /*#__PURE__*/React.createElement("div", {
-          className: "filterbar",
-          role: "group",
-          "aria-label": "Filter nodes"
+        }, "Swarm node health & agent connectivity \xB7 multi-node is first-class"))), /*#__PURE__*/React.createElement(FilterBar, {
+          label: "Filter nodes",
+          shown: shown.length,
+          total: data.nodes.length,
+          dirty: dirty,
+          onClear: clearAll
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
           placeholder: "Filter by node, address, role\u2026"
-        }), [["all", "All"], ["online", "Online"], ["offline", "Offline / degraded"]].map(([k, lbl]) => /*#__PURE__*/React.createElement("button", {
-          key: k,
-          className: "chip" + (agent === k ? " on" : ""),
-          "aria-pressed": agent === k,
-          onClick: () => setAgent(k)
-        }, lbl, /*#__PURE__*/React.createElement("span", {
-          className: "n"
-        }, counts[k]))), /*#__PURE__*/React.createElement("span", {
-          className: "fb-count"
-        }, shown.length, " of ", data.nodes.length)), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+        }), /*#__PURE__*/React.createElement(QuickFilters, {
+          label: "Agent connectivity",
+          value: agent,
+          onChange: setAgent,
+          options: agentOptions
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "fb-sep",
+          "aria-hidden": "true"
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Role",
+          allLabel: "All roles",
+          value: role,
+          onChange: setRole,
+          options: facetOptions(data.nodes.filter(n => byAgent(n) && byQuery(n)), n => n.role)
+        })), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "filter-x",
-          title: "No nodes match this filter.",
+          title: "No nodes match these filters.",
           cta: "Clear filters",
           onCta: clearAll
         }) : /*#__PURE__*/React.createElement("div", {
@@ -6322,59 +6407,172 @@
       };
 
       /* Shared activity rows — used by the Dashboard stream and the full Activity log.
-   Carries a column header so the stream reads like the Recent-runs table. */
+   Carries a column header so the stream reads like the Recent-runs table.
+   The trailing arrow opens the row's subject: on the Dashboard it jumps to the
+   full log; on the Activity log it opens the affected resource, and is omitted
+   when the target has no detail route (review: no dead affordances). */
       function ActivityRows({
                               rows,
                               compact,
-                              onNav
+                              onNav,
+                              onOpenTarget,
+                              resolveTarget
                             }) {
         return /*#__PURE__*/React.createElement("div", {
           className: "act-list"
         }, /*#__PURE__*/React.createElement("div", {
           className: "act-head",
           "aria-hidden": "true"
-        }, /*#__PURE__*/React.createElement("span", null, "When"), /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("span", null, "Actor"), /*#__PURE__*/React.createElement("span", null, "Action"), /*#__PURE__*/React.createElement("span", null, "Target"), /*#__PURE__*/React.createElement("span", null, "Detail"), !compact && /*#__PURE__*/React.createElement("span", null)), rows.map((a, i) => /*#__PURE__*/React.createElement("div", {
-          key: i,
-          className: "act-row"
-        }, /*#__PURE__*/React.createElement(RelTime, {
-          className: "act-t",
-          rel: a.rel,
-          abs: a.t + " UTC",
-          dateTime: a.t.replace(" ", "T") + "Z"
-        }), /*#__PURE__*/React.createElement("span", {
-          className: "act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: ACT_ICON[a.action] || "dot",
-          size: 14
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "act-actor"
-        }, a.actor), /*#__PURE__*/React.createElement("span", {
-          className: "act-action mono"
-        }, a.action), /*#__PURE__*/React.createElement("span", {
-          className: "act-target"
-        }, a.target), /*#__PURE__*/React.createElement("span", {
-          className: "act-detail"
-        }, a.detail), !compact && /*#__PURE__*/React.createElement("button", {
-          className: "act-jump",
-          title: "View in activity",
-          onClick: () => onNav && onNav("activity")
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "arrow-up-right",
-          size: 13
-        })))));
+        }, /*#__PURE__*/React.createElement("span", null, "When"), /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("span", null, "Actor"), /*#__PURE__*/React.createElement("span", null, "Action"), /*#__PURE__*/React.createElement("span", null, "Target"), /*#__PURE__*/React.createElement("span", null, "Detail"), !compact && /*#__PURE__*/React.createElement("span", null)), rows.map((a, i) => {
+          const dest = !compact && resolveTarget ? resolveTarget(a) : null;
+          return /*#__PURE__*/React.createElement("div", {
+            key: i,
+            className: "act-row"
+          }, /*#__PURE__*/React.createElement(RelTime, {
+            className: "act-t",
+            rel: a.rel,
+            abs: a.t + " UTC",
+            dateTime: a.t.replace(" ", "T") + "Z"
+          }), /*#__PURE__*/React.createElement("span", {
+            className: "act-ic " + (a.result === "ok" ? "ok" : a.result === "warn" ? "warn" : a.result === "skip" ? "muted" : "info")
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: ACT_ICON[a.action] || "dot",
+            size: 14
+          })), /*#__PURE__*/React.createElement("span", {
+            className: "act-actor"
+          }, a.actor), /*#__PURE__*/React.createElement("span", {
+            className: "act-action mono"
+          }, a.action), /*#__PURE__*/React.createElement("span", {
+            className: "act-target"
+          }, a.target), /*#__PURE__*/React.createElement("span", {
+            className: "act-detail"
+          }, a.detail), !compact && (dest ? /*#__PURE__*/React.createElement("button", {
+            className: "act-jump",
+            title: dest.label,
+            "aria-label": dest.label,
+            onClick: () => onOpenTarget && onOpenTarget(dest)
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "arrow-up-right",
+            size: 13
+          })) : /*#__PURE__*/React.createElement("span", null)));
+        }));
       }
 
+      /* Activity facets. Each chip is a real single-select filter over one row field;
+   "resource" is the acted-on target. Relative age is parsed from the row's rel
+   string so the range chip needs no clock. */
+      const REL_UNIT = {
+        m: 1,
+        h: 60,
+        d: 1440,
+        w: 10080
+      };
+
+      function relMinutes(rel) {
+        const m = /^(\d+)\s*([mhdw])/.exec(rel || "");
+        return m ? Number(m[1]) * REL_UNIT[m[2]] : Infinity;
+      }
+
+      const ACT_RANGES = [{
+        value: "1h",
+        label: "Last hour",
+        max: 60
+      }, {
+        value: "24h",
+        label: "Last 24h",
+        max: 1440
+      }, {
+        value: "7d",
+        label: "Last 7 days",
+        max: 10080
+      }];
+      const RESULT_LABEL = {
+        ok: "OK",
+        warn: "Warning",
+        fail: "Failed",
+        skip: "Skipped"
+      };
+      const prettyAction = a => a.replace(/_/g, " ");
+
       function Activity({
-                          data
+                          data,
+                          onOpenWorkload,
+                          onOpenNode,
+                          onOpenContainer
                         }) {
         const PAGE = 8;
         const [q, setQ] = React.useState("");
+        const [f, setF] = React.useState({
+          target: "all",
+          node: "all",
+          action: "all",
+          result: "all",
+          trigger: "all",
+          range: "all"
+        });
         // Load-older pagination (review 4.1): the audit log is unbounded; the list
         // grows in pages from a footer button. Loading keeps existing rows and shows
         // the slim top progress bar; the end state names the first entry.
         const [shown, setShown] = React.useState(PAGE);
         const [loadingOlder, setLoadingOlder] = React.useState(false);
-        const all = data.activity.filter(a => !q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase()));
+        /* Row → its subject's detail route. Targets are workload ids, container slots,
+     or node ids; anything else (a maintenance job, a registry) has no route. */
+        const resolveTarget = a => {
+          const w = (data.workloads || []).find(x => x.id === a.target);
+          if (w) return {
+            kind: "workload",
+            id: w.id,
+            label: "Open workload " + w.id
+          };
+          const c = (data.containers || []).find(x => x.slot === a.target || x.name === a.target || x.id === a.target);
+          if (c) return {
+            kind: "container",
+            id: c.id,
+            label: "Open container " + (c.name || c.id)
+          };
+          const n = (data.nodes || []).find(x => x.id === a.target);
+          if (n) return {
+            kind: "node",
+            id: n.id,
+            label: "Open node " + n.id
+          };
+          return null;
+        };
+        const openTarget = d => {
+          if (d.kind === "workload") onOpenWorkload && onOpenWorkload(d.id); else if (d.kind === "container") onOpenContainer && onOpenContainer(d.id); else if (d.kind === "node") onOpenNode && onOpenNode(d.id);
+        };
+        const facet = (key, label) => {
+          const seen = [];
+          data.activity.forEach(a => {
+            if (!seen.includes(a[key])) seen.push(a[key]);
+          });
+          return seen.sort().map(v => ({
+            value: v,
+            label: label ? label(v) : v,
+            n: data.activity.filter(a => a[key] === v).length
+          }));
+        };
+        const range = ACT_RANGES.find(r => r.value === f.range);
+        const all = data.activity.filter(a => (!q || (a.actor + a.action + a.target + a.detail).toLowerCase().includes(q.toLowerCase())) && (f.target === "all" || a.target === f.target) && (f.node === "all" || a.node === f.node) && (f.action === "all" || a.action === f.action) && (f.result === "all" || a.result === f.result) && (f.trigger === "all" || a.trigger === f.trigger) && (!range || relMinutes(a.rel) <= range.max));
+        const dirty = q !== "" || Object.keys(f).some(k => f[k] !== "all");
+        const setFacet = k => v => {
+          setF(p => Object.assign({}, p, {
+            [k]: v
+          }));
+          setShown(PAGE);
+        };
+        const clearAll = () => {
+          setQ("");
+          setF({
+            target: "all",
+            node: "all",
+            action: "all",
+            result: "all",
+            trigger: "all",
+            range: "all"
+          });
+          setShown(PAGE);
+        };
         const rows = all.slice(0, shown);
         const atEnd = shown >= all.length;
         const loadOlder = () => {
@@ -6399,70 +6597,75 @@
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "download",
           size: 15
-        }), "Export"))), /*#__PURE__*/React.createElement("div", {
-          className: "filterbar",
-          role: "group",
-          "aria-label": "Filter activity"
-        }, /*#__PURE__*/React.createElement("div", {
-          className: "logs-search",
-          style: {
-            maxWidth: 260
-          }
-        }, /*#__PURE__*/React.createElement(Icon, {
-          name: "search",
-          size: 14
-        }), /*#__PURE__*/React.createElement("input", {
-          placeholder: "Filter by actor, action, target\u2026",
+        }), "Export"))), /*#__PURE__*/React.createElement(FilterBar, {
+          label: "Filter activity",
+          shown: all.length,
+          total: data.activity.length,
+          unit: "events",
+          dirty: dirty,
+          onClear: clearAll
+        }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
-          onChange: e => setQuery(e.target.value),
-          "aria-label": "Filter activity"
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "All resources", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "All nodes", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "All action types", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "All results", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "All triggers", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("button", {
-          className: "chip filter"
-        }, "Last 24h", /*#__PURE__*/React.createElement(Icon, {
-          name: "chevron-down",
-          size: 13
-        })), /*#__PURE__*/React.createElement("span", {
-          className: "tz-badge",
-          title: "Activity timestamps are shown in UTC"
-        }, "UTC")), /*#__PURE__*/React.createElement("div", {
+          onChange: setQuery,
+          placeholder: "Filter by actor, action, target\u2026",
+          width: 260
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "fb-sep",
+          "aria-hidden": "true"
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Resource",
+          allLabel: "All resources",
+          value: f.target,
+          onChange: setFacet("target"),
+          options: facet("target")
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Node",
+          allLabel: "All nodes",
+          value: f.node,
+          onChange: setFacet("node"),
+          options: facet("node")
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Action type",
+          allLabel: "All action types",
+          value: f.action,
+          onChange: setFacet("action"),
+          options: facet("action", prettyAction)
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Result",
+          allLabel: "All results",
+          value: f.result,
+          onChange: setFacet("result"),
+          options: facet("result", v => RESULT_LABEL[v] || v)
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Trigger",
+          allLabel: "All triggers",
+          value: f.trigger,
+          onChange: setFacet("trigger"),
+          options: facet("trigger")
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Time range",
+          allLabel: "Any time",
+          value: f.range,
+          onChange: setFacet("range"),
+          options: ACT_RANGES.map(r => ({
+            value: r.value,
+            label: r.label,
+            n: data.activity.filter(a => relMinutes(a.rel) <= r.max).length
+          }))
+        })), /*#__PURE__*/React.createElement("div", {
           className: "card",
           style: {
             overflow: "hidden"
           }
         }, all.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "history",
-          title: "No activity in this range.",
-          cta: "Clear filter",
-          onCta: () => setQuery("")
+          title: "No activity matches these filters.",
+          cta: "Clear filters",
+          onCta: clearAll
         }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ActivityRows, {
           rows: rows,
-          onNav: () => {
-          }
+          resolveTarget: resolveTarget,
+          onOpenTarget: openTarget
         }), /*#__PURE__*/React.createElement("div", {
           className: "pager stream",
           "aria-live": "polite"
@@ -7032,45 +7235,63 @@
         const [q, setQ] = React.useState("");
         const offlineNodes = new Set(data.nodes.filter(n => n.agent === "offline").map(n => n.id));
         const wlOf = id => data.workloads.find(w => w.id === id);
-        const counts = {
-          all: data.containers.length,
-          running: data.containers.filter(c => c.state === "running").length,
-          failed: data.containers.filter(c => c.state !== "running").length
-        };
+        const [node, setNode] = React.useState("all");
         const ql = q.trim().toLowerCase();
-        const shown = data.containers.filter(c => {
-          const byChip = status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
-          const byQuery = !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
-          return byChip && byQuery;
-        });
+        const byQuery = c => !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
+        const byStatus = c => status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
+        const byNode = c => node === "all" || c.node === node;
+        const forState = data.containers.filter(c => byNode(c) && byQuery(c));
+        const statusOptions = [{
+          value: "all",
+          label: "All",
+          n: forState.length
+        }, {
+          value: "running",
+          label: "Running",
+          n: forState.filter(c => c.state === "running").length
+        }, {
+          value: "failed",
+          label: "Not running",
+          n: forState.filter(c => c.state !== "running").length
+        }];
+        const shown = data.containers.filter(c => byStatus(c) && byNode(c) && byQuery(c));
+        const dirty = status !== "all" || node !== "all" || q !== "";
         const clearAll = () => {
           setStatus("all");
+          setNode("all");
           setQ("");
         };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Containers"), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, "Raw runtime instances behind the workloads \xB7 reach for this when an instance-level concern surfaces"))), /*#__PURE__*/React.createElement("div", {
-          className: "filterbar",
-          role: "group",
-          "aria-label": "Filter containers"
+        }, "Raw runtime instances behind the workloads \xB7 reach for this when an instance-level concern surfaces"))), /*#__PURE__*/React.createElement(FilterBar, {
+          label: "Filter containers",
+          shown: shown.length,
+          total: data.containers.length,
+          dirty: dirty,
+          onClear: clearAll
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
           placeholder: "Filter by container, workload, node, image\u2026"
-        }), [["all", "All"], ["running", "Running"], ["failed", "Not running"]].map(([k, lbl]) => /*#__PURE__*/React.createElement("button", {
-          key: k,
-          className: "chip" + (status === k ? " on" : ""),
-          "aria-pressed": status === k,
-          onClick: () => setStatus(k)
-        }, lbl, /*#__PURE__*/React.createElement("span", {
-          className: "n"
-        }, counts[k]))), /*#__PURE__*/React.createElement("span", {
-          className: "fb-count"
-        }, shown.length, " of ", data.containers.length)), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+        }), /*#__PURE__*/React.createElement(QuickFilters, {
+          label: "Container state",
+          value: status,
+          onChange: setStatus,
+          options: statusOptions
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "fb-sep",
+          "aria-hidden": "true"
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Node",
+          allLabel: "All nodes",
+          value: node,
+          onChange: setNode,
+          options: facetOptions(data.containers.filter(c => byStatus(c) && byQuery(c)), c => c.node)
+        })), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "filter-x",
-          title: "No containers match this filter.",
+          title: "No containers match these filters.",
           cta: "Clear filters",
           onCta: clearAll
         }) : /*#__PURE__*/React.createElement("div", {
@@ -7178,12 +7399,12 @@
           className: "digline"
         }, /*#__PURE__*/React.createElement("span", {
           className: "tag"
-        }, "Resolved"), /*#__PURE__*/React.createElement("span", {
+        }, "Resolved", /*#__PURE__*/React.createElement("span", {
           className: "arrow"
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "arrow-right",
           size: 14
-        })), /*#__PURE__*/React.createElement("span", {
+        }))), /*#__PURE__*/React.createElement("span", {
           className: "hash diff"
         }, c.diff.to)), c.diff.ref && /*#__PURE__*/React.createElement("div", {
           className: "pf-diff-ref"
@@ -8089,16 +8310,275 @@
         })));
       }
 
+      /* ---- Resource drawer (Resources actions) ---------------------------------
+   Inspect and Show consumers are two tabs on ONE surface — the same drawer the
+   workload actions already use — so every Resources tab answers the same two
+   questions the same way: “what exactly is this object” (docker inspect JSON)
+   and “what breaks if I remove it” (who declares it). Neither action mutates. */
+      const RES_KIND = {
+        network: {
+          icon: "network",
+          label: "Network",
+          cmd: "docker network inspect"
+        },
+        volume: {
+          icon: "hard-drive",
+          label: "Volume",
+          cmd: "docker volume inspect"
+        },
+        config: {
+          icon: "file-cog",
+          label: "Config",
+          cmd: "docker config inspect"
+        },
+        secret: {
+          icon: "key-round",
+          label: "Secret",
+          cmd: "docker secret inspect"
+        },
+        image: {
+          icon: "layers",
+          label: "Image",
+          cmd: "docker image inspect"
+        }
+      };
+
+      /* Consumers come from data.consumersOf — the SAME derivation that produces the
+   “Used by” counts and removability in the Resources tables, so the drawer can
+   never disagree with the row that opened it. */
+      function resolveConsumers(kind, obj, data) {
+        return data.consumersOf ? data.consumersOf(kind, obj.name || obj.ref) : [];
+      }
+
+      function buildResourceInspect(kind, obj, data) {
+        const name = obj.name || obj.ref;
+        const cons = resolveConsumers(kind, obj, data);
+        if (kind === "network") return {
+          Name: name,
+          Id: _hex(name, 64),
+          Created: "2026-01-04T09:12:44.221084300Z",
+          Scope: obj.scope,
+          Driver: obj.driver,
+          EnableIPv6: false,
+          IPAM: {
+            Driver: "default",
+            Options: null,
+            Config: [{
+              Subnet: "10.0.9.0/24",
+              Gateway: "10.0.9.1"
+            }]
+          },
+          Internal: !!obj.internal,
+          Attachable: !!obj.attachable,
+          Ingress: name === "ingress",
+          Endpoints: obj.usedBy,
+          Options: obj.driver === "overlay" ? {
+            "com.docker.network.driver.overlay.vxlanid_list": "4097"
+          } : {},
+          Labels: {}
+        };
+        if (kind === "volume") return {
+          Name: name,
+          Driver: obj.driver,
+          Mountpoint: obj.mountpoint,
+          CreatedAt: "2026-01-04T09:13:02Z",
+          Scope: "local",
+          Status: null,
+          Options: {},
+          Labels: obj.protected ? {
+            "runhold.protected": "true"
+          } : {},
+          UsageData: {
+            Size: -1,
+            RefCount: obj.usedBy
+          }
+        };
+        if (kind === "config") return {
+          ID: _hex(name, 25),
+          Version: {
+            Index: 431
+          },
+          CreatedAt: "2026-02-11T18:04:11.512200Z",
+          UpdatedAt: "2026-02-11T18:04:11.512200Z",
+          Spec: {
+            Name: name,
+            Labels: (obj.labels || []).reduce((a, l) => {
+              a[l] = "";
+              return a;
+            }, {}),
+            Data: "<base64 payload>"
+          },
+          UsedBy: cons.map(c => c.w.id)
+        };
+        if (kind === "secret") return {
+          ID: _hex(name, 25),
+          Version: {
+            Index: 512
+          },
+          CreatedAt: "2026-05-04T07:41:55.901000Z",
+          UpdatedAt: "2026-05-04T07:41:55.901000Z",
+          Spec: {
+            Name: name,
+            Labels: {}
+          },
+          UsedBy: cons.map(c => c.w.id)
+        };
+        return {
+          Id: obj.running || "—",
+          RepoTags: [name],
+          RepoDigests: obj.running && obj.running !== "—" ? [name + "@" + obj.running] : [],
+          Created: "2026-05-29T02:14:36.104Z",
+          Size: obj.size,
+          Architecture: (obj.platform || "/").split("/")[1] || "—",
+          Os: (obj.platform || "").split("/")[0] || "—",
+          Config: {
+            Entrypoint: ["/entrypoint.sh"],
+            Cmd: null,
+            Labels: {
+              "org.opencontainers.image.source": obj.registry || "—"
+            }
+          },
+          Runhold: {
+            Policy: obj.policy,
+            LastChecked: obj.lastChecked,
+            RemoteDigest: obj.remote || null,
+            CheckError: obj.checkError || null
+          }
+        };
+      }
+
+      /* “What breaks if I remove this” — the same question the removal preflight asks,
+   answerable before you reach for Remove. Rows open the workload. */
+      function ResourceConsumers({
+                                   res,
+                                   data,
+                                   onOpenWorkload
+                                 }) {
+        const cons = resolveConsumers(res.kind, res.obj, data);
+        const name = res.obj.name || res.obj.ref;
+        if (!cons.length) {
+          return /*#__PURE__*/React.createElement("div", {
+            className: "rescon-empty"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "check",
+            size: 16
+          }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+            className: "t"
+          }, "No consumers."), /*#__PURE__*/React.createElement("div", {
+            className: "m"
+          }, "No workload declares ", /*#__PURE__*/React.createElement("span", {
+            className: "mono"
+          }, name), ". Removing it affects nothing that is running.")));
+        }
+        return /*#__PURE__*/React.createElement("div", {
+          className: "rescon"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "rescon-h"
+        }, cons.length, " workload", cons.length === 1 ? "" : "s", " declare this ", RES_KIND[res.kind].label.toLowerCase()), cons.map(({
+                                                                                                                                          w,
+                                                                                                                                          how
+                                                                                                                                        }) => /*#__PURE__*/React.createElement("button", {
+          key: w.id,
+          className: "rescon-row",
+          onClick: () => onOpenWorkload && onOpenWorkload(w)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "box",
+          size: 15,
+          className: "subtle"
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "nm"
+        }, w.id), /*#__PURE__*/React.createElement("span", {
+          className: "ty"
+        }, typeLabel(w.type)), /*#__PURE__*/React.createElement("span", {
+          className: "how"
+        }, how), /*#__PURE__*/React.createElement("span", {
+          className: "nd mono"
+        }, (w.nodes || []).join(", ") || "—"), /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-right",
+          size: 14,
+          className: "faint"
+        }))), /*#__PURE__*/React.createElement("div", {
+          className: "rescon-f"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "info",
+          size: 13
+        }), "Derived from the declared workload specs \u2014 removal stays blocked while any consumer exists."));
+      }
+
+      function ResourceInspectView({
+                                     res,
+                                     data
+                                   }) {
+        const obj = buildResourceInspect(res.kind, res.obj, data);
+        const name = res.obj.name || res.obj.ref;
+        const [pretty, setPretty] = _useStateOv(true);
+        const [copied, setCopied] = _useStateOv(false);
+        const text = pretty ? JSON.stringify(obj, null, 2) : JSON.stringify(obj);
+        const copy = () => {
+          try {
+            navigator.clipboard && navigator.clipboard.writeText(text);
+          } catch (e) {
+          }
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1400);
+        };
+        return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "logs-bar inspect-bar"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "mono faint",
+          style: {
+            fontSize: "var(--text-caption)"
+          }
+        }, RES_KIND[res.kind].cmd, " ", name), /*#__PURE__*/React.createElement("div", {
+          className: "seg seg-sm",
+          role: "group",
+          "aria-label": "JSON format",
+          style: {
+            marginLeft: "var(--space-3)"
+          }
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "seg-btn" + (pretty ? " on" : ""),
+          "aria-pressed": pretty,
+          onClick: () => setPretty(true)
+        }, "Pretty"), /*#__PURE__*/React.createElement("button", {
+          className: "seg-btn" + (!pretty ? " on" : ""),
+          "aria-pressed": !pretty,
+          onClick: () => setPretty(false)
+        }, "Raw")), /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: copy,
+          style: {
+            marginLeft: "auto"
+          }
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: copied ? "check" : "copy",
+          size: 14
+        }), copied ? "Copied" : "Copy JSON")), res.kind === "secret" && /*#__PURE__*/React.createElement("div", {
+          className: "res-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "eye-off",
+          size: 14
+        }), "Metadata only \u2014 Docker never returns a secret\u2019s value, so there is nothing here to leak."), /*#__PURE__*/React.createElement("div", {
+          className: "json-view" + (pretty ? "" : " raw")
+        }, /*#__PURE__*/React.createElement("pre", {
+          dangerouslySetInnerHTML: {
+            __html: highlightJSON(text)
+          }
+        })));
+      }
+
       function LogsDrawer({
                             panel,
                             data,
-                            onClose
+                            onClose,
+                            onOpenWorkload
                           }) {
         if (!panel) return null;
-        const [tab, setTab] = _useStateOv(panel.mode || "logs");
+        const isRes = !!panel.resource;
+        const [tab, setTab] = _useStateOv(panel.mode || (isRes ? "consumers" : "logs"));
         const [full, setFull] = _useStateOv(false);
         _useEffectOv(() => {
-          setTab(panel.mode || "logs");
+          setTab(panel.mode || (panel.resource ? "consumers" : "logs"));
         }, [panel]);
         _useEffectOv(() => {
           const h = e => {
@@ -8113,6 +8593,76 @@
           window.addEventListener("keydown", h);
           return () => window.removeEventListener("keydown", h);
         }, [full]);
+        if (isRes) {
+          const res = panel.resource;
+          const k = RES_KIND[res.kind];
+          const name = res.obj.name || res.obj.ref;
+          return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+            className: "scrim",
+            onClick: onClose
+          }), /*#__PURE__*/React.createElement("div", {
+            className: "drawer" + (full ? " full" : ""),
+            role: "dialog",
+            "aria-modal": "true"
+          }, /*#__PURE__*/React.createElement("div", {
+            className: "drawer-h"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: k.icon,
+            size: 17,
+            className: "subtle"
+          }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+            className: "t"
+          }, name), /*#__PURE__*/React.createElement("div", {
+            className: "sub"
+          }, k.label, res.obj.driver ? " · " + res.obj.driver : res.obj.registry ? " · " + res.obj.registry : "")), /*#__PURE__*/React.createElement("div", {
+            style: {
+              marginLeft: "auto",
+              display: "flex",
+              gap: "var(--space-0-5)"
+            }
+          }, /*#__PURE__*/React.createElement("button", {
+            className: "tab" + (tab === "consumers" ? " active" : ""),
+            onClick: () => setTab("consumers"),
+            style: {
+              height: 32
+            }
+          }, "Consumers"), /*#__PURE__*/React.createElement("button", {
+            className: "tab" + (tab === "inspect" ? " active" : ""),
+            onClick: () => setTab("inspect"),
+            style: {
+              height: 32
+            }
+          }, "Inspect"), /*#__PURE__*/React.createElement("button", {
+            className: "icon-btn",
+            onClick: () => setFull(f => !f),
+            title: full ? "Exit full screen" : "Full screen",
+            "aria-label": full ? "Exit full screen" : "Full screen",
+            "aria-pressed": full,
+            style: {
+              marginLeft: "var(--space-2)"
+            }
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: full ? "minimize-2" : "maximize-2",
+            size: 15
+          })), /*#__PURE__*/React.createElement("button", {
+            className: "icon-btn",
+            onClick: onClose,
+            "aria-label": "Close"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "x",
+            size: 16
+          })))), tab === "consumers" ? /*#__PURE__*/React.createElement(ResourceConsumers, {
+            res: res,
+            data: data,
+            onOpenWorkload: w => {
+              onClose();
+              onOpenWorkload && onOpenWorkload(w);
+            }
+          }) : /*#__PURE__*/React.createElement(ResourceInspectView, {
+            res: res,
+            data: data
+          })));
+        }
         return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
           className: "scrim",
           onClick: onClose
@@ -8811,7 +9361,8 @@
    into a stacked card (label : value pairs from data-label) so nothing
    h-scrolls (viewports.md). */
       const {
-        useState: _useStateRes
+        useState: _useStateRes,
+        useEffect: _useEffectRes
       } = React;
       const RES_TABS = [{
         id: "networks",
@@ -8860,27 +9411,32 @@
       }
 
       /* Observation + actions stay together (resources.md). Inspect and Show consumers
-   are always available; Remove is gated on “safe to remove” and routes through
-   the dangerous-action preflight. */
+   are the same pair on every tab — both open the resource drawer (Consumers |
+   Inspect), both read-only; Remove is gated on “safe to remove” and routes
+   through the dangerous-action preflight. */
       function ResActions({
                             removable,
-                            onRemove
+                            onRemove,
+                            onOpen,
+                            label
                           }) {
         return /*#__PURE__*/React.createElement("div", {
           className: "qa",
           role: "toolbar",
-          "aria-label": "Resource actions"
+          "aria-label": "Actions for " + label
         }, /*#__PURE__*/React.createElement("button", {
           className: "iconact",
-          title: "Inspect",
-          "aria-label": "Inspect"
+          title: "Inspect JSON",
+          "aria-label": "Inspect JSON",
+          onClick: () => onOpen("inspect")
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "file-json",
           size: 15
         })), /*#__PURE__*/React.createElement("button", {
           className: "iconact",
           title: "Show consumers",
-          "aria-label": "Show consumers"
+          "aria-label": "Show consumers",
+          onClick: () => onOpen("consumers")
         }, /*#__PURE__*/React.createElement(Icon, {
           name: "share-2",
           size: 15
@@ -8901,13 +9457,85 @@
         }));
       }
 
+      /* Per-image update re-check. A check is monitor-only — it reads the registry and
+   mutates nothing — so it needs no confirmation; progress is INLINE on the
+   button (states.md: idle → checking… → done ✓), never a modal. A failed check
+   returns to idle so it can be retried, and reports why via toast. */
+      function CheckBtn({
+                          state,
+                          onClick,
+                          title
+                        }) {
+        if (state === "running") {
+          return /*#__PURE__*/React.createElement("button", {
+            className: "iconact is-running",
+            disabled: true,
+            "aria-live": "polite",
+            title: "Checking registry\u2026",
+            "aria-label": "Checking registry"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "loader",
+            size: 15,
+            className: "m-spin"
+          }));
+        }
+        if (state === "done") {
+          return /*#__PURE__*/React.createElement("button", {
+            className: "iconact is-done",
+            disabled: true,
+            title: "Check complete",
+            "aria-label": "Check complete"
+          }, /*#__PURE__*/React.createElement(Icon, {
+            name: "check",
+            size: 15
+          }));
+        }
+        return /*#__PURE__*/React.createElement("button", {
+          className: "iconact",
+          onClick: onClick,
+          title: title,
+          "aria-label": "Re-check for updates"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "refresh-cw",
+          size: 15
+        }));
+      }
+
+      /* Remote digest cell — the evidence behind the Update verdict. Same-as-running
+   is deliberately quiet; a differing digest carries the warn tone the forensics
+   vocabulary uses (forensics.css .hash.diff), and “no answer” (policy skipped
+   the check, or it failed) reads as absent rather than as “same”. */
+      function RemoteDigest({
+                              im
+                            }) {
+        const none = !im.remote || im.remote === "—";
+        if (none) {
+          return /*#__PURE__*/React.createElement("span", {
+            className: "dg none",
+            title: im.checkError ? "No answer — " + im.checkError : im.checkNote || "Not resolved"
+          }, "\u2014");
+        }
+        const diff = fmtDigest(im.remote) !== fmtDigest(im.running);
+        return /*#__PURE__*/React.createElement("span", {
+          className: "dg" + (diff ? " diff" : ""),
+          title: diff ? "Registry resolves this reference to a different digest — a refresh would move to it." : "Registry resolves to the digest already running."
+        }, diff ? fmtDigest(im.remote) : "same");
+      }
+
       function Resources({
                            data,
-                           onPreflight
+                           onPreflight,
+                           onToast,
+                           onNav,
+                           onOpenResource
                          }) {
         const [tab, setTab] = _useStateRes("networks");
         const [q, setQ] = _useStateRes("");
         const [safeOnly, setSafeOnly] = _useStateRes(false);
+        const [failedOnly, setFailedOnly] = _useStateRes(false);
+        // Re-check state machine + the per-row result it writes back.
+        const [checks, setChecks] = _useStateRes({});
+        const [rechecked, setRechecked] = _useStateRes({});
         // Sortable headers (review 4.2): unsorted → asc → desc → unsorted.
         const [sort, setSort] = _useStateRes({
           key: null,
@@ -8924,16 +9552,89 @@
           dir: 1
         });
         const r = data.resources;
+
+        /* The images table is the first Resources table wide enough to overflow, so the
+     pinned-Actions edge shadow must be re-evaluated when the tab changes (App's
+     scan only re-runs per view). One post-commit resize tick is all the existing
+     handler needs — without it the pinned column clips digits with no affordance. */
+        _useEffectRes(() => {
+          const raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+          return () => cancelAnimationFrame(raf);
+        }, [tab, q, safeOnly, failedOnly]);
+        const runCheck = im => {
+          if (checks[im.ref]) return;
+          setChecks(s => ({
+            ...s,
+            [im.ref]: "running"
+          }));
+          setTimeout(() => {
+            const failed = im.update === "registry-auth";
+            setRechecked(s => ({
+              ...s,
+              [im.ref]: failed ? {
+                lastChecked: "failed just now",
+                checkedAgo: 0
+              } : {
+                lastChecked: "just now",
+                checkedAgo: 0,
+                checkNote: null,
+                remote: im.remote && im.remote !== "—" ? im.remote : im.running
+              }
+            }));
+            if (failed) {
+              setChecks(s => {
+                const n = {
+                  ...s
+                };
+                delete n[im.ref];
+                return n;
+              });
+              onToast && onToast({
+                kind: "danger",
+                icon: "lock",
+                title: "Check failed for " + im.ref,
+                msg: (im.checkError || "Registry authentication failed") + " — Runhold can’t see whether an update exists.",
+                actions: onNav ? [{
+                  label: "Registry settings",
+                  icon: "arrow-up-right",
+                  onClick: () => onNav("settings")
+                }] : undefined
+              });
+            } else {
+              setChecks(s => ({
+                ...s,
+                [im.ref]: "done"
+              }));
+              setTimeout(() => setChecks(s => {
+                const n = {
+                  ...s
+                };
+                delete n[im.ref];
+                return n;
+              }), 2600);
+            }
+          }, 1100);
+        };
+        const open = (kind, obj) => mode => onOpenResource && onOpenResource(kind, obj, mode);
         const ql = q.trim().toLowerCase();
         const nameOf = x => x.name || x.ref || "";
         const isRemovable = (t, x) => t === "volumes" ? x.reclaim && !x.protected : t === "images" ? false : !!x.removable;
-        const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)));
-        const rows = sortRows(filterRows(tab, r[tab]), sort);
+        const filterRows = (t, arr) => arr.filter(x => (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql)) && (!safeOnly || isRemovable(t, x)) && (!failedOnly || t !== "images" || x.update === "registry-auth"));
+
+        // Re-check results are merged before filter + sort so “Last checked” sorts on
+        // what the row actually shows.
+        const source = tab === "images" ? r.images.map(im => ({
+          ...im,
+          ...(rechecked[im.ref] || {})
+        })) : r[tab];
+        const rows = sortRows(filterRows(tab, source), sort);
         const isEmpty = rows.length === 0;
         const supportsSafe = tab !== "images";
+        const failedCount = r.images.filter(im => im.update === "registry-auth").length;
         const changeTab = id => {
           setTab(id);
           setSafeOnly(false);
+          setFailedOnly(false);
           setSort({
             key: null,
             dir: 1
@@ -8942,6 +9643,7 @@
         const clearAll = () => {
           setQ("");
           setSafeOnly(false);
+          setFailedOnly(false);
         };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
@@ -8964,10 +9666,12 @@
           style: {
             marginLeft: "var(--space-0-5)"
           }
-        }, r[t.id].length)))), /*#__PURE__*/React.createElement("div", {
-          className: "filterbar",
-          role: "group",
-          "aria-label": "Filter " + tab
+        }, r[t.id].length)))), /*#__PURE__*/React.createElement(FilterBar, {
+          label: "Filter " + tab,
+          shown: rows.length,
+          total: r[tab].length,
+          dirty: q !== "" || safeOnly || failedOnly,
+          onClear: clearAll
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
@@ -8981,9 +9685,16 @@
           size: 13
         }), "Safe to remove", /*#__PURE__*/React.createElement("span", {
           className: "n"
-        }, r[tab].filter(x => isRemovable(tab, x)).length)), /*#__PURE__*/React.createElement("span", {
-          className: "fb-count"
-        }, rows.length, " of ", r[tab].length)), isEmpty ? /*#__PURE__*/React.createElement(Empty, {
+        }, r[tab].filter(x => isRemovable(tab, x)).length)), tab === "images" && failedCount > 0 && /*#__PURE__*/React.createElement("button", {
+          className: "chip" + (failedOnly ? " on" : ""),
+          "aria-pressed": failedOnly,
+          onClick: () => setFailedOnly(v => !v)
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "lock",
+          size: 13
+        }), "Check failed", /*#__PURE__*/React.createElement("span", {
+          className: "n"
+        }, failedCount))), isEmpty ? /*#__PURE__*/React.createElement(Empty, {
           icon: "filter-x",
           title: "No " + tab + " match this filter.",
           cta: "Clear filters",
@@ -9047,7 +9758,9 @@
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
+          label: n.name,
           removable: n.removable,
+          onOpen: open("network", n),
           onRemove: () => onPreflight({
             kind: "network",
             name: n.name
@@ -9114,7 +9827,9 @@
         }, "\u2014")), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
+          label: v.name,
           removable: v.reclaim && !v.protected,
+          onOpen: open("volume", v),
           onRemove: () => onPreflight({
             kind: "volume",
             name: v.name
@@ -9162,7 +9877,9 @@
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
+          label: c.name,
           removable: c.removable,
+          onOpen: open("config", c),
           onRemove: () => onPreflight({
             kind: "config",
             name: c.name
@@ -9212,31 +9929,53 @@
         })), /*#__PURE__*/React.createElement("td", {
           className: "col-actions"
         }, /*#__PURE__*/React.createElement(ResActions, {
+          label: s.name,
           removable: s.removable,
+          onOpen: open("secret", s),
           onRemove: () => onPreflight({
             kind: "secret",
             name: s.name
           })
-        }))))))), tab === "images" && /*#__PURE__*/React.createElement("table", {
-          className: "tbl flip"
+        }))))))), tab === "images" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+          className: "res-note"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "eye",
+          size: 14
+        }), "Checks are monitor-only \u2014 re-checking reads the registry and never changes what is running."), /*#__PURE__*/React.createElement("table", {
+          className: "tbl flip imgtbl"
         }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement(SortTh, {
           label: "Reference",
           k: "ref",
           sort: sort,
           onSort: onSort
-        }), /*#__PURE__*/React.createElement("th", null, "Digest"), /*#__PURE__*/React.createElement("th", null, "Platform"), /*#__PURE__*/React.createElement(SortTh, {
-          label: "Size",
-          k: "size",
-          num: true,
+        }), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Registry",
+          k: "registry",
           sort: sort,
           onSort: onSort
-        }), /*#__PURE__*/React.createElement(SortTh, {
+        }), /*#__PURE__*/React.createElement("th", null, "Update"), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Last checked",
+          k: "checkedAgo",
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Running digest"), /*#__PURE__*/React.createElement("th", null, "Remote digest"), /*#__PURE__*/React.createElement("th", null, "Policy"), /*#__PURE__*/React.createElement(SortTh, {
           label: "Used by",
           k: "usedBy",
           num: true,
           sort: sort,
           onSort: onSort
-        }), /*#__PURE__*/React.createElement("th", null, "Policy"), /*#__PURE__*/React.createElement("th", null, "Update"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(im => /*#__PURE__*/React.createElement("tr", {
+        }), /*#__PURE__*/React.createElement(SortTh, {
+          label: "Size",
+          k: "size",
+          num: true,
+          sort: sort,
+          onSort: onSort
+        }), /*#__PURE__*/React.createElement("th", null, "Platform"), /*#__PURE__*/React.createElement("th", {
+          className: "col-actions",
+          style: {
+            width: 132
+          }
+        }, "Actions"))), /*#__PURE__*/React.createElement("tbody", null, rows.map(im => /*#__PURE__*/React.createElement("tr", {
           key: im.ref
         }, /*#__PURE__*/React.createElement("th", {
           scope: "row",
@@ -9245,33 +9984,79 @@
             fontSize: "var(--text-sm)"
           }
         }, im.ref), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Digest",
-          className: "mono subtle",
+          "data-label": "Registry",
+          className: "subtle mono",
           style: {
             fontSize: "var(--text-caption)"
           }
-        }, fmtDigest(im.digest)), /*#__PURE__*/React.createElement("td", {
+        }, im.registry || "—"), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Update"
+        }, /*#__PURE__*/React.createElement(UpdateBadge, {
+          update: im.update,
+          from: im.from,
+          to: im.to
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Last checked"
+        }, checks[im.ref] === "running" ? /*#__PURE__*/React.createElement("span", {
+          className: "lc checking",
+          "aria-live": "polite"
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "loader",
+          size: 12,
+          className: "m-spin"
+        }), "checking\u2026") : /*#__PURE__*/React.createElement("span", {
+          className: "lc" + (im.checkError ? " fail" : "") + (im.checkedAgo == null ? " none" : ""),
+          title: im.checkError || im.checkNote || undefined
+        }, im.lastChecked || "—")), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Running digest"
+        }, /*#__PURE__*/React.createElement("span", {
+          className: "dg"
+        }, fmtDigest(im.running))), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Remote digest"
+        }, /*#__PURE__*/React.createElement(RemoteDigest, {
+          im: im
+        })), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Policy",
+          className: "subtle"
+        }, im.policy || "—"), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Used by",
+          className: "num"
+        }, im.usedBy), /*#__PURE__*/React.createElement("td", {
+          "data-label": "Size",
+          className: "num"
+        }, im.size), /*#__PURE__*/React.createElement("td", {
           "data-label": "Platform",
           className: "subtle mono",
           style: {
             fontSize: "var(--text-caption)"
           }
         }, im.platform || "—"), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Size",
-          className: "num"
-        }, im.size), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Used by",
-          className: "num"
-        }, im.usedBy), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Policy",
-          className: "subtle"
-        }, im.policy || "—"), /*#__PURE__*/React.createElement("td", {
-          "data-label": "Update"
-        }, /*#__PURE__*/React.createElement(UpdateBadge, {
-          update: im.update,
-          from: im.from,
-          to: im.to
-        })))))))));
+          className: "col-actions"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "qa",
+          role: "toolbar",
+          "aria-label": "Actions for " + im.ref
+        }, /*#__PURE__*/React.createElement(CheckBtn, {
+          state: checks[im.ref],
+          onClick: () => runCheck(im),
+          title: im.update === "pinned" ? "Re-check for updates — policy skips this tag; a check still reports what it resolves to" : "Re-check for updates"
+        }), /*#__PURE__*/React.createElement("button", {
+          className: "iconact",
+          title: "Inspect JSON",
+          "aria-label": "Inspect JSON",
+          onClick: () => open("image", im)("inspect")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "file-json",
+          size: 15
+        })), /*#__PURE__*/React.createElement("button", {
+          className: "iconact",
+          title: "Show consumers",
+          "aria-label": "Show consumers",
+          onClick: () => open("image", im)("consumers")
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "share-2",
+          size: 15
+        }))))))))))));
       }
 
       Object.assign(window, {
@@ -10533,7 +11318,16 @@
           className: "rel-list"
         }, /*#__PURE__*/React.createElement("span", {
           className: "rel-chip"
-        }, w.major[1], " available \u2014 major upgrade needs an IaC change"))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
+        }, w.major[1], " available \u2014 major upgrade needs an IaC change")), w.update !== "major" && hasNewRelease(w) && /*#__PURE__*/React.createElement("div", {
+          className: "rel-list"
+        }, /*#__PURE__*/React.createElement(ReleaseBadge, {
+          release: w.release
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "faint",
+          style: {
+            fontSize: "var(--text-micro)"
+          }
+        }, "Upstream published ", w.release.latest, " \xB7 running ", w.release.current || "—", " \u2014 informational; adopt it in your IaC."))), w.update === "available" && /*#__PURE__*/React.createElement(ActionBtn, {
           icon: "refresh-cw",
           label: "Refresh digest",
           primary: true,
@@ -11390,12 +12184,14 @@
         }, w.image), /*#__PURE__*/React.createElement("span", {
           className: "fk"
         }, "Update"), /*#__PURE__*/React.createElement("span", {
-          className: "fv"
+          className: "fv badge-row"
         }, /*#__PURE__*/React.createElement(UpdateBadge, {
           update: w.update,
           from: w.major && w.major[0],
           to: w.major && w.major[1],
           stale: w.stale
+        }), w.update !== "major" && /*#__PURE__*/React.createElement(ReleaseBadge, {
+          release: w.release
         })), /*#__PURE__*/React.createElement("span", {
           className: "fk"
         }, "Node(s)"), /*#__PURE__*/React.createElement("span", {
@@ -11411,6 +12207,22 @@
         }, handlers)));
       }
 
+      function hasActiveRollback(w) {
+        const phase = w.forensics && w.forensics.rollbackPhase;
+        return (w.flags || []).includes("rollback-detected") && (phase === "started" || phase === "paused");
+      }
+
+      /* Quick-filter axis for this page. "Updates available" is now strictly what
+   Runhold CAN apply (a same-reference digest refresh); a newer published tag is
+   its own axis value, because adopting one is an IaC change, not an action
+   (principles.md § 2.4). */
+      const WL_STATE = {
+        all: () => true,
+        attention: w => w.status === "failed" || hasActiveRollback(w),
+        updates: w => w.update === "available",
+        releases: w => hasNewRelease(w)
+      };
+
       function Workloads({
                            data,
                            onOpenWorkload,
@@ -11424,47 +12236,94 @@
                            onStop,
                            onCopy
                          }) {
-        const [filter, setFilter] = _useStateWl("all");
+        const [state, setState] = _useStateWl("all");
+        const [type, setType] = _useStateWl("all");
+        const [project, setProject] = _useStateWl("all");
         const [q, setQ] = _useStateWl("");
-        const counts = {
-          all: data.workloads.length,
-          attention: data.workloads.filter(w => w.status === "failed" || (w.flags || []).includes("rollback-detected")).length,
-          updates: data.workloads.filter(w => w.update === "available" || w.update === "major").length
-        };
+        const all = data.workloads;
         const ql = q.trim().toLowerCase();
-        const shown = data.workloads.filter(w => {
-          const byChip = filter === "all" ? true : filter === "attention" ? w.status === "failed" || (w.flags || []).includes("rollback-detected") : w.update === "available" || w.update === "major";
-          const byQuery = !ql || (w.id + " " + w.image + " " + w.type + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
-          return byChip && byQuery;
-        });
+        const byQuery = w => !ql || (w.id + " " + w.image + " " + w.type + " " + (projectOf(w) || "") + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
+        const byType = w => type === "all" || w.type === type;
+        const byProject = w => project === "all" || (project === "none" ? !projectOf(w) : projectOf(w) === project);
+
+        /* Facet counts are computed against the OTHER active filters, so a menu never
+     offers a value that would return an empty list from where you stand. */
+        const forState = all.filter(w => byType(w) && byProject(w) && byQuery(w));
+        const forFacets = all.filter(w => WL_STATE[state](w) && byQuery(w));
+        const count = (rows, pred) => rows.filter(pred).length;
+        const stateOptions = [{
+          value: "all",
+          label: "All",
+          n: forState.length
+        }, {
+          value: "attention",
+          label: "Needs attention",
+          n: count(forState, WL_STATE.attention)
+        }, {
+          value: "updates",
+          label: "Updates available",
+          n: count(forState, WL_STATE.updates)
+        }, {
+          value: "releases",
+          label: "New releases",
+          n: count(forState, WL_STATE.releases)
+        }];
+        const typeOptions = ["Swarm", "Compose", "Standalone"].map(t => ({
+          value: t,
+          label: typeLabel(t),
+          n: count(forFacets.filter(byProject), w => w.type === t)
+        })).filter(o => o.n > 0);
+        const projectRows = forFacets.filter(byType);
+        const projectOptions = facetOptions(projectRows, projectOf).concat(count(projectRows, w => !projectOf(w)) ? [{
+          value: "none",
+          label: "No project · standalone",
+          n: count(projectRows, w => !projectOf(w))
+        }] : []);
+        const shown = all.filter(w => WL_STATE[state](w) && byType(w) && byProject(w) && byQuery(w));
+        const dirty = state !== "all" || type !== "all" || project !== "all" || q !== "";
         const clearAll = () => {
-          setFilter("all");
+          setState("all");
+          setType("all");
+          setProject("all");
           setQ("");
         };
         return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
           className: "page-head"
         }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h1", null, "Workloads"), /*#__PURE__*/React.createElement("div", {
           className: "sub"
-        }, "Applications running across the cluster \xB7 grouped from Swarm services, Compose services, and standalone containers"))), /*#__PURE__*/React.createElement("div", {
-          className: "filterbar",
-          role: "group",
-          "aria-label": "Filter workloads"
+        }, "Applications running across the cluster \xB7 grouped from Swarm services, Compose services, and standalone containers"))), /*#__PURE__*/React.createElement(FilterBar, {
+          label: "Filter workloads",
+          shown: shown.length,
+          total: all.length,
+          dirty: dirty,
+          onClear: clearAll
         }, /*#__PURE__*/React.createElement(SearchInput, {
           value: q,
           onChange: setQ,
           placeholder: "Filter by name, image, node\u2026"
-        }), [["all", "All"], ["attention", "Needs attention"], ["updates", "Updates available"]].map(([k, lbl]) => /*#__PURE__*/React.createElement("button", {
-          key: k,
-          className: "chip" + (filter === k ? " on" : ""),
-          "aria-pressed": filter === k,
-          onClick: () => setFilter(k)
-        }, lbl, /*#__PURE__*/React.createElement("span", {
-          className: "n"
-        }, counts[k]))), /*#__PURE__*/React.createElement("span", {
-          className: "fb-count"
-        }, shown.length, " of ", data.workloads.length)), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+        }), /*#__PURE__*/React.createElement(QuickFilters, {
+          label: "Workload state",
+          value: state,
+          onChange: setState,
+          options: stateOptions
+        }), /*#__PURE__*/React.createElement("span", {
+          className: "fb-sep",
+          "aria-hidden": "true"
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Type",
+          allLabel: "All types",
+          value: type,
+          onChange: setType,
+          options: typeOptions
+        }), /*#__PURE__*/React.createElement(FilterChip, {
+          label: "Project",
+          allLabel: "All projects",
+          value: project,
+          onChange: setProject,
+          options: projectOptions
+        })), shown.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
           icon: "filter-x",
-          title: "No workloads match this filter.",
+          title: "No workloads match these filters.",
           cta: "Clear filters",
           onCta: clearAll
         }) : /*#__PURE__*/React.createElement("div", {
@@ -11735,6 +12594,55 @@
         }), label);
       }
 
+      /* Release badge — the repository publishes a newer version TAG than the one
+   running. Informational only (principles.md § 2.4): Runhold never re-tags, so
+   this wears the violet --release family and never amber, and it sits BESIDE
+   the update badge rather than replacing it — `update` is what Runhold may do
+   to the declared reference, `release` is only what upstream published. */
+      const RELEASE_BADGE = {
+        "patch-available": {
+          label: "Patch",
+          tip: "newer patch release"
+        },
+        "minor-available": {
+          label: "Minor",
+          tip: "newer minor release"
+        },
+        "major-available": {
+          label: "Major",
+          tip: "newer major release"
+        }
+      };
+      const RELEASE_NEW = ["patch-available", "minor-available", "major-available"];
+
+      /* Single predicate behind the "New releases" quick filter — one definition so
+   the list count, the badge, and the Dashboard tile can never disagree. */
+      function hasNewRelease(w) {
+        return !!w && !!w.release && RELEASE_NEW.indexOf(w.release.status) !== -1;
+      }
+
+      function ReleaseBadge({
+                              release
+                            }) {
+        const m = release && RELEASE_BADGE[release.status];
+        if (!m) return null;
+        return /*#__PURE__*/React.createElement("span", {
+          className: "relbadge",
+          title: "Upstream " + m.tip + (release.latest ? " (" + release.latest + ")" : "") + " is published. Informational only — adopt it in your IaC; Runhold will not change the tag."
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "arrow-up-circle",
+          size: 12
+        }), m.label, release.latest && /*#__PURE__*/React.createElement("span", {
+          className: "v"
+        }, release.latest));
+      }
+
+      /* Canonical project of a workload — the Compose project, else the Swarm stack
+   namespace. Standalone containers belong to no project. */
+      function projectOf(w) {
+        return w && (w.compose || w.stack) || null;
+      }
+
       /* Canonical workload-type label — ONE form per type across the list, the detail
    header, and the Containers owner column (workloads.md § Workload types). */
       function typeLabel(t) {
@@ -11816,7 +12724,7 @@
           cls: "orphaned",
           icon: "unplug",
           label: "Orphaned container",
-          tip: "The container's configured Compose project no longer declares its service."
+          tip: "A Compose container whose project is no longer declared."
         },
         "agent-offline": {
           cls: "agent",
@@ -11942,6 +12850,180 @@
           name: "check",
           size: 15
         }))))));
+      }
+
+      /* Filter chip with a value menu — the canonical filter-bar control for
+   single-select facets (activity log and other audit surfaces). The chip shows
+   the facet name while unset and the chosen value once set, and turns selected
+   so an active filter is never invisible. Same popover vocabulary as ⋯. */
+      function FilterChip({
+                            label,
+                            value = "all",
+                            options,
+                            onChange,
+                            allLabel
+                          }) {
+        const [open, setOpen] = React.useState(false);
+        const [pos, setPos] = React.useState(null);
+        const menuRef = React.useRef(null);
+        const btnRef = React.useRef(null);
+        React.useEffect(() => {
+          if (!open) return;
+          const b = btnRef.current;
+          if (b) {
+            const r = b.getBoundingClientRect();
+            setPos({
+              top: Math.round(r.bottom + 6),
+              left: Math.round(r.left)
+            });
+          }
+          const onDoc = e => {
+            if (!(menuRef.current && menuRef.current.contains(e.target)) && !(btnRef.current && btnRef.current.contains(e.target))) setOpen(false);
+          };
+          const onEsc = e => {
+            if (e.key === "Escape") setOpen(false);
+          };
+          const close = () => setOpen(false);
+          document.addEventListener("mousedown", onDoc);
+          document.addEventListener("keydown", onEsc, true);
+          window.addEventListener("scroll", close, true);
+          window.addEventListener("resize", close);
+          return () => {
+            document.removeEventListener("mousedown", onDoc);
+            document.removeEventListener("keydown", onEsc, true);
+            window.removeEventListener("scroll", close, true);
+            window.removeEventListener("resize", close);
+          };
+        }, [open]);
+        const items = [{
+          value: "all",
+          label: allLabel || label
+        }].concat((options || []).filter(Boolean));
+        const sel = items.find(o => o.value === value) || items[0];
+        const active = value !== "all";
+        return /*#__PURE__*/React.createElement("span", {
+          className: "ovf"
+        }, /*#__PURE__*/React.createElement("button", {
+          ref: btnRef,
+          className: "chip filter" + (active ? " on" : ""),
+          "aria-haspopup": "menu",
+          "aria-expanded": open,
+          "aria-label": label + ": " + sel.label,
+          onClick: () => setOpen(o => !o)
+        }, sel.label, /*#__PURE__*/React.createElement(Icon, {
+          name: "chevron-down",
+          size: 13
+        })), open && pos && /*#__PURE__*/React.createElement("div", {
+          ref: menuRef,
+          className: "ovf-menu fc-menu",
+          role: "menu",
+          "aria-label": label,
+          style: {
+            position: "fixed",
+            top: pos.top,
+            left: pos.left
+          }
+        }, items.map(o => /*#__PURE__*/React.createElement("button", {
+          key: o.value,
+          role: "menuitemradio",
+          "aria-checked": o.value === value,
+          className: "ovf-item",
+          onClick: () => {
+            setOpen(false);
+            onChange && onChange(o.value);
+          }
+        }, o.label, typeof o.n === "number" && /*#__PURE__*/React.createElement("span", {
+          className: "fc-n"
+        }, o.n), /*#__PURE__*/React.createElement("span", {
+          className: "ovf-check"
+        }, o.value === value && /*#__PURE__*/React.createElement(Icon, {
+          name: "check",
+          size: 15
+        }))))));
+      }
+
+      /* ---- Filter bar ----------------------------------------------------------
+   ONE bar shape for every list view, four control roles in a fixed order:
+     1. <SearchInput>    free text
+     2. <QuickFilters>   the ONE exclusive axis for the page — segmented and
+                         counted, so "pick one of these" reads differently from
+                         a facet menu
+     3. <FilterChip>     single-select facet with many values (Type, Project…)
+     4. .chip toggle     independent boolean narrowing ("Safe to remove")
+   then Clear filters + the "X of Y" tally, pinned right. A page uses only the
+   roles it needs, but never invents a fifth one. */
+      function QuickFilters({
+                              label = "Quick filter",
+                              value,
+                              onChange,
+                              options
+                            }) {
+        return /*#__PURE__*/React.createElement("span", {
+          className: "fb-seg",
+          role: "radiogroup",
+          "aria-label": label
+        }, (options || []).filter(Boolean).map(o => /*#__PURE__*/React.createElement("button", {
+          key: o.value,
+          type: "button",
+          role: "radio",
+          className: "seg",
+          "aria-checked": value === o.value,
+          onClick: () => onChange && onChange(o.value)
+        }, o.icon && /*#__PURE__*/React.createElement(Icon, {
+          name: o.icon,
+          size: 13
+        }), o.label, typeof o.n === "number" && /*#__PURE__*/React.createElement("span", {
+          className: "n"
+        }, o.n))));
+      }
+
+      function FilterBar({
+                           label,
+                           children,
+                           dirty,
+                           onClear,
+                           shown,
+                           total,
+                           unit
+                         }) {
+        return /*#__PURE__*/React.createElement("div", {
+          className: "filterbar",
+          role: "group",
+          "aria-label": label
+        }, children, /*#__PURE__*/React.createElement("span", {
+          className: "fb-tail"
+        }, dirty && onClear && /*#__PURE__*/React.createElement("button", {
+          className: "btn ghost sm",
+          onClick: onClear
+        }, /*#__PURE__*/React.createElement(Icon, {
+          name: "x",
+          size: 14
+        }), "Clear filters"), /*#__PURE__*/React.createElement("span", {
+          className: "fb-count",
+          "aria-live": "polite"
+        }, shown, " of ", total, unit ? " " + unit : "")));
+      }
+
+      /* Facet option list built from rows — value + label + count, "all" excluded
+   (FilterChip prepends it). Values with no rows are dropped, so a menu never
+   offers a filter that can only return nothing. */
+      function facetOptions(rows, get, label) {
+        const seen = [];
+        const n = {};
+        (rows || []).forEach(r => {
+          const v = get(r);
+          if (v == null || v === "") return;
+          if (!(v in n)) {
+            n[v] = 0;
+            seen.push(v);
+          }
+          n[v]++;
+        });
+        return seen.sort().map(v => ({
+          value: v,
+          label: label ? label(v) : v,
+          n: n[v]
+        }));
       }
 
       /* Stale-data marker — controller has not heard from the agent in-window. */
@@ -12304,6 +13386,14 @@
       }
 
       Object.assign(window, {
+        ReleaseBadge,
+        hasNewRelease,
+        projectOf,
+        QuickFilters,
+        FilterBar,
+        facetOptions
+      });
+      Object.assign(window, {
         Pill,
         StatusPill,
         StatusBadge,
@@ -12316,6 +13406,7 @@
         SearchInput,
         Copyable,
         OverflowMenu,
+        FilterChip,
         BlockedBtn,
         RelTime,
         Pager,
@@ -12460,6 +13551,12 @@
        type    : Swarm | Compose | Standalone
        status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
+       release : { status, current, latest } — release DETECTION, informational
+                 only (principles.md 2.4). status: current | patch-available |
+                 minor-available | major-available | untracked | unknown.
+                 Distinct from `update`: `update` is what Runhold may DO to the
+                 declared reference; `release` is only what the repository has
+                 published. project = compose || stack (null for standalone).
        mode    : replicated | global | job        (Swarm task mode)
        flags   : runtime condition badge keys
        pinKind : "semver" | "digest"              (how an image is pinned)
@@ -12484,7 +13581,12 @@
           flags: [],
           cpu: 0,
           mem: "—",
-          lastAction: "—"
+          lastAction: "—",
+          release: {
+            status: "current",
+            current: null,
+            latest: null
+          }
         }, o);
         const workloads = [wl({
           id: "traefik",
@@ -12554,6 +13656,11 @@
           }
         }), wl({
           id: "prometheus",
+          release: {
+            status: "patch-available",
+            current: "v3.0.0",
+            latest: "v3.0.4"
+          },
           type: "Compose",
           status: "running",
           update: "current",
@@ -12593,6 +13700,11 @@
           }
         }), wl({
           id: "qbittorrent",
+          release: {
+            status: "minor-available",
+            current: "5.1.4",
+            latest: "5.2.0"
+          },
           type: "Swarm",
           status: "running",
           update: "pinned",
@@ -12671,6 +13783,11 @@
           }
         }), wl({
           id: "postgres",
+          release: {
+            status: "patch-available",
+            current: "16.2",
+            latest: "16.9"
+          },
           type: "Swarm",
           status: "running",
           update: "current",
@@ -12700,6 +13817,11 @@
           }
         }), wl({
           id: "redis-cache",
+          release: {
+            status: "major-available",
+            current: "7.2",
+            latest: "7.4"
+          },
           type: "Swarm",
           status: "failed",
           update: "major",
@@ -12716,6 +13838,22 @@
           stale: true,
           lastSeen: "6m ago",
           health: "task exited · OOMKilled",
+          forensics: {
+            declaredRef: "redis:7.2",
+            resolvedDigest: "—",
+            previousImage: "—",
+            updateState: "failed",
+            updateMsg: "Task exited before reaching running state",
+            lastStart: "2026-06-03 13:58:11 UTC",
+            lastEnd: "2026-06-03 13:58:13 UTC",
+            rollback: false,
+            rollbackPhase: null,
+            failures: [{
+              task: "redis-cache.1",
+              node: "helios",
+              reason: "task exited · OOMKilled"
+            }]
+          },
           serviceId: "r3d1s5c9a2ch",
           stack: "core",
           created: "2026-01-04",
@@ -12733,6 +13871,11 @@
           }
         }), wl({
           id: "rabbitmq",
+          release: {
+            status: "minor-available",
+            current: "3.13",
+            latest: "4.1"
+          },
           type: "Compose",
           status: "running",
           update: "current",
@@ -12775,6 +13918,11 @@
           }
         }), wl({
           id: "speedtest",
+          release: {
+            status: "untracked",
+            current: null,
+            latest: null
+          },
           type: "Standalone",
           status: "running",
           update: "monitor",
@@ -12802,6 +13950,11 @@
      still starting → desired state (running) differs from current (starting). */
           wl({
             id: "api-gateway",
+            release: {
+              status: "minor-available",
+              current: "1.8",
+              latest: "1.9"
+            },
             type: "Swarm",
             status: "updating",
             update: "current",
@@ -12903,6 +14056,11 @@
      declared image is arm64 while the cluster runs amd64. */
           wl({
             id: "internal-api",
+            release: {
+              status: "unknown",
+              current: "2.4",
+              latest: null
+            },
             type: "Swarm",
             status: "running",
             update: "registry-auth",
@@ -12931,6 +14089,11 @@
      same-reference refresh is even possible. */
           wl({
             id: "vault",
+            release: {
+              status: "untracked",
+              current: null,
+              latest: null
+            },
             type: "Swarm",
             status: "running",
             update: "pinned",
@@ -13000,6 +14163,11 @@
      the degraded node so degraded telemetry shows too. */
           wl({
             id: "coredns",
+            release: {
+              status: "patch-available",
+              current: "1.11",
+              latest: "1.11.3"
+            },
             type: "Compose",
             status: "running",
             update: "current",
@@ -13959,117 +15127,137 @@
             scope: "swarm",
             attachable: false,
             internal: false,
-            usedBy: 4,
-            removable: false
+            system: true
+          }, {
+            name: "core_default",
+            driver: "overlay",
+            scope: "swarm",
+            attachable: true,
+            internal: false
           }, {
             name: "media_default",
             driver: "bridge",
             scope: "local",
             attachable: true,
-            internal: false,
-            usedBy: 2,
-            removable: false
+            internal: false
           }, {
             name: "tmp_buildx",
             driver: "bridge",
             scope: "local",
             attachable: true,
-            internal: false,
-            usedBy: 0,
-            removable: true
+            internal: false
           }],
           volumes: [{
             name: "pg_data",
             driver: "local",
             mountpoint: "/var/lib/docker/volumes/pg_data/_data",
-            usedBy: 1,
             lastUsed: "now",
-            protected: true,
-            reclaim: false
+            protected: true
           }, {
             name: "jellyfin_config",
             driver: "local",
             mountpoint: "/var/lib/docker/volumes/jellyfin_config/_data",
-            usedBy: 1,
             lastUsed: "now",
-            protected: false,
-            reclaim: false
+            protected: false
           }, {
             name: "old_cache_2024",
             driver: "local",
             mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data",
-            usedBy: 0,
             lastUsed: "94d ago",
-            protected: false,
-            reclaim: true
+            protected: false
           }],
           configs: [{
             name: "traefik_static",
             created: "12d ago",
-            usedBy: 1,
-            labels: ["com.docker.stack.namespace=edge"],
-            removable: false
+            labels: ["com.docker.stack.namespace=edge"]
+          }, {
+            name: "gateway_routes",
+            created: "34d ago",
+            labels: ["com.docker.stack.namespace=edge"]
           }, {
             name: "promtail_legacy",
             created: "210d ago",
-            usedBy: 0,
-            labels: [],
-            removable: true
+            labels: []
           }],
           secrets: [{
-            name: "registry_token",
-            created: "30d ago",
-            usedBy: 3,
-            removable: false
+            name: "pg_password",
+            created: "30d ago"
+          }, {
+            name: "cf_dns_token",
+            created: "30d ago"
           }, {
             name: "smtp_password",
-            created: "30d ago",
-            usedBy: 1,
-            removable: false
+            created: "30d ago"
           }],
+          /* `running` is the digest the node actually runs (known locally, always
+       present); `remote` is what the reference resolves to at the registry — it
+       is absent when policy skips the check (pinned) or the check failed
+       (registry auth). Splitting them is what makes an auth failure legible:
+       running is known, remote is not. `checkedAgo` (minutes) is the sort key
+       behind the human `lastChecked` string. */
           images: [{
             ref: "dhi.io/traefik:3",
-            digest: "sha256:e21097bb4…44a8",
+            registry: "dhi.io",
+            running: "sha256:e21097bb4…44a8",
+            remote: "sha256:7c1d40a9f…b0e2",
+            lastChecked: "4m ago",
+            checkedAgo: 4,
             size: "184 MB",
             platform: "linux/amd64",
-            usedBy: 1,
             update: "available",
             policy: "Auto-refresh"
           }, {
             ref: "redis:7.2",
-            digest: "sha256:c4e8810ff…2a31",
+            registry: "docker.io",
+            running: "sha256:c4e8810ff…2a31",
+            remote: "sha256:c4e8810ff…2a31",
+            lastChecked: "4m ago",
+            checkedAgo: 4,
             size: "41 MB",
             platform: "linux/amd64",
-            usedBy: 1,
             update: "major",
             from: "7.2",
             to: "7.4",
             policy: "Auto-refresh"
           }, {
             ref: "postgres:16.2",
-            digest: "sha256:5f0d7c93b…aa10",
+            registry: "docker.io",
+            running: "sha256:5f0d7c93b…aa10",
+            remote: "sha256:5f0d7c93b…aa10",
+            lastChecked: "4m ago",
+            checkedAgo: 4,
             size: "438 MB",
             platform: "linux/amd64",
-            usedBy: 1,
             update: "current",
             policy: "Auto-refresh"
           }, {
             ref: "qbittorrent:5.1.4",
-            digest: "sha256:9f2a1c7b4…e4a0",
+            registry: "docker.io",
+            running: "sha256:9f2a1c7b4…e4a0",
+            remote: "—",
+            lastChecked: "not checked",
+            checkedAgo: null,
+            checkNote: "Pinned tag — policy skips the registry check. Re-check anyway to see what the tag resolves to.",
             size: "122 MB",
             platform: "linux/amd64",
-            usedBy: 1,
             update: "pinned",
             policy: "Pinned"
-          }, {
-            ref: "ghcr.io/acme/internal-api:2.4",
-            digest: "—",
-            size: "—",
-            platform: "linux/arm64",
-            usedBy: 1,
-            update: "registry-auth",
-            policy: "Auto-refresh"
-          }]
+          },
+            /* Digests here MUST match the workload that declares the reference — the
+       Images row and the workload forensics panel are the same fact. */
+            {
+              ref: "ghcr.io/acme/internal-api:2.4",
+              registry: "ghcr.io/acme",
+              running: "sha256:6612da09f…0c5e",
+              remote: "—",
+              lastChecked: "failed 6m ago",
+              checkedAgo: 6,
+              checkError: "401 — token expired for ghcr.io/acme",
+              size: "96 MB",
+              platform: "linux/arm64",
+              update: "registry-auth",
+              policy: "Auto-refresh"
+            }]
         };
 
         /* Event timeline — merges Docker events, task state changes, Runhold
@@ -14427,6 +15615,20 @@
             allImages: false
           },
           history: [{
+            at: "2026-06-03 04:30",
+            age: "10h ago",
+            trigger: "scheduled",
+            outcome: "fail",
+            duration: "0:18",
+            summary: "Prune failed on pollux",
+            detail: "Docker daemon returned an I/O error",
+            targets: [{
+              target: "pollux",
+              node: "pollux",
+              result: "fail",
+              detail: "prune failed: input/output error"
+            }]
+          }, {
             at: "2026-05-31 04:30",
             trigger: "scheduled",
             outcome: "ok",
@@ -14715,12 +15917,49 @@
           msg: "claimed batch id=8840 size=64"
         }];
         const shells = ["/bin/sh", "/bin/bash", "/busybox/sh"];
+
+        /* ---- Consumers — ONE derivation, used by both the Resources tables and the
+     resource drawer. A resource's “used by” count and its consumers list can no
+     longer disagree, because they are the same function. Consumers are read out
+     of the declared workload specs (networks / volume mounts / configs /
+     secrets / image reference), never authored a second time. */
+        function consumersOf(kind, name) {
+          const out = [];
+          workloads.forEach(w => {
+            let how = null;
+            if (kind === "network" && (w.networks || []).indexOf(name) >= 0) how = "attached"; else if (kind === "volume") {
+              const m = (w.mounts || []).find(x => x.type === "volume" && x.src === name);
+              if (m) how = "mounted at " + m.dest + (m.ro ? " · read-only" : " · read-write");
+            } else if (kind === "config" && (w.configs || []).indexOf(name) >= 0) how = "config source"; else if (kind === "secret" && (w.secrets || []).indexOf(name) >= 0) how = "secret source"; else if (kind === "image" && w.image === name) how = "declared reference";
+            if (how) out.push({
+              w: w,
+              how: how
+            });
+          });
+          return out;
+        }
+
+        /* Counts and removability are DERIVED from consumersOf, so “Used by”, “Safe to
+     remove?”, the blocked Remove tooltip, and the drawer always agree. Authored
+     flags survive only where they encode something consumers can't express:
+     `system` (predefined Docker networks are never removable) and `protected`
+     (operator-marked, keeps data even at zero consumers). */
+        [["network", resources.networks], ["volume", resources.volumes], ["config", resources.configs], ["secret", resources.secrets], ["image", resources.images]].forEach(([kind, arr]) => arr.forEach(x => {
+          const n = consumersOf(kind, x.name || x.ref).length;
+          x.usedBy = n;
+          if (kind === "volume") {
+            x.reclaim = n === 0 && !x.protected;
+          } else if (kind !== "image") {
+            x.removable = n === 0 && !x.system && !x.protected;
+          }
+        }));
         return {
           nodes,
           workloads,
           tasks,
           containers,
           resources,
+          consumersOf,
           timeline,
           maintenance,
           maintenanceRuns,

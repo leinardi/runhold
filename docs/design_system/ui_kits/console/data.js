@@ -124,6 +124,15 @@ window.DL = (function() {
        type    : Swarm | Compose | Standalone
        status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
+       release : ReleaseInfo (api/openapi.yaml) — release DETECTION, informational
+                 only (principles.md 2.4). { status, runningTag, latestPatch,
+                 latestMinor, latestMajor, candidates[], policySource,
+                 failureClass?, failureDetail? }. status: none | patch-available |
+                 minor-available | major-available | scheme-not-understood |
+                 check-failed | digest-pinned | disabled.
+                 Distinct from `update`: `update` is what Runhold may DO to the
+                 declared reference; `release` is only what the repository has
+                 published. project = compose || stack (null for standalone).
        mode    : replicated | global | job        (Swarm task mode)
        flags   : runtime condition badge keys
        pinKind : "semver" | "digest"              (how an image is pinned)
@@ -133,7 +142,8 @@ window.DL = (function() {
     ports: [], networks: [], mounts: [], envNames: [], labels: {},
     configs: [], secrets: [], imageId: "—", platform: "linux/amd64",
     created: "—", logDriver: "json-file", logsAvailable: true,
-    flags: [], cpu: 0, mem: "—", lastAction: "—"
+    flags: [], cpu: 0, mem: "—", lastAction: "—",
+    release: { status: "none", runningTag: null, candidates: [], policySource: "default" }
   }, o);
 
   const workloads = [
@@ -182,20 +192,43 @@ window.DL = (function() {
       }
     }),
     wl({
-      id: "prometheus", type: "Compose", status: "running", update: "current", image: "prom/prometheus:v3", replicas: [1, 1], nodes: ["pollux"],
-      declared: "sha256:5f0d7c93b…aa10", running: "sha256:5f0d7c93b…aa10", cpu: 0.052, mem: "612 MiB", lastAction: "—",
-      compose: "monitoring", composeService: "prometheus", created: "2026-03-18",
-      imageId: "sha256:3d9b41…", ports: [{ published: 9090, target: 9090, proto: "tcp" }], networks: ["monitoring_default"],
+      id: "prometheus",
+      release: {
+        status: "patch-available", runningTag: "v3.0.0", latestPatch: "v3.0.4",
+        candidates: [{ tag: "v3.0.4", kind: "patch" }], policySource: "default"
+      },
+      type: "Compose",
+      status: "running",
+      update: "current",
+      image: "prom/prometheus:v3",
+      replicas: [1, 1],
+      nodes: ["pollux"],
+      declared: "sha256:5f0d7c93b…aa10",
+      running: "sha256:5f0d7c93b…aa10",
+      cpu: 0.052,
+      mem: "612 MiB",
+      lastAction: "—",
+      compose: "monitoring",
+      composeService: "prometheus",
+      created: "2026-03-18",
+      imageId: "sha256:3d9b41…",
+      ports: [{ published: 9090, target: 9090, proto: "tcp" }],
+      networks: ["monitoring_default"],
       mounts: [{ type: "volume", src: "prom_data", dest: "/prometheus", ro: false }, {
         type: "bind",
         src: "./prometheus.yml",
         dest: "/etc/prometheus/prometheus.yml",
         ro: true
       }],
-      envNames: ["TZ"], labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
+      envNames: ["TZ"],
+      labels: { "com.docker.compose.project": "monitoring", "com.docker.compose.service": "prometheus" }
     }),
     wl({
       id: "qbittorrent",
+      release: {
+        status: "minor-available", runningTag: "5.1.4", latestPatch: "5.1.5", latestMinor: "5.2.0",
+        candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }], policySource: "default"
+      },
       type: "Swarm",
       status: "running",
       update: "pinned",
@@ -219,15 +252,7 @@ window.DL = (function() {
         dest: "/downloads",
         ro: false
       }],
-      releases: ["5.1.5 available", "5.2.0 available"],
-      release: {
-        status: "minor-available",
-        runningTag: "5.1.4",
-        latestPatch: "5.1.5",
-        latestMinor: "5.2.0",
-        candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }],
-        policySource: "default"
-      }
+      releases: ["5.1.5 available", "5.2.0 available"]
     }),
     wl({
       id: "jellyfin", type: "Compose", status: "running", update: "available", image: "jellyfin/jellyfin:10.9", replicas: [1, 1], nodes: ["pollux"],
@@ -248,6 +273,10 @@ window.DL = (function() {
     }),
     wl({
       id: "postgres",
+      release: {
+        status: "major-available", runningTag: "16.2", latestMajor: "17.0",
+        candidates: [{ tag: "17.0", kind: "major" }], policySource: "default"
+      },
       type: "Swarm",
       status: "running",
       update: "current",
@@ -267,28 +296,18 @@ window.DL = (function() {
       mounts: [{ type: "volume", src: "pg_data", dest: "/var/lib/postgresql/data", ro: false }],
       envNames: ["POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
       secrets: ["pg_password"],
-      labels: { "com.docker.stack.namespace": "core" },
-      release: {
-        status: "major-available",
-        runningTag: "16.2",
-        latestMajor: "17.0",
-        candidates: [{ tag: "17.0", kind: "major" }],
-        policySource: "default"
-      }
+      labels: { "com.docker.stack.namespace": "core" }
     }),
     wl({
       id: "redis-cache",
+      release: {
+        status: "major-available", runningTag: "7.2", latestMajor: "7.4",
+        candidates: [{ tag: "7.4", kind: "major" }], policySource: "default"
+      },
       type: "Swarm",
       status: "failed",
       update: "major",
       major: ["7.2", "7.4"],
-      release: {
-        status: "major-available",
-        runningTag: "7.2",
-        latestMajor: "7.4",
-        candidates: [{ tag: "7.4", kind: "major" }],
-        policySource: "default"
-      },
       image: "redis:7.2",
       replicas: [0, 1],
       nodes: ["helios"],
@@ -319,6 +338,10 @@ window.DL = (function() {
     }),
     wl({
       id: "rabbitmq",
+      release: {
+        status: "minor-available", runningTag: "3.13", latestMinor: "4.1",
+        candidates: [{ tag: "4.1", kind: "minor" }], policySource: "default"
+      },
       type: "Compose",
       status: "running",
       update: "current",
@@ -345,11 +368,26 @@ window.DL = (function() {
       labels: { "com.docker.compose.project": "messaging", "com.docker.compose.service": "rabbitmq" }
     }),
     wl({
-      id: "speedtest", type: "Standalone", status: "running", update: "monitor", image: "openspeedtest/latest", replicas: [1, 1], nodes: ["castor"],
-      declared: "—", running: "sha256:1c0ab7711…77de", cpu: 0.004, mem: "32 MiB", lastAction: "—",
+      id: "speedtest",
+      release: { status: "scheme-not-understood", runningTag: "latest", candidates: [], policySource: "default" },
+      type: "Standalone",
+      status: "running",
+      update: "monitor",
+      image: "openspeedtest/latest",
+      replicas: [1, 1],
+      nodes: ["castor"],
+      declared: "—",
+      running: "sha256:1c0ab7711…77de",
+      cpu: 0.004,
+      mem: "32 MiB",
+      lastAction: "—",
       created: "2026-05-20",
-      imageId: "sha256:1c0ab7…", ports: [{ published: 3000, target: 3000, proto: "tcp" }], networks: ["bridge"],
-      mounts: [], envNames: [], labels: {}
+      imageId: "sha256:1c0ab7…",
+      ports: [{ published: 3000, target: 3000, proto: "tcp" }],
+      networks: ["bridge"],
+      mounts: [],
+      envNames: [],
+      labels: {}
     }),
 
     /* ---- Edge-case fixtures (state coverage) ---- */
@@ -357,6 +395,10 @@ window.DL = (function() {
        still starting → desired state (running) differs from current (starting). */
     wl({
       id: "api-gateway",
+      release: {
+        status: "minor-available", runningTag: "1.8", latestMinor: "1.9",
+        candidates: [{ tag: "1.9", kind: "minor" }], policySource: "default"
+      },
       type: "Swarm",
       status: "updating",
       update: "current",
@@ -430,6 +472,10 @@ window.DL = (function() {
        declared image is arm64 while the cluster runs amd64. */
     wl({
       id: "internal-api",
+      release: {
+        status: "check-failed", runningTag: "2.4", candidates: [], policySource: "default",
+        failureClass: "auth", failureDetail: "registry rejected the credential before the tag list could be read"
+      },
       type: "Swarm",
       status: "running",
       update: "registry-auth",
@@ -450,20 +496,13 @@ window.DL = (function() {
       networks: ["core_default"],
       envNames: ["API_BASE_URL"],
       secrets: ["registry_token"],
-      labels: { "com.docker.stack.namespace": "core" },
-      release: {
-        status: "check-failed",
-        runningTag: "2.4",
-        candidates: [],
-        policySource: "default",
-        failureClass: "auth",
-        failureDetail: "registry rejected the credential before the tag list could be read"
-      }
+      labels: { "com.docker.stack.namespace": "core" }
     }),
     /* Digest-pinned (immutable) — the declared reference is a digest, so no
        same-reference refresh is even possible. */
     wl({
       id: "vault",
+      release: { status: "digest-pinned", runningTag: "—", candidates: [], policySource: "default" },
       type: "Swarm",
       status: "running",
       update: "pinned",
@@ -515,6 +554,10 @@ window.DL = (function() {
        the degraded node so degraded telemetry shows too. */
     wl({
       id: "coredns",
+      release: {
+        status: "patch-available", runningTag: "1.11", latestPatch: "1.11.3",
+        candidates: [{ tag: "1.11.3", kind: "patch" }], policySource: "default"
+      },
       type: "Compose",
       status: "running",
       update: "current",
@@ -1250,123 +1293,97 @@ window.DL = (function() {
   /* ---- Resources — non-primary Docker objects, grouped per resources.md. */
   const resources = {
     networks: [
-      { name: "ingress", driver: "overlay", scope: "swarm", attachable: false, internal: false, usedBy: 4, removable: false },
-      { name: "media_default", driver: "bridge", scope: "local", attachable: true, internal: false, usedBy: 2, removable: false },
-      { name: "tmp_buildx", driver: "bridge", scope: "local", attachable: true, internal: false, usedBy: 0, removable: true }
+      { name: "ingress", driver: "overlay", scope: "swarm", attachable: false, internal: false, system: true },
+      { name: "core_default", driver: "overlay", scope: "swarm", attachable: true, internal: false },
+      { name: "media_default", driver: "bridge", scope: "local", attachable: true, internal: false },
+      { name: "tmp_buildx", driver: "bridge", scope: "local", attachable: true, internal: false },
+      /* Evidence-incomplete: this network lives on `helios`, whose agent is offline, so the
+         consumer projection cannot establish either answer and must report unknown — never safe
+         (resources.md, data-model.md). `evidence: "offline"` is what a real projection derives
+         from the owning agent's state; here it is authored so the state has a fixture at all. */
+      { name: "helios_default", driver: "bridge", scope: "local", attachable: true, internal: false, evidence: "offline", node: "helios" }
     ],
     volumes: [
-      {
-        name: "pg_data",
-        driver: "local",
-        mountpoint: "/var/lib/docker/volumes/pg_data/_data",
-        usedBy: 1,
-        lastUsed: "now",
-        protected: true,
-        reclaim: false
-      },
-      {
-        name: "jellyfin_config",
-        driver: "local",
-        mountpoint: "/var/lib/docker/volumes/jellyfin_config/_data",
-        usedBy: 1,
-        lastUsed: "now",
-        protected: false,
-        reclaim: false
-      },
-      {
-        name: "old_cache_2024",
-        driver: "local",
-        mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data",
-        usedBy: 0,
-        lastUsed: "94d ago",
-        protected: false,
-        reclaim: true
-      }
+      { name: "pg_data", driver: "local", mountpoint: "/var/lib/docker/volumes/pg_data/_data", lastUsed: "now", protected: true },
+      { name: "jellyfin_config", driver: "local", mountpoint: "/var/lib/docker/volumes/jellyfin_config/_data", lastUsed: "now", protected: false },
+      { name: "old_cache_2024", driver: "local", mountpoint: "/var/lib/docker/volumes/old_cache_2024/_data", lastUsed: "94d ago", protected: false }
     ],
     configs: [
-      { name: "traefik_static", created: "12d ago", usedBy: 1, labels: ["com.docker.stack.namespace=edge"], removable: false },
-      { name: "promtail_legacy", created: "210d ago", usedBy: 0, labels: [], removable: true }
+      { name: "traefik_static", created: "12d ago", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "gateway_routes", created: "34d ago", labels: ["com.docker.stack.namespace=edge"] },
+      { name: "promtail_legacy", created: "210d ago", labels: [] }
     ],
+    /* Every secret a workload declares has a row here, so the derived "Used by
+       services" count and the consumers drawer describe the same cluster the
+       workload list does. `smtp_password` is declared by nothing on purpose — it
+       is the unused, safe-to-remove case. */
     secrets: [
-      { name: "registry_token", created: "30d ago", usedBy: 3, removable: false },
-      { name: "smtp_password", created: "30d ago", usedBy: 1, removable: false }
+      { name: "pg_password", created: "30d ago" },
+      { name: "cf_dns_token", created: "30d ago" },
+      { name: "registry_token", created: "30d ago" },
+      { name: "pay_webhook_secret", created: "62d ago" },
+      { name: "vault_unseal_key", created: "150d ago" },
+      { name: "smtp_password", created: "30d ago" }
     ],
+    /* `running` is the digest the node actually runs (known locally, always
+       present); `remote` is what the reference resolves to at the registry — it
+       is absent when policy skips the check (pinned) or the check failed
+       (registry auth). Splitting them is what makes an auth failure legible:
+       running is known, remote is not. `checkedAgo` (minutes) is the sort key
+       behind the human `lastChecked` string. */
     images: [
       {
-        ref: "dhi.io/traefik:3",
-        digest: "sha256:e21097bb4…44a8",
-        size: "184 MB",
-        platform: "linux/amd64",
-        usedBy: 1,
-        update: "available",
-        policy: "Auto-refresh"
+        ref: "dhi.io/traefik:3", registry: "dhi.io", running: "sha256:e21097bb4…44a8", remote: "sha256:7c1d40a9f…b0e2",
+        lastChecked: "4m ago", checkedAgo: 4, size: "184 MB", platform: "linux/amd64", update: "available",
+        policy: "Auto-refresh", policySource: "config",
+        release: { status: "none", runningTag: "3", candidates: [], policySource: "config" }
       },
       {
-        ref: "redis:7.2",
-        digest: "sha256:c4e8810ff…2a31",
-        size: "41 MB",
-        platform: "linux/amd64",
-        usedBy: 1,
-        update: "major",
-        from: "7.2",
-        to: "7.4",
-        policy: "Auto-refresh",
+        ref: "redis:7.2", registry: "docker.io", running: "sha256:c4e8810ff…2a31", remote: "sha256:c4e8810ff…2a31",
+        lastChecked: "4m ago", checkedAgo: 4, size: "41 MB", platform: "linux/amd64", update: "major", from: "7.2", to: "7.4",
+        policy: "Auto-refresh", policySource: "default",
         release: {
-          status: "major-available",
-          runningTag: "7.2",
-          latestMajor: "7.4",
-          candidates: [{ tag: "7.4", kind: "major" }],
-          policySource: "default"
+          status: "major-available", runningTag: "7.2", latestMajor: "7.4",
+          candidates: [{ tag: "7.4", kind: "major" }], policySource: "default"
         }
       },
       {
-        ref: "postgres:16.2",
-        digest: "sha256:5f0d7c93b…aa10",
-        size: "438 MB",
-        platform: "linux/amd64",
-        usedBy: 1,
-        update: "current",
-        policy: "Auto-refresh",
+        ref: "postgres:16.2", registry: "docker.io", running: "sha256:5f0d7c93b…aa10", remote: "sha256:5f0d7c93b…aa10",
+        lastChecked: "4m ago", checkedAgo: 4, size: "438 MB", platform: "linux/amd64", update: "current",
+        policy: "Auto-refresh", policySource: "default",
         release: {
-          status: "major-available",
-          runningTag: "16.2",
-          latestMajor: "17.0",
-          candidates: [{ tag: "17.0", kind: "major" }],
-          policySource: "default"
+          status: "major-available", runningTag: "16.2", latestMajor: "17.0",
+          candidates: [{ tag: "17.0", kind: "major" }], policySource: "default"
         }
       },
       {
         ref: "qbittorrent:5.1.4",
-        digest: "sha256:9f2a1c7b4…e4a0",
+        registry: "docker.io",
+        running: "sha256:9f2a1c7b4…e4a0",
+        remote: "—",
+        lastChecked: "not checked",
+        checkedAgo: null,
+        checkNote: "Pinned tag — policy skips the registry check. Re-check anyway to see what the tag resolves to.",
         size: "122 MB",
         platform: "linux/amd64",
-        usedBy: 1,
         update: "pinned",
         policy: "Pinned",
+        policySource: "label",
         release: {
-          status: "minor-available",
-          runningTag: "5.1.4",
-          latestPatch: "5.1.5",
-          latestMinor: "5.2.0",
-          candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }],
-          policySource: "default"
+          status: "minor-available", runningTag: "5.1.4", latestPatch: "5.1.5", latestMinor: "5.2.0",
+          candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }], policySource: "label"
         }
       },
+      /* Digests here MUST match the workload that declares the reference — the
+         Images row and the workload forensics panel are the same fact. */
       {
-        ref: "ghcr.io/acme/internal-api:2.4",
-        digest: "—",
-        size: "—",
-        platform: "linux/arm64",
-        usedBy: 1,
-        update: "registry-auth",
-        policy: "Auto-refresh",
+        ref: "ghcr.io/acme/internal-api:2.4", registry: "ghcr.io/acme", running: "sha256:6612da09f…0c5e", remote: "—",
+        lastChecked: "failed 6m ago", checkedAgo: 6, checkError: "401 — token expired for ghcr.io/acme",
+        size: "96 MB", platform: "linux/arm64", update: "registry-auth",
+        policy: "Auto-refresh", policySource: "default", failureClass: "auth",
         release: {
-          status: "check-failed",
-          runningTag: "2.4",
-          candidates: [],
-          policySource: "default",
-          failureClass: "auth",
-          failureDetail: "registry rejected the credential before the tag list could be read"
+          status: "check-failed", runningTag: "2.4", candidates: [], policySource: "default",
+          failureClass: "auth", failureDetail: "registry rejected the credential before the tag list could be read"
         }
       }
     ]
@@ -1654,7 +1671,7 @@ window.DL = (function() {
   const activity = [
     {
       t: "2026-06-03 14:01",
-      rel: "29m ago",
+      rel: "4m ago",
       actor: "roberto",
       action: "image_digest_refresh",
       target: "traefik",
@@ -1665,7 +1682,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 14:00",
-      rel: "30m ago",
+      rel: "5m ago",
       actor: "scheduler",
       action: "service_update",
       target: "api-gateway",
@@ -1676,7 +1693,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:56",
-      rel: "34m ago",
+      rel: "9m ago",
       actor: "scheduler",
       action: "service_rollback",
       target: "payments",
@@ -1687,7 +1704,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 13:46",
-      rel: "44m ago",
+      rel: "19m ago",
       actor: "roberto",
       action: "service_restart",
       target: "traefik",
@@ -1731,7 +1748,7 @@ window.DL = (function() {
     },
     {
       t: "2026-06-03 08:31",
-      rel: "5h ago",
+      rel: "6h ago",
       actor: "scheduler",
       action: "image_scan",
       target: "helios",
@@ -1799,5 +1816,46 @@ window.DL = (function() {
 
   const shells = ["/bin/sh", "/bin/bash", "/busybox/sh"];
 
-  return { nodes, workloads, tasks, containers, resources, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
+  /* ---- Consumers — ONE derivation, used by both the Resources tables and the
+     resource drawer. A resource's “used by” count and its consumers list can no
+     longer disagree, because they are the same function. Consumers are read out
+     of the declared workload specs (networks / volume mounts / configs /
+     secrets / image reference), never authored a second time. */
+  function consumersOf(kind, name) {
+    const out = [];
+    workloads.forEach((w) => {
+      let how = null;
+      if (kind === "network" && (w.networks || []).indexOf(name) >= 0) how = "attached";
+      else if (kind === "volume") {
+        const m = (w.mounts || []).find((x) => x.type === "volume" && x.src === name);
+        if (m) how = "mounted at " + m.dest + (m.ro ? " · read-only" : " · read-write");
+      } else if (kind === "config" && (w.configs || []).indexOf(name) >= 0) how = "config source";
+      else if (kind === "secret" && (w.secrets || []).indexOf(name) >= 0) how = "secret source";
+      else if (kind === "image" && w.image === name) how = "declared reference";
+      if (how) out.push({ w: w, how: how });
+    });
+    return out;
+  }
+
+  /* Counts and removability are DERIVED from consumersOf, so “Used by”, “Safe to
+     remove?”, the blocked Remove tooltip, and the drawer always agree. Authored
+     flags survive only where they encode something consumers can't express:
+     `system` (predefined Docker networks are never removable) and `protected`
+     (operator-marked, keeps data even at zero consumers). */
+  [["network", resources.networks], ["volume", resources.volumes], ["config", resources.configs], ["secret", resources.secrets], ["image", resources.images]]
+      .forEach(([kind, arr]) => arr.forEach((x) => {
+        const n = consumersOf(kind, x.name || x.ref).length;
+        /* Incomplete evidence answers "unknown" for BOTH the count and the verdict: a zero
+           consumer count read off inventory that never arrived is not an observation of zero. */
+        const decided = !x.evidence;
+        x.usedBy = decided ? n : null;
+        x.safety = decided ? (n === 0 && !x.system && !x.protected ? "safe" : "in-use") : "unknown";
+        if (kind === "volume") {
+          x.reclaim = decided && n === 0 && !x.protected;
+        } else if (kind !== "image") {
+          x.removable = decided && n === 0 && !x.system && !x.protected;
+        }
+      }));
+
+  return { nodes, workloads, tasks, containers, resources, consumersOf, timeline, maintenance, maintenanceRuns, activity, logLines, shells };
 })();

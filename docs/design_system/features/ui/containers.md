@@ -76,14 +76,20 @@ Action behavior:
 
 ### Filter Bar
 
-A shared filter bar sits above the grid:
+A shared filter bar sits above the grid — the same bar every list view uses, with the four control
+roles in their fixed order (see the **Filter bar** spec card):
 
 ```text
-[ 🔍 Search container, image, or node…  ✕ ]  [All 83]  [Running 71]  [Not running 12]        71 of 83
+[ 🔍 Search container, image, or node… ✕ ]  ( All 83 | Running 71 | Not running 12 )  │  [All nodes ▾]     ✕ Clear filters   71 of 83
 ```
 
 - **Search** — live substring match against container ID/name, owning workload, image reference, and node name. The `✕` button clears the input.
-- **Chips** — mutually exclusive status filters with live counts: All, Running, Not running.
+- **Quick filters** (role 2) — the page's one exclusive axis, segmented with live counts: All,
+  Running, Not running.
+- **Node** (role 3) — single-select facet menu over the owning node, AND-ed with the quick filter;
+  this is also what the **View containers on this node** jump from Node Detail selects. Counts are
+  computed against the other active filters, and a node with no rows is omitted.
+- **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no cards match, show a `Clear filters` CTA button. See [Error, empty, and loading states](error-empty-loading-states.md).
 

@@ -88,6 +88,16 @@ function ImagePanel({ w, onRefresh, blocked, inFlight }) {
                 <span className="rel-chip">{w.major[1]} available — major upgrade needs an IaC change</span>
               </div>
           )}
+          {/* Release detection — a newer published tag. Separate signal from the
+            update outcome above, so it is stated separately (principles.md 2.4). */}
+          {w.update !== "major" && hasNewRelease(w) && (
+              <div className="rel-list">
+                <ReleaseBadge release={w.release} />
+                <span className="faint" style={{ fontSize: "var(--text-micro)" }}>
+              Upstream published {releaseLatest(w.release)} · running {w.release.runningTag || "—"} — informational; adopt it in your IaC.
+            </span>
+              </div>
+          )}
         </div>
         {w.update === "available" && (
             <ActionBtn icon="refresh-cw" label="Refresh digest" primary onClick={() => onRefresh(w)}

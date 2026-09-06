@@ -125,7 +125,11 @@ function WorkloadCard({ w, onOpenWorkload, ...handlers }) {
           <span className="fk">Image</span>
           <span className="fv mono img">{w.image}</span>
           <span className="fk">Update</span>
-          <span className="fv"><UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} /></span>
+          <span className="fv badge-row">
+          <UpdateBadge update={w.update} from={w.major && w.major[0]} to={w.major && w.major[1]} stale={w.stale} />
+            {/* The "major" update badge already names the newer tag — don't say it twice. */}
+            {w.update !== "major" && <ReleaseBadge release={w.release} />}
+        </span>
           <span className="fk">Node(s)</span>
           <span className="fv"><span className="nodechips">{w.nodes.map((n) => <span key={n} className="nodechip">{n}</span>)}</span></span>
         </div>
@@ -140,24 +144,66 @@ function hasActiveRollback(w) {
   return (w.flags || []).includes("rollback-detected") && (phase === "started" || phase === "paused");
 }
 
+/* Quick-filter axis for this page. "Updates available" is now strictly what
+   Runhold CAN apply (a same-reference digest refresh); a newer published tag is
+   its own axis value, because adopting one is an IaC change, not an action
+   (principles.md § 2.4). */
+const WL_STATE = {
+  all: () => true,
+  attention: (w) => w.status === "failed" || hasActiveRollback(w),
+  updates: (w) => w.update === "available",
+  releases: (w) => hasNewRelease(w)
+};
+
 function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRestart, onRefresh, onMore, onForceRefresh, onStop, onCopy }) {
-  const [filter, setFilter] = _useStateWl("all");
+  const [state, setState] = _useStateWl("all");
+  const [type, setType] = _useStateWl("all");
+  const [project, setProject] = _useStateWl("all");
+  const [group, setGroup] = _useStateWl("all");
   const [q, setQ] = _useStateWl("");
-  const counts = {
-    all: data.workloads.length,
-    attention: data.workloads.filter((w) => w.status === "failed" || hasActiveRollback(w)).length,
-    updates: data.workloads.filter((w) => w.update === "available" || w.update === "major").length
-  };
+  const all = data.workloads;
+
   const ql = q.trim().toLowerCase();
-  const shown = data.workloads.filter((w) => {
-    const byChip = filter === "all" ? true
-        : filter === "attention" ? (w.status === "failed" || hasActiveRollback(w))
-            : (w.update === "available" || w.update === "major");
-    const byQuery = !ql || (w.id + " " + w.image + " " + w.type + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
-    return byChip && byQuery;
-  });
+  const byQuery = (w) => !ql || (w.id + " " + w.image + " " + w.type + " " + (projectOf(w) || "") + " " + w.nodes.join(" ")).toLowerCase().includes(ql);
+  const byType = (w) => type === "all" || w.type === type;
+  const byProject = (w) => project === "all" || (project === "none" ? !projectOf(w) : projectOf(w) === project);
+  /* runhold.group is a catalog label read exactly — it is opaque to Runhold, which
+     never writes one (labels.md). A group can span projects and workload kinds,
+     which is the point of having it, so it filters independently of both. */
+  const groupOf = (w) => (w.labels && w.labels["runhold.group"]) || null;
+  const byGroup = (w) => group === "all" || groupOf(w) === group;
+
+  /* Facet counts are computed against the OTHER active filters, so a menu never
+     offers a value that would return an empty list from where you stand. */
+  const forState = all.filter((w) => byType(w) && byProject(w) && byGroup(w) && byQuery(w));
+  const forFacets = all.filter((w) => WL_STATE[state](w) && byQuery(w));
+  const count = (rows, pred) => rows.filter(pred).length;
+  const stateOptions = [
+    { value: "all", label: "All", n: forState.length },
+    { value: "attention", label: "Needs attention", n: count(forState, WL_STATE.attention) },
+    { value: "updates", label: "Updates available", n: count(forState, WL_STATE.updates) },
+    { value: "releases", label: "New releases", n: count(forState, WL_STATE.releases) }
+  ];
+  const typeOptions = ["Swarm", "Compose", "Standalone"]
+      .map((t) => ({ value: t, label: typeLabel(t), n: count(forFacets.filter(byProject).filter(byGroup), (w) => w.type === t) }))
+      .filter((o) => o.n > 0);
+  const projectRows = forFacets.filter(byType).filter(byGroup);
+  const projectOptions = facetOptions(projectRows, projectOf)
+      .concat(count(projectRows, (w) => !projectOf(w)) ? [{
+        value: "none",
+        label: "No project · standalone",
+        n: count(projectRows, (w) => !projectOf(w))
+      }] : []);
+  /* Absent entirely when nothing declares a group: an empty picker filters nothing. */
+  const groupOptions = facetOptions(forFacets.filter(byType).filter(byProject), groupOf);
+
+  const shown = all.filter((w) => WL_STATE[state](w) && byType(w) && byProject(w) && byGroup(w) && byQuery(w));
+  const dirty = state !== "all" || type !== "all" || project !== "all" || group !== "all" || q !== "";
   const clearAll = () => {
-    setFilter("all");
+    setState("all");
+    setType("all");
+    setProject("all");
+    setGroup("all");
     setQ("");
   };
 
@@ -171,18 +217,18 @@ function Workloads({ data, onOpenWorkload, onLogs, onTerminal, onInspect, onRest
           </div>
         </div>
 
-        <div className="filterbar" role="group" aria-label="Filter workloads">
+        <FilterBar label="Filter workloads" shown={shown.length} total={all.length} dirty={dirty} onClear={clearAll}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by name, image, node…" />
-          {[["all", "All"], ["attention", "Needs attention"], ["updates", "Updates available"]].map(([k, lbl]) => (
-              <button key={k} className={"chip" + (filter === k ? " on" : "")} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                {lbl}<span className="n">{counts[k]}</span>
-              </button>
-          ))}
-          <span className="fb-count">{shown.length} of {data.workloads.length}</span>
-        </div>
+          <QuickFilters label="Workload state" value={state} onChange={setState} options={stateOptions} />
+          <span className="fb-sep" aria-hidden="true" />
+          <FilterChip label="Type" allLabel="All types" value={type} onChange={setType} options={typeOptions} />
+          <FilterChip label="Project" allLabel="All projects" value={project} onChange={setProject} options={projectOptions} />
+          {groupOptions.length > 0 &&
+              <FilterChip label="Group" allLabel="All groups" value={group} onChange={setGroup} options={groupOptions} />}
+        </FilterBar>
 
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No workloads match this filter." cta="Clear filters" onCta={clearAll} />
+            <Empty icon="filter-x" title="No workloads match these filters." cta="Clear filters" onCta={clearAll} />
         ) : (
             <div className="cardgrid" role="list" aria-label="Workloads">
               {shown.map((w) => (

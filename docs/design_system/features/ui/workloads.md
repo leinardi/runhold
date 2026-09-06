@@ -86,14 +86,17 @@ underlying signals, the following placeholders are used:
 
 ### Filter Bar
 
-A shared filter bar sits above the grid:
+A shared filter bar sits above the grid. Every list view in the console uses the
+same bar, with four control roles in a fixed order — see the **Filter bar** spec
+card:
 
 ```text
-[ 🔍 Search name, image, or node…  ✕ ]  [All 47]  [Needs attention 3]  [Updates available 12]  [New release 5]   12 of 47
+[ 🔍 Search name, image, or node… ✕ ]  ( All 14 | Needs attention 2 | Updates available 2 | New releases 7 )  │  [All types ▾] [All projects ▾] [All groups ▾]     ✕ Clear filters   7 of 14
 ```
 
-- **Search** — live substring match against name, image reference, and node name. The `✕` button clears the input.
-- **Chips** — mutually exclusive status filters with live counts:
+- **Search** (role 1) — live substring match against name, image reference, and node name. The `✕` button clears the input.
+- **Quick filters** (role 2) — the page's one exclusive axis: mutually exclusive status filters,
+  segmented in a single track with live counts:
     - **All** — no filter applied.
     - **Needs attention** — `status === 'failed' || a rollback is in progress` (exact formula
       above; not every non-running or degraded workload — e.g. a `paused`/`pending` service with
@@ -103,16 +106,23 @@ A shared filter bar sits above the grid:
     - **New release** (v0.7) — workloads whose repository publishes a newer version. Separate from
       Updates available because the two mean different things: one offers an action Runhold can
       perform, the other reports something only an IaC change can adopt.
-- **Type row** (v0.6) — `All types` / `Swarm` / `Compose` / `Standalone`, narrowing the list to one
-  workload kind. Independent of the status chips: the two combine.
-- **Project row** (v0.6) — `All projects` plus one chip per Compose project, from the server's full
-  project list rather than the loaded page, so the chip for a project the current page excludes is
-  still offered. Selecting the active project again clears the filter.
-- **Group row** (v0.7) — `All groups` plus one chip per distinct [`runhold.group`](../labels.md)
-  value, built the same way and from the same whole-inventory list, and clearing the same way. The
-  match is exact, because the label is opaque to Runhold. The row is absent when nothing in the
-  inventory declares a group: an empty picker filters nothing. Independent of every other filter —
-  a group can span projects and workload kinds, which is the point of having it.
+- **Type** (role 3, v0.6) — single-select facet menu: `All types` / `Swarm` / `Compose` /
+  `Standalone`, narrowing the list to one workload kind. Independent of the quick filter: the two
+  combine.
+- **Project** (role 3, v0.6) — facet menu over Compose projects, built from the server's full
+  project list rather than the loaded page, so a project the current page excludes is still offered.
+  Re-selecting the active project clears the filter.
+- **Group** (role 3, v0.7) — facet menu over the distinct [`runhold.group`](../labels.md) values,
+  built the same way and from the same whole-inventory list, and clearing the same way. The match is
+  exact, because the label is opaque to Runhold. The menu is absent when nothing in the inventory
+  declares a group: an empty picker filters nothing. Independent of every other filter — a group can
+  span projects and workload kinds, which is the point of having it.
+
+  These three carry **no per-option counts**, unlike the facet menus on Containers, Nodes and
+  Activity. Filtering here is server-side over a paginated list, so the only rows the browser could
+  count are the ones already loaded, and a count taken from the first page would misdescribe the
+  cluster. A wrong number is worse than no number.
+- **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y": loaded cards of total matches. Search, chips, type, project, group, counts, sorting
   and pagination are all evaluated server-side (`GET /api/workloads`) — the list is paginated, and a
   client cannot filter, count or order what pagination never sent it.

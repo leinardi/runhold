@@ -27,7 +27,7 @@
    better than cards. Below the mobile breakpoint each `.tbl.flip` row reflows
    into a stacked card (label : value pairs from data-label) so nothing
    h-scrolls (viewports.md). */
-const { useState: _useStateRes } = React;
+const { useState: _useStateRes, useEffect: _useEffectRes } = React;
 
 const RES_TABS = [
   { id: "networks", label: "Networks", icon: "network" },
@@ -56,48 +56,145 @@ function Bool({ v }) {
 }
 
 /* Observation + actions stay together (resources.md). Inspect and Show consumers
-   are always available; Remove is gated on “safe to remove” and routes through
-   the dangerous-action preflight. */
-function ResActions({ removable, onRemove }) {
+   are the same pair on every tab — both open the resource drawer (Consumers |
+   Inspect), both read-only; Remove is gated on “safe to remove” and routes
+   through the dangerous-action preflight. */
+function ResActions({ removable, onRemove, onOpen, label, safety }) {
+  /* A blocked Remove has to say WHICH refusal it is. "In use" is a decided answer;
+     "unknown" means the evidence never arrived, and telling an operator a resource
+     is in use when Runhold does not know is the falsely-confident answer the
+     consumer model exists to prevent. */
+  const blockedReason = safety === "unknown"
+      ? "Consumer inventory incomplete — Runhold can't tell what uses this, so removal stays blocked"
+      : "In use — removal blocked";
   return (
-      <div className="qa" role="toolbar" aria-label="Resource actions">
-        <button className="iconact" title="Inspect" aria-label="Inspect"><Icon name="file-json" size={15} /></button>
-        <button className="iconact" title="Show consumers" aria-label="Show consumers"><Icon name="share-2" size={15} /></button>
+      <div className="qa" role="toolbar" aria-label={"Actions for " + label}>
+        <button className="iconact" title="Inspect JSON" aria-label="Inspect JSON" onClick={() => onOpen("inspect")}><Icon name="file-json"
+                                                                                                                           size={15} /></button>
+        <button className="iconact" title="Show consumers" aria-label="Show consumers" onClick={() => onOpen("consumers")}><Icon name="share-2"
+                                                                                                                                 size={15} /></button>
         {removable
             ? <button className="iconact" title="Remove" aria-label="Remove" onClick={onRemove}><Icon name="trash-2" size={15} /></button>
-            : <BlockedBtn className="iconact" icon="trash-2" iconSize={15} ariaLabel="Remove" reason="In use — removal blocked" />}
+            : <BlockedBtn className="iconact" icon="trash-2" iconSize={15} ariaLabel="Remove" reason={blockedReason} />}
       </div>
   );
 }
 
-function Resources({ data, onPreflight }) {
+/* Per-image update re-check. A check is monitor-only — it reads the registry and
+   mutates nothing — so it needs no confirmation; progress is INLINE on the
+   button (states.md: idle → checking… → done ✓), never a modal. A failed check
+   returns to idle so it can be retried, and reports why via toast. */
+function CheckBtn({ state, onClick, title }) {
+  if (state === "running") {
+    return <button className="iconact is-running" disabled aria-live="polite" title="Checking registry…" aria-label="Checking registry"><Icon
+        name="loader" size={15} className="m-spin" /></button>;
+  }
+  if (state === "done") {
+    return <button className="iconact is-done" disabled title="Check complete" aria-label="Check complete"><Icon name="check" size={15} /></button>;
+  }
+  return <button className="iconact" onClick={onClick} title={title} aria-label="Re-check for updates"><Icon name="refresh-cw" size={15} /></button>;
+}
+
+/* Remote digest cell — the evidence behind the Update verdict. Same-as-running
+   is deliberately quiet; a differing digest carries the warn tone the forensics
+   vocabulary uses (forensics.css .hash.diff), and “no answer” (policy skipped
+   the check, or it failed) reads as absent rather than as “same”. */
+function RemoteDigest({ im }) {
+  const none = !im.remote || im.remote === "—";
+  if (none) {
+    return <span className="dg none" title={im.checkError ? "No answer — " + im.checkError : im.checkNote || "Not resolved"}>—</span>;
+  }
+  const diff = fmtDigest(im.remote) !== fmtDigest(im.running);
+  return (
+      <span className={"dg" + (diff ? " diff" : "")}
+            title={diff ? "Registry resolves this reference to a different digest — a refresh would move to it." : "Registry resolves to the digest already running."}>
+      {diff ? fmtDigest(im.remote) : "same"}
+    </span>
+  );
+}
+
+function Resources({ data, onPreflight, onToast, onNav, onOpenResource }) {
   const [tab, setTab] = _useStateRes("networks");
   const [q, setQ] = _useStateRes("");
   const [safeOnly, setSafeOnly] = _useStateRes(false);
+  const [failedOnly, setFailedOnly] = _useStateRes(false);
+  // Re-check state machine + the per-row result it writes back.
+  const [checks, setChecks] = _useStateRes({});
+  const [rechecked, setRechecked] = _useStateRes({});
   // Sortable headers (review 4.2): unsorted → asc → desc → unsorted.
   const [sort, setSort] = _useStateRes({ key: null, dir: 1 });
   const onSort = (k) => setSort((s) => s.key !== k ? { key: k, dir: 1 } : s.dir === 1 ? { key: k, dir: -1 } : { key: null, dir: 1 });
   const r = data.resources;
+
+  /* The images table is the first Resources table wide enough to overflow, so the
+     pinned-Actions edge shadow must be re-evaluated when the tab changes (App's
+     scan only re-runs per view). One post-commit resize tick is all the existing
+     handler needs — without it the pinned column clips digits with no affordance. */
+  _useEffectRes(() => {
+    const raf = requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    return () => cancelAnimationFrame(raf);
+  }, [tab, q, safeOnly, failedOnly]);
+
+  const runCheck = (im) => {
+    if (checks[im.ref]) return;
+    setChecks((s) => ({ ...s, [im.ref]: "running" }));
+    setTimeout(() => {
+      const failed = !!im.failureClass;
+      setRechecked((s) => ({
+        ...s, [im.ref]: failed
+            ? { lastChecked: "failed just now", checkedAgo: 0 }
+            : { lastChecked: "just now", checkedAgo: 0, checkNote: null, remote: im.remote && im.remote !== "—" ? im.remote : im.running }
+      }));
+      if (failed) {
+        setChecks((s) => {
+          const n = { ...s };
+          delete n[im.ref];
+          return n;
+        });
+        onToast && onToast({
+          kind: "danger", icon: "lock", title: "Check failed for " + im.ref,
+          msg: (im.checkError || "Registry authentication failed") + " — Runhold can’t see whether an update exists.",
+          actions: onNav ? [{ label: "Registry settings", icon: "arrow-up-right", onClick: () => onNav("settings") }] : undefined
+        });
+      } else {
+        setChecks((s) => ({ ...s, [im.ref]: "done" }));
+        setTimeout(() => setChecks((s) => {
+          const n = { ...s };
+          delete n[im.ref];
+          return n;
+        }), 2600);
+      }
+    }, 1100);
+  };
+
+  const open = (kind, obj) => (mode) => onOpenResource && onOpenResource(kind, obj, mode);
 
   const ql = q.trim().toLowerCase();
   const nameOf = (x) => x.name || x.ref || "";
   const isRemovable = (t, x) =>
       t === "volumes" ? (x.reclaim && !x.protected) : (t === "images" ? false : !!x.removable);
   const filterRows = (t, arr) => arr.filter((x) =>
-      (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql))
-      && (!safeOnly || isRemovable(t, x)));
+      (!ql || (nameOf(x) + " " + (x.driver || "") + " " + (x.scope || "") + " " + (x.registry || "") + " " + (x.platform || "") + " " + (x.policy || "")).toLowerCase().includes(ql))
+      && (!safeOnly || isRemovable(t, x))
+      && (!failedOnly || t !== "images" || !!x.failureClass));
 
-  const rows = sortRows(filterRows(tab, r[tab]), sort);
+  // Re-check results are merged before filter + sort so “Last checked” sorts on
+  // what the row actually shows.
+  const source = tab === "images" ? r.images.map((im) => ({ ...im, ...(rechecked[im.ref] || {}) })) : r[tab];
+  const rows = sortRows(filterRows(tab, source), sort);
   const isEmpty = rows.length === 0;
   const supportsSafe = tab !== "images";
+  const failedCount = r.images.filter((im) => !!im.failureClass).length;
   const changeTab = (id) => {
     setTab(id);
     setSafeOnly(false);
+    setFailedOnly(false);
     setSort({ key: null, dir: 1 });
   };
   const clearAll = () => {
     setQ("");
     setSafeOnly(false);
+    setFailedOnly(false);
   };
 
   return (
@@ -117,16 +214,27 @@ function Resources({ data, onPreflight }) {
           ))}
         </div>
 
-        <div className="filterbar" role="group" aria-label={"Filter " + tab}>
+        <FilterBar label={"Filter " + tab} shown={rows.length} total={r[tab].length}
+                   dirty={q !== "" || safeOnly || failedOnly} onClear={clearAll}>
           <SearchInput value={q} onChange={setQ} placeholder={"Filter " + tab + " by name…"} />
+          {/* Independent boolean narrowing — these are not one axis, so they stay
+            loose .chip toggles rather than a segmented group. */}
           {supportsSafe && (
               <button className={"chip" + (safeOnly ? " on" : "")} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
                 <Icon name="check" size={13} />Safe to remove
                 <span className="n">{r[tab].filter((x) => isRemovable(tab, x)).length}</span>
               </button>
           )}
-          <span className="fb-count">{rows.length} of {r[tab].length}</span>
-        </div>
+          {/* Check failures are a state of the update check, not a parallel column:
+            the Update badge names them per row, and this chip is how you find
+            them immediately across a long list (review 4.2 filter pattern). */}
+          {tab === "images" && failedCount > 0 && (
+              <button className={"chip" + (failedOnly ? " on" : "")} aria-pressed={failedOnly} onClick={() => setFailedOnly((v) => !v)}>
+                <Icon name="lock" size={13} />Check failed
+                <span className="n">{failedCount}</span>
+              </button>
+          )}
+        </FilterBar>
 
         {isEmpty ? (
             <Empty icon="filter-x" title={"No " + tab + " match this filter."} cta="Clear filters" onCta={clearAll} />
@@ -152,9 +260,9 @@ function Resources({ data, onPreflight }) {
                             <td data-label="Scope" className="subtle">{n.scope}</td>
                             <td data-label="Attachable"><Bool v={n.attachable} /></td>
                             <td data-label="Internal"><Bool v={n.internal} /></td>
-                            <td data-label="Used by" className="num">{n.usedBy}</td>
-                            <td data-label="Safe to remove?"><SafeCell state={n.removable ? "safe" : "in-use"} /></td>
-                            <td className="col-actions"><ResActions removable={n.removable}
+                            <td data-label="Used by" className="num">{n.usedBy == null ? <span className="subtle">?</span> : n.usedBy}</td>
+                            <td data-label="Safe to remove?"><SafeCell state={n.safety} /></td>
+                            <td className="col-actions"><ResActions label={n.name} safety={n.safety} removable={n.removable} onOpen={open("network", n)}
                                                                     onRemove={() => onPreflight({ kind: "network", name: n.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -185,7 +293,7 @@ function Resources({ data, onPreflight }) {
                             <td data-label="Reclaim candidate?">{v.reclaim ?
                                 <span className="ubadge u-avail"><Icon name="trash-2" size={12} />candidate</span> :
                                 <span className="subtle">—</span>}</td>
-                            <td className="col-actions"><ResActions removable={v.reclaim && !v.protected}
+                            <td className="col-actions"><ResActions label={v.name} safety={v.safety} removable={v.reclaim && !v.protected} onOpen={open("volume", v)}
                                                                     onRemove={() => onPreflight({ kind: "volume", name: v.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -210,8 +318,8 @@ function Resources({ data, onPreflight }) {
                             <td data-label="Labels">{c.labels && c.labels.length ? c.labels.map((l) => <span key={l}
                                                                                                              className="label-chip mono">{l}</span>) :
                                 <span className="subtle">—</span>}</td>
-                            <td data-label="Safe to remove?"><SafeCell state={c.removable ? "safe" : "in-use"} /></td>
-                            <td className="col-actions"><ResActions removable={c.removable}
+                            <td data-label="Safe to remove?"><SafeCell state={c.safety} /></td>
+                            <td className="col-actions"><ResActions label={c.name} safety={c.safety} removable={c.removable} onOpen={open("config", c)}
                                                                     onRemove={() => onPreflight({ kind: "config", name: c.name })} /></td>
                           </tr>
                       ))}</tbody>
@@ -234,40 +342,93 @@ function Resources({ data, onPreflight }) {
                             <tr key={s.name}>
                               <th scope="row" className="rowhead">{s.name}</th>
                               <td data-label="Created" className="subtle">{s.created}</td>
-                              <td data-label="Used by services" className="num">{s.usedBy}</td>
+                              <td data-label="Used by services" className="num">{s.usedBy == null ? <span className="subtle">?</span> : s.usedBy}</td>
                               <td data-label="Labels"><span className="subtle">—</span></td>
-                              <td data-label="Safe to remove?"><SafeCell state={s.removable ? "safe" : "in-use"} /></td>
-                              <td className="col-actions"><ResActions removable={s.removable}
+                              <td data-label="Safe to remove?"><SafeCell state={s.safety} /></td>
+                              <td className="col-actions"><ResActions label={s.name} safety={s.safety} removable={s.removable} onOpen={open("secret", s)}
                                                                       onRemove={() => onPreflight({ kind: "secret", name: s.name })} /></td>
                             </tr>
                         ))}</tbody>
                       </table>
                     </React.Fragment>
                 )}
+                {/* Column order follows how the page is read: identity (reference,
+            registry) → verdict (update, last checked — a verdict without its
+            freshness is unqualified) → evidence (running → remote digest, left
+            to right like the forensics diff) → governance and blast radius
+            (policy, used by) → inert metadata (size, platform) → actions. */}
+                {/* Column order is the product contract in ui/resources.md: identity
+            (reference, registry) → verdict (update state, release) → weight and
+            failure (size, failure) → governance (policy source) → evidence
+            (running → remote digest, left to right like the forensics diff) →
+            freshness (last checked) → blast radius (used by) → actions.
+            Release and Update state stay separate columns on purpose: the update
+            state says whether the tag already running has moved, the release
+            state whether a newer version exists behind a different tag, and only
+            the first is something Runhold can act on. */}
                 {tab === "images" && (
-                    <table className="tbl flip">
-                      <thead>
-                      <tr><SortTh label="Reference" k="ref" sort={sort} onSort={onSort} />
-                        <th>Digest</th>
-                        <th>Platform</th>
-                        <SortTh label="Size" k="size" num sort={sort} onSort={onSort} /><SortTh label="Used by" k="usedBy" num sort={sort}
-                                                                                                onSort={onSort} />
-                        <th>Policy</th>
-                        <th>Update</th>
-                      </tr>
-                      </thead>
-                      <tbody>{rows.map((im) => (
-                          <tr key={im.ref}>
-                            <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{im.ref}</th>
-                            <td data-label="Digest" className="mono subtle" style={{ fontSize: "var(--text-caption)" }}>{fmtDigest(im.digest)}</td>
-                            <td data-label="Platform" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{im.platform || "—"}</td>
-                            <td data-label="Size" className="num">{im.size}</td>
-                            <td data-label="Used by" className="num">{im.usedBy}</td>
-                            <td data-label="Policy" className="subtle">{im.policy || "—"}</td>
-                            <td data-label="Update"><UpdateBadge update={im.update} from={im.from} to={im.to} /></td>
-                          </tr>
-                      ))}</tbody>
-                    </table>
+                    <React.Fragment>
+                      <div className="res-note"><Icon name="eye" size={14} />Checks are monitor-only — re-checking reads the registry and never
+                        changes what is running.
+                      </div>
+                      <table className="tbl flip imgtbl">
+                        <thead>
+                        <tr><SortTh label="Reference" k="ref" sort={sort} onSort={onSort} /><SortTh label="Registry" k="registry" sort={sort}
+                                                                                                    onSort={onSort} />
+                          <th>Update state</th>
+                          <th>Release</th>
+                          <SortTh label="Size" k="size" num sort={sort} onSort={onSort} />
+                          <th>Failure</th>
+                          <th>Policy source</th>
+                          <th>Running digest</th>
+                          <th>Remote digest</th>
+                          <SortTh label="Last checked" k="checkedAgo" sort={sort} onSort={onSort} /><SortTh label="Used by" k="usedBy" num sort={sort}
+                                                                                                            onSort={onSort} />
+                          <th className="col-actions" style={{ width: 132 }}>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>{rows.map((im) => (
+                            <tr key={im.ref}>
+                              <th scope="row" className="rowhead mono" style={{ fontSize: "var(--text-sm)" }}>{im.ref}
+                                {im.platform && <span className="im-plat mono">{im.platform}</span>}
+                              </th>
+                              <td data-label="Registry" className="subtle mono" style={{ fontSize: "var(--text-caption)" }}>{im.registry || "—"}</td>
+                              <td data-label="Update state"><UpdateBadge update={im.update} from={im.from} to={im.to} /></td>
+                              <td data-label="Release"><ReleasePill release={im.release} /></td>
+                              <td data-label="Size" className="num">{im.size}</td>
+                              {/* The failure CLASS, not a second verdict: the Update badge already
+                            names the state, this says which kind of registry answer produced
+                            it, and the "Check failed" chip is how you find them across a long
+                            list. */}
+                              <td data-label="Failure">{im.failureClass
+                                  ? <span className="failure-chip mono" title={(im.release && im.release.failureDetail) || im.checkError || undefined}>
+                                    {im.failureClass}</span>
+                                  : <span className="subtle">—</span>}</td>
+                              <td data-label="Policy source" className="subtle">{im.policySource || "—"}</td>
+                              <td data-label="Running digest"><span className="dg">{fmtDigest(im.running)}</span></td>
+                              <td data-label="Remote digest"><RemoteDigest im={im} /></td>
+                              <td data-label="Last checked">
+                                {checks[im.ref] === "running"
+                                    ? <span className="lc checking" aria-live="polite"><Icon name="loader" size={12}
+                                                                                             className="m-spin" />checking…</span>
+                                    : <span className={"lc" + (im.checkError ? " fail" : "") + (im.checkedAgo == null ? " none" : "")}
+                                            title={im.checkError || im.checkNote || undefined}>{im.lastChecked || "—"}</span>}
+                              </td>
+                              <td data-label="Used by" className="num">{im.usedBy}</td>
+                              <td className="col-actions">
+                                <div className="qa" role="toolbar" aria-label={"Actions for " + im.ref}>
+                                  <CheckBtn state={checks[im.ref]} onClick={() => runCheck(im)}
+                                            title={im.update === "pinned" ? "Re-check for updates — policy skips this tag; a check still reports what it resolves to" : "Re-check for updates"} />
+                                  <button className="iconact" title="Inspect JSON" aria-label="Inspect JSON"
+                                          onClick={() => open("image", im)("inspect")}><Icon name="file-json" size={15} /></button>
+                                  <button className="iconact" title="Show consumers" aria-label="Show consumers"
+                                          onClick={() => open("image", im)("consumers")}><Icon name="share-2" size={15} /></button>
+                                </div>
+                              </td>
+                            </tr>
+                        ))}</tbody>
+                      </table>
+                    </React.Fragment>
                 )}
               </div>
             </div>

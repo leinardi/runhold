@@ -320,19 +320,22 @@ function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal,
   const [q, setQ] = React.useState("");
   const offlineNodes = new Set(data.nodes.filter((n) => n.agent === "offline").map((n) => n.id));
   const wlOf = (id) => data.workloads.find((w) => w.id === id);
-  const counts = {
-    all: data.containers.length,
-    running: data.containers.filter((c) => c.state === "running").length,
-    failed: data.containers.filter((c) => c.state !== "running").length
-  };
+  const [node, setNode] = React.useState("all");
   const ql = q.trim().toLowerCase();
-  const shown = data.containers.filter((c) => {
-    const byChip = status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
-    const byQuery = !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
-    return byChip && byQuery;
-  });
+  const byQuery = (c) => !ql || (c.id + " " + c.workload + " " + c.image + " " + c.node + " " + c.owner).toLowerCase().includes(ql);
+  const byStatus = (c) => status === "all" ? true : status === "running" ? c.state === "running" : c.state !== "running";
+  const byNode = (c) => node === "all" || c.node === node;
+  const forState = data.containers.filter((c) => byNode(c) && byQuery(c));
+  const statusOptions = [
+    { value: "all", label: "All", n: forState.length },
+    { value: "running", label: "Running", n: forState.filter((c) => c.state === "running").length },
+    { value: "failed", label: "Not running", n: forState.filter((c) => c.state !== "running").length }
+  ];
+  const shown = data.containers.filter((c) => byStatus(c) && byNode(c) && byQuery(c));
+  const dirty = status !== "all" || node !== "all" || q !== "";
   const clearAll = () => {
     setStatus("all");
+    setNode("all");
     setQ("");
   };
   return (
@@ -342,17 +345,15 @@ function Containers({ data, onOpenContainer, onOpenWorkload, onLogs, onTerminal,
             <div className="sub">Raw runtime instances behind the workloads · reach for this when an instance-level concern surfaces</div>
           </div>
         </div>
-        <div className="filterbar" role="group" aria-label="Filter containers">
+        <FilterBar label="Filter containers" shown={shown.length} total={data.containers.length} dirty={dirty} onClear={clearAll}>
           <SearchInput value={q} onChange={setQ} placeholder="Filter by container, workload, node, image…" />
-          {[["all", "All"], ["running", "Running"], ["failed", "Not running"]].map(([k, lbl]) => (
-              <button key={k} className={"chip" + (status === k ? " on" : "")} aria-pressed={status === k} onClick={() => setStatus(k)}>
-                {lbl}<span className="n">{counts[k]}</span>
-              </button>
-          ))}
-          <span className="fb-count">{shown.length} of {data.containers.length}</span>
-        </div>
+          <QuickFilters label="Container state" value={status} onChange={setStatus} options={statusOptions} />
+          <span className="fb-sep" aria-hidden="true" />
+          <FilterChip label="Node" allLabel="All nodes" value={node} onChange={setNode}
+                      options={facetOptions(data.containers.filter((c) => byStatus(c) && byQuery(c)), (c) => c.node)} />
+        </FilterBar>
         {shown.length === 0 ? (
-            <Empty icon="filter-x" title="No containers match this filter." cta="Clear filters" onCta={clearAll} />
+            <Empty icon="filter-x" title="No containers match these filters." cta="Clear filters" onCta={clearAll} />
         ) : (
             <div className="cardgrid" role="list" aria-label="Containers">
               {shown.map((c) => (

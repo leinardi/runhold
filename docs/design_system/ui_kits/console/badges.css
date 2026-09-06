@@ -420,6 +420,92 @@
     opacity: 0.8;
 }
 
+/* ---- Quick-filter segment group ------------------------------------------
+   The ONE exclusive axis of a list view. Enclosing the segments in a single
+   track says "pick exactly one of these" — which loose .chip toggles could not,
+   now that facet menus sit in the same bar. Facets stay .chip.filter, and
+   independent boolean narrowing stays a loose .chip. */
+/* The track never breaks internally — the BAR wraps and the group moves down
+   whole, so the segments always read as one axis. */
+.fb-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border: 1px solid var(--border-default);
+    background: var(--surface-2);
+    border-radius: var(--radius-full);
+}
+
+.fb-seg::-webkit-scrollbar {
+    display: none;
+}
+
+.fb-seg .seg {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 26px;
+    padding: 0 var(--space-2-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    background: none;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--fg-muted);
+    transition: background var(--dur-fast), color var(--dur-fast);
+}
+
+.fb-seg .seg:hover {
+    background: var(--surface-3);
+    color: var(--fg);
+}
+
+.fb-seg .seg[aria-checked="true"] {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    color: var(--primary);
+}
+
+.fb-seg .seg .n {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    opacity: 0.8;
+}
+
+.fb-seg .seg[aria-checked="true"] .n {
+    opacity: 1;
+}
+
+/* ---- New-release badge ---------------------------------------------------
+   Violet --release: upstream published a newer version tag. Informational —
+   never amber, never a call to action (principles.md § 2.4). */
+.relbadge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 20px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: var(--weight-semibold);
+    border-radius: var(--radius-xs);
+    background: var(--release-bg);
+    border: 1px solid var(--release-border);
+    color: var(--release-fg);
+    white-space: nowrap;
+}
+
+.relbadge .v {
+    font-family: var(--font-mono);
+    font-weight: var(--weight-regular);
+    opacity: 0.85;
+}
+
 /* ---- Quick-action toolbar (icon buttons) ---------------------------------- */
 .qa {
     display: flex;

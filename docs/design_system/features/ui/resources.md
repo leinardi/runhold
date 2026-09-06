@@ -41,21 +41,48 @@ removed on one node — and another node may hold a different resource of the sa
 
 ## Filter Bar
 
-Each resource tab has its own filter bar with a consistent structure:
+Each resource tab has its own filter bar, built from the same four control roles every list view
+uses (see the **Filter bar** spec card). Resources needs only two of them — a search and
+independent boolean toggles — because its tabs already carry the axis a quick-filter group would:
 
 ```text
-[ 🔍 Search name…  ✕ ]  [Safe to remove ✓]        3 of 12
+[ 🔍 Search name… ✕ ]  [✓ Safe to remove 6]  [🔒 Check failed 1]     ✕ Clear filters   3 of 12
 ```
 
 - **Search** — live substring match against resource name. The `✕` button clears the input.
-- **Safe to remove** — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs, secrets, or
+- **Safe to remove** (role 4) — toggle chip that, when active, shows only resources with no current consumers (unused networks, volumes, configs, secrets, or
   dangling images). Hidden on the **Images** tab. Live count reflects the filtered result.
+- **Check failed** (role 4) — **Images** tab only, and only when some reference has one: shows the
+  references whose last update check failed. The failure is a state of the Update badge and its own
+  **Failure** column, never a third verdict; this chip is how an operator finds those rows across a
+  long list. These two stay loose toggles rather than a segmented group precisely because they are
+  independent narrowings, not one axis.
+- **Clear filters** — appears the moment any control leaves its default.
 - **Tally** — "X of Y" count updates as filters change.
 - **Empty state** — when no rows match, show a "Clear filters" link. See [Error, empty, and loading states](error-empty-loading-states.md).
 
 > **Implementation availability:** live as of v0.6. The **Safe to remove** chip shows only
 > resources whose consumer answer is `safe`; `unknown` is excluded, since it means the evidence
 > needed to prove nothing is using the resource was missing.
+
+## Shared actions
+
+Every tab's Actions column offers the same read-only pair, plus removal where the tab supports it:
+
+- **Inspect** and **Show consumers** open the **same drawer** in resource mode, as two tabs
+  (**Consumers | Inspect**). Both are read-only, so neither is confirmed and neither is audited.
+    - **Consumers** answers "what breaks if I remove this" *before* Remove is reached: one row per
+      workload that declares the object, saying how it declares it (attached / mounted at a path /
+      config source / secret source / declared reference) and on which node, each row opening that
+      workload. It is the same projection behind the **Used by** count and the **Safe to remove?**
+      verdict, so the drawer and the row that opened it cannot disagree. When the answer is
+      `unknown` the list is still shown, marked as possibly incomplete — a stale list beside an
+      explicit warning is more use than no list.
+    - **Inspect** prints the object's raw `docker <kind> inspect` JSON. Secrets stay
+      metadata-only: Docker never returns a secret's value, so there is nothing there to leak.
+- **Remove** is gated on the consumer verdict and routes through the dangerous-action preflight. A
+  blocked Remove names *which* refusal it is: "in use" is a decided answer, while an `unknown`
+  consumer inventory is Runhold saying it cannot tell — never the same message.
 
 ## Networks
 
@@ -67,11 +94,8 @@ Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Ac
 > v0.6 Phase 6.2, so a network declared only by a fully-stopped Compose project still reads as
 > unused until then.
 
-Actions:
-
-- Inspect.
-- Show attached containers/services.
-- Remove if unused.
+Actions: Inspect · Show consumers (attached containers and services) · Remove if unused — see
+[Shared actions](#shared-actions).
 
 ## Volumes
 
@@ -82,11 +106,7 @@ Columns: Name, Driver, Mountpoint, Used by, Last seen used, Protected?, Reclaim 
 > **Reclaim candidate?** are backed by mount references, the protect label, and the observation
 > and idle thresholds in `resources.reclaim_candidate_after`.
 
-Actions:
-
-- Inspect.
-- Show consumers.
-- Remove if unused.
+Actions: Inspect · Show consumers · Remove if unused — see [Shared actions](#shared-actions).
 
 Volume removal should be heavily guarded. See
 [Actions and edge cases](actions-and-edge-cases.md#dangerous-action-preflight) for the canonical preflight requirements that apply to volume,
@@ -103,11 +123,8 @@ Columns: Name, Created, Used by services, Labels, Safe to remove?, Actions.
 >
 > **Metadata only** — secret values are never shown or stored by Runhold. See [Security](../security.md).
 
-Actions:
-
-- Inspect metadata.
-- Show consumers.
-- Remove if unused.
+Actions: Inspect (metadata only) · Show consumers · Remove if unused — see
+[Shared actions](#shared-actions).
 
 ## Images
 
@@ -121,12 +138,34 @@ act on, so the release pill is violet (`--release`) when it names a newer versio
 registry stores them. It is not the space the image occupies on a node, where layers are decompressed and shared between images. An unsized
 reference shows `—` rather than `0 B`: nothing has measured it, which is not the same as an empty image.
 
+**Running digest** is read from the node, so it is always known. **Remote digest** is the
+registry's answer to the same reference, and it has three renderings, because "the same digest",
+"a different digest" and "no answer" are three different facts: equal to running reads as a quiet
+`same`, a differing digest carries the warn tone the forensics diff uses (a refresh would move to
+it), and an absent one — policy skipped the check, or the check failed — reads as `—` with the
+reason on hover, never as `same`.
+
+**Last checked** qualifies the verdict above it: a verdict without its freshness is unqualified. It
+carries the danger tone when the last check failed, and the age shown is of the answer being
+reported (`lastSuccessAt`), which does not advance on a failed check.
+
+**Re-check** is a per-row action in the Actions column. A check is monitor-only — it reads the
+registry and mutates nothing — so it is not confirmed and not audited, and its progress is
+**inline on the button** (idle → checking… → done ✓), never a modal. A failed check returns the
+button to idle so it can be retried and reports why in a toast that links to registry settings. A
+note above the table states the guarantee: re-checking never changes what is running.
+
 Platform is surfaced via multi-arch row expansion (click any multi-arch reference to see per-node platform and digest).
 
 Images belong under Resources, but workload image/update panels should be the primary way users encounter image status. The Images tab supports
 cross-resource investigations by image reference, digest, registry failure, platform, and policy.
 
 The **Safe to remove** chip is hidden on the Images tab; use the Used by column and Policy column to assess removability.
+
+Actions: Re-check · Inspect · Show consumers — see [Shared actions](#shared-actions). Images have no
+Remove action. Their Inspect tab shows Runhold's own image record rather than a `docker image
+inspect` from one node: an image reference is cluster-wide, and the per-node object it resolves to
+is what the multi-arch expansion already reports.
 
 ## Related
 

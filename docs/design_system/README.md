@@ -69,8 +69,7 @@ breathless. It respects that the reader is technical and that the systems are se
 
 ### Casing
 
-- **Sentence case** for everything human-facing: headings, buttons, menu items, table headers.
-  ("Refresh image", not "Refresh Image".)
+- **Sentence case** for everything human-facing: headings, buttons, menu items, table headers. ("Refresh image", not "Refresh Image".)
 - **UPPERCASE** is reserved for small tracked eyebrow labels and status pills (e.g. `SYNCED`, `DRIFT`,
   `RUNNING`) — a control-panel convention, used sparingly.
 - Identifiers keep their real casing in monospace: `nginx:1.27-alpine`, `sha256:9f2a…`, `swarm-03`.
@@ -175,8 +174,8 @@ operational *meaning*.
 
 ### Shadows & elevation
 
-- Dark mode: shadows are subtle and cool; elevation reads through surface lightness steps
-  (`surface-1→4`). Popovers/menus/modals get `--shadow-lg`/`--shadow-pop` plus a border.
+- Dark mode: shadows are subtle and cool; elevation reads through surface lightness steps (`surface-1→4`). Popovers/menus/modals get `--shadow-lg`/
+  `--shadow-pop` plus a border.
 - Light mode: soft, low-alpha cool shadows; borders stay present.
 
 ### Transparency & blur
@@ -233,8 +232,8 @@ told apart from degraded by a **hollow status dot** and its label, never by hue 
 A fixed vocabulary of operational tags that describe a current *condition* on a service, container, or
 node. They are **lower-key than a status pill** but share its family — a **rounded pill in condensed
 caps with an icon and a short readable label** (e.g. `Digest drift`, not the raw `image-digest-drift`
-key), never colour alone — so the headline status stays the headline. Each has one assigned hue
-(tokens `--badge-*`). The raw key is the stable identifier; the label is what operators read:
+key), never colour alone — so the headline status stays the headline. Each has one assigned hue (tokens `--badge-*`). The raw key is the stable
+identifier; the label is what operators read:
 
 | Key | Label | Hue | Meaning |
 | --- | --- | --- | --- |
@@ -259,8 +258,8 @@ Two badge families carry workload state in tables and detail headers:
   Each badge carries a tooltip stating exactly what Runhold will (or won't) do: `Current`,
   `Update available` (same reference, new digest — Runhold can apply it), `Major available`
   (informational; adopt via IaC), `Pinned`, `Monitor only`, `Registry auth failed`. Greyed when the
-  owning agent is offline (the signal is registry-derived and may be stale). Image updates are
-  **same-reference digest refreshes only** — never semantic upgrades.
+  owning agent is offline (the signal is registry-derived and may be stale). Image updates are **same-reference digest refreshes only** — never
+  semantic upgrades.
 
 ### Workload type chip
 
@@ -297,8 +296,8 @@ Every list and detail surface declares four states besides the happy path:
 ### Token-naming convention
 
 The product frontend references tokens by the convention in `ui/theming-and-i18n.md`
-(`surface.*`, `text.*`, `status.*`, `action.*`, `border.*`, `focus.ring`). `colors_and_type.css` ships
-**hyphenated aliases** (`--surface-background`, `--text-primary`, `--status-success`, `--action-danger`,
+(`surface.*`, `text.*`, `status.*`, `action.*`, `border.*`, `focus.ring`). `colors_and_type.css` ships **hyphenated aliases** (`--surface-background`,
+`--text-primary`, `--status-success`, `--action-danger`,
 `--focus-ring`, …) so either scheme resolves to the same value. The full path→token map lives in section
 2d of `colors_and_type.css`. Frontend code must reference tokens only — never hard-coded hex.
 
@@ -307,8 +306,8 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
 ## ICONOGRAPHY
 
 - **Icon system: [Lucide](https://lucide.dev).** Clean ~1.75px stroke, rounded joins, geometric — calm
-  and technical, a natural match for the control-room language. Loaded from CDN
-  (`https://unpkg.com/lucide@latest`); in the Vue stack use `lucide-vue-next`.
+  and technical, a natural match for the control-room language. Loaded from CDN (`https://unpkg.com/lucide@latest`); in the Vue stack use
+  `lucide-vue-next`.
 - **Stroke, not fill.** Icons are outline glyphs at 16/18/20px, inheriting `currentColor`. Filled
   shapes are reserved for tiny status dots and the logo's runtime object.
 - **Common glyphs:** `server` / `boxes` (nodes & services), `box` (containers), `terminal-square`
@@ -321,8 +320,8 @@ The product frontend references tokens by the convention in `ui/theming-and-i18n
   the *only* signal (a label always accompanies it) for accessibility.
 - **No emoji. No unicode pictographs as UI icons.** Occasional unicode is allowed only in monospace data
   contexts (`→`, `·`, `…`) as typographic punctuation, not as iconography.
-- **Logo / brand mark — "Rails".** A solid runtime object (a rounded square) held between two
-  **open** brackets, with a live runtime line passing through. The brackets are safe operational
+- **Logo / brand mark — "Rails".** A solid runtime object (a rounded square) held between two **open** brackets, with a live runtime line passing
+  through. The brackets are safe operational
   boundaries; the block is a runtime object (service, container, node…); the line is live runtime
   flow continuing past the rails. Open shape = restraint, not locking — no padlock, shield, hexagon,
   or nautical imagery. Files in `assets/`: `logomark.svg` (teal object, slate rails),
