@@ -23,6 +23,7 @@ import { nextTick } from 'vue'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import WorkloadsPage from './WorkloadsPage.vue'
 import WorkloadCard from '@/components/WorkloadCard.vue'
+import FacetChip from '@/components/FacetChip.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 import { COMPACT_QUERY } from '@/composables/useMediaQuery'
@@ -81,8 +82,8 @@ function mountPage(attach = false) {
   return mount(WorkloadsPage, {
     attachTo: attach ? document.body : undefined,
     global: {
-      // FilterChip stays real: the chips are the page's whole filtering surface, and a stub would
-      // let a chip that never re-queries pass.
+      // QuickFilters and FacetChip stay real: the filter bar is the page's whole filtering
+      // surface, and a stub would let a control that never re-queries pass.
       stubs: {
         WorkloadCard: true,
         SkeletonCard: true,
@@ -98,8 +99,30 @@ function lastParams(): ListWorkloadsParams {
   return listWorkloads.mock.calls.at(-1)![0] as ListWorkloadsParams
 }
 
+// The quick-filter axis is plain DOM: one radio per value.
 function chipByText(wrapper: ReturnType<typeof mount>, text: string) {
-  return wrapper.findAll('button.filter-chip').find((b) => b.text().startsWith(text))!
+  return wrapper.findAll('[role="radio"]').find((b) => b.text().startsWith(text))!
+}
+
+// A facet's menu is rendered into a portal by the shared FacetChip, which has its own test for
+// opening, keyboard handling and dismissal. What matters here is the page's half of the contract:
+// choosing a value re-queries the server with it. So the choice is made through the component's
+// model rather than by driving a menu this suite is not about.
+function selectFacet(wrapper: ReturnType<typeof mount>, label: string, value: string) {
+  const chip = wrapper.findAllComponents(FacetChip)
+    .find((c) => (c.props() as { label: string }).label === label)
+
+  return chip!.vm.$emit('update:modelValue', value)
+}
+
+// The facets are addressed by their accessible name, which is what an operator reads.
+const TYPE_FACET = 'Filter workloads by type'
+const PROJECT_FACET = 'Filter workloads by Compose project'
+const GROUP_FACET = 'Filter workloads by runhold.group label'
+
+function facetShown(wrapper: ReturnType<typeof mount>, label: string): boolean {
+  return wrapper.findAllComponents(FacetChip)
+    .some((c) => (c.props() as { label: string }).label === label)
 }
 
 beforeEach(() => {
@@ -138,7 +161,7 @@ describe('WorkloadsPage server-side filtering', () => {
 
     expect(lastParams().project).toBeUndefined()
 
-    await chipByText(wrapper, 'media').trigger('click')
+    selectFacet(wrapper, PROJECT_FACET, 'media')
     await flushPromises()
 
     expect(lastParams().project).toBe('media')
@@ -147,7 +170,7 @@ describe('WorkloadsPage server-side filtering', () => {
   // The group row exists for the same reason the project row does: the list is paginated, so the
   // client cannot narrow by a label it was never sent, and the row is built from the server's whole
   // inventory rather than the loaded page.
-  it('re-queries with the group when a group chip is selected, and clears it when picked again', async () => {
+  it('re-queries with the group when one is selected, and clears it when set back to all', async () => {
     response.groups = ['edge']
     response.items = [workload({ group: 'edge' })]
     response.total = 1
@@ -157,33 +180,35 @@ describe('WorkloadsPage server-side filtering', () => {
 
     expect(lastParams().group).toBeUndefined()
 
-    await chipByText(wrapper, 'edge').trigger('click')
+    selectFacet(wrapper, GROUP_FACET, 'edge')
     await flushPromises()
 
     expect(lastParams().group).toBe('edge')
 
-    await chipByText(wrapper, 'edge').trigger('click')
+    // '' is the menu's own "All groups" entry — the facet undoes itself from inside rather than by
+    // re-clicking the value, which is what a radio group offers.
+    selectFacet(wrapper, GROUP_FACET, '')
     await flushPromises()
 
     expect(lastParams().group).toBeUndefined()
   })
 
-  // No groups in the inventory means no row: an empty picker is chrome that filters nothing.
-  it('hides the group row when nothing declares a group', async () => {
+  // No groups in the inventory means no menu: an empty picker is chrome that filters nothing.
+  it('hides the group facet when nothing declares a group', async () => {
     response.items = [workload()]
     response.total = 1
 
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.find('[aria-label="Filter workloads by runhold.group label"]').exists()).toBe(false)
+    expect(facetShown(wrapper, GROUP_FACET)).toBe(false)
   })
 
   it('re-queries with the type when a type chip is selected', async () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    await chipByText(wrapper, 'Compose').trigger('click')
+    selectFacet(wrapper, TYPE_FACET, 'compose')
     await flushPromises()
 
     expect(lastParams().type).toBe('compose')
@@ -442,7 +467,8 @@ describe('WorkloadsPage filter sheet', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findAll('button.filter-chip').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
+    expect(wrapper.findAllComponents(FacetChip).length).toBeGreaterThan(0)
     expect(wrapper.text()).not.toContain('Filters')
 
     wrapper.unmount()
@@ -462,9 +488,7 @@ describe('WorkloadsPage filter sheet', () => {
     await flushPromises()
 
     // Type is the second filter the sheet holds.
-    const compose = [...document.querySelectorAll<HTMLElement>('.filtersheet__body button')]
-      .find((chip) => chip.textContent?.trim() === 'Compose')
-    compose!.click()
+    selectFacet(wrapper, TYPE_FACET, 'compose')
     await flushPromises()
 
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')

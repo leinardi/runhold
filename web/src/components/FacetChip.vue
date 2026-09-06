@@ -45,7 +45,7 @@ import {
 import type { FacetOption } from '@/lib/facets'
 
 const props = defineProps<{
-  // What the facet is called ("Node"), used as the accessible name and the menu's label.
+  // What the facet is called ("Node"), used as the trigger's accessible name.
   label: string
   // The chip's text while nothing is chosen ("All nodes"), and the menu's reset entry.
   allLabel: string
@@ -80,10 +80,14 @@ const selectedLabel = computed(
       </button>
     </DropdownMenuTrigger>
 
+    <!--
+      No aria-label here: the menu takes its accessible name from the trigger via the primitive's
+      own aria-labelledby, and an attribute set on this component lands on the portal wrapper
+      instead of the menu, where it names nothing.
+    -->
     <DropdownMenuContent
       class="facet-menu"
       align="start"
-      :aria-label="label"
     >
       <DropdownMenuRadioGroup v-model="model">
         <DropdownMenuRadioItem value="">
@@ -95,7 +99,10 @@ const selectedLabel = computed(
           :value="option.value"
         >
           <span class="facet-menu__label">{{ option.label }}</span>
-          <span class="facet-menu__count">{{ option.count }}</span>
+          <span
+            v-if="option.count !== undefined"
+            class="facet-menu__count"
+          >{{ option.count }}</span>
         </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
     </DropdownMenuContent>

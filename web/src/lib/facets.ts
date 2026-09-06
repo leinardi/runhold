@@ -30,7 +30,10 @@
 export type FacetOption = {
   value: string
   label: string
-  count: number
+  // Absent where no honest count exists: a facet over a server-filtered, paginated list can only
+  // count the loaded page, and a number that looks like the cluster but describes one page is
+  // worse than no number. facetOptions() always sets it, because it sees every row it filters.
+  count?: number
 }
 
 // facetOptions derives the option list for one facet from the rows it may filter.

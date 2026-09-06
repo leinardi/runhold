@@ -113,7 +113,14 @@
       "disabled": {
         "label": "Release checks off",
         "title": "Release detection is turned off for this target by policy."
-      }
+      },
+      "kind": {
+        "patch": "Patch",
+        "minor": "Minor",
+        "major": "Major"
+      },
+      "badgeTitle": "Upstream published {version} — informational; adopt it in your IaC. Runhold will not change the tag.",
+      "badgeTitleNoVersion": "Upstream published a newer {kind} release — informational; adopt it in your IaC. Runhold will not change the tag."
     },
     "stale": {
       "label": "stale",

@@ -78,6 +78,7 @@ import ChipList from '@/components/detail/ChipList.vue'
 import LogsSupport from '@/components/detail/LogsSupport.vue'
 import ContainerWorkloadDetail from '@/components/detail/ContainerWorkloadDetail.vue'
 import ReleasePanel from '@/components/detail/ReleasePanel.vue'
+import ReleaseBadge from '@/components/ReleaseBadge.vue'
 import ForensicsPanel from '@/components/ForensicsPanel.vue'
 import RefreshHistoryTable from '@/components/RefreshHistoryTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -1268,6 +1269,13 @@ async function handleCopyId() {
                 :reason="service.reason ?? undefined"
                 :from="service.release?.runningTag"
                 :to="service.release?.latestMajor"
+              />
+              <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
+                   declared reference, the other only what upstream published. Suppressed for
+                   major-available, where the update badge already names the newer version. -->
+              <ReleaseBadge
+                v-if="service.updateState !== 'major-available'"
+                :release="service.release"
               />
             </template>
             <div class="digest">

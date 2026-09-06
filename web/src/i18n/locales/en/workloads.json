@@ -23,12 +23,10 @@
         "standalone": "Standalone"
       },
       "project": {
-        "label": "Project",
         "all": "All projects",
         "ungrouped": "No project"
       },
       "group": {
-        "label": "Group",
         "all": "All groups"
       },
       "loadMore": "Load more",
@@ -42,7 +40,8 @@
           "heading": "No workloads yet.",
           "body": "Services and standalone containers will appear here once they are running."
         }
-      }
+      },
+      "stateAxisAriaLabel": "Workload state"
     },
     "card": {
       "openAriaLabel": "Open {name}",

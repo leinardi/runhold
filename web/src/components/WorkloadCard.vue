@@ -47,6 +47,7 @@ import { Button } from '@/components/ui/button'
 import StatusBadge from './StatusBadge.vue'
 import TypeChip from './TypeChip.vue'
 import UpdateBadge from './UpdateBadge.vue'
+import ReleaseBadge from './ReleaseBadge.vue'
 import ConditionBadge from './ConditionBadge.vue'
 import NodeChip from './NodeChip.vue'
 import ConfirmDangerDialog from './ConfirmDangerDialog.vue'
@@ -422,12 +423,18 @@ const terminalHint = computed(() => {
       <span class="fk">{{ t('common.field.image') }}</span>
       <span class="fv mono img">{{ imageLabel }}</span>
       <span class="fk">{{ t('common.field.update') }}</span>
-      <span class="fv">
+      <span class="fv badge-row">
         <UpdateBadge
           :update-status="workload.updateState ?? undefined"
           :decision="workload.updateDecision ?? undefined"
           :reason="workload.updateReason ?? undefined"
           :stale="stale"
+        />
+        <!-- Suppressed beside a major-available update badge, which already names the newer
+             version: two badges saying the same thing is noise, not emphasis. -->
+        <ReleaseBadge
+          v-if="workload.updateState !== 'major-available'"
+          :release="workload.release"
         />
       </span>
       <span class="fk">{{ t('common.field.nodes') }}</span>
@@ -816,6 +823,13 @@ const terminalHint = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
 }
 
 .wcard-fields {

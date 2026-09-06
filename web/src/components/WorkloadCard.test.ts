@@ -630,3 +630,38 @@ describe('WorkloadCard attribute pass-through', () => {
     expect(card.attributes('tabindex')).toBe('-1')
   })
 })
+
+// The release badge reports what upstream published; the update badge reports what Runhold may do
+// to the reference the IaC declares. They are different facts, so the card shows both — except
+// where the update badge already names the newer version.
+describe('WorkloadCard release badge', () => {
+  const release = {
+    status: 'minor-available' as const,
+    runningTag: '2.4.1',
+    latestMinor: '2.6.0',
+    candidates: [],
+    policySource: 'default' as const,
+  }
+
+  it('shows the release badge beside the update badge', () => {
+    const wrapper = mountCard(withWorkload({ updateState: 'up-to-date', release }))
+
+    const badge = wrapper.get('.release-badge')
+    expect(badge.text()).toContain('Minor')
+    expect(badge.text()).toContain('2.6.0')
+  })
+
+  it('says nothing when there is no newer release', () => {
+    const wrapper = mountCard(withWorkload({ release: { ...release, status: 'none' } }))
+
+    expect(wrapper.find('.release-badge').exists()).toBe(false)
+  })
+
+  it('drops the release badge when the update badge already names a major', () => {
+    const wrapper = mountCard(
+      withWorkload({ updateState: 'major-available', release: { ...release, status: 'major-available', latestMajor: '3.0.0' } }),
+    )
+
+    expect(wrapper.find('.release-badge').exists()).toBe(false)
+  })
+})

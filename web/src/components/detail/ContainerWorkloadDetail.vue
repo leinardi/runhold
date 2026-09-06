@@ -50,6 +50,7 @@ import { formatDigest } from '@/lib/digest'
 import { releaseStatusLabelKey } from '@/lib/releaseStatus'
 import Section from './Section.vue'
 import ReleasePanel from './ReleasePanel.vue'
+import ReleaseBadge from '@/components/ReleaseBadge.vue'
 import InstancesSection from './InstancesSection.vue'
 import KV from './KV.vue'
 import ChipList from './ChipList.vue'
@@ -227,6 +228,13 @@ function fmtEventTime(value: string): string {
             :reason="workload.updateReason ?? undefined"
             :from="workload.release?.runningTag"
             :to="workload.release?.latestMajor"
+          />
+          <!-- Beside the update badge, never replacing it: one says what Runhold may do to the
+               declared reference, the other only what upstream published. Suppressed for
+               major-available, where the update badge already names the newer version. -->
+          <ReleaseBadge
+            v-if="workload.updateState !== 'major-available'"
+            :release="workload.release"
           />
         </template>
         <KV :rows="imageRows" />

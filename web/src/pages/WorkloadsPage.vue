@@ -41,7 +41,9 @@ import WorkloadCard from '@/components/WorkloadCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
-import FilterChip from '@/components/FilterChip.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import QuickFilters from '@/components/QuickFilters.vue'
+import FacetChip from '@/components/FacetChip.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -203,6 +205,43 @@ const activeFilterCount = computed(() =>
   + (groupFilter.value !== '' ? 1 : 0),
 )
 
+// The axis carries the server's own counts, which describe the whole matching set rather than the
+// loaded page — the one place on this bar a count can be honest.
+const chipOptions = computed(() => [
+  { value: 'all', label: t('workloads.page.filter.all'), count: counts.value.all },
+  {
+    value: 'needsAttention',
+    label: t('workloads.page.filter.attention'),
+    count: counts.value.needsAttention,
+  },
+  {
+    value: 'updatesAvailable',
+    label: t('workloads.page.filter.updates'),
+    count: counts.value.updatesAvailable,
+  },
+  // Separate from Updates available on purpose: that one offers an action Runhold can perform,
+  // this one reports a version only an IaC change can adopt.
+  {
+    value: 'newRelease',
+    label: t('workloads.page.filter.newRelease'),
+    count: counts.value.releasesAvailable,
+  },
+])
+
+// Countless options (see the template): the value doubles as the label for project and group, and
+// the workload types are a fixed vocabulary the server accepts.
+const typeOptions = computed(() => [
+  { value: 'swarm', label: t('workloads.page.type.swarm') },
+  { value: 'compose', label: t('workloads.page.type.compose') },
+  { value: 'standalone', label: t('workloads.page.type.standalone') },
+])
+
+const projectOptions = computed(() =>
+  projects.value.map((project) => ({ value: project, label: project })),
+)
+
+const groupOptions = computed(() => groups.value.map((group) => ({ value: group, label: group })))
+
 const hasFilters = computed(
   () =>
     !!searchQuery.value.trim() ||
@@ -225,12 +264,6 @@ function selectProject(project: string) {
   projectFilter.value = projectFilter.value === project ? '' : project
 }
 
-// Selecting the active group clears it, exactly as the project row behaves: the row is the only
-// affordance for the filter, so it has to be able to undo itself.
-function selectGroup(group: string) {
-  groupFilter.value = groupFilter.value === group ? '' : group
-}
-
 function loadMore() {
   void fetchNextPage()
 }
@@ -247,10 +280,12 @@ function loadMore() {
       </div>
     </div>
 
-    <div
-      class="filterbar"
-      role="group"
-      :aria-label="t('workloads.page.filterAriaLabel')"
+    <FilterBar
+      :label="t('workloads.page.filterAriaLabel')"
+      :shown="workloads.length"
+      :total="total"
+      :dirty="hasFilters"
+      @clear="clearFilters"
     >
       <SearchInput
         ref="searchRef"
@@ -268,122 +303,41 @@ function loadMore() {
         :label="t('workloads.page.filtersSheetTitle')"
         :active-count="activeFilterCount"
       >
-        <div class="filter-chips">
-          <FilterChip
-            :active="activeChip === 'all'"
-            :count="counts.all"
-            @click="activeChip = 'all'"
-          >
-            {{ t('workloads.page.filter.all') }}
-          </FilterChip>
-          <FilterChip
-            :active="activeChip === 'needsAttention'"
-            :count="counts.needsAttention"
-            @click="activeChip = 'needsAttention'"
-          >
-            {{ t('workloads.page.filter.attention') }}
-          </FilterChip>
-          <FilterChip
-            :active="activeChip === 'updatesAvailable'"
-            :count="counts.updatesAvailable"
-            @click="activeChip = 'updatesAvailable'"
-          >
-            {{ t('workloads.page.filter.updates') }}
-          </FilterChip>
-          <!-- Separate from Updates available on purpose: that chip offers an action Runhold can
-             perform, this one reports a version only an IaC change can adopt. Both the count and
-             the filtered page come from the server, so the tally and the list cannot disagree. -->
-          <FilterChip
-            :active="activeChip === 'newRelease'"
-            :count="counts.releasesAvailable"
-            @click="activeChip = 'newRelease'"
-          >
-            {{ t('workloads.page.filter.newRelease') }}
-          </FilterChip>
-        </div>
+        <QuickFilters
+          v-model="activeChip"
+          :label="t('workloads.page.stateAxisAriaLabel')"
+          :options="chipOptions"
+        />
 
-        <div
-          class="filter-chips filter-chips--row"
-          role="group"
-          :aria-label="t('workloads.page.typeFilterAriaLabel')"
-        >
-          <FilterChip
-            :active="typeFilter === ''"
-            @click="typeFilter = ''"
-          >
-            {{ t('workloads.page.type.all') }}
-          </FilterChip>
-          <FilterChip
-            :active="typeFilter === 'swarm'"
-            @click="typeFilter = 'swarm'"
-          >
-            {{ t('workloads.page.type.swarm') }}
-          </FilterChip>
-          <FilterChip
-            :active="typeFilter === 'compose'"
-            @click="typeFilter = 'compose'"
-          >
-            {{ t('workloads.page.type.compose') }}
-          </FilterChip>
-          <FilterChip
-            :active="typeFilter === 'standalone'"
-            @click="typeFilter = 'standalone'"
-          >
-            {{ t('workloads.page.type.standalone') }}
-          </FilterChip>
-        </div>
-
-        <div
-          v-if="projects.length"
-          class="filter-chips filter-chips--row"
-          role="group"
-          :aria-label="t('workloads.page.projectFilterAriaLabel')"
-        >
-          <span class="fb-label">{{ t('workloads.page.project.label') }}</span>
-          <FilterChip
-            :active="projectFilter === ''"
-            @click="projectFilter = ''"
-          >
-            {{ t('workloads.page.project.all') }}
-          </FilterChip>
-          <FilterChip
-            v-for="project in projects"
-            :key="project"
-            :active="projectFilter === project"
-            @click="selectProject(project)"
-          >
-            {{ project }}
-          </FilterChip>
-        </div>
-
-        <div
-          v-if="groups.length"
-          class="filter-chips filter-chips--row"
-          role="group"
-          :aria-label="t('workloads.page.groupFilterAriaLabel')"
-        >
-          <span class="fb-label">{{ t('workloads.page.group.label') }}</span>
-          <FilterChip
-            :active="groupFilter === ''"
-            @click="groupFilter = ''"
-          >
-            {{ t('workloads.page.group.all') }}
-          </FilterChip>
-          <FilterChip
-            v-for="group in groups"
-            :key="group"
-            :active="groupFilter === group"
-            @click="selectGroup(group)"
-          >
-            {{ group }}
-          </FilterChip>
+        <!-- No per-option counts on these three, unlike the facets on Containers, Nodes and
+             Activity: this list is filtered and paginated server-side, so the only rows the browser
+             holds are the current page. A count taken from one page would describe the page while
+             appearing to describe the cluster, and a wrong number is worse than no number. -->
+        <div class="filter-facets">
+          <FacetChip
+            v-model="typeFilter"
+            :label="t('workloads.page.typeFilterAriaLabel')"
+            :all-label="t('workloads.page.type.all')"
+            :options="typeOptions"
+          />
+          <FacetChip
+            v-if="projects.length"
+            v-model="projectFilter"
+            :label="t('workloads.page.projectFilterAriaLabel')"
+            :all-label="t('workloads.page.project.all')"
+            :options="projectOptions"
+          />
+          <!-- Absent when nothing declares a group: an empty picker filters nothing. -->
+          <FacetChip
+            v-if="groups.length"
+            v-model="groupFilter"
+            :label="t('workloads.page.groupFilterAriaLabel')"
+            :all-label="t('workloads.page.group.all')"
+            :options="groupOptions"
+          />
         </div>
       </FilterSheet>
-
-      <span class="fb-count">
-        {{ workloads.length }} {{ t('common.of') }} {{ total }}
-      </span>
-    </div>
+    </FilterBar>
 
     <template v-if="isPending">
       <div class="cardgrid">
@@ -504,41 +458,13 @@ function loadMore() {
   margin: 0;
 }
 
-.filterbar {
+/* The three facets sit together after the quick-filter axis, and wrap as a unit rather than
+   letting one chip strand itself on a line of its own. */
+.filter-facets {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-3-5);
   flex-wrap: wrap;
-}
-
-.filter-chips {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-/* Type and Project stay rows of their own on a wide viewport (workloads.md), while living in the
-   same bar the sheet collapses on a phone: a full-width basis forces the line break, and the order
-   keeps the "n of m" tally on the search line where the bar diagram in that doc puts it. Inside the
-   sheet the body is a column, so neither applies. */
-@media (min-width: 769px) {
-  .filter-chips--row {
-    flex-basis: 100%;
-    order: 1;
-    margin-bottom: var(--space-1);
-  }
-}
-
-.fb-count {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  margin-left: auto;
-}
-
-.fb-label {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
 }
 
 .group {
