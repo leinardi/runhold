@@ -28,6 +28,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"testing"
@@ -41,6 +42,7 @@ import (
 	"github.com/docker/go-connections/nat"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
+	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/google/go-containerregistry/pkg/v1/empty"
 	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
@@ -50,6 +52,13 @@ import (
 
 	"github.com/leinardi/runhold/internal/testenv"
 )
+
+// quietRegistry is the in-process registry the digest and release cases serve images from, with
+// its request log discarded. It logs every GET /v2/... it answers to stderr otherwise, which is
+// several hundred lines per suite run and buries the output that a failing case actually needs.
+func quietRegistry() http.Handler {
+	return gcrreg.New(gcrreg.Logger(log.New(io.Discard, "", 0)))
+}
 
 // registryImage serves the private registry these cases push to and pull from.
 //

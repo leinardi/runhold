@@ -31,7 +31,6 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
-	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -54,7 +53,7 @@ var releaseTags = []string{"1.2.3", "1.2.4", "1.3.0", "2.0.0", "1.2.5-rc1", "lat
 func TestRelease_Detection(t *testing.T) {
 	requireCluster(t)
 
-	regSrv := httptest.NewServer(gcrreg.New())
+	regSrv := httptest.NewServer(quietRegistry())
 	t.Cleanup(regSrv.Close)
 
 	regAddr := strings.TrimPrefix(regSrv.URL, "http://")
@@ -302,7 +301,7 @@ func TestRelease_PrivateRegistry(t *testing.T) {
 	// One registry, two front doors: pushes go in unauthenticated, and everything the controller
 	// does goes through the door that demands a credential. Storage is keyed by repository path,
 	// so both see the same repository.
-	reg := gcrreg.New()
+	reg := quietRegistry()
 
 	pushSrv := httptest.NewServer(reg)
 	t.Cleanup(pushSrv.Close)

@@ -30,7 +30,6 @@ import (
 	"testing"
 
 	rawdocker "github.com/docker/docker/client"
-	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -289,7 +288,7 @@ func TestPrune_ScheduledJob(t *testing.T) {
 func TestPrune_LockedByDigestRefresh(t *testing.T) {
 	requireCluster(t)
 
-	regSrv := httptest.NewServer(gcrreg.New())
+	regSrv := httptest.NewServer(quietRegistry())
 	t.Cleanup(regSrv.Close)
 	regAddr := strings.TrimPrefix(regSrv.URL, "http://")
 

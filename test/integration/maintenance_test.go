@@ -31,7 +31,6 @@ import (
 
 	dockerswarm "github.com/docker/docker/api/types/swarm"
 	rawdocker "github.com/docker/docker/client"
-	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -53,7 +52,7 @@ import (
 func TestMaintenance_Jobs(t *testing.T) {
 	requireCluster(t)
 
-	regSrv := httptest.NewServer(gcrreg.New())
+	regSrv := httptest.NewServer(quietRegistry())
 	t.Cleanup(regSrv.Close)
 	regAddr := strings.TrimPrefix(regSrv.URL, "http://")
 

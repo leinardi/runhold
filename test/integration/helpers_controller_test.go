@@ -47,6 +47,8 @@ const (
 	testBootstrapToken = "e2e-bootstrap-token"
 	inventoryWait      = 30 * time.Second
 	inventoryTick      = 500 * time.Millisecond
+	// cleanupTimeout bounds each controller cleanup step that takes a context of its own.
+	cleanupTimeout = 10 * time.Second
 )
 
 // ctrlFixture is an in-process controller + HTTP client for e2e assertions.
@@ -154,11 +156,45 @@ func newController(t *testing.T, opts *controllerOpts) (*ctrlFixture, *server.Se
 		registry.New(credStore, 0),
 	)
 
+	// Registered before testSrv.Close so t.Cleanup runs them after it (LIFO), and after the DB's
+	// own cleanup so they run before it. The resulting order is: agent cancel (registered later
+	// still, by launchAgent), testSrv.Close, drain, terminal stop, DB close.
+	//
+	// It has to be this order. A session's teardown — the offline status write, the compose
+	// capability clear, the log-stream cleanup and the terminal-sink disconnects that queue a
+	// terminal.end audit record — runs in the hijacked WebSocket handler goroutine, and
+	// httptest.Server.Close does not wait for hijacked connections. Without the drain, all of that
+	// races sqlDB.Close and surfaces as "sql: database is closed" warnings and lost audit records.
+	//
+	// testSrv.Close still goes first: ConnectHandler authenticates (a DB read) before
+	// websocket.Accept, so an agent redial in flight is not yet drainable. Close refuses new
+	// connections and waits for every non-hijacked handler to return, which closes that window;
+	// the drain then covers the hijacked ones. StopTerminal runs after the drain so every sink
+	// disconnect has already fired and Manager.Close's audit drain covers the terminal.end records
+	// it produces. Each cleanup builds its own context: t.Context() is already canceled by the time
+	// cleanups run.
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+
+		srv.StopTerminal(ctx)
+	})
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+
+		drainErr := srv.DrainAgentSessions(ctx)
+		if drainErr != nil {
+			t.Logf("cleanup: drain agent sessions: %v", drainErr)
+		}
+	})
+
 	testSrv := httptest.NewServer(srv.Handler())
 	t.Cleanup(testSrv.Close)
 
 	// Registered after the server's own cleanup so t.Cleanup runs them LIFO: notifications stop
-	// first, then maintenance, then the server, then the DB.
+	// first, then maintenance, then the server, then the drain, the terminal manager and the DB.
 	if opts.startMaintenance {
 		srv.StartMaintenance(context.Background())
 		t.Cleanup(func() {
