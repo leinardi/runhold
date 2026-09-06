@@ -23,18 +23,137 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/docker/docker/api/types/container"
 	rawdocker "github.com/docker/docker/client"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/test/integration/fixtures"
 )
 
-// TestE2E_V0_7_ContainerStateInventory pins the two container facts a list response does not carry:
+// TestInventory_NodesAndAudit verifies that an agent connects, sends inventory,
+// and the audit endpoints reflect recorded events.
+func TestInventory_NodesAndAudit(t *testing.T) {
+	requireCluster(t)
+
+	fix := newController(t, testBootstrapToken)
+
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	// Wait for the agent to appear in /api/agents.
+	agentUp := poll(t, inventoryWait, func() bool {
+		var result []map[string]any
+
+		fix.get(t, "/api/agents", &result)
+
+		return len(result) > 0
+	})
+
+	require.True(t, agentUp, "agent must appear in /api/agents within %s", inventoryWait)
+
+	t.Run("nodes_populated", func(subT *testing.T) {
+		ok := poll(subT, inventoryWait, func() bool {
+			var result []map[string]any
+
+			fix.get(subT, "/api/nodes", &result)
+
+			return len(result) > 0
+		})
+
+		assert.True(subT, ok, "nodes inventory must be populated")
+	})
+
+	t.Run("audit_list_after_debug_event", func(subT *testing.T) {
+		status, _ := fix.request(subT, http.MethodPost, "/api/_debug/audit", nil)
+		require.Equal(subT, http.StatusCreated, status, "debug audit write")
+
+		var result struct {
+			Events []struct {
+				OperationID string `json:"operationId"`
+			} `json:"events"`
+			Meta struct {
+				Total int `json:"total"`
+			} `json:"meta"`
+		}
+
+		fix.get(subT, "/api/audit", &result)
+		assert.Greater(subT, result.Meta.Total, 0)
+	})
+
+	t.Run("audit_get_by_operation_id", func(subT *testing.T) {
+		// Record one more debug event so we have something to fetch.
+		status, _ := fix.request(subT, http.MethodPost, "/api/_debug/audit", nil)
+		require.Equal(subT, http.StatusCreated, status)
+
+		var listResult struct {
+			Events []struct {
+				OperationID string `json:"operationId"`
+			} `json:"events"`
+		}
+
+		fix.get(subT, "/api/audit", &listResult)
+		require.NotEmpty(subT, listResult.Events)
+
+		opID := listResult.Events[0].OperationID
+		status = fix.get(subT, "/api/audit/"+opID, nil)
+		assert.Equal(subT, http.StatusOK, status, "GET /api/audit/%s", opID)
+	})
+
+	t.Run("audit_not_found_returns_404", func(subT *testing.T) {
+		status := fix.get(subT, "/api/audit/nonexistent-op-id", nil)
+		assert.Equal(subT, http.StatusNotFound, status)
+	})
+
+	t.Run("audit_filter_by_actor", func(subT *testing.T) {
+		var result struct {
+			Events []map[string]any `json:"events"`
+			Meta   struct {
+				Total int `json:"total"`
+			} `json:"meta"`
+		}
+
+		fix.get(subT, "/api/audit?actor=debug", &result)
+		// The debug endpoint writes actor="debug"; ensure filter works.
+		for _, evt := range result.Events {
+			assert.Equal(subT, "debug", evt["actor"])
+		}
+	})
+}
+
+// TestInventory_Read verifies that all inventory list endpoints return 200.
+func TestInventory_Read(t *testing.T) {
+	requireCluster(t)
+
+	fix := newController(t, testBootstrapToken)
+
+	endpoints := []string{
+		"/api/nodes",
+		"/api/services",
+		"/api/tasks",
+		"/api/containers",
+		"/api/networks",
+		"/api/volumes",
+		"/api/configs",
+		"/api/secrets",
+	}
+
+	for _, ep := range endpoints {
+		ep := ep
+		t.Run(fmt.Sprintf("GET_%s_returns_200", ep), func(subT *testing.T) {
+			status := fix.get(subT, ep, nil)
+			assert.Equal(subT, http.StatusOK, status)
+		})
+	}
+}
+
+// TestInventory_ContainerState pins the two container facts a list response does not carry:
 // the healthcheck verdict and the restart counter.
 //
 // Both are read from a per-container inspect, and there is no unit test that can prove it — the
@@ -42,7 +161,7 @@ import (
 // container that is unhealthy, and one that is restarting now rather than one that restarted once
 // months ago; if either field silently stayed at its zero value, both of those problems would
 // simply never be reported, and every test below the engine would still pass.
-func TestE2E_V0_7_ContainerStateInventory(t *testing.T) {
+func TestInventory_ContainerState(t *testing.T) {
 	requireCluster(t)
 
 	rawCli, err := rawdocker.NewClientWithOpts(
@@ -90,20 +209,6 @@ func TestE2E_V0_7_ContainerStateInventory(t *testing.T) {
 	require.True(t, settled,
 		"inventory must report health and restart count within %s; got health=%q restartCount=%d",
 		stateWait, health.HealthStatus, restarts.RestartCount)
-}
-
-// containerByID finds one container in an inventory listing.
-func containerByID(
-	listed []dockerclient.ContainerInfo,
-	id string,
-) (dockerclient.ContainerInfo, bool) {
-	for idx := range listed {
-		if listed[idx].ContainerID == id {
-			return listed[idx], true
-		}
-	}
-
-	return dockerclient.ContainerInfo{}, false
 }
 
 // createHealthcheckedContainer starts a container whose healthcheck always passes, so its verdict

@@ -1,0 +1,431 @@
+//go:build integration
+
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package integration_test
+
+import (
+	"context"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/api/types/swarm"
+	rawdocker "github.com/docker/docker/client"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/leinardi/runhold/internal/dockerclient"
+	"github.com/leinardi/runhold/internal/testenv"
+	"github.com/leinardi/runhold/test/integration/fixtures"
+)
+
+const alpineImage = "alpine:3.19"
+
+// distrolessImage is a genuinely shell-less image (FROM scratch, single static binary) used to
+// test the real distroless/no-shell terminal path. Its default entrypoint blocks forever with no
+// config needed, so it works as a deploy target with no Command override.
+const distrolessImage = "registry.k8s.io/pause:3.9"
+
+// containerRegisterWait bounds how long a freshly (re-)enrolled agent's inventory snapshot takes
+// to reach the controller. It's more generous than the shared inventoryWait because the terminal
+// tests enroll a fresh agent per subtest (one per TerminalConfig variant), and repeated Swarm
+// service/task churn against a single DinD manager measurably slows each subsequent snapshot.
+const containerRegisterWait = 60 * time.Second
+
+// clusterClient is a Docker client for the cluster manager's daemon.
+func clusterClient(t *testing.T) *rawdocker.Client {
+	t.Helper()
+
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err, "create a Docker client for the cluster manager")
+	t.Cleanup(func() { _ = cli.Close() })
+
+	return cli
+}
+
+// deployService creates a single-replica service running image with cmd, optionally with a
+// non-default log driver. When cmd is set it is expected to end in a long sleep so the task
+// stays Running for the duration of the test regardless of Swarm's restart policy.
+func deployService(
+	t *testing.T,
+	cl *testenv.Cluster,
+	baseName, imageRef string,
+	cmd []string,
+	logDriver string,
+) string {
+	t.Helper()
+
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cl.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
+	t.Cleanup(func() { _ = cli.Close() })
+
+	replicas := uint64(1)
+	taskSpec := swarm.TaskSpec{
+		ContainerSpec: &swarm.ContainerSpec{Image: imageRef, Command: cmd},
+		// Every caller enrolls its agent against cluster.Manager.DockerHost only (see
+		// setupTerminalController in terminal_test.go and launchAgent in
+		// helpers_agent_test.go), so a task scheduled onto a worker node
+		// is invisible to that agent's local container list — it never appears in
+		// /api/containers no matter how long waitControllerHasContainer polls. Pin to the
+		// manager so scheduling is deterministic instead of failing ~2/3 of the time on this
+		// 1-manager/2-worker test cluster.
+		Placement: &swarm.Placement{Constraints: []string{"node.role==manager"}},
+	}
+
+	if logDriver != "" {
+		taskSpec.LogDriver = &swarm.Driver{Name: logDriver}
+	}
+
+	spec := swarm.ServiceSpec{
+		Annotations: swarm.Annotations{
+			Name:   testenv.ResourceName(cl.Spec.EnvID, baseName),
+			Labels: map[string]string{testenv.LabelEnvID: cl.Spec.EnvID},
+		},
+		TaskTemplate: taskSpec,
+		Mode: swarm.ServiceMode{
+			Replicated: &swarm.ReplicatedService{Replicas: &replicas},
+		},
+	}
+
+	resp, err := cli.ServiceCreate(t.Context(), spec, swarm.ServiceCreateOptions{})
+	require.NoError(t, err, "create service %q", spec.Name)
+
+	svcID := resp.ID
+	t.Cleanup(func() {
+		rmErr := cli.ServiceRemove(context.Background(), svcID)
+		if rmErr != nil {
+			t.Logf("cleanup: remove service %s: %v", svcID, rmErr)
+
+			return
+		}
+
+		// Wait for Swarm to fully reap the service's tasks before returning: a task lingering
+		// past ServiceRemove references a service row that will never exist in the next
+		// subtest's fresh DB, which fails inventory-snapshot FK validation (tasks upsert before
+		// containers — see hub.snapshotSteps) and can starve that subtest's container lookup.
+		removeDeadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(removeDeadline) {
+			tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{
+				Filters: filters.NewArgs(filters.Arg("service", svcID)),
+			})
+			if listErr == nil && len(tasks) == 0 {
+				return
+			}
+
+			time.Sleep(300 * time.Millisecond)
+		}
+
+		t.Logf("cleanup: tasks for service %s did not clear within 20s", svcID)
+	})
+
+	return svcID
+}
+
+// waitContainerID polls the Docker engine directly until serviceID has a Running task with a
+// container ID, and returns that container ID.
+func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string {
+	t.Helper()
+
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cl.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err)
+	defer func() { _ = cli.Close() }()
+
+	var containerID string
+
+	ok := poll(t, containerRegisterWait, func() bool {
+		tasks, listErr := cli.TaskList(t.Context(), swarm.TaskListOptions{
+			Filters: filters.NewArgs(filters.Arg("service", serviceID)),
+		})
+		if listErr != nil {
+			return false
+		}
+
+		for _, task := range tasks {
+			if task.Status.State == swarm.TaskStateRunning &&
+				task.Status.ContainerStatus != nil &&
+				task.Status.ContainerStatus.ContainerID != "" {
+				containerID = task.Status.ContainerStatus.ContainerID
+
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(
+		t,
+		ok,
+		"service %s: container did not reach running state within %s",
+		serviceID,
+		containerRegisterWait,
+	)
+
+	return containerID
+}
+
+// waitDockerLogsContain polls the container's raw Docker logs directly (bypassing Runhold)
+// until substr appears, confirming the container has actually written the expected output.
+func waitDockerLogsContain(t *testing.T, cl *testenv.Cluster, containerID, substr string) {
+	t.Helper()
+
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cl.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err)
+	defer func() { _ = cli.Close() }()
+
+	ok := poll(t, containerRegisterWait, func() bool {
+		reader, logErr := cli.ContainerLogs(t.Context(), containerID, container.LogsOptions{
+			ShowStdout: true,
+			Tail:       "all",
+		})
+		if logErr != nil {
+			return false
+		}
+		defer func() { _ = reader.Close() }()
+
+		data, readErr := io.ReadAll(reader)
+
+		return readErr == nil && strings.Contains(string(data), substr)
+	})
+	require.True(
+		t,
+		ok,
+		"container %s logs did not contain %q within %s",
+		containerID,
+		substr,
+		containerRegisterWait,
+	)
+}
+
+// waitControllerHasContainer polls the controller's own inventory until containerID has been
+// collected by the agent.
+func waitControllerHasContainer(t *testing.T, fix *ctrlFixture, containerID string) {
+	t.Helper()
+
+	ok := poll(t, containerRegisterWait, func() bool {
+		var result struct {
+			Items []struct {
+				ContainerID string `json:"containerId"`
+			} `json:"items"`
+		}
+
+		fix.get(t, "/api/containers", &result)
+
+		for _, item := range result.Items {
+			if item.ContainerID == containerID {
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(
+		t,
+		ok,
+		"container %s must appear in /api/containers within %s",
+		containerID,
+		containerRegisterWait,
+	)
+}
+
+// containerByID finds one container in an inventory listing.
+func containerByID(
+	listed []dockerclient.ContainerInfo,
+	id string,
+) (dockerclient.ContainerInfo, bool) {
+	for idx := range listed {
+		if listed[idx].ContainerID == id {
+			return listed[idx], true
+		}
+	}
+
+	return dockerclient.ContainerInfo{}, false
+}
+
+// pullTestImage pulls ref into the Docker daemon reachable via cli, draining the pull stream to
+// completion. Idempotent — a no-op layer check if the image is already present.
+func pullTestImage(t *testing.T, cli *rawdocker.Client, ref string) {
+	t.Helper()
+
+	rc, err := cli.ImagePull(t.Context(), ref, image.PullOptions{})
+	require.NoError(t, err, "pull image %q", ref)
+
+	defer func() { _ = rc.Close() }()
+
+	_, err = io.Copy(io.Discard, rc)
+	require.NoError(t, err, "drain image pull stream for %q", ref)
+}
+
+// createStoppedContainer creates and starts then stops a container from the shared nginx test
+// image, applying extraLabels, and registers t.Cleanup to force-remove it. The returned container
+// sits in the "exited" state — a prune candidate unless extraLabels marks it protected.
+func createStoppedContainer(
+	t *testing.T,
+	cli *rawdocker.Client,
+	name string,
+	extraLabels map[string]string,
+) string {
+	t.Helper()
+
+	pullTestImage(t, cli, fixtures.NginxReplicatedImage)
+
+	ctx := t.Context()
+
+	resp, err := cli.ContainerCreate(
+		ctx,
+		&container.Config{Image: fixtures.NginxReplicatedImage, Labels: extraLabels},
+		nil, nil, nil,
+		testenv.ResourceName(cluster.Spec.EnvID, name),
+	)
+	require.NoError(t, err, "create container %q", name)
+	t.Cleanup(func() {
+		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	})
+
+	require.NoError(
+		t,
+		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
+		"start container %q",
+		name,
+	)
+
+	stopTimeout := 1
+	require.NoError(
+		t,
+		cli.ContainerStop(ctx, resp.ID, container.StopOptions{Timeout: &stopTimeout}),
+		"stop container %q", name,
+	)
+
+	return resp.ID
+}
+
+// createDanglingImage commits a throwaway container (never tagged, so the result is dangling —
+// exactly what "docker image prune" targets) and registers t.Cleanup to force-remove it. The
+// throwaway container writes a few MB into its writable layer before being committed: an
+// unmodified commit shares every layer with the still-tagged base image and would let the daemon
+// reclaim ~0 bytes on removal, making a real-run SpaceReclaimed>0 assertion flaky.
+func createDanglingImage(t *testing.T, cli *rawdocker.Client) string {
+	t.Helper()
+
+	pullTestImage(t, cli, fixtures.NginxReplicatedImage)
+
+	ctx := t.Context()
+
+	resp, err := cli.ContainerCreate(
+		ctx,
+		&container.Config{
+			Image: fixtures.NginxReplicatedImage,
+			Cmd:   []string{"sh", "-c", "dd if=/dev/zero of=/prune-marker bs=1M count=2"},
+		},
+		nil, nil, nil,
+		testenv.ResourceName(cluster.Spec.EnvID, "prune-dangling-src"),
+	)
+	require.NoError(t, err, "create throwaway container for image commit")
+	t.Cleanup(func() {
+		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+	})
+
+	require.NoError(
+		t,
+		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
+		"start throwaway container",
+	)
+
+	waitCh, waitErrCh := cli.ContainerWait(ctx, resp.ID, container.WaitConditionNotRunning)
+	select {
+	case <-waitCh:
+	case waitErr := <-waitErrCh:
+		require.NoError(t, waitErr, "wait for throwaway container to write its marker file")
+	case <-time.After(30 * time.Second):
+		t.Fatal("throwaway container did not exit before writing its marker file")
+	}
+
+	commit, err := cli.ContainerCommit(ctx, resp.ID, container.CommitOptions{})
+	require.NoError(t, err, "commit throwaway container to a dangling image")
+
+	require.NoError(
+		t,
+		cli.ContainerRemove(ctx, resp.ID, container.RemoveOptions{Force: true}),
+		"remove throwaway container after commit",
+	)
+
+	t.Cleanup(func() {
+		_, _ = cli.ImageRemove(context.Background(), commit.ID, image.RemoveOptions{Force: true})
+	})
+
+	return commit.ID
+}
+
+// assertContainerExists inspects containerID and asserts it exists (or has been removed).
+func assertContainerExists(
+	t *testing.T,
+	cli *rawdocker.Client,
+	containerID string,
+	wantExists bool,
+) {
+	t.Helper()
+
+	_, err := cli.ContainerInspect(t.Context(), containerID)
+	if wantExists {
+		assert.NoError(t, err, "container %s must still exist", containerID)
+	} else {
+		assert.True(
+			t,
+			rawdocker.IsErrNotFound(err),
+			"container %s must have been removed, got err=%v",
+			containerID,
+			err,
+		)
+	}
+}
+
+// assertImageExists inspects imageID and asserts it exists (or has been removed).
+func assertImageExists(t *testing.T, cli *rawdocker.Client, imageID string, wantExists bool) {
+	t.Helper()
+
+	_, err := cli.ImageInspect(t.Context(), imageID)
+	if wantExists {
+		assert.NoError(t, err, "image %s must still exist", imageID)
+	} else {
+		assert.True(
+			t,
+			rawdocker.IsErrNotFound(err),
+			"image %s must have been removed, got err=%v",
+			imageID,
+			err,
+		)
+	}
+}

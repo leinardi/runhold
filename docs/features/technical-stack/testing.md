@@ -21,6 +21,41 @@ Use Go tests for:
 Integration tests use a two-tier harness that provisions real multi-node Docker
 Swarm clusters from Go test code (`test/integration/`, `//go:build integration`).
 
+### Layout
+
+One flat `integration_test` package sharing a single cluster brought up by
+`TestMain`. Files are named by the domain they cover, not by the milestone that
+introduced them, and tests are named `Test<Domain>_<Case>` so `RUN='^TestPrune_'`
+selects a domain wherever its cases live.
+
+| File | Covers |
+| --- | --- |
+| `main_test.go` | Cluster bring-up / teardown for the whole package |
+| `cluster_smoke_test.go` | The harness itself: nodes ready, Swarm formed |
+| `enrollment_test.go` | Health endpoints, agent enrollment |
+| `auth_test.go` | Viewer/admin RBAC, API tokens |
+| `agent_health_test.go` | Docker unavailable at startup, liveness ping/pong |
+| `inventory_test.go` | Node/container inventory, container state, audit rows |
+| `container_actions_test.go` | Restart / remove, protect-label guards |
+| `stream_test.go` | Browser event stream, Docker event stream |
+| `logs_test.go` | Log streaming: tail, since/until, driver |
+| `stats_test.go` | On-demand CPU/Mem |
+| `terminal_test.go` | Browser terminal exec |
+| `terminal_sessions_test.go` | Detached sessions: resume, takeover, idle timeout |
+| `digest_refresh_test.go` | Same-reference digest refresh on Swarm services |
+| `compose_refresh_test.go` | Compose digest refresh through a real agent |
+| `compose_cli_test.go` | What the pinned Compose plugin actually does |
+| `compose_credentials_test.go` | Private-registry credentials for Compose |
+| `maintenance_test.go` | Scheduled maintenance jobs |
+| `prune_test.go` | Scheduled and node-scoped prune |
+| `notifications_test.go` | Webhook routes, batching, dedup |
+| `audit_sink_test.go` | Audit webhook sink |
+| `release_test.go` | Release detection, private registries |
+| `workloads_test.go` | Compose workload projection |
+| `resource_consumers_test.go` | Network/volume consumers |
+| `resource_removal_test.go` | Resource removal endpoints |
+| `helpers_*_test.go` | Shared fixtures: cluster, controller, agent, docker, registry, compose, webhook, maintenance payloads |
+
 ### Tier 1 — DinD (default, CI)
 
 Privileged `docker:dind` containers on the host Docker daemon, connected via a
@@ -28,8 +63,9 @@ shared user-defined bridge network. Fast (~30 s bring-up), no nested
 virtualisation required, runs on standard GitHub `ubuntu-latest` runners.
 
 ```bash
-make go-test-integration              # 1 manager + 2 workers, DinD
-make go-test-integration RUN=TestFoo  # single test
+make go-test-integration                          # 1 manager + 2 workers, DinD
+make go-test-integration RUN='^TestPrune_'        # one domain (RUN goes to go test -run)
+make go-test-integration RUN='^TestPrune_NodeOnRequest$'  # one test, anchored
 RUNHOLD_TEST_KEEP_ON_FAILURE=true make go-test-integration  # keep cluster on failure
 docker ps --filter label=runhold.it.envid   # inspect kept cluster
 make sweep-test-leaks                 # GC leaked containers from prior panics

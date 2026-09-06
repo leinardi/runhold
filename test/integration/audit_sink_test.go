@@ -37,10 +37,10 @@ import (
 	"github.com/leinardi/runhold/internal/server"
 )
 
-// TestE2E_V0_5_AuditWebhookSink drives the real controller audit path (busAuditor → SinkAuditor →
+// TestAudit_WebhookSink drives the real controller audit path (busAuditor → SinkAuditor →
 // dbAuditor): an audited operation is persisted, exported to an external webhook with a populated
 // operationId, and the sink's delivery health is surfaced on /readyz (security.md §5.7).
-func TestE2E_V0_5_AuditWebhookSink(t *testing.T) {
+func TestAudit_WebhookSink(t *testing.T) {
 	// _debug/audit is gated behind this env var (server.go) and never set in a real deployment;
 	// this test needs it to generate an audit row without driving a real mutating action.
 	t.Setenv("RUNHOLD_DEBUG_ENDPOINTS", "true")

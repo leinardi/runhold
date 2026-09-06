@@ -22,81 +22,26 @@
 package integration_test
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
+	"github.com/docker/docker/api/types/swarm"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/config"
+	"github.com/leinardi/runhold/internal/testenv"
 )
 
-// webhookPayload mirrors the JSON body internal/notify/webhook.go POSTs to a webhook channel.
-type webhookPayload struct {
-	Event        string    `json:"event"`
-	Severity     string    `json:"severity"`
-	ResourceType string    `json:"resourceType"`
-	ResourceID   string    `json:"resourceId"`
-	Summary      string    `json:"summary"`
-	Link         string    `json:"link"`
-	OccurredAt   time.Time `json:"occurredAt"`
-}
-
-// webhookSink is an httptest server that records every webhook POST it receives, safe for
-// concurrent use by the notifier's background consume goroutine.
-type webhookSink struct {
-	srv *httptest.Server
-
-	mu    sync.Mutex
-	calls []webhookPayload
-}
-
-func newWebhookSink(t *testing.T) *webhookSink {
-	t.Helper()
-
-	sink := &webhookSink{}
-	sink.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var payload webhookPayload
-
-		err := json.NewDecoder(r.Body).Decode(&payload)
-		if err == nil {
-			sink.mu.Lock()
-			sink.calls = append(sink.calls, payload)
-			sink.mu.Unlock()
-		}
-
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(sink.srv.Close)
-
-	return sink
-}
-
-func (sink *webhookSink) count() int {
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-
-	return len(sink.calls)
-}
-
-func (sink *webhookSink) last() webhookPayload {
-	sink.mu.Lock()
-	defer sink.mu.Unlock()
-
-	return sink.calls[len(sink.calls)-1]
-}
-
-// TestE2E_V0_4c_Notifications covers the v0.4c notification engine end-to-end: a maintenance job
+// TestNotifications_WebhookBatchAndDedup covers the v0.4c notification engine end-to-end: a maintenance job
 // run matching a configured webhook route delivers exactly one batched notification per run
 // (notifications.md "Notification Philosophy": batch, don't spam), carrying the canonical event
 // name and a run-report deep link — and a second run within the default dedup window produces no
 // additional delivery (notifications.md "Throttling and Deduplication").
-func TestE2E_V0_4c_Notifications(t *testing.T) {
+func TestNotifications_WebhookBatchAndDedup(t *testing.T) {
 	requireCluster(t)
 
 	sink := newWebhookSink(t)
@@ -198,4 +143,105 @@ func TestE2E_V0_4c_Notifications(t *testing.T) {
 			"a second prune.completed within the default 15m dedup window must not redeliver",
 		)
 	})
+}
+
+// forceServiceUpdateFailure updates a running service's image to a tag that cannot be pulled,
+// letting Swarm's own update supervisor (default FailureAction "pause" — no UpdateConfig is set
+// on the service spec) drive UpdateStatus.State from "updating" into "paused". This simulates an
+// operator/CI-triggered `docker service update` outside Runhold — exactly the runtime drift
+// service.update_failed detects (notifications.md, roadmap §16.5).
+func forceServiceUpdateFailure(t *testing.T, cl *testenv.Cluster, svcID string) {
+	t.Helper()
+
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cl.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
+	t.Cleanup(func() { _ = cli.Close() })
+
+	svc, _, err := cli.ServiceInspectWithRaw(t.Context(), svcID, swarm.ServiceInspectOptions{})
+	require.NoError(t, err, "inspect service %s", svcID)
+
+	svc.Spec.TaskTemplate.ContainerSpec.Image = "alpine:runhold-notify-test-missing-tag"
+
+	_, err = cli.ServiceUpdate(
+		t.Context(),
+		svcID,
+		svc.Version,
+		svc.Spec,
+		swarm.ServiceUpdateOptions{},
+	)
+	require.NoError(t, err, "update service %s to unpullable image", svcID)
+}
+
+// TestNotifications_ServiceUpdateFailed covers the v0.5 update/rollback forensics
+// notification path end-to-end (roadmap §16.5): the hub diffs each inventory snapshot's
+// swarm.UpdateStatus.State against the previously stored value (internal/transport/hub.
+// upsertService) and, on a genuine transition into Swarm's own "paused" failure state, publishes
+// service.update_failed to a configured webhook route.
+func TestNotifications_ServiceUpdateFailed(t *testing.T) {
+	requireCluster(t)
+
+	sink := newWebhookSink(t)
+
+	notifCfg := config.NotificationsConfig{
+		Channels: config.NotificationChannelsConfig{
+			Webhook: config.WebhookChannelConfig{Enabled: true, URL: sink.srv.URL},
+		},
+		Routes: []config.NotificationRouteConfig{
+			{
+				Match:  config.NotificationRouteMatch{Event: "service.update_failed"},
+				SendTo: []string{"webhook"},
+			},
+		},
+	}
+
+	fix, _ := newMaintenanceControllerWithNotifications(
+		t, testBootstrapToken, config.MaintenanceConfig{}, notifCfg,
+	)
+
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	nodesUp := poll(t, inventoryWait, func() bool {
+		var result []map[string]any
+
+		fix.get(t, "/api/nodes", &result)
+
+		return len(result) > 0
+	})
+	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+
+	svcID := deployService(
+		t, cluster, "wi2-update-failed", alpineImage, []string{"sleep", "3600"}, "",
+	)
+
+	servicesUp := poll(t, containerRegisterWait, func() bool {
+		var result struct {
+			Items []struct {
+				ServiceID string `json:"serviceId"`
+			} `json:"items"`
+		}
+
+		fix.get(t, "/api/services", &result)
+
+		return len(result.Items) > 0
+	})
+	require.True(
+		t, servicesUp, "service must appear in /api/services within %s", containerRegisterWait,
+	)
+
+	forceServiceUpdateFailure(t, cluster, svcID)
+
+	delivered := poll(t, containerRegisterWait, func() bool { return sink.count() >= 1 })
+	require.True(
+		t, delivered,
+		"webhook route must receive service.update_failed within %s", containerRegisterWait,
+	)
+
+	note := sink.last()
+	require.Equal(t, "service.update_failed", note.Event)
+	require.Equal(t, "service", note.ResourceType)
+	require.Equal(t, svcID, note.ResourceID)
 }

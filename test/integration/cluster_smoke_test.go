@@ -25,7 +25,7 @@ import (
 	"testing"
 
 	"github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -33,10 +33,10 @@ import (
 	"github.com/leinardi/runhold/test/integration/fixtures"
 )
 
-// TestSwarmSmoke is the acceptance test for the test harness itself.
+// TestCluster_SwarmSmoke is the acceptance test for the test harness itself.
 // It asserts that the cluster came up with the expected number of ready nodes
 // and that a replicated service can be deployed and run.
-func TestSwarmSmoke(t *testing.T) {
+func TestCluster_SwarmSmoke(t *testing.T) {
 	requireCluster(t)
 
 	t.Run("all_nodes_ready", func(subT *testing.T) {
@@ -58,9 +58,9 @@ func TestSwarmSmoke(t *testing.T) {
 func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 	t.Helper()
 
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(activeCluster.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
+	cli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(activeCluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create Docker client")
 	defer func() {
@@ -78,14 +78,5 @@ func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 	for _, node := range nodes {
 		assert.Equal(t, swarm.NodeStateReady, node.Status.State,
 			"node %s should be Ready", node.Description.Hostname)
-	}
-}
-
-// requireCluster skips the test if the shared cluster was not initialised.
-// This guards against running individual test functions without TestMain.
-func requireCluster(t *testing.T) {
-	t.Helper()
-	if cluster == nil {
-		t.Skip("cluster not initialised — run via go test -tags=integration")
 	}
 }

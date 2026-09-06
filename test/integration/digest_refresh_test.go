@@ -22,9 +22,6 @@
 package integration_test
 
 import (
-	"archive/tar"
-	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -32,21 +29,13 @@ import (
 	"testing"
 
 	dockerswarm "github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
-	"github.com/google/go-containerregistry/pkg/authn"
-	"github.com/google/go-containerregistry/pkg/name"
+	rawdocker "github.com/docker/docker/client"
 	gcrreg "github.com/google/go-containerregistry/pkg/registry"
-	"github.com/google/go-containerregistry/pkg/v1/empty"
-	"github.com/google/go-containerregistry/pkg/v1/mutate"
-	"github.com/google/go-containerregistry/pkg/v1/remote"
-	"github.com/google/go-containerregistry/pkg/v1/tarball"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/leinardi/runhold/internal/testenv"
 )
 
-// TestE2E_V0_2_RefreshDigest covers the v0.2 digest-refresh flows end-to-end:
+// TestDigestRefresh_SwarmService covers the v0.2 digest-refresh flows end-to-end:
 //
 //   - Happy path: mutable tag with a newer remote digest → 202 Accepted, audit event, history row.
 //   - Semver-pinned without override → 409 policy_blocked.
@@ -57,7 +46,7 @@ import (
 // imagecheck engine (go-containerregistry treats loopback as HTTP/insecure by default).
 // DinD nodes cannot reach this address, so Swarm tasks fail to pull — but ServiceUpdate
 // is a spec-only change (QueryRegistry=false) and succeeds independently.
-func TestE2E_V0_2_RefreshDigest(t *testing.T) {
+func TestDigestRefresh_SwarmService(t *testing.T) {
 	requireCluster(t)
 
 	// In-process OCI registry.
@@ -153,9 +142,9 @@ func TestE2E_V0_2_RefreshDigest(t *testing.T) {
 		// Assert the Docker service spec was actually updated to reference the new digest.
 		// ServiceUpdate is spec-only and does not require tasks to pull the image, so it
 		// succeeds even though DinD nodes cannot reach the in-process registry.
-		specCli, specCliErr := dockerclient.NewClientWithOpts(
-			dockerclient.WithHost(cluster.Manager.DockerHost),
-			dockerclient.WithAPIVersionNegotiation(),
+		specCli, specCliErr := rawdocker.NewClientWithOpts(
+			rawdocker.WithHost(cluster.Manager.DockerHost),
+			rawdocker.WithAPIVersionNegotiation(),
 		)
 		require.NoError(subT, specCliErr, "create docker client for spec assertion")
 		subT.Cleanup(func() { _ = specCli.Close() })
@@ -206,82 +195,6 @@ func TestE2E_V0_2_RefreshDigest(t *testing.T) {
 		)
 		assert.Equal(subT, "service.image_digest_refresh", auditRow["action"])
 	})
-}
-
-// pushTestImage creates a minimal OCI image with the given content as a single tar
-// layer, pushes it to imageRef, and returns the manifest digest ("sha256:...").
-// Calling it twice with different content under the same tag produces two distinct digests.
-func pushTestImage(t *testing.T, imageRef, content string) string {
-	t.Helper()
-
-	var buf bytes.Buffer
-	tw := tar.NewWriter(&buf)
-	data := []byte(content)
-	err := tw.WriteHeader(&tar.Header{Name: "content.txt", Size: int64(len(data)), Mode: 0o644})
-	require.NoError(t, err)
-	_, err = tw.Write(data)
-	require.NoError(t, err)
-	err = tw.Close()
-	require.NoError(t, err)
-
-	layer, err := tarball.LayerFromReader(&buf)
-	require.NoError(t, err)
-
-	img, err := mutate.AppendLayers(empty.Image, layer)
-	require.NoError(t, err)
-
-	ref, err := name.ParseReference(imageRef, name.Insecure)
-	require.NoError(t, err)
-
-	err = remote.Write(ref, img, remote.WithAuth(authn.Anonymous))
-	require.NoError(t, err)
-
-	digest, err := img.Digest()
-	require.NoError(t, err)
-
-	return digest.String()
-}
-
-// deploySwarmService creates a single-replica Swarm service inside the test cluster
-// with the given image reference. Does not wait for tasks to start — services pointing
-// at the in-process registry will fail to pull from within DinD, which is expected.
-// Returns the Docker service ID.
-func deploySwarmService(t *testing.T, cl *testenv.Cluster, imageRef, baseName string) string {
-	t.Helper()
-
-	cli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(cl.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
-	t.Cleanup(func() { _ = cli.Close() })
-
-	replicas := uint64(1)
-	spec := dockerswarm.ServiceSpec{
-		Annotations: dockerswarm.Annotations{
-			Name:   testenv.ResourceName(cl.Spec.EnvID, baseName),
-			Labels: map[string]string{testenv.LabelEnvID: cl.Spec.EnvID},
-		},
-		TaskTemplate: dockerswarm.TaskSpec{
-			ContainerSpec: &dockerswarm.ContainerSpec{Image: imageRef},
-		},
-		Mode: dockerswarm.ServiceMode{
-			Replicated: &dockerswarm.ReplicatedService{Replicas: &replicas},
-		},
-	}
-
-	resp, err := cli.ServiceCreate(t.Context(), spec, dockerswarm.ServiceCreateOptions{})
-	require.NoError(t, err, "create service %q", spec.Name)
-
-	svcID := resp.ID
-	t.Cleanup(func() {
-		rmErr := cli.ServiceRemove(context.Background(), svcID)
-		if rmErr != nil {
-			t.Logf("cleanup: remove service %s: %v", svcID, rmErr)
-		}
-	})
-
-	return svcID
 }
 
 // postRefreshOverride sends POST /api/services/{id}/refresh-digest with

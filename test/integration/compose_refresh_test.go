@@ -22,39 +22,23 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	dockersdk "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/agent/collector"
-	"github.com/leinardi/runhold/internal/agent/composerefresh"
-	"github.com/leinardi/runhold/internal/agent/composereport"
-	"github.com/leinardi/runhold/internal/agent/dockerhealth"
-	"github.com/leinardi/runhold/internal/agent/executor"
-	"github.com/leinardi/runhold/internal/agent/logstream"
-	"github.com/leinardi/runhold/internal/agent/termsession"
 	"github.com/leinardi/runhold/internal/composeauth"
-	"github.com/leinardi/runhold/internal/composecli"
 	"github.com/leinardi/runhold/internal/composeprobe"
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/testenv"
-	agentTransport "github.com/leinardi/runhold/internal/transport/agent"
-	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
 // This file is the v0.6 acceptance case: an operator presses **Refresh digest** on a Compose
@@ -63,7 +47,7 @@ import (
 //
 // Everything below the API is the product's own code path — `internal/api/workloads`,
 // `internal/dispatcher`, `internal/agent/composerefresh`, `internal/composecli` — and the pinned
-// Compose plugin's own behaviour is established separately in `e2e_v0_6_compose_cli_test.go`. What
+// Compose plugin's own behaviour is established separately in `compose_cli_test.go`. What
 // this case adds is that the parts agree: the availability the projection advertises, the command
 // the endpoint echoes, the argv the node runs, the postcondition the agent verifies, the audit row
 // written under `compose_service`, and the digest the next inventory cycle reports.
@@ -93,7 +77,26 @@ const capabilityWait = 90 * time.Second
 // digest, and the whole assertion is that the digest moved.
 const refreshedImageBase = "busybox:1.37"
 
-func TestE2E_V0_6_ComposeDigestRefresh(t *testing.T) {
+type composeWorkloadJSON struct {
+	ID                   string   `json:"id"`
+	Type                 string   `json:"type"`
+	Name                 string   `json:"name"`
+	Project              *string  `json:"project"`
+	ImageRef             string   `json:"imageRef"`
+	ImageDigest          string   `json:"imageDigest"`
+	ImageState           string   `json:"imageState"`
+	ReplicasRunning      *int64   `json:"replicasRunning"`
+	RefreshCommand       []string `json:"refreshCommand"`
+	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
+}
+
+type composeWorkloadListJSON struct {
+	Items []composeWorkloadJSON `json:"items"`
+}
+
+// --- Tests -------------------------------------------------------------------------------------
+
+func TestCompose_DigestRefresh(t *testing.T) {
 	requireCluster(t)
 
 	// The agent under test is this process. A containerized test runner would have to prove path
@@ -264,18 +267,18 @@ func TestE2E_V0_6_ComposeDigestRefresh(t *testing.T) {
 		"the Compose file must be byte-identical after a refresh")
 }
 
-// TestE2E_V0_6_ComposeRefreshRefusesAnUnconfiguredProject establishes the identity gate from the
+// TestCompose_RefreshRefusesUnconfiguredProject establishes the identity gate from the
 // outside: an explicit `compose_projects` entry is the only thing that makes a project refreshable,
 // and Compose's own labels corroborate rather than authorize (roadmap §16.6).
 //
 // It is the same running project as above, with the agent told nothing about it — so what is being
 // measured is the configuration and not the containers.
-func TestE2E_V0_6_ComposeRefreshRefusesAnUnconfiguredProject(t *testing.T) {
+func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 	requireCluster(t)
 
-	rawCli, err := dockersdk.NewClientWithOpts(
-		dockersdk.WithHost(cluster.Manager.DockerHost),
-		dockersdk.WithAPIVersionNegotiation(),
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create a raw Docker client for the cluster manager")
 	t.Cleanup(func() { _ = rawCli.Close() })
@@ -362,265 +365,7 @@ func reasonText(reason *string) string {
 	return *reason
 }
 
-// --- JSON shapes -------------------------------------------------------------------------------
-
-type composeWorkloadJSON struct {
-	ID                   string   `json:"id"`
-	Type                 string   `json:"type"`
-	Name                 string   `json:"name"`
-	Project              *string  `json:"project"`
-	ImageRef             string   `json:"imageRef"`
-	ImageDigest          string   `json:"imageDigest"`
-	ImageState           string   `json:"imageState"`
-	ReplicasRunning      *int64   `json:"replicasRunning"`
-	RefreshCommand       []string `json:"refreshCommand"`
-	RefreshBlockedReason *string  `json:"refreshBlockedReason"`
-}
-
-type composeWorkloadListJSON struct {
-	Items []composeWorkloadJSON `json:"items"`
-}
-
-// --- Harness -----------------------------------------------------------------------------------
-
-// unixProxy serves a Unix socket that forwards to the node's TCP daemon endpoint, and returns its
-// path.
-//
-// The DinD provider publishes each node's daemon over TCP, and a Compose refresh refuses any
-// endpoint it cannot pin a child process to. The socket is a genuine `unix://` endpoint in front of
-// the same daemon — the agent resolves it, the child inherits it, and both reach the node the
-// controller inspected.
-func unixProxy(t *testing.T, dockerHost string) string {
-	t.Helper()
-
-	upstream := strings.TrimPrefix(dockerHost, "tcp://")
-	require.NotEqual(
-		t,
-		dockerHost,
-		upstream,
-		"the cluster's daemon endpoint is not TCP: %s",
-		dockerHost,
-	)
-
-	// Not t.TempDir(): a Unix socket path is capped near 108 bytes on Linux, and a temp directory
-	// named after a long test path can exceed it.
-	dir, err := os.MkdirTemp("", "runhold-sock")
-	require.NoError(t, err, "create the socket directory")
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-
-	path := filepath.Join(dir, "docker.sock")
-
-	listener, err := net.Listen("unix", path)
-	require.NoError(t, err, "listen on %s", path)
-
-	var (
-		wg      sync.WaitGroup
-		mutex   sync.Mutex
-		closed  bool
-		closers []func()
-	)
-
-	// Cleanup closes **both** ends of every spliced connection. Closing only the accepted end is not
-	// enough: the copy that reads from the daemon would stay blocked on a read that never returns,
-	// because an idle stream sends nothing for the closed write to fail on — which is how a
-	// teardown becomes a seventeen-minute hang instead of a clean one.
-	t.Cleanup(func() {
-		_ = listener.Close()
-
-		mutex.Lock()
-		closed = true
-
-		for _, closeBoth := range closers {
-			closeBoth()
-		}
-
-		closers = nil
-		mutex.Unlock()
-		wg.Wait()
-	})
-
-	go func() {
-		for {
-			down, acceptErr := listener.Accept()
-			if acceptErr != nil {
-				// The listener was closed by cleanup; every other error would repeat forever.
-				return
-			}
-
-			up, dialErr := net.Dial("tcp", upstream)
-			if dialErr != nil {
-				_ = down.Close()
-
-				continue
-			}
-
-			closeBoth := func() {
-				_ = down.Close()
-				_ = up.Close()
-			}
-
-			mutex.Lock()
-
-			if closed {
-				mutex.Unlock()
-				closeBoth()
-
-				return
-			}
-
-			closers = append(closers, closeBoth)
-			mutex.Unlock()
-			wg.Add(1)
-
-			go func() {
-				defer wg.Done()
-				defer closeBoth()
-
-				splice(down, up)
-			}()
-		}
-	}()
-
-	return path
-}
-
-// splice copies bytes both ways until either side ends.
-func splice(down, up net.Conn) {
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-
-		_, _ = io.Copy(up, down)
-	}()
-
-	_, _ = io.Copy(down, up)
-	<-done
-}
-
-// launchComposeAgent runs an agent wired exactly as cmd/agent wires one, including the Compose
-// capability reporter and the dispatched-refresh handler.
-//
-// Duplicating that wiring is the point: the other integration cases run a deliberately reduced
-// agent, and one without a Compose reporter would advertise nothing and refuse every refresh — a
-// green test about a feature that was never reachable.
-func launchComposeAgent(
-	t *testing.T,
-	controllerURL, agentID, rawToken, dockerHost string,
-	projects map[string]config.ComposeProjectConfig,
-	dockerConfigDir string,
-) {
-	t.Helper()
-
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-
-	dockerCli, err := dockerclient.NewWithHost(dockerHost)
-	require.NoError(t, err, "agent docker client")
-	t.Cleanup(func() { _ = dockerCli.Close() })
-
-	info, err := dockerCli.Info(ctx)
-	require.NoError(t, err, "agent docker info")
-
-	hello := &wire.HelloPayload{
-		Hostname:        info.Hostname,
-		OS:              info.OS,
-		Arch:            info.Arch,
-		EngineVersion:   info.EngineVersion,
-		SwarmRole:       info.SwarmRole,
-		DockerAvailable: true,
-		// What this agent build says it speaks. Without it the controller reads the default 0 as a
-		// pre-v0.6 agent and refuses every Compose refresh with "upgrade the agent" — which is the
-		// correct answer to a claim this agent never made, and the wrong one about this build.
-		ProtocolVersion: wire.ProtocolVersion,
-	}
-
-	probe := dockerhealth.New(dockerCli)
-	go probe.Run(ctx)
-
-	// The agent runs natively here, so it has no container to inspect and passes no mount lookup —
-	// which is what DetectEnvironment expects of a native agent, and what makes path identity
-	// trivially true rather than unproven.
-	reporter := composereport.New(&composereport.Options{
-		Projects:        projects,
-		Run:             composeprobe.ExecRunner,
-		Root:            "/",
-		DockerConfigDir: dockerConfigDir,
-		DockerHost:      dockerCli.DaemonHost(),
-	})
-
-	refresher := composerefresh.New(&composerefresh.Options{
-		Projects:        projects,
-		Run:             composeprobe.ExecRunner,
-		Root:            "/",
-		DockerConfigDir: dockerConfigDir,
-		DockerHost:      dockerCli.DaemonHost(),
-		Node: &composecli.Node{
-			Observe: func(observeCtx context.Context) (*composecli.Facts, error) {
-				return observeNode(observeCtx, dockerCli)
-			},
-			Health: func(healthCtx context.Context, containerID string) (composecli.Health, error) {
-				health, healthErr := dockerCli.InspectContainerHealth(healthCtx, containerID)
-				if healthErr != nil {
-					return composecli.Health{}, fmt.Errorf(
-						"inspect container health: %w",
-						healthErr,
-					)
-				}
-
-				return composecli.Health{
-					Configured: health.Configured,
-					Status:     health.Status,
-					Running:    health.Running,
-				}, nil
-			},
-		},
-	})
-
-	coll := collector.New(dockerCli, probe)
-	exec := executor.New(dockerCli, coll.TriggerRefresh).WithComposeRefresh(refresher.Handle)
-
-	client := agentTransport.New(
-		controllerURL,
-		agentID,
-		rawToken,
-		hello,
-		probe,
-		coll,
-		exec,
-		logstream.New(dockerCli),
-		termsession.New(dockerCli),
-		nil,
-	).WithComposeCapability(reporter.Build).
-		WithComposeDeclarations(reporter.Declarations)
-
-	go client.Run(ctx)
-}
-
-// observeNode is one look at the node, read the way cmd/agent reads it.
-func observeNode(
-	ctx context.Context,
-	dockerCli *dockerclient.Client,
-) (*composecli.Facts, error) {
-	containers, err := dockerCli.ListContainers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list containers: %w", err)
-	}
-
-	networks, err := dockerCli.ListNetworks(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list networks: %w", err)
-	}
-
-	volumes, err := dockerCli.ListVolumes(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list volumes: %w", err)
-	}
-
-	return &composecli.Facts{Containers: containers, Networks: networks, Volumes: volumes}, nil
-}
-
-// --- Project and registry fixtures -------------------------------------------------------------
+// --- Project and Compose invocation fixtures -----------------------------------------------------
 
 // composeProjectFile is the project's declaration. Deliberately minimal: no bind mounts, because
 // the daemon that would resolve them runs on the DinD node while the files live on the test host,
@@ -661,43 +406,6 @@ func writeDockerConfig(t *testing.T) string {
 	require.NoError(t, err, "write the Docker config")
 
 	return dir
-}
-
-// pushAs tags a local image into the private registry under reference and pushes it, then forgets
-// the local tag so a later `--pull always` has to reach the registry.
-func pushAs(t *testing.T, cli *dockersdk.Client, base, reference string) {
-	t.Helper()
-
-	ctx, cancel := opCtx(registryWait)
-	defer cancel()
-
-	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)
-
-	pushPrivateImage(t, cli, reference)
-
-	removeImageIfPresent(t, cli, reference)
-}
-
-// pushOver publishes a *different* image behind a tag some container already runs, and then points
-// the node's local tag back at the image that container was created from.
-//
-// The restore is not cosmetic. Tagging is a local pointer, so retagging the reference would leave
-// the running container's own reference resolving to an image it is not — and Docker then reports
-// that container by image ID rather than by name, which the refresh preflight reads (correctly) as
-// an image-reference mismatch and refuses. The registry keeps the pushed image regardless; only the
-// local pointer is put back.
-func pushOver(t *testing.T, cli *dockersdk.Client, base, reference, restore string) {
-	t.Helper()
-
-	ctx, cancel := opCtx(registryWait)
-	defer cancel()
-
-	require.NoErrorf(t, cli.ImageTag(ctx, base, reference), "tag %s as %s", base, reference)
-
-	pushPrivateImage(t, cli, reference)
-
-	require.NoErrorf(t, cli.ImageTag(ctx, restore, reference),
-		"restore %s to %s", reference, restore)
 }
 
 // runCompose invokes the host's Compose plugin against the project, failing the test if it does not

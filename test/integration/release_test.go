@@ -35,11 +35,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 )
 
 // releaseTags is what the repository publishes: a running version, a newer patch, a newer minor, a
@@ -47,14 +44,14 @@ import (
 // version at all.
 var releaseTags = []string{"1.2.3", "1.2.4", "1.3.0", "2.0.0", "1.2.5-rc1", "latest"}
 
-// TestE2E_V0_7_Release drives release detection end to end against a real registry: a real
+// TestRelease_Detection drives release detection end to end against a real registry: a real
 // repository with real tags, listed over HTTP by the controller's own registry client, projected
 // onto the API a browser reads.
 //
 // It exists because every layer below it is tested with a fake tag lister. The one thing those
 // cannot prove is that the request Runhold actually sends is one a registry answers, and that what
 // comes back survives the whole path to the field an operator looks at.
-func TestE2E_V0_7_Release(t *testing.T) {
+func TestRelease_Detection(t *testing.T) {
 	requireCluster(t)
 
 	regSrv := httptest.NewServer(gcrreg.New())
@@ -285,7 +282,7 @@ func awaitReleaseDetected(
 	}
 }
 
-// TestE2E_V0_7_ReleasePrivateRegistry proves the credential path applies to tag listing, not only
+// TestRelease_PrivateRegistry proves the credential path applies to tag listing, not only
 // to digest resolution: an authenticated repository is listed when a credential is configured for
 // its host, and reports check-failed when none is.
 //
@@ -294,7 +291,7 @@ func awaitReleaseDetected(
 // loopback inside DinD — an address the controller, which runs in this test process, cannot reach
 // at all. Tag listing is controller-side work, so the registry has to be somewhere the controller
 // can actually talk to for the measurement to mean anything.
-func TestE2E_V0_7_ReleasePrivateRegistry(t *testing.T) {
+func TestRelease_PrivateRegistry(t *testing.T) {
 	requireCluster(t)
 
 	const (
@@ -362,22 +359,6 @@ func TestE2E_V0_7_ReleasePrivateRegistry(t *testing.T) {
 	})
 }
 
-// basicAuthRegistry gates a registry behind HTTP Basic, the scheme go-containerregistry falls back
-// to when a registry challenges without a token endpoint.
-func basicAuthRegistry(next http.Handler, user, password string) http.Handler {
-	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
-		gotUser, gotPassword, ok := req.BasicAuth()
-		if !ok || gotUser != user || gotPassword != password {
-			resp.Header().Set("WWW-Authenticate", `Basic realm="runhold"`)
-			resp.WriteHeader(http.StatusUnauthorized)
-
-			return
-		}
-
-		next.ServeHTTP(resp, req)
-	})
-}
-
 // seedReleaseService writes the service row directly: what this case measures is controller-side
 // tag listing, and routing it through a real deployment would add an agent, a Swarm rollout and a
 // pull that cannot succeed anyway, none of which the credential path depends on.
@@ -392,57 +373,4 @@ func seedReleaseService(t *testing.T, fix *ctrlFixture, serviceID, imageRef stri
 		CollectedAt: time.Now().UTC().Format(time.RFC3339),
 	})
 	require.NoError(t, err, "seed the service row")
-}
-
-// newControllerWithRegistries is newController with configured registry credentials, which is what
-// a credential-facing case needs and no other fixture provides.
-func newControllerWithRegistries(
-	t *testing.T,
-	registries []config.RegistryConfig,
-) *ctrlFixture {
-	t.Helper()
-
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-
-	credStore, err := registry.NewCredentialStore(registries)
-	require.NoError(t, err, "build the credential store")
-
-	hosts := make([]string, 0, len(registries))
-	for _, reg := range registries {
-		hosts = append(hosts, reg.Host)
-	}
-
-	srv := server.New(
-		config.ServerConfig{},
-		config.AuthConfig{BootstrapToken: testBootstrapToken},
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		config.MaintenanceConfig{},
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		config.NotificationsConfig{},
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		hosts,
-		audit.New(queries),
-		queries,
-		registry.New(credStore, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	return &ctrlFixture{
-		baseURL: testSrv.URL,
-		queries: queries,
-		client:  testSrv.Client(),
-	}
 }

@@ -28,25 +28,25 @@ import (
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/api/types/swarm"
 	"github.com/docker/docker/api/types/volume"
-	sdk "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/dockerclient"
 	"github.com/leinardi/runhold/internal/testenv"
 )
 
-// TestE2E_V0_6_ResourceRemoval covers v0.6 Phase 3's Docker-side removals against a real engine.
+// TestResources_Removal covers v0.6 Phase 3's Docker-side removals against a real engine.
 //
 // The unit tests in internal/removal prove the allowlist decides correctly; what only a real daemon
 // can prove is that internal/dockerclient asks it about the object's *live* facts and then honours
 // the answer — that a supported resource really is removed, and that an unsupported one is refused
 // before anything is attempted rather than sent to the daemon to fail.
-func TestE2E_V0_6_ResourceRemoval(t *testing.T) {
+func TestResources_Removal(t *testing.T) {
 	requireCluster(t)
 
-	rawCli, err := sdk.NewClientWithOpts(
-		sdk.WithHost(cluster.Manager.DockerHost),
-		sdk.WithAPIVersionNegotiation(),
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create raw Docker client for the cluster manager")
 	t.Cleanup(func() { _ = rawCli.Close() })
@@ -71,7 +71,7 @@ func TestE2E_V0_6_ResourceRemoval(t *testing.T) {
 // assertNetworkRemoval covers the three network outcomes: an unused bridge network is removed, a
 // predefined network is refused before anything is attempted, and a network with a live endpoint is
 // left to the daemon's own refusal.
-func assertNetworkRemoval(t *testing.T, rawCli *sdk.Client, runholdCli *dockerclient.Client) {
+func assertNetworkRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *dockerclient.Client) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -132,7 +132,7 @@ func assertNetworkRemoval(t *testing.T, rawCli *sdk.Client, runholdCli *dockercl
 // Note what the second half does and does not prove: Docker refuses to remove a mounted volume with
 // or without the force flag, so this case pins the reported behaviour, not the flag. The flag's
 // actual effect — reporting success for a volume that was already gone — is not observable here.
-func assertVolumeRemoval(t *testing.T, rawCli *sdk.Client, runholdCli *dockerclient.Client) {
+func assertVolumeRemoval(t *testing.T, rawCli *rawdocker.Client, runholdCli *dockerclient.Client) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -180,7 +180,11 @@ func assertVolumeRemoval(t *testing.T, rawCli *sdk.Client, runholdCli *dockercli
 // assertSwarmObjectRemoval covers configs and secrets, which are Swarm-only and always removable
 // through a manager. Their values are supplied here only to create the objects; nothing in Runhold
 // reads them back.
-func assertSwarmObjectRemoval(t *testing.T, rawCli *sdk.Client, runholdCli *dockerclient.Client) {
+func assertSwarmObjectRemoval(
+	t *testing.T,
+	rawCli *rawdocker.Client,
+	runholdCli *dockerclient.Client,
+) {
 	t.Helper()
 
 	ctx := t.Context()

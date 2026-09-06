@@ -30,7 +30,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/docker/docker/api/types/container"
-	dockerclient "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -61,7 +61,7 @@ type workloadListJSON struct {
 	Projects []string       `json:"projects"`
 }
 
-// TestE2E_V0_6_ComposeWorkloads is the acceptance case for v0.6 Phase 4, run against a real Docker
+// TestWorkloads_ComposeProjection is the acceptance case for v0.6 Phase 4, run against a real Docker
 // daemon rather than seeded rows.
 //
 // Compose containers are ordinary containers wearing Compose's labels — that is all the Engine
@@ -69,7 +69,7 @@ type workloadListJSON struct {
 // product meets it: two labelled containers on one node must become one workload with two
 // instances, addressable by the id the list hands out, actionable per instance through the
 // container endpoints, and marked stale the moment the agent that owns them goes away.
-func TestE2E_V0_6_ComposeWorkloads(t *testing.T) {
+func TestWorkloads_ComposeProjection(t *testing.T) {
 	requireCluster(t)
 
 	// Terminal enabled: a Compose instance's terminal is the container exec path, and a controller
@@ -83,9 +83,9 @@ func TestE2E_V0_6_ComposeWorkloads(t *testing.T) {
 		MaxSessionsPerAgent: 8,
 	})
 
-	rawCli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(cluster.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create raw Docker client for the cluster manager")
 	t.Cleanup(func() { _ = rawCli.Close() })
@@ -263,7 +263,7 @@ func findWorkload(t *testing.T, list workloadListJSON, name string) workloadJSON
 // identity has to run on a tag no policy rule preempts.
 func createComposeContainer(
 	t *testing.T,
-	cli *dockerclient.Client,
+	cli *rawdocker.Client,
 	name, project, service, image string,
 ) string {
 	t.Helper()

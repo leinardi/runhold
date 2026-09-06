@@ -22,171 +22,23 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	dockerswarm "github.com/docker/docker/api/types/swarm"
-	dockerclient "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/db"
-	"github.com/leinardi/runhold/internal/registry"
-	"github.com/leinardi/runhold/internal/server"
 )
 
-// prunePolicyPayload mirrors maintenance.PrunePolicySummary — the echoed prune policy on a job
-// listing or run report (see internal/maintenance/prune.go).
-type prunePolicyPayload struct {
-	Until      string `json:"until,omitempty"`
-	Containers bool   `json:"containers"`
-	Networks   bool   `json:"networks"`
-	Images     bool   `json:"images"`
-	BuildCache bool   `json:"buildCache"`
-	AllImages  bool   `json:"allImages"`
-	Volumes    bool   `json:"volumes"`
-}
-
-// pruneCategoryPayload mirrors dockerclient.PruneCategoryResult.
-type pruneCategoryPayload struct {
-	Count            int    `json:"count"`
-	SpaceReclaimed   uint64 `json:"spaceReclaimed"`
-	ProtectedSkipped int    `json:"protectedSkipped,omitempty"`
-}
-
-// pruneResultPayload mirrors dockerclient.PruneResult — the per-category prune outcome nested in
-// a prune job's TargetResult (see internal/maintenance/runner.go's TargetResult.Prune/PrunePlan).
-type pruneResultPayload struct {
-	Containers *pruneCategoryPayload `json:"containers,omitempty"`
-	Networks   *pruneCategoryPayload `json:"networks,omitempty"`
-	Images     *pruneCategoryPayload `json:"images,omitempty"`
-	BuildCache *pruneCategoryPayload `json:"buildCache,omitempty"`
-	Volumes    *pruneCategoryPayload `json:"volumes,omitempty"`
-}
-
-// maintenanceRunTargetPayload mirrors one entry of maintenance.RunReport.Targets
-// (internal/maintenance/runner.go's TargetResult) closely enough for e2e assertions.
-type maintenanceRunTargetPayload struct {
-	ServiceID string              `json:"serviceId"`
-	Service   string              `json:"service"`
-	Node      string              `json:"node,omitempty"`
-	Image     string              `json:"image"`
-	OldDigest string              `json:"oldDigest,omitempty"`
-	NewDigest string              `json:"newDigest,omitempty"`
-	Result    string              `json:"result"`
-	Detail    string              `json:"detail,omitempty"`
-	Prune     *pruneResultPayload `json:"prune,omitempty"`
-	PrunePlan *pruneResultPayload `json:"prunePlan,omitempty"`
-}
-
-// maintenanceRunPayload mirrors the MaintenanceRun API schema (api/openapi.yaml) closely enough
-// for e2e assertions — see internal/api/jobs/handler.go's maintenanceRunJSON for the source shape.
-type maintenanceRunPayload struct {
-	RunID     string  `json:"runId"`
-	JobName   string  `json:"jobName"`
-	JobType   string  `json:"jobType"`
-	Trigger   string  `json:"trigger"`
-	Actor     string  `json:"actor"`
-	Status    string  `json:"status"`
-	DryRun    bool    `json:"dryRun"`
-	StartedAt string  `json:"startedAt"`
-	EndedAt   *string `json:"endedAt,omitempty"`
-	Summary   *struct {
-		Scanned int `json:"scanned"`
-		Updated int `json:"updated"`
-		Skipped int `json:"skipped"`
-		Failed  int `json:"failed"`
-	} `json:"summary,omitempty"`
-	Targets     []maintenanceRunTargetPayload `json:"targets,omitempty"`
-	PrunePolicy *prunePolicyPayload           `json:"prunePolicy,omitempty"`
-}
-
-// newMaintenanceController spins up an in-process controller like newController, but with a
-// caller-supplied MaintenanceConfig and its scheduler started — so /api/jobs reports a real
-// nextRun and manual job triggers exercise the full v0.4a wiring (server.New + StartMaintenance),
-// not just the Runner in isolation.
-func newMaintenanceController(
-	t *testing.T,
-	bootstrapTok string,
-	maintCfg config.MaintenanceConfig,
-) (*ctrlFixture, *server.Server) {
-	t.Helper()
-
-	return newMaintenanceControllerWithNotifications(
-		t, bootstrapTok, maintCfg, config.NotificationsConfig{},
-	)
-}
-
-// newMaintenanceControllerWithNotifications is newMaintenanceController plus a caller-supplied
-// NotificationsConfig, so a test can also exercise the v0.4c notifier (routes + channels) wired
-// into the same real server.New + StartMaintenance path.
-func newMaintenanceControllerWithNotifications(
-	t *testing.T,
-	bootstrapTok string,
-	maintCfg config.MaintenanceConfig,
-	notifCfg config.NotificationsConfig,
-) (*ctrlFixture, *server.Server) {
-	t.Helper()
-
-	sqlDB, err := db.Open(t.Context(), ":memory:")
-	require.NoError(t, err, "open in-memory DB")
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(t.Context(), sqlDB)
-	require.NoError(t, err, "migrate DB")
-
-	queries := db.New(sqlDB)
-	auditor := audit.New(queries)
-
-	authCfg := config.AuthConfig{BootstrapToken: bootstrapTok}
-	srv := server.New(
-		config.ServerConfig{},
-		authCfg,
-		config.ImageConfig{},
-		config.TerminalConfig{},
-		maintCfg,
-		config.InventoryConfig{CompletenessStaleAfter: time.Minute},
-		config.ResourcesConfig{ReclaimCandidateAfter: time.Hour},
-		notifCfg,
-		config.MetricsConfig{},
-		config.AgentsConfig{},
-		config.TelemetryConfig{},
-		nil,
-		auditor,
-		queries,
-		registry.New(nil, 0),
-	)
-
-	testSrv := httptest.NewServer(srv.Handler())
-	t.Cleanup(testSrv.Close)
-
-	srv.StartMaintenance(context.Background())
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.StopMaintenance(ctx)
-	})
-
-	srv.StartNotifications(context.Background())
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.StopNotifications(ctx)
-	})
-
-	return &ctrlFixture{baseURL: testSrv.URL, queries: queries, client: testSrv.Client()}, srv
-}
-
-// TestE2E_V0_4_Maintenance covers the v0.4a scheduled-maintenance flows end-to-end, driven entirely
+// TestMaintenance_Jobs covers the v0.4a scheduled-maintenance flows end-to-end, driven entirely
 // by manual triggers against the real controller wiring (scheduler, runner, lock manager, ops
 // history) rather than waiting on real cron ticks:
 //
@@ -198,7 +50,7 @@ func newMaintenanceControllerWithNotifications(
 //     eligible for a digest refresh.
 //   - Triggering the same job while a run is already in flight is rejected with 409 and recorded
 //     as a skipped ops_history row (maintenance.md §10.11: skip + record, never queue).
-func TestE2E_V0_4_Maintenance(t *testing.T) {
+func TestMaintenance_Jobs(t *testing.T) {
 	requireCluster(t)
 
 	regSrv := httptest.NewServer(gcrreg.New())
@@ -333,9 +185,9 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 		assert.Equal(subT, "updated", report.Targets[0].Result)
 		assert.Equal(subT, digest2, report.Targets[0].NewDigest)
 
-		specCli, specErr := dockerclient.NewClientWithOpts(
-			dockerclient.WithHost(cluster.Manager.DockerHost),
-			dockerclient.WithAPIVersionNegotiation(),
+		specCli, specErr := rawdocker.NewClientWithOpts(
+			rawdocker.WithHost(cluster.Manager.DockerHost),
+			rawdocker.WithAPIVersionNegotiation(),
 		)
 		require.NoError(subT, specErr, "create docker client for spec assertion")
 		subT.Cleanup(func() { _ = specCli.Close() })
@@ -456,9 +308,9 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 			"a manual dry run must never persist an ops_history row",
 		)
 
-		specCli, specErr := dockerclient.NewClientWithOpts(
-			dockerclient.WithHost(cluster.Manager.DockerHost),
-			dockerclient.WithAPIVersionNegotiation(),
+		specCli, specErr := rawdocker.NewClientWithOpts(
+			rawdocker.WithHost(cluster.Manager.DockerHost),
+			rawdocker.WithAPIVersionNegotiation(),
 		)
 		require.NoError(subT, specErr)
 		subT.Cleanup(func() { _ = specCli.Close() })
@@ -524,9 +376,9 @@ func TestE2E_V0_4_Maintenance(t *testing.T) {
 			"scan must still classify an eligible target as would_refresh, just never apply it")
 		assert.Equal(subT, dryDigest2, scanTarget.NewDigest)
 
-		specCli, specErr := dockerclient.NewClientWithOpts(
-			dockerclient.WithHost(cluster.Manager.DockerHost),
-			dockerclient.WithAPIVersionNegotiation(),
+		specCli, specErr := rawdocker.NewClientWithOpts(
+			rawdocker.WithHost(cluster.Manager.DockerHost),
+			rawdocker.WithAPIVersionNegotiation(),
 		)
 		require.NoError(subT, specErr)
 		subT.Cleanup(func() { _ = specCli.Close() })

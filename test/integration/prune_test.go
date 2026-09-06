@@ -22,30 +22,23 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	dockerclient "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	gcrreg "github.com/google/go-containerregistry/pkg/registry"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/labels"
-	"github.com/leinardi/runhold/internal/testenv"
-	"github.com/leinardi/runhold/test/integration/fixtures"
 )
 
-// TestE2E_V0_4b_Prune covers the v0.4b scheduled-prune flow end-to-end against the manager node's
+// TestPrune_ScheduledJob covers the v0.4b scheduled-prune flow end-to-end against the manager node's
 // real Docker daemon:
 //
 //   - Seed: one unprotected stopped container, one runhold.prune.protect=true stopped container,
@@ -62,7 +55,7 @@ import (
 // agent_node_bindings mapping, so only the node an agent claims for itself is reachable. Seeded
 // junk lives on the manager alone, so assertions check "at least one target reports X" rather than
 // pinning outcomes to a specific target index.
-func TestE2E_V0_4b_Prune(t *testing.T) {
+func TestPrune_ScheduledJob(t *testing.T) {
 	requireCluster(t)
 
 	maintCfg := config.MaintenanceConfig{
@@ -83,9 +76,9 @@ func TestE2E_V0_4b_Prune(t *testing.T) {
 
 	launchAgentPerNode(t, fix)
 
-	rawCli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(cluster.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create raw Docker client for the cluster manager")
 	t.Cleanup(func() { _ = rawCli.Close() })
@@ -281,11 +274,11 @@ func TestE2E_V0_4b_Prune(t *testing.T) {
 	})
 }
 
-// TestE2E_V0_4b_PruneLockedByDigestRefresh verifies that prune and digest_refresh are mutually
+// TestPrune_LockedByDigestRefresh verifies that prune and digest_refresh are mutually
 // exclusive (maintenance.md §10.11; edge-cases.md §15.9: pruning while a digest refresh is
 // actively updating services is unsafe): triggering prune while a digest-refresh run holds the
 // job-type lock is rejected with 409 and recorded as a skipped ops_history row, never queued.
-func TestE2E_V0_4b_PruneLockedByDigestRefresh(t *testing.T) {
+func TestPrune_LockedByDigestRefresh(t *testing.T) {
 	requireCluster(t)
 
 	regSrv := httptest.NewServer(gcrreg.New())
@@ -318,7 +311,7 @@ func TestE2E_V0_4b_PruneLockedByDigestRefresh(t *testing.T) {
 
 	// Enough eligible filler services that the digest-refresh run (concurrency=1) stays in flight
 	// long enough for the prune trigger fired immediately afterwards to reliably observe the lock
-	// still held — mirrors TestE2E_V0_4_Maintenance's concurrent-trigger subtest.
+	// still held — mirrors TestMaintenance_Jobs's concurrent-trigger subtest.
 	const fillerCount = 10
 
 	fillerIDs := make(map[string]bool, fillerCount)
@@ -411,157 +404,204 @@ func TestE2E_V0_4b_PruneLockedByDigestRefresh(t *testing.T) {
 	)
 }
 
-// pullTestImage pulls ref into the Docker daemon reachable via cli, draining the pull stream to
-// completion. Idempotent — a no-op layer check if the image is already present.
-func pullTestImage(t *testing.T, cli *dockerclient.Client, ref string) {
-	t.Helper()
+// TestPrune_NodeOnRequest drives POST /api/nodes/{id}/prune against a real daemon.
+//
+// The point of the endpoint is that it is the prune job's own policy applied to one node, so this
+// asserts on the things that make that true rather than on "something got deleted": the run is
+// recorded under the prune job with trigger manual, the protect label is honoured without an
+// override, and the containers on the node afterwards are exactly the ones the policy spares.
+func TestPrune_NodeOnRequest(t *testing.T) {
+	requireCluster(t)
 
-	rc, err := cli.ImagePull(t.Context(), ref, image.PullOptions{})
-	require.NoError(t, err, "pull image %q", ref)
-
-	defer func() { _ = rc.Close() }()
-
-	_, err = io.Copy(io.Discard, rc)
-	require.NoError(t, err, "drain image pull stream for %q", ref)
-}
-
-// createStoppedContainer creates and starts then stops a container from the shared nginx test
-// image, applying extraLabels, and registers t.Cleanup to force-remove it. The returned container
-// sits in the "exited" state — a prune candidate unless extraLabels marks it protected.
-func createStoppedContainer(
-	t *testing.T,
-	cli *dockerclient.Client,
-	name string,
-	extraLabels map[string]string,
-) string {
-	t.Helper()
-
-	pullTestImage(t, cli, fixtures.NginxReplicatedImage)
-
-	ctx := t.Context()
-
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{Image: fixtures.NginxReplicatedImage, Labels: extraLabels},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, name),
-	)
-	require.NoError(t, err, "create container %q", name)
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
-	})
-
-	require.NoError(
-		t,
-		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start container %q",
-		name,
-	)
-
-	stopTimeout := 1
-	require.NoError(
-		t,
-		cli.ContainerStop(ctx, resp.ID, container.StopOptions{Timeout: &stopTimeout}),
-		"stop container %q", name,
-	)
-
-	return resp.ID
-}
-
-// createDanglingImage commits a throwaway container (never tagged, so the result is dangling —
-// exactly what "docker image prune" targets) and registers t.Cleanup to force-remove it. The
-// throwaway container writes a few MB into its writable layer before being committed: an
-// unmodified commit shares every layer with the still-tagged base image and would let the daemon
-// reclaim ~0 bytes on removal, making a real-run SpaceReclaimed>0 assertion flaky.
-func createDanglingImage(t *testing.T, cli *dockerclient.Client) string {
-	t.Helper()
-
-	pullTestImage(t, cli, fixtures.NginxReplicatedImage)
-
-	ctx := t.Context()
-
-	resp, err := cli.ContainerCreate(
-		ctx,
-		&container.Config{
-			Image: fixtures.NginxReplicatedImage,
-			Cmd:   []string{"sh", "-c", "dd if=/dev/zero of=/prune-marker bs=1M count=2"},
+	maintCfg := config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune: config.PruneJobConfig{
+			Enabled:  true,
+			Schedule: "0 3 * * *",
+			Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+			Policy: config.PrunePolicyConfig{
+				Containers: true,
+			},
+			ConcurrencyPerNode: 1,
 		},
-		nil, nil, nil,
-		testenv.ResourceName(cluster.Spec.EnvID, "prune-dangling-src"),
+	}
+
+	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
+
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	// The node to prune is the one this test's agent claimed for itself, not simply the first node
+	// listed: the manager agent reports every Swarm node but binds only its own (node_binding.go),
+	// and a node prune on a node with no agent is refused with 409 rather than run.
+	var nodeID string
+
+	nodeBound := poll(t, inventoryWait, func() bool {
+		var nodes []struct {
+			NodeID  string  `json:"nodeId"`
+			AgentID *string `json:"agentId"`
+		}
+
+		fix.get(t, "/api/nodes", &nodes)
+
+		for idx := range nodes {
+			if nodes[idx].AgentID != nil && *nodes[idx].AgentID == agentID {
+				nodeID = nodes[idx].NodeID
+
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(
+		t,
+		nodeBound,
+		"the agent's own node must appear bound in /api/nodes within %s",
+		inventoryWait,
 	)
-	require.NoError(t, err, "create throwaway container for image commit")
-	t.Cleanup(func() {
-		_ = cli.ContainerRemove(context.Background(), resp.ID, container.RemoveOptions{Force: true})
+
+	// The prune is refused outright while the agent is not reporting, so the fixture waits for the
+	// session the endpoint requires rather than racing it.
+	online := poll(t, inventoryWait, func() bool {
+		var agents []struct {
+			Status string `json:"status"`
+		}
+
+		fix.get(t, "/api/agents", &agents)
+
+		return len(agents) > 0 && agents[0].Status == "online"
+	})
+	require.True(t, online, "the agent must read online within %s", inventoryWait)
+
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
+	)
+	require.NoError(t, err, "create raw Docker client for the cluster manager")
+	t.Cleanup(func() { _ = rawCli.Close() })
+
+	junkCtrID := createStoppedContainer(t, rawCli, "node-prune-junk", nil)
+	protectedCtrID := createStoppedContainer(t, rawCli, "node-prune-protected", map[string]string{
+		labels.KeyPruneProtect: "true",
 	})
 
-	require.NoError(
-		t,
-		cli.ContainerStart(ctx, resp.ID, container.StartOptions{}),
-		"start throwaway container",
-	)
-
-	waitCh, waitErrCh := cli.ContainerWait(ctx, resp.ID, container.WaitConditionNotRunning)
-	select {
-	case <-waitCh:
-	case waitErr := <-waitErrCh:
-		require.NoError(t, waitErr, "wait for throwaway container to write its marker file")
-	case <-time.After(30 * time.Second):
-		t.Fatal("throwaway container did not exit before writing its marker file")
+	var accepted struct {
+		RunID  string `json:"runId"`
+		Status string `json:"status"`
 	}
 
-	commit, err := cli.ContainerCommit(ctx, resp.ID, container.CommitOptions{})
-	require.NoError(t, err, "commit throwaway container to a dangling image")
-
-	require.NoError(
+	fix.mustPost(
 		t,
-		cli.ContainerRemove(ctx, resp.ID, container.RemoveOptions{Force: true}),
-		"remove throwaway container after commit",
+		"/api/nodes/"+nodeID+"/prune",
+		map[string]bool{"override": false},
+		http.StatusAccepted,
+		&accepted,
 	)
+	require.NotEmpty(t, accepted.RunID, "the response must name the run to poll")
+	assert.Equal(t, "running", accepted.Status)
 
-	t.Cleanup(func() {
-		_, _ = cli.ImageRemove(context.Background(), commit.ID, image.RemoveOptions{Force: true})
+	var report maintenanceRunPayload
+
+	completed := poll(t, inventoryWait, func() bool {
+		st := fix.get(t, "/api/maintenance/runs/"+accepted.RunID, &report)
+
+		return st == http.StatusOK && report.Status != "running"
 	})
+	require.True(
+		t,
+		completed,
+		"the node prune must reach a terminal status within %s",
+		inventoryWait,
+	)
 
-	return commit.ID
+	// Recorded as a prune-job run, not as a second kind of prune: this is what makes prune history
+	// one story regardless of what triggered a given run.
+	assert.Equal(t, "completed", report.Status)
+	assert.Equal(t, "prune", report.JobName)
+	assert.Equal(t, "manual", report.Trigger)
+	assert.False(t, report.DryRun, "a node prune deletes; it is never recorded as a dry run")
+
+	// One target, because one node was named.
+	require.Len(t, report.Targets, 1)
+	assert.Equal(t, "pruned", report.Targets[0].Result)
+
+	// The label is honoured without an override, exactly as it is for the scheduled job.
+	assertContainerExists(t, rawCli, junkCtrID, false)
+	assertContainerExists(t, rawCli, protectedCtrID, true)
 }
 
-// assertContainerExists inspects containerID and asserts it exists (or has been removed).
-func assertContainerExists(
-	t *testing.T,
-	cli *dockerclient.Client,
-	containerID string,
-	wantExists bool,
-) {
-	t.Helper()
+// TestPrune_NodeOfflineAgentIsRefused pins the refusal an operator sees when the node
+// cannot be reached: a conflict naming the reason, and no run recorded for a prune that never
+// began. The alternative — recording it as a failed run — would fill prune history with rows about
+// an agent's absence rather than about pruning.
+func TestPrune_NodeOfflineAgentIsRefused(t *testing.T) {
+	requireCluster(t)
 
-	_, err := cli.ContainerInspect(t.Context(), containerID)
-	if wantExists {
-		assert.NoError(t, err, "container %s must still exist", containerID)
-	} else {
-		assert.True(
-			t,
-			dockerclient.IsErrNotFound(err),
-			"container %s must have been removed, got err=%v",
-			containerID,
-			err,
-		)
+	maintCfg := config.MaintenanceConfig{
+		Timezone: "UTC",
+		Prune: config.PruneJobConfig{
+			Enabled:  true,
+			Schedule: "0 3 * * *",
+			Targets:  config.PruneTargetsConfig{Nodes: []string{"all"}},
+			Policy:   config.PrunePolicyConfig{Containers: true},
+		},
 	}
-}
 
-// assertImageExists inspects imageID and asserts it exists (or has been removed).
-func assertImageExists(t *testing.T, cli *dockerclient.Client, imageID string, wantExists bool) {
-	t.Helper()
+	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
 
-	_, err := cli.ImageInspect(t.Context(), imageID)
-	if wantExists {
-		assert.NoError(t, err, "image %s must still exist", imageID)
-	} else {
-		assert.True(
-			t,
-			dockerclient.IsErrNotFound(err),
-			"image %s must have been removed, got err=%v",
-			imageID,
-			err,
-		)
-	}
+	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
+
+	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
+
+	// Same reason as TestPrune_NodeOnRequest: the refusal under test is the one for a node whose own
+	// agent went away, so the node must be the one this agent is bound to.
+	var nodeID string
+
+	nodeBound := poll(t, inventoryWait, func() bool {
+		var nodes []struct {
+			NodeID  string  `json:"nodeId"`
+			AgentID *string `json:"agentId"`
+		}
+
+		fix.get(t, "/api/nodes", &nodes)
+
+		for idx := range nodes {
+			if nodes[idx].AgentID != nil && *nodes[idx].AgentID == agentID {
+				nodeID = nodes[idx].NodeID
+
+				return true
+			}
+		}
+
+		return false
+	})
+	require.True(
+		t,
+		nodeBound,
+		"the agent's own node must appear bound in /api/nodes within %s",
+		inventoryWait,
+	)
+
+	stopAgent()
+
+	offline := poll(t, inventoryWait, func() bool {
+		var agents []struct {
+			Status string `json:"status"`
+		}
+
+		fix.get(t, "/api/agents", &agents)
+
+		return len(agents) > 0 && agents[0].Status == "offline"
+	})
+	require.True(t, offline, "the agent must read offline within %s of stopping", inventoryWait)
+
+	status, body := fix.request(
+		t,
+		http.MethodPost,
+		"/api/nodes/"+nodeID+"/prune",
+		map[string]bool{"override": false},
+	)
+	require.Equal(t, http.StatusConflict, status, "body: %s", body)
+	assert.Contains(t, string(body), "agent_offline")
 }

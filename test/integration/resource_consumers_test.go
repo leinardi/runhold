@@ -29,7 +29,7 @@ import (
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/api/types/volume"
-	dockerclient "github.com/docker/docker/client"
+	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -64,7 +64,7 @@ type volumeListJSON struct {
 	} `json:"items"`
 }
 
-// TestE2E_V0_6_ConsumerInventory is the acceptance case for v0.6 Phase 2 (plan item 2.5), run
+// TestResources_ConsumerInventory is the acceptance case for v0.6 Phase 2 (plan item 2.5), run
 // against the cluster manager's real Docker daemon:
 //
 //   - A running container attached to a network and mounting a named volume makes both `in-use`,
@@ -77,14 +77,14 @@ type volumeListJSON struct {
 // be arbitrarily stale; one that merely counted rows would answer `safe` the moment they were
 // pruned. Only `unknown` is honest, and it is what docs/features/data-model.md's coverage
 // algorithm requires.
-func TestE2E_V0_6_ConsumerInventory(t *testing.T) {
+func TestResources_ConsumerInventory(t *testing.T) {
 	requireCluster(t)
 
 	fix := newController(t, testBootstrapToken)
 
-	rawCli, err := dockerclient.NewClientWithOpts(
-		dockerclient.WithHost(cluster.Manager.DockerHost),
-		dockerclient.WithAPIVersionNegotiation(),
+	rawCli, err := rawdocker.NewClientWithOpts(
+		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithAPIVersionNegotiation(),
 	)
 	require.NoError(t, err, "create raw Docker client for the cluster manager")
 	t.Cleanup(func() { _ = rawCli.Close() })
@@ -217,7 +217,7 @@ func TestE2E_V0_6_ConsumerInventory(t *testing.T) {
 // container snapshot carries both a network attachment and a volume mount for it.
 func createAttachedContainer(
 	t *testing.T,
-	cli *dockerclient.Client,
+	cli *rawdocker.Client,
 	name, netName, volName string,
 ) string {
 	t.Helper()
