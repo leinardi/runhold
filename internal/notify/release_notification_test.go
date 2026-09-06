@@ -177,7 +177,7 @@ func startReleaseNotifierWith(
 	// same release — which is exactly what these cases have to observe.
 	notifier := notify.NewNotifier(
 		bus,
-		&config.NotificationsConfig{Routes: routes, DedupWindow: time.Millisecond},
+		&config.NotificationsConfig{Routes: routes, DedupWindow: testDedupWindow},
 		channels,
 		recorder,
 	)
@@ -238,6 +238,11 @@ func waitForRecordSlowly(t *testing.T, recorder *fakeRecorder) notify.DispatchRe
 
 	return notify.DispatchRecord{}
 }
+
+// testDedupWindow is the near-zero dedup window every release fixture runs with. A case that
+// publishes twice about the same image must leave a gap wider than this, or dedup — a different
+// mechanism from the delivery watermark — silently swallows the second notification.
+const testDedupWindow = time.Millisecond
 
 func waitForMarks(t *testing.T, watermarks *fakeWatermarks, want int) []markCall {
 	t.Helper()
@@ -583,6 +588,13 @@ func TestReleaseNotification_HigherMajorNotifiesAgain(t *testing.T) {
 
 	fix.publishRelease(imagecheck.ReleaseKindMajor, "2.0.0")
 	waitForMarks(t, fix.watermarks, 1)
+
+	// Clear of the dedup window first: dedup keys on (event, resource), so a second notification
+	// about this image inside the window is suppressed by a mechanism this case is not about. The
+	// gap the polling above happens to leave is not one — on a loaded machine both publishes can
+	// land inside the same millisecond, and the case then fails for dedup rather than for the
+	// watermark behavior it pins.
+	time.Sleep(50 * testDedupWindow)
 
 	// The same image, a higher major. The emitter decides what is past the watermark; what this
 	// asserts is that the notifier delivers and records the newer one rather than treating the

@@ -539,9 +539,13 @@ func TestNotifier_AgentOfflineFlapSuppression(t *testing.T) {
 	bus := eventbus.New()
 	webhook := newFakeChannel()
 
+	// The window is what separates a suppressed flap from a real outage, so it has to be wide
+	// enough that a loaded machine cannot drift across it between the two publishes below. At 20ms
+	// it could: a scheduling stall between arming the timer and processing the reconnect fired the
+	// notification and failed the test for the machine's timing rather than the notifier's.
 	cfg := &config.NotificationsConfig{
 		Routes:                routeAllTo("webhook"),
-		FlapSuppressionWindow: 20 * time.Millisecond,
+		FlapSuppressionWindow: 500 * time.Millisecond,
 	}
 	startNotifier(t, bus, cfg, map[string]notify.Channel{"webhook": webhook})
 
@@ -550,14 +554,16 @@ func TestNotifier_AgentOfflineFlapSuppression(t *testing.T) {
 		Payload: map[string]string{"agentId": "agent-1", "status": "offline"},
 	})
 
-	// Reconnect well before the (short) flap window elapses — must cancel the pending timer.
-	time.Sleep(5 * time.Millisecond)
+	// Reconnect immediately, well inside the flap window — must cancel the pending timer. No sleep
+	// between the two: the bus delivers to a subscriber in order, so the notifier sees the offline
+	// before the online whether or not this goroutine pauses in between.
 	bus.Publish(eventbus.Event{
 		Type:    eventbus.EventAgentStatusChanged,
 		Payload: map[string]string{"agentId": "agent-1", "status": "online"},
 	})
 
-	time.Sleep(40 * time.Millisecond)
+	// Past the window: had the reconnect not canceled the timer, the notification has now fired.
+	time.Sleep(700 * time.Millisecond)
 
 	if calls := webhook.received(); len(calls) != 0 {
 		t.Errorf("expected a brief reconnect to suppress agent.offline, got %+v", calls)
