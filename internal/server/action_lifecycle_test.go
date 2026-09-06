@@ -57,8 +57,9 @@ func TestClientDisconnectStillAudits(t *testing.T) {
 	testSrv, queries := newLiveServerWithQueries(t, auditBootstrapToken)
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, auditBootstrapToken)
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// waitTimeout bounds one assertion; this context spans the whole test (see
+	// TestMutatingRoutesProduceAuditEvents).
+	ctx := t.Context()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 

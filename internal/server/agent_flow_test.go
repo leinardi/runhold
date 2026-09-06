@@ -310,8 +310,9 @@ func TestAgentDisplayNameFromHostname(t *testing.T) {
 	assert.Equal(t, "test-host", readDisplayName(),
 		"an agent enrolls named by its host, not blank")
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// waitTimeout bounds one assertion; this context spans the whole test (see
+	// TestMutatingRoutesProduceAuditEvents).
+	ctx := t.Context()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 
@@ -435,8 +436,9 @@ func TestAgentHeartbeatUpdatesLastSeen(t *testing.T) {
 	testSrv := newLiveServer(t, testBootstrapToken)
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, testBootstrapToken)
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// waitTimeout bounds one assertion; this context spans the whole test (see
+	// TestMutatingRoutesProduceAuditEvents).
+	ctx := t.Context()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 
@@ -486,8 +488,9 @@ func TestInventorySnapshotPopulatesNodes(t *testing.T) {
 	testSrv := newLiveServer(t, testBootstrapToken)
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, testBootstrapToken)
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// waitTimeout bounds one assertion; this context spans the whole test (see
+	// TestMutatingRoutesProduceAuditEvents).
+	ctx := t.Context()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 

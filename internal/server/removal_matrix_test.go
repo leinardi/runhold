@@ -139,8 +139,9 @@ func TestRemovalRBAC_ViewerIsRefused(t *testing.T) {
 		},
 	})
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// waitTimeout bounds one assertion; this context spans the whole test (see
+	// TestMutatingRoutesProduceAuditEvents).
+	ctx := t.Context()
 
 	for _, path := range []string{
 		"/api/networks/net-1",

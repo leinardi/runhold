@@ -951,8 +951,13 @@ func TestMutatingRoutesProduceAuditEvents(t *testing.T) {
 	agentID, rawToken := enrollTestAgent(t, testSrv.URL, auditBootstrapToken)
 	auditComposeAgentID = agentID
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitTimeout)
-	defer cancel()
+	// The test's own context, not a waitTimeout budget: waitTimeout bounds one assertion, while
+	// this context spans enrollment, seeding, the fake agent responder and every subtest below.
+	// Giving the whole run the budget of a single assertion made the test fail on arithmetic
+	// rather than on behavior — on a loaded machine the 5 seconds ran out partway through, and
+	// every remaining subtest failed instantly with "context deadline exceeded" on a request that
+	// was never sent.
+	ctx := t.Context()
 
 	conn := dialTestAgent(t, ctx, testSrv.URL, agentID, rawToken)
 
