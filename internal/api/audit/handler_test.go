@@ -82,6 +82,36 @@ func insertEvent(
 	}
 }
 
+type auditListBody struct {
+	Events []map[string]any `json:"events"`
+	Meta   struct {
+		Total int `json:"total"`
+	} `json:"meta"`
+}
+
+// listAudit calls the list handler with a query string and decodes the envelope.
+func listAudit(t *testing.T, queries *db.Queries, target string) auditListBody {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
+	rec := httptest.NewRecorder()
+
+	apiAudit.New(queries).List(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d, want 200", rec.Code)
+	}
+
+	var body auditListBody
+
+	err := json.NewDecoder(rec.Body).Decode(&body)
+	if err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+
+	return body
+}
+
 func TestList_ReturnsEvents(t *testing.T) {
 	t.Parallel()
 
@@ -430,5 +460,109 @@ func TestList_NoPrevState_InResponse(t *testing.T) {
 
 	if _, hasPrevState := body.Events[0]["prev_state"]; hasPrevState {
 		t.Error("prev_state must not appear in the API response")
+	}
+}
+
+// Both filters narrow server-side because the log is unbounded: the console cannot enumerate
+// triggers or nodes from the page it happens to hold.
+func TestList_FilterByTrigger(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	aud := audit.New(queries)
+
+	now := time.Now().UTC()
+
+	err := aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-sched",
+		Trigger:     audit.TriggerSchedule,
+		Actor:       "scheduler",
+		TargetType:  audit.TargetJob,
+		TargetID:    "digest-refresh",
+		Action:      "job.run",
+		Result:      audit.ResultSuccess,
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("record scheduled event: %v", err)
+	}
+
+	insertEvent(
+		t,
+		aud,
+		"op-manual",
+		"bob",
+		"container",
+		"ctr-1",
+		"container.restart",
+		"success",
+		now,
+	)
+
+	body := listAudit(t, queries, "/api/audit?trigger=schedule")
+
+	if body.Meta.Total != 1 {
+		t.Errorf("total: got %d, want 1", body.Meta.Total)
+	}
+
+	if len(body.Events) != 1 {
+		t.Fatalf("events count: got %d, want 1", len(body.Events))
+	}
+
+	if body.Events[0]["operationId"] != "op-sched" {
+		t.Errorf("operationId: got %v, want op-sched", body.Events[0]["operationId"])
+	}
+}
+
+func TestList_FilterByNodeID(t *testing.T) {
+	t.Parallel()
+
+	queries := openTestDB(t)
+	aud := audit.New(queries)
+
+	now := time.Now().UTC()
+
+	err := aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-node",
+		Trigger:     audit.TriggerManual,
+		Actor:       "alice",
+		TargetType:  audit.TargetContainer,
+		TargetID:    "ctr-1",
+		NodeID:      "node-a",
+		Action:      "container.restart",
+		Result:      audit.ResultSuccess,
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("record node-a event: %v", err)
+	}
+
+	err = aud.Record(context.Background(), &audit.Event{
+		OperationID: "op-other",
+		Trigger:     audit.TriggerManual,
+		Actor:       "alice",
+		TargetType:  audit.TargetContainer,
+		TargetID:    "ctr-2",
+		NodeID:      "node-b",
+		Action:      "container.restart",
+		Result:      audit.ResultSuccess,
+		StartedAt:   now,
+	})
+	if err != nil {
+		t.Fatalf("record node-b event: %v", err)
+	}
+
+	body := listAudit(t, queries, "/api/audit?node_id=node-a")
+
+	if body.Meta.Total != 1 {
+		t.Errorf("total: got %d, want 1", body.Meta.Total)
+	}
+
+	if len(body.Events) != 1 {
+		t.Fatalf("events count: got %d, want 1", len(body.Events))
+	}
+
+	if body.Events[0]["nodeId"] != "node-a" {
+		t.Errorf("nodeId: got %v, want node-a", body.Events[0]["nodeId"])
 	}
 }

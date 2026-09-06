@@ -71,7 +71,8 @@ func New(queries *db.Queries) *Handler {
 }
 
 // List handles GET /api/audit.
-// Optional filters: actor, target_type, target_id, action, result, since, until.
+// Optional filters: actor, target_type, target_id, action, result, trigger, node_id,
+// run_id, since, until.
 // Pagination: limit (default 100, max 500), offset (default 0).
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	limit, offset := apierr.ParsePagination(req)
@@ -84,6 +85,8 @@ func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 		Action:     queryParams.Get("action"),
 		Result:     queryParams.Get("result"),
 		RunID:      queryParams.Get("run_id"),
+		Trigger:    queryParams.Get("trigger"),
+		NodeID:     queryParams.Get("node_id"),
 		Limit:      int64(limit),
 		Offset:     int64(offset),
 	}

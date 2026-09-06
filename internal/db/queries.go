@@ -43,6 +43,8 @@ WHERE (? IS NULL OR actor = ?)
   AND (? IS NULL OR action = ?)
   AND (? IS NULL OR result = ?)
   AND (? IS NULL OR run_id = ?)
+  AND (? IS NULL OR trigger = ?)
+  AND (? IS NULL OR node_id = ?)
   AND (? IS NULL OR started_at >= ?)
   AND (? IS NULL OR started_at <= ?)
 ORDER BY started_at DESC
@@ -205,6 +207,8 @@ type AuditFilterParams struct {
 	Action     string
 	Result     string
 	RunID      string
+	Trigger    string
+	NodeID     string
 	Since      time.Time
 	Until      time.Time
 	Limit      int64
@@ -224,6 +228,8 @@ func (qrs *Queries) ListAuditEventsFiltered(
 	action := toNullString(params.Action)
 	result := toNullString(params.Result)
 	runID := toNullString(params.RunID)
+	trigger := toNullString(params.Trigger)
+	nodeID := toNullString(params.NodeID)
 	since := nullTimeString(params.Since)
 	until := nullTimeString(params.Until)
 
@@ -234,6 +240,8 @@ func (qrs *Queries) ListAuditEventsFiltered(
 		action, action,
 		result, result,
 		runID, runID,
+		trigger, trigger,
+		nodeID, nodeID,
 		since, since,
 		until, until,
 		params.Limit,
@@ -293,6 +301,8 @@ func (qrs *Queries) CountAuditEventsFiltered(
 			Action:     toNullString(params.Action),
 			Result:     toNullString(params.Result),
 			RunID:      toNullString(params.RunID),
+			Trigger:    toNullString(params.Trigger),
+			NodeID:     toNullString(params.NodeID),
 			Since:      nullTimeString(params.Since),
 			Until:      nullTimeString(params.Until),
 		},

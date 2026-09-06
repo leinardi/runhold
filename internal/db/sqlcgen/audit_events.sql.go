@@ -18,8 +18,10 @@ WHERE (?1 IS NULL OR actor = ?1)
   AND (?4 IS NULL OR action = ?4)
   AND (?5 IS NULL OR result = ?5)
   AND (?6 IS NULL OR run_id = ?6)
-  AND (?7 IS NULL OR started_at >= ?7)
-  AND (?8 IS NULL OR started_at <= ?8)
+  AND (?7 IS NULL OR trigger = ?7)
+  AND (?8 IS NULL OR node_id = ?8)
+  AND (?9 IS NULL OR started_at >= ?9)
+  AND (?10 IS NULL OR started_at <= ?10)
 `
 
 type CountAuditEventsFilteredParams struct {
@@ -29,6 +31,8 @@ type CountAuditEventsFilteredParams struct {
 	Action     interface{}
 	Result     interface{}
 	RunID      interface{}
+	Trigger    interface{}
+	NodeID     interface{}
 	Since      interface{}
 	Until      interface{}
 }
@@ -41,6 +45,8 @@ func (q *Queries) CountAuditEventsFiltered(ctx context.Context, arg CountAuditEv
 		arg.Action,
 		arg.Result,
 		arg.RunID,
+		arg.Trigger,
+		arg.NodeID,
 		arg.Since,
 		arg.Until,
 	)

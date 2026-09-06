@@ -52,6 +52,8 @@ WHERE (sqlc.narg('actor') IS NULL OR actor = sqlc.narg('actor'))
   AND (sqlc.narg('action') IS NULL OR action = sqlc.narg('action'))
   AND (sqlc.narg('result') IS NULL OR result = sqlc.narg('result'))
   AND (sqlc.narg('run_id') IS NULL OR run_id = sqlc.narg('run_id'))
+  AND (sqlc.narg('trigger') IS NULL OR trigger = sqlc.narg('trigger'))
+  AND (sqlc.narg('node_id') IS NULL OR node_id = sqlc.narg('node_id'))
   AND (sqlc.narg('since') IS NULL OR started_at >= sqlc.narg('since'))
   AND (sqlc.narg('until') IS NULL OR started_at <= sqlc.narg('until'));
 

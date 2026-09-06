@@ -2458,10 +2458,14 @@ export interface paths {
             parameters: {
                 query?: {
                     actor?: string;
-                    targetType?: string;
-                    targetId?: string;
+                    target_type?: string;
+                    target_id?: string;
                     action?: string;
                     result?: "success" | "failure" | "partial" | "indeterminate";
+                    /** @description What started the action — a person, the scheduler, or an API token. */
+                    trigger?: "manual" | "schedule" | "api_token";
+                    /** @description Filter to events recorded against a single node. */
+                    node_id?: string;
                     /** @description Filter to events belonging to a single maintenance run. */
                     run_id?: string;
                     since?: string;

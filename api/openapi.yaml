@@ -4185,11 +4185,13 @@ paths:
           in: query
           schema:
             type: string
-        - name: targetType
+        # Snake_case, like run_id: these are the names the handler has always read. The spec
+        # documented targetType/targetId, which no client could use and no handler answered.
+        - name: target_type
           in: query
           schema:
             type: string
-        - name: targetId
+        - name: target_id
           in: query
           schema:
             type: string
@@ -4202,6 +4204,17 @@ paths:
           schema:
             type: string
             enum: [success, failure, partial, indeterminate]
+        - name: trigger
+          in: query
+          description: What started the action — a person, the scheduler, or an API token.
+          schema:
+            type: string
+            enum: [manual, schedule, api_token]
+        - name: node_id
+          in: query
+          description: Filter to events recorded against a single node.
+          schema:
+            type: string
         - name: run_id
           in: query
           description: Filter to events belonging to a single maintenance run.
