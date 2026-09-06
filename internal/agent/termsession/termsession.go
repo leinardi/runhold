@@ -71,6 +71,19 @@ type session struct {
 	mu     sync.Mutex
 	stream io.ReadWriteCloser
 	execID string
+
+	// sizeMu guards the requested size and serializes the calls that apply it. Sizing has two
+	// writers — the browser's resize frames and the apply done once the exec is ready — and
+	// without a lock spanning "read the size, send it to the engine" they can reach the daemon in
+	// the opposite order to the one they were requested in, leaving the shell at a size nobody
+	// asked for.
+	sizeMu sync.Mutex
+	// cols and rows are the most recently requested size: the one terminal.start carried, or the
+	// last resize frame since. A resize that arrives before the exec exists is remembered here
+	// rather than dropped — negotiation can take a couple of hundred milliseconds, which is long
+	// enough for a browser to have sized its terminal — and applied when the session is ready.
+	cols uint
+	rows uint
 }
 
 // Manager tracks active terminal exec sessions and routes input/resize/stop to them.
@@ -101,7 +114,7 @@ func (mgr *Manager) Start(
 	sendFn SendFn,
 ) {
 	sessCtx, cancel := context.WithCancel(ctx)
-	sess := &session{cancel: cancel}
+	sess := &session{cancel: cancel, cols: uint(params.Cols), rows: uint(params.Rows)}
 
 	mgr.mu.Lock()
 	mgr.sessions[sessionID] = sess
@@ -176,19 +189,29 @@ func (mgr *Manager) Input(sessionID string, data []byte) {
 	}
 }
 
-// Resize changes the exec TTY size.
-// It is a no-op when the session does not exist or has not started yet.
+// Resize changes the exec TTY size. It is a no-op when the session does not exist.
+//
+// A resize for a session whose exec is still being negotiated is remembered rather than dropped:
+// the shell is chosen by probing candidates, which takes long enough for a browser to have resized
+// its terminal, and a dropped frame left the shell at the size terminal.start happened to carry
+// until the operator resized the window again.
 func (mgr *Manager) Resize(ctx context.Context, sessionID string, cols, rows uint) {
 	sess := mgr.getSession(sessionID)
 	if sess == nil {
 		return
 	}
 
+	sess.sizeMu.Lock()
+	defer sess.sizeMu.Unlock()
+
+	sess.cols, sess.rows = cols, rows
+
 	sess.mu.Lock()
 	execID := sess.execID
 	sess.mu.Unlock()
 
 	if execID == "" {
+		// Remembered above; run applies the latest size as soon as the exec exists.
 		return
 	}
 
@@ -260,6 +283,8 @@ func (mgr *Manager) run(
 	sess.stream = stream
 	sess.execID = execID
 	sess.mu.Unlock()
+
+	mgr.applySize(ctx, sess, sessionID)
 
 	startedErr := sendFn(wire.TypeTerminalStarted, wire.TerminalStartedPayload{
 		SessionID: sessionID,
@@ -364,6 +389,39 @@ func (mgr *Manager) tryExec(
 	}
 
 	return stream, execID, nil
+}
+
+// applySize sizes the session's TTY to whatever size was last requested, once the exec exists.
+//
+// Two reasons it is not enough to size the TTY at attach time, which ContainerExecStart already
+// does. That sizing races Docker actually starting the process ("exec process is not started") and
+// is best-effort, so a session that lost the race ran at Docker's default 80x24 until the operator
+// resized their window. And the browser may have resized during negotiation, which is when the
+// requested size stopped being the one terminal.start carried.
+//
+// Called after the exec ID is published, so a resize frame arriving from here on takes the ordinary
+// path; sizeMu is what keeps the two from reaching the daemon out of order.
+func (mgr *Manager) applySize(ctx context.Context, sess *session, sessionID string) {
+	sess.sizeMu.Lock()
+	defer sess.sizeMu.Unlock()
+
+	if sess.cols == 0 || sess.rows == 0 {
+		return
+	}
+
+	sess.mu.Lock()
+	execID := sess.execID
+	sess.mu.Unlock()
+
+	resizeErr := mgr.runner.ContainerExecResize(ctx, execID, sess.cols, sess.rows)
+	if resizeErr != nil {
+		// Best-effort, exactly as at attach time: a shell that cannot be sized is still a usable
+		// shell.
+		logger.L().Debug("termsession: apply size",
+			slog.String("session_id", sessionID),
+			slog.String("err", resizeErr.Error()),
+		)
+	}
 }
 
 func isShellNotFoundExit(exitCode int) bool {

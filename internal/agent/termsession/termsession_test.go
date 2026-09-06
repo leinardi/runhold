@@ -731,6 +731,112 @@ func TestManager_Input_WritesToStream(t *testing.T) {
 	})
 }
 
+// The size sent with terminal.start must reach the shell even when the sizing done at attach time
+// lost its race with Docker starting the process. Without the re-apply, the session ran at Docker's
+// default 80x24 until the operator resized their browser window.
+func TestManager_Start_AppliesStartSizeOnceRunning(t *testing.T) {
+	t.Parallel()
+
+	runner := newFakeRunner()
+	mgr := termsession.New(runner)
+	rec := newFrameRecorder()
+
+	mgr.Start(context.Background(), "sess-size", "container-size", wire.TerminalStartParams{
+		Candidates: []string{"/bin/bash"},
+		Cols:       132,
+		Rows:       43,
+	}, rec.sendFn)
+
+	waitFor(t, func() bool { return runner.resizeCallCount() > 0 })
+
+	got := runner.lastResize()
+
+	if got.execID != "exec-1-/bin/bash" {
+		t.Errorf("resize execID: got %q, want %q", got.execID, "exec-1-/bin/bash")
+	}
+
+	if got.cols != 132 || got.rows != 43 {
+		t.Errorf("resize cols/rows: got %d/%d, want 132/43", got.cols, got.rows)
+	}
+
+	mgr.Stop("sess-size")
+}
+
+// A resize that arrives while the shell is still being negotiated must win over the size
+// terminal.start carried — it is the newer request. Dropping it (there is no exec to resize yet)
+// and then applying the start size left the shell at dimensions the browser had already moved on
+// from, with nothing to correct it until the operator resized the window again.
+func TestManager_Resize_DuringNegotiationWinsOverStartSize(t *testing.T) {
+	t.Parallel()
+
+	runner := newFakeRunner()
+	mgr := termsession.New(runner)
+	rec := newFrameRecorder()
+
+	mgr.Start(context.Background(), "sess-late", "container-late", wire.TerminalStartParams{
+		Candidates: []string{"/bin/bash"},
+		Cols:       80,
+		Rows:       24,
+	}, rec.sendFn)
+
+	// Start registers the session before negotiation begins, and negotiation spends its probe
+	// delay before any exec ID is published — so this lands in the window where there is nothing
+	// to resize yet.
+	mgr.Resize(context.Background(), "sess-late", 200, 50)
+
+	waitFor(t, func() bool { return rec.startedCount() > 0 })
+
+	if runner.resizeCallCount() != 1 {
+		t.Fatalf("resize calls: got %d, want 1", runner.resizeCallCount())
+	}
+
+	got := runner.lastResize()
+	if got.cols != 200 || got.rows != 50 {
+		t.Errorf("resize cols/rows: got %d/%d, want the newer 200/50", got.cols, got.rows)
+	}
+
+	mgr.Stop("sess-late")
+}
+
+// A candidate that exited as "no such shell" is not a session, and sizing its dead exec would be a
+// pointless call against the engine for every shell a container does not have.
+func TestManager_Start_NoStartSizeForFailedCandidate(t *testing.T) {
+	t.Parallel()
+
+	runner := newFakeRunner()
+	runner.setExited("exec-1-/bin/bash", 127)
+
+	mgr := termsession.New(runner)
+	rec := newFrameRecorder()
+
+	mgr.Start(context.Background(), "sess-nosize", "container-nosize", wire.TerminalStartParams{
+		Candidates: []string{"/bin/bash", "/bin/sh"},
+		Cols:       132,
+		Rows:       43,
+	}, rec.sendFn)
+
+	waitFor(t, func() bool { return rec.startedCount() > 0 })
+
+	if runner.resizeCallCount() != 1 {
+		t.Fatalf(
+			"resize calls: got %d, want 1 (only the shell that started)",
+			runner.resizeCallCount(),
+		)
+	}
+
+	got := runner.lastResize()
+
+	if got.execID != "exec-2-/bin/sh" {
+		t.Errorf(
+			"resize execID: got %q, want the surviving candidate %q",
+			got.execID,
+			"exec-2-/bin/sh",
+		)
+	}
+
+	mgr.Stop("sess-nosize")
+}
+
 func TestManager_Resize_CallsRunnerWithExecID(t *testing.T) {
 	t.Parallel()
 
@@ -751,7 +857,12 @@ func TestManager_Resize_CallsRunnerWithExecID(t *testing.T) {
 
 	mgr.Resize(context.Background(), "sess-resize", 120, 45)
 
-	waitFor(t, func() bool { return runner.resizeCallCount() > 0 })
+	// The session applies the start size of its own accord, so wait for this resize rather than
+	// for the first one to arrive.
+	waitFor(
+		t,
+		func() bool { return runner.resizeCallCount() > 0 && runner.lastResize().cols == 120 },
+	)
 
 	got := runner.lastResize()
 
