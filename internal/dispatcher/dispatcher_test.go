@@ -499,6 +499,186 @@ func TestDispatcher_Call_AgentNotConnected_RecordsNoAudit(t *testing.T) {
 	}
 }
 
+// A read whose caller hangs up is a cancellation, not an agent timeout: the browser left the page
+// milliseconds after the request went out, and the node was never given a chance to be slow.
+// Reporting it as ErrAgentTimeout blames the agent and, on the mutating path, would mean
+// `indeterminate`.
+func TestDispatcher_Call_CallerCanceled_IsNotAgentTimeout(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHub(t)
+	_ = dialAgent(t, srv, agentID)
+
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
+
+	// No agent goroutine replies. The caller goes away long before the action budget runs out, so
+	// whichever error comes back was decided by the cancellation and not by the timeout.
+	ctx, cancel := context.WithCancel(context.Background())
+
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+
+	defer cancel()
+
+	_, err := disp.Call(ctx, &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionStatsContainers,
+		TargetID: "svc1",
+		Timeout:  30 * time.Second,
+	})
+
+	if !errors.Is(err, dispatcher.ErrDispatchCanceled) {
+		t.Errorf("error: got %v, want ErrDispatchCanceled", err)
+	}
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error: got %v, want it to wrap context.Canceled", err)
+	}
+
+	if errors.Is(err, dispatcher.ErrAgentTimeout) {
+		t.Errorf("error: got %v, want it not to be reported as an agent timeout", err)
+	}
+}
+
+// A caller that gave itself less time than the action budget runs out of it while the agent is
+// still well inside its own. That is the caller's clock, not a slow node, so it must not be
+// reported as an agent timeout either.
+func TestDispatcher_Call_CallerDeadline_IsNotAgentTimeout(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHub(t)
+	_ = dialAgent(t, srv, agentID)
+
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
+
+	// No agent goroutine replies. The caller's deadline is far shorter than the action budget, so
+	// it is what ends the wait.
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err := disp.Call(ctx, &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionStatsContainers,
+		TargetID: "svc1",
+		Timeout:  30 * time.Second,
+	})
+
+	if !errors.Is(err, dispatcher.ErrDispatchCanceled) {
+		t.Errorf("error: got %v, want ErrDispatchCanceled", err)
+	}
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error: got %v, want it to wrap context.DeadlineExceeded", err)
+	}
+
+	if errors.Is(err, dispatcher.ErrAgentTimeout) {
+		t.Errorf("error: got %v, want it not to be reported as an agent timeout", err)
+	}
+}
+
+// The other side of the same attribution: an agent that really did run out its budget stays an
+// agent timeout even though the caller's context ends soon afterwards. Deciding this by inspecting
+// the context after the wait ended is what let a late cancellation rewrite a decided timeout.
+func TestDispatcher_Call_AgentTimeoutBeforeCancel_StaysAgentTimeout(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHub(t)
+	_ = dialAgent(t, srv, agentID)
+
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
+
+	// No agent goroutine replies. The action budget expires first; the caller only goes away well
+	// after it.
+	ctx, cancel := context.WithCancel(context.Background())
+
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		cancel()
+	}()
+
+	defer cancel()
+
+	_, err := disp.Call(ctx, &dispatcher.CallOptions{
+		AgentID:  agentID,
+		Action:   wire.ActionStatsContainers,
+		TargetID: "svc1",
+		Timeout:  50 * time.Millisecond,
+	})
+
+	if !errors.Is(err, dispatcher.ErrAgentTimeout) {
+		t.Errorf("error: got %v, want ErrAgentTimeout", err)
+	}
+
+	if errors.Is(err, dispatcher.ErrDispatchCanceled) {
+		t.Errorf("error: got %v, want it not to be reported as a cancellation", err)
+	}
+}
+
+// A mutation outlives the request that asked for it: Run dispatches on its own detached operation
+// context, so a browser that navigates away mid-restart must not cancel the restart, and the
+// outcome must be the agent's real answer rather than a cancellation.
+func TestDispatcher_Run_CallerCanceled_StillCompletes(t *testing.T) {
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHub(t)
+	conn := dialAgent(t, srv, agentID)
+
+	disp := dispatcher.New(agentHub, noopAuditor{}, queries)
+
+	go func() {
+		bgCtx := context.Background()
+
+		var reqEnv wire.Envelope
+
+		readErr := wsjson.Read(bgCtx, conn, &reqEnv)
+		if readErr != nil {
+			return
+		}
+
+		// Reply only after the caller has certainly gone away.
+		time.Sleep(150 * time.Millisecond)
+
+		payload, marshalErr := encodePayload(wire.ActionResultPayload{
+			Status: wire.ActionStatusSuccess,
+		})
+		if marshalErr != nil {
+			return
+		}
+
+		_ = wsjson.Write(bgCtx, conn, wire.Envelope{
+			Type:    wire.TypeActionResult,
+			ID:      reqEnv.ID,
+			Payload: payload,
+		})
+	}()
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		cancel()
+	}()
+
+	defer cancel()
+
+	result, err := disp.Run(ctx, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionContainerRestart,
+		TargetID:   "c1",
+		TargetType: audit.TargetContainer,
+		Timeout:    5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if result.Status != wire.ActionStatusSuccess {
+		t.Errorf("status: got %q, want success", result.Status)
+	}
+}
+
 // counterValue reads the current value of the named unlabeled counter from the default
 // Prometheus registry, or 0 when it has no series yet.
 func counterValue(t *testing.T, name string) float64 {

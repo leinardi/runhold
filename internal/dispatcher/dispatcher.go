@@ -74,6 +74,20 @@ const _ = uint64(IntentExpiry - ComposeRefreshTimeout)
 // ErrAgentTimeout is returned when the agent does not reply within the action timeout.
 var ErrAgentTimeout = errors.New("agent action timed out")
 
+// ErrDispatchCanceled is returned when the caller's context ended — canceled, or its own deadline
+// passed — before the agent replied.
+//
+// It exists because the wait ends for two unrelated reasons and one name for both blames the wrong
+// party. A timeout is the agent's: it was asked and did not answer within its budget. Everything
+// this sentinel covers is the caller's: a browser leaving a detail page aborts its in-flight reads
+// a few milliseconds after they were sent, and a caller that gave itself less time than the action
+// budget runs out of it while the agent is still well inside its own. Reporting either as an agent
+// timeout puts a node fault in the log for something the node did nothing wrong in.
+//
+// The returned error wraps the context's own error, so a handler can still tell an abandoned
+// request (context.Canceled) from one whose deadline it set itself (context.DeadlineExceeded).
+var ErrDispatchCanceled = errors.New("dispatch canceled before agent replied")
+
 // ErrTargetBusy is returned when another operation already holds the target's dispatch lease.
 // Handlers turn it into 409 Conflict naming the holder.
 var ErrTargetBusy = db.ErrTargetBusy
@@ -416,18 +430,17 @@ type actionOutcome struct {
 //
 // A timeout on a read is a plain failure, and the distinction is not cosmetic: `indeterminate`
 // means "a mutation may have taken effect", which is never true of an inspect.
+//
+// A cancellation is classified the same way and recorded under its own detail. An audited action
+// waits on its own detached operation context, so this is not reachable from a client hanging up —
+// but if a wait ever does end that way, a mutation already sent is in exactly the state a timeout
+// leaves it in, and the detail is what keeps the audit row from claiming the agent was slow.
 func classifyOutcome(result wire.ActionResultPayload, err error, readOnly bool) actionOutcome {
 	switch {
 	case errors.Is(err, ErrAgentTimeout):
-		timedOut := audit.ResultIndeterminate
-		if readOnly {
-			timedOut = audit.ResultFailure
-		}
-
-		return actionOutcome{
-			result:       timedOut,
-			errorDetails: string(wire.ErrorCodeTimeout),
-		}
+		return unansweredOutcome(readOnly, string(wire.ErrorCodeTimeout))
+	case errors.Is(err, ErrDispatchCanceled):
+		return unansweredOutcome(readOnly, canceledDetail)
 	case err != nil:
 		// The send itself failed, so nothing reached the agent and nothing was mutated.
 		return actionOutcome{
@@ -439,6 +452,23 @@ func classifyOutcome(result wire.ActionResultPayload, err error, readOnly bool) 
 
 		return actionOutcome{result: res, errorDetails: details}
 	}
+}
+
+// canceledDetail records a wait that ended because its context was canceled rather than because the
+// agent ran out of time. It is not a wire.ErrorCode: no agent ever reports it, the controller
+// decides it.
+const canceledDetail = "canceled"
+
+// unansweredOutcome classifies a wait that ended with no answer from the agent. A mutation is
+// indeterminate — it may have been carried out — while a read, which changed nothing, is a plain
+// failure.
+func unansweredOutcome(readOnly bool, details string) actionOutcome {
+	result := audit.ResultIndeterminate
+	if readOnly {
+		result = audit.ResultFailure
+	}
+
+	return actionOutcome{result: result, errorDetails: details}
 }
 
 // settle records the outcome through the claim-append-delete primitive, adding a quarantine when
@@ -637,8 +667,8 @@ type exchangeRequest struct {
 // exchange sends the action envelope and waits for the correlated result. It records nothing:
 // auditing is the caller's decision, since reads and mutations differ there.
 //
-// The returned error is either ErrAgentTimeout or the raw hub send error, left unwrapped so
-// callers can attribute the failure before wrapping it for their own return.
+// The returned error is ErrAgentTimeout, ErrDispatchCanceled or the raw hub send error, left
+// unwrapped so callers can attribute the failure before wrapping it for their own return.
 func (disp *Dispatcher) exchange(
 	ctx context.Context,
 	exc *exchangeRequest,
@@ -687,8 +717,15 @@ func (disp *Dispatcher) exchange(
 		return wire.ActionResultPayload{}, err //nolint:wrapcheck // Run needs the bare error to build its audit detail; both callers wrap
 	}
 
-	timeoutCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	// The action budget is its own timer rather than a context derived from the caller's, so that
+	// each way of ending the wait arrives on a channel of its own. A single derived context
+	// collapses them into one wakeup that has to be attributed afterwards by reading ctx.Err() —
+	// which answers a question asked a moment too late: a caller that goes away just after the
+	// budget expired would turn a genuine agent timeout into a cancellation, and a caller whose own
+	// deadline expired reports no cancellation at all, so the agent gets blamed for the caller's
+	// clock.
+	budget := time.NewTimer(timeout)
+	defer budget.Stop()
 
 	select {
 	case result := <-resultCh:
@@ -699,15 +736,49 @@ func (disp *Dispatcher) exchange(
 
 		return result, nil
 
-	case <-timeoutCtx.Done():
+	case <-budget.C:
 		return wire.ActionResultPayload{}, ErrAgentTimeout
+
+	case <-ctx.Done():
+		return wire.ActionResultPayload{}, unansweredErr(timerFired(budget), ctx.Err())
 	}
 }
 
-// wrapExchangeErr gives exchange's bare errors the caller-facing message, leaving
-// ErrAgentTimeout unwrapped so handlers can keep matching it with errors.Is.
+// timerFired reports whether the timer has already expired, without waiting for it.
+func timerFired(timer *time.Timer) bool {
+	select {
+	case <-timer.C:
+		return true
+	default:
+		return false
+	}
+}
+
+// unansweredErr names the reason a wait ended with no reply from the agent.
+//
+// The two reasons are independent events and can both be true at the moment the wait wakes up, at
+// which point the select that observed them picks between them at random. Deciding it here makes
+// the answer a rule rather than a coin toss.
+//
+// An expired budget wins: the agent was given its whole budget and did not answer, and that stays
+// true whether or not anyone was still waiting for the answer. A caller going away only decides the
+// outcome when the agent still had time left — and then both ways a context can end are the
+// caller's, not the agent's, since an aborted fetch and an expired caller deadline alike say
+// nothing about whether the node was slow.
+func unansweredErr(budgetExpired bool, ctxErr error) error {
+	if budgetExpired {
+		return ErrAgentTimeout
+	}
+
+	return fmt.Errorf("%w: %w", ErrDispatchCanceled, ctxErr)
+}
+
+// wrapExchangeErr gives exchange's bare errors the caller-facing message, leaving the two decided
+// outcomes — ErrAgentTimeout and ErrDispatchCanceled — unwrapped so handlers can keep matching them
+// with errors.Is. Wrapping a cancellation in "send action to agent" would be doubly wrong: the send
+// succeeded, and the agent is not what went away.
 func wrapExchangeErr(agentID string, err error) error {
-	if errors.Is(err, ErrAgentTimeout) {
+	if errors.Is(err, ErrAgentTimeout) || errors.Is(err, ErrDispatchCanceled) {
 		return err
 	}
 
