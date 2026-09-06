@@ -427,6 +427,17 @@ func TestSinkAuditor_CloseAbandonsBacklog(t *testing.T) {
 		close(done)
 	}()
 
+	// Wait for Close to have signaled the workers before releasing the in-flight delivery.
+	// Releasing first is a race the test cannot win: until stop is closed the worker is entitled to
+	// pull the next event off the backlog, so on a loaded machine — where the Close goroutine may
+	// not be scheduled for a while — several more deliveries land and the count below is wrong for
+	// a reason that has nothing to do with the behavior being pinned.
+	select {
+	case <-sinkAud.stop:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close never signaled the workers to stop")
+	}
+
 	// Release the in-flight delivery; Close must then return promptly without draining the backlog.
 	close(proceed)
 
