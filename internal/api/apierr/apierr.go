@@ -21,6 +21,7 @@
 package apierr
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -62,10 +63,45 @@ func WriteNotFound(resp http.ResponseWriter) {
 	writeErr(resp, http.StatusNotFound, "not_found", "resource not found")
 }
 
+// IsCanceled reports whether err came from the caller going away rather than from anything this
+// side got wrong. A browser that navigates off a page aborts its in-flight fetches, and every read
+// still running for that request fails with context.Canceled on the way out.
+func IsCanceled(err error) bool {
+	return errors.Is(err, context.Canceled)
+}
+
 // WriteInternal logs the error and writes a 500 JSON error response.
+//
+// A canceled request is logged at debug, not error: the client hung up, nothing failed on this
+// side, and nobody is left to read the 500 either. Logging those at error level turns ordinary page
+// navigation into a wall of ERROR lines that buries the faults worth looking at.
 func WriteInternal(resp http.ResponseWriter, action string, err error) {
-	logger.L().Error(action, slog.String("err", err.Error()))
+	LogFailure(action, err)
 	writeErr(resp, http.StatusInternalServerError, "internal_error", "internal server error")
+}
+
+// LogFailure logs a request-fatal error, for the handlers that write their own response body and so
+// cannot go through WriteInternal. Same level rule as WriteInternal.
+func LogFailure(action string, err error) {
+	if IsCanceled(err) {
+		logger.L().Debug(action, slog.String("err", err.Error()))
+
+		return
+	}
+
+	logger.L().Error(action, slog.String("err", err.Error()))
+}
+
+// LogDegraded records a best-effort read that failed and was skipped rather than failing the
+// request. Same level rule as WriteInternal: a caller that hung up is debug, anything else warns.
+func LogDegraded(action string, err error) {
+	if IsCanceled(err) {
+		logger.L().Debug(action, slog.String("err", err.Error()))
+
+		return
+	}
+
+	logger.L().Warn(action, slog.String("err", err.Error()))
 }
 
 // WriteInternalError logs err and writes a 500 JSON error response.

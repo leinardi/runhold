@@ -20,14 +20,19 @@
 package apierr_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/leinardi/runhold/internal/api/apierr"
+	"github.com/leinardi/runhold/internal/logger"
 )
 
 func TestWriteNotFound(t *testing.T) {
@@ -61,6 +66,92 @@ func TestIsNotFound(t *testing.T) {
 	if apierr.IsNotFound(nil) {
 		t.Error("nil should not be not-found")
 	}
+}
+
+// A request the client abandoned is not a server fault, and logging it at error level fills the
+// operator's log with lines nothing went wrong in — one per in-flight query, every time a page
+// navigates. The 500 is still written: nobody is left to read it either way.
+// Not parallel: it swaps the process-global logger.
+func TestWriteInternal_CanceledLogsAtDebug(t *testing.T) {
+	logged := captureLogs(t)
+
+	rec := httptest.NewRecorder()
+	apierr.WriteInternal(rec, "list services", fmt.Errorf("list services: %w", context.Canceled))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status: got %d want %d", rec.Code, http.StatusInternalServerError)
+	}
+
+	if level := loggedLevel(t, logged.String()); level != slog.LevelDebug.String() {
+		t.Errorf("level: got %q want %q", level, slog.LevelDebug.String())
+	}
+}
+
+// Not parallel: it swaps the process-global logger.
+func TestWriteInternal_RealFailureLogsAtError(t *testing.T) {
+	logged := captureLogs(t)
+
+	rec := httptest.NewRecorder()
+	apierr.WriteInternal(rec, "list services", errBoom)
+
+	if level := loggedLevel(t, logged.String()); level != slog.LevelError.String() {
+		t.Errorf("level: got %q want %q", level, slog.LevelError.String())
+	}
+}
+
+// Not parallel: it swaps the process-global logger.
+func TestLogDegraded_Levels(t *testing.T) {
+	cases := []struct {
+		name  string
+		err   error
+		level slog.Level
+	}{
+		{name: "canceled", err: context.Canceled, level: slog.LevelDebug},
+		{name: "failure", err: errBoom, level: slog.LevelWarn},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			logged := captureLogs(t)
+
+			apierr.LogDegraded("list agent telemetry", tc.err)
+
+			if level := loggedLevel(t, logged.String()); level != tc.level.String() {
+				t.Errorf("level: got %q want %q", level, tc.level.String())
+			}
+		})
+	}
+}
+
+var errBoom = errors.New("boom")
+
+// captureLogs points the global logger at a buffer for the duration of the test.
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+
+	previous := logger.L()
+	buf := &bytes.Buffer{}
+
+	logger.Set(slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { logger.Set(previous) })
+
+	return buf
+}
+
+// loggedLevel returns the level of the single record captured.
+func loggedLevel(t *testing.T, line string) string {
+	t.Helper()
+
+	var record struct {
+		Level string `json:"level"`
+	}
+
+	err := json.Unmarshal([]byte(line), &record)
+	if err != nil {
+		t.Fatalf("decode log line %q: %v", line, err)
+	}
+
+	return record.Level
 }
 
 func TestParsePagination_Defaults(t *testing.T) {

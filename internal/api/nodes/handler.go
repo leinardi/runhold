@@ -324,7 +324,7 @@ type nodeJSON struct {
 func (hdl *Handler) List(resp http.ResponseWriter, req *http.Request) {
 	nodeRows, err := hdl.queries.ListNodes(req.Context())
 	if err != nil {
-		logger.L().Error("list nodes", slog.String("err", err.Error()))
+		apierr.LogFailure("list nodes", err)
 		http.Error(resp, "internal error", http.StatusInternalServerError)
 
 		return
@@ -479,7 +479,7 @@ func (hdl *Handler) Get(resp http.ResponseWriter, req *http.Request) {
 func (hdl *Handler) loadTelemetryMap(ctx context.Context) map[string]*nodeTelemetryJSON {
 	rows, err := hdl.queries.ListAgentTelemetry(ctx)
 	if err != nil {
-		logger.L().Warn("list agent telemetry for nodes", slog.String("err", err.Error()))
+		apierr.LogDegraded("list agent telemetry for nodes", err)
 
 		return nil
 	}
@@ -498,7 +498,7 @@ func (hdl *Handler) loadTelemetry(ctx context.Context, agentID string) *nodeTele
 	row, err := hdl.queries.GetAgentTelemetry(ctx, agentID)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
-			logger.L().Warn("get agent telemetry for node", slog.String("err", err.Error()))
+			apierr.LogDegraded("get agent telemetry for node", err)
 		}
 
 		return nil
@@ -538,7 +538,7 @@ func telemetryToJSON(row *db.AgentTelemetry) *nodeTelemetryJSON {
 func (hdl *Handler) loadAgentStatusMap(ctx context.Context) map[string]string {
 	agents, err := hdl.queries.ListAgents(ctx)
 	if err != nil {
-		logger.L().Warn("list agents for node status", slog.String("err", err.Error()))
+		apierr.LogDegraded("list agents for node status", err)
 
 		return nil
 	}
