@@ -34,7 +34,7 @@ const agentTokenBytes = 32
 type AgentToken string
 
 // String returns a safe placeholder preventing accidental log leakage via fmt verbs.
-func (t AgentToken) String() string { return "[agent-token]" }
+func (AgentToken) String() string { return "[agent-token]" }
 
 // Raw returns the actual token value. Call only where the value must be
 // written (e.g., creating a Swarm Secret). Never pass to loggers.
@@ -44,9 +44,11 @@ func (t AgentToken) Raw() string { return string(t) }
 // The token is base64url-encoded (no padding) for safe use in HTTP headers.
 func GenerateAgentToken() (AgentToken, error) {
 	buf := make([]byte, agentTokenBytes)
+
 	_, err := rand.Read(buf)
 	if err != nil {
 		return "", fmt.Errorf("generate agent token: %w", err)
 	}
+
 	return AgentToken(base64.RawURLEncoding.EncodeToString(buf)), nil
 }

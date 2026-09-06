@@ -38,10 +38,12 @@ const (
 // GenerateEnvID returns a random 8-character hex string for namespacing test resources.
 func GenerateEnvID() (string, error) {
 	buf := make([]byte, envIDHexBytes)
+
 	_, err := rand.Read(buf)
 	if err != nil {
 		return "", fmt.Errorf("generate env ID: %w", err)
 	}
+
 	return hex.EncodeToString(buf), nil
 }
 

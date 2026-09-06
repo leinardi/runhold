@@ -33,10 +33,21 @@ package testenv
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"strconv"
+)
+
+// Sentinel errors returned by the providers in this package so callers can
+// match them with errors.Is instead of comparing message text.
+var (
+	errNotAttached     = errors.New("network attachment missing")
+	errNoHostPort      = errors.New("host port binding missing")
+	errSwarmNotReady   = errors.New("swarm not ready in time")
+	errNoVMIP          = errors.New("VM IP not assigned")
+	errUnknownProvider = errors.New("unknown test provider")
 )
 
 // NodeRole distinguishes manager and worker nodes in a Swarm cluster.
@@ -109,18 +120,21 @@ type Provider interface {
 }
 
 // New returns the Provider selected by RUNHOLD_TEST_PROVIDER (default: dind).
+//
+//nolint:ireturn // a factory picking one of two concrete providers by env var: the interface is the point.
 func New() (Provider, error) {
 	name := os.Getenv(envProvider)
 	if name == "" {
 		name = providerDinD
 	}
+
 	switch name {
 	case providerDinD:
 		return NewDinDProvider()
 	case providerMultipass:
 		return NewMultipassProvider()
 	default:
-		return nil, fmt.Errorf("unknown test provider %q; supported: dind, multipass", name)
+		return nil, fmt.Errorf("%w %q; supported: dind, multipass", errUnknownProvider, name)
 	}
 }
 
@@ -138,12 +152,14 @@ func SpecFromEnv() (Spec, error) {
 	if err != nil {
 		return Spec{}, fmt.Errorf("parse %s: %w", envManagers, err)
 	}
+
 	spec.Managers = managers
 
 	workers, err := envInt(envWorkers, defaultWorkerCount)
 	if err != nil {
 		return Spec{}, fmt.Errorf("parse %s: %w", envWorkers, err)
 	}
+
 	spec.Workers = workers
 
 	spec.KeepOnFailure = os.Getenv(envKeepOnFailure) == "true"
@@ -153,6 +169,7 @@ func SpecFromEnv() (Spec, error) {
 		if genErr != nil {
 			return Spec{}, genErr
 		}
+
 		spec.EnvID = generated
 	}
 
@@ -168,9 +185,11 @@ func envInt(key string, defaultVal int) (int, error) {
 	if raw == "" {
 		return defaultVal, nil
 	}
+
 	val, err := strconv.Atoi(raw)
 	if err != nil {
 		return 0, fmt.Errorf("parse %q: %w", raw, err)
 	}
+
 	return val, nil
 }

@@ -81,12 +81,14 @@ func NewMultipassProvider() (*MultipassProvider, error) {
 			err,
 		)
 	}
+
 	prov := &MultipassProvider{
 		vmCPUs:   envOrDefault(envVMCPUs, defaultVMCPUs),
 		vmMemory: envOrDefault(envVMMemory, defaultVMMemory),
 		vmDisk:   envOrDefault(envVMDisk, defaultVMDisk),
 		vmImage:  envOrDefault(envVMImage, defaultVMImage),
 	}
+
 	return prov, nil
 }
 
@@ -94,17 +96,22 @@ func envOrDefault(key, def string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
 	}
+
 	return def
 }
 
 // Name implements Provider.
-func (p *MultipassProvider) Name() string { return providerMultipass }
+func (*MultipassProvider) Name() string { return providerMultipass }
 
 // Up implements Provider.
+//
+//nolint:gocritic // hugeParam: the Spec value copy is deliberate and the signature is fixed by Provider.
 func (p *MultipassProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr error) {
-	spec = p.normalizeSpec(spec)
+	p.normalizeSpec(&spec)
 	log := spec.Logger
 
+	//nolint:contextcheck // the deferred cleanup uses context.Background() on purpose: it has to
+	// run after ctx is canceled.
 	defer func() {
 		if retErr != nil && !spec.KeepOnFailure {
 			p.cleanup(context.Background(), spec.EnvID, log)
@@ -118,31 +125,40 @@ func (p *MultipassProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retE
 	defer os.Remove(cloudInitFile)
 
 	log.Info("provisioning VMs", slog.String("envid", spec.EnvID))
-	nodes, err := p.provisionVMs(ctx, spec, cloudInitFile)
+
+	nodes, err := p.provisionVMs(ctx, &spec, cloudInitFile)
 	if err != nil {
 		return nil, err
 	}
+
 	log.Info("all VM Docker daemons ready", slog.Int("count", len(nodes)))
 
 	tokens, err := p.initSwarmOnVMs(ctx, nodes[0])
 	if err != nil {
 		return nil, err
 	}
-	log.Info("swarm initialised on manager", slog.String("node", nodes[0].name))
+
+	log.Info("swarm initialized on manager", slog.String("node", nodes[0].name))
 
 	workers := nodes[1:]
-	if err = p.joinVMWorkers(ctx, nodes[0].vmIP, workers, tokens.Worker); err != nil {
+
+	err = p.joinVMWorkers(ctx, nodes[0].vmIP, workers, tokens.Worker)
+	if err != nil {
 		return nil, err
 	}
+
 	log.Info("VM workers joined swarm")
 
 	totalNodes := spec.Managers + spec.Workers
-	if err = p.waitForVMSwarmReady(ctx, nodes[0], totalNodes); err != nil {
+
+	err = p.waitForVMSwarmReady(ctx, nodes[0], totalNodes)
+	if err != nil {
 		return nil, err
 	}
+
 	log.Info("all swarm nodes ready")
 
-	return p.buildVMCluster(spec, nodes, tokens), nil
+	return p.buildVMCluster(&spec, nodes, tokens), nil
 }
 
 // Down implements Provider.
@@ -150,7 +166,9 @@ func (p *MultipassProvider) Down(ctx context.Context, cluster *Cluster) error {
 	if cluster == nil {
 		return nil
 	}
+
 	p.cleanup(ctx, cluster.Spec.EnvID, cluster.Spec.Logger)
+
 	return nil
 }
 
@@ -159,14 +177,19 @@ func (p *MultipassProvider) Down(ctx context.Context, cluster *Cluster) error {
 // automatically, but Multipass does not expose creation timestamps.
 func (p *MultipassProvider) Sweep(ctx context.Context, log *slog.Logger) {
 	prefix := "runhold-it-"
+
 	names, err := p.listVMsByPrefix(ctx, prefix)
 	if err != nil {
 		log.Warn("sweep: list VMs", slog.String("err", err.Error()))
+
 		return
 	}
+
 	for _, name := range names {
 		log.Info("sweep: deleting VM", slog.String("name", name))
-		if runErr := p.runMultipass(ctx, "delete", "--purge", name); runErr != nil {
+
+		runErr := p.runMultipass(ctx, "delete", "--purge", name)
+		if runErr != nil {
 			log.Warn(
 				"sweep: delete VM",
 				slog.String("name", name),
@@ -178,23 +201,25 @@ func (p *MultipassProvider) Sweep(ctx context.Context, log *slog.Logger) {
 
 // --- internal helpers ---
 
-func (p *MultipassProvider) normalizeSpec(spec Spec) Spec {
+// normalizeSpec fills in the defaults on the Spec it is given, in place.
+func (*MultipassProvider) normalizeSpec(spec *Spec) {
 	if spec.OverlayNetwork == "" {
 		spec.OverlayNetwork = defaultOverlayNetwork
 	}
+
 	if spec.Logger == nil {
 		spec.Logger = NewLogger()
 	}
-	return spec
 }
 
-func (p *MultipassProvider) renderCloudInit(envID string) (string, error) {
+func (*MultipassProvider) renderCloudInit(envID string) (string, error) {
 	tmpl, err := template.New("cloud-init").Parse(cloudInitTmpl)
 	if err != nil {
 		return "", fmt.Errorf("parse cloud-init template: %w", err)
 	}
 
 	var buf bytes.Buffer
+
 	err = tmpl.Execute(&buf, struct{ EnvID string }{EnvID: envID})
 	if err != nil {
 		return "", fmt.Errorf("render cloud-init template: %w", err)
@@ -216,7 +241,7 @@ func (p *MultipassProvider) renderCloudInit(envID string) (string, error) {
 
 func (p *MultipassProvider) provisionVMs(
 	ctx context.Context,
-	spec Spec,
+	spec *Spec,
 	cloudInitFile string,
 ) ([]*multipassVMNode, error) {
 	total := spec.Managers + spec.Workers
@@ -227,12 +252,15 @@ func (p *MultipassProvider) provisionVMs(
 	for idx := range spec.Managers {
 		vmName := ResourceName(spec.EnvID, fmt.Sprintf("manager-%d", idx))
 		nodeIdx := idx
+
 		grp.Go(func() error {
 			node, err := p.launchVM(gCtx, spec, vmName, cloudInitFile, RoleManager)
 			if err != nil {
 				return err
 			}
+
 			nodes[nodeIdx] = node
+
 			return nil
 		})
 	}
@@ -240,25 +268,30 @@ func (p *MultipassProvider) provisionVMs(
 	for idx := range spec.Workers {
 		vmName := ResourceName(spec.EnvID, fmt.Sprintf("worker-%d", idx))
 		nodeIdx := spec.Managers + idx
+
 		grp.Go(func() error {
 			node, err := p.launchVM(gCtx, spec, vmName, cloudInitFile, RoleWorker)
 			if err != nil {
 				return err
 			}
+
 			nodes[nodeIdx] = node
+
 			return nil
 		})
 	}
 
-	if err := grp.Wait(); err != nil {
-		return nil, err
+	err := grp.Wait()
+	if err != nil {
+		return nil, fmt.Errorf("launch VMs: %w", err)
 	}
+
 	return nodes, nil
 }
 
 func (p *MultipassProvider) launchVM(
 	ctx context.Context,
-	spec Spec,
+	spec *Spec,
 	name, cloudInitFile string,
 	role NodeRole,
 ) (*multipassVMNode, error) {
@@ -279,11 +312,14 @@ func (p *MultipassProvider) launchVM(
 	if err != nil {
 		return nil, err
 	}
+
 	spec.Logger.Debug("VM IP assigned", slog.String("name", name), slog.String("ip", vmIP))
 
-	if err = waitForDockerDaemon(ctx, vmIP, vmReadyWait); err != nil {
+	err = waitForDockerDaemon(ctx, vmIP, vmReadyWait)
+	if err != nil {
 		return nil, fmt.Errorf("VM %q Docker daemon: %w", name, err)
 	}
+
 	spec.Logger.Debug("VM Docker daemon ready", slog.String("name", name))
 
 	return &multipassVMNode{name: name, role: role, vmIP: vmIP}, nil
@@ -291,6 +327,7 @@ func (p *MultipassProvider) launchVM(
 
 func (p *MultipassProvider) waitForVMIP(ctx context.Context, name string) (string, error) {
 	deadline := time.Now().Add(ipWaitDuration)
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -299,9 +336,16 @@ func (p *MultipassProvider) waitForVMIP(ctx context.Context, name string) (strin
 		if err == nil && vmIP != "" {
 			return vmIP, nil
 		}
+
 		if time.Now().After(deadline) {
-			return "", fmt.Errorf("VM %q did not get an IP within %s", name, ipWaitDuration)
+			return "", fmt.Errorf(
+				"VM %q did not get an IP within %s: %w",
+				name,
+				ipWaitDuration,
+				errNoVMIP,
+			)
 		}
+
 		select {
 		case <-ctx.Done():
 			return "", fmt.Errorf("wait for VM IP %q: %w", name, ctx.Err())
@@ -324,6 +368,7 @@ func (p *MultipassProvider) queryVMIP(ctx context.Context, name string) (string,
 	}
 
 	var parsed multipassInfoOutput
+
 	err = json.Unmarshal(out, &parsed)
 	if err != nil {
 		return "", fmt.Errorf("parse multipass info output: %w", err)
@@ -333,6 +378,7 @@ func (p *MultipassProvider) queryVMIP(ctx context.Context, name string) (string,
 	if !ok || len(vmData.IPv4) == 0 {
 		return "", nil
 	}
+
 	return vmData.IPv4[0], nil
 }
 
@@ -350,17 +396,20 @@ func (p *MultipassProvider) listVMsByPrefix(ctx context.Context, prefix string) 
 	}
 
 	var parsed multipassListOutput
+
 	err = json.Unmarshal(out, &parsed)
 	if err != nil {
 		return nil, fmt.Errorf("parse multipass list output: %w", err)
 	}
 
 	var names []string
+
 	for _, vm := range parsed.List {
 		if strings.HasPrefix(vm.Name, prefix) {
 			names = append(names, vm.Name)
 		}
 	}
+
 	return names, nil
 }
 
@@ -375,6 +424,7 @@ func waitForDockerDaemon(ctx context.Context, vmIP string, timeout time.Duration
 	defer cli.Close()
 
 	deadline := time.Now().Add(timeout)
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -383,9 +433,11 @@ func waitForDockerDaemon(ctx context.Context, vmIP string, timeout time.Duration
 		if pingErr == nil {
 			return nil
 		}
+
 		if time.Now().After(deadline) {
-			return fmt.Errorf("Docker daemon at %s not ready after %s: %w", vmIP, timeout, pingErr)
+			return fmt.Errorf("docker daemon at %s not ready after %s: %w", vmIP, timeout, pingErr)
 		}
+
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("wait for Docker daemon %s: %w", vmIP, ctx.Err())
@@ -394,7 +446,7 @@ func waitForDockerDaemon(ctx context.Context, vmIP string, timeout time.Duration
 	}
 }
 
-func (p *MultipassProvider) initSwarmOnVMs(
+func (*MultipassProvider) initSwarmOnVMs(
 	ctx context.Context,
 	manager *multipassVMNode,
 ) (swarm.JoinTokens, error) {
@@ -423,7 +475,7 @@ func (p *MultipassProvider) initSwarmOnVMs(
 	return info.JoinTokens, nil
 }
 
-func (p *MultipassProvider) joinVMWorkers(
+func (*MultipassProvider) joinVMWorkers(
 	ctx context.Context,
 	managerIP string,
 	workers []*multipassVMNode,
@@ -451,10 +503,11 @@ func (p *MultipassProvider) joinVMWorkers(
 			return fmt.Errorf("swarm join on worker %q: %w", worker.name, err)
 		}
 	}
+
 	return nil
 }
 
-func (p *MultipassProvider) waitForVMSwarmReady(
+func (*MultipassProvider) waitForVMSwarmReady(
 	ctx context.Context,
 	manager *multipassVMNode,
 	totalNodes int,
@@ -469,6 +522,7 @@ func (p *MultipassProvider) waitForVMSwarmReady(
 	defer cli.Close()
 
 	deadline := time.Now().Add(swarmReadyWait)
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -476,11 +530,13 @@ func (p *MultipassProvider) waitForVMSwarmReady(
 		nodes, listErr := cli.NodeList(ctx, swarm.NodeListOptions{})
 		if listErr == nil {
 			ready := 0
-			for _, node := range nodes {
-				if node.Status.State == swarm.NodeStateReady {
+
+			for idx := range nodes {
+				if nodes[idx].Status.State == swarm.NodeStateReady {
 					ready++
 				}
 			}
+
 			if ready == totalNodes {
 				return nil
 			}
@@ -488,11 +544,13 @@ func (p *MultipassProvider) waitForVMSwarmReady(
 
 		if time.Now().After(deadline) {
 			return fmt.Errorf(
-				"VM swarm did not reach %d ready nodes within %s",
+				"VM swarm did not reach %d ready nodes within %s: %w",
 				totalNodes,
 				swarmReadyWait,
+				errSwarmNotReady,
 			)
 		}
+
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("wait for VM swarm ready: %w", ctx.Err())
@@ -501,8 +559,8 @@ func (p *MultipassProvider) waitForVMSwarmReady(
 	}
 }
 
-func (p *MultipassProvider) buildVMCluster(
-	spec Spec,
+func (*MultipassProvider) buildVMCluster(
+	spec *Spec,
 	nodes []*multipassVMNode,
 	tokens swarm.JoinTokens,
 ) *Cluster {
@@ -515,8 +573,9 @@ func (p *MultipassProvider) buildVMCluster(
 			DockerHost: "tcp://" + node.vmIP + ":2375",
 		}
 	}
+
 	return &Cluster{
-		Spec:    spec,
+		Spec:    *spec,
 		Nodes:   clusterNodes,
 		Manager: clusterNodes[0],
 		JoinTokens: JoinTokens{
@@ -528,13 +587,17 @@ func (p *MultipassProvider) buildVMCluster(
 
 func (p *MultipassProvider) cleanup(ctx context.Context, envID string, log *slog.Logger) {
 	prefix := "runhold-it-" + envID + "-"
+
 	names, err := p.listVMsByPrefix(ctx, prefix)
 	if err != nil {
 		log.Warn("cleanup: list VMs", slog.String("envid", envID), slog.String("err", err.Error()))
+
 		return
 	}
+
 	for _, name := range names {
-		if delErr := p.runMultipass(ctx, "delete", "--purge", name); delErr != nil {
+		delErr := p.runMultipass(ctx, "delete", "--purge", name)
+		if delErr != nil {
 			log.Warn(
 				"cleanup: delete VM",
 				slog.String("name", name),
@@ -544,21 +607,25 @@ func (p *MultipassProvider) cleanup(ctx context.Context, envID string, log *slog
 	}
 }
 
-func (p *MultipassProvider) runMultipass(ctx context.Context, args ...string) error {
+func (*MultipassProvider) runMultipass(ctx context.Context, args ...string) error {
 	cmd := exec.CommandContext(ctx, "multipass", args...)
 	cmd.Stderr = os.Stderr
+
 	err := cmd.Run()
 	if err != nil {
 		return fmt.Errorf("multipass %s: %w", strings.Join(args, " "), err)
 	}
+
 	return nil
 }
 
-func (p *MultipassProvider) outputMultipass(ctx context.Context, args ...string) ([]byte, error) {
+func (*MultipassProvider) outputMultipass(ctx context.Context, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "multipass", args...)
+
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("multipass %s: %w", strings.Join(args, " "), err)
 	}
+
 	return out, nil
 }

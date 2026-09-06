@@ -75,23 +75,29 @@ func NewDinDProvider() (*DinDProvider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to host Docker daemon: %w", err)
 	}
+
 	img := os.Getenv(envDinDImage)
 	if img == "" {
 		img = defaultDinDImage
 	}
+
 	return &DinDProvider{hostClient: cli, dindImage: img}, nil
 }
 
 // Name implements Provider.
-func (p *DinDProvider) Name() string { return providerDinD }
+func (*DinDProvider) Name() string { return providerDinD }
 
 // Up implements Provider. It creates a bridge network, provisions DinD
-// containers, initialises a Swarm cluster, and returns a ready Cluster.
+// containers, initializes a Swarm cluster, and returns a ready Cluster.
 // On failure (and KeepOnFailure == false) all allocated resources are removed.
+//
+//nolint:gocritic // hugeParam: the Spec value copy is deliberate and the signature is fixed by Provider.
 func (p *DinDProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr error) {
-	spec = p.normalizeSpec(spec)
+	p.normalizeSpec(&spec)
 	log := spec.Logger
 
+	//nolint:contextcheck // the deferred cleanup uses context.Background() on purpose: it has to
+	// run after ctx is canceled.
 	defer func() {
 		if retErr != nil && !spec.KeepOnFailure {
 			p.cleanup(context.Background(), spec.EnvID, log)
@@ -102,6 +108,7 @@ func (p *DinDProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr er
 	p.Sweep(ctx, sweepMaxAge, log)
 
 	networkName := ResourceName(spec.EnvID, "net")
+
 	err := p.ensureImage(ctx, p.dindImage, log)
 	if err != nil {
 		return nil, err
@@ -111,42 +118,53 @@ func (p *DinDProvider) Up(ctx context.Context, spec Spec) (_ *Cluster, retErr er
 	if err != nil {
 		return nil, err
 	}
+
 	log.Info(
 		"bridge network created",
 		slog.String("network", networkName),
 		slog.String("id", netID),
 	)
 
-	nodes, err := p.provisionNodes(ctx, spec, networkName)
+	nodes, err := p.provisionNodes(ctx, &spec, networkName)
 	if err != nil {
 		return nil, err
 	}
+
 	log.Info("DinD containers started", slog.Int("count", len(nodes)))
 
-	if err = p.waitForDaemons(ctx, nodes, log); err != nil {
+	err = p.waitForDaemons(ctx, nodes, log)
+	if err != nil {
 		return nil, err
 	}
+
 	log.Info("inner daemons ready")
 
 	tokens, err := p.initSwarm(ctx, nodes[0])
 	if err != nil {
 		return nil, err
 	}
-	log.Info("swarm initialised on manager", slog.String("node", nodes[0].name))
+
+	log.Info("swarm initialized on manager", slog.String("node", nodes[0].name))
 
 	workers := nodes[1:]
-	if err = p.joinWorkers(ctx, nodes[0].bridgeIP, workers, tokens.Worker); err != nil {
+
+	err = p.joinWorkers(ctx, nodes[0].bridgeIP, workers, tokens.Worker)
+	if err != nil {
 		return nil, err
 	}
+
 	log.Info("workers joined swarm")
 
 	totalNodes := spec.Managers + spec.Workers
-	if err = p.waitForSwarmReady(ctx, nodes[0], totalNodes); err != nil {
+
+	err = p.waitForSwarmReady(ctx, nodes[0], totalNodes)
+	if err != nil {
 		return nil, err
 	}
+
 	log.Info("all swarm nodes ready")
 
-	return p.buildCluster(spec, nodes, tokens), nil
+	return p.buildCluster(&spec, nodes, tokens), nil
 }
 
 // Down implements Provider. It removes all containers and networks
@@ -155,7 +173,9 @@ func (p *DinDProvider) Down(ctx context.Context, cluster *Cluster) error {
 	if cluster == nil {
 		return nil
 	}
+
 	p.cleanup(ctx, cluster.Spec.EnvID, cluster.Spec.Logger)
+
 	return nil
 }
 
@@ -163,18 +183,23 @@ func (p *DinDProvider) Down(ctx context.Context, cluster *Cluster) error {
 // It is called at the start of Up to GC leaks from previous panics.
 func (p *DinDProvider) Sweep(ctx context.Context, maxAge time.Duration, log *slog.Logger) {
 	args := filters.NewArgs(filters.Arg("label", LabelEnvID))
+
 	containers, err := p.hostClient.ContainerList(
 		ctx,
 		container.ListOptions{All: true, Filters: args},
 	)
 	if err != nil {
 		log.Warn("sweep: list containers", slog.String("err", err.Error()))
+
 		return
 	}
 
 	now := time.Now()
 	leakedIDs := make(map[string]bool)
-	for _, ctr := range containers {
+
+	for idx := range containers {
+		ctr := &containers[idx]
+
 		envID := ctr.Labels[LabelEnvID]
 		if now.Sub(time.Unix(ctr.Created, 0)) > maxAge {
 			leakedIDs[envID] = true
@@ -189,14 +214,15 @@ func (p *DinDProvider) Sweep(ctx context.Context, maxAge time.Duration, log *slo
 
 // --- internal helpers ---
 
-func (p *DinDProvider) normalizeSpec(spec Spec) Spec {
+// normalizeSpec fills in the defaults on the Spec it is given, in place.
+func (*DinDProvider) normalizeSpec(spec *Spec) {
 	if spec.OverlayNetwork == "" {
 		spec.OverlayNetwork = defaultOverlayNetwork
 	}
+
 	if spec.Logger == nil {
 		spec.Logger = NewLogger()
 	}
-	return spec
 }
 
 func (p *DinDProvider) createBridgeNetwork(
@@ -210,12 +236,13 @@ func (p *DinDProvider) createBridgeNetwork(
 	if err != nil {
 		return "", fmt.Errorf("create bridge network %q: %w", name, err)
 	}
+
 	return resp.ID, nil
 }
 
 func (p *DinDProvider) provisionNodes(
 	ctx context.Context,
-	spec Spec,
+	spec *Spec,
 	networkName string,
 ) ([]*dindNode, error) {
 	total := spec.Managers + spec.Workers
@@ -223,19 +250,23 @@ func (p *DinDProvider) provisionNodes(
 
 	for idx := range spec.Managers {
 		nodeName := ResourceName(spec.EnvID, fmt.Sprintf("manager-%d", idx))
+
 		node, err := p.startOneNode(ctx, spec.EnvID, networkName, nodeName, RoleManager)
 		if err != nil {
 			return nil, fmt.Errorf("start manager-%d: %w", idx, err)
 		}
+
 		nodes = append(nodes, node)
 	}
 
 	for idx := range spec.Workers {
 		nodeName := ResourceName(spec.EnvID, fmt.Sprintf("worker-%d", idx))
+
 		node, err := p.startOneNode(ctx, spec.EnvID, networkName, nodeName, RoleWorker)
 		if err != nil {
 			return nil, fmt.Errorf("start worker-%d: %w", idx, err)
 		}
+
 		nodes = append(nodes, node)
 	}
 
@@ -292,12 +323,22 @@ func (p *DinDProvider) inspectNode(
 
 	netEndpoint, ok := info.NetworkSettings.Networks[networkName]
 	if !ok {
-		return nil, fmt.Errorf("container %q not attached to network %q", name, networkName)
+		return nil, fmt.Errorf(
+			"container %q not attached to network %q: %w",
+			name,
+			networkName,
+			errNotAttached,
+		)
 	}
 
 	portBindings := info.NetworkSettings.Ports[nat.Port(dindDaemonPort)]
 	if len(portBindings) == 0 {
-		return nil, fmt.Errorf("container %q: no host port binding for %s", name, dindDaemonPort)
+		return nil, fmt.Errorf(
+			"container %q: no host port binding for %s: %w",
+			name,
+			dindDaemonPort,
+			errNoHostPort,
+		)
 	}
 
 	hostPort, err := strconv.Atoi(portBindings[0].HostPort)
@@ -327,6 +368,7 @@ func newInnerClient(hostPort int) (*dockerclient.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create inner Docker client on port %d: %w", hostPort, err)
 	}
+
 	return cli, nil
 }
 
@@ -336,14 +378,16 @@ func (p *DinDProvider) waitForDaemons(
 	log *slog.Logger,
 ) error {
 	for _, node := range nodes {
-		if err := p.waitForOneDaemon(ctx, node, log); err != nil {
+		err := p.waitForOneDaemon(ctx, node, log)
+		if err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
-func (p *DinDProvider) waitForOneDaemon(
+func (*DinDProvider) waitForOneDaemon(
 	ctx context.Context,
 	node *dindNode,
 	log *slog.Logger,
@@ -355,6 +399,7 @@ func (p *DinDProvider) waitForOneDaemon(
 	defer cli.Close()
 
 	deadline := time.Now().Add(daemonReadyWait)
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -362,8 +407,10 @@ func (p *DinDProvider) waitForOneDaemon(
 		_, pingErr := cli.Ping(ctx)
 		if pingErr == nil {
 			log.Debug("daemon ready", slog.String("node", node.name))
+
 			return nil
 		}
+
 		if time.Now().After(deadline) {
 			return fmt.Errorf(
 				"daemon on node %q did not become ready within %s: %w",
@@ -372,6 +419,7 @@ func (p *DinDProvider) waitForOneDaemon(
 				pingErr,
 			)
 		}
+
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("wait for daemon %q: %w", node.name, ctx.Err())
@@ -380,7 +428,7 @@ func (p *DinDProvider) waitForOneDaemon(
 	}
 }
 
-func (p *DinDProvider) initSwarm(ctx context.Context, manager *dindNode) (swarm.JoinTokens, error) {
+func (*DinDProvider) initSwarm(ctx context.Context, manager *dindNode) (swarm.JoinTokens, error) {
 	cli, err := newInnerClient(manager.hostPort)
 	if err != nil {
 		return swarm.JoinTokens{}, err
@@ -403,7 +451,7 @@ func (p *DinDProvider) initSwarm(ctx context.Context, manager *dindNode) (swarm.
 	return info.JoinTokens, nil
 }
 
-func (p *DinDProvider) joinWorkers(
+func (*DinDProvider) joinWorkers(
 	ctx context.Context,
 	managerBridgeIP string,
 	workers []*dindNode,
@@ -429,10 +477,11 @@ func (p *DinDProvider) joinWorkers(
 			return fmt.Errorf("swarm join on %q: %w", worker.name, err)
 		}
 	}
+
 	return nil
 }
 
-func (p *DinDProvider) waitForSwarmReady(
+func (*DinDProvider) waitForSwarmReady(
 	ctx context.Context,
 	manager *dindNode,
 	totalNodes int,
@@ -444,6 +493,7 @@ func (p *DinDProvider) waitForSwarmReady(
 	defer cli.Close()
 
 	deadline := time.Now().Add(swarmReadyWait)
+
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
@@ -451,11 +501,13 @@ func (p *DinDProvider) waitForSwarmReady(
 		nodes, listErr := cli.NodeList(ctx, swarm.NodeListOptions{})
 		if listErr == nil {
 			ready := 0
-			for _, node := range nodes {
-				if node.Status.State == swarm.NodeStateReady {
+
+			for idx := range nodes {
+				if nodes[idx].Status.State == swarm.NodeStateReady {
 					ready++
 				}
 			}
+
 			if ready == totalNodes {
 				return nil
 			}
@@ -463,11 +515,13 @@ func (p *DinDProvider) waitForSwarmReady(
 
 		if time.Now().After(deadline) {
 			return fmt.Errorf(
-				"swarm did not reach %d ready nodes within %s",
+				"swarm did not reach %d ready nodes within %s: %w",
 				totalNodes,
 				swarmReadyWait,
+				errSwarmNotReady,
 			)
 		}
+
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("wait for swarm ready: %w", ctx.Err())
@@ -476,8 +530,8 @@ func (p *DinDProvider) waitForSwarmReady(
 	}
 }
 
-func (p *DinDProvider) buildCluster(
-	spec Spec,
+func (*DinDProvider) buildCluster(
+	spec *Spec,
 	nodes []*dindNode,
 	tokens swarm.JoinTokens,
 ) *Cluster {
@@ -491,8 +545,9 @@ func (p *DinDProvider) buildCluster(
 			DockerHost: "tcp://" + addr,
 		}
 	}
+
 	return &Cluster{
-		Spec:    spec,
+		Spec:    *spec,
 		Nodes:   clusterNodes,
 		Manager: clusterNodes[0],
 		JoinTokens: JoinTokens{
@@ -505,22 +560,27 @@ func (p *DinDProvider) buildCluster(
 // ensureImage pulls imgRef if it is not already present on the host daemon.
 // It drains the pull response stream so the daemon completes the download.
 func (p *DinDProvider) ensureImage(ctx context.Context, imgRef string, log *slog.Logger) error {
-	rc, err := p.hostClient.ImagePull(ctx, imgRef, image.PullOptions{})
+	pullStream, err := p.hostClient.ImagePull(ctx, imgRef, image.PullOptions{})
 	if err != nil {
 		return fmt.Errorf("pull DinD image %q: %w", imgRef, err)
 	}
-	defer rc.Close()
+	defer pullStream.Close()
 
 	buf := make([]byte, 32*1024) //nolint:mnd // 32 KiB read buffer, not a domain constant
+
 	var total int64
+
 	for {
-		nRead, readErr := rc.Read(buf)
+		nRead, readErr := pullStream.Read(buf)
 		total += int64(nRead)
+
 		if readErr != nil {
 			break
 		}
 	}
+
 	log.Debug("DinD image ready", slog.String("image", imgRef), slog.Int64("bytes", total))
+
 	return nil
 }
 
@@ -538,12 +598,15 @@ func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logg
 			slog.String("err", err.Error()),
 		)
 	}
-	for _, ctr := range containers {
-		rmErr := p.hostClient.ContainerRemove(ctx, ctr.ID, container.RemoveOptions{Force: true})
+
+	for idx := range containers {
+		ctrID := containers[idx].ID
+
+		rmErr := p.hostClient.ContainerRemove(ctx, ctrID, container.RemoveOptions{Force: true})
 		if rmErr != nil {
 			log.Warn(
 				"cleanup: remove container",
-				slog.String("id", ctr.ID),
+				slog.String("id", ctrID),
 				slog.String("err", rmErr.Error()),
 			)
 		}
@@ -557,12 +620,15 @@ func (p *DinDProvider) cleanup(ctx context.Context, envID string, log *slog.Logg
 			slog.String("err", err.Error()),
 		)
 	}
-	for _, netSummary := range nets {
-		rmErr := p.hostClient.NetworkRemove(ctx, netSummary.ID)
+
+	for idx := range nets {
+		netID := nets[idx].ID
+
+		rmErr := p.hostClient.NetworkRemove(ctx, netID)
 		if rmErr != nil {
 			log.Warn(
 				"cleanup: remove network",
-				slog.String("id", netSummary.ID),
+				slog.String("id", netID),
 				slog.String("err", rmErr.Error()),
 			)
 		}
