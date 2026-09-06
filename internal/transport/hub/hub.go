@@ -519,6 +519,32 @@ func (hub *Hub) SendWait(ctx context.Context, agentID string, env *wire.Envelope
 		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentNotConnected)
 	}
 
+	// Two conditions that must beat the buffered-send path, tested one at a time so each wins
+	// deterministically — in a combined select, a ready send case is chosen at random against them.
+	//
+	// A caller that had already gone away before it got here must never have its frame sent: the
+	// keystroke of an abandoned terminal session would otherwise reach the agent about half the
+	// time. And a closed session must never report a successful send, for the reason enqueue gives:
+	// a frame accepted into the buffer of a session whose write loop has exited is one nothing will
+	// ever flush.
+	//
+	// What this cannot decide is a context canceled while this call is already blocked below.
+	// Cancellation and the frame entering the queue are then concurrent events with no order
+	// between them to preserve — a lock shared with the canceller would only move where the coin is
+	// flipped, not remove it — so the guarantee offered is the one a caller can reason about:
+	// cancel before the call and nothing is sent.
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("send to agent %q: %w", agentID, ctx.Err())
+	default:
+	}
+
+	select {
+	case <-sess.done:
+		return fmt.Errorf("send to agent %q: %w", agentID, ErrAgentSessionClosed)
+	default:
+	}
+
 	select {
 	case sess.sendCh <- *env:
 		return nil

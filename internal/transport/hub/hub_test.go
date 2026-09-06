@@ -1536,6 +1536,45 @@ func TestSendWait_ContextCanceled(t *testing.T) {
 	}
 }
 
+// A canceled caller must be refused even when the buffer has room — the case the full-buffer test
+// above cannot pin, because the write loop frees a slot the moment it picks a frame up to write.
+// With cancellation and a free slot both ready, a single combined select chooses between them at
+// random, so an abandoned terminal session's keystroke reached the agent about half the time.
+func TestSendWait_ContextCanceledWithRoomInBuffer(t *testing.T) {
+	srv, h, agentID := setupHubServer(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	wsURL := "ws" + srv.URL[4:] + "/connect"
+
+	conn, wsResp, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		HTTPHeader: http.Header{
+			"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+		},
+	})
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+
+	defer conn.CloseNow()
+
+	// Give the hub time to register the session.
+	time.Sleep(50 * time.Millisecond)
+
+	sendCtx, sendCancel := context.WithCancel(context.Background())
+	sendCancel()
+
+	err = h.SendWait(sendCtx, agentID, &wire.Envelope{Type: wire.TypePing})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("SendWait error = %v, want context.Canceled", err)
+	}
+}
+
 func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
 	srv, h, agentID := setupHubServer(t)
 
