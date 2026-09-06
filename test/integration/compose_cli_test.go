@@ -113,6 +113,12 @@ func TestComposeCLI_ConfigHashIsStableAndDigestIndependent(t *testing.T) {
 // store, transport or persist those. The name-list subcommands are used instead — so what they
 // actually emit is worth proving rather than assuming, especially since the same project carries
 // the secret in three different shapes.
+//
+// The subtests run in parallel; the top level deliberately does not, because a parallel top-level
+// test is unsafe suite-wide — the prune tests delete stopped containers and dangling images
+// cluster-wide, and newController uses t.Setenv.
+//
+//nolint:tparallel // the top level stays serial on purpose; see the paragraph above
 func TestComposeCLI_NameListsRenderNoEnvironment(t *testing.T) {
 	requireCluster(t)
 
@@ -167,6 +173,10 @@ volumes:
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			// These share one fixture but only run `config`, and each tryRun gets its own plugin
+			// container, so nothing is contended.
+			t.Parallel()
+
 			res := fix.mustRun(t, testCase.args...)
 
 			assert.ElementsMatch(t, testCase.want, nonEmptyLines(res.stdout),
@@ -193,6 +203,11 @@ volumes:
 // starts hashing one of these fields fails here — which is the safer direction, since the parity
 // gate would then catch that edit on its own, but it means the case has stopped measuring what it
 // was written to measure and needs rewriting rather than deleting.
+//
+// The subtests run in parallel apart from the two that delete the shared app image. That mix is
+// also why this test carries no //nolint:tparallel, unlike the two fully parallel tests below:
+// tparallel only reports a serial top level when every subtest is parallel, so a directive here
+// would be unused and nolintlint (allow-unused: false) strips it again.
 func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 	requireCluster(t)
 
@@ -205,6 +220,9 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 
 	cases := []struct {
 		name string
+		// serial keeps a case out of the parallel set. Set it on the cases whose `before` hook
+		// deletes composeAppImage, which every other fixture shares.
+		serial bool
 		// base is the project before the edit; empty means baseProject.
 		base string
 		// edited is the project after the excluded field changes.
@@ -254,7 +272,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 			// section cannot turn a digest refresh into a build) rather than pretending to isolate
 			// the flag; `--no-build` remains in the argv as the explicit guarantee for the day the
 			// pull flag stops taking precedence.
-			name: "build",
+			name:   "build",
+			serial: true,
 			edited: baseProject + `    build:
       context: ./nowhere
 `,
@@ -297,7 +316,8 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 			// The image has to be gone for that to be observable at all. With it present locally
 			// the service comes up either way, and the assertion would read the same in the world
 			// where the flag wins and the world where the file does.
-			name: "pull_policy",
+			name:   "pull_policy",
+			serial: true,
 			edited: baseProject + `    pull_policy: never
 `,
 			before: func(t *testing.T, fix *composeFixture) {
@@ -335,6 +355,12 @@ func TestComposeCLI_ArgvNeutralizesExcludedHashFields(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			// Go runs the serial cases inline and defers the parallel ones until this parent
+			// returns, so the image-deleting cases are done before any parallel case starts.
+			if !testCase.serial {
+				t.Parallel()
+			}
+
 			base := testCase.base
 			if base == "" {
 				base = baseProject
@@ -433,6 +459,12 @@ func TestComposeCLI_WildcardProfileEnumeratesEveryService(t *testing.T) {
 // how strict Phase 6's existence gate has to be, so it is measured here rather than assumed — and
 // asserted, so a future plugin bump that changes it fails this suite instead of silently widening
 // what a refresh does.
+//
+// The subtests run in parallel; the top level deliberately does not, because a parallel top-level
+// test is unsafe suite-wide — the prune tests delete stopped containers and dangling images
+// cluster-wide, and newController uses t.Setenv.
+//
+//nolint:tparallel // the top level stays serial on purpose; see the paragraph above
 func TestComposeCLI_UpCreatesMissingProjectResources(t *testing.T) {
 	requireCluster(t)
 
@@ -469,6 +501,10 @@ volumes:
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			// Every fixture is keyed by composeProjectName(t), so these cases share no Docker
+			// resources.
+			t.Parallel()
+
 			fix := newComposeFixture(t, map[string]string{"compose.yaml": project})
 
 			for _, name := range testCase.present {
