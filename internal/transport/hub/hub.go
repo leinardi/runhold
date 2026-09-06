@@ -79,6 +79,11 @@ const (
 	defaultPingInterval = 30 * time.Second
 	defaultPingTimeout  = 10 * time.Second
 
+	// drainPollInterval is how often DrainSessions re-checks whether the connections it closed have
+	// finished tearing down. Short, because the wait is the tail of a shutdown that everything else
+	// is blocked on, and the check is a map length under a mutex.
+	drainPollInterval = 10 * time.Millisecond
+
 	// maxMissedPongs is how many consecutive probes may go unanswered before the socket is closed.
 	// Two rather than one: a single miss is routinely just a busy read loop (an agent processing a
 	// large inventory write is not reading its socket at that moment), and closing on it would churn
@@ -121,12 +126,20 @@ type Hub struct {
 	// replacement session's newer write. Entries are never removed; the key set is bounded by
 	// the number of distinct agents ever seen, mirroring sessions.
 	writeLocks map[string]*sync.Mutex
-	pendingMu  sync.Mutex
-	pending    map[string]chan wire.ActionResultPayload
-	streamsMu  sync.RWMutex
-	streams    map[string]*streamEntry // streamID → routing entry for active log streams
-	termMu     sync.RWMutex
-	termSinks  map[string]*terminalSink // sessionID → routing entry for active terminal sessions
+	// conns tracks every accepted connection, from just after websocket.Accept until its handler
+	// has fully returned — teardown included. sessions cannot serve this purpose: becomeOnline
+	// registers a session only once runSession is already running, so a snapshot of sessions can
+	// miss a connection whose handler is mid-flight. Guarded by mu.
+	conns map[*session]struct{}
+	// draining is set once by DrainSessions and never cleared: a hub that is draining is on its way
+	// out, and a connection accepted after the snapshot would not be waited for. Guarded by mu.
+	draining  bool
+	pendingMu sync.Mutex
+	pending   map[string]chan wire.ActionResultPayload
+	streamsMu sync.RWMutex
+	streams   map[string]*streamEntry // streamID → routing entry for active log streams
+	termMu    sync.RWMutex
+	termSinks map[string]*terminalSink // sessionID → routing entry for active terminal sessions
 
 	// pingInterval and pingTimeout drive each session's liveness probe (see pingLoop). Set once at
 	// construction and never mutated afterwards, so the per-session goroutines read them without
@@ -307,6 +320,7 @@ func New(queries *db.Queries, bus *eventbus.Bus, opts ...Option) *Hub {
 		queries:                queries,
 		bus:                    bus,
 		sessions:               make(map[string]*session),
+		conns:                  make(map[*session]struct{}),
 		writeLocks:             make(map[string]*sync.Mutex),
 		pending:                make(map[string]chan wire.ActionResultPayload),
 		streams:                make(map[string]*streamEntry),
@@ -456,6 +470,31 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 		done:      make(chan struct{}),
 	}
 
+	// Track the connection before anything else runs on it, so DrainSessions can wait for this
+	// handler's full teardown. The check and the add are one critical section: a connection that
+	// finds draining unset is in conns before the drain can snapshot it, and one that finds it set
+	// is refused outright rather than accepted into a hub that has stopped waiting.
+	hub.mu.Lock()
+
+	if hub.draining {
+		hub.mu.Unlock()
+		conn.CloseNow() //nolint:errcheck // best-effort close of a connection refused by the drain
+
+		return
+	}
+
+	hub.conns[sess] = struct{}{}
+	hub.mu.Unlock()
+
+	// Registered after the add, so it runs after conn.CloseNow() below and after runSession's own
+	// deferred teardown (offline write, capability clear, stream and terminal cleanup) — which is
+	// what makes an empty conns map mean "every teardown has finished".
+	defer func() {
+		hub.mu.Lock()
+		delete(hub.conns, sess)
+		hub.mu.Unlock()
+	}()
+
 	// Registration (becomeOnline) happens inside runSession, under the same per-agent write lock
 	// as its teardown counterpart (becomeOfflineIfCurrent) — see agentWriteLock. Session
 	// bookkeeping (unregister, stream/terminal cleanup, offline transition) happens in
@@ -464,6 +503,53 @@ func (hub *Hub) ConnectHandler(resp http.ResponseWriter, req *http.Request) {
 	hub.runSession(req.Context(), sess)
 
 	conn.CloseNow() //nolint:errcheck // best-effort close on session end
+}
+
+// DrainSessions closes every accepted agent connection and waits for each one's handler to finish,
+// teardown included: the offline status write, the compose-capability clear, log-stream cleanup and
+// terminal-sink disconnects all run in the hijacked handler goroutine, so a caller that closes the
+// database as soon as the HTTP server stops racks up "database is closed" errors from work that is
+// still in flight. Waiting here is what makes that ordering deterministic.
+//
+// The hub is marked draining first and stays that way: a connection accepted after the snapshot
+// would not be waited for, so from here on new ones are refused at accept time. Returns ctx.Err()
+// if the connections have not finished by the time ctx expires.
+func (hub *Hub) DrainSessions(ctx context.Context) error {
+	hub.mu.Lock()
+	hub.draining = true
+
+	snapshot := make([]*session, 0, len(hub.conns))
+	for sess := range hub.conns {
+		snapshot = append(snapshot, sess)
+	}
+
+	hub.mu.Unlock()
+
+	for _, sess := range snapshot {
+		// CloseNow, not Close: the close handshake waits for the peer to answer, and coder/websocket
+		// spends two fixed 5s waits per connection doing so without consulting this ctx. The read
+		// loop ends either way, which is all the teardown needs.
+		sess.conn.CloseNow() //nolint:errcheck // best-effort close; the wait below is the real signal
+	}
+
+	ticker := time.NewTicker(drainPollInterval)
+	defer ticker.Stop()
+
+	for {
+		hub.mu.RLock()
+		remaining := len(hub.conns)
+		hub.mu.RUnlock()
+
+		if remaining == 0 {
+			return nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for agent sessions to drain: %w", ctx.Err())
+		case <-ticker.C:
+		}
+	}
 }
 
 // Send queues an envelope for delivery to the given agent.

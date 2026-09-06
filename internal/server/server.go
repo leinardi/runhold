@@ -624,6 +624,23 @@ func (srv *Server) StopTerminal(ctx context.Context) {
 	}
 }
 
+// DrainAgentSessions closes every connected agent's WebSocket and waits for each session's
+// teardown — the offline status write, the compose-capability clear, log-stream and terminal-sink
+// cleanup — to finish, or for ctx to expire.
+//
+// It belongs after the HTTP server has stopped accepting: those handlers are hijacked connections,
+// which http.Server.Shutdown and httptest.Server.Close both decline to wait for, so without this
+// their DB writes race whatever closes the database. Deliberately not wired into Shutdown here —
+// where it lands in cmd/controller's sequence is a separate decision. TODO: sequence it there.
+func (srv *Server) DrainAgentSessions(ctx context.Context) error {
+	err := srv.hub.DrainSessions(ctx)
+	if err != nil {
+		return fmt.Errorf("drain agent sessions: %w", err)
+	}
+
+	return nil
+}
+
 // StartNotifications subscribes the notification engine to the event bus (notifications.md,
 // roadmap §16.4c).
 func (srv *Server) StartNotifications(ctx context.Context) {

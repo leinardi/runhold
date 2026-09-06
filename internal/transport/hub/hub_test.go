@@ -3879,3 +3879,195 @@ func TestInventoryDelta_ServiceRemovalIsNotHandled(t *testing.T) {
 		t.Fatalf("service must survive a service-removal delta (not handled), got err=%v", err)
 	}
 }
+
+// setupHubServerForDrain is setupHubServerWithQueries plus the *sql.DB behind it, which the drain
+// tests need: the pool is capped at one connection, so a test that holds a transaction blocks every
+// write a session's teardown makes — the only deterministic way to keep a drain waiting.
+func setupHubServerForDrain(
+	t *testing.T,
+) (*httptest.Server, *hub.Hub, string, *db.Queries, *sql.DB) {
+	t.Helper()
+
+	sqlDB, err := db.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+
+	t.Cleanup(func() { sqlDB.Close() })
+
+	ctx := context.Background()
+
+	err = db.Migrate(ctx, sqlDB)
+	if err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	queries := db.New(sqlDB)
+
+	const agentID = "test-agent-hub-drain"
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      "hub-test-host-drain",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("insert agent: %v", err)
+	}
+
+	agentHub := hub.New(queries, nil)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/connect", agentHub.ConnectHandler)
+
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return srv, agentHub, agentID, queries, sqlDB
+}
+
+// TestDrainSessions_WaitsForSessionTeardown is the property the integration harness depends on:
+// once DrainSessions returns, no session goroutine is still writing to the database. Both DB writes
+// a teardown makes — the offline transition and the compose-capability clear — are asserted with no
+// sleep and no polling in between, so a drain that returned while the handler was still running
+// would fail here rather than intermittently somewhere else.
+func TestDrainSessions_WaitsForSessionTeardown(t *testing.T) {
+	srv, agentHub, agentID, queries, _ := setupHubServerForDrain(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+	defer conn.CloseNow()
+
+	ctx := context.Background()
+
+	// Recorded after the session is up, because becomeOnline clears the capability itself: this
+	// value can only be removed again by the teardown the drain is supposed to wait for.
+	err := queries.UpdateAgentComposeCapability(ctx, &db.UpdateAgentComposeCapabilityParams{
+		AgentID:        agentID,
+		SessionID:      "drain-test-session",
+		CapabilityJSON: `{"supported":true}`,
+		CLIVersion:     "2.29.0",
+		ReportedAt:     time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("seed compose capability: %v", err)
+	}
+
+	drainCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	err = agentHub.DrainSessions(drainCtx)
+	if err != nil {
+		t.Fatalf("DrainSessions: %v", err)
+	}
+
+	agentRec, err := queries.GetAgentByID(ctx, agentID)
+	if err != nil {
+		t.Fatalf("get agent: %v", err)
+	}
+
+	if agentRec.Status != "offline" {
+		t.Errorf(
+			"agent status = %q, want offline: the drain returned before the offline write",
+			agentRec.Status,
+		)
+	}
+
+	if agentRec.ComposeCapability.Valid {
+		t.Error(
+			"compose capability is still set: the drain returned before the teardown's clear, " +
+				"which runs after the offline write",
+		)
+	}
+}
+
+// TestDrainSessions_RefusesConnectionAfterDrainStarted covers the other half of the contract: a
+// connection accepted after the snapshot would never be waited for, so it must not be accepted at
+// all. Production callers stop their listener first, but the hub cannot rely on that.
+func TestDrainSessions_RefusesConnectionAfterDrainStarted(t *testing.T) {
+	srv, agentHub, agentID, _, _ := setupHubServerForDrain(t)
+
+	drainCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	err := agentHub.DrainSessions(drainCtx)
+	if err != nil {
+		t.Fatalf("DrainSessions on an idle hub: %v", err)
+	}
+
+	conn, wsResp, err := websocket.Dial(
+		drainCtx,
+		"ws"+srv.URL[4:]+"/connect",
+		&websocket.DialOptions{
+			HTTPHeader: http.Header{
+				"Authorization": []string{"Bearer " + agentID + ":rawtoken"},
+			},
+		},
+	)
+	if wsResp != nil && wsResp.Body != nil {
+		wsResp.Body.Close()
+	}
+
+	if err != nil {
+		// The handshake itself failing is an acceptable shape of refusal.
+		return
+	}
+
+	defer conn.CloseNow()
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer readCancel()
+
+	var env wire.Envelope
+
+	err = wsjson.Read(readCtx, conn, &env)
+	if err == nil {
+		t.Fatal("read on a connection made after the drain started: got nil error, want it closed")
+	}
+
+	if readCtx.Err() != nil {
+		t.Fatalf("connection made after the drain started stayed open: %v", err)
+	}
+}
+
+// TestDrainSessions_ReturnsErrorWhenContextExpires pins the bound: a teardown that cannot finish
+// must not hold the caller past its deadline. The wedge is real rather than simulated — the test
+// holds the pool's single connection in a transaction, which is exactly what a session's offline
+// write then waits on.
+func TestDrainSessions_ReturnsErrorWhenContextExpires(t *testing.T) {
+	srv, agentHub, agentID, _, sqlDB := setupHubServerForDrain(t)
+
+	conn := dialHubAgent(t, srv, agentID)
+	defer conn.CloseNow()
+
+	tx, err := sqlDB.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin blocking transaction: %v", err)
+	}
+
+	// Released before the test returns so the wedged teardown can finish and the deferred DB close
+	// is not racing a query that is still parked on the pool.
+	defer func() {
+		_ = tx.Rollback()
+
+		time.Sleep(200 * time.Millisecond)
+	}()
+
+	drainCtx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+
+	err = agentHub.DrainSessions(drainCtx)
+	if err == nil {
+		t.Fatal("DrainSessions: got nil error, want the expired context reported")
+	}
+
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("DrainSessions error = %v, want it to wrap context.DeadlineExceeded", err)
+	}
+}
