@@ -56,12 +56,12 @@ import (
 //     container untouched, records per-node report rows (including the pre-execution preview per
 //     §10.6) and node.prune/job.run audit events.
 //
-// The default test cluster reports every Swarm node (1 manager + 2 workers) through the single
-// manager agent connection this test launches (internal/transport/hub.go upsertNode stamps every
-// discovered node with the reporting agent's ID), so a job.PruneTargets == "all" run dispatches
-// node.prune once per discovered node — all routed to the same physical Docker daemon. Assertions
-// therefore check "at least one target reports X" rather than pinning outcomes to a specific
-// target index.
+// A job.PruneTargets == "all" run dispatches node.prune once per discovered node, and a node with
+// no agent bound to it is reported as a failed target rather than skipped (edge-cases.md §15.12).
+// The fixture therefore launches one agent per cluster node — nodes.agent_id comes from the
+// agent_node_bindings mapping, so only the node an agent claims for itself is reachable. Seeded
+// junk lives on the manager alone, so assertions check "at least one target reports X" rather than
+// pinning outcomes to a specific target index.
 func TestE2E_V0_4b_Prune(t *testing.T) {
 	requireCluster(t)
 
@@ -81,17 +81,7 @@ func TestE2E_V0_4b_Prune(t *testing.T) {
 
 	fix, _ := newMaintenanceController(t, testBootstrapToken, maintCfg)
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
-	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
-
-	nodesUp := poll(t, inventoryWait, func() bool {
-		var result []map[string]any
-
-		fix.get(t, "/api/nodes", &result)
-
-		return len(result) > 0
-	})
-	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+	launchAgentPerNode(t, fix)
 
 	rawCli, err := dockerclient.NewClientWithOpts(
 		dockerclient.WithHost(cluster.Manager.DockerHost),

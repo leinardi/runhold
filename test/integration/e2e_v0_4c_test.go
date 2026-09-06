@@ -127,17 +127,10 @@ func TestE2E_V0_4c_Notifications(t *testing.T) {
 
 	fix, _ := newMaintenanceControllerWithNotifications(t, testBootstrapToken, maintCfg, notifCfg)
 
-	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
-	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
-
-	nodesUp := poll(t, inventoryWait, func() bool {
-		var result []map[string]any
-
-		fix.get(t, "/api/nodes", &result)
-
-		return len(result) > 0
-	})
-	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+	// One agent per node: a node with no agent bound to it makes its prune target fail, and a run
+	// with a failed target classifies as prune.failed rather than the prune.completed this route
+	// matches (internal/notify/classify.go).
+	launchAgentPerNode(t, fix)
 
 	runPruneToCompletion := func(subT *testing.T) {
 		subT.Helper()

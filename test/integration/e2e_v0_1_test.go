@@ -323,6 +323,49 @@ func launchAgentAtProtocol(
 	return cancel
 }
 
+// launchAgentPerNode enrolls and launches one agent for every node of the shared cluster, then
+// waits until the controller reports every node bound to an agent.
+//
+// A test needs this when it acts on nodes rather than on one Docker host: nodes.agent_id is derived
+// from the agent_node_bindings mapping, where an agent claims only the Swarm node it is itself
+// running on (hub.upsertNode, node_binding.go). A single manager agent therefore leaves the worker
+// nodes it reports with no agent at all, and any node-scoped dispatch to them fails.
+func launchAgentPerNode(t *testing.T, fix *ctrlFixture) {
+	t.Helper()
+
+	for _, node := range cluster.Nodes {
+		agentID, rawToken := fix.enroll(t, testBootstrapToken, node.Name)
+		launchAgent(t, fix.baseURL, agentID, rawToken, node.DockerHost)
+	}
+
+	bound := poll(t, inventoryWait, func() bool {
+		var result []struct {
+			AgentID *string `json:"agentId"`
+		}
+
+		fix.get(t, "/api/nodes", &result)
+
+		if len(result) < len(cluster.Nodes) {
+			return false
+		}
+
+		for idx := range result {
+			if result[idx].AgentID == nil {
+				return false
+			}
+		}
+
+		return true
+	})
+	require.True(
+		t,
+		bound,
+		"every one of the %d cluster nodes must be bound to an agent within %s",
+		len(cluster.Nodes),
+		inventoryWait,
+	)
+}
+
 // poll calls fn repeatedly until it returns true or the timeout expires.
 func poll(t *testing.T, timeout time.Duration, fn func() bool) bool {
 	t.Helper()

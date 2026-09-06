@@ -60,16 +60,35 @@ func TestE2E_V0_7_NodePrune(t *testing.T) {
 	agentID, rawToken := fix.enroll(t, testBootstrapToken, cluster.Manager.Name)
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
-	var nodes []struct {
-		NodeID string `json:"nodeId"`
-	}
+	// The node to prune is the one this test's agent claimed for itself, not simply the first node
+	// listed: the manager agent reports every Swarm node but binds only its own (node_binding.go),
+	// and a node prune on a node with no agent is refused with 409 rather than run.
+	var nodeID string
 
-	nodesUp := poll(t, inventoryWait, func() bool {
+	nodeBound := poll(t, inventoryWait, func() bool {
+		var nodes []struct {
+			NodeID  string  `json:"nodeId"`
+			AgentID *string `json:"agentId"`
+		}
+
 		fix.get(t, "/api/nodes", &nodes)
 
-		return len(nodes) > 0
+		for idx := range nodes {
+			if nodes[idx].AgentID != nil && *nodes[idx].AgentID == agentID {
+				nodeID = nodes[idx].NodeID
+
+				return true
+			}
+		}
+
+		return false
 	})
-	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+	require.True(
+		t,
+		nodeBound,
+		"the agent's own node must appear bound in /api/nodes within %s",
+		inventoryWait,
+	)
 
 	// The prune is refused outright while the agent is not reporting, so the fixture waits for the
 	// session the endpoint requires rather than racing it.
@@ -83,8 +102,6 @@ func TestE2E_V0_7_NodePrune(t *testing.T) {
 		return len(agents) > 0 && agents[0].Status == "online"
 	})
 	require.True(t, online, "the agent must read online within %s", inventoryWait)
-
-	nodeID := nodes[0].NodeID
 
 	rawCli, err := rawdocker.NewClientWithOpts(
 		rawdocker.WithHost(cluster.Manager.DockerHost),
@@ -166,16 +183,34 @@ func TestE2E_V0_7_NodePruneOfflineAgentIsRefused(t *testing.T) {
 
 	stopAgent := launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
-	var nodes []struct {
-		NodeID string `json:"nodeId"`
-	}
+	// Same reason as TestE2E_V0_7_NodePrune: the refusal under test is the one for a node whose own
+	// agent went away, so the node must be the one this agent is bound to.
+	var nodeID string
 
-	nodesUp := poll(t, inventoryWait, func() bool {
+	nodeBound := poll(t, inventoryWait, func() bool {
+		var nodes []struct {
+			NodeID  string  `json:"nodeId"`
+			AgentID *string `json:"agentId"`
+		}
+
 		fix.get(t, "/api/nodes", &nodes)
 
-		return len(nodes) > 0
+		for idx := range nodes {
+			if nodes[idx].AgentID != nil && *nodes[idx].AgentID == agentID {
+				nodeID = nodes[idx].NodeID
+
+				return true
+			}
+		}
+
+		return false
 	})
-	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
+	require.True(
+		t,
+		nodeBound,
+		"the agent's own node must appear bound in /api/nodes within %s",
+		inventoryWait,
+	)
 
 	stopAgent()
 
@@ -193,7 +228,7 @@ func TestE2E_V0_7_NodePruneOfflineAgentIsRefused(t *testing.T) {
 	status, body := fix.request(
 		t,
 		http.MethodPost,
-		"/api/nodes/"+nodes[0].NodeID+"/prune",
+		"/api/nodes/"+nodeID+"/prune",
 		map[string]bool{"override": false},
 	)
 	require.Equal(t, http.StatusConflict, status, "body: %s", body)
