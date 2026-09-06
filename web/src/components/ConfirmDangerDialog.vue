@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ShieldAlert, AlertTriangle, Info } from '@lucide/vue'
+import { ShieldAlert, AlertTriangle, ArrowRight, Info } from '@lucide/vue'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -146,19 +146,33 @@ watch(() => props.open, (isOpen) => {
         <AlertDialogDescription>{{ description }}</AlertDialogDescription>
       </AlertDialogHeader>
 
+      <!-- Same shape as the digest-refresh preflight: two labelled rows on the shared grid, not a
+           single from-arrow-to line that lines up with nothing around it. -->
       <div
         v-if="diff"
-        class="pf-diff"
+        class="preflight"
       >
-        <div class="digline">
-          <span class="hash declared">{{ diff.from }}</span>
-          <span
-            class="arrow"
-            aria-hidden="true"
-          >→</span>
-          <span class="hash diff">{{ diff.to }}</span>
+        <div class="pf-diff">
+          <div class="digline">
+            <span class="tag">{{ t('dialogs.digestRefresh.running') }}</span>
+            <code class="hash declared">{{ diff.from }}</code>
+          </div>
+          <div class="digline">
+            <span class="tag">
+              {{ t('dialogs.digestRefresh.resolved') }}
+              <span
+                class="arrow"
+                aria-hidden="true"
+              >
+                <ArrowRight :size="14" />
+              </span>
+            </span>
+            <code class="hash diff">{{ diff.to }}</code>
+          </div>
+          <p class="pf-diff-ref">
+            {{ diff.ref }}
+          </p>
         </div>
-        <span class="pf-diff-ref">{{ diff.ref }}</span>
       </div>
 
       <div

@@ -62,6 +62,16 @@
           "body": "Audit events will appear here as actions are performed."
         }
       }
+    },
+    "inventory": {
+      "label": "Inventory",
+      "hint": {
+        "nodes": "View all nodes",
+        "workloads": "View all workloads",
+        "containers": "View all containers",
+        "agents": "View agent status on Nodes"
+      },
+      "tileAriaLabel": "{label}: {value} · {hint}"
     }
   }
 }

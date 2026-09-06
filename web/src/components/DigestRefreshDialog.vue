@@ -116,12 +116,16 @@ const scope = computed(() => props.force
             <code class="hash declared">{{ formatDigest(service?.imageDigest) }}</code>
           </div>
           <div class="digline">
-            <span class="tag">{{ t('dialogs.digestRefresh.resolved') }}</span>
-            <span
-              class="arrow"
-              aria-hidden="true"
-            >
-              <ArrowRight :size="14" />
+            <!-- The arrow lives inside the label, pointing from the label column at the digest the
+                 refresh resolved to. -->
+            <span class="tag">
+              {{ t('dialogs.digestRefresh.resolved') }}
+              <span
+                class="arrow"
+                aria-hidden="true"
+              >
+                <ArrowRight :size="14" />
+              </span>
             </span>
             <code :class="['hash', digestsMatch ? 'same' : 'diff']">
               {{ formatDigest(resolvedDigest) }}
@@ -230,10 +234,6 @@ const scope = computed(() => props.force
   color: var(--fg-muted);
   font-size: var(--text-sm);
   line-height: 1.55;
-}
-
-.pf-diff-ref {
-  margin: 0;
 }
 
 .pf-diff-ref code {

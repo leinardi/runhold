@@ -85,14 +85,36 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2-5) 0;
+}
+
+/* Inside a preflight the diff rows adopt the .pf-row grid, so Running and Resolved line up with
+   every other value column in the block instead of starting wherever their labels end. */
+.pf-diff .digline {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* The arrow belongs to the label, at the label column's right edge, where it points at the digest
+   it resolved to. Floating between the two chips it read as a third column. */
+.pf-diff .digline .tag {
+  width: auto;
+  font-size: var(--text-micro);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .pf-diff .hash {
+  justify-self: start;
   font-size: var(--text-caption);
 }
 
 .pf-diff-ref {
+  margin: 0;
   font-size: var(--text-caption);
   color: var(--fg-subtle);
+  padding-left: calc(130px + var(--space-3));
 }

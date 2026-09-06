@@ -18,10 +18,11 @@
   -->
 
 <script setup lang="ts">
-import { Boxes, Container, Radio, Server } from '@lucide/vue'
+import { computed } from 'vue'
+import { ArrowRight, Boxes, Container, Radio, Server } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const props = defineProps<{
   nodeCount: number
   workloadCount: number
   runningContainers: number
@@ -31,52 +32,77 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+
+// Each tile is a link to the list it counts. Agents go to Nodes: agent health is a column there,
+// not a page of its own, and the hint says so rather than letting the destination surprise anyone.
+const tiles = computed(() => [
+  {
+    key: 'nodes',
+    to: '/nodes',
+    icon: Server,
+    label: t('nodes.page.heading'),
+    value: String(props.nodeCount),
+    hint: t('dashboard.inventory.hint.nodes'),
+  },
+  {
+    key: 'workloads',
+    to: '/workloads',
+    icon: Boxes,
+    label: t('workloads.page.heading'),
+    value: String(props.workloadCount),
+    hint: t('dashboard.inventory.hint.workloads'),
+  },
+  {
+    key: 'containers',
+    to: '/containers',
+    icon: Container,
+    label: t('containers.page.heading'),
+    // Exception-first: healthy over total, not a bare running count.
+    value: `${props.runningContainers} / ${props.totalContainers}`,
+    hint: t('dashboard.inventory.hint.containers'),
+  },
+  {
+    key: 'agents',
+    to: '/nodes',
+    icon: Radio,
+    label: t('common.field.agents'),
+    value: `${props.onlineAgents} / ${props.totalAgents}`,
+    hint: t('dashboard.inventory.hint.agents'),
+  },
+])
 </script>
 
 <template>
   <div
     class="inv-strip"
-    aria-label="Inventory"
+    :aria-label="t('dashboard.inventory.label')"
   >
-    <div class="inv-item">
+    <RouterLink
+      v-for="tile in tiles"
+      :key="tile.key"
+      class="inv-item"
+      :to="tile.to"
+      :title="tile.hint"
+      :aria-label="t('dashboard.inventory.tileAriaLabel', {
+        label: tile.label,
+        value: tile.value,
+        hint: tile.hint,
+      })"
+    >
       <span class="ik">
-        <Server
+        <component
+          :is="tile.icon"
           :size="13"
           aria-hidden="true"
-        />{{ t('nodes.page.heading') }}
-      </span>
-      <span class="iv">{{ nodeCount }}</span>
-    </div>
-
-    <div class="inv-item">
-      <span class="ik">
-        <Boxes
-          :size="13"
+        />{{ tile.label }}
+        <ArrowRight
+          class="inv-go"
+          :size="12"
           aria-hidden="true"
-        />{{ t('workloads.page.heading') }}
+        />
       </span>
-      <span class="iv">{{ workloadCount }}</span>
-    </div>
-
-    <div class="inv-item">
-      <span class="ik">
-        <Container
-          :size="13"
-          aria-hidden="true"
-        />{{ t('containers.page.heading') }}
-      </span>
-      <span class="iv">{{ runningContainers }} / {{ totalContainers }}</span>
-    </div>
-
-    <div class="inv-item">
-      <span class="ik">
-        <Radio
-          :size="13"
-          aria-hidden="true"
-        />{{ t('common.field.agents') }}
-      </span>
-      <span class="iv">{{ onlineAgents }} / {{ totalAgents }}</span>
-    </div>
+      <span class="iv">{{ tile.value }}</span>
+    </RouterLink>
   </div>
 </template>
 
@@ -93,10 +119,42 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
+  text-align: left;
+  text-decoration: none;
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-3-5);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.inv-item:hover {
+  background: var(--surface-2);
+  border-color: var(--border-default);
+}
+
+.inv-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The chevron is a hint that the tile leads somewhere, revealed on hover and focus rather than
+   sitting there permanently — four of them at rest would read as four unread badges. */
+.inv-item .inv-go {
+  margin-left: auto;
+  opacity: 0;
+  color: var(--fg-faint);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.inv-item:hover .inv-go,
+.inv-item:focus-visible .inv-go {
+  opacity: 1;
+  transform: translateX(2px);
 }
 
 .inv-item .ik {
