@@ -29,6 +29,11 @@ const queryData = vi.hoisted(() => ({
   containers: { items: [] as Record<string, unknown>[] },
 }))
 
+// The page seeds its node facet from ?node=, which is where "View containers on this node" lands.
+const routeMocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
+
+vi.mock('vue-router', () => ({ useRoute: () => routeMocks }))
+
 // The page reads four queries with different shapes: containers and services answer {items}, agents
 // and nodes answer bare arrays.
 vi.mock('@tanstack/vue-query', () => ({
@@ -163,13 +168,14 @@ describe('ContainersPage filter sheet', () => {
     vi.unstubAllGlobals()
   })
 
-  it('leaves the chips in the filter bar on a wide viewport', async () => {
+  it('leaves the controls in the filter bar on a wide viewport', async () => {
     setViewport(false)
 
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findAll('button.chip').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('[role="radio"]').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('.facet-chip').length).toBeGreaterThan(0)
     expect(wrapper.text()).not.toContain('Filters')
 
     wrapper.unmount()
@@ -181,19 +187,20 @@ describe('ContainersPage filter sheet', () => {
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.findAll('button.chip')).toHaveLength(0)
+    expect(wrapper.findAll('[role="radio"]')).toHaveLength(0)
     expect(wrapper.find('input[type="search"]').exists()).toBe(true)
     expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters')
 
     await wrapper.get('.filtersheet__trigger').trigger('click')
     await flushPromises()
 
-    expect(document.querySelectorAll('.filtersheet__body .chip').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.filtersheet__body [role="radio"]').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.filtersheet__body .facet-chip').length).toBeGreaterThan(0)
 
     wrapper.unmount()
   })
 
-  it('counts the chip that is narrowing the list', async () => {
+  it('counts the control that is narrowing the list', async () => {
     setViewport(true)
 
     const wrapper = mountPage()
@@ -205,7 +212,7 @@ describe('ContainersPage filter sheet', () => {
     await wrapper.get('.filtersheet__trigger').trigger('click')
     await flushPromises()
 
-    const running = [...document.querySelectorAll<HTMLElement>('.filtersheet__body .chip')]
+    const running = [...document.querySelectorAll<HTMLElement>('.filtersheet__body [role="radio"]')]
       .find((chip) => chip.textContent?.includes('Running'))
     running!.click()
     await flushPromises()

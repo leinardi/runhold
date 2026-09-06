@@ -234,14 +234,20 @@ describe('demo release fixtures', () => {
     expect(qbittorrent?.updateState).not.toBe('major-available')
   })
 
+  // Absent and 'none' are different claims, so a workload the fixtures say nothing about carries no
+  // release object at all rather than one asserting the repository publishes nothing newer.
   it('carries the release onto the workload projection and the chip count', () => {
     const page = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' }))
     const withRelease = page.items.filter(item => item.release)
 
-    expect(withRelease.map(item => item.name).sort())
-      .toEqual(['internal-api', 'jellyfin', 'postgres', 'qbittorrent', 'redis-cache'])
-    // A failed check is not an available release, so the two carrying one are not counted.
-    expect(page.counts.releasesAvailable).toBe(3)
+    expect(withRelease.map(item => item.name).sort()).toEqual([
+      'api-gateway', 'coredns', 'internal-api', 'jellyfin', 'open-speed-test',
+      'postgres', 'prometheus', 'qbittorrent', 'rabbitmq', 'redis-cache', 'vault',
+    ])
+    // Only a status that names a newer version counts. Four of the eleven carry an answer that is
+    // not one — two failed checks, a tag scheme the reader does not parse, and a digest-pinned
+    // reference with no version to compare — and none of them is an available release.
+    expect(page.counts.releasesAvailable).toBe(7)
   })
 
   it('filters the workload list by the New release chip', () => {
@@ -250,7 +256,36 @@ describe('demo release fixtures', () => {
     )
 
     expect(filtered.items.map(item => item.name).sort())
-      .toEqual(['postgres', 'qbittorrent', 'redis-cache'])
+      .toEqual(['api-gateway', 'coredns', 'postgres', 'prometheus', 'qbittorrent', 'rabbitmq', 'redis-cache'])
+  })
+
+  // The chip counts exactly what the chip filters — a count taken one way and a list taken another
+  // is how a filter comes to show three rows above a badge claiming seven.
+  it('counts exactly the workloads the New release chip returns', () => {
+    const page = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' }))
+    const filtered = adapter.listWorkloadsData(
+      new URLSearchParams({ limit: '500', chip: 'newRelease' }),
+    )
+
+    expect(page.counts.releasesAvailable).toBe(filtered.items.length)
+  })
+
+  // Each non-available status is an answer in its own right, and none of them may be read as a
+  // release the operator could adopt.
+  it.each([
+    ['jellyfin', 'check-failed'],
+    ['internal-api', 'check-failed'],
+    ['open-speed-test', 'scheme-not-understood'],
+    ['vault', 'digest-pinned'],
+  ])('carries %s release status %s without counting it as available', (name, status) => {
+    const filtered = adapter.listWorkloadsData(
+      new URLSearchParams({ limit: '500', chip: 'newRelease' }),
+    )
+    const workload = adapter.listWorkloadsData(new URLSearchParams({ limit: '500' })).items
+      .find(item => item.name === name)
+
+    expect(workload?.release?.status).toBe(status)
+    expect(filtered.items.map(item => item.name)).not.toContain(name)
   })
 
   // One reference has one answer. A tab that derived its own would disagree with the workload

@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { ref, computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { FilterX, Search } from '@lucide/vue'
 import { containerKeys, listContainers } from '@/api/containers'
@@ -31,16 +32,27 @@ import type { CardWorkload } from '@/components/ContainerCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import FilterSheet from '@/components/FilterSheet.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import QuickFilters from '@/components/QuickFilters.vue'
+import FacetChip from '@/components/FacetChip.vue'
+import { facetOptions } from '@/lib/facets'
+import { useNodeNames } from '@/composables/useNodeHostname'
 import { composeWorkloadId } from '@/lib/workloadId'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useShortcutContext } from '@/composables/useShortcutContext'
 
 const { t } = useI18n()
+const route = useRoute()
+const { nameOf } = useNodeNames()
 
 type Filter = 'all' | 'running' | 'not-running'
 
 const searchQuery = ref('')
 const activeFilter = ref<Filter>('all')
+// Seeded from ?node=, which is what "View containers on this node" links to from Node Detail:
+// the jump and the facet are the same filter, so arriving by link leaves the bar showing why the
+// list is narrowed rather than silently hiding most of it.
+const nodeFilter = ref(typeof route.query.node === 'string' ? route.query.node : '')
 
 const { data, isPending, isError } = useQuery({
   queryKey: containerKeys.list(),
@@ -110,30 +122,37 @@ const serviceReasonMap = computed<Map<string, string | undefined>>(() => {
 
 const containers = computed(() => data.value?.items ?? [])
 
+type Container = (typeof containers.value)[number]
+
+// One predicate per control, so each facet's counts can be taken against the OTHER active filters
+// rather than the unfiltered list — a menu should never offer a value that returns nothing.
 // fallow-ignore-next-line complexity
-const filtered = computed(() => {
-  let list = containers.value
+function matchesSearch(c: Container): boolean {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return true
 
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter(
-      // fallow-ignore-next-line complexity
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.imageRef.toLowerCase().includes(q) ||
-        (c.nodeId?.toLowerCase().includes(q) ?? false) ||
-        (c.serviceId ? (serviceMap.value.get(c.serviceId) ?? '').toLowerCase().includes(q) : false),
-    )
-  }
+  return (
+    c.name.toLowerCase().includes(q) ||
+    c.imageRef.toLowerCase().includes(q) ||
+    (c.nodeId?.toLowerCase().includes(q) ?? false) ||
+    (c.serviceId ? (serviceMap.value.get(c.serviceId) ?? '').toLowerCase().includes(q) : false)
+  )
+}
 
-  if (activeFilter.value === 'running') {
-    list = list.filter((c) => c.status === 'running')
-  } else if (activeFilter.value === 'not-running') {
-    list = list.filter((c) => c.status !== 'running')
-  }
+function matchesStatus(c: Container): boolean {
+  if (activeFilter.value === 'running') return c.status === 'running'
+  if (activeFilter.value === 'not-running') return c.status !== 'running'
 
-  return list
-})
+  return true
+}
+
+function matchesNode(c: Container): boolean {
+  return nodeFilter.value === '' || c.nodeId === nodeFilter.value
+}
+
+const filtered = computed(() =>
+  containers.value.filter((c) => matchesSearch(c) && matchesStatus(c) && matchesNode(c)),
+)
 
 // No `open`: a card is a role="button" and owns Enter itself, so Enter on a focused card runs the
 // card's own handler — including its rule about whether the destination is the owning Swarm workload
@@ -146,11 +165,42 @@ const { rowTabIndex } = useListRowFocus({
 const searchRef = useTemplateRef<HTMLInputElement>('searchRef')
 useShortcutContext().registerSearchInput(() => searchRef.value)
 
-const tallies = computed(() => ({
-  all: containers.value.length,
-  running: containers.value.filter((c) => c.status === 'running').length,
-  'not-running': containers.value.filter((c) => c.status !== 'running').length,
-}))
+const forAxis = computed(() =>
+  containers.value.filter((c) => matchesSearch(c) && matchesNode(c)),
+)
+
+const stateOptions = computed(() => [
+  { value: 'all', label: t('containers.page.filter.all'), count: forAxis.value.length },
+  {
+    value: 'running',
+    label: t('containers.page.filter.running'),
+    count: forAxis.value.filter((c) => c.status === 'running').length,
+  },
+  {
+    value: 'not-running',
+    label: t('containers.page.filter.notRunning'),
+    count: forAxis.value.filter((c) => c.status !== 'running').length,
+  },
+])
+
+// Labelled with the name an operator gave the host, falling back to a short id — the raw node id
+// is not something anyone recognises in a menu.
+const nodeOptions = computed(() =>
+  facetOptions(
+    containers.value.filter((c) => matchesSearch(c) && matchesStatus(c)),
+    (c) => c.nodeId,
+    (id) => nameOf.value(id) ?? id.slice(0, 12),
+  ),
+)
+
+const isFiltered = computed(
+  () => searchQuery.value !== '' || activeFilter.value !== 'all' || nodeFilter.value !== '',
+)
+
+// What the collapsed mobile trigger counts: the controls inside the sheet, not the search beside it.
+const activeSheetFilters = computed(
+  () => (activeFilter.value !== 'all' ? 1 : 0) + (nodeFilter.value !== '' ? 1 : 0),
+)
 
 // Strip Swarm-task suffix: "service.slot.taskid" → "service"
 const TASK_NAME_RE = /^(.+)\.(\d+)\.([a-z0-9]+)$/
@@ -191,6 +241,7 @@ function workloadFor(container: typeof containers.value[number]): CardWorkload |
 function clearFilters() {
   searchQuery.value = ''
   activeFilter.value = 'all'
+  nodeFilter.value = ''
 }
 </script>
 
@@ -207,10 +258,12 @@ function clearFilters() {
       </div>
     </header>
 
-    <div
-      class="filterbar"
-      role="group"
-      :aria-label="t('containers.page.filterAriaLabel')"
+    <FilterBar
+      :label="t('containers.page.filterAriaLabel')"
+      :shown="filtered.length"
+      :total="containers.length"
+      :dirty="isFiltered"
+      @clear="clearFilters"
     >
       <div class="search-wrap">
         <Search
@@ -233,38 +286,23 @@ function clearFilters() {
            beside it stays visible either way. -->
       <FilterSheet
         :label="t('containers.page.filtersSheetTitle')"
-        :active-count="activeFilter === 'all' ? 0 : 1"
+        :active-count="activeSheetFilters"
       >
-        <div class="filter-chips">
-          <button
-            class="chip"
-            :class="{ 'chip--active': activeFilter === 'all' }"
-            :aria-pressed="activeFilter === 'all'"
-            @click="activeFilter = 'all'"
-          >
-            {{ t('containers.page.filter.all') }} <span class="chip__tally">{{ tallies.all }}</span>
-          </button>
-          <button
-            class="chip"
-            :class="{ 'chip--active': activeFilter === 'running' }"
-            :aria-pressed="activeFilter === 'running'"
-            @click="activeFilter = 'running'"
-          >
-            {{ t('containers.page.filter.running') }} <span class="chip__tally">{{ tallies.running }}</span>
-          </button>
-          <button
-            class="chip"
-            :class="{ 'chip--active': activeFilter === 'not-running' }"
-            :aria-pressed="activeFilter === 'not-running'"
-            @click="activeFilter = 'not-running'"
-          >
-            {{ t('containers.page.filter.notRunning') }} <span class="chip__tally">{{ tallies['not-running'] }}</span>
-          </button>
+        <div class="filter-controls">
+          <QuickFilters
+            v-model="activeFilter"
+            :label="t('containers.page.stateAxisAriaLabel')"
+            :options="stateOptions"
+          />
+          <FacetChip
+            v-model="nodeFilter"
+            :label="t('containers.page.nodeFacet')"
+            :all-label="t('containers.page.nodeFacetAll')"
+            :options="nodeOptions"
+          />
         </div>
       </FilterSheet>
-
-      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ containers.length }}</span>
-    </div>
+    </FilterBar>
 
     <template v-if="isPending">
       <div class="containers__grid">
@@ -341,14 +379,6 @@ function clearFilters() {
   margin: 0;
 }
 
-.filterbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3-5);
-  flex-wrap: wrap;
-}
-
 .search-wrap {
   position: relative;
   flex: 1;
@@ -386,54 +416,13 @@ function clearFilters() {
   border-color: var(--ring);
 }
 
-.filter-chips {
+.filter-controls {
   display: flex;
-  gap: var(--space-2);
-  /* Wraps: inside the filter sheet this row has only a phone's width to itself, and a chip row that
-     cannot wrap becomes a horizontal scroll inside a bottom sheet. */
-  flex-wrap: wrap;
-}
-
-.chip {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1-5);
-  height: 30px;
-  padding: 0 var(--space-3);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-default);
-  background: var(--surface-2);
-  color: var(--fg-muted);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.chip:hover {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.chip--active {
-  background: var(--primary-bg);
-  border-color: var(--primary-border);
-  color: var(--primary);
-}
-
-.chip__tally {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-semibold);
-  opacity: 0.8;
-}
-
-.fb-count {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  margin-left: auto;
+  gap: var(--space-2);
+  /* Wraps: inside the filter sheet this row has only a phone's width to itself, and controls that
+     cannot wrap become a horizontal scroll inside a bottom sheet. */
+  flex-wrap: wrap;
 }
 
 .containers__grid {

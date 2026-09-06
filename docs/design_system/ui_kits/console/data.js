@@ -124,7 +124,10 @@ window.DL = (function() {
        type    : Swarm | Compose | Standalone
        status  : running | failed | paused | update-paused | pending | updating | complete
        update  : current | available | major | pinned | monitor | registry-auth
-       release : ReleaseInfo (api/openapi.yaml) — release DETECTION, informational
+       release : ReleaseInfo (api/openapi.yaml), ABSENT unless the fixture states one —
+                 no release object and status "none" are different claims: one is
+                 "Runhold has no answer for this reference", the other is "the
+                 repository publishes nothing newer". Release DETECTION, informational
                  only (principles.md 2.4). { status, runningTag, latestPatch,
                  latestMinor, latestMajor, candidates[], policySource,
                  failureClass?, failureDetail? }. status: none | patch-available |
@@ -142,8 +145,7 @@ window.DL = (function() {
     ports: [], networks: [], mounts: [], envNames: [], labels: {},
     configs: [], secrets: [], imageId: "—", platform: "linux/amd64",
     created: "—", logDriver: "json-file", logsAvailable: true,
-    flags: [], cpu: 0, mem: "—", lastAction: "—",
-    release: { status: "none", runningTag: null, candidates: [], policySource: "default" }
+    flags: [], cpu: 0, mem: "—", lastAction: "—"
   }, o);
 
   const workloads = [
@@ -1368,10 +1370,10 @@ window.DL = (function() {
         platform: "linux/amd64",
         update: "pinned",
         policy: "Pinned",
-        policySource: "label",
+        policySource: "default",
         release: {
           status: "minor-available", runningTag: "5.1.4", latestPatch: "5.1.5", latestMinor: "5.2.0",
-          candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }], policySource: "label"
+          candidates: [{ tag: "5.2.0", kind: "minor" }, { tag: "5.1.5", kind: "patch" }], policySource: "default"
         }
       },
       /* Digests here MUST match the workload that declares the reference — the

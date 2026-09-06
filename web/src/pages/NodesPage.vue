@@ -27,7 +27,10 @@ import NodeCard from '@/components/NodeCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SearchInput from '@/components/SearchInput.vue'
-import FilterChip from '@/components/FilterChip.vue'
+import FilterBar from '@/components/FilterBar.vue'
+import QuickFilters from '@/components/QuickFilters.vue'
+import FacetChip from '@/components/FacetChip.vue'
+import { facetOptions } from '@/lib/facets'
 import { useListRowFocus, SHORTCUT_ROW_ATTR } from '@/composables/useListRowFocus'
 import { useNodeDiskPressure } from '@/composables/useProblems'
 import { useShortcutContext } from '@/composables/useShortcutContext'
@@ -38,6 +41,8 @@ type AgentFilter = 'all' | 'online' | 'offline'
 
 const searchQuery = ref('')
 const agentFilter = ref<AgentFilter>('all')
+// '' is "no role filter" — the same empty-string convention every facet uses.
+const roleFilter = ref('')
 
 // One projection answers for the whole grid: the cards render the verdict, the page fetches it.
 const { severityFor: diskPressureFor } = useNodeDiskPressure()
@@ -49,27 +54,36 @@ const { data, isPending, isError } = useQuery({
 
 const nodes = computed(() => data.value ?? [])
 
-const filtered = computed(() => {
-  let list = nodes.value
+type Node = (typeof nodes.value)[number]
 
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.trim().toLowerCase()
-    list = list.filter(
-      (n) =>
-        n.hostname.toLowerCase().includes(q) ||
-        (n.addr ?? '').toLowerCase().includes(q) ||
-        n.role.toLowerCase().includes(q),
-    )
-  }
+// One predicate per control, so a facet's counts can be taken against the OTHER active filters
+// rather than against the unfiltered list — a menu should never offer a value that returns nothing
+// from where the operator is standing.
+function matchesSearch(n: Node): boolean {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return true
 
-  if (agentFilter.value === 'online') {
-    list = list.filter((n) => n.agentStatus === 'online')
-  } else if (agentFilter.value === 'offline') {
-    list = list.filter((n) => n.agentStatus !== 'online')
-  }
+  return (
+    n.hostname.toLowerCase().includes(q) ||
+    (n.addr ?? '').toLowerCase().includes(q) ||
+    n.role.toLowerCase().includes(q)
+  )
+}
 
-  return list
-})
+function matchesAgent(n: Node): boolean {
+  if (agentFilter.value === 'online') return n.agentStatus === 'online'
+  if (agentFilter.value === 'offline') return n.agentStatus !== 'online'
+
+  return true
+}
+
+function matchesRole(n: Node): boolean {
+  return roleFilter.value === '' || n.role === roleFilter.value
+}
+
+const filtered = computed(() =>
+  nodes.value.filter((n) => matchesSearch(n) && matchesAgent(n) && matchesRole(n)),
+)
 
 // No `open`: a card is a role="button" and owns Enter itself — see WorkloadsPage.
 const { rowTabIndex } = useListRowFocus({
@@ -82,15 +96,38 @@ useShortcutContext().registerSearchInput(
   () => searchRef.value?.$el?.querySelector('input') ?? null,
 )
 
-const tallies = computed(() => ({
-  all: nodes.value.length,
-  online: nodes.value.filter((n) => n.agentStatus === 'online').length,
-  offline: nodes.value.filter((n) => n.agentStatus !== 'online').length,
-}))
+// The quick-filter axis counts against everything except itself.
+const forAxis = computed(() => nodes.value.filter((n) => matchesSearch(n) && matchesRole(n)))
+
+const stateOptions = computed(() => [
+  { value: 'all', label: t('nodes.page.filter.all'), count: forAxis.value.length },
+  {
+    value: 'online',
+    label: t('nodes.page.filter.online'),
+    count: forAxis.value.filter((n) => n.agentStatus === 'online').length,
+  },
+  {
+    value: 'offline',
+    label: t('nodes.page.filter.offline'),
+    count: forAxis.value.filter((n) => n.agentStatus !== 'online').length,
+  },
+])
+
+const roleOptions = computed(() =>
+  facetOptions(
+    nodes.value.filter((n) => matchesSearch(n) && matchesAgent(n)),
+    (n) => n.role,
+  ),
+)
+
+const isFiltered = computed(
+  () => searchQuery.value !== '' || agentFilter.value !== 'all' || roleFilter.value !== '',
+)
 
 function clearFilters() {
   searchQuery.value = ''
   agentFilter.value = 'all'
+  roleFilter.value = ''
 }
 </script>
 
@@ -105,10 +142,12 @@ function clearFilters() {
       </div>
     </div>
 
-    <div
-      class="filterbar"
-      role="group"
-      :aria-label="t('nodes.page.filterAriaLabel')"
+    <FilterBar
+      :label="t('nodes.page.filterAriaLabel')"
+      :shown="filtered.length"
+      :total="nodes.length"
+      :dirty="isFiltered"
+      @clear="clearFilters"
     >
       <SearchInput
         ref="searchRef"
@@ -118,32 +157,19 @@ function clearFilters() {
         :max-width="240"
       />
 
-      <div class="filter-chips">
-        <FilterChip
-          :active="agentFilter === 'all'"
-          :count="tallies.all"
-          @click="agentFilter = 'all'"
-        >
-          {{ t('nodes.page.filter.all') }}
-        </FilterChip>
-        <FilterChip
-          :active="agentFilter === 'online'"
-          :count="tallies.online"
-          @click="agentFilter = 'online'"
-        >
-          {{ t('nodes.page.filter.online') }}
-        </FilterChip>
-        <FilterChip
-          :active="agentFilter === 'offline'"
-          :count="tallies.offline"
-          @click="agentFilter = 'offline'"
-        >
-          {{ t('nodes.page.filter.offline') }}
-        </FilterChip>
-      </div>
+      <QuickFilters
+        v-model="agentFilter"
+        :label="t('nodes.page.stateAxisAriaLabel')"
+        :options="stateOptions"
+      />
 
-      <span class="fb-count">{{ filtered.length }} {{ t('common.of') }} {{ nodes.length }}</span>
-    </div>
+      <FacetChip
+        v-model="roleFilter"
+        :label="t('nodes.page.roleFacet')"
+        :all-label="t('nodes.page.roleFacetAll')"
+        :options="roleOptions"
+      />
+    </FilterBar>
 
     <template v-if="isPending">
       <div class="cardgrid">
@@ -214,25 +240,6 @@ function clearFilters() {
   font-size: var(--text-sm);
   color: var(--fg-subtle);
   margin: 0;
-}
-
-.filterbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3-5);
-  flex-wrap: wrap;
-}
-
-.filter-chips {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.fb-count {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-  margin-left: auto;
 }
 
 .cardgrid {

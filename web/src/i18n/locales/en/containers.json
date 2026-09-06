@@ -16,10 +16,13 @@
       "error": "Failed to load containers.",
       "empty": {
         "noMatch": {
-          "heading": "No containers match this filter.",
+          "heading": "No containers match these filters.",
           "cta": "Clear filters"
         }
-      }
+      },
+      "stateAxisAriaLabel": "Container state",
+      "nodeFacet": "Node",
+      "nodeFacetAll": "All nodes"
     },
     "card": {
       "openAriaLabel": "Open {name}",

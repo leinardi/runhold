@@ -23,10 +23,11 @@ import { useQuery } from '@tanstack/vue-query'
 import { listNodes, nodeKeys } from '@/api/nodes'
 import { listAgents, agentKeys } from '@/api/agents'
 
-export function useNodeHostname(
-  nodeId: MaybeRefOrGetter<string | null | undefined>,
-  fallback?: MaybeRefOrGetter<string | null | undefined>,
-) {
+// useNodeNames resolves every known node id to the name an operator should read. One definition of
+// the precedence, shared by the single-id lookup below and by any surface that must name a whole
+// list of nodes at once (a node facet menu, say) — two copies of this rule could disagree about
+// what the same host is called on two parts of the same page.
+export function useNodeNames() {
   const { data: nodes } = useQuery({
     queryKey: nodeKeys.list(),
     queryFn: ({ signal }) => listNodes({}, signal),
@@ -39,18 +40,31 @@ export function useNodeHostname(
     queryFn: ({ signal }) => listAgents(signal),
   })
 
-  const hostname = computed<string | null>(() => {
-    const id = toValue(nodeId)
-    if (!id) return toValue(fallback) ?? null
-
-    // What an operator called this host wins over what the host calls itself — that is the whole
-    // point of naming one. An agent that has never been named answers with its hostname, so this
-    // is never a blank.
+  // What an operator called this host wins over what the host calls itself — that is the whole
+  // point of naming one. An agent that has never been named answers with its hostname, so this
+  // is never a blank.
+  const nameOf = computed(() => (id: string): string | null => {
     const agent = agents.value?.find((candidate) => candidate.nodeId === id)
     if (agent?.displayName) return agent.displayName
 
     const node = nodes.value?.find((n) => n.nodeId === id)
-    return node?.hostname ?? toValue(fallback) ?? id.slice(0, 12)
+    return node?.hostname ?? null
+  })
+
+  return { nameOf }
+}
+
+export function useNodeHostname(
+  nodeId: MaybeRefOrGetter<string | null | undefined>,
+  fallback?: MaybeRefOrGetter<string | null | undefined>,
+) {
+  const { nameOf } = useNodeNames()
+
+  const hostname = computed<string | null>(() => {
+    const id = toValue(nodeId)
+    if (!id) return toValue(fallback) ?? null
+
+    return nameOf.value(id) ?? toValue(fallback) ?? id.slice(0, 12)
   })
 
   return { hostname }

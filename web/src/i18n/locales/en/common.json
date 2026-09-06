@@ -22,7 +22,8 @@
     "filters": {
       "trigger": "Filters",
       "triggerActive": "Filters ({count})",
-      "done": "Done"
+      "done": "Done",
+      "clear": "Clear filters"
     }
   }
 }

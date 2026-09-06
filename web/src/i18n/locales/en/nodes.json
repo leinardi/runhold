@@ -14,10 +14,13 @@
       },
       "empty": {
         "noMatch": {
-          "heading": "No nodes match this filter.",
+          "heading": "No nodes match these filters.",
           "cta": "Clear filters"
         }
-      }
+      },
+      "stateAxisAriaLabel": "Agent connectivity",
+      "roleFacet": "Role",
+      "roleFacetAll": "All roles"
     },
     "card": {
       "openAriaLabel": "Open node {name}",
