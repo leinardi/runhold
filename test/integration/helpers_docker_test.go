@@ -89,8 +89,16 @@ func deployService(
 	t.Cleanup(func() { _ = cli.Close() })
 
 	replicas := uint64(1)
+	// The test commands run as `sh -c "...; sleep 3600"`, and sh as PID 1 ignores SIGTERM. Without
+	// an explicit grace period every removal waits out Swarm's default 10s stop timeout before the
+	// task is killed. This is a test-only helper, so it authors no real deployment intent.
+	stopGrace := 1 * time.Second
 	taskSpec := swarm.TaskSpec{
-		ContainerSpec: &swarm.ContainerSpec{Image: imageRef, Command: cmd},
+		ContainerSpec: &swarm.ContainerSpec{
+			Image:           imageRef,
+			Command:         cmd,
+			StopGracePeriod: &stopGrace,
+		},
 		// Every caller enrolls its agent against cluster.Manager.DockerHost only (see
 		// setupTerminalController in terminal_test.go and launchAgent in
 		// helpers_agent_test.go), so a task scheduled onto a worker node
@@ -133,13 +141,26 @@ func deployService(
 		// past ServiceRemove references a service row that will never exist in the next
 		// subtest's fresh DB, which fails inventory-snapshot FK validation (tasks upsert before
 		// containers — see hub.snapshotSteps) and can starve that subtest's container lookup.
+		//
+		// The list is deliberately unfiltered: Docker resolves filters.Arg("service", ...) by
+		// looking the service up first, so once ServiceRemove has succeeded every filtered call
+		// fails with "service not found" and the loop can never observe an empty result. Count the
+		// service's tasks client-side instead.
 		removeDeadline := time.Now().Add(20 * time.Second)
 		for time.Now().Before(removeDeadline) {
-			tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{
-				Filters: filters.NewArgs(filters.Arg("service", svcID)),
-			})
-			if listErr == nil && len(tasks) == 0 {
-				return
+			tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{})
+			if listErr == nil {
+				remaining := 0
+
+				for idx := range tasks {
+					if tasks[idx].ServiceID == svcID {
+						remaining++
+					}
+				}
+
+				if remaining == 0 {
+					return
+				}
 			}
 
 			time.Sleep(300 * time.Millisecond)
