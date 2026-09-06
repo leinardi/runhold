@@ -51,7 +51,19 @@ export function useNodeNames() {
     return node?.hostname ?? null
   })
 
-  return { nameOf }
+  // Every known node, named the same way, for surfaces that offer a node as a choice rather than
+  // resolving one that is already known — a facet menu, say. Sorted by the label an operator
+  // reads, not by the id they never see.
+  const namedNodes = computed(() =>
+    (nodes.value ?? [])
+      .map((node) => ({
+        id: node.nodeId,
+        label: nameOf.value(node.nodeId) ?? node.nodeId.slice(0, 12),
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+  )
+
+  return { nameOf, namedNodes }
 }
 
 export function useNodeHostname(

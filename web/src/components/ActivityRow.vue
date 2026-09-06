@@ -30,6 +30,7 @@ import {
   TerminalSquare,
   Trash2,
 } from '@lucide/vue'
+import type { RouteLocationRaw } from 'vue-router'
 import type { AuditEvent } from '@/api/audit'
 import RelTime from './RelTime.vue'
 import { useAuditResultLabel } from '@/composables/useAuditResultLabel'
@@ -89,20 +90,33 @@ const detail = computed(() => {
   return parts.join(' · ')
 })
 
-// A job-targeted event carrying a runId can jump straight to its run report (maintenance.md
-// §10.7); everything else falls back to the general activity view.
-const jumpTarget = computed(() => {
-  if (props.event.targetType === 'job' && props.event.runId) {
-    return { path: `/maintenance/${props.event.targetId}`, query: { runId: props.event.runId } }
-  }
-  return '/activity'
-})
+// The jump opens the event's SUBJECT, when that subject has a page of its own: a job with a run
+// goes to its run report (maintenance.md §10.7), a service to its workload, a container or a node
+// to its detail. Anything else — an agent token, a registry, a job with no run — has no route, and
+// the cell stays empty rather than offering a link back to the list the row is already in.
+const jumpTarget = computed<{ to: RouteLocationRaw, label: string } | null>(() => {
+  const { targetType, targetId, targetName, runId } = props.event
+  const name = targetName ?? targetId
 
-const jumpLabel = computed(() =>
-  props.event.targetType === 'job' && props.event.runId
-    ? t('activity.list.viewRunReport')
-    : t('activity.list.viewInActivity'),
-)
+  if (targetType === 'job' && runId) {
+    return {
+      to: { path: `/maintenance/${targetId}`, query: { runId } },
+      label: t('activity.list.viewRunReport'),
+    }
+  }
+
+  switch (targetType) {
+    case 'service':
+    case 'compose_service':
+      return { to: `/workloads/${targetId}`, label: t('activity.list.openWorkload', { name }) }
+    case 'container':
+      return { to: `/containers/${targetId}`, label: t('activity.list.openContainer', { name }) }
+    case 'node':
+      return { to: `/nodes/${targetId}`, label: t('activity.list.openNode', { name }) }
+    default:
+      return null
+  }
+})
 </script>
 
 <template>
@@ -129,19 +143,23 @@ const jumpLabel = computed(() =>
     <span class="act-action">{{ event.action }}</span>
     <span class="act-target">{{ event.targetName ?? event.targetId }}</span>
     <span class="act-detail">{{ detail }}</span>
-    <RouterLink
-      v-if="!compact"
-      :to="jumpTarget"
-      class="act-jump"
-      :title="jumpLabel"
-      :aria-label="jumpLabel"
-    >
-      <ArrowUpRight
-        :size="13"
-        :stroke-width="1.75"
-        aria-hidden="true"
-      />
-    </RouterLink>
+    <template v-if="!compact">
+      <RouterLink
+        v-if="jumpTarget"
+        :to="jumpTarget.to"
+        class="act-jump"
+        :title="jumpTarget.label"
+        :aria-label="jumpTarget.label"
+      >
+        <ArrowUpRight
+          :size="13"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
+      </RouterLink>
+      <!-- Holds the column open so the rows below stay aligned. -->
+      <span v-else />
+    </template>
   </div>
 </template>
 

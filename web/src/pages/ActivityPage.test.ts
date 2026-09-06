@@ -23,6 +23,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ActivityPage from './ActivityPage.vue'
 import ActivityRow from '@/components/ActivityRow.vue'
+import FacetChip from '@/components/FacetChip.vue'
 import { makeTestI18n } from '@/test/i18n'
 import { COMPACT_QUERY } from '@/composables/useMediaQuery'
 import type { AuditEvent } from '@/api/audit'
@@ -80,6 +81,28 @@ function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
 function setRouteQuery(query: Record<string, unknown>) {
   for (const key of Object.keys(routeMocks.query)) delete routeMocks.query[key]
   Object.assign(routeMocks.query, query)
+}
+
+// A facet's menu is rendered into a portal by the shared FacetChip, which has its own test for
+// opening, keyboard handling and dismissal. What matters here is the page's half of the contract:
+// choosing a value re-queries the server with it.
+function facetChip(wrapper: ReturnType<typeof mount>, label: string) {
+  return wrapper.findAllComponents(FacetChip)
+    .find((chip) => (chip.props() as { label: string }).label === label)!
+}
+
+function selectFacet(wrapper: ReturnType<typeof mount>, label: string, value: string) {
+  facetChip(wrapper, label).vm.$emit('update:modelValue', value)
+}
+
+function facetOptions(wrapper: ReturnType<typeof mount>, label: string): string[] {
+  const { options } = facetChip(wrapper, label).props() as { options: readonly { value: string }[] }
+
+  return options.map((option) => option.value)
+}
+
+function lastParams(): Record<string, unknown> {
+  return listAuditEventsMock.mock.calls.at(-1)![0] as Record<string, unknown>
 }
 
 function mountPage() {
@@ -155,9 +178,8 @@ describe('ActivityPage', () => {
   })
 })
 
-// viewports.md: the audit log's filter chips collapse into a bottom sheet on a phone. This page has
-// exactly one — the run it was reached from — and tapping it clears the filter, which is the end of
-// the interaction rather than a narrowing of it.
+// viewports.md: the audit log's facets collapse into a bottom sheet on a phone, behind a button
+// that counts what is set — the same contract as Workloads.
 describe('ActivityPage filter sheet', () => {
   function setViewport(compact: boolean) {
     vi.stubGlobal('matchMedia', (query: string) => ({
@@ -171,19 +193,21 @@ describe('ActivityPage filter sheet', () => {
     vi.unstubAllGlobals()
   })
 
-  it('offers no filter button when nothing is filtered', async () => {
+  // The button is always there, because the facets always are. What it counts is what is set —
+  // "Filters" alone would leave an operator with a short list and no idea why.
+  it('counts nothing when no facet is set', async () => {
     setViewport(true)
     setRouteQuery({})
 
     const wrapper = mountPage()
     await flushPromises()
 
-    expect(wrapper.find('.filtersheet__trigger').exists()).toBe(false)
+    expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
 
     wrapper.unmount()
   })
 
-  it('collapses the run filter behind the button and clears it from inside the sheet', async () => {
+  it('counts the run the page was reached from, and clears it from inside the sheet', async () => {
     setViewport(true)
     setRouteQuery({ runId: 'run-4f2a1234' })
 
@@ -195,16 +219,128 @@ describe('ActivityPage filter sheet', () => {
     await wrapper.get('.filtersheet__trigger').trigger('click')
     await flushPromises()
 
-    const chip = document.querySelector<HTMLElement>('.filtersheet__body button')
-    expect(chip?.textContent).toContain('run-4f2a')
+    const chip = [...document.querySelectorAll<HTMLElement>('.filtersheet__body .filter-chip')]
+      .find((candidate) => candidate.textContent?.includes('run-4f2a'))
+    expect(chip).toBeDefined()
 
     chip!.click()
     await flushPromises()
 
-    // The filter is gone and the sheet closed itself on the way out, rather than being torn down
-    // mid-open by the v-if that was holding it.
     expect(routeMocks.query.runId).toBeUndefined()
-    expect(document.querySelector('.filtersheet__body')).toBeNull()
+    expect(wrapper.get('.filtersheet__trigger').text()).not.toContain('(')
+
+    wrapper.unmount()
+  })
+
+  it('counts each facet the sheet holds', async () => {
+    setViewport(true)
+    setRouteQuery({})
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // The facets live inside the sheet, so they exist only once it is open on a phone.
+    await wrapper.get('.filtersheet__trigger').trigger('click')
+    await flushPromises()
+
+    selectFacet(wrapper, 'Resource', 'container')
+    await flushPromises()
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (1)')
+
+    selectFacet(wrapper, 'Result', 'failure')
+    await flushPromises()
+    expect(wrapper.get('.filtersheet__trigger').text()).toContain('Filters (2)')
+
+    wrapper.unmount()
+  })
+})
+
+// Every facet narrows server-side: the log is unbounded and paginated, so filtering the loaded page
+// would answer about the page rather than about the log.
+describe('ActivityPage facets', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setRouteQuery({})
+    eventsFixture = [event({ operationId: 'op-1' }), event({ operationId: 'op-2', actor: 'bob' })]
+  })
+
+  it.each([
+    ['Resource', 'container', 'targetType'],
+    ['Node', 'node-a', 'nodeId'],
+    ['Result', 'failure', 'result'],
+    ['Trigger', 'schedule', 'trigger'],
+  ])('re-queries with the %s facet', async (label, value, param) => {
+    const wrapper = mountPage()
+    await flushPromises()
+    listAuditEventsMock.mockClear()
+
+    selectFacet(wrapper, label, value)
+    await flushPromises()
+
+    expect(listAuditEventsMock).toHaveBeenCalledWith(expect.objectContaining({ [param]: value }))
+
+    wrapper.unmount()
+  })
+
+  it('offers the action names the loaded page contains, and filters on the chosen one', async () => {
+    eventsFixture = [
+      event({ operationId: 'op-1', action: 'service.restart' }),
+      event({ operationId: 'op-2', action: 'image.digest.refresh' }),
+    ]
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const options = facetOptions(wrapper, 'Action type')
+    expect(options).toEqual(['image.digest.refresh', 'service.restart'])
+
+    listAuditEventsMock.mockClear()
+    selectFacet(wrapper, 'Action type', 'service.restart')
+    await flushPromises()
+
+    expect(listAuditEventsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'service.restart' }),
+    )
+
+    wrapper.unmount()
+  })
+
+  // The cutoff is captured once, not recomputed per render: a `since` that slid with the clock
+  // would change the query key on every tick and refetch forever.
+  it('turns a time range into a fixed since, and drops it when set back to any time', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    selectFacet(wrapper, 'Time range', '24h')
+    await flushPromises()
+
+    const since = lastParams().since as string
+    expect(Date.parse(since)).toBeLessThanOrEqual(Date.now() - 23 * 60 * 60 * 1000)
+
+    await flushPromises()
+    expect(lastParams().since).toBe(since)
+
+    selectFacet(wrapper, 'Time range', '')
+    await flushPromises()
+
+    expect(lastParams().since).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
+  it('clears every facet at once', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    selectFacet(wrapper, 'Resource', 'container')
+    selectFacet(wrapper, 'Trigger', 'schedule')
+    await flushPromises()
+
+    await wrapper.get('.fb-clear').trigger('click')
+    await flushPromises()
+
+    expect(lastParams().targetType).toBeUndefined()
+    expect(lastParams().trigger).toBeUndefined()
 
     wrapper.unmount()
   })

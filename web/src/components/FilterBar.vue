@@ -96,6 +96,17 @@ const tally = computed(() => {
   flex-wrap: wrap;
 }
 
+/* Separator between control roles, styled here so every bar's separator looks the same
+   (console.css .filterbar .fb-sep). Deep, because a bar's controls are slot content owned by
+   the page that passes them in. */
+:deep(.fb-sep) {
+  width: 1px;
+  height: 20px;
+  background: var(--border-subtle);
+  margin: 0 var(--space-0-5);
+  flex: none;
+}
+
 /* Tail — kept together and pushed right, so a wrapping bar never strands the tally
    on its own line away from Clear filters. */
 .fb-tail {

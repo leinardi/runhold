@@ -73,21 +73,35 @@ describe('ActivityRow', () => {
     expect(link.attributes('title')).toBe('View run report')
   })
 
-  it('a job event without a runId falls back to /activity', () => {
-    const wrapper = mountRow({
-      event: event({ targetType: 'job', targetId: 'digest-refresh', action: 'job.skip' }),
-    })
+  // The jump opens the row's subject. A subject with no page of its own gets no link at all: an
+  // arrow that lands back on the list the row is already in is a dead affordance.
+  it.each([
+    ['a service', { targetType: 'service', targetId: 'svc-1', targetName: 'traefik' }, '/workloads/svc-1', 'Open workload traefik'],
+    ['a Compose service', { targetType: 'compose_service', targetId: 'cmp_abc', targetName: 'media/web' }, '/workloads/cmp_abc', 'Open workload media/web'],
+    ['a container', { targetType: 'container', targetId: 'ctr-9', targetName: 'api-1' }, '/containers/ctr-9', 'Open container api-1'],
+    ['a node', { targetType: 'node', targetId: 'node-a', targetName: 'castor' }, '/nodes/node-a', 'Open node castor'],
+  ])('%s event opens its own page', (_label, overrides, href, title) => {
+    const wrapper = mountRow({ event: event(overrides as Partial<AuditEvent>) })
 
     const link = wrapper.find('.act-jump')
-    expect(link.attributes('href')).toBe('/activity')
-    expect(link.attributes('title')).toBe('View in activity')
+    expect(link.attributes('href')).toBe(href)
+    expect(link.attributes('title')).toBe(title)
   })
 
-  it('a non-job event always jumps to /activity, even if runId were somehow set', () => {
-    const wrapper = mountRow({ event: event({ targetType: 'service', runId: 'run-1' }) })
+  it('names the subject by id when it has no name', () => {
+    const wrapper = mountRow({ event: event({ targetName: null, targetId: 'svc-1' }) })
 
-    const link = wrapper.find('.act-jump')
-    expect(link.attributes('href')).toBe('/activity')
+    expect(wrapper.get('.act-jump').attributes('title')).toBe('Open workload svc-1')
+  })
+
+  it.each([
+    ['a job with no run', { targetType: 'job', targetId: 'digest-refresh', action: 'job.skip' }],
+    ['an agent token', { targetType: 'agent_token', targetId: 'tok-1' }],
+    ['an agent', { targetType: 'agent', targetId: 'agent-1' }],
+  ])('%s gets no jump link', (_label, overrides) => {
+    const wrapper = mountRow({ event: event(overrides as Partial<AuditEvent>) })
+
+    expect(wrapper.find('.act-jump').exists()).toBe(false)
   })
 
   it('a compact row renders no jump link', () => {

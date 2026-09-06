@@ -15,23 +15,75 @@
         "target": "Target",
         "detail": "Detail"
       },
-      "viewInActivity": "View in activity",
-      "viewRunReport": "View run report"
+      "viewRunReport": "View run report",
+      "openWorkload": "Open workload {name}",
+      "openContainer": "Open container {name}",
+      "openNode": "Open node {name}"
     },
     "page": {
       "heading": "Activity",
       "sub": "The audit/event log — who did what, when, and the result. Runhold has privileged access to Docker, so every action lands here.",
       "filterAriaLabel": "Filter activity",
-      "filtersSheetTitle": "Filter activity by run",
+      "filtersSheetTitle": "Filter activity by resource, node, action, result, trigger and time",
       "searchPlaceholder": "Filter by actor, action, target…",
       "runIdFilter": "Run {id}…",
       "runIdFilterClear": "Clear run filter",
       "export": "Export",
       "exportBlocked": "Export available in v0.4",
       "empty": {
-        "heading": "No activity in this range.",
-        "cta": "Clear filter"
+        "heading": "No activity matches these filters.",
+        "cta": "Clear filters"
+      },
+      "tallyUnit": "events",
+      "facet": {
+        "resource": {
+          "label": "Resource",
+          "all": "All resources"
+        },
+        "node": {
+          "label": "Node",
+          "all": "All nodes"
+        },
+        "action": {
+          "label": "Action type",
+          "all": "All action types"
+        },
+        "result": {
+          "label": "Result",
+          "all": "All results"
+        },
+        "trigger": {
+          "label": "Trigger",
+          "all": "All triggers"
+        },
+        "range": {
+          "label": "Time range",
+          "all": "Any time"
+        }
       }
+    },
+    "targetType": {
+      "service": "Service",
+      "compose_service": "Compose service",
+      "container": "Container",
+      "node": "Node",
+      "agent": "Agent",
+      "agent_token": "Agent token",
+      "job": "Maintenance job",
+      "network": "Network",
+      "volume": "Volume",
+      "config": "Config",
+      "secret": "Secret"
+    },
+    "trigger": {
+      "manual": "Manual",
+      "schedule": "Schedule",
+      "api_token": "API token"
+    },
+    "range": {
+      "1h": "Last hour",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days"
     }
   }
 }
