@@ -42,3 +42,17 @@ export function listVolumes(params: ListVolumesParams = {}, signal?: AbortSignal
   const qs = q.toString()
   return apiFetch<ListVolumesResponse>(`/api/volumes${qs ? `?${qs}` : ''}`, { signal })
 }
+
+// agentId is required, not optional: a volume name identifies a volume only together with the node
+// it lives on, and the same name routinely exists on several nodes holding different data.
+export function inspectVolume(
+  volumeName: string,
+  agentId: string,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+  const q = new URLSearchParams({ agentId })
+  return apiFetch<Record<string, unknown>>(
+    `/api/volumes/${encodeURIComponent(volumeName)}/inspect?${q.toString()}`,
+    { signal },
+  )
+}

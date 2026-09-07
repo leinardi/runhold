@@ -338,3 +338,18 @@
 .toast .m .mono {
   color: var(--fg);
 }
+
+/* Read-only note above a table or a drawer panel — states what the surface below will not do
+   (a monitor-only check, a secret with no value to show). Shared because the Resources tables and
+   the resource drawer say it in the same voice. */
+.res-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--density-cell-padding-y) var(--space-4);
+  font-size: var(--text-caption);
+  color: var(--fg-muted);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border-subtle);
+}

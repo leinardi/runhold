@@ -1,0 +1,205 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { mount, flushPromises } from '@vue/test-utils'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import ResourceDrawer from './ResourceDrawer.vue'
+import type { ResourceTarget } from './ResourceDrawer.vue'
+import { makeTestI18n } from '@/test/i18n'
+
+const inspectMocks = vi.hoisted(() => ({
+  network: vi.fn(() => Promise.resolve({ Name: 'used-net', Driver: 'bridge' })),
+  volume: vi.fn(() => Promise.resolve({ Name: 'data' })),
+  secret: vi.fn(() => Promise.resolve({ Spec: { Name: 'db-password' } })),
+  config: vi.fn(() => Promise.resolve({ Spec: { Name: 'nginx-conf' } })),
+  image: vi.fn(() => Promise.resolve({ imageRef: 'registry.example/app:1.0.0' })),
+}))
+
+vi.mock('@/api/swarmResources', () => ({
+  networkKeys: { all: ['networks'] },
+  configKeys: { all: ['configs'] },
+  secretKeys: { all: ['secrets'] },
+  inspectNetwork: inspectMocks.network,
+  inspectConfig: inspectMocks.config,
+  inspectSecret: inspectMocks.secret,
+}))
+
+vi.mock('@/api/volumes', () => ({
+  volumeKeys: { all: ['volumes'] },
+  inspectVolume: inspectMocks.volume,
+}))
+
+vi.mock('@/api/images', () => ({
+  imageKeys: { all: ['images'] },
+  getImage: inspectMocks.image,
+}))
+
+const RouterLinkStub = defineComponent({
+  props: { to: { type: [String, Object], required: true } },
+  setup(props, { slots }) {
+    return () => h('a', { href: props.to as string }, slots.default?.())
+  },
+})
+
+function target(overrides: Partial<ResourceTarget> = {}): ResourceTarget {
+  return {
+    kind: 'network',
+    id: 'net-1',
+    name: 'used-net',
+    subline: 'bridge',
+    consumers: [
+      { type: 'service', id: 'svc-1', name: 'api' },
+      { type: 'container', id: 'ctr-1', name: 'web' },
+    ],
+    safeToRemove: 'in-use',
+    unknownReason: null,
+    ...overrides,
+  }
+}
+
+function mountDrawer(props: { target: ResourceTarget | null, mode: 'consumers' | 'inspect' }) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+  return mount(ResourceDrawer, {
+    props,
+    attachTo: document.body,
+    global: {
+      stubs: { RouterLink: RouterLinkStub },
+      plugins: [makeTestI18n(), [VueQueryPlugin, { queryClient }]],
+    },
+  })
+}
+
+// The drawer portals its content, so assertions read the document rather than the wrapper.
+function text(): string {
+  return document.body.textContent ?? ''
+}
+
+describe('ResourceDrawer', () => {
+  const mounted: ReturnType<typeof mount>[] = []
+
+  beforeEach(() => {
+    for (const mock of Object.values(inspectMocks)) mock.mockClear()
+  })
+
+  afterEach(() => {
+    for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  })
+
+  function open(props: { target: ResourceTarget | null, mode: 'consumers' | 'inspect' }) {
+    const wrapper = mountDrawer(props)
+    mounted.push(wrapper)
+
+    return wrapper
+  }
+
+  it('lists each consumer with a link to it', async () => {
+    open({ target: target(), mode: 'consumers' })
+    await flushPromises()
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('.rescon__row')]
+    expect(links.map((link) => link.getAttribute('href')))
+      .toEqual(['/workloads/svc-1', '/containers/ctr-1'])
+    expect(text()).toContain('api')
+    expect(text()).toContain('web')
+  })
+
+  // An inspect is a round trip to a node. Opening the drawer to read the consumer list should not
+  // cost one, so nothing is fetched until the Inspect tab is actually shown.
+  it('fetches nothing until the Inspect tab is opened', async () => {
+    const wrapper = open({ target: target(), mode: 'consumers' })
+    await flushPromises()
+
+    expect(inspectMocks.network).not.toHaveBeenCalled()
+
+    const inspectTab = [...document.querySelectorAll<HTMLElement>('.runtime-tab')]
+      .find((tab) => tab.textContent?.trim() === 'Inspect')!
+    inspectTab.click()
+    await flushPromises()
+
+    expect(inspectMocks.network).toHaveBeenCalledWith('net-1', expect.anything())
+    expect(text()).toContain('"Driver": "bridge"')
+
+    wrapper.unmount()
+  })
+
+  it('names the node when inspecting a volume, whose name alone is not an identity', async () => {
+    open({
+      target: target({ kind: 'volume', id: 'data', name: 'data', agentId: 'agent-1' }),
+      mode: 'inspect',
+    })
+    await flushPromises()
+
+    expect(inspectMocks.volume).toHaveBeenCalledWith('data', 'agent-1', expect.anything())
+  })
+
+  // The list may simply be missing entries under `unknown`, so it is context, not a verdict — and
+  // the drawer must never present "affects nothing" on evidence nobody could complete.
+  it('warns instead of claiming an all-clear when the evidence is incomplete', async () => {
+    open({
+      target: target({
+        consumers: [],
+        safeToRemove: 'unknown',
+        unknownReason: 'agent "agent-1" has no fresh, complete container inventory',
+      }),
+      mode: 'consumers',
+    })
+    await flushPromises()
+
+    expect(text()).toContain('no fresh, complete container inventory')
+    expect(text()).not.toContain('affects nothing that is running')
+  })
+
+  it('states the all-clear only when the evidence was complete', async () => {
+    open({ target: target({ consumers: [], safeToRemove: 'safe' }), mode: 'consumers' })
+    await flushPromises()
+
+    expect(text()).toContain('No consumers.')
+    expect(text()).toContain('affects nothing that is running')
+  })
+
+  it('says a secret inspect carries metadata only', async () => {
+    open({ target: target({ kind: 'secret', id: 'sec-1', name: 'db-password' }), mode: 'inspect' })
+    await flushPromises()
+
+    expect(text()).toContain('Docker never returns a secret')
+  })
+
+  // Docker has no cluster-wide image inspect, so this tab shows Runhold's record and says so
+  // rather than presenting it as a daemon document.
+  it('labels an image inspect as Runhold\'s own record', async () => {
+    open({
+      target: target({ kind: 'image', id: 'registry.example/app:1.0.0', name: 'registry.example/app:1.0.0' }),
+      mode: 'inspect',
+    })
+    await flushPromises()
+
+    expect(inspectMocks.image).toHaveBeenCalled()
+    expect(text()).toContain('not a daemon document')
+  })
+
+  it('renders nothing while no resource is open', async () => {
+    open({ target: null, mode: 'consumers' })
+    await flushPromises()
+
+    expect(document.querySelector('.runtime-drawer')).toBeNull()
+  })
+})

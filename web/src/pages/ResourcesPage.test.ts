@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { makeTestI18n } from '@/test/i18n'
 import ResourcesPage from './ResourcesPage.vue'
-import ConsumersPopover from '@/components/ConsumersPopover.vue'
+import ResourceDrawer from '@/components/ResourceDrawer.vue'
 import { deleteNetwork, deleteVolume, checkImage } from '@/api/mutations'
 import { useShortcutContext, __resetShortcutContext } from '@/composables/useShortcutContext'
 
@@ -521,7 +521,7 @@ describe('ResourcesPage consumer safety', () => {
   })
 })
 
-describe('ResourcesPage show consumers', () => {
+describe('ResourcesPage resource drawer', () => {
   const usedNetwork = {
     networkId: 'net-used',
     name: 'used-net',
@@ -539,63 +539,58 @@ describe('ResourcesPage show consumers', () => {
     removalBlockedReason: null,
   }
 
-  it('offers a Show consumers trigger on every row', () => {
+  function actionButton(wrapper: ReturnType<typeof mount>, label: string) {
+    return wrapper.findAll('td.col-actions button')
+      .find((button) => button.attributes('aria-label') === label)!
+  }
+
+  // Inspect and Show consumers ask about the same object and neither mutates it, so both open the
+  // one drawer — on the tab that answers the question the operator clicked.
+  it.each([
+    ['Inspect', 'inspect'],
+    ['Show consumers', 'consumers'],
+  ])('opens the drawer from %s on its own tab', async (label, mode) => {
     route.params.type = 'networks'
     queryItems.networks = [usedNetwork]
 
     const wrapper = mountPage()
-    const popover = wrapper.findComponent({ name: 'ConsumersPopover' })
+    await actionButton(wrapper, label).trigger('click')
 
-    expect(popover.exists()).toBe(true)
-    expect(popover.props('usedBy')).toHaveLength(2)
-    expect(popover.props('safeToRemove')).toBe('in-use')
+    const drawer = wrapper.findComponent(ResourceDrawer)
+    expect(drawer.props('mode')).toBe(mode)
+
+    const target = drawer.props('target') as { kind: string, id: string, consumers: unknown[] }
+    expect(target.kind).toBe('network')
+    expect(target.id).toBe('net-used')
+    // The consumer list is the row's own, not a second derivation that could disagree with it.
+    expect(target.consumers).toHaveLength(2)
   })
 
-  it('lists each consumer with its type', async () => {
-    const wrapper = mount(ConsumersPopover, {
-      props: { usedBy: usedNetwork.usedBy, safeToRemove: 'in-use', unknownReason: null },
-      global: { plugins: [makeTestI18n()] },
-      attachTo: document.body,
-    })
+  it('carries the node a volume lives on, which its name alone does not identify', async () => {
+    route.params.type = 'volumes'
+    queryItems.volumes = [{
+      volumeName: 'data',
+      agentId: 'agent-1',
+      driver: 'local',
+      usedBy: [],
+      safeToRemove: 'safe',
+      unknownReason: null,
+      removalEligible: true,
+      removalBlockedReason: null,
+    }]
 
-    try {
-      expect(wrapper.get('button').attributes('aria-label')).toBe('Show consumers')
+    const wrapper = mountPage()
+    await actionButton(wrapper, 'Inspect').trigger('click')
 
-      // PopoverContent teleports out of the component root, so read it from the document.
-      await wrapper.get('button').trigger('click')
-      await flushPromises()
-
-      const text = document.body.textContent ?? ''
-      expect(text).toContain('Used by 2')
-      expect(text).toContain('web')
-      expect(text).toContain('api')
-      expect(text).toContain('service')
-    } finally {
-      // Portalled content outlives the component, so an un-unmounted popover would leak into the
-      // next test's document.body assertions.
-      wrapper.unmount()
-    }
+    const target = wrapper.findComponent(ResourceDrawer).props('target') as { agentId?: string }
+    expect(target.agentId).toBe('agent-1')
   })
 
-  it('warns that the list may be incomplete when safety is unknown', async () => {
-    const wrapper = mount(ConsumersPopover, {
-      props: {
-        usedBy: [],
-        safeToRemove: 'unknown',
-        unknownReason: 'agent "agent-1" has no fresh, complete container inventory',
-      },
-      global: { plugins: [makeTestI18n()] },
-      attachTo: document.body,
-    })
+  it('holds no drawer target until an action asks for one', () => {
+    route.params.type = 'networks'
+    queryItems.networks = [usedNetwork]
 
-    try {
-      await wrapper.get('button').trigger('click')
-      await flushPromises()
-
-      expect(document.body.textContent).toContain('no fresh, complete container inventory')
-    } finally {
-      wrapper.unmount()
-    }
+    expect(mountPage().findComponent(ResourceDrawer).props('target')).toBeNull()
   })
 })
 

@@ -22,7 +22,7 @@ import { ref, computed, watch, onBeforeUnmount, useTemplateRef, type ComponentPu
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, Eye, EyeOff, FilterX, RefreshCw, Loader, Check, Lock, Shield } from '@lucide/vue'
+import { Network, HardDrive, FileCog, KeyRound, Layers, FileJson, Trash2, Eye, EyeOff, FilterX, RefreshCw, Loader, Check, Lock, Share2, Shield } from '@lucide/vue'
 import { networkKeys, listNetworks, configKeys, listConfigs, secretKeys, listSecrets } from '@/api/swarmResources'
 import { volumeKeys, listVolumes } from '@/api/volumes'
 import { imageKeys, listImages, type Image } from '@/api/images'
@@ -33,7 +33,8 @@ import SearchInput from '@/components/SearchInput.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import SafeToRemoveCell from '@/components/SafeToRemoveCell.vue'
-import ConsumersPopover from '@/components/ConsumersPopover.vue'
+import ResourceDrawer from '@/components/ResourceDrawer.vue'
+import type { ResourceTarget } from '@/components/ResourceDrawer.vue'
 import BlockedBtn from '@/components/BlockedBtn.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import SortTh from '@/components/SortTh.vue'
@@ -124,6 +125,32 @@ function toggleImageExpand(ref: string) {
   const next = new Set(expandedImageRefs.value)
   if (next.has(ref)) { next.delete(ref) } else { next.add(ref) }
   expandedImageRefs.value = next
+}
+
+// Inspect and Show consumers are the same read-only pair on every tab, so they open one drawer in
+// two modes rather than two unrelated surfaces.
+const drawerTarget = ref<ResourceTarget | null>(null)
+const drawerMode = ref<'consumers' | 'inspect'>('consumers')
+
+function openResource(target: ResourceTarget, mode: 'consumers' | 'inspect') {
+  drawerTarget.value = target
+  drawerMode.value = mode
+}
+
+// An image's consumers are recorded as ids, which is all /api/images carries — no safety verdict
+// either, because an image is never removed from this view. The drawer shows what is known rather
+// than inventing names for it.
+function imageTarget(img: Image): ResourceTarget {
+  return {
+    kind: 'image',
+    id: img.imageRef,
+    name: img.imageRef,
+    subline: img.registry,
+    consumers: [
+      ...(img.usedByServices ?? []).map((id) => ({ type: 'service' as const, id, name: id })),
+      ...(img.usedByContainers ?? []).map((id) => ({ type: 'container' as const, id, name: id })),
+    ],
+  }
 }
 
 // A check reads the registry and changes nothing on any node, so it needs no confirmation and its
@@ -794,14 +821,34 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       class="iconact"
                       :aria-label="t('resources.action.inspect')"
                       :title="t('resources.action.inspect')"
+                      @click="openResource({
+                        kind: 'network',
+                        id: n.networkId,
+                        name: n.name,
+                        subline: n.driver,
+                        consumers: n.usedBy,
+                        safeToRemove: n.safeToRemove,
+                        unknownReason: n.unknownReason,
+                      }, 'inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <ConsumersPopover
-                      :used-by="n.usedBy"
-                      :safe-to-remove="n.safeToRemove"
-                      :unknown-reason="n.unknownReason"
-                    />
+                    <button
+                      class="iconact"
+                      :aria-label="t('resources.action.showConsumers')"
+                      :title="t('resources.action.showConsumers')"
+                      @click="openResource({
+                        kind: 'network',
+                        id: n.networkId,
+                        name: n.name,
+                        subline: n.driver,
+                        consumers: n.usedBy,
+                        safeToRemove: n.safeToRemove,
+                        unknownReason: n.unknownReason,
+                      }, 'consumers')"
+                    >
+                      <Share2 :size="15" />
+                    </button>
                     <button
                       v-if="canAttemptRemoval()"
                       class="iconact iconact--danger"
@@ -983,14 +1030,36 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       class="iconact"
                       :aria-label="t('resources.action.inspect')"
                       :title="t('resources.action.inspect')"
+                      @click="openResource({
+                        kind: 'volume',
+                        id: v.volumeName,
+                        name: v.volumeName,
+                        subline: v.driver,
+                        agentId: v.agentId ?? undefined,
+                        consumers: v.usedBy,
+                        safeToRemove: v.safeToRemove,
+                        unknownReason: v.unknownReason,
+                      }, 'inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <ConsumersPopover
-                      :used-by="v.usedBy"
-                      :safe-to-remove="v.safeToRemove"
-                      :unknown-reason="v.unknownReason"
-                    />
+                    <button
+                      class="iconact"
+                      :aria-label="t('resources.action.showConsumers')"
+                      :title="t('resources.action.showConsumers')"
+                      @click="openResource({
+                        kind: 'volume',
+                        id: v.volumeName,
+                        name: v.volumeName,
+                        subline: v.driver,
+                        agentId: v.agentId ?? undefined,
+                        consumers: v.usedBy,
+                        safeToRemove: v.safeToRemove,
+                        unknownReason: v.unknownReason,
+                      }, 'consumers')"
+                    >
+                      <Share2 :size="15" />
+                    </button>
                     <button
                       v-if="canAttemptRemoval()"
                       class="iconact iconact--danger"
@@ -1136,14 +1205,34 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       class="iconact"
                       :aria-label="t('resources.action.inspect')"
                       :title="t('resources.action.inspect')"
+                      @click="openResource({
+                        kind: 'config',
+                        id: c.configId,
+                        name: c.name,
+                        subline: undefined,
+                        consumers: c.usedBy,
+                        safeToRemove: c.safeToRemove,
+                        unknownReason: c.unknownReason,
+                      }, 'inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <ConsumersPopover
-                      :used-by="c.usedBy"
-                      :safe-to-remove="c.safeToRemove"
-                      :unknown-reason="c.unknownReason"
-                    />
+                    <button
+                      class="iconact"
+                      :aria-label="t('resources.action.showConsumers')"
+                      :title="t('resources.action.showConsumers')"
+                      @click="openResource({
+                        kind: 'config',
+                        id: c.configId,
+                        name: c.name,
+                        subline: undefined,
+                        consumers: c.usedBy,
+                        safeToRemove: c.safeToRemove,
+                        unknownReason: c.unknownReason,
+                      }, 'consumers')"
+                    >
+                      <Share2 :size="15" />
+                    </button>
                     <button
                       v-if="canAttemptRemoval()"
                       class="iconact iconact--danger"
@@ -1284,14 +1373,34 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       class="iconact"
                       :aria-label="t('resources.action.inspect')"
                       :title="t('resources.action.inspect')"
+                      @click="openResource({
+                        kind: 'secret',
+                        id: s.secretId,
+                        name: s.name,
+                        subline: undefined,
+                        consumers: s.usedBy,
+                        safeToRemove: s.safeToRemove,
+                        unknownReason: s.unknownReason,
+                      }, 'inspect')"
                     >
                       <FileJson :size="15" />
                     </button>
-                    <ConsumersPopover
-                      :used-by="s.usedBy"
-                      :safe-to-remove="s.safeToRemove"
-                      :unknown-reason="s.unknownReason"
-                    />
+                    <button
+                      class="iconact"
+                      :aria-label="t('resources.action.showConsumers')"
+                      :title="t('resources.action.showConsumers')"
+                      @click="openResource({
+                        kind: 'secret',
+                        id: s.secretId,
+                        name: s.name,
+                        subline: undefined,
+                        consumers: s.usedBy,
+                        safeToRemove: s.safeToRemove,
+                        unknownReason: s.unknownReason,
+                      }, 'consumers')"
+                    >
+                      <Share2 :size="15" />
+                    </button>
                     <button
                       v-if="canAttemptRemoval()"
                       class="iconact iconact--danger"
@@ -1641,6 +1750,22 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
                       >
                         <RefreshCw :size="15" />
                       </button>
+                      <button
+                        class="iconact"
+                        :aria-label="t('resources.action.inspect')"
+                        :title="t('resources.action.inspect')"
+                        @click.stop="openResource(imageTarget(img), 'inspect')"
+                      >
+                        <FileJson :size="15" />
+                      </button>
+                      <button
+                        class="iconact"
+                        :aria-label="t('resources.action.showConsumers')"
+                        :title="t('resources.action.showConsumers')"
+                        @click.stop="openResource(imageTarget(img), 'consumers')"
+                      >
+                        <Share2 :size="15" />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -1722,6 +1847,11 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
       : undefined"
     @confirm="removal.confirm"
     @cancel="removal.close"
+  />
+  <ResourceDrawer
+    :target="drawerTarget"
+    :mode="drawerMode"
+    @close="drawerTarget = null"
   />
 </template>
 
@@ -1812,17 +1942,6 @@ function fmtLabels(labels: Record<string, string> | null | undefined): string[] 
 
 .resource-table-card {
   overflow: hidden;
-}
-
-.res-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--density-cell-padding-y) var(--space-4);
-  font-size: var(--text-caption);
-  color: var(--fg-muted);
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--border-subtle);
 }
 
 .label-chip {

@@ -128,8 +128,6 @@
       "filterChip": "Safe to remove"
     },
     "consumers": {
-      "heading": "Used by {count}",
-      "none": "Nothing is using this resource",
       "typeContainer": "container",
       "typeService": "service",
       "andMore": "{names} +{count} more"
@@ -155,6 +153,33 @@
         "inUse": "Still in use by the consumers listed above — remove or detach them first."
       }
     },
-    "actionsForAriaLabel": "Actions for {name}"
+    "actionsForAriaLabel": "Actions for {name}",
+    "drawer": {
+      "tabs": {
+        "ariaLabel": "Resource panel tabs",
+        "consumers": "Consumers",
+        "inspect": "Inspect"
+      },
+      "kind": {
+        "network": "Network",
+        "volume": "Volume",
+        "config": "Config",
+        "secret": "Secret",
+        "image": "Image"
+      },
+      "consumers": {
+        "heading": "{count} workload declares this {kind} | {count} workloads declare this {kind}",
+        "emptyTitle": "No consumers.",
+        "emptyBody": "No workload declares {name}. Removing it affects nothing that is running.",
+        "footer": "Derived from the declared workload specs — removal stays blocked while any consumer exists.",
+        "openWorkload": "Open {name}"
+      },
+      "inspect": {
+        "command": "docker {kind} inspect {name}",
+        "secretNote": "Metadata only — Docker never returns a secret's value, so there is nothing here to leak.",
+        "imageNote": "Runhold's own record for this reference. Docker has no cluster-wide image inspect, so this is not a daemon document.",
+        "error": "Could not read this object from its node."
+      }
+    }
   }
 }

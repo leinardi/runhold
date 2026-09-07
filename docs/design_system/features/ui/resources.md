@@ -84,6 +84,14 @@ Every tab's Actions column offers the same read-only pair, plus removal where th
   blocked Remove names *which* refusal it is: "in use" is a decided answer, while an `unknown`
   consumer inventory is Runhold saying it cannot tell — never the same message.
 
+> **Implementation availability:** the drawer is live as of v0.6 Phase 3, backed by four read-only
+> endpoints (`GET /api/{networks,volumes,configs,secrets}/{id}/inspect`) that return the daemon's
+> own document. Two gaps remain. Consumer rows name the workload and its kind but not *how* it
+> declares the object or which node it runs on: `ResourceConsumer` carries neither field, so adding
+> those columns is an API change first. And the Images tab's Inspect shows Runhold's own record for
+> the reference, labelled as such, because Docker has no cluster-wide `image inspect` — an image
+> exists separately on each node.
+
 ## Networks
 
 Columns: Name, Driver, Scope, Attachable, Internal, Used by, Safe to remove?, Actions.
