@@ -51,6 +51,8 @@ type mockOps struct {
 	inspectNodeFn      func(ctx context.Context, id string) (json.RawMessage, error)
 	pruneNodeFn        func(ctx context.Context, policy dockerclient.PrunePolicy) (*dockerclient.PruneResult, error)
 	statsFn            func(ctx context.Context, ids []string) ([]dockerclient.ContainerStats, error)
+	// "<kind>:<target>" per resource inspect the executor dispatched, in order.
+	resourceInspects []string
 }
 
 func (m *mockOps) RestartContainer(ctx context.Context, id string) error {
@@ -151,6 +153,32 @@ func (m *mockOps) InspectNodeJSON(ctx context.Context, id string) (json.RawMessa
 	}
 
 	return json.RawMessage(`{}`), nil
+}
+
+// The four resource inspects share one recorded call, because what each test needs to know is
+// which action reached the executor and with what target, not which of four identical readers ran.
+func (m *mockOps) InspectNetworkJSON(_ context.Context, id string) (json.RawMessage, error) {
+	m.resourceInspects = append(m.resourceInspects, "network:"+id)
+
+	return json.RawMessage(`{"Name":"net"}`), nil
+}
+
+func (m *mockOps) InspectVolumeJSON(_ context.Context, name string) (json.RawMessage, error) {
+	m.resourceInspects = append(m.resourceInspects, "volume:"+name)
+
+	return json.RawMessage(`{"Name":"vol"}`), nil
+}
+
+func (m *mockOps) InspectConfigJSON(_ context.Context, id string) (json.RawMessage, error) {
+	m.resourceInspects = append(m.resourceInspects, "config:"+id)
+
+	return json.RawMessage(`{"ID":"cfg"}`), nil
+}
+
+func (m *mockOps) InspectSecretJSON(_ context.Context, id string) (json.RawMessage, error) {
+	m.resourceInspects = append(m.resourceInspects, "secret:"+id)
+
+	return json.RawMessage(`{"ID":"sec"}`), nil
 }
 
 func (m *mockOps) PruneNode(
@@ -327,6 +355,46 @@ func TestExecute_InspectService_TooLarge(t *testing.T) {
 
 	if result.Error == nil || result.Error.Code != wire.ErrorCodeTooLarge {
 		t.Errorf("error code: got %v, want too_large", result.Error)
+	}
+}
+
+// The Resources view can open four more kinds of object, and each one has to reach the reader for
+// its own kind: a network inspect answered by the volume reader would describe a different object
+// under the requested name.
+func TestExecute_ResourceInspects_ReachTheirOwnReader(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		action wire.ActionType
+		target string
+		want   string
+	}{
+		{wire.ActionInspectNetwork, "net-1", "network:net-1"},
+		{wire.ActionInspectVolume, "data", "volume:data"},
+		{wire.ActionInspectConfig, "cfg-1", "config:cfg-1"},
+		{wire.ActionInspectSecret, "sec-1", "secret:sec-1"},
+	}
+
+	for _, tc := range cases {
+		t.Run(string(tc.action), func(t *testing.T) {
+			t.Parallel()
+
+			ops := &mockOps{}
+			result := executor.New(ops, func() {}).
+				Execute(context.Background(), makeReq(tc.action, tc.target))
+
+			if result.Status != wire.ActionStatusSuccess {
+				t.Fatalf("status: got %q, want success", result.Status)
+			}
+
+			if len(ops.resourceInspects) != 1 || ops.resourceInspects[0] != tc.want {
+				t.Errorf("inspects: got %v, want [%s]", ops.resourceInspects, tc.want)
+			}
+
+			if result.OutputRef == nil || len(result.OutputRef.Inline) == 0 {
+				t.Error("expected the daemon document inline, got nothing")
+			}
+		})
 	}
 }
 

@@ -211,7 +211,7 @@ func removeNetworkWithOverride(
 		http.NoBody,
 	)
 	req.Header.Set("X-Runhold-Override", "true")
-	req = withChi(req, "id", networkID)
+	req = withChi(req, networkID)
 
 	rec := httptest.NewRecorder()
 	hdl.Remove(rec, req)

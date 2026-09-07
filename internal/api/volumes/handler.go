@@ -29,10 +29,12 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/api/resourceremove"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/protectoverride"
@@ -320,6 +322,58 @@ const volumeTargetSeparator = ":"
 // the same name routinely names different data on different nodes.
 func volumeTargetID(agentID, volumeName string) string {
 	return agentID + volumeTargetSeparator + volumeName
+}
+
+// Inspect handles GET /api/volumes/{name}/inspect.
+//
+// agentId is required, exactly as it is for removal and for the same reason: a volume name
+// identifies a volume only together with the node it lives on, and inspecting whichever row
+// matched first would describe another machine's data under this one's name.
+//
+// A read: it returns the daemon's own `docker volume inspect` document, takes no target lease and
+// records no audit event.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	volumeName := chi.URLParam(req, "name")
+
+	agentID := req.URL.Query().Get(queryAgentID)
+	if agentID == "" {
+		apierr.WriteError(resp, http.StatusBadRequest, "agent_id_required",
+			"agentId is required: a volume name identifies a volume only together with its node")
+
+		return
+	}
+
+	row, err := hdl.queries.GetVolumeByNameAndAgent(req.Context(), volumeName, agentID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get volume", err)
+
+		return
+	}
+
+	target, err := hdl.router.Volume(row.AgentID.String)
+	if err != nil {
+		resourceremove.WriteRouteError(resp, err)
+
+		return
+	}
+
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.Options{
+		AgentID: target,
+		Action:  wire.ActionInspectVolume,
+		// Node-qualified for the dispatcher, bare for the agent — the same split removal uses, so
+		// two nodes' volumes called "data" stay two targets rather than one.
+		TargetID:     volumeTargetID(row.AgentID.String, row.VolumeName),
+		WireTargetID: row.VolumeName,
+		TargetType:   audit.TargetVolume,
+		TargetName:   row.VolumeName,
+		NodeID:       hdl.nodeIDForAgent(req.Context(), row.AgentID.String),
+	})
 }
 
 // nodeIDForAgent resolves the node an agent is bound to, so the audit event can say which machine

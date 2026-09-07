@@ -157,7 +157,7 @@ func removeVolume(
 	}
 
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodDelete, url, http.NoBody)
-	req = withChi(req, "name", volumeName)
+	req = withChi(req, volumeName)
 
 	rec := httptest.NewRecorder()
 	hdl.Remove(rec, req)

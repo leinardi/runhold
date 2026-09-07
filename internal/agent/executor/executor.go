@@ -55,6 +55,10 @@ type Operations interface {
 	InspectContainerJSON(ctx context.Context, containerID string) (json.RawMessage, error)
 	InspectServiceJSON(ctx context.Context, serviceID string) (json.RawMessage, error)
 	InspectNodeJSON(ctx context.Context, nodeID string) (json.RawMessage, error)
+	InspectNetworkJSON(ctx context.Context, networkID string) (json.RawMessage, error)
+	InspectVolumeJSON(ctx context.Context, volumeName string) (json.RawMessage, error)
+	InspectConfigJSON(ctx context.Context, configID string) (json.RawMessage, error)
+	InspectSecretJSON(ctx context.Context, secretID string) (json.RawMessage, error)
 	ContainerStats(
 		ctx context.Context,
 		containerIDs []string,
@@ -224,6 +228,19 @@ func (ex *Executor) dispatch(
 
 	case wire.ActionInspectNode:
 		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNodeJSON)
+
+	case wire.ActionInspectNetwork:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectNetworkJSON)
+
+	case wire.ActionInspectVolume:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectVolumeJSON)
+
+	case wire.ActionInspectConfig:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectConfigJSON)
+
+	// The daemon never returns a secret's value on any read path, so this carries metadata only.
+	case wire.ActionInspectSecret:
+		return inspectJSON(ctx, req.TargetID, ex.ops.InspectSecretJSON)
 
 	case wire.ActionStatsContainers:
 		return ex.dispatchContainerStats(ctx, req)

@@ -30,10 +30,12 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/api/resourceremove"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/protectoverride"
@@ -335,4 +337,44 @@ func networkToJSON(row *db.Network, fields consumerview.Fields) networkJSON {
 	}
 
 	return rec
+}
+
+// Inspect handles GET /api/networks/{id}/inspect.
+//
+// A read: it returns the daemon's own `docker network inspect` document and changes nothing, so it
+// takes no target lease and records no audit event.
+//
+// Routed by scope for the same reason a removal is. Every node in a Swarm reports the same overlay
+// network, so the row's agent_id names whoever collected last; a worker asked about a swarm-scoped
+// network can answer, but the answer it gives is its local view of an object the managers own.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	networkID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetNetworkByID(req.Context(), networkID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get network", err)
+
+		return
+	}
+
+	agentID, err := hdl.router.Network(row.Scope, row.AgentID.String)
+	if err != nil {
+		resourceremove.WriteRouteError(resp, err)
+
+		return
+	}
+
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionInspectNetwork,
+		TargetID:   row.NetworkID,
+		TargetType: audit.TargetNetwork,
+		TargetName: row.Name,
+	})
 }

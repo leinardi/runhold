@@ -3891,6 +3891,37 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/networks/{networkId}/inspect:
+    get:
+      tags: [networks]
+      summary: Raw Docker inspect JSON for a network
+      description: >-
+        A read. Returns the daemon's own `docker network inspect` document unchanged; nothing about
+        the runtime changes, no target lease is taken, and no audit event is recorded.
+
+
+        Dispatched by the network's Docker scope, like its removal: a `local`-scope network is
+        inspected on its owning node, a `swarm`-scope one on a confirmed manager.
+      parameters:
+        - name: networkId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/volumes/{volumeName}:
     get:
       tags: [volumes]
@@ -4001,6 +4032,43 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/volumes/{volumeName}/inspect:
+    get:
+      tags: [volumes]
+      summary: Raw Docker inspect JSON for a volume
+      description: >-
+        A read. Returns the daemon's own `docker volume inspect` document unchanged; nothing about
+        the runtime changes, no target lease is taken, and no audit event is recorded.
+
+
+        `agentId` is required for the same reason it is on removal: a volume name identifies a
+        volume only together with the node it lives on.
+      parameters:
+        - name: volumeName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: agentId
+          in: query
+          required: true
+          description: The agent owning the node this volume lives on.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/configs/{configId}:
     get:
       tags: [configs]
@@ -4099,6 +4167,36 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/configs/{configId}/inspect:
+    get:
+      tags: [configs]
+      summary: Raw Docker inspect JSON for a config
+      description: >-
+        A read. Returns the daemon's own `docker config inspect` document unchanged; nothing about
+        the runtime changes, no target lease is taken, and no audit event is recorded.
+
+
+        Dispatched to a confirmed Swarm manager, where the Raft store lives.
+      parameters:
+        - name: configId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/secrets/{secretId}:
     get:
       tags: [secrets]
@@ -4176,6 +4274,37 @@ paths:
 
   # ---------- Audit ----------
 
+  /api/secrets/{secretId}/inspect:
+    get:
+      tags: [secrets]
+      summary: Raw Docker inspect JSON for a secret
+      description: >-
+        A read. Returns the daemon's own `docker secret inspect` document unchanged; nothing about
+        the runtime changes, no target lease is taken, and no audit event is recorded.
+
+
+        Dispatched to a confirmed Swarm manager. Metadata only: the daemon never returns a
+        secret's value on any read path, so the document carries name, labels, driver and
+        timestamps. Runhold does not read, store or export secret values.
+      parameters:
+        - name: secretId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Raw inspect JSON
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
   /api/audit:
     get:
       tags: [audit]

@@ -59,7 +59,7 @@ func TestVolumesGet_NotFound(t *testing.T) {
 		"/api/volumes/nope",
 		http.NoBody,
 	)
-	req = withChi(req, "name", "nope")
+	req = withChi(req, "nope")
 	rec := httptest.NewRecorder()
 	hdl.Get(rec, req)
 
@@ -86,9 +86,10 @@ func openTestDB(t *testing.T) *db.Queries {
 	return db.New(sqlDB)
 }
 
-func withChi(req *http.Request, key, value string) *http.Request {
+// withChi attaches the URL parameter this package's routes are keyed on ("name").
+func withChi(req *http.Request, value string) *http.Request {
 	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add(key, value)
+	rctx.URLParams.Add("name", value)
 
 	return req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 }

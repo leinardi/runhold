@@ -788,6 +788,13 @@ func (srv *Server) buildRouter() *chi.Mux {
 			protectedRouter.Get("/containers/{id}/inspect", srv.containersHdl.Inspect)
 			protectedRouter.Get("/services/{id}/inspect", srv.servicesHdl.Inspect)
 			protectedRouter.Get("/nodes/{id}/inspect", srv.nodesHdl.Inspect)
+			// Reads, like every inspect above: they return the daemon's own document, take no
+			// lease and record no audit event, so they sit with the protected reads rather than
+			// with the admin mutations on the same objects.
+			protectedRouter.Get("/networks/{id}/inspect", srv.networksHdl.Inspect)
+			protectedRouter.Get("/volumes/{name}/inspect", srv.volumesHdl.Inspect)
+			protectedRouter.Get("/configs/{id}/inspect", srv.configsHdl.Inspect)
+			protectedRouter.Get("/secrets/{id}/inspect", srv.secretsHdl.Inspect)
 
 			// On-demand CPU/Mem (v0.5) — read-only sampling, viewer role sufficient.
 			protectedRouter.Get("/containers/{id}/stats", srv.containersHdl.Stats)

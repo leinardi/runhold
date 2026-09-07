@@ -2126,6 +2126,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/networks/{networkId}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw Docker inspect JSON for a network
+         * @description A read. Returns the daemon's own `docker network inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *
+         *     Dispatched by the network's Docker scope, like its removal: a `local`-scope network is inspected on its owning node, a `swarm`-scope one on a confirmed manager.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    networkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Raw inspect JSON */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/volumes/{volumeName}": {
         parameters: {
             query?: never;
@@ -2238,6 +2284,55 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/volumes/{volumeName}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw Docker inspect JSON for a volume
+         * @description A read. Returns the daemon's own `docker volume inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *
+         *     `agentId` is required for the same reason it is on removal: a volume name identifies a volume only together with the node it lives on.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The agent owning the node this volume lives on. */
+                    agentId: string;
+                };
+                header?: never;
+                path: {
+                    volumeName: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Raw inspect JSON */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
             };
         };
         put?: never;
@@ -2367,6 +2462,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/configs/{configId}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw Docker inspect JSON for a config
+         * @description A read. Returns the daemon's own `docker config inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *
+         *     Dispatched to a confirmed Swarm manager, where the Raft store lives.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    configId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Raw inspect JSON */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/secrets/{secretId}": {
         parameters: {
             query?: never;
@@ -2441,6 +2582,52 @@ export interface paths {
                 504: components["responses"]["GatewayTimeout"];
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/secrets/{secretId}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw Docker inspect JSON for a secret
+         * @description A read. Returns the daemon's own `docker secret inspect` document unchanged; nothing about the runtime changes, no target lease is taken, and no audit event is recorded.
+         *
+         *     Dispatched to a confirmed Swarm manager. Metadata only: the daemon never returns a secret's value on any read path, so the document carries name, labels, driver and timestamps. Runhold does not read, store or export secret values.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    secretId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Raw inspect JSON */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                504: components["responses"]["GatewayTimeout"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

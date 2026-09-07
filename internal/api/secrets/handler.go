@@ -31,10 +31,12 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/apierr"
 	"github.com/leinardi/runhold/internal/api/consumerview"
+	"github.com/leinardi/runhold/internal/api/inspectdispatch"
 	"github.com/leinardi/runhold/internal/api/resourceremove"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/protectoverride"
@@ -326,4 +328,46 @@ func secretToJSON(row *db.Secret, fields consumerview.Fields) secretJSON {
 	}
 
 	return rec
+}
+
+// Inspect handles GET /api/secrets/{id}/inspect.
+//
+// A read: it returns the daemon's own `docker secret inspect` document and changes nothing, so it
+// takes no target lease and records no audit event.
+//
+// Routed to a confirmed manager, like removal: secrets live in the Raft store, and the agent that
+// last reported the row may be any node in the cluster.
+// Metadata only, and not because this handler filters anything: the daemon never returns a
+// secret's value on any read path, so the document that comes back is the name, labels, driver and
+// timestamps. Runhold does not read, store or export secret values.
+func (hdl *Handler) Inspect(resp http.ResponseWriter, req *http.Request) {
+	secretID := chi.URLParam(req, "id")
+
+	row, err := hdl.queries.GetSecretByID(req.Context(), secretID)
+	if err != nil {
+		if apierr.IsNotFound(err) {
+			apierr.WriteNotFound(resp)
+
+			return
+		}
+
+		apierr.WriteInternal(resp, "get secret", err)
+
+		return
+	}
+
+	agentID, err := hdl.router.SwarmObject()
+	if err != nil {
+		resourceremove.WriteRouteError(resp, err)
+
+		return
+	}
+
+	inspectdispatch.Write(resp, hdl.dispatcher, req, &dispatcher.Options{
+		AgentID:    agentID,
+		Action:     wire.ActionInspectSecret,
+		TargetID:   row.SecretID,
+		TargetType: audit.TargetSecret,
+		TargetName: row.Name,
+	})
 }

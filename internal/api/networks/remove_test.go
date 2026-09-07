@@ -203,7 +203,7 @@ func removeNetwork(
 		"/api/networks/"+networkID,
 		http.NoBody,
 	)
-	req = withChi(req, "id", networkID)
+	req = withChi(req, networkID)
 
 	rec := httptest.NewRecorder()
 	hdl.Remove(rec, req)

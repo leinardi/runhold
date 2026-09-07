@@ -146,7 +146,7 @@ func removeVolumeWithOverride(
 		http.NoBody,
 	)
 	req.Header.Set("X-Runhold-Override", "true")
-	req = withChi(req, "name", volumeName)
+	req = withChi(req, volumeName)
 
 	rec := httptest.NewRecorder()
 	hdl.Remove(rec, req)
