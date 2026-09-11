@@ -1,0 +1,63 @@
+name: Go unit tests
+
+# Reusable: CI calls it for pull requests (restore only) and go-cache-warmup calls it on main
+# (restore and save). GitHub only lets a pull request read caches saved on its own ref or on the
+# default branch, so main is where the shared build and test cache has to come from.
+on:
+  workflow_call:
+    inputs:
+      save-cache:
+        description: Save the Go build and test cache after the run.
+        type: boolean
+        default: false
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        id: setup-go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Locate Go caches
+        id: go-env
+        run: |
+          {
+            echo "gocache=$(go env GOCACHE)"
+            echo "gomodcache=$(go env GOMODCACHE)"
+          } >> "$GITHUB_OUTPUT"
+
+      # actions/setup-go only restores an exact go.sum match, so every dependency bump would start
+      # cold. The prefix fallbacks let it start from the newest main cache and rebuild only what
+      # changed; GOCACHE also carries test results, so unchanged packages report (cached).
+      - name: Restore Go cache
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.go-env.outputs.gocache }}
+            ${{ steps.go-env.outputs.gomodcache }}
+          key: go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+            go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
+
+      - name: Run unit tests
+        run: go test -race ./...
+
+      - name: Save Go cache
+        if: ${{ inputs.save-cache && !cancelled() && steps.restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ steps.go-env.outputs.gocache }}
+            ${{ steps.go-env.outputs.gomodcache }}
+          key: ${{ steps.restore.outputs.cache-primary-key }}

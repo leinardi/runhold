@@ -102,22 +102,12 @@ jobs:
           to-ref: ${{ github.event.pull_request.head.sha }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+  # Defined in go-test.yaml so go-cache-warmup runs the identical job on main and saves the cache that
+  # pull requests restore.
   go-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Run unit tests
-        run: go test -race ./...
+    uses: ./.github/workflows/go-test.yaml
+    permissions:
+      contents: read
 
   # The release build and the sqlc drift check run beside the unit tests rather than ahead of them:
   # neither needs the race-instrumented build cache, and both are short.
