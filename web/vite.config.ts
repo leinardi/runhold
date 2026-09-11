@@ -23,7 +23,8 @@ import type { WarningHandlerWithDefault } from 'rollup'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 const ignoredRollupWarnings = [
@@ -68,11 +69,29 @@ function demoDataPlugin(): Plugin {
   }
 }
 
+// Recreates the tracked `.gitkeep` that `emptyOutDir` wipes on every build. `web/static.go` embeds
+// `all:dist`, which fails to compile when dist/ is missing, so a clean checkout (the CI go-test job
+// builds without the frontend) depends on the placeholder staying committed.
+function keepOutDirPlugin(): Plugin {
+  let outDir = ''
+  return {
+    name: 'keep-out-dir',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      writeFileSync(resolve(outDir, '.gitkeep'), '')
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
     demoDataPlugin(),
+    keepOutDirPlugin(),
     VueI18nPlugin({
       include: [fileURLToPath(new URL('./src/i18n/locales/en/', import.meta.url)) + '*.json'],
       strictMessage: false,
