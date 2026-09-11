@@ -171,7 +171,7 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -199,6 +199,10 @@ func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 	waitForNodeField(t, ctx, queries, "node-miss-stays", func(node *db.Node) bool {
 		return node.CollectedAt == "2020-04-04T00:00:02Z"
 	}, "third snapshot to land")
+
+	// The upserts run before recordInventoryCoverage (see handleInventorySnapshot), so waiting for
+	// the node upsert alone can still read the coverage row the previous snapshot wrote.
+	syncSession(t, ctx, agentHub, conn)
 
 	node, err := queries.GetNodeByID(ctx, "node-miss-leaves")
 	if err != nil {
