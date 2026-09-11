@@ -54,7 +54,11 @@ err = db.Migrate(ctx, sqlDB)
 queries := db.New(sqlDB)
 ```
 
-Migrations run against `:memory:` in every such test — a broken migration fails the suite.
+Unit tests that only need a migrated database use `dbtest.Open(t)` / `dbtest.Queries(t)`
+(`internal/db/dbtest`) instead: migrations run once per test binary and each call deserializes a
+fresh copy, which is far cheaper under `-race`. Keep the explicit `db.Open` + `db.Migrate` pattern
+only for tests that exercise migrations themselves (step-wise `UpTo`/`Down`, `TestMigrate_*`).
+The `dbtest` schema-parity test still fails the suite on a broken migration.
 
 ---
 
