@@ -67,8 +67,7 @@ func classifyError(err error, matched bool, host string) error {
 		return err
 	}
 
-	var transportErr *transport.Error
-	if errors.As(err, &transportErr) {
+	if transportErr, ok := errors.AsType[*transport.Error](err); ok {
 		return classifyHTTPError(transportErr.StatusCode, err, matched, host)
 	}
 
@@ -110,8 +109,7 @@ func classifyAuthError(statusCode int, err error, matched bool, host string) err
 
 // isTLSError detects x509 certificate validation errors wrapped inside a url.Error.
 func isTLSError(err error) bool {
-	var certInvalid x509.CertificateInvalidError
-	if errors.As(err, &certInvalid) {
+	if _, ok := errors.AsType[x509.CertificateInvalidError](err); ok {
 		return true
 	}
 

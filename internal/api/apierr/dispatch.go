@@ -111,8 +111,7 @@ func WriteIncompleteRecord(resp http.ResponseWriter, operationID string) {
 // correct about the important part (the mutation happened, do not retry), it just cannot name the
 // operation.
 func operationIDFromErr(err error) string {
-	var incomplete *dispatcher.IncompleteRecordError
-	if errors.As(err, &incomplete) {
+	if incomplete, ok := errors.AsType[*dispatcher.IncompleteRecordError](err); ok {
 		return incomplete.OperationID
 	}
 

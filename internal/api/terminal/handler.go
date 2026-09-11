@@ -450,8 +450,7 @@ func writeStartError(ctx context.Context, conn *websocket.Conn, startErr error) 
 //
 
 func classifyStartErr(startErr error) (code, message string) {
-	var aborted *terminal.PreviousAbortedError
-	if errors.As(startErr, &aborted) {
+	if aborted, ok := errors.AsType[*terminal.PreviousAbortedError](startErr); ok {
 		return aborted.Reason, "the previous attachment was replaced: " + aborted.Reason
 	}
 
