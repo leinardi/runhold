@@ -93,6 +93,8 @@ func setupHubServerWithOptions(
 }
 
 func TestSend_AgentNotConnected(t *testing.T) {
+	t.Parallel()
+
 	_, h, _ := setupHubServer(t)
 
 	err := h.Send("nonexistent-agent", &wire.Envelope{Type: wire.TypePing})
@@ -102,6 +104,8 @@ func TestSend_AgentNotConnected(t *testing.T) {
 }
 
 func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -152,6 +156,8 @@ func TestSend_QueuesMessageToConnectedAgent(t *testing.T) {
 }
 
 func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -371,6 +377,8 @@ func sendNodeSnapshot(
 // "node.unhealthy" must come from a node's own Swarm status, not agent.status_changed): no event
 // on a node's first snapshot, an event on a real transition, and no event when status repeats.
 func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -431,6 +439,8 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 }
 
 func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -510,6 +520,8 @@ func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
 // current one, otherwise the timeline's swarm lane and forensics panel cannot reconstruct what
 // actually happened (paused, then rollback_started, then rollback_completed).
 func TestUpsertService_PersistsUpdateTransitionHistory(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -587,6 +599,8 @@ func TestUpsertService_PersistsUpdateTransitionHistory(t *testing.T) {
 // already-committed "completed" one would revert the row and fabricate a completed->updating
 // transition.
 func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -678,6 +692,8 @@ func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
 // wrote it — pruning is not scoped to the row's own agent_id, only to clusterWideKindsStep's
 // confirmed leader (a separate, hub-wide concept from any individual row's owner).
 func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1021,6 +1037,8 @@ func nextServiceStatusEvent(sub *eventbus.Subscription, timeout time.Duration) m
 // derived live from the tasks table, not from the service record's own (possibly stale) field.
 // The event must fire based on the live count actually changing once the tasks step commits.
 func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -1130,6 +1148,8 @@ func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *
 // The hub must instead null out the dangling reference and keep processing the rest of the
 // snapshot.
 func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1227,6 +1247,8 @@ func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
 }
 
 func TestPending_RoundTrip(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1297,6 +1319,8 @@ func TestPending_RoundTrip(t *testing.T) {
 }
 
 func TestPending_UnregisterDropsResult(t *testing.T) {
+	t.Parallel()
+
 	_, h, _ := setupHubServer(t)
 
 	resultCh := make(chan wire.ActionResultPayload, 1)
@@ -1312,6 +1336,8 @@ func TestPending_UnregisterDropsResult(t *testing.T) {
 }
 
 func TestSend_DropOnSessionClosed(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1344,6 +1370,8 @@ func TestSend_DropOnSessionClosed(t *testing.T) {
 // real terminal session routing: the hub must not error, panic, or tear down the agent session
 // when it receives terminal.* envelopes it does not yet route anywhere.
 func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1429,6 +1457,8 @@ func TestHandleMessage_IgnoresTerminalEnvelopes(t *testing.T) {
 }
 
 func TestSendWait_AgentNotConnected(t *testing.T) {
+	t.Parallel()
+
 	_, h, _ := setupHubServer(t)
 
 	err := h.SendWait(
@@ -1442,6 +1472,8 @@ func TestSendWait_AgentNotConnected(t *testing.T) {
 }
 
 func TestSendWait_ContextCanceled(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1507,6 +1539,8 @@ func TestSendWait_ContextCanceled(t *testing.T) {
 // With cancellation and a free slot both ready, a single combined select chooses between them at
 // random, so an abandoned terminal session's keystroke reached the agent about half the time.
 func TestSendWait_ContextCanceledWithRoomInBuffer(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1542,6 +1576,8 @@ func TestSendWait_ContextCanceledWithRoomInBuffer(t *testing.T) {
 }
 
 func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1587,6 +1623,8 @@ func TestSendWait_DeliversWhenBufferHasRoom(t *testing.T) {
 // handleMessage: a terminal.output envelope for a registered session must reach the sink
 // channel, and TerminalSessionAgentID must report the routing entry.
 func TestTerminalSink_RoutesFramesToRegisteredSession(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1660,6 +1698,8 @@ func TestTerminalSink_RoutesFramesToRegisteredSession(t *testing.T) {
 // owning agent disconnects: the session's disconnect channel must close, and the registry
 // entry must be removed.
 func TestTerminalSink_CleanupOnAgentDisconnect(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1707,6 +1747,8 @@ func TestTerminalSink_CleanupOnAgentDisconnect(t *testing.T) {
 // closes immediately, since it is a dedicated channel that cleanupAgentTerminalSessions closes
 // rather than sends on.
 func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
+	t.Parallel()
+
 	srv, h, agentID := setupHubServer(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1750,6 +1792,8 @@ func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
 }
 
 func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -1840,6 +1884,8 @@ func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
 // (dockerclient.Subscribe: container/service/network/volume) rather than accepting anything with
 // a non-empty type/action.
 func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -1904,6 +1950,8 @@ func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
 // cutoff column, so an event timestamped years ahead would never age out under a normal
 // time-based prune sweep.
 func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -1980,6 +2028,8 @@ func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
 // trusting whatever "attributes" map arrives on the wire (wire-protocol.md: operator labels and
 // environment values must never be forwarded or persisted).
 func TestHandleDockerEvent_FiltersNonAllowlistedAttributes(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
@@ -2175,6 +2225,8 @@ func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket
 // session's teardown must not evict the live session, mark the agent offline, or zero its
 // connected gauge — the agent is connected.
 func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, _, queries := setupHubServerWithQueries(t)
 
 	const agentID = "test-agent-gauge-superseded"
@@ -2222,6 +2274,8 @@ func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
 // new session, corrupting service/container state or duplicating timeline events. Unlike the
 // tests above, this one does NOT close the stale connection itself — the server must do it.
 func TestConnect_ReconnectClosesStaleSession(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, _ := setupHubServerWithQueries(t)
 
 	stale := dialHubAgent(t, srv, agentID)
@@ -2253,6 +2307,8 @@ func TestConnect_ReconnectClosesStaleSession(t *testing.T) {
 // TestConnect_CurrentSessionReportsAgentOffline is the counterpart: the last session standing
 // still owns the offline transition, so the guard above cannot silence it entirely.
 func TestConnect_CurrentSessionReportsAgentOffline(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, _, queries := setupHubServerWithQueries(t)
 
 	const agentID = "test-agent-gauge-current"
@@ -2289,6 +2345,8 @@ func TestConnect_CurrentSessionReportsAgentOffline(t *testing.T) {
 // socket's browser stream unblocks and the terminal session ends with its bookkeeping) while
 // leaving the replacement session's freshly-opened streams untouched.
 func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, _ := setupHubServerWithQueries(t)
 
 	stale := dialHubAgent(t, srv, agentID)
@@ -2344,6 +2402,8 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 // off that session's socket, then the session is closed and its teardown reaps the entry — which
 // only happens if owner is that session.
 func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServer(t)
 
 	conn := dialHubAgent(t, srv, agentID)
@@ -2389,6 +2449,8 @@ func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
 // TestSendAndRegisterStream_NoAgentRegistersNothing proves a failed dispatch leaves no dangling
 // entry.
 func TestSendAndRegisterStream_NoAgentRegistersNothing(t *testing.T) {
+	t.Parallel()
+
 	_, agentHub, agentID := setupHubServer(t)
 
 	err := agentHub.SendAndRegisterStream("stream-orphan", agentID, &wire.Envelope{
@@ -2407,6 +2469,8 @@ func TestSendAndRegisterStream_NoAgentRegistersNothing(t *testing.T) {
 // TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession is the terminal counterpart of
 // TestSendAndRegisterStream_BindsOwnerToDeliverySession.
 func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServer(t)
 
 	conn := dialHubAgent(t, srv, agentID)
@@ -2454,6 +2518,8 @@ func TestSendAndRegisterTerminalSink_BindsOwnerToDeliverySession(t *testing.T) {
 // TestSendAndRegisterTerminalSink_NoAgentRegistersNothing proves a failed dispatch leaves no sink
 // and returns neither channel.
 func TestSendAndRegisterTerminalSink_NoAgentRegistersNothing(t *testing.T) {
+	t.Parallel()
+
 	_, agentHub, agentID := setupHubServer(t)
 
 	disconnect, overflow, err := agentHub.SendAndRegisterTerminalSink(
@@ -2550,6 +2616,8 @@ func writeTerminalOutput(
 // not be able to hold the rest of the node hostage. The sink here is never drained; the
 // action.result written after it still has to come back promptly.
 func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServer(t)
 
 	conn := dialHubAgent(t, srv, agentID)
@@ -2614,6 +2682,8 @@ func TestRouteTerminalFrame_FullSinkDoesNotStallAgentReadLoop(t *testing.T) {
 // agent's read loop — taking the whole agent connection down. The connection staying usable
 // afterwards is what proves it did not happen.
 func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServer(t)
 
 	conn := dialHubAgent(t, srv, agentID)
@@ -2679,6 +2749,8 @@ func TestRouteTerminalFrame_OverflowSignalledOnce(t *testing.T) {
 // reconnecting the agent while streams are registered must never split an entry from its
 // delivery session, deadlock, or race the registries.
 func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServer(t)
 
 	conns := make([]*websocket.Conn, 0, 6)
@@ -2720,6 +2792,8 @@ func TestSendAndRegisterStream_ConcurrentReconnects(t *testing.T) {
 // session is gone and the helper registers nothing — no entry may survive once every session has
 // torn down. A registration that landed after a sweep-before-eviction would leak here.
 func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, _ := setupHubServerWithQueries(t)
 
 	const iterations = 30
@@ -2774,6 +2848,8 @@ func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
 // and InventorySnapshotPayload.IsLeader for why no version or cluster-version field can stand in
 // for this (SwarmKit's list handlers answer from a local, possibly-stale store.View()).
 func TestServiceSnapshot_NonLeaderSnapshotIgnoredForClusterWideKinds(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -2819,6 +2895,8 @@ func TestServiceSnapshot_NonLeaderSnapshotIgnoredForClusterWideKinds(t *testing.
 // agent reports a second consecutive cluster-wide snapshot is it confirmed and its absence-based
 // prune trusted — including for that same, confirming snapshot.
 func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -2912,6 +2990,8 @@ func TestServiceSnapshot_NewCandidateLeaderCanUpsertButNotYetPrune(t *testing.T)
 // on any longer, and its own eventual reconnect starts over unfenced (see
 // TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority).
 func TestServiceSnapshot_CompetingLeaderClaimRevokesOldAuthority(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -2985,6 +3065,8 @@ func TestServiceSnapshot_CompetingLeaderClaimRevokesOldAuthority(t *testing.T) {
 // reconnects — a genuinely new *session, never in the fenced set — and re-earns cluster-wide
 // authority the normal way, via two fresh consecutive claims.
 func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3070,6 +3152,8 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 // *different* session's departure (see clusterAuthorityFenced and
 // decideClusterWideAuthorityLocked). A's only way back is its own reconnect, exercised here too.
 func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct {
 		name    string
 		departB func(t *testing.T, ctx context.Context, agentHub *hub.Hub, connB *websocket.Conn, agentB string)
@@ -3111,6 +3195,8 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3234,6 +3320,8 @@ func assertConnDead(t *testing.T, ctx context.Context, conn *websocket.Conn) {
 // trust says nothing about whether the new connection has actually re-observed the cluster
 // consistently.
 func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3396,6 +3484,8 @@ func writeSnapshot(
 // requirement entirely. Authority must be decided exactly once per envelope and reused for all
 // three kinds, so a lone full snapshot can only ever count as ONE confirmation step.
 func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3481,6 +3571,8 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 // the rest of the snapshot's processing (containers, networks, volumes — everything after the
 // tasks step in snapshotSteps). The scrub must be checked against the database's actual state.
 func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3578,6 +3670,8 @@ func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
 // Kinds specifically to bypass leader gating on its cluster-wide records. Authority must be
 // decided whenever the records are present, regardless of what Kinds claims.
 func TestSnapshot_UndeclaredKindsCannotBypassClusterWideAuthority(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3718,6 +3812,8 @@ func assertMalformedSnapshotDoesNotCountTowardAuthority(
 // toward the cluster-wide confirm streak either (see
 // assertMalformedSnapshotDoesNotCountTowardAuthority).
 func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3741,6 +3837,8 @@ func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
 // non-RFC-3339 collectedAt (e.g. a truncated or garbled timestamp) — the same rejection must
 // apply, not just to the empty-string case.
 func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3766,6 +3864,8 @@ func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
 // including not counting toward the confirm streak — rather than being treated as
 // "authoritatively confirmed gone".
 func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3805,6 +3905,8 @@ func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 // that field — this is what a genuinely malformed or hand-crafted malicious message looks like).
 // Must be rejected outright, including not counting toward the confirm streak.
 func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3838,6 +3940,8 @@ func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 // services at all -- see its ServiceEventType handling) -- so the hub must treat a
 // service-removal delta, if one somehow arrives, as a no-op rather than deleting the row.
 func TestInventoryDelta_ServiceRemovalIsNotHandled(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -3942,6 +4046,8 @@ func setupHubServerForDrain(
 // sleep and no polling in between, so a drain that returned while the handler was still running
 // would fail here rather than intermittently somewhere else.
 func TestDrainSessions_WaitsForSessionTeardown(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries, _ := setupHubServerForDrain(t)
 
 	conn := dialHubAgent(t, srv, agentID)
@@ -3994,6 +4100,8 @@ func TestDrainSessions_WaitsForSessionTeardown(t *testing.T) {
 // connection accepted after the snapshot would never be waited for, so it must not be accepted at
 // all. Production callers stop their listener first, but the hub cannot rely on that.
 func TestDrainSessions_RefusesConnectionAfterDrainStarted(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, _, _ := setupHubServerForDrain(t)
 
 	drainCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -4044,6 +4152,8 @@ func TestDrainSessions_RefusesConnectionAfterDrainStarted(t *testing.T) {
 // holds the pool's single connection in a transaction, which is exactly what a session's offline
 // write then waits on.
 func TestDrainSessions_ReturnsErrorWhenContextExpires(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, _, sqlDB := setupHubServerForDrain(t)
 
 	conn := dialHubAgent(t, srv, agentID)

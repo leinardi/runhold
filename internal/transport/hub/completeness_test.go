@@ -39,6 +39,8 @@ import (
 // service from being pruned (and, since services use pruneAndTombstone, permanently tombstoned),
 // while a service the snapshot DOES include is still upserted normally.
 func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -109,6 +111,8 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 // TestCompleteness_FalseSuppressesNodeMembershipRemoval covers the same fix for node membership:
 // an incomplete node snapshot must not mark a currently-present node removed.
 func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -165,6 +169,8 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 // same fact through the same helper and would persist the kind as complete=false while the prune
 // treated it as complete.
 func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -234,6 +240,8 @@ func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 // manager-role snapshot, leader or not, so a node it creates must land unconfirmed rather than
 // implicitly present. Only a confirmed-leader snapshot may promote it.
 func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -279,6 +287,8 @@ func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
 // rather than a stale value once the connection is gone — "none" fails the corresponding coverage
 // clause, which is the fail-closed direction.
 func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -346,6 +356,8 @@ func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
 // rejected outright — nothing from it is applied or recorded as coverage — rather than persisted
 // under an arbitrary, never-repeating key.
 func TestHandleInventorySnapshot_RejectsUnknownInventoryKind(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

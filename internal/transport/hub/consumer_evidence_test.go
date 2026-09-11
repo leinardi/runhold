@@ -35,6 +35,8 @@ import (
 // end to end — wire record, hub upsert, stored column — since every later consumer-projection
 // phase reads it back out of exactly these columns.
 func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -120,6 +122,8 @@ func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
 // reported for the same container intact, rather than nulling out the evidence the consumer
 // projection depends on. Absence is not a claim.
 func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -176,6 +180,8 @@ func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
 // must clear the stored platform, not inherit the previous container's. Only a genuinely
 // non-reporting (pre-2.1) agent preserves it.
 func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -224,6 +230,8 @@ func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) 
 // secret references reaching the stored columns. For configs and secrets this is the only source
 // there is, since those objects are Swarm-only.
 func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -301,6 +309,8 @@ func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
 // a skewed or long-delayed agent backdate a volume the controller is seeing for the very first time
 // past the reclaim threshold, defeating the observation-age gate entirely.
 func TestConsumerEvidence_VolumeFirstSeenAtStampedOnce(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries, sqlDB := setupHubServerForDrain(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
