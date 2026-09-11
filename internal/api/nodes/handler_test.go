@@ -34,6 +34,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/nodes"
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
 
@@ -62,19 +63,7 @@ type nodeJSON struct {
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 // seedBoundNode creates an agent bound to a node, which is what makes a host reading reachable

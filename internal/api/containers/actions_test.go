@@ -34,6 +34,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/hub"
 )
@@ -46,26 +47,14 @@ func setupContainerDB(
 ) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
 	ctx := context.Background()
 
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	if agentID != "" {
 		const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-		err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+		err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 			AgentID:       agentID,
 			TokenHash:     tokenHash,
 			Hostname:      "test-host",
@@ -80,7 +69,7 @@ func setupContainerDB(
 		}
 	}
 
-	err = queries.UpsertContainer(ctx, &db.UpsertContainerParams{
+	err := queries.UpsertContainer(ctx, &db.UpsertContainerParams{
 		ContainerID: containerID,
 		AgentID:     sql.NullString{String: agentID, Valid: agentID != ""},
 		Name:        name,

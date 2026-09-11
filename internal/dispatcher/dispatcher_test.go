@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -83,19 +84,7 @@ func (a *recordingAuditor) recorded() []*audit.Event {
 func setupQueries(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 // setupHub creates an in-memory DB, migrates, inserts a test agent, and returns

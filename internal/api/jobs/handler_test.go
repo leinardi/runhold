@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/rbac"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/maintenance"
 )
 
@@ -89,15 +90,7 @@ func (f *fakeScheduler) NextRun(jobName string) (time.Time, bool) {
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	require.NoError(t, err)
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	require.NoError(t, err)
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 func withChiParam(req *http.Request, key, val string) *http.Request {

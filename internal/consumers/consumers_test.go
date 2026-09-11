@@ -29,6 +29,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -72,19 +73,9 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
+	sqlDB := dbtest.Open(t)
 
 	ctx := context.Background()
-
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	return &world{
 		t:        t,

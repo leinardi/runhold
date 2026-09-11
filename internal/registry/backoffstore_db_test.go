@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/registry"
 )
 
@@ -35,15 +35,7 @@ import (
 func newDBBackoffStore(t *testing.T) registry.BackoffStore {
 	t.Helper()
 
-	ctx := context.Background()
-
-	database, err := db.Open(ctx, ":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = database.Close() })
-
-	require.NoError(t, db.Migrate(ctx, database))
-
-	return registry.NewDBBackoffStore(db.New(database))
+	return registry.NewDBBackoffStore(dbtest.Queries(t))
 }
 
 // TestDBBackoffStore_RoundTrip proves the persisted store answers the same contract as the

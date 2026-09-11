@@ -31,7 +31,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/config"
-	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // errTestDBDown is a sentinel used to drive the inner-auditor failure path.
@@ -242,19 +242,7 @@ func TestParseSyslogAddress(t *testing.T) {
 func TestSinkAuditor_RealDBPopulatesOperationID(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	bodies := make(chan sinkPayload, 1)
 

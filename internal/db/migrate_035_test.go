@@ -25,7 +25,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 
-	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/db/migrations"
 )
 
@@ -150,15 +150,10 @@ func TestMigrate_035_AddsReleaseDetectionTables(t *testing.T) {
 // key nothing consults, which reads as "not backed off" — the failure mode the class key exists to
 // prevent.
 func TestMigrate_035_EnforcesItsVocabularies(t *testing.T) {
-	database := openTestDB(t)
+	database := dbtest.Open(t)
 	ctx := context.Background()
 
-	err := db.Migrate(ctx, database)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	_, err = database.ExecContext(ctx,
+	_, err := database.ExecContext(ctx,
 		`INSERT INTO image_release_checks (image_ref, repository, running_tag, status, checked_at)
 		 VALUES ('x', 'y', '1', 'update-available', 1700000000)`,
 	)

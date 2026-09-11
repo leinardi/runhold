@@ -31,6 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -294,21 +295,10 @@ func recordedActions(auditor *internalFakeAuditor) []string {
 func seedInternalDB(t *testing.T, ctx context.Context, containerID string) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
+	//nolint:contextcheck // an in-memory test database has nothing for the caller context to cancel
+	queries := dbtest.Queries(t)
 
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
-
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       "test-agent",
 		TokenHash:     "unused-in-this-test",
 		Hostname:      "term-test-host",

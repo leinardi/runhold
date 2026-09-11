@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/labels"
@@ -129,19 +130,7 @@ func (rq *refreshOnListQueries) ListImageChecksForRef(
 func newCheckTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 // openReadOnlyToggleDB opens an in-memory SQLite DB like newCheckTestDB, but also returns the raw
@@ -150,17 +139,7 @@ func newCheckTestDB(t *testing.T) *db.Queries {
 func openReadOnlyToggleDB(t *testing.T) (*db.Queries, *sql.DB) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	sqlDB := dbtest.Open(t)
 
 	return db.New(sqlDB), sqlDB
 }

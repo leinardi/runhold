@@ -37,6 +37,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/transport/hub"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -58,27 +59,15 @@ func setupHubServerWithOptions(
 ) (*httptest.Server, *hub.Hub, string) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
 	ctx := context.Background()
 
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	const agentID = "test-agent-hub"
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "hub-test-host",
@@ -261,27 +250,15 @@ func TestConnect_AcceptsLargeInventorySnapshot(t *testing.T) {
 func setupHubServerWithQueries(t *testing.T) (*httptest.Server, *hub.Hub, string, *db.Queries) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
 	ctx := context.Background()
 
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	const agentID = "test-agent-hub-fk"
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "hub-test-host-fk",
@@ -313,27 +290,15 @@ func setupHubServerWithBus(
 ) (*httptest.Server, string, *eventbus.Bus, *db.Queries) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
-
 	ctx := context.Background()
 
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	const agentID = "test-agent-hub-bus"
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "hub-test-host-bus",
@@ -3888,19 +3853,9 @@ func setupHubServerForDrain(
 ) (*httptest.Server, *hub.Hub, string, *db.Queries, *sql.DB) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { sqlDB.Close() })
+	sqlDB := dbtest.Open(t)
 
 	ctx := context.Background()
-
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	queries := db.New(sqlDB)
 
@@ -3908,7 +3863,7 @@ func setupHubServerForDrain(
 	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
 	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
 
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       agentID,
 		TokenHash:     tokenHash,
 		Hostname:      "hub-test-host-drain",
