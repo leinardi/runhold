@@ -287,7 +287,7 @@ func setupHubServerWithQueries(t *testing.T) (*httptest.Server, *hub.Hub, string
 // observe published events (e.g. node.status_changed) instead of just persisted rows.
 func setupHubServerWithBus(
 	t *testing.T,
-) (*httptest.Server, string, *eventbus.Bus, *db.Queries) {
+) (*httptest.Server, *hub.Hub, string, *eventbus.Bus, *db.Queries) {
 	t.Helper()
 
 	ctx := context.Background()
@@ -321,7 +321,7 @@ func setupHubServerWithBus(
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return srv, agentID, bus, queries
+	return srv, h, agentID, bus, queries
 }
 
 // sendNodeSnapshot dials (or reuses an existing) WS connection and sends a one-node inventory
@@ -371,7 +371,7 @@ func sendNodeSnapshot(
 // "node.unhealthy" must come from a node's own Swarm status, not agent.status_changed): no event
 // on a node's first snapshot, an event on a real transition, and no event when status repeats.
 func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
-	srv, agentID, bus, _ := setupHubServerWithBus(t)
+	srv, _, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -431,7 +431,7 @@ func TestUpsertNode_PublishesNodeStatusChangedOnTransition(t *testing.T) {
 }
 
 func TestUpsertService_PublishesUpdateStatusChangedOnTransition(t *testing.T) {
-	srv, agentID, bus, _ := setupHubServerWithBus(t)
+	srv, _, agentID, bus, _ := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -587,7 +587,7 @@ func TestUpsertService_PersistsUpdateTransitionHistory(t *testing.T) {
 // already-committed "completed" one would revert the row and fabricate a completed->updating
 // transition.
 func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -641,8 +641,8 @@ func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
 		}
 	}
 
-	// Give the stale, second snapshot time to be processed (and rejected) before asserting.
-	time.Sleep(200 * time.Millisecond)
+	// Wait for the stale, second snapshot to be processed (and rejected) before asserting.
+	syncSession(t, ctx, agentHub, conn)
 
 	svc, err = queries.GetServiceByID(ctx, serviceID)
 	if err != nil {
@@ -678,7 +678,7 @@ func TestUpsertService_StaleSnapshotDoesNotReverseNewerState(t *testing.T) {
 // wrote it — pruning is not scoped to the row's own agent_id, only to clusterWideKindsStep's
 // confirmed leader (a separate, hub-wide concept from any individual row's owner).
 func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T) {
-	srv, _, agentA, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -716,7 +716,7 @@ func TestPruneServicesNotIn_RemovesRowLastWrittenByADifferentAgent(t *testing.T)
 	// genuinely new session, unfenced from the start — and re-earns two consecutive confirming
 	// reports before its absence-based prune is trusted.
 	connA.CloseNow()
-	time.Sleep(200 * time.Millisecond)
+	waitSessionGone(t, agentHub, agentA)
 
 	connA2 := dialHubAgent(t, srv, agentA)
 	defer connA2.CloseNow()
@@ -1021,7 +1021,7 @@ func nextServiceStatusEvent(sub *eventbus.Subscription, timeout time.Duration) m
 // derived live from the tasks table, not from the service record's own (possibly stale) field.
 // The event must fire based on the live count actually changing once the tasks step commits.
 func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *testing.T) {
-	srv, agentID, bus, queries := setupHubServerWithBus(t)
+	srv, agentHub, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -1064,6 +1064,7 @@ func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *
 	}
 
 	writeSnapshot(t, ctx, conn, &initial, "snapshot-initial")
+	syncSession(t, ctx, agentHub, conn)
 	drainEvents(sub)
 
 	waitForServiceField(t, ctx, queries, "svc-task-driven", func(svc *db.Service) bool {
@@ -1129,7 +1130,7 @@ func TestServiceSnapshot_PublishesStatusChangedForSameSnapshotTaskTransition(t *
 // The hub must instead null out the dangling reference and keep processing the rest of the
 // snapshot.
 func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -1192,8 +1193,8 @@ func TestConnect_ScrubsDanglingTaskReferences(t *testing.T) {
 		t.Fatalf("write snapshot: %v", writeErr)
 	}
 
-	// Give the hub time to process the snapshot.
-	time.Sleep(100 * time.Millisecond)
+	// Wait for the hub to process the snapshot.
+	syncSession(t, ctx, agentHub, conn)
 
 	task, getErr := queries.GetTaskByID(ctx, "task-orphan-1")
 	if getErr != nil {
@@ -1333,7 +1334,7 @@ func TestSend_DropOnSessionClosed(t *testing.T) {
 
 	// Close connection then immediately try to send.
 	conn.Close(websocket.StatusNormalClosure, "closing")
-	time.Sleep(100 * time.Millisecond)
+	waitSessionGone(t, h, agentID)
 
 	// After session ends, Send should fail gracefully (not panic).
 	_ = h.Send(agentID, &wire.Envelope{Type: wire.TypePing})
@@ -1749,7 +1750,7 @@ func TestTerminalSink_CleanupOnAgentDisconnect_FullDataChannel(t *testing.T) {
 }
 
 func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
-	srv, agentID, bus, queries := setupHubServerWithBus(t)
+	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -1839,7 +1840,7 @@ func TestHandleDockerEvent_PersistsAndPublishes(t *testing.T) {
 // (dockerclient.Subscribe: container/service/network/volume) rather than accepting anything with
 // a non-empty type/action.
 func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
-	srv, agentID, bus, queries := setupHubServerWithBus(t)
+	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -1903,7 +1904,7 @@ func TestHandleDockerEvent_RejectsUnknownType(t *testing.T) {
 // cutoff column, so an event timestamped years ahead would never age out under a normal
 // time-based prune sweep.
 func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
-	srv, agentID, bus, queries := setupHubServerWithBus(t)
+	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -1979,7 +1980,7 @@ func TestHandleDockerEvent_ClampsFutureTimestamp(t *testing.T) {
 // trusting whatever "attributes" map arrives on the wire (wire-protocol.md: operator labels and
 // environment values must never be forwarded or persisted).
 func TestHandleDockerEvent_FiltersNonAllowlistedAttributes(t *testing.T) {
-	srv, agentID, bus, queries := setupHubServerWithBus(t)
+	srv, _, agentID, bus, queries := setupHubServerWithBus(t)
 
 	sub := bus.Subscribe()
 	defer sub.Unsubscribe()
@@ -2119,6 +2120,31 @@ func agentConnectedValue(t *testing.T, agentID string) float64 {
 	return -1
 }
 
+// enrollGaugeTestAgent enrolls agentID with the credential dialHubAgent presents. The
+// runhold_agent_connected gauge is process-global and keyed by agent ID, and a session another test
+// opened under the shared setupHubServerWithQueries agent can tear down late and zero that series
+// mid-assertion, so a test that reads the gauge needs an agent ID nothing else reports under.
+func enrollGaugeTestAgent(t *testing.T, queries *db.Queries, agentID string) {
+	t.Helper()
+
+	// Pre-computed bcrypt hash of "rawtoken" at MinCost — not a real credential.
+	const tokenHash = "$2a$04$QXUmndpEvb66N5iMyaLwveLDXo0FBbJGwkxyT9xZONtDfvxOZnNM."
+
+	err := queries.InsertAgent(context.Background(), &db.InsertAgentParams{
+		AgentID:       agentID,
+		TokenHash:     tokenHash,
+		Hostname:      agentID + "-host",
+		OS:            "linux",
+		Arch:          "amd64",
+		EngineVersion: "27.0.0",
+		SwarmRole:     "worker",
+		EnrolledAt:    time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatalf("enroll %s: %v", agentID, err)
+	}
+}
+
 func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket.Conn {
 	t.Helper()
 
@@ -2149,16 +2175,21 @@ func dialHubAgent(t *testing.T, srv *httptest.Server, agentID string) *websocket
 // session's teardown must not evict the live session, mark the agent offline, or zero its
 // connected gauge — the agent is connected.
 func TestConnect_SupersededSessionDoesNotReportAgentOffline(t *testing.T) {
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, _, queries := setupHubServerWithQueries(t)
+
+	const agentID = "test-agent-gauge-superseded"
+
+	enrollGaugeTestAgent(t, queries, agentID)
 
 	stale := dialHubAgent(t, srv, agentID)
+	staleTornDown := teardownDone(t, agentHub, agentID)
 	current := dialHubAgent(t, srv, agentID)
 
 	defer current.CloseNow()
 
 	// Drop the older connection; its teardown runs while the newer session is registered.
 	stale.CloseNow()
-	time.Sleep(200 * time.Millisecond)
+	waitClosed(t, staleTornDown, "the superseded session's teardown")
 
 	err := agentHub.Send(
 		agentID,
@@ -2222,12 +2253,17 @@ func TestConnect_ReconnectClosesStaleSession(t *testing.T) {
 // TestConnect_CurrentSessionReportsAgentOffline is the counterpart: the last session standing
 // still owns the offline transition, so the guard above cannot silence it entirely.
 func TestConnect_CurrentSessionReportsAgentOffline(t *testing.T) {
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, _, queries := setupHubServerWithQueries(t)
+
+	const agentID = "test-agent-gauge-current"
+
+	enrollGaugeTestAgent(t, queries, agentID)
 
 	conn := dialHubAgent(t, srv, agentID)
+	tornDown := teardownDone(t, agentHub, agentID)
 
 	conn.CloseNow()
-	time.Sleep(200 * time.Millisecond)
+	waitClosed(t, tornDown, "the session's teardown")
 
 	err := agentHub.Send(agentID, &wire.Envelope{Type: wire.TypeActionRequest, ID: "post-close"})
 	if err == nil {
@@ -2284,9 +2320,7 @@ func TestConnect_SupersededSessionReapsOnlyItsOwnStreams(t *testing.T) {
 		t.Fatal("superseded session did not reap its own terminal session")
 	}
 
-	time.Sleep(100 * time.Millisecond)
-
-	// Stale-owned entries are gone.
+	// Stale-owned entries are gone: the teardown sweeps streams before it closes terminal sinks.
 	if _, ok := agentHub.StreamAgentID(staleStreamID); ok {
 		t.Error("superseded session did not reap its own log stream")
 	}
@@ -2344,11 +2378,12 @@ func TestSendAndRegisterStream_BindsOwnerToDeliverySession(t *testing.T) {
 
 	// Closing the delivery session must reap the entry: proves owner == delivery session.
 	conn.CloseNow()
-	time.Sleep(150 * time.Millisecond)
 
-	if _, ok := agentHub.StreamAgentID(streamID); ok {
-		t.Error("stream entry survived its owning session's teardown")
-	}
+	waitUntil(t, "the stream entry to be reaped with its owning session", func() bool {
+		_, ok := agentHub.StreamAgentID(streamID)
+
+		return !ok
+	})
 }
 
 // TestSendAndRegisterStream_NoAgentRegistersNothing proves a failed dispatch leaves no dangling
@@ -2716,8 +2751,14 @@ func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
 		wg.Wait()
 	}
 
-	// Let the last session's teardown settle before asserting the registry is empty.
-	time.Sleep(300 * time.Millisecond)
+	// Wait for every session's teardown to finish before asserting the registry is empty.
+	drainCtx, cancel := context.WithTimeout(context.Background(), syncTimeout)
+	defer cancel()
+
+	err := agentHub.DrainSessions(drainCtx)
+	if err != nil {
+		t.Fatalf("drain sessions: %v", err)
+	}
 
 	for i := range iterations {
 		streamID := "leak-" + strconv.Itoa(i)
@@ -2733,7 +2774,7 @@ func TestSendAndRegisterStream_NoLeakRacingDisconnect(t *testing.T) {
 // and InventorySnapshotPayload.IsLeader for why no version or cluster-version field can stand in
 // for this (SwarmKit's list handlers answer from a local, possibly-stale store.View()).
 func TestServiceSnapshot_NonLeaderSnapshotIgnoredForClusterWideKinds(t *testing.T) {
-	srv, _, agentA, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -2757,6 +2798,7 @@ func TestServiceSnapshot_NonLeaderSnapshotIgnoredForClusterWideKinds(t *testing.
 	}
 
 	writeSnapshot(t, ctx, conn, &nonLeader, "snapshot-non-leader")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-non-leader")
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -3030,11 +3072,13 @@ func TestClusterWideAuthority_FencedSessionMustReconnectToRegainAuthority(t *tes
 func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		departB func(ctx context.Context, connB *websocket.Conn)
+		departB func(t *testing.T, ctx context.Context, agentHub *hub.Hub, connB *websocket.Conn, agentB string)
 	}{
 		{
 			name: "demotes",
-			departB: func(ctx context.Context, connB *websocket.Conn) {
+			departB: func(t *testing.T, ctx context.Context, agentHub *hub.Hub, connB *websocket.Conn, _ string) {
+				t.Helper()
+
 				bDemoted := wire.InventorySnapshotPayload{
 					Kinds:       []wire.InventoryKind{wire.KindService},
 					CollectedAt: "2026-01-01T00:01:01Z",
@@ -3053,24 +3097,26 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 					Payload: rawPayload,
 				})
 
-				time.Sleep(100 * time.Millisecond)
+				syncSession(t, ctx, agentHub, connB)
 			},
 		},
 		{
 			name: "disconnects",
-			departB: func(_ context.Context, connB *websocket.Conn) {
+			departB: func(t *testing.T, _ context.Context, agentHub *hub.Hub, connB *websocket.Conn, agentB string) {
+				t.Helper()
+
 				connB.CloseNow()
-				time.Sleep(200 * time.Millisecond)
+				waitSessionGone(t, agentHub, agentB)
 			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv, _, agentA, queries := setupHubServerWithQueries(t)
+			srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 
-			connA, connB, _ := dialSecondTestAgent(t, ctx, srv, agentA, queries)
+			connA, connB, agentB := dialSecondTestAgent(t, ctx, srv, agentA, queries)
 
 			// A confirms as authority.
 			sendServiceSnapshotAt(t, ctx, connA, "svc-a", "", "2026-01-01T00:00:00Z")
@@ -3106,7 +3152,7 @@ func TestClusterWideAuthority_FenceSurvivesDisplacingClaimantDeparture(t *testin
 
 			// B departs (either way) — this must not affect A's fence, since B's own departure
 			// says nothing about A's eligibility.
-			tc.departB(ctx, connB)
+			tc.departB(t, ctx, agentHub, connB, agentB)
 
 			// svc-old and svc-b must be unaffected by any of this: nothing has been able to
 			// mutate cluster-wide inventory since A was displaced.
@@ -3188,7 +3234,7 @@ func assertConnDead(t *testing.T, ctx context.Context, conn *websocket.Conn) {
 // trust says nothing about whether the new connection has actually re-observed the cluster
 // consistently.
 func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -3249,7 +3295,7 @@ func TestClusterWideAuthority_ReconnectDoesNotResumeOldStreak(t *testing.T) {
 	}
 
 	firstConn.CloseNow()
-	time.Sleep(200 * time.Millisecond) // let teardown (and the authority revoke) run
+	waitSessionGone(t, agentHub, agentID) // the authority revoke happens with the unregister
 
 	secondConn := dialHubAgent(t, srv, agentID)
 	defer secondConn.CloseNow()
@@ -3340,9 +3386,6 @@ func writeSnapshot(
 	if err != nil {
 		t.Fatalf("write snapshot: %v", err)
 	}
-
-	// Give the hub time to process the snapshot before the next assertion/write races it.
-	time.Sleep(100 * time.Millisecond)
 }
 
 // TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce guards the blocker a review found: a single full
@@ -3353,7 +3396,7 @@ func writeSnapshot(
 // requirement entirely. Authority must be decided exactly once per envelope and reused for all
 // three kinds, so a lone full snapshot can only ever count as ONE confirmation step.
 func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -3401,6 +3444,7 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 	}
 
 	writeSnapshot(t, ctx, conn, fullSnapshot("2026-01-01T00:01:00Z"), "snapshot-1")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err = queries.GetConfigByID(ctx, "cfg-old")
 	if err != nil {
@@ -3414,6 +3458,7 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 
 	// A second, separate envelope reaches the confirm threshold; now pruning is trusted.
 	writeSnapshot(t, ctx, conn, fullSnapshot("2026-01-01T00:02:00Z"), "snapshot-2")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err = queries.GetConfigByID(ctx, "cfg-old")
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -3436,7 +3481,7 @@ func TestFullSnapshot_OneEnvelopeConfirmsAtMostOnce(t *testing.T) {
 // the rest of the snapshot's processing (containers, networks, volumes — everything after the
 // tasks step in snapshotSteps). The scrub must be checked against the database's actual state.
 func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -3489,6 +3534,7 @@ func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
 	}
 
 	writeSnapshot(t, ctx, conn, &payload, "snapshot-stale-follower")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-stale")
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -3532,7 +3578,7 @@ func TestSnapshot_StaleFollowerServiceDoesNotBreakTaskFKScrub(t *testing.T) {
 // Kinds specifically to bypass leader gating on its cluster-wide records. Authority must be
 // decided whenever the records are present, regardless of what Kinds claims.
 func TestSnapshot_UndeclaredKindsCannotBypassClusterWideAuthority(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -3572,6 +3618,7 @@ func TestSnapshot_UndeclaredKindsCannotBypassClusterWideAuthority(t *testing.T) 
 	}
 
 	writeSnapshot(t, ctx, conn, &payload, "snapshot-undeclared-kinds")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-smuggled")
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -3603,6 +3650,7 @@ func TestSnapshot_UndeclaredKindsCannotBypassClusterWideAuthority(t *testing.T) 
 func assertMalformedSnapshotDoesNotCountTowardAuthority(
 	t *testing.T,
 	ctx context.Context,
+	agentHub *hub.Hub,
 	conn *websocket.Conn,
 	queries *db.Queries,
 	sendMalformed func(),
@@ -3632,6 +3680,7 @@ func assertMalformedSnapshotDoesNotCountTowardAuthority(
 		Services:    []wire.ServiceRecord{},
 	}
 	writeSnapshot(t, ctx, conn, &valid1, "snapshot-valid-1")
+	syncSession(t, ctx, agentHub, conn)
 
 	svc, err := queries.GetServiceByID(ctx, serviceID)
 	if err != nil {
@@ -3652,6 +3701,7 @@ func assertMalformedSnapshotDoesNotCountTowardAuthority(
 		Services:    []wire.ServiceRecord{},
 	}
 	writeSnapshot(t, ctx, conn, &valid2, "snapshot-valid-2")
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err = queries.GetServiceByID(ctx, serviceID)
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -3668,14 +3718,14 @@ func assertMalformedSnapshotDoesNotCountTowardAuthority(
 // toward the cluster-wide confirm streak either (see
 // assertMalformedSnapshotDoesNotCountTowardAuthority).
 func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	conn := dialHubAgent(t, srv, agentID)
 
-	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, conn, queries, func() {
+	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
 			Kinds:       []wire.InventoryKind{wire.KindService},
 			CollectedAt: "",
@@ -3691,14 +3741,14 @@ func TestSnapshot_MissingCollectedAtRejectedWithoutPruning(t *testing.T) {
 // non-RFC-3339 collectedAt (e.g. a truncated or garbled timestamp) — the same rejection must
 // apply, not just to the empty-string case.
 func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	conn := dialHubAgent(t, srv, agentID)
 
-	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, conn, queries, func() {
+	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
 			Kinds:       []wire.InventoryKind{wire.KindService},
 			CollectedAt: "not-a-real-timestamp",
@@ -3716,14 +3766,14 @@ func TestSnapshot_InvalidCollectedAtRejectedWithoutPruning(t *testing.T) {
 // including not counting toward the confirm streak — rather than being treated as
 // "authoritatively confirmed gone".
 func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	conn := dialHubAgent(t, srv, agentID)
 
-	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, conn, queries, func() {
+	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		payload := wire.InventorySnapshotPayload{
 			Kinds:       []wire.InventoryKind{wire.KindService},
 			CollectedAt: "2026-01-01T00:00:30Z",
@@ -3755,14 +3805,14 @@ func TestSnapshot_NullClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 // that field — this is what a genuinely malformed or hand-crafted malicious message looks like).
 // Must be rejected outright, including not counting toward the confirm streak.
 func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	conn := dialHubAgent(t, srv, agentID)
 
-	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, conn, queries, func() {
+	assertMalformedSnapshotDoesNotCountTowardAuthority(t, ctx, agentHub, conn, queries, func() {
 		// No "services" key at all, even though kinds declares "service" authoritative.
 		rawPayload := json.RawMessage(
 			`{"collectedAt":"2026-01-01T00:00:30Z","isLeader":true,"kinds":["service"]}`,
@@ -3776,8 +3826,6 @@ func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 		if writeErr != nil {
 			t.Fatalf("write snapshot: %v", writeErr)
 		}
-
-		time.Sleep(100 * time.Millisecond)
 	})
 }
 
@@ -3790,7 +3838,7 @@ func TestSnapshot_OmittedClusterWideArrayRejectedWithoutPruning(t *testing.T) {
 // services at all -- see its ServiceEventType handling) -- so the hub must treat a
 // service-removal delta, if one somehow arrives, as a no-op rather than deleting the row.
 func TestInventoryDelta_ServiceRemovalIsNotHandled(t *testing.T) {
-	srv, _, agentA, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -3837,7 +3885,7 @@ func TestInventoryDelta_ServiceRemovalIsNotHandled(t *testing.T) {
 		t.Fatalf("write delta: %v", err)
 	}
 
-	time.Sleep(100 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err = queries.GetServiceByID(ctx, "svc-delta-remove")
 	if err != nil {
@@ -4011,7 +4059,10 @@ func TestDrainSessions_ReturnsErrorWhenContextExpires(t *testing.T) {
 	defer func() {
 		_ = tx.Rollback()
 
-		time.Sleep(200 * time.Millisecond)
+		settleCtx, settleCancel := context.WithTimeout(context.Background(), syncTimeout)
+		defer settleCancel()
+
+		_ = agentHub.DrainSessions(settleCtx)
 	}()
 
 	drainCtx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)

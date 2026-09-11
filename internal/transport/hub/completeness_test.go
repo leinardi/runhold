@@ -39,7 +39,7 @@ import (
 // service from being pruned (and, since services use pruneAndTombstone, permanently tombstoned),
 // while a service the snapshot DOES include is still upserted normally.
 func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -80,7 +80,7 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 		return svc.CollectedAt == "2020-02-01T00:00:02Z"
 	}, "incomplete snapshot's included service to still be upserted")
 
-	time.Sleep(200 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-comp-b")
 	if err != nil {
@@ -109,7 +109,7 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 // TestCompleteness_FalseSuppressesNodeMembershipRemoval covers the same fix for node membership:
 // an incomplete node snapshot must not mark a currently-present node removed.
 func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -143,7 +143,7 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 	// Third snapshot omits node-comp-leaves but marks the node kind incomplete.
 	sendNodesAndServiceSnapshotIncomplete(t, ctx, conn, "2020-02-02T00:00:02Z", "node-comp-stays")
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	node, err := queries.GetNodeByID(ctx, "node-comp-leaves")
 	if err != nil {

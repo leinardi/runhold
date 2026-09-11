@@ -42,7 +42,7 @@ import (
 func TestUpsertNetwork_TombstonedNetworkIsNotResurrected(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -69,9 +69,9 @@ func TestUpsertNetwork_TombstonedNetworkIsNotResurrected(t *testing.T) {
 	// The delayed snapshot — same network, later timestamp, as a lagging agent would send.
 	sendNetworkSnapshot(t, ctx, conn, networkID)
 
-	// Give the hub time to apply it, then assert it did not come back. A sleep is the honest tool
-	// here: the assertion is about an absence, so there is no state change to wait for.
-	time.Sleep(300 * time.Millisecond)
+	// The assertion is about an absence, so there is no state change to wait for: wait until the hub
+	// has handled the snapshot instead, then check the network did not come back.
+	syncSession(t, ctx, agentHub, conn)
 
 	waitForNetwork(t, ctx, queries, networkID, false)
 }
