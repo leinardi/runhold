@@ -116,16 +116,48 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Build binaries
-        run: make go-build
-
       - name: Run unit tests
         run: go test -race ./...
 
+  # The release build and the sqlc drift check run beside the unit tests rather than ahead of them:
+  # neither needs the race-instrumented build cache, and both are short.
+  go-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build binaries
+        run: make go-build
+
+      # The sqlc-generate pre-commit hook pins the version; reading it from there keeps one source of truth.
+      - name: Read the pinned sqlc version
+        id: sqlc
+        run: |
+          version="$(grep -oE 'sqlc-dev/sqlc/cmd/sqlc@v[0-9]+\.[0-9]+\.[0-9]+' .pre-commit-config.yaml | head -n 1)"
+          version="${version##*@v}"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # A release binary instead of `go run`, which compiles sqlc and its cgo parser from source.
+      - name: Set up sqlc
+        uses: sqlc-dev/setup-sqlc@v5
+        with:
+          sqlc-version: ${{ steps.sqlc.outputs.version }}
+
       - name: Check sqlc generated code is up to date
         run: |
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
+          sqlc generate
           git diff --exit-code internal/db/sqlcgen
+          test -z "$(git status --porcelain -- internal/db/sqlcgen)"
 
   # The agent-compose image's verify stage asserts that the pinned Docker CLI and Compose plugin
   # exist for the target architecture and need no dynamic loader. Nothing else runs it: the release
