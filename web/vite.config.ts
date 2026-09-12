@@ -24,8 +24,15 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
+
+// Vitest defaults to one worker per CPU minus one, which leaves a 2-vCPU CI runner running the
+// whole suite in a single worker. The test bodies themselves only add up to ~12s of the run, so
+// the cost is nearly all per-file worker and jsdom setup, and a second worker halves it. The floor
+// only ever applies below three CPUs; a developer machine keeps the default it had.
+const testWorkers = Math.max(2, availableParallelism() - 1)
 
 const ignoredRollupWarnings = [
   {
@@ -111,6 +118,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    maxWorkers: testWorkers,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
