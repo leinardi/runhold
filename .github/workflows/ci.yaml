@@ -184,36 +184,6 @@ jobs:
             .
 
   frontend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --prefix web
-
-      - name: Check OpenAPI TypeScript types are up to date
-        run: |
-          (cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts)
-          git diff --exit-code web/src/api/types.gen.ts
-
-      - name: Lint
-        run: npm --prefix web run lint
-
-      - name: Typecheck
-        run: npm --prefix web run typecheck
-
-      - name: Test
-        run: npm --prefix web run test
-
-      - name: Build
-        run: npm --prefix web run build
+    uses: ./.github/workflows/frontend.yaml
+    permissions:
+      contents: read

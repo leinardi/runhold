@@ -1,0 +1,71 @@
+name: Frontend checks
+
+# Reusable: CI calls it for pull requests (restore only) and web-cache-warmup calls it on main
+# (restore and save). GitHub only lets a pull request read caches saved on its own ref or on the
+# default branch, so main is where the shared lint and typecheck cache has to come from.
+on:
+  workflow_call:
+    inputs:
+      save-cache:
+        description: Save the lint and typecheck cache after the run.
+        type: boolean
+        default: false
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        id: setup-node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix web
+
+      # ESLint and vue-tsc both re-examine every file from scratch on a cold checkout. Their caches
+      # key on file contents, not timestamps, so they survive the fresh mtimes a checkout produces
+      # and a pull request only pays for the files it actually changed.
+      - name: Restore lint and typecheck cache
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: web/.cache
+          key: web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-${{ hashFiles('web/package-lock.json') }}-
+            web-${{ runner.os }}-${{ runner.arch }}-node${{ steps.setup-node.outputs.node-version }}-
+            web-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Check OpenAPI TypeScript types are up to date
+        run: |
+          (cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/types.gen.ts)
+          git diff --exit-code web/src/api/types.gen.ts
+
+      - name: Lint
+        run: npm --prefix web run lint
+
+      - name: Typecheck
+        run: npm --prefix web run typecheck
+
+      - name: Test
+        run: npm --prefix web run test
+
+      # Not `run build`: that reruns vue-tsc, which the typecheck step above already did.
+      - name: Build
+        run: npm --prefix web run build:vite
+
+      - name: Save lint and typecheck cache
+        if: ${{ inputs.save-cache && !cancelled() && steps.restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: web/.cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}
