@@ -119,10 +119,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Track the newest patch of the Go line in .go-version rather than go.mod, whose directive is
+      # a language floor that dependencies raise to an exact patch (goose 3.28 requires go 1.26.0)
+      # and would pin every job to whatever release that happens to be.
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: .go-version
           cache: false
 
       - name: Build binaries
