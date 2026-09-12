@@ -39,7 +39,9 @@ import (
 // service from being pruned (and, since services use pruneAndTombstone, permanently tombstoned),
 // while a service the snapshot DOES include is still upserted normally.
 func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -80,7 +82,7 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 		return svc.CollectedAt == "2020-02-01T00:00:02Z"
 	}, "incomplete snapshot's included service to still be upserted")
 
-	time.Sleep(200 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-comp-b")
 	if err != nil {
@@ -109,7 +111,9 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 // TestCompleteness_FalseSuppressesNodeMembershipRemoval covers the same fix for node membership:
 // an incomplete node snapshot must not mark a currently-present node removed.
 func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -143,7 +147,7 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 	// Third snapshot omits node-comp-leaves but marks the node kind incomplete.
 	sendNodesAndServiceSnapshotIncomplete(t, ctx, conn, "2020-02-02T00:00:02Z", "node-comp-stays")
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	node, err := queries.GetNodeByID(ctx, "node-comp-leaves")
 	if err != nil {
@@ -165,7 +169,9 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 // same fact through the same helper and would persist the kind as complete=false while the prune
 // treated it as complete.
 func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -193,6 +199,10 @@ func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 	waitForNodeField(t, ctx, queries, "node-miss-stays", func(node *db.Node) bool {
 		return node.CollectedAt == "2020-04-04T00:00:02Z"
 	}, "third snapshot to land")
+
+	// The upserts run before recordInventoryCoverage (see handleInventorySnapshot), so waiting for
+	// the node upsert alone can still read the coverage row the previous snapshot wrote.
+	syncSession(t, ctx, agentHub, conn)
 
 	node, err := queries.GetNodeByID(ctx, "node-miss-leaves")
 	if err != nil {
@@ -234,6 +244,8 @@ func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 // manager-role snapshot, leader or not, so a node it creates must land unconfirmed rather than
 // implicitly present. Only a confirmed-leader snapshot may promote it.
 func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -279,6 +291,8 @@ func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
 // rather than a stale value once the connection is gone — "none" fails the corresponding coverage
 // clause, which is the fail-closed direction.
 func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -346,6 +360,8 @@ func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
 // rejected outright — nothing from it is applied or recorded as coverage — rather than persisted
 // under an arbitrary, never-repeating key.
 func TestHandleInventorySnapshot_RejectsUnknownInventoryKind(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

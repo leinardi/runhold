@@ -32,6 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/secrets"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // TestSecretsResponse_NoValueField verifies the secrets list endpoint never
@@ -110,19 +111,7 @@ func TestSecretsGet_NotFound(t *testing.T) {
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 func withChi(req *http.Request, key, value string) *http.Request {

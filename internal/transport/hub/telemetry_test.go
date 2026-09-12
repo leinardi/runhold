@@ -102,6 +102,8 @@ func connectTelemetryAgent(
 // record comes from a Swarm manager listing the cluster, and a manager cannot see another node's
 // filesystem. This is the whole path — agent says it, hub stores it.
 func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -160,6 +162,8 @@ func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
 // written. What must not be written are the byte figures: 0 total renders as a disk of no size and
 // 0 used as an empty one, and both are claims about a host nobody measured.
 func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -206,6 +210,8 @@ func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
 // says the engine could not be asked. Storing the first for the second would tell an operator to
 // stop looking at a host nobody measured.
 func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -244,6 +250,8 @@ func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
 // the arrival time -- the column exists so a consumer can tell how old a reading is, and a
 // future-dated one would look permanently fresh.
 func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -289,6 +297,8 @@ func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
 // reports nothing. Writing a zero row would turn "unknown" into a measured claim of an empty disk
 // with nothing to reclaim.
 func TestHeartbeat_NoReadingWritesNoRow(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

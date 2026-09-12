@@ -100,6 +100,8 @@ func waitForAgentNodeBinding(
 }
 
 func TestBindAgentNode_ClaimsUnboundNodeOnHello(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -144,6 +146,8 @@ func TestBindAgentNode_ClaimsUnboundNodeOnHello(t *testing.T) {
 }
 
 func TestBindAgentNode_DockerUnavailableReportsUnknown(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -168,6 +172,8 @@ func TestBindAgentNode_DockerUnavailableReportsUnknown(t *testing.T) {
 }
 
 func TestBindAgentNode_NonSwarmHostReportsNonSwarm(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -189,6 +195,8 @@ func TestBindAgentNode_NonSwarmHostReportsNonSwarm(t *testing.T) {
 }
 
 func TestBindAgentNode_PreV06AgentSwarmRoleReportsUnknownNotNonSwarm(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -213,6 +221,8 @@ func TestBindAgentNode_PreV06AgentSwarmRoleReportsUnknownNotNonSwarm(t *testing.
 }
 
 func TestBindAgentNode_RefusesCompetingClaimWhileIncumbentOnline(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -257,6 +267,8 @@ func TestBindAgentNode_RefusesCompetingClaimWhileIncumbentOnline(t *testing.T) {
 }
 
 func TestBindAgentNode_SameAgentReclaimingItsOwnNodeIsNotRefused(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -290,6 +302,8 @@ func TestBindAgentNode_SameAgentReclaimingItsOwnNodeIsNotRefused(t *testing.T) {
 }
 
 func TestBindAgentNode_HandoffAfterIncumbentOffline30Minutes(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentA, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -348,7 +362,9 @@ func TestBindAgentNode_HandoffAfterIncumbentOffline30Minutes(t *testing.T) {
 }
 
 func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -371,9 +387,9 @@ func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
 	// claim overwriting the binding Hello already established.
 	sendRawHeartbeat(t, ctx, conn, `{"dockerAvailable":true}`)
 
-	// Give the (deliberately not-sent) binding update a moment it would need if the bug were
-	// present, then assert the binding is still exactly what Hello established.
-	time.Sleep(200 * time.Millisecond)
+	// Wait until the hub has handled the heartbeat, then assert the binding is still exactly what
+	// Hello established.
+	syncSession(t, ctx, agentHub, conn)
 
 	binding, err := queries.GetAgentNodeBinding(ctx, agentID)
 	if err != nil {
@@ -395,7 +411,9 @@ func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
 // stronger signal (this agent's own definitive non_swarm report, or a competing agent's eligible
 // offline-handoff claim) may release it.
 func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -417,7 +435,7 @@ func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *te
 	// offline) — a v0.6+ heartbeat reporting this must not release the binding.
 	sendRawHeartbeat(t, ctx, conn, `{"dockerAvailable":false,"report":{"version":1}}`)
 
-	time.Sleep(200 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	binding, err := queries.GetAgentNodeBinding(ctx, agentID)
 	if err != nil {
@@ -438,6 +456,8 @@ func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *te
 // definitive non_swarm report (Docker available, genuinely left the Swarm) is a real state change
 // and must release the binding, unlike a merely transient "unknown".
 func TestBindAgentNode_DefinitiveNonSwarmReleasesExistingBinding(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -486,7 +506,9 @@ func TestBindAgentNode_DefinitiveNonSwarmReleasesExistingBinding(t *testing.T) {
 // session is dropped in full (never applied, never recorded as coverage) rather than trusted as
 // fresher data.
 func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -503,7 +525,7 @@ func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
 	// entirely, not applied over the newer generation-2 data.
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen", "2020-01-01T00:00:01Z", 1)
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	svc, err := queries.GetServiceByID(ctx, "svc-gen")
 	if err != nil {
@@ -530,7 +552,9 @@ func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
 // unfenced anymore, since a genuine v0.6+ agent from this exact session already proved it does
 // populate the field.
 func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -547,7 +571,7 @@ func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t
 	// rejected, not treated as an exempt "legacy agent" report.
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen-zero", "2020-01-02T00:00:00Z", 0)
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	svc, err := queries.GetServiceByID(ctx, "svc-gen-zero")
 	if err != nil {
@@ -566,7 +590,9 @@ func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t
 // generation unconditionally, even as the very first message on a fresh session (0 is the only
 // legitimate "doesn't populate this" sentinel).
 func TestHandleInventorySnapshot_RejectsNegativeGeneration(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -576,7 +602,7 @@ func TestHandleInventorySnapshot_RejectsNegativeGeneration(t *testing.T) {
 
 	sendGenerationedServiceSnapshot(t, ctx, conn, "svc-gen-neg", "2020-01-03T00:00:00Z", -1)
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	_, err := queries.GetServiceByID(ctx, "svc-gen-neg")
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -629,6 +655,8 @@ func sendGenerationedServiceSnapshot(
 // node list is marked removed (removed_at set), never deleted, and rejoining clears it back to
 // NULL.
 func TestNodeMembership_LeaderConfirmedRemovalAndRejoin(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -685,7 +713,9 @@ func TestNodeMembership_LeaderConfirmedRemovalAndRejoin(t *testing.T) {
 // the leader-authority decision never runs and canPrune stays false — an absent node must not be
 // marked removed on account of a worker's report.
 func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -726,7 +756,7 @@ func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
 		t.Fatalf("write worker snapshot: %v", writeErr)
 	}
 
-	time.Sleep(300 * time.Millisecond)
+	syncSession(t, ctx, agentHub, conn)
 
 	node, err := queries.GetNodeByID(ctx, "node-worker-visible")
 	if err != nil {
@@ -743,6 +773,8 @@ func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
 // list: a task referencing a node this controller has already persisted must keep its node_id even
 // when that particular snapshot's Nodes array does not repeat it.
 func TestTaskIngestion_KeepsNodeIDForDepartedButPersistedNode(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

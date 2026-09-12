@@ -38,6 +38,8 @@ import (
 // stamped whenever the counter is seen to increase — would make the next successful reading look
 // like a restart that never happened.
 func TestContainerState_UnreadableInspectPreservesStoredState(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

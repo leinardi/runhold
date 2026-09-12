@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/image"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/registry"
@@ -111,19 +112,11 @@ func (wc *webhookCapture) received() []capturedWebhookCall {
 func TestStartupSweep_PublishesImageCheckStale_AfterNotificationsStarted(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	require.NoError(t, err)
-
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	require.NoError(t, err)
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 
 	const trackedImageRef = "ghcr.io/acme/app:latest"
 
-	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
 		Mode:      "replicated",
@@ -291,17 +284,9 @@ func TestStartupSweep_WarnsUnmatchedRegistryHost_BeforeAndAfterCheckAll(t *testi
 	logger.Set(slog.New(&orderTrackingHandler{order: order}))
 	t.Cleanup(func() { logger.Set(originalLogger) })
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	require.NoError(t, err)
+	queries := dbtest.Queries(t)
 
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	require.NoError(t, err)
-
-	queries := db.New(sqlDB)
-
-	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
 		Mode:      "replicated",
@@ -409,17 +394,9 @@ func (c *releaseTrackingRegistryClient) ListTags(
 // this is the only scan run that ever happens. Without it, release detection would be a feature
 // that silently never ran for most deployments.
 func TestStartupSweep_RunsTheReleasePass(t *testing.T) {
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	require.NoError(t, err)
+	queries := dbtest.Queries(t)
 
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	require.NoError(t, err)
-
-	queries := db.New(sqlDB)
-
-	err = queries.UpsertService(context.Background(), &db.UpsertServiceParams{
+	err := queries.UpsertService(context.Background(), &db.UpsertServiceParams{
 		ServiceID: "svc-1",
 		Name:      "app",
 		Mode:      "replicated",

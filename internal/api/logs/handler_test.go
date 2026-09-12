@@ -31,25 +31,14 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/logs"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 // openTestDB creates an in-memory SQLite DB with migrations applied.
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 func decodeErrBody(t *testing.T, rec *httptest.ResponseRecorder) string {

@@ -35,6 +35,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/logger"
@@ -154,17 +155,7 @@ func newTestQueries(t *testing.T) *db.Queries {
 func newTestQueriesAndDB(t *testing.T) (*sql.DB, *db.Queries) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	sqlDB := dbtest.Open(t)
 
 	return sqlDB, db.New(sqlDB)
 }

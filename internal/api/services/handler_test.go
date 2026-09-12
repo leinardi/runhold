@@ -34,6 +34,7 @@ import (
 
 	"github.com/leinardi/runhold/internal/api/services"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 )
 
 func TestServicesList_Empty(t *testing.T) {
@@ -978,19 +979,7 @@ func TestServicesList_OmitsTransitions(t *testing.T) {
 func openTestDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(sqlDB)
+	return dbtest.Queries(t)
 }
 
 // withChi injects the chi "id" URL param into the request context.

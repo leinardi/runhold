@@ -15,6 +15,7 @@ linters:
   disable:
     - gomodguard
     - exhaustruct
+    - exhaustruct_v5
     - gochecknoglobals
     - nonamedreturns
     - wsl

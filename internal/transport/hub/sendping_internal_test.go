@@ -35,6 +35,8 @@ import (
 // produce neither a miss nor a "missed consecutive liveness pongs" warning about a socket nobody
 // lost.
 func TestSendPing_DistinguishesAFullBufferFromAClosedSession(t *testing.T) {
+	t.Parallel()
+
 	sess := &session{
 		agentID: "agent-sendping",
 		sendCh:  make(chan wire.Envelope, 1),

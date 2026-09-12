@@ -31,6 +31,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/db/migrations"
 )
 
@@ -50,15 +51,7 @@ func openTestDB(t *testing.T) *sql.DB {
 func migratedDB(t *testing.T) *db.Queries {
 	t.Helper()
 
-	database := openTestDB(t)
-	ctx := context.Background()
-
-	err := db.Migrate(ctx, database)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	return db.New(database)
+	return dbtest.Queries(t)
 }
 
 func TestOpen_ReturnsDB(t *testing.T) {
@@ -685,19 +678,14 @@ func TestAgentNodeBindings_CheckConstraint_RejectsSwarmNodeWithoutNodeID(t *test
 // TestAgentNodeBindings_CheckConstraint_RejectsNonSwarmWithNodeID is the CHECK constraint's other
 // direction: a "non_swarm"/"unknown" row must never carry a node_id.
 func TestAgentNodeBindings_CheckConstraint_RejectsNonSwarmWithNodeID(t *testing.T) {
-	sqlDB := openTestDB(t)
+	sqlDB := dbtest.Open(t)
 	ctx := context.Background()
-
-	err := db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	queries := db.New(sqlDB)
 
 	insertAgentForBindingTest(t, ctx, queries, "agent-check-2")
 
-	_, err = sqlDB.ExecContext(ctx,
+	_, err := sqlDB.ExecContext(ctx,
 		`INSERT INTO agent_node_bindings (agent_id, state, node_id, session_id, observed_at)
 		 VALUES (?, 'non_swarm', 'node-should-not-be-here', 'sess-1', ?)`,
 		"agent-check-2", time.Now().UTC().Format(time.RFC3339),
@@ -856,19 +844,14 @@ func TestApplyNodeMembership_MarksAbsentPreservesPresentAndClearsOnRejoin(t *tes
 // ON DELETE CASCADE foreign keys: removing an agent releases its binding and coverage rows rather
 // than leaving them orphaned and unreachable by any future claim.
 func TestAgentNodeBindingsAndInventoryCoverage_CascadeDeleteWithAgent(t *testing.T) {
-	sqlDB := openTestDB(t)
+	sqlDB := dbtest.Open(t)
 	ctx := context.Background()
-
-	err := db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	queries := db.New(sqlDB)
 
 	insertAgentForBindingTest(t, ctx, queries, "agent-cascade-1")
 
-	_, err = queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
+	_, err := queries.ApplyAgentNodeBinding(ctx, &db.ApplyAgentNodeBindingParams{
 		AgentID:    "agent-cascade-1",
 		State:      "swarm_node",
 		NodeID:     "node-cascade-1",
@@ -1491,13 +1474,8 @@ func TestDockerEvents_SubSecondOrderingAndCutoff(t *testing.T) {
 // A silent divergence would still return correct rows, just after sorting the service's whole
 // task history — so assert the plan, not the output.
 func TestListRecentTasksByService_UsesTransitionIndex(t *testing.T) {
-	database := openTestDB(t)
+	database := dbtest.Open(t)
 	ctx := context.Background()
-
-	err := db.Migrate(ctx, database)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 
 	// Column list mirrors what sqlc expands ListRecentTasksByService's SELECT * into.
 	rows, err := database.QueryContext(ctx,

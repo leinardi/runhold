@@ -47,6 +47,8 @@ func declarationsSnapshot(generation int64, complete bool) wire.ComposeProjectsS
 }
 
 func TestComposeDeclarations_StoredAgainstTheConnectionsOwnIdentity(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -76,6 +78,8 @@ func TestComposeDeclarations_StoredAgainstTheConnectionsOwnIdentity(t *testing.T
 }
 
 func TestComposeDeclarations_RefusesASchemaThisBuildCannotRead(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -104,6 +108,8 @@ func TestComposeDeclarations_RefusesASchemaThisBuildCannotRead(t *testing.T) {
 }
 
 func TestComposeDeclarations_ASupersededSnapshotDoesNotResurrectAProject(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -129,6 +135,8 @@ func TestComposeDeclarations_ASupersededSnapshotDoesNotResurrectAProject(t *test
 }
 
 func TestComposeDeclarations_AnIncompleteSnapshotKeepsWhatItCouldNotEnumerate(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

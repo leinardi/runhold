@@ -37,6 +37,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -53,19 +54,7 @@ func newTerminalTestServer(
 ) (*httptest.Server, *db.Queries) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
-
-	t.Cleanup(func() { _ = sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	if err != nil {
-		t.Fatalf("migrate db: %v", err)
-	}
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 	srv := server.New(
 		config.ServerConfig{Addr: ":0"},
 		authCfg,

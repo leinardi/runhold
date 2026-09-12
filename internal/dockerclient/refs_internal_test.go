@@ -343,6 +343,7 @@ func TestResolveServiceNetworkRefs_DeprecatedTopLevelSpec(t *testing.T) {
 
 	svc := &swarm.Service{
 		Spec: swarm.ServiceSpec{
+			//nolint:staticcheck // the deprecated field is the input under test
 			Networks: []swarm.NetworkAttachmentConfig{{Target: "legacy-net"}},
 		},
 	}
@@ -366,6 +367,7 @@ func TestResolveServiceNetworkRefs_DeduplicatesAcrossSources(t *testing.T) {
 				Networks: []swarm.NetworkAttachmentConfig{{Target: "shared"}, {Target: "shared"}},
 			},
 
+			//nolint:staticcheck // the deprecated field is the input under test
 			Networks: []swarm.NetworkAttachmentConfig{{Target: "shared"}},
 		},
 		Endpoint: swarm.Endpoint{

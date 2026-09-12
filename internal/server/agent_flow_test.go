@@ -39,6 +39,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/agenttoken"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/registry"
 	"github.com/leinardi/runhold/internal/server"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -69,15 +70,7 @@ func newLiveServerWithQueries(
 ) (*httptest.Server, *db.Queries) {
 	t.Helper()
 
-	sqlDB, err := db.Open(context.Background(), ":memory:")
-	require.NoError(t, err)
-
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(context.Background(), sqlDB)
-	require.NoError(t, err)
-
-	queries := db.New(sqlDB)
+	queries := dbtest.Queries(t)
 	auditor := audit.New(queries)
 	cfg := config.ServerConfig{Addr: ":0"}
 	// Jobs are left disabled (Enabled gates scheduling only, not manual triggering — see

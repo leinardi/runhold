@@ -33,6 +33,7 @@ import (
 	"github.com/leinardi/runhold/internal/auth/identity"
 	"github.com/leinardi/runhold/internal/config"
 	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/terminal"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
@@ -366,21 +367,9 @@ func setupManager(
 
 	ctx := context.Background()
 
-	sqlDB, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatalf("open db: %v", err)
-	}
+	queries := dbtest.Queries(t)
 
-	t.Cleanup(func() { sqlDB.Close() })
-
-	err = db.Migrate(ctx, sqlDB)
-	if err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-
-	queries := db.New(sqlDB)
-
-	err = queries.InsertAgent(ctx, &db.InsertAgentParams{
+	err := queries.InsertAgent(ctx, &db.InsertAgentParams{
 		AgentID:       testAgentID,
 		TokenHash:     "unused-in-this-test",
 		Hostname:      "term-test-host",

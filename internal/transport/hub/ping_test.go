@@ -57,6 +57,8 @@ func announcePingPong(
 // controller asks a question of its own. Two unanswered probes must end the session, so the ordinary
 // teardown path marks the agent offline instead of leaving it listed online indefinitely.
 func TestPingLoop_ClosesSessionOfSilentAgent(t *testing.T) {
+	t.Parallel()
+
 	srv, agentHub, agentID := setupHubServerWithOptions(
 		t,
 		hub.WithPingConfig(100*time.Millisecond, 40*time.Millisecond),
@@ -108,6 +110,8 @@ func TestPingLoop_ClosesSessionOfSilentAgent(t *testing.T) {
 // healthy sessions would turn liveness detection into a reconnect storm on exactly the clusters
 // where reconnects are most expensive.
 func TestPingLoop_KeepsSessionOfAnsweringAgent(t *testing.T) {
+	t.Parallel()
+
 	const pingInterval = 100 * time.Millisecond
 
 	srv, agentHub, agentID := setupHubServerWithOptions(
@@ -172,6 +176,8 @@ func TestPingLoop_KeepsSessionOfAnsweringAgent(t *testing.T) {
 // at that moment — and closing on it would churn sessions on exactly the clusters where reconnects
 // cost the most.
 func TestPingLoop_ToleratesASingleMissedPong(t *testing.T) {
+	t.Parallel()
+
 	// Deliberately slacker than the other two: with every other pong skipped the miss counter sits
 	// at 1 half the time, so one scheduling stall on an *answered* ping would close the session and
 	// fail the test. The assertion is about the threshold, not about the cadence.
@@ -231,6 +237,8 @@ func TestPingLoop_ToleratesASingleMissedPong(t *testing.T) {
 // would put every not-yet-upgraded agent into a permanent close-and-redial loop for the whole of a
 // controller-first upgrade — sweeping its live terminals and log streams on every cycle.
 func TestPingLoop_LeavesPreV07AgentsAlone(t *testing.T) {
+	t.Parallel()
+
 	const pingInterval = 100 * time.Millisecond
 
 	srv, agentHub, agentID := setupHubServerWithOptions(

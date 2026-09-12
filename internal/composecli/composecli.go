@@ -181,8 +181,7 @@ func refuse(reason Reason, format string, args ...any) error {
 
 // ReasonOf reports the refusal reason carried by err, and whether it carried one.
 func ReasonOf(err error) (Reason, bool) {
-	var refusal *RefusalError
-	if errors.As(err, &refusal) {
+	if refusal, ok := errors.AsType[*RefusalError](err); ok {
 		return refusal.Reason, true
 	}
 

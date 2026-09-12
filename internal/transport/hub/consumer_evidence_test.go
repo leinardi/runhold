@@ -35,6 +35,8 @@ import (
 // end to end — wire record, hub upsert, stored column — since every later consumer-projection
 // phase reads it back out of exactly these columns.
 func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -120,6 +122,8 @@ func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
 // reported for the same container intact, rather than nulling out the evidence the consumer
 // projection depends on. Absence is not a claim.
 func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -176,6 +180,8 @@ func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
 // must clear the stored platform, not inherit the previous container's. Only a genuinely
 // non-reporting (pre-2.1) agent preserves it.
 func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -224,6 +230,8 @@ func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) 
 // secret references reaching the stored columns. For configs and secrets this is the only source
 // there is, since those objects are Swarm-only.
 func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -301,7 +309,9 @@ func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
 // a skewed or long-delayed agent backdate a volume the controller is seeing for the very first time
 // past the reclaim threshold, defeating the observation-age gate entirely.
 func TestConsumerEvidence_VolumeFirstSeenAtStampedOnce(t *testing.T) {
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	t.Parallel()
+
+	srv, _, agentID, queries, sqlDB := setupHubServerForDrain(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -334,20 +344,27 @@ func TestConsumerEvidence_VolumeFirstSeenAtStampedOnce(t *testing.T) {
 			first.FirstSeenAt.String)
 	}
 
-	// The stored value is captured BEFORE the second snapshot, and the wait is longer than
-	// RFC 3339's one-second resolution: a second upsert that re-stamped the column would produce a
-	// visibly different timestamp. Reading twice after the second upsert would compare a value to
-	// itself and could never detect the move.
-	time.Sleep(1100 * time.Millisecond)
+	// Pin the stored value to a sentinel no upsert could write. A second upsert that re-stamped the
+	// column would replace it with the current time; comparing against the sentinel detects that
+	// without waiting out RFC 3339's one-second resolution for a visibly different timestamp.
+	const pinnedFirstSeen = "2000-01-01T00:00:00Z"
+
+	_, err = sqlDB.ExecContext(ctx,
+		`UPDATE volumes SET first_seen_at = ? WHERE volume_name = ? AND agent_id = ?`,
+		pinnedFirstSeen, "vol-first-seen", agentID)
+	if err != nil {
+		t.Fatalf("pin first_seen_at: %v", err)
+	}
+
 	sendVolumeSnapshot(t, ctx, conn, "2026-03-06T01:00:00Z", "vol-first-seen")
 
 	second := waitForVolume(t, ctx, queries, "vol-first-seen", agentID, func(v *db.Volume) bool {
 		return v.CollectedAt == "2026-03-06T01:00:00Z"
 	}, "second volume snapshot to land")
 
-	if second.FirstSeenAt.String != first.FirstSeenAt.String {
-		t.Errorf("first_seen_at must not move on a later report, got %q then %q",
-			first.FirstSeenAt.String, second.FirstSeenAt.String)
+	if second.FirstSeenAt.String != pinnedFirstSeen {
+		t.Errorf("first_seen_at must not move on a later report, got %q, want it left at %q",
+			second.FirstSeenAt.String, pinnedFirstSeen)
 	}
 
 	// Populated by the consumer projection in Phase 2.2, not by ingest.

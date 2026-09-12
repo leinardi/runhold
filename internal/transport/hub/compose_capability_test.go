@@ -49,6 +49,8 @@ func capabilityReport(hosts ...string) *wire.ComposeCapability {
 }
 
 func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -115,6 +117,8 @@ func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
 }
 
 func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -137,6 +141,8 @@ func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
 }
 
 func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -162,6 +168,8 @@ func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
 }
 
 func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -202,6 +210,8 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 }
 
 func TestDisconnect_InvalidatesTheCapabilityItsSessionReported(t *testing.T) {
+	t.Parallel()
+
 	srv, _, agentID, queries := setupHubServerWithQueries(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

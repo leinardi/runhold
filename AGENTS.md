@@ -28,6 +28,7 @@ Full spec: [`docs/features/`](docs/features/). Per-feature implementation status
 | `auth/*` | `identity`, `localadmin`, `agenttoken`, `apitoken`, `rbac`, `reverseproxy` |
 | `config` | koanf config (YAML + `RUNHOLD_*` env) |
 | `db` | goose migrations, sqlc queries, `sqlcgen/` (generated — never hand-edit) |
+| `db/dbtest` | Unit-test helper: fresh in-memory DB copied from a once-per-binary migrated image |
 | `dispatcher` | Routes controller→agent actions over hub; **writes audit events** |
 | `dockerclient` | **Sole production Docker SDK boundary** — depguard-enforced (exceptions: `agent/collector` read-only, `testenv`, `test/integration`) |
 | `eventbus` | In-process pub-sub (inventory, audit, log events) |
