@@ -1,3 +1,4 @@
+// Benchmark touch: measures what a leaf-package change costs with a warm cache.
 /*
  * This file is part of Runhold.
  *
