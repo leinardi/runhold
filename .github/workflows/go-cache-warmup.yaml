@@ -15,6 +15,7 @@ on:
       - main
     paths:
       - "**.go"
+      - .go-version
       - go.mod
       - go.sum
       - internal/db/migrations/**
