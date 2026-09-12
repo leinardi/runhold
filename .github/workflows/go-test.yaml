@@ -38,6 +38,12 @@ jobs:
       # actions/setup-go only restores an exact go.sum match, so every dependency bump would start
       # cold. The prefix fallbacks let it start from the newest main cache and rebuild only what
       # changed; GOCACHE also carries test results, so unchanged packages report (cached).
+      #
+      # The last fallback drops the Go version because Dependabot rewrites the go.mod directive to
+      # full semver (`go 1.26` becomes `go 1.26.0`), which pins setup-go to that patch release while
+      # main resolves the newest one, so every version-qualified key misses on exactly the pull
+      # requests that need the cache most. Entries built by another toolchain are keyed by build ID
+      # and simply go unused, while the module cache carries over intact.
       - name: Restore Go cache
         id: restore
         uses: actions/cache/restore@v6
@@ -49,6 +55,7 @@ jobs:
           restore-keys: |
             go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
             go-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-
+            go-test-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Run unit tests
         run: go test -race ./...
