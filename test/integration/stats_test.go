@@ -42,7 +42,11 @@ func TestStats_OnDemand(t *testing.T) {
 	launchAgent(t, fix.baseURL, agentID, rawToken, cluster.Manager.DockerHost)
 
 	svcID := deployService(
-		t, cluster, "wi6-stats", alpineImage, []string{"sleep", "3600"}, "",
+		t,
+		cluster,
+		"wi6-stats",
+		alpineImage,
+		deployOpts{cmd: []string{"sleep", "3600"}},
 	)
 
 	// The container has to be Running before it can report CPU: a task that is still being

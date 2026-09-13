@@ -24,7 +24,6 @@ package integration_test
 import (
 	"archive/tar"
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -37,7 +36,6 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/registry"
-	dockerswarm "github.com/docker/docker/api/types/swarm"
 	rawdocker "github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -123,40 +121,7 @@ func pushTestImage(t *testing.T, imageRef, content string) string {
 func deploySwarmService(t *testing.T, cl *testenv.Cluster, imageRef, baseName string) string {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cl.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
-	t.Cleanup(func() { _ = cli.Close() })
-
-	replicas := uint64(1)
-	spec := dockerswarm.ServiceSpec{
-		Annotations: dockerswarm.Annotations{
-			Name:   testenv.ResourceName(cl.Spec.EnvID, baseName),
-			Labels: map[string]string{testenv.LabelEnvID: cl.Spec.EnvID},
-		},
-		TaskTemplate: dockerswarm.TaskSpec{
-			ContainerSpec: &dockerswarm.ContainerSpec{Image: imageRef},
-		},
-		Mode: dockerswarm.ServiceMode{
-			Replicated: &dockerswarm.ReplicatedService{Replicas: &replicas},
-		},
-	}
-
-	resp, err := cli.ServiceCreate(t.Context(), spec, dockerswarm.ServiceCreateOptions{})
-	require.NoError(t, err, "create service %q", spec.Name)
-
-	svcID := resp.ID
-
-	t.Cleanup(func() {
-		rmErr := cli.ServiceRemove(context.Background(), svcID)
-		if rmErr != nil {
-			t.Logf("cleanup: remove service %s: %v", svcID, rmErr)
-		}
-	})
-
-	return svcID
+	return deployService(t, cl, baseName, imageRef, deployOpts{bare: true})
 }
 
 // privateImage stands up an authenticated registry, pushes an image into it, and returns the

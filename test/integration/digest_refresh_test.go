@@ -29,7 +29,6 @@ import (
 	"testing"
 
 	dockerswarm "github.com/docker/docker/api/types/swarm"
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -146,12 +145,7 @@ func TestDigestRefresh_SwarmService(t *testing.T) {
 		// Assert the Docker service spec was actually updated to reference the new digest.
 		// ServiceUpdate is spec-only and does not require tasks to pull the image, so it
 		// succeeds even though DinD nodes cannot reach the in-process registry.
-		specCli, specCliErr := rawdocker.NewClientWithOpts(
-			rawdocker.WithHost(cluster.Manager.DockerHost),
-			rawdocker.WithAPIVersionNegotiation(),
-		)
-		require.NoError(subT, specCliErr, "create docker client for spec assertion")
-		subT.Cleanup(func() { _ = specCli.Close() })
+		specCli := clusterClient(subT)
 
 		specUpdated := poll(subT, inventoryWait, func() bool {
 			svc, _, err := specCli.ServiceInspectWithRaw(

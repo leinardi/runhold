@@ -480,8 +480,7 @@ func TestTerminal_DetachedSessions(t *testing.T) {
 		cluster,
 		"session-term-sleep",
 		alpineImage,
-		[]string{"sleep", "3600"},
-		"",
+		deployOpts{cmd: []string{"sleep", "3600"}},
 	)
 	containerID := waitContainerID(t, cluster, svcID)
 

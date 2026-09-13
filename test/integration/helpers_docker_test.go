@@ -55,64 +55,68 @@ const distrolessImage = "registry.k8s.io/pause:3.9"
 // service/task churn against a single DinD manager measurably slows each subsequent snapshot.
 const containerRegisterWait = 60 * time.Second
 
-// clusterClient is a Docker client for the cluster manager's daemon.
-func clusterClient(t *testing.T) *rawdocker.Client {
+// serviceReapWait bounds how long deployService's cleanup waits for Swarm to reap a removed
+// service's tasks.
+const serviceReapWait = 20 * time.Second
+
+// dockerClient is a Docker client for the daemon at host, closed when the test ends.
+func dockerClient(t *testing.T, host string) *rawdocker.Client {
 	t.Helper()
 
 	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
+		rawdocker.WithHost(host),
 		rawdocker.WithAPIVersionNegotiation(),
 	)
-	require.NoError(t, err, "create a Docker client for the cluster manager")
+	require.NoError(t, err, "create a Docker client for %s", host)
 	t.Cleanup(func() { _ = cli.Close() })
 
 	return cli
 }
 
-// deployService creates a single-replica service running image with cmd, optionally with a
-// non-default log driver. When cmd is set it is expected to end in a long sleep so the task
-// stays Running for the duration of the test regardless of Swarm's restart policy.
+// clusterClient is a Docker client for the global cluster manager's daemon.
+func clusterClient(t *testing.T) *rawdocker.Client {
+	t.Helper()
+
+	return dockerClient(t, cluster.Manager.DockerHost)
+}
+
+// deployOpts tunes the service deployService creates.
+type deployOpts struct {
+	// cmd overrides the image's command. When set it is expected to end in a long sleep so the
+	// task stays Running for the duration of the test regardless of Swarm's restart policy.
+	cmd []string
+	// logDriver, when set, replaces the daemon's default log driver.
+	logDriver string
+	// bare creates the service with only its image: no stop grace period, no manager placement
+	// pin, and no wait for Swarm to reap its tasks on cleanup. It is for services whose tasks are
+	// never expected to run, such as images in the in-process registry that DinD cannot pull. It
+	// cannot be combined with cmd or logDriver, which only shape a task that runs.
+	bare bool
+}
+
+// deployService creates a single-replica service running imageRef, shaped by opts, and returns
+// its Docker service ID.
 func deployService(
 	t *testing.T,
 	cl *testenv.Cluster,
 	baseName, imageRef string,
-	cmd []string,
-	logDriver string,
+	opts deployOpts,
 ) string {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cl.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
-	t.Cleanup(func() { _ = cli.Close() })
+	require.False(t, opts.bare && (len(opts.cmd) > 0 || opts.logDriver != ""),
+		"deployOpts.bare creates an image-only service and cannot take cmd or logDriver")
+
+	cli := dockerClient(t, cl.Manager.DockerHost)
+
+	taskSpec := swarm.TaskSpec{
+		ContainerSpec: &swarm.ContainerSpec{Image: imageRef},
+	}
+	if !opts.bare {
+		taskSpec = runningTaskSpec(imageRef, opts)
+	}
 
 	replicas := uint64(1)
-	// The test commands run as `sh -c "...; sleep 3600"`, and sh as PID 1 ignores SIGTERM. Without
-	// an explicit grace period every removal waits out Swarm's default 10s stop timeout before the
-	// task is killed. This is a test-only helper, so it authors no real deployment intent.
-	stopGrace := 1 * time.Second
-	taskSpec := swarm.TaskSpec{
-		ContainerSpec: &swarm.ContainerSpec{
-			Image:           imageRef,
-			Command:         cmd,
-			StopGracePeriod: &stopGrace,
-		},
-		// Every caller enrolls its agent against cluster.Manager.DockerHost only (see
-		// setupTerminalController in terminal_test.go and launchAgent in
-		// helpers_agent_test.go), so a task scheduled onto a worker node
-		// is invisible to that agent's local container list — it never appears in
-		// /api/containers no matter how long waitControllerHasContainer polls. Pin to the
-		// manager so scheduling is deterministic instead of failing ~2/3 of the time on this
-		// 1-manager/2-worker test cluster.
-		Placement: &swarm.Placement{Constraints: []string{"node.role==manager"}},
-	}
-
-	if logDriver != "" {
-		taskSpec.LogDriver = &swarm.Driver{Name: logDriver}
-	}
-
 	spec := swarm.ServiceSpec{
 		Annotations: swarm.Annotations{
 			Name:   testenv.ResourceName(cl.Spec.EnvID, baseName),
@@ -137,39 +141,76 @@ func deployService(
 			return
 		}
 
-		// Wait for Swarm to fully reap the service's tasks before returning: a task lingering
-		// past ServiceRemove references a service row that will never exist in the next
-		// subtest's fresh DB, which fails inventory-snapshot FK validation (tasks upsert before
-		// containers — see hub.snapshotSteps) and can starve that subtest's container lookup.
-		//
-		// The list is deliberately unfiltered: Docker resolves filters.Arg("service", ...) by
-		// looking the service up first, so once ServiceRemove has succeeded every filtered call
-		// fails with "service not found" and the loop can never observe an empty result. Count the
-		// service's tasks client-side instead.
-		removeDeadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(removeDeadline) {
-			tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{})
-			if listErr == nil {
-				remaining := 0
-
-				for idx := range tasks {
-					if tasks[idx].ServiceID == svcID {
-						remaining++
-					}
-				}
-
-				if remaining == 0 {
-					return
-				}
-			}
-
-			time.Sleep(300 * time.Millisecond)
+		if opts.bare {
+			return
 		}
 
-		t.Logf("cleanup: tasks for service %s did not clear within 20s", svcID)
+		waitServiceTasksReaped(t, cli, svcID)
 	})
 
 	return svcID
+}
+
+// runningTaskSpec is the task template for a service whose task is expected to reach Running.
+func runningTaskSpec(imageRef string, opts deployOpts) swarm.TaskSpec {
+	// The test commands run as `sh -c "...; sleep 3600"`, and sh as PID 1 ignores SIGTERM. Without
+	// an explicit grace period every removal waits out Swarm's default 10s stop timeout before the
+	// task is killed. This is a test-only helper, so it authors no real deployment intent.
+	stopGrace := 1 * time.Second
+	taskSpec := swarm.TaskSpec{
+		ContainerSpec: &swarm.ContainerSpec{
+			Image:           imageRef,
+			Command:         opts.cmd,
+			StopGracePeriod: &stopGrace,
+		},
+		// Every caller enrolls its agent against cluster.Manager.DockerHost only (see
+		// setupTerminalController in terminal_test.go and launchAgent in
+		// helpers_agent_test.go), so a task scheduled onto a worker node
+		// is invisible to that agent's local container list — it never appears in
+		// /api/containers no matter how long waitControllerHasContainer polls. Pin to the
+		// manager so scheduling is deterministic instead of failing ~2/3 of the time on this
+		// 1-manager/2-worker test cluster.
+		Placement: &swarm.Placement{Constraints: []string{"node.role==manager"}},
+	}
+
+	if opts.logDriver != "" {
+		taskSpec.LogDriver = &swarm.Driver{Name: opts.logDriver}
+	}
+
+	return taskSpec
+}
+
+// waitServiceTasksReaped waits, logging rather than failing, until Swarm has reaped every task
+// of the already-removed service svcID.
+func waitServiceTasksReaped(t *testing.T, cli *rawdocker.Client, svcID string) {
+	t.Helper()
+
+	// Wait for Swarm to fully reap the service's tasks before returning: a task lingering
+	// past ServiceRemove references a service row that will never exist in the next
+	// subtest's fresh DB, which fails inventory-snapshot FK validation (tasks upsert before
+	// containers — see hub.snapshotSteps) and can starve that subtest's container lookup.
+	//
+	// The list is deliberately unfiltered: Docker resolves filters.Arg("service", ...) by
+	// looking the service up first, so once ServiceRemove has succeeded every filtered call
+	// fails with "service not found" and the loop can never observe an empty result. Count the
+	// service's tasks client-side instead.
+	reaped := poll(t, serviceReapWait, func() bool {
+		tasks, listErr := cli.TaskList(context.Background(), swarm.TaskListOptions{})
+		if listErr != nil {
+			return false
+		}
+
+		for idx := range tasks {
+			if tasks[idx].ServiceID == svcID {
+				return false
+			}
+		}
+
+		return true
+	})
+	if !reaped {
+		t.Logf("cleanup: tasks for service %s did not clear within %s", svcID, serviceReapWait)
+	}
 }
 
 // waitContainerID polls the Docker engine directly until serviceID has a Running task with a
@@ -177,13 +218,7 @@ func deployService(
 func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cl.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err)
-
-	defer func() { _ = cli.Close() }()
+	cli := dockerClient(t, cl.Manager.DockerHost)
 
 	var containerID string
 
@@ -224,13 +259,7 @@ func waitContainerID(t *testing.T, cl *testenv.Cluster, serviceID string) string
 func waitDockerLogsContain(t *testing.T, cl *testenv.Cluster, containerID, substr string) {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cl.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err)
-
-	defer func() { _ = cli.Close() }()
+	cli := dockerClient(t, cl.Manager.DockerHost)
 
 	ok := poll(t, containerRegisterWait, func() bool {
 		reader, logErr := cli.ContainerLogs(t.Context(), containerID, container.LogsOptions{

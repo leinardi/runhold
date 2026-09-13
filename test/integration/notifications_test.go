@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/docker/docker/api/types/swarm"
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -160,12 +159,7 @@ func TestNotifications_WebhookBatchAndDedup(t *testing.T) {
 func forceServiceUpdateFailure(t *testing.T, cl *testenv.Cluster, svcID string) {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cl.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create Docker client for %s", cl.Manager.DockerHost)
-	t.Cleanup(func() { _ = cli.Close() })
+	cli := dockerClient(t, cl.Manager.DockerHost)
 
 	svc, _, err := cli.ServiceInspectWithRaw(t.Context(), svcID, swarm.ServiceInspectOptions{})
 	require.NoError(t, err, "inspect service %s", svcID)
@@ -223,7 +217,11 @@ func TestNotifications_ServiceUpdateFailed(t *testing.T) {
 	require.True(t, nodesUp, "nodes must appear in /api/nodes within %s", inventoryWait)
 
 	svcID := deployService(
-		t, cluster, "wi2-update-failed", alpineImage, []string{"sleep", "3600"}, "",
+		t,
+		cluster,
+		"wi2-update-failed",
+		alpineImage,
+		deployOpts{cmd: []string{"sleep", "3600"}},
 	)
 
 	servicesUp := poll(t, containerRegisterWait, func() bool {

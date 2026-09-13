@@ -65,8 +65,9 @@ type maintenanceRunTargetPayload struct {
 	PrunePlan *pruneResultPayload `json:"prunePlan,omitempty"`
 }
 
-// maintenanceRunPayload mirrors the MaintenanceRun API schema (api/openapi.yaml) closely enough
-// for e2e assertions — see internal/api/jobs/handler.go's maintenanceRunJSON for the source shape.
+// maintenanceRunPayload mirrors the MaintenanceRun schema in api/openapi.yaml, the source of truth
+// for this wire shape, closely enough for e2e assertions. It is deliberately a black-box copy
+// rather than an import of the handler's DTO, so these tests validate the JSON contract itself.
 type maintenanceRunPayload struct {
 	RunID     string  `json:"runId"`
 	JobName   string  `json:"jobName"`

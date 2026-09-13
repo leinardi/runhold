@@ -154,8 +154,7 @@ func TestTerminal_Session(t *testing.T) {
 		cluster,
 		"v3-term-sleep",
 		alpineImage,
-		[]string{"sleep", "3600"},
-		"",
+		deployOpts{cmd: []string{"sleep", "3600"}},
 	)
 	containerID := waitContainerID(t, cluster, svcID)
 
@@ -245,8 +244,7 @@ func TestTerminal_Session(t *testing.T) {
 			cluster,
 			"v3-term-distroless",
 			distrolessImage,
-			nil,
-			"",
+			deployOpts{},
 		)
 		distrolessContainerID := waitContainerID(subT, cluster, distrolessSvcID)
 

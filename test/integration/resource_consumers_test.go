@@ -82,12 +82,7 @@ func TestResources_ConsumerInventory(t *testing.T) {
 
 	fix, _ := newController(t, &controllerOpts{debugEndpoints: true})
 
-	rawCli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create raw Docker client for the cluster manager")
-	t.Cleanup(func() { _ = rawCli.Close() })
+	rawCli := clusterClient(t)
 
 	netName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-net")
 	volName := testenv.ResourceName(cluster.Spec.EnvID, "consumer-vol")

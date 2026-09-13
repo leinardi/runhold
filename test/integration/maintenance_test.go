@@ -30,7 +30,6 @@ import (
 	"testing"
 
 	dockerswarm "github.com/docker/docker/api/types/swarm"
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -195,12 +194,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 		assert.Equal(subT, "updated", report.Targets[0].Result)
 		assert.Equal(subT, digest2, report.Targets[0].NewDigest)
 
-		specCli, specErr := rawdocker.NewClientWithOpts(
-			rawdocker.WithHost(cluster.Manager.DockerHost),
-			rawdocker.WithAPIVersionNegotiation(),
-		)
-		require.NoError(subT, specErr, "create docker client for spec assertion")
-		subT.Cleanup(func() { _ = specCli.Close() })
+		specCli := clusterClient(subT)
 
 		converged := poll(subT, inventoryWait, func() bool {
 			svc, _, err := specCli.ServiceInspectWithRaw(
@@ -325,12 +319,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 			"a manual dry run must never persist an ops_history row",
 		)
 
-		specCli, specErr := rawdocker.NewClientWithOpts(
-			rawdocker.WithHost(cluster.Manager.DockerHost),
-			rawdocker.WithAPIVersionNegotiation(),
-		)
-		require.NoError(subT, specErr)
-		subT.Cleanup(func() { _ = specCli.Close() })
+		specCli := clusterClient(subT)
 
 		svc, _, err := specCli.ServiceInspectWithRaw(
 			subT.Context(),
@@ -397,12 +386,7 @@ func TestMaintenance_Jobs(t *testing.T) {
 			"scan must still classify an eligible target as would_refresh, just never apply it")
 		assert.Equal(subT, dryDigest2, scanTarget.NewDigest)
 
-		specCli, specErr := rawdocker.NewClientWithOpts(
-			rawdocker.WithHost(cluster.Manager.DockerHost),
-			rawdocker.WithAPIVersionNegotiation(),
-		)
-		require.NoError(subT, specErr)
-		subT.Cleanup(func() { _ = specCli.Close() })
+		specCli := clusterClient(subT)
 
 		svc, _, err := specCli.ServiceInspectWithRaw(
 			subT.Context(),

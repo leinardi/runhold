@@ -29,7 +29,6 @@ import (
 	"strings"
 	"testing"
 
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -79,12 +78,7 @@ func TestPrune_ScheduledJob(t *testing.T) {
 
 	launchAgentPerNode(t, fix)
 
-	rawCli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create raw Docker client for the cluster manager")
-	t.Cleanup(func() { _ = rawCli.Close() })
+	rawCli := clusterClient(t)
 
 	junkCtrID := createStoppedContainer(t, rawCli, "prune-junk", nil)
 	protectedCtrID := createStoppedContainer(t, rawCli, "prune-protected", map[string]string{
@@ -491,12 +485,7 @@ func TestPrune_NodeOnRequest(t *testing.T) {
 	})
 	require.True(t, online, "the agent must read online within %s", inventoryWait)
 
-	rawCli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create raw Docker client for the cluster manager")
-	t.Cleanup(func() { _ = rawCli.Close() })
+	rawCli := clusterClient(t)
 
 	junkCtrID := createStoppedContainer(t, rawCli, "node-prune-junk", nil)
 	protectedCtrID := createStoppedContainer(t, rawCli, "node-prune-protected", map[string]string{

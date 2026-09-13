@@ -295,108 +295,82 @@ func TestNotifier_PruneFailedTakesPriorityOverThreshold(t *testing.T) {
 	}
 }
 
-func TestNotifier_ImageScanCompletes_WhenOnSuccess(t *testing.T) {
+// TestNotifier_ImageScan covers which image-scan run reports notify. Among them it locks in
+// notifications.md's rule: image_scan.failed is never suppressible by notify.on_success — only
+// notify.on_failure gates it. A failing scan run with on_success: true but on_failure: false must
+// stay silent, and one with on_failure: true but on_success: false must still notify.
+func TestNotifier_ImageScan(t *testing.T) {
 	t.Parallel()
 
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	report := &maintenance.RunReport{
-		JobName: "image-scan",
-		JobType: maintenance.JobTypeScan,
-		Summary: maintenance.RunSummary{Scanned: 5},
-		Ended:   time.Now(),
-		Notify:  maintenance.NotifyPolicy{OnSuccess: true},
+	cases := []struct {
+		name    string
+		summary maintenance.RunSummary
+		policy  maintenance.NotifyPolicy
+		// wantEvent is the one notification expected; empty means the run must stay silent, and
+		// silentMsg is then the failure message.
+		wantEvent notify.EventName
+		silentMsg string
+	}{
+		{
+			name:      "Completes_WhenOnSuccess",
+			summary:   maintenance.RunSummary{Scanned: 5},
+			policy:    maintenance.NotifyPolicy{OnSuccess: true},
+			wantEvent: notify.EventImageScanCompleted,
+		},
+		{
+			// Notify.OnSuccess left false: a clean scan with notify.on_success: false must be silent.
+			name:      "Completed_SuppressedWithoutOnSuccess",
+			summary:   maintenance.RunSummary{Scanned: 5},
+			silentMsg: "expected a clean scan without on_success to never notify",
+		},
+		{
+			name:      "Failed_WhenOnFailure",
+			summary:   maintenance.RunSummary{Scanned: 5, Failed: 2},
+			policy:    maintenance.NotifyPolicy{OnFailure: true},
+			wantEvent: notify.EventImageScanFailed,
+		},
+		{
+			name:      "Failed_NotSuppressedByOnSuccess",
+			summary:   maintenance.RunSummary{Scanned: 5, Failed: 2},
+			policy:    maintenance.NotifyPolicy{OnSuccess: true, OnFailure: false},
+			silentMsg: "expected a failing scan with on_success but not on_failure to stay silent",
+		},
 	}
-	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
 
-	note := waitForOneCall(t, webhook)
-	if note.Event != notify.EventImageScanCompleted {
-		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageScanCompleted)
-	}
-}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-func TestNotifier_ImageScanCompleted_SuppressedWithoutOnSuccess(t *testing.T) {
-	t.Parallel()
+			bus := eventbus.New()
+			webhook := newFakeChannel()
 
-	bus := eventbus.New()
-	webhook := newFakeChannel()
+			startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+				map[string]notify.Channel{"webhook": webhook})
 
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
+			report := &maintenance.RunReport{
+				JobName: "image-scan",
+				JobType: maintenance.JobTypeScan,
+				Summary: tc.summary,
+				Ended:   time.Now(),
+				Notify:  tc.policy,
+			}
+			bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
 
-	report := &maintenance.RunReport{
-		JobName: "image-scan",
-		JobType: maintenance.JobTypeScan,
-		Summary: maintenance.RunSummary{Scanned: 5},
-		Ended:   time.Now(),
-		// Notify.OnSuccess left false: a clean scan with notify.on_success: false must be silent.
-	}
-	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
+			if tc.wantEvent != "" {
+				note := waitForOneCall(t, webhook)
+				if note.Event != tc.wantEvent {
+					t.Errorf("Event = %q, want %q", note.Event, tc.wantEvent)
+				}
 
-	time.Sleep(20 * time.Millisecond)
+				return
+			}
 
-	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf("expected a clean scan without on_success to never notify, got %+v", calls)
-	}
-}
+			time.Sleep(20 * time.Millisecond)
 
-func TestNotifier_ImageScanFailed_WhenOnFailure(t *testing.T) {
-	t.Parallel()
-
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	report := &maintenance.RunReport{
-		JobName: "image-scan",
-		JobType: maintenance.JobTypeScan,
-		Summary: maintenance.RunSummary{Scanned: 5, Failed: 2},
-		Ended:   time.Now(),
-		Notify:  maintenance.NotifyPolicy{OnFailure: true},
-	}
-	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
-
-	note := waitForOneCall(t, webhook)
-	if note.Event != notify.EventImageScanFailed {
-		t.Errorf("Event = %q, want %q", note.Event, notify.EventImageScanFailed)
-	}
-}
-
-// TestNotifier_ImageScanFailed_NotSuppressedByOnSuccess locks in notifications.md's rule:
-// image_scan.failed is never suppressible by notify.on_success — only notify.on_failure gates it.
-// A failing scan run with on_success: true but on_failure: false must stay silent, and one with
-// on_failure: true but on_success: false must still notify.
-func TestNotifier_ImageScanFailed_NotSuppressedByOnSuccess(t *testing.T) {
-	t.Parallel()
-
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	report := &maintenance.RunReport{
-		JobName: "image-scan",
-		JobType: maintenance.JobTypeScan,
-		Summary: maintenance.RunSummary{Scanned: 5, Failed: 2},
-		Ended:   time.Now(),
-		Notify:  maintenance.NotifyPolicy{OnSuccess: true, OnFailure: false},
-	}
-	bus.Publish(eventbus.Event{Type: eventbus.EventJobRunCompleted, Payload: report})
-
-	time.Sleep(20 * time.Millisecond)
-
-	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf(
-			"expected a failing scan with on_success but not on_failure to stay silent, got %+v",
-			calls,
-		)
+			if calls := webhook.received(); len(calls) != 0 {
+				t.Errorf("%s, got %+v", tc.silentMsg, calls)
+			}
+		})
 	}
 }
 
@@ -667,175 +641,155 @@ func TestNotifier_AgentDegradedNeverNotifiesNodeUnhealthy(t *testing.T) {
 	}
 }
 
-func TestNotifier_ServiceUpdateFailedFiresOnPause(t *testing.T) {
+// TestNotifier_ServiceFires covers the service.status_changed transitions that must notify.
+//
+// UpdateFailedFiresOnPause: a paused update raises service.update_failed.
+//
+// RolledBackFiresOnRollbackCompleted covers the canonical meaning of service.rolled_back
+// (notifications.md: "Swarm service rolled back automatically") — it must fire only once the
+// rollback has actually finished, not merely started (a rollback can itself pause or fail after
+// starting).
+//
+// RolledBackFiresOnFirstObservedCompleted covers a service whose rollback is only ever observed
+// already completed — a freshly enrolled agent or a rebuilt DB never sees the
+// rollback_started/paused phases, so previousState arrives empty rather than a rollback_* value.
+// The metric-increment and notification-dispatch conditions must both still fire from this single
+// transition rather than one starving the other.
+func TestNotifier_ServiceFires(t *testing.T) {
 	t.Parallel()
 
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId": "svc-1", "name": "web", "state": "paused", "previousState": "updating",
-			"message": "update paused due to failure",
+	cases := []struct {
+		name           string
+		payload        map[string]string
+		wantEvent      notify.EventName
+		wantResourceID string
+	}{
+		{
+			name: "UpdateFailedFiresOnPause",
+			payload: map[string]string{
+				"serviceId": "svc-1", "name": "web", "state": "paused", "previousState": "updating",
+				"message": "update paused due to failure",
+			},
+			wantEvent:      notify.EventServiceUpdateFailed,
+			wantResourceID: "svc-1",
 		},
-	})
-
-	note := waitForOneCall(t, webhook)
-	if note.Event != notify.EventServiceUpdateFailed {
-		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceUpdateFailed)
+		{
+			name: "RolledBackFiresOnRollbackCompleted",
+			payload: map[string]string{
+				"serviceId":     "svc-2",
+				"name":          "api",
+				"state":         "rollback_completed",
+				"previousState": "rollback_started",
+			},
+			wantEvent:      notify.EventServiceRolledBack,
+			wantResourceID: "svc-2",
+		},
+		{
+			name: "RolledBackFiresOnFirstObservedCompleted",
+			payload: map[string]string{
+				"serviceId":     "svc-2b",
+				"name":          "api",
+				"state":         "rollback_completed",
+				"previousState": "",
+			},
+			wantEvent:      notify.EventServiceRolledBack,
+			wantResourceID: "svc-2b",
+		},
 	}
 
-	if note.ResourceID != "svc-1" {
-		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-1")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			bus := eventbus.New()
+			webhook := newFakeChannel()
+
+			startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+				map[string]notify.Channel{"webhook": webhook})
+
+			bus.Publish(eventbus.Event{
+				Type:    eventbus.EventServiceUpdateStatusChanged,
+				Payload: tc.payload,
+			})
+
+			note := waitForOneCall(t, webhook)
+			if note.Event != tc.wantEvent {
+				t.Errorf("Event = %q, want %q", note.Event, tc.wantEvent)
+			}
+
+			if note.ResourceID != tc.wantResourceID {
+				t.Errorf("ResourceID = %q, want %q", note.ResourceID, tc.wantResourceID)
+			}
+		})
 	}
 }
 
-// TestNotifier_ServiceRolledBackFiresOnRollbackCompleted covers the canonical meaning of
-// service.rolled_back (notifications.md: "Swarm service rolled back automatically") — it must
-// fire only once the rollback has actually finished, not merely started (a rollback can itself
-// pause or fail after starting).
-func TestNotifier_ServiceRolledBackFiresOnRollbackCompleted(t *testing.T) {
+// TestNotifier_ServiceSilent covers the service.status_changed transitions that must never notify.
+//
+// RollbackEntryDoesNotFireYet guards against firing service.rolled_back prematurely on entry into
+// the rollback_* family (rollback_started/rollback_paused) — the rollback might still pause or
+// fail, so success must wait for rollback_completed.
+//
+// RollbackPhaseAdvanceNeverRefires guards against re-firing service.rolled_back on every rollback
+// phase transition once it has already fired for rollback_completed — advancing further (there is
+// none past completed) or re-observing the same terminal state must not re-notify.
+//
+// UpdateCompletedNeverNotifies: a successful update completion is not a notifiable event.
+func TestNotifier_ServiceSilent(t *testing.T) {
 	t.Parallel()
 
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId":     "svc-2",
-			"name":          "api",
-			"state":         "rollback_completed",
-			"previousState": "rollback_started",
+	cases := []struct {
+		name        string
+		payload     map[string]string
+		expectation string
+	}{
+		{
+			name: "RollbackEntryDoesNotFireYet",
+			payload: map[string]string{
+				"serviceId": "svc-3", "name": "api", "state": "rollback_started",
+				"previousState": "paused",
+			},
+			expectation: "expected entering rollback_started to never notify yet",
 		},
-	})
-
-	note := waitForOneCall(t, webhook)
-	if note.Event != notify.EventServiceRolledBack {
-		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceRolledBack)
-	}
-
-	if note.ResourceID != "svc-2" {
-		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-2")
-	}
-}
-
-// TestNotifier_ServiceRolledBackFiresOnFirstObservedCompleted covers a service whose rollback
-// is only ever observed already completed — a freshly enrolled agent or a rebuilt DB never sees
-// the rollback_started/paused phases, so previousState arrives empty rather than a rollback_*
-// value. The metric-increment and notification-dispatch conditions must both still fire from
-// this single transition rather than one starving the other.
-func TestNotifier_ServiceRolledBackFiresOnFirstObservedCompleted(t *testing.T) {
-	t.Parallel()
-
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId":     "svc-2b",
-			"name":          "api",
-			"state":         "rollback_completed",
-			"previousState": "",
+		{
+			name: "RollbackPhaseAdvanceNeverRefires",
+			payload: map[string]string{
+				"serviceId": "svc-3b", "name": "api", "state": "rollback_completed",
+				"previousState": "rollback_completed",
+			},
+			expectation: "expected re-observing rollback_completed to never re-notify",
 		},
-	})
-
-	note := waitForOneCall(t, webhook)
-	if note.Event != notify.EventServiceRolledBack {
-		t.Errorf("Event = %q, want %q", note.Event, notify.EventServiceRolledBack)
-	}
-
-	if note.ResourceID != "svc-2b" {
-		t.Errorf("ResourceID = %q, want %q", note.ResourceID, "svc-2b")
-	}
-}
-
-// TestNotifier_ServiceRollbackEntryDoesNotFireYet guards against firing service.rolled_back
-// prematurely on entry into the rollback_* family (rollback_started/rollback_paused) — the
-// rollback might still pause or fail, so success must wait for rollback_completed.
-func TestNotifier_ServiceRollbackEntryDoesNotFireYet(t *testing.T) {
-	t.Parallel()
-
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId": "svc-3", "name": "api", "state": "rollback_started",
-			"previousState": "paused",
+		{
+			name: "UpdateCompletedNeverNotifies",
+			payload: map[string]string{
+				"serviceId": "svc-4", "name": "web", "state": "completed",
+				"previousState": "updating",
+			},
+			expectation: "expected a successful update completion to never notify",
 		},
-	})
-
-	time.Sleep(20 * time.Millisecond)
-
-	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf("expected entering rollback_started to never notify yet, got %+v", calls)
 	}
-}
 
-// TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires guards against re-firing
-// service.rolled_back on every rollback phase transition once it has already fired for
-// rollback_completed — advancing further (there is none past completed) or re-observing the
-// same terminal state must not re-notify.
-func TestNotifier_ServiceRollbackPhaseAdvanceNeverRefires(t *testing.T) {
-	t.Parallel()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	bus := eventbus.New()
-	webhook := newFakeChannel()
+			bus := eventbus.New()
+			webhook := newFakeChannel()
 
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
+			startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
+				map[string]notify.Channel{"webhook": webhook})
 
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId": "svc-3b", "name": "api", "state": "rollback_completed",
-			"previousState": "rollback_completed",
-		},
-	})
+			bus.Publish(eventbus.Event{
+				Type:    eventbus.EventServiceUpdateStatusChanged,
+				Payload: tc.payload,
+			})
 
-	time.Sleep(20 * time.Millisecond)
+			time.Sleep(20 * time.Millisecond)
 
-	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf("expected re-observing rollback_completed to never re-notify, got %+v", calls)
-	}
-}
-
-func TestNotifier_ServiceUpdateCompletedNeverNotifies(t *testing.T) {
-	t.Parallel()
-
-	bus := eventbus.New()
-	webhook := newFakeChannel()
-
-	startNotifier(t, bus, &config.NotificationsConfig{Routes: routeAllTo("webhook")},
-		map[string]notify.Channel{"webhook": webhook})
-
-	bus.Publish(eventbus.Event{
-		Type: eventbus.EventServiceUpdateStatusChanged,
-		Payload: map[string]string{
-			"serviceId": "svc-4", "name": "web", "state": "completed", "previousState": "updating",
-		},
-	})
-
-	time.Sleep(20 * time.Millisecond)
-
-	if calls := webhook.received(); len(calls) != 0 {
-		t.Errorf("expected a successful update completion to never notify, got %+v", calls)
+			if calls := webhook.received(); len(calls) != 0 {
+				t.Errorf("%s, got %+v", tc.expectation, calls)
+			}
+		})
 	}
 }
 

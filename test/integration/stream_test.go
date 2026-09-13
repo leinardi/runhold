@@ -115,7 +115,11 @@ func TestStream_DockerEvents(t *testing.T) {
 	// Deploying after the stream is open guarantees the resulting daemon events are observed
 	// live rather than raced against the subscription.
 	_ = deployService(
-		t, cluster, "wi4-docker-events", alpineImage, []string{"sleep", "3600"}, "",
+		t,
+		cluster,
+		"wi4-docker-events",
+		alpineImage,
+		deployOpts{cmd: []string{"sleep", "3600"}},
 	)
 
 	var observed struct {

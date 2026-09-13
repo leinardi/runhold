@@ -130,12 +130,7 @@ type composeFixture struct {
 func newComposeFixture(t *testing.T, files map[string]string) *composeFixture {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create a Docker client for the cluster manager")
-	t.Cleanup(func() { _ = cli.Close() })
+	cli := clusterClient(t)
 
 	plugin := composeBinImage(t)
 

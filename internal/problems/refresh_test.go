@@ -57,91 +57,84 @@ func TestRefreshFailureUnresolvedIsReported(t *testing.T) {
 	}
 }
 
-// A later applied run for the same target means a refresh has since landed.
-func TestRefreshFailureResolvedByLaterAppliedRun(t *testing.T) {
+// TestRefreshFailure covers how a recorded refresh failure for a still-existing service is
+// resolved (or kept) by later applied runs and by the target's current check.
+func TestRefreshFailure(t *testing.T) {
 	t.Parallel()
 
-	svc := service(testOldDigest)
-	snap := &problems.Snapshot{
-		Services:    []db.Service{svc},
-		ImageChecks: []db.ImageCheck{successfulCheck(resolvedRef(&svc))},
-		RefreshFailures: []db.ImageUpdateHistory{
-			failedRefresh("service", testServiceID, "transport", testNow.Add(-time.Hour)),
+	cases := []struct {
+		name         string
+		digest       string
+		lastApplied  []db.LastAppliedRefresh
+		wantReported bool
+		msg          string
+	}{
+		{
+			// A later applied run for the same target means a refresh has since landed.
+			name:   "ResolvedByLaterAppliedRun",
+			digest: testOldDigest,
+			lastApplied: []db.LastAppliedRefresh{{
+				TargetType:    "service",
+				TargetID:      testServiceID,
+				LastAppliedAt: testNow.Add(-time.Minute).Unix(),
+			}},
+			wantReported: false,
+			msg:          "a later applied run must resolve the recorded failure",
 		},
-		LastApplied: []db.LastAppliedRefresh{{
-			TargetType:    "service",
-			TargetID:      testServiceID,
-			LastAppliedAt: testNow.Add(-time.Minute).Unix(),
-		}},
-	}
-
-	if has(problems.Project(snap, testOptions()), problems.KindImageRefreshFailed) {
-		t.Error("a later applied run must resolve the recorded failure")
-	}
-}
-
-// An *earlier* applied run resolves nothing: the failure happened after it.
-func TestRefreshFailureNotResolvedByEarlierAppliedRun(t *testing.T) {
-	t.Parallel()
-
-	svc := service(testOldDigest)
-	snap := &problems.Snapshot{
-		Services:    []db.Service{svc},
-		ImageChecks: []db.ImageCheck{successfulCheck(resolvedRef(&svc))},
-		RefreshFailures: []db.ImageUpdateHistory{
-			failedRefresh("service", testServiceID, "transport", testNow.Add(-time.Hour)),
+		{
+			// An *earlier* applied run resolves nothing: the failure happened after it.
+			name:   "NotResolvedByEarlierAppliedRun",
+			digest: testOldDigest,
+			lastApplied: []db.LastAppliedRefresh{{
+				TargetType:    "service",
+				TargetID:      testServiceID,
+				LastAppliedAt: testNow.Add(-2 * time.Hour).Unix(),
+			}},
+			wantReported: true,
+			msg:          "an applied run older than the failure must not resolve it",
 		},
-		LastApplied: []db.LastAppliedRefresh{{
-			TargetType:    "service",
-			TargetID:      testServiceID,
-			LastAppliedAt: testNow.Add(-2 * time.Hour).Unix(),
-		}},
-	}
-
-	if !has(problems.Project(snap, testOptions()), problems.KindImageRefreshFailed) {
-		t.Error("an applied run older than the failure must not resolve it")
-	}
-}
-
-// An applied run recorded against a different target type must not resolve this target's failure.
-func TestRefreshFailureNotResolvedByOtherTargetType(t *testing.T) {
-	t.Parallel()
-
-	svc := service(testOldDigest)
-	snap := &problems.Snapshot{
-		Services:    []db.Service{svc},
-		ImageChecks: []db.ImageCheck{successfulCheck(resolvedRef(&svc))},
-		RefreshFailures: []db.ImageUpdateHistory{
-			failedRefresh("service", testServiceID, "transport", testNow.Add(-time.Hour)),
+		{
+			// An applied run recorded against a different target type must not resolve this
+			// target's failure.
+			name:   "NotResolvedByOtherTargetType",
+			digest: testOldDigest,
+			lastApplied: []db.LastAppliedRefresh{{
+				TargetType:    "compose_service",
+				TargetID:      testServiceID,
+				LastAppliedAt: testNow.Unix(),
+			}},
+			wantReported: true,
+			msg:          "a Compose target's applied run must not resolve a Swarm service's failure",
 		},
-		LastApplied: []db.LastAppliedRefresh{{
-			TargetType:    "compose_service",
-			TargetID:      testServiceID,
-			LastAppliedAt: testNow.Unix(),
-		}},
-	}
-
-	if !has(problems.Project(snap, testOptions()), problems.KindImageRefreshFailed) {
-		t.Error("a Compose target's applied run must not resolve a Swarm service's failure")
-	}
-}
-
-// The target's current check reading `current` resolves the failure however it got there — a hand
-// rolled deploy is as good an answer as a Runhold refresh.
-func TestRefreshFailureResolvedWhenCheckIsCurrent(t *testing.T) {
-	t.Parallel()
-
-	svc := service(testDigest)
-	snap := &problems.Snapshot{
-		Services:    []db.Service{svc},
-		ImageChecks: []db.ImageCheck{successfulCheck(resolvedRef(&svc))},
-		RefreshFailures: []db.ImageUpdateHistory{
-			failedRefresh("service", testServiceID, "transport", testNow.Add(-time.Hour)),
+		{
+			// The target's current check reading `current` resolves the failure however it got
+			// there — a hand rolled deploy is as good an answer as a Runhold refresh.
+			name:         "ResolvedWhenCheckIsCurrent",
+			digest:       testDigest,
+			wantReported: false,
+			msg:          "a target whose check reads current must resolve the recorded failure",
 		},
 	}
 
-	if has(problems.Project(snap, testOptions()), problems.KindImageRefreshFailed) {
-		t.Error("a target whose check reads current must resolve the recorded failure")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc := service(tc.digest)
+			snap := &problems.Snapshot{
+				Services:    []db.Service{svc},
+				ImageChecks: []db.ImageCheck{successfulCheck(resolvedRef(&svc))},
+				RefreshFailures: []db.ImageUpdateHistory{
+					failedRefresh("service", testServiceID, "transport", testNow.Add(-time.Hour)),
+				},
+				LastApplied: tc.lastApplied,
+			}
+
+			if has(problems.Project(snap, testOptions()), problems.KindImageRefreshFailed) !=
+				tc.wantReported {
+				t.Error(tc.msg)
+			}
+		})
 	}
 }
 

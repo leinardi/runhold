@@ -25,7 +25,6 @@ import (
 	"testing"
 
 	"github.com/docker/docker/api/types/swarm"
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -58,18 +57,7 @@ func TestCluster_SwarmSmoke(t *testing.T) {
 func checkNodesReady(t *testing.T, activeCluster *testenv.Cluster) {
 	t.Helper()
 
-	cli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(activeCluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create Docker client")
-
-	defer func() {
-		closeErr := cli.Close()
-		if closeErr != nil {
-			t.Logf("close Docker client: %v", closeErr)
-		}
-	}()
+	cli := dockerClient(t, activeCluster.Manager.DockerHost)
 
 	nodes, err := cli.NodeList(t.Context(), swarm.NodeListOptions{})
 	require.NoError(t, err, "list swarm nodes")

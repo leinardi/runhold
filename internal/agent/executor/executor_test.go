@@ -227,47 +227,31 @@ func TestExecute_ContainerRestart_Success(t *testing.T) {
 	}
 }
 
-func TestExecute_ContainerStop_Success(t *testing.T) {
+func TestExecute(t *testing.T) {
 	t.Parallel()
 
-	ex := executor.New(&mockOps{}, func() {})
-	result := ex.Execute(context.Background(), makeReq(wire.ActionContainerStop, "c1"))
-
-	if result.Status != wire.ActionStatusSuccess {
-		t.Errorf("status: got %q, want success", result.Status)
+	cases := []struct {
+		name     string
+		action   wire.ActionType
+		targetID string
+	}{
+		{name: "ContainerStop_Success", action: wire.ActionContainerStop, targetID: "c1"},
+		{name: "ContainerRemove_Success", action: wire.ActionContainerRemove, targetID: "c1"},
+		{name: "ServiceRestart_Success", action: wire.ActionServiceRestart, targetID: "svc1"},
+		{name: "ServiceRemove_Success", action: wire.ActionServiceRemove, targetID: "svc1"},
 	}
-}
 
-func TestExecute_ContainerRemove_Success(t *testing.T) {
-	t.Parallel()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	ex := executor.New(&mockOps{}, func() {})
-	result := ex.Execute(context.Background(), makeReq(wire.ActionContainerRemove, "c1"))
+			ex := executor.New(&mockOps{}, func() {})
+			result := ex.Execute(context.Background(), makeReq(tc.action, tc.targetID))
 
-	if result.Status != wire.ActionStatusSuccess {
-		t.Errorf("status: got %q, want success", result.Status)
-	}
-}
-
-func TestExecute_ServiceRestart_Success(t *testing.T) {
-	t.Parallel()
-
-	ex := executor.New(&mockOps{}, func() {})
-	result := ex.Execute(context.Background(), makeReq(wire.ActionServiceRestart, "svc1"))
-
-	if result.Status != wire.ActionStatusSuccess {
-		t.Errorf("status: got %q, want success", result.Status)
-	}
-}
-
-func TestExecute_ServiceRemove_Success(t *testing.T) {
-	t.Parallel()
-
-	ex := executor.New(&mockOps{}, func() {})
-	result := ex.Execute(context.Background(), makeReq(wire.ActionServiceRemove, "svc1"))
-
-	if result.Status != wire.ActionStatusSuccess {
-		t.Errorf("status: got %q, want success", result.Status)
+			if result.Status != wire.ActionStatusSuccess {
+				t.Errorf("status: got %q, want success", result.Status)
+			}
+		})
 	}
 }
 

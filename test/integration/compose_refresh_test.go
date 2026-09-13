@@ -31,7 +31,6 @@ import (
 	"testing"
 	"time"
 
-	rawdocker "github.com/docker/docker/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -276,12 +275,7 @@ func TestCompose_DigestRefresh(t *testing.T) {
 func TestCompose_RefreshRefusesUnconfiguredProject(t *testing.T) {
 	requireCluster(t)
 
-	rawCli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create a raw Docker client for the cluster manager")
-	t.Cleanup(func() { _ = rawCli.Close() })
+	rawCli := clusterClient(t)
 
 	project := testenv.ResourceName(cluster.Spec.EnvID, "unconfigured")
 

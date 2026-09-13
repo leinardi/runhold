@@ -836,25 +836,49 @@ maintenance:
 	}
 }
 
-func TestLoad_ImageScanStaleAfterNegativeRejected(t *testing.T) {
+// TestLoad_StaleAfterValidation pins the stale-after durations that must fail config load. Unlike
+// image_scan.stale_after, inventory.completeness_stale_after has no "0 disables" meaning.
+func TestLoad_StaleAfterValidation(t *testing.T) {
 	t.Parallel()
 
-	yamlCfg := `
+	cases := []struct {
+		name    string
+		yamlCfg string
+		failMsg string
+	}{
+		{
+			name: "ImageScanStaleAfterNegativeRejected",
+			yamlCfg: `
 maintenance:
   image_scan:
     stale_after: -1h
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
+`,
+			failMsg: "Load: want error for a negative stale_after, got nil",
+		},
+		{
+			name: "InventoryCompletenessStaleAfterZeroRejected",
+			yamlCfg: `
+inventory:
+  completeness_stale_after: 0
+`,
+			failMsg: "Load: want error for completeness_stale_after: 0 (unlike image_scan.stale_after, 0 does not disable this check), got nil",
+		},
+		{
+			name: "InventoryCompletenessStaleAfterNegativeRejected",
+			yamlCfg: `
+inventory:
+  completeness_stale_after: -1m
+`,
+			failMsg: "Load: want error for a negative completeness_stale_after, got nil",
+		},
 	}
 
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for a negative stale_after, got nil")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertLoadRejects(t, tc.yamlCfg, tc.failMsg)
+		})
 	}
 }
 
@@ -893,50 +917,6 @@ inventory:
 
 	if got, want := cfg.Inventory.CompletenessStaleAfter, 30*time.Minute; got != want {
 		t.Errorf("CompletenessStaleAfter = %s, want %s", got, want)
-	}
-}
-
-func TestLoad_InventoryCompletenessStaleAfterZeroRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
-inventory:
-  completeness_stale_after: 0
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal(
-			"Load: want error for completeness_stale_after: 0 (unlike image_scan.stale_after, 0 does not disable this check), got nil",
-		)
-	}
-}
-
-func TestLoad_InventoryCompletenessStaleAfterNegativeRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
-inventory:
-  completeness_stale_after: -1m
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for a negative completeness_stale_after, got nil")
 	}
 }
 
@@ -991,97 +971,77 @@ func TestLoad_NotificationsDefaults(t *testing.T) {
 	}
 }
 
-func TestLoad_NotificationsEmailEnabledRequiresFields(t *testing.T) {
+// TestLoad_NotificationsValidation pins the notifications channel and route rules that must fail
+// config load.
+func TestLoad_NotificationsValidation(t *testing.T) {
 	t.Parallel()
 
-	yamlCfg := `
+	cases := []struct {
+		name    string
+		yamlCfg string
+		failMsg string
+	}{
+		{
+			name: "EmailEnabledRequiresFields",
+			yamlCfg: `
 notifications:
   channels:
     email:
       enabled: true
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for email enabled without smtp_host/from/to, got nil")
-	}
-}
-
-func TestLoad_NotificationsWebhookEnabledRequiresURL(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load: want error for email enabled without smtp_host/from/to, got nil",
+		},
+		{
+			name: "WebhookEnabledRequiresURL",
+			yamlCfg: `
 notifications:
   channels:
     webhook:
       enabled: true
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for webhook enabled without url, got nil")
-	}
-}
-
-func TestLoad_NotificationsRouteUnknownChannelRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load: want error for webhook enabled without url, got nil",
+		},
+		{
+			name: "RouteUnknownChannelRejected",
+			yamlCfg: `
 notifications:
   routes:
     - match:
         event: digest_refresh.failed
       send_to: ["email-admin"]
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for unknown send_to channel, got nil")
-	}
-}
-
-func TestLoad_NotificationsRouteUnknownEventRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load: want error for unknown send_to channel, got nil",
+		},
+		{
+			name: "RouteUnknownEventRejected",
+			yamlCfg: `
 notifications:
   routes:
     - match:
         event: digest-refresh.failed
       send_to: []
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
+`,
+			failMsg: "Load: want error for a match.event typo (hyphen instead of underscore), got nil",
+		},
+		{
+			name: "RouteUnknownSeverityRejected",
+			yamlCfg: `
+notifications:
+  routes:
+    - match:
+        severity: urgent
+      send_to: []
+`,
+			failMsg: "Load: want error for unknown match.severity, got nil",
+		},
 	}
 
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for a match.event typo (hyphen instead of underscore), got nil")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertLoadRejects(t, tc.yamlCfg, tc.failMsg)
+		})
 	}
 }
 
@@ -1133,30 +1093,6 @@ notifications:
 	_, err = config.Load(tmp)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
-	}
-}
-
-func TestLoad_NotificationsRouteUnknownSeverityRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
-notifications:
-  routes:
-    - match:
-        severity: urgent
-      send_to: []
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load: want error for unknown match.severity, got nil")
 	}
 }
 
@@ -1395,94 +1331,71 @@ audit:
 	}
 }
 
-func TestLoad_AuditSinkInlineTokenRejected(t *testing.T) {
+// TestLoad_AuditSinkValidation pins the audit sink rules that must fail config load.
+func TestLoad_AuditSinkValidation(t *testing.T) {
 	t.Parallel()
 
-	yamlCfg := `
+	cases := []struct {
+		name    string
+		yamlCfg string
+		failMsg string
+	}{
+		{
+			name: "InlineTokenRejected",
+			yamlCfg: `
 audit:
   sinks:
     - type: webhook
       url: https://example.local/audit
       token: super-secret
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject an inline audit sink token")
-	}
-}
-
-func TestLoad_AuditSinkWebhookMissingURLRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject an inline audit sink token",
+		},
+		{
+			name: "WebhookMissingURLRejected",
+			yamlCfg: `
 audit:
   sinks:
     - type: webhook
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a webhook sink without a url")
-	}
-}
-
-func TestLoad_AuditSinkUnknownTypeRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject a webhook sink without a url",
+		},
+		{
+			name: "UnknownTypeRejected",
+			yamlCfg: `
 audit:
   sinks:
     - type: kafka
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject an unknown audit sink type")
-	}
-}
-
-func TestLoad_AuditSinkWebhookURLCredentialsRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject an unknown audit sink type",
+		},
+		{
+			name: "WebhookURLCredentialsRejected",
+			yamlCfg: `
 audit:
   sinks:
     - type: webhook
       url: https://user:pass@example.local/audit
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
+`,
+			failMsg: "Load should reject a webhook url with embedded credentials",
+		},
+		{
+			name: "SyslogMissingAddressRejected",
+			yamlCfg: `
+audit:
+  sinks:
+    - type: syslog
+`,
+			failMsg: "Load should reject a syslog sink without an address",
+		},
 	}
 
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a webhook url with embedded credentials")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertLoadRejects(t, tc.yamlCfg, tc.failMsg)
+		})
 	}
 }
 
@@ -1519,125 +1432,71 @@ audit:
 	}
 }
 
-func TestLoad_AuditSinkSyslogMissingAddressRejected(t *testing.T) {
+// TestLoad_RegistryValidation pins the registries[].host rules that must fail config load.
+func TestLoad_RegistryValidation(t *testing.T) {
 	t.Parallel()
 
-	yamlCfg := `
-audit:
-  sinks:
-    - type: syslog
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a syslog sink without an address")
-	}
-}
-
-func TestLoad_RegistryEmptyHostRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+	cases := []struct {
+		name    string
+		yamlCfg string
+		failMsg string
+	}{
+		{
+			name: "EmptyHostRejected",
+			yamlCfg: `
 registries:
   - host: ""
     auth:
       type: file
       username_file: /some/user
       password_file: /some/pass
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a registries[].host that is empty")
-	}
-}
-
-func TestLoad_RegistryBlankHostRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject a registries[].host that is empty",
+		},
+		{
+			name: "BlankHostRejected",
+			yamlCfg: `
 registries:
   - host: "   "
     auth:
       type: file
       username_file: /some/user
       password_file: /some/pass
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a registries[].host that is whitespace-only")
-	}
-}
-
-func TestLoad_RegistryMalformedHostRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject a registries[].host that is whitespace-only",
+		},
+		{
+			name: "MalformedHostRejected",
+			yamlCfg: `
 registries:
   - host: "not a valid host/with spaces"
     auth:
       type: file
       username_file: /some/user
       password_file: /some/pass
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a registries[].host that is not a valid registry hostname")
-	}
-}
-
-func TestLoad_RegistrySchemeOnlyHostRejected(t *testing.T) {
-	t.Parallel()
-
-	yamlCfg := `
+`,
+			failMsg: "Load should reject a registries[].host that is not a valid registry hostname",
+		},
+		{
+			name: "SchemeOnlyHostRejected",
+			yamlCfg: `
 registries:
   - host: "https://"
     auth:
       type: file
       username_file: /some/user
       password_file: /some/pass
-`
-
-	tmp := t.TempDir() + "/runhold.yaml"
-
-	err := writeFile(tmp, yamlCfg)
-	if err != nil {
-		t.Fatal(err)
+`,
+			failMsg: "Load should reject a registries[].host that strips down to an empty authority",
+		},
 	}
 
-	_, err = config.Load(tmp)
-	if err == nil {
-		t.Fatal("Load should reject a registries[].host that strips down to an empty authority")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertLoadRejects(t, tc.yamlCfg, tc.failMsg)
+		})
 	}
 }
 
@@ -1996,5 +1855,23 @@ telemetry:
 				t.Fatal("Load: want error, got nil")
 			}
 		})
+	}
+}
+
+// assertLoadRejects writes yamlCfg to a temporary config file and fails the test with failMsg when
+// Load accepts it.
+func assertLoadRejects(t *testing.T, yamlCfg, failMsg string) {
+	t.Helper()
+
+	tmp := t.TempDir() + "/runhold.yaml"
+
+	err := writeFile(tmp, yamlCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = config.Load(tmp)
+	if err == nil {
+		t.Fatal(failMsg)
 	}
 }

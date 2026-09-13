@@ -181,104 +181,81 @@ func fetchCheckSvc(t *testing.T, queries *db.Queries, svcID string) *db.Service 
 
 // Check end-to-end tests --------------------------------------------------
 
-func TestCheck_SemverPinned(t *testing.T) {
+func TestCheck(t *testing.T) {
 	t.Parallel()
 
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, "svc-semver", "nginx:1.27.0", "", "")
-	svc := fetchCheckSvc(t, queries, "svc-semver")
-
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
-
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
+	cases := []struct {
+		name         string
+		svcID        string
+		imageRef     string
+		labelsJSON   string
+		client       *fakeRegistryClient
+		wantState    string
+		wantDecision checkmodel.DecisionClass
+	}{
+		{
+			name:         "SemverPinned",
+			svcID:        "svc-semver",
+			imageRef:     "nginx:1.27.0",
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StateSemverPinned,
+			wantDecision: checkmodel.DecisionBlocked,
+		},
+		{
+			name:         "DigestPinned",
+			svcID:        "svc-digest",
+			imageRef:     "nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StatePinned,
+			wantDecision: checkmodel.DecisionUnsafe,
+		},
+		{
+			// Registry returns a new digest, but monitor policy should still yield StateMonitor.
+			name:         "MonitorLabel",
+			svcID:        "svc-monitor",
+			imageRef:     "nginx:latest",
+			labelsJSON:   `{"runhold.update":"monitor-only"}`,
+			client:       &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}},
+			wantState:    checkmodel.StateMonitor,
+			wantDecision: checkmodel.DecisionInformational,
+		},
+		{
+			// Registry should not be called for disabled services; fakeRegistryClient returns zero
+			// values. disabled label → StateMonitor + checkmodel.ReasonUpdateDisabled →
+			// DecisionSkipped (not Informational).
+			name:         "DisabledLabel",
+			svcID:        "svc-disabled",
+			imageRef:     "nginx:latest",
+			labelsJSON:   `{"runhold.update":"disabled"}`,
+			client:       &fakeRegistryClient{},
+			wantState:    checkmodel.StateMonitor,
+			wantDecision: checkmodel.DecisionSkipped,
+		},
 	}
 
-	if result.UpdateState != checkmodel.StateSemverPinned {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateSemverPinned)
-	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	if result.Decision != checkmodel.DecisionBlocked {
-		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionBlocked)
-	}
-}
+			queries := newCheckTestDB(t)
+			insertCheckSvc(t, queries, tc.svcID, tc.imageRef, "", tc.labelsJSON)
+			svc := fetchCheckSvc(t, queries, tc.svcID)
 
-func TestCheck_DigestPinned(t *testing.T) {
-	t.Parallel()
+			eng := New(queries, tc.client, eventbus.New(), labels.Defaults{})
 
-	const ref = "nginx@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+			result, err := eng.Check(context.Background(), svc)
+			if err != nil {
+				t.Fatalf("Check: %v", err)
+			}
 
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, "svc-digest", ref, "", "")
-	svc := fetchCheckSvc(t, queries, "svc-digest")
+			if result.UpdateState != tc.wantState {
+				t.Errorf("state: got %q, want %q", result.UpdateState, tc.wantState)
+			}
 
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
-
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-
-	if result.UpdateState != checkmodel.StatePinned {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StatePinned)
-	}
-
-	if result.Decision != checkmodel.DecisionUnsafe {
-		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionUnsafe)
-	}
-}
-
-func TestCheck_MonitorLabel(t *testing.T) {
-	t.Parallel()
-
-	const labelsJSON = `{"runhold.update":"monitor-only"}`
-
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, "svc-monitor", "nginx:latest", "", labelsJSON)
-	svc := fetchCheckSvc(t, queries, "svc-monitor")
-
-	// Registry returns a new digest, but monitor policy should still yield StateMonitor.
-	client := &fakeRegistryClient{remote: registry.RemoteDigest{Digest: "sha256:new"}}
-	eng := New(queries, client, eventbus.New(), labels.Defaults{})
-
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-
-	if result.UpdateState != checkmodel.StateMonitor {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateMonitor)
-	}
-
-	if result.Decision != checkmodel.DecisionInformational {
-		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionInformational)
-	}
-}
-
-func TestCheck_DisabledLabel(t *testing.T) {
-	t.Parallel()
-
-	const labelsJSON = `{"runhold.update":"disabled"}`
-
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, "svc-disabled", "nginx:latest", "", labelsJSON)
-	svc := fetchCheckSvc(t, queries, "svc-disabled")
-
-	// Registry should not be called for disabled services; fakeRegistryClient returns zero values.
-	eng := New(queries, &fakeRegistryClient{}, eventbus.New(), labels.Defaults{})
-
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-
-	if result.UpdateState != checkmodel.StateMonitor {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateMonitor)
-	}
-	// disabled label → StateMonitor + checkmodel.ReasonUpdateDisabled → DecisionSkipped (not Informational)
-	if result.Decision != checkmodel.DecisionSkipped {
-		t.Errorf("decision: got %q, want %q", result.Decision, checkmodel.DecisionSkipped)
+			if result.Decision != tc.wantDecision {
+				t.Errorf("decision: got %q, want %q", result.Decision, tc.wantDecision)
+			}
+		})
 	}
 }
 
@@ -1591,132 +1568,123 @@ func TestCheckAll_ConcurrentlyWrittenRow_NotDeleted(t *testing.T) {
 	}
 }
 
-func TestCheck_MultiPlatform_WorstStateWins(t *testing.T) {
+// TestCheck_MultiPlatform covers how a service running on several platforms aggregates its
+// per-platform answers into one state.
+func TestCheck_MultiPlatform(t *testing.T) {
 	t.Parallel()
 
 	const (
-		svcID  = "svc-multi-worst"
-		digest = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+		digestD   = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+		digestE   = "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+		digestF   = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+		digestAmd = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		digestArm = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	)
 
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
-	insertTestNodeAndTask(t, queries, "node-amd64", "task-amd64", svcID, "amd64", "")
-	insertTestNodeAndTask(t, queries, "node-arm64", "task-arm64", svcID, "arm64", "")
-	svc := fetchCheckSvc(t, queries, svcID)
+	type platformTask struct {
+		nodeID, taskID, arch, runningDigest string
+	}
 
-	client := &perPlatformFakeClient{
-		byPlatform: map[string]fakeRegistryClient{
-			"linux/amd64": {remote: registry.RemoteDigest{Digest: digest}}, // current
-			"linux/arm64": {err: registry.ErrAuthFailed},                   // auth-failed
+	cases := []struct {
+		name       string
+		svcID      string
+		svcDigest  string
+		tasks      []platformTask
+		byPlatform map[string]fakeRegistryClient
+		wantState  string
+		failMsg    string
+	}{
+		{
+			// auth-failed has higher priority than current → aggregate must be auth-failed.
+			name:      "WorstStateWins",
+			svcID:     "svc-multi-worst",
+			svcDigest: digestD,
+			tasks: []platformTask{
+				{"node-amd64", "task-amd64", "amd64", ""},
+				{"node-arm64", "task-arm64", "arm64", ""},
+			},
+			byPlatform: map[string]fakeRegistryClient{
+				"linux/amd64": {remote: registry.RemoteDigest{Digest: digestD}}, // current
+				"linux/arm64": {err: registry.ErrAuthFailed},                    // auth-failed
+			},
+			wantState: checkmodel.StateAuthFailed,
+			failMsg:   "state: got %q, want %q",
+		},
+		{
+			// update-available has higher priority than current → aggregate must be update-available.
+			name:      "UpdateAvailableWins",
+			svcID:     "svc-multi-update",
+			svcDigest: digestE,
+			tasks: []platformTask{
+				{"node2-amd64", "task2-amd64", "amd64", ""},
+				{"node2-arm64", "task2-arm64", "arm64", ""},
+			},
+			byPlatform: map[string]fakeRegistryClient{
+				"linux/amd64": {remote: registry.RemoteDigest{Digest: digestE}}, // current
+				"linux/arm64": {remote: registry.RemoteDigest{Digest: digestF}}, // update-available
+			},
+			wantState: checkmodel.StateUpdateAvailable,
+			failMsg:   "state: got %q, want %q",
+		},
+		{
+			// PerPlatformDigest verifies that each platform's remote digest is compared against that
+			// platform's own task running digest rather than the service-level digest. Without
+			// per-platform digest comparison, a service where amd64 and arm64 run different digests
+			// would produce false update-available states.
+			//
+			// The service-level digest is the amd64 one, but arm64 runs a legitimately different
+			// digest, and the remote returns the same digest each platform currently runs, so both
+			// are current. Without per-platform comparison arm64 would be compared against the
+			// service-level digest and would incorrectly return update-available.
+			name:      "PerPlatformDigest",
+			svcID:     "svc-multi-perplat",
+			svcDigest: digestAmd,
+			tasks: []platformTask{
+				{"pp-amd64", "pp-task-amd64", "amd64", digestAmd},
+				{"pp-arm64", "pp-task-arm64", "arm64", digestArm},
+			},
+			byPlatform: map[string]fakeRegistryClient{
+				"linux/amd64": {remote: registry.RemoteDigest{Digest: digestAmd}},
+				"linux/arm64": {remote: registry.RemoteDigest{Digest: digestArm}},
+			},
+			wantState: checkmodel.StateCurrent,
+			failMsg:   "state: got %q, want %q — arm64 digest likely compared against wrong running digest",
 		},
 	}
-	eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	// auth-failed has higher priority than current → aggregate must be auth-failed.
-	if result.UpdateState != checkmodel.StateAuthFailed {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateAuthFailed)
-	}
-}
+			queries := newCheckTestDB(t)
+			insertCheckSvc(t, queries, tc.svcID, "nginx:latest", tc.svcDigest, "")
 
-func TestCheck_MultiPlatform_UpdateAvailableWins(t *testing.T) {
-	t.Parallel()
+			for _, task := range tc.tasks {
+				insertTestNodeAndTask(
+					t,
+					queries,
+					task.nodeID,
+					task.taskID,
+					tc.svcID,
+					task.arch,
+					task.runningDigest,
+				)
+			}
 
-	const (
-		svcID     = "svc-multi-update"
-		digest    = "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
-		newDigest = "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-	)
+			svc := fetchCheckSvc(t, queries, tc.svcID)
 
-	queries := newCheckTestDB(t)
-	insertCheckSvc(t, queries, svcID, "nginx:latest", digest, "")
-	insertTestNodeAndTask(t, queries, "node2-amd64", "task2-amd64", svcID, "amd64", "")
-	insertTestNodeAndTask(t, queries, "node2-arm64", "task2-arm64", svcID, "arm64", "")
-	svc := fetchCheckSvc(t, queries, svcID)
+			client := &perPlatformFakeClient{byPlatform: tc.byPlatform}
+			eng := New(queries, client, eventbus.New(), labels.Defaults{})
 
-	client := &perPlatformFakeClient{
-		byPlatform: map[string]fakeRegistryClient{
-			"linux/amd64": {remote: registry.RemoteDigest{Digest: digest}},    // current
-			"linux/arm64": {remote: registry.RemoteDigest{Digest: newDigest}}, // update-available
-		},
-	}
-	eng := New(queries, client, eventbus.New(), labels.Defaults{})
+			result, err := eng.Check(context.Background(), svc)
+			if err != nil {
+				t.Fatalf("Check: %v", err)
+			}
 
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-
-	// update-available has higher priority than current → aggregate must be update-available.
-	if result.UpdateState != checkmodel.StateUpdateAvailable {
-		t.Errorf("state: got %q, want %q", result.UpdateState, checkmodel.StateUpdateAvailable)
-	}
-}
-
-// TestCheck_MultiPlatform_PerPlatformDigest verifies that each platform's remote digest is
-// compared against that platform's own task running digest rather than the service-level digest.
-// Without per-platform digest comparison, a service where amd64 and arm64 run different
-// digests would produce false update-available states.
-func TestCheck_MultiPlatform_PerPlatformDigest(t *testing.T) {
-	t.Parallel()
-
-	const (
-		svcID       = "svc-multi-perplat"
-		digestAmd64 = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
-		digestArm64 = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
-	)
-
-	queries := newCheckTestDB(t)
-	// Service-level digest is the amd64 one — but arm64 runs a legitimately different digest.
-	insertCheckSvc(t, queries, svcID, "nginx:latest", digestAmd64, "")
-	insertTestNodeAndTask(
-		t,
-		queries,
-		"pp-amd64",
-		"pp-task-amd64",
-		svcID,
-		"amd64",
-		digestAmd64,
-	)
-	insertTestNodeAndTask(
-		t,
-		queries,
-		"pp-arm64",
-		"pp-task-arm64",
-		svcID,
-		"arm64",
-		digestArm64,
-	)
-	svc := fetchCheckSvc(t, queries, svcID)
-
-	// Remote returns the same digest each platform currently runs → both are current.
-	client := &perPlatformFakeClient{
-		byPlatform: map[string]fakeRegistryClient{
-			"linux/amd64": {remote: registry.RemoteDigest{Digest: digestAmd64}},
-			"linux/arm64": {remote: registry.RemoteDigest{Digest: digestArm64}},
-		},
-	}
-	eng := New(queries, client, eventbus.New(), labels.Defaults{})
-
-	result, err := eng.Check(context.Background(), svc)
-	if err != nil {
-		t.Fatalf("Check: %v", err)
-	}
-
-	// Both platforms match their own running digest → aggregate must be current.
-	// Without per-platform digest comparison, arm64 would be compared against digestAmd64
-	// (the service-level digest) and would incorrectly return update-available.
-	if result.UpdateState != checkmodel.StateCurrent {
-		t.Errorf(
-			"state: got %q, want %q — arm64 digest likely compared against wrong running digest",
-			result.UpdateState,
-			checkmodel.StateCurrent,
-		)
+			if result.UpdateState != tc.wantState {
+				t.Errorf(tc.failMsg, result.UpdateState, tc.wantState)
+			}
+		})
 	}
 }
 

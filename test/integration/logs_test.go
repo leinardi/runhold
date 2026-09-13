@@ -143,8 +143,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 			cluster,
 			"v3-logs-tailall",
 			alpineImage,
-			[]string{"/bin/sh", "-c", script},
-			"",
+			deployOpts{cmd: []string{"/bin/sh", "-c", script}},
 		)
 		containerID := waitContainerID(subT, cluster, svcID)
 
@@ -206,8 +205,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 			cluster,
 			"v3-logs-window",
 			alpineImage,
-			[]string{"/bin/sh", "-c", script},
-			"",
+			deployOpts{cmd: []string{"/bin/sh", "-c", script}},
 		)
 		containerID := waitContainerID(subT, cluster, svcID)
 
@@ -289,8 +287,7 @@ func TestLogs_TailSinceUntilAndDriver(t *testing.T) {
 			cluster,
 			"v3-logs-nodriver",
 			alpineImage,
-			[]string{"sleep", "3600"},
-			"none",
+			deployOpts{cmd: []string{"sleep", "3600"}, logDriver: "none"},
 		)
 		containerID := waitContainerID(subT, cluster, svcID)
 

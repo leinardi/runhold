@@ -44,12 +44,7 @@ import (
 func TestResources_Removal(t *testing.T) {
 	requireCluster(t)
 
-	rawCli, err := rawdocker.NewClientWithOpts(
-		rawdocker.WithHost(cluster.Manager.DockerHost),
-		rawdocker.WithAPIVersionNegotiation(),
-	)
-	require.NoError(t, err, "create raw Docker client for the cluster manager")
-	t.Cleanup(func() { _ = rawCli.Close() })
+	rawCli := clusterClient(t)
 
 	runholdCli, err := dockerclient.NewWithHost(cluster.Manager.DockerHost)
 	require.NoError(t, err, "create Runhold Docker client for the cluster manager")
