@@ -17,13 +17,13 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package dispatchroute_test
+package dispatcher_test
 
 import (
 	"errors"
 	"testing"
 
-	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/dispatcher"
 	"github.com/leinardi/runhold/internal/removal"
 	"github.com/leinardi/runhold/internal/transport/hub"
 )
@@ -33,10 +33,10 @@ const (
 	workerAgent  = "agent-worker"
 )
 
-// The real hub is what the controller passes in, so its method set is part of this package's
+// The real hub is what the controller passes in, so its method set is part of the router's
 // contract: a signature change there must fail here rather than at the one call site that wires
 // them together.
-var _ dispatchroute.Presence = (*hub.Hub)(nil)
+var _ dispatcher.Presence = (*hub.Hub)(nil)
 
 // fakePresence is a fixed view of who is connected and who holds confirmed cluster authority.
 type fakePresence struct {
@@ -68,7 +68,7 @@ func bothOnline() fakePresence {
 	}
 }
 
-// TestRouter_Network_SwarmScopeIgnoresTheLastReporter is the case the whole package exists for.
+// TestRouter_Network_SwarmScopeIgnoresTheLastReporter is the case the router exists for.
 //
 // Every node in a Swarm sees the same overlay network, and UpsertNetwork overwrites agent_id with
 // whoever reported last — routinely a worker. Routing off that recorded agent would send a
@@ -77,7 +77,7 @@ func bothOnline() fakePresence {
 func TestRouter_Network_SwarmScopeIgnoresTheLastReporter(t *testing.T) {
 	t.Parallel()
 
-	router := dispatchroute.New(bothOnline())
+	router := dispatcher.NewRouter(bothOnline())
 
 	agentID, err := router.Network(removal.ScopeSwarm, workerAgent)
 	if err != nil {
@@ -94,7 +94,7 @@ func TestRouter_Network_SwarmScopeIgnoresTheLastReporter(t *testing.T) {
 func TestRouter_Network_LocalScopeUsesTheOwner(t *testing.T) {
 	t.Parallel()
 
-	router := dispatchroute.New(bothOnline())
+	router := dispatcher.NewRouter(bothOnline())
 
 	agentID, err := router.Network(removal.ScopeLocal, workerAgent)
 	if err != nil {
@@ -109,11 +109,11 @@ func TestRouter_Network_LocalScopeUsesTheOwner(t *testing.T) {
 func TestRouter_Network_UnroutableScope(t *testing.T) {
 	t.Parallel()
 
-	router := dispatchroute.New(bothOnline())
+	router := dispatcher.NewRouter(bothOnline())
 
 	for _, scope := range []string{removal.ScopeGlobal, "", "something-new"} {
 		_, err := router.Network(scope, workerAgent)
-		if !errors.Is(err, dispatchroute.ErrUnroutableScope) {
+		if !errors.Is(err, dispatcher.ErrUnroutableScope) {
 			t.Errorf("Network(%q): got %v, want ErrUnroutableScope", scope, err)
 		}
 	}
@@ -124,7 +124,7 @@ func TestRouter_Network_UnroutableScope(t *testing.T) {
 func TestRouter_Volume_AlwaysTheOwningAgent(t *testing.T) {
 	t.Parallel()
 
-	router := dispatchroute.New(bothOnline())
+	router := dispatcher.NewRouter(bothOnline())
 
 	agentID, err := router.Volume(workerAgent)
 	if err != nil {
@@ -142,10 +142,10 @@ func TestRouter_OwnerMustBeKnownAndConnected(t *testing.T) {
 	t.Run("unknown owner", func(t *testing.T) {
 		t.Parallel()
 
-		router := dispatchroute.New(bothOnline())
+		router := dispatcher.NewRouter(bothOnline())
 
 		_, err := router.Volume("")
-		if !errors.Is(err, dispatchroute.ErrOwnerUnknown) {
+		if !errors.Is(err, dispatcher.ErrOwnerUnknown) {
 			t.Errorf("got %v, want ErrOwnerUnknown", err)
 		}
 	})
@@ -159,10 +159,10 @@ func TestRouter_OwnerMustBeKnownAndConnected(t *testing.T) {
 			connected: map[string]bool{managerAgent: true},
 			authority: managerAgent,
 		}
-		router := dispatchroute.New(presence)
+		router := dispatcher.NewRouter(presence)
 
 		_, err := router.Volume(workerAgent)
-		if !errors.Is(err, dispatchroute.ErrOwnerOffline) {
+		if !errors.Is(err, dispatcher.ErrOwnerOffline) {
 			t.Fatalf("got %v, want ErrOwnerOffline", err)
 		}
 
@@ -184,7 +184,7 @@ func TestRouter_SwarmObject_RequiresConfirmedAuthority(t *testing.T) {
 	t.Run("confirmed", func(t *testing.T) {
 		t.Parallel()
 
-		agentID, err := dispatchroute.New(bothOnline()).SwarmObject()
+		agentID, err := dispatcher.NewRouter(bothOnline()).SwarmObject()
 		if err != nil {
 			t.Fatalf("SwarmObject: %v", err)
 		}
@@ -200,22 +200,22 @@ func TestRouter_SwarmObject_RequiresConfirmedAuthority(t *testing.T) {
 		presence := fakePresence{
 			connected: map[string]bool{managerAgent: true, workerAgent: true},
 		}
-		router := dispatchroute.New(presence)
+		router := dispatcher.NewRouter(presence)
 
 		_, err := router.SwarmObject()
-		if !errors.Is(err, dispatchroute.ErrNoConfirmedManager) {
+		if !errors.Is(err, dispatcher.ErrNoConfirmedManager) {
 			t.Errorf("SwarmObject: got %v, want ErrNoConfirmedManager", err)
 		}
 
 		// The same refusal covers swarm-scoped networks: connected agents are not the question.
 		_, err = router.Network(removal.ScopeSwarm, workerAgent)
-		if !errors.Is(err, dispatchroute.ErrNoConfirmedManager) {
+		if !errors.Is(err, dispatcher.ErrNoConfirmedManager) {
 			t.Errorf("Network(swarm): got %v, want ErrNoConfirmedManager", err)
 		}
 	})
 
 	// An authority holder whose session has gone is no longer a dispatch target: every path out of
-	// this package must name an agent that is connected right now.
+	// the router must name an agent that is connected right now.
 	t.Run("authority holder disconnected", func(t *testing.T) {
 		t.Parallel()
 
@@ -224,8 +224,8 @@ func TestRouter_SwarmObject_RequiresConfirmedAuthority(t *testing.T) {
 			authority: managerAgent,
 		}
 
-		_, err := dispatchroute.New(presence).SwarmObject()
-		if !errors.Is(err, dispatchroute.ErrNoConfirmedManager) {
+		_, err := dispatcher.NewRouter(presence).SwarmObject()
+		if !errors.Is(err, dispatcher.ErrNoConfirmedManager) {
 			t.Errorf("SwarmObject: got %v, want ErrNoConfirmedManager", err)
 		}
 	})

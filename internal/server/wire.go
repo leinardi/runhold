@@ -49,7 +49,6 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/eventbus"
 	"github.com/leinardi/runhold/internal/imagecheck"
 	"github.com/leinardi/runhold/internal/labels"
@@ -240,7 +239,7 @@ func New(
 	containersHdl := containers.New(queries, agentDispatcher, wrappedAuditor, consumerProjector)
 	// Removal dispatch is routed by the object's Docker scope against live session state, never by
 	// the inventory row's agent_id — that column names whoever reported the object last.
-	removalRouter := dispatchroute.New(agentHub)
+	removalRouter := dispatcher.NewRouter(agentHub)
 	networksHdl := networks.New(
 		queries,
 		consumerProjector,

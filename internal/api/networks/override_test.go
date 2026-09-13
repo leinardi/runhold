@@ -34,7 +34,7 @@ import (
 	"github.com/leinardi/runhold/internal/audit/audittest"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
-	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/dispatcher"
 )
 
 // coveredAgent is the agent seedNetwork attaches every fixture network to.
@@ -58,7 +58,7 @@ func TestNetworksRemove_RefusedOverrideRecordsNothing(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries), // no session evidence, so every answer is unknown
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "agent-1"}),
 		auditor,
 	)
 
@@ -93,7 +93,7 @@ func TestNetworksRemove_UnrecordableOverrideRefusesRemoval(t *testing.T) {
 		queries,
 		resourceremovetest.SafeProjector(t, queries),
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: coveredAgent}),
+		dispatcher.NewRouter(apitest.Presence{Authority: coveredAgent}),
 		auditor,
 	)
 
@@ -117,7 +117,7 @@ func TestNetworksRemove_NoOverrideRecordsNothing(t *testing.T) {
 		queries,
 		resourceremovetest.SafeProjector(t, queries),
 		&apitest.RecordingDispatcher{},
-		dispatchroute.New(apitest.Presence{Authority: coveredAgent}),
+		dispatcher.NewRouter(apitest.Presence{Authority: coveredAgent}),
 		auditor,
 	)
 

@@ -39,7 +39,6 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/dispatchroute"
 )
 
 const (
@@ -71,7 +70,7 @@ type Kind[H Handler] struct {
 		queries *db.Queries,
 		projector *consumers.Projector,
 		disp dispatcher.Runner,
-		router *dispatchroute.Router,
+		router *dispatcher.Router,
 		auditor audit.Auditor,
 	) H
 	// Seed upserts one resource with the given ID and labels, owned by AgentID. The agent row it
@@ -242,7 +241,7 @@ func removeNotFound[H Handler](kind *Kind[H]) func(t *testing.T) {
 			queries,
 			apitest.TestProjector(queries),
 			&apitest.RecordingDispatcher{},
-			dispatchroute.New(apitest.Presence{Authority: AgentID}),
+			dispatcher.NewRouter(apitest.Presence{Authority: AgentID}),
 			nil,
 		)
 
@@ -266,7 +265,7 @@ func removeUnknownSafety[H Handler](kind *Kind[H]) func(t *testing.T) {
 			queries,
 			apitest.TestProjector(queries),
 			disp,
-			dispatchroute.New(apitest.Presence{Authority: AgentID}),
+			dispatcher.NewRouter(apitest.Presence{Authority: AgentID}),
 			nil,
 		)
 
@@ -298,7 +297,7 @@ func removeWithoutManager[H Handler](kind *Kind[H]) func(t *testing.T) {
 			queries,
 			SafeProjector(t, queries),
 			disp,
-			dispatchroute.New(apitest.Presence{}),
+			dispatcher.NewRouter(apitest.Presence{}),
 			nil,
 		)
 
@@ -330,7 +329,7 @@ func removeProtectedWithoutOverride[H Handler](kind *Kind[H]) func(t *testing.T)
 			queries,
 			SafeProjector(t, queries),
 			disp,
-			dispatchroute.New(apitest.Presence{Authority: AgentID}),
+			dispatcher.NewRouter(apitest.Presence{Authority: AgentID}),
 			auditor,
 		)
 
@@ -367,7 +366,7 @@ func removeOverrideIsAudited[H Handler](kind *Kind[H]) func(t *testing.T) {
 			queries,
 			SafeProjector(t, queries),
 			disp,
-			dispatchroute.New(apitest.Presence{Authority: AgentID}),
+			dispatcher.NewRouter(apitest.Presence{Authority: AgentID}),
 			auditor,
 		)
 

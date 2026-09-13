@@ -32,7 +32,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/volumes"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
-	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/dispatcher"
 )
 
 // coveredAgent is the agent every fixture volume in this package belongs to.
@@ -51,7 +51,7 @@ func TestVolumesRemove_RequiresAgentID(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "agent-1"}),
 		nil,
 	)
 
@@ -74,7 +74,7 @@ func TestVolumesRemove_WrongAgentIsNotFound(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries),
 		&apitest.RecordingDispatcher{},
-		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "agent-1"}),
 		nil,
 	)
 

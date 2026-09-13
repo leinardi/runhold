@@ -30,7 +30,6 @@ import (
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/transport/wire"
 )
 
@@ -81,7 +80,7 @@ func inspectHandler(queries *db.Queries, disp *answeringDispatcher) *networks.Ha
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: "manager-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "manager-1"}),
 		nil,
 	)
 }

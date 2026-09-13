@@ -111,7 +111,7 @@ func TestRemovalDispatch_DuplicateVolumeNamesStayDistinct(t *testing.T) {
 }
 
 // TestRemovalDispatch_SwarmNetworkGoesToAManagerNotTheLastReporter covers the routing defect the
-// dispatchroute package exists for, end to end.
+// dispatcher.Router exists for, end to end.
 //
 // Every node in a Swarm sees the same overlay network, and the inventory row's agent_id is simply
 // whoever reported it most recently — routinely a worker. Routing off that column would send a

@@ -38,7 +38,6 @@ import (
 	"github.com/leinardi/runhold/internal/audit"
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/logger"
 	"github.com/leinardi/runhold/internal/opctx"
 	"github.com/leinardi/runhold/internal/transport/wire"
@@ -63,7 +62,7 @@ const (
 // Request is one resource's removal, after the handler has resolved which object it means.
 type Request struct {
 	Dispatcher dispatcher.Runner
-	// AgentID is the agent that must execute the removal, already resolved by dispatchroute.
+	// AgentID is the agent that must execute the removal, already resolved by dispatcher.Router.
 	AgentID string
 	Action  wire.ActionType
 	// TargetID identifies the object for the dispatch lease, the quarantine and the audit row: a
@@ -140,7 +139,7 @@ func GateSafety(resp http.ResponseWriter, fields consumerview.Fields) bool {
 	}
 }
 
-// WriteRouteError maps a dispatchroute failure onto its HTTP response.
+// WriteRouteError maps a dispatcher.Router failure onto its HTTP response.
 //
 // All of them mean nothing was dispatched. They are 502s rather than 500s because the controller is
 // working correctly and the missing piece is upstream — an agent that owns the object, or a manager
@@ -148,16 +147,16 @@ func GateSafety(resp http.ResponseWriter, fields consumerview.Fields) bool {
 // and belongs with the other removal refusals.
 func WriteRouteError(resp http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, dispatchroute.ErrOwnerUnknown):
+	case errors.Is(err, dispatcher.ErrOwnerUnknown):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeNoAgent, err.Error())
 
-	case errors.Is(err, dispatchroute.ErrOwnerOffline):
+	case errors.Is(err, dispatcher.ErrOwnerOffline):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeAgentOffline, err.Error())
 
-	case errors.Is(err, dispatchroute.ErrNoConfirmedManager):
+	case errors.Is(err, dispatcher.ErrNoConfirmedManager):
 		apierr.WriteError(resp, http.StatusBadGateway, CodeNoManager, err.Error())
 
-	case errors.Is(err, dispatchroute.ErrUnroutableScope):
+	case errors.Is(err, dispatcher.ErrUnroutableScope):
 		apierr.WriteError(resp, http.StatusConflict, CodeRemovalUnsupported, err.Error())
 
 	default:

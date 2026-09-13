@@ -31,7 +31,7 @@ import (
 	"github.com/leinardi/runhold/internal/api/networks"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
-	"github.com/leinardi/runhold/internal/dispatchroute"
+	"github.com/leinardi/runhold/internal/dispatcher"
 )
 
 // TestNetworksRemove_IneligibleIsRefusedBeforeSafety: the allowlist answer comes first because it
@@ -46,7 +46,7 @@ func TestNetworksRemove_IneligibleIsRefusedBeforeSafety(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "agent-1"}),
 		nil,
 	)
 
@@ -91,7 +91,7 @@ func TestNetworksRemove_ProtectedLabelBlocks(t *testing.T) {
 		queries,
 		apitest.TestProjector(queries),
 		disp,
-		dispatchroute.New(apitest.Presence{Authority: "agent-1"}),
+		dispatcher.NewRouter(apitest.Presence{Authority: "agent-1"}),
 		nil,
 	)
 

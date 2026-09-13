@@ -17,27 +17,7 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Package dispatchroute decides which agent must execute a resource removal.
-//
-// This is a separate question from whether the resource may be removed at all (internal/removal)
-// and from whether anything is still using it (internal/consumers). It answers only: given that a
-// removal is going ahead, where does it have to run?
-//
-// The stored agent_id is not that answer. Inventory upserts set `agent_id = excluded.agent_id` on
-// conflict, so a row's agent is whichever agent reported it most recently. Every node in a Swarm
-// sees the same overlay network, so an overlay network's recorded agent is routinely a worker —
-// and a worker cannot remove a Swarm-scoped object. Routing therefore comes from the object's
-// Docker **scope**, decided at dispatch time against live session state:
-//
-//   - scope `local` (per-node networks, and volumes, which are node-qualified by nature) → the
-//     owning agent, the only one that can see the object at all.
-//   - scope `swarm` (overlay networks, configs, secrets) → a confirmed manager.
-//
-// Scope, not driver: scope is one of local/swarm/global, while drivers are arbitrary strings a
-// plugin can supply, so "bridge versus overlay" does not partition the space. Anything outside
-// local/swarm is unroutable here — the removal allowlist refuses those kinds too, and this is the
-// second, independent place that says no.
-package dispatchroute
+package dispatcher
 
 import (
 	"errors"
@@ -79,13 +59,34 @@ type Presence interface {
 	ClusterAuthorityAgentID() (string, bool)
 }
 
-// Router resolves removal dispatch targets.
+// Router is the target-resolution step of a resource removal: it decides which agent must execute
+// it.
+//
+// This is a separate question from whether the resource may be removed at all (internal/removal)
+// and from whether anything is still using it (internal/consumers). It answers only: given that a
+// removal is going ahead, where does it have to run? Nothing is dispatched here; the Dispatcher runs
+// the removal on the agent this resolves, and records its audit event as for every other action.
+//
+// The stored agent_id is not that answer. Inventory upserts set `agent_id = excluded.agent_id` on
+// conflict, so a row's agent is whichever agent reported it most recently. Every node in a Swarm
+// sees the same overlay network, so an overlay network's recorded agent is routinely a worker —
+// and a worker cannot remove a Swarm-scoped object. Routing therefore comes from the object's
+// Docker **scope**, decided at dispatch time against live session state:
+//
+//   - scope `local` (per-node networks, and volumes, which are node-qualified by nature) → the
+//     owning agent, the only one that can see the object at all.
+//   - scope `swarm` (overlay networks, configs, secrets) → a confirmed manager.
+//
+// Scope, not driver: scope is one of local/swarm/global, while drivers are arbitrary strings a
+// plugin can supply, so "bridge versus overlay" does not partition the space. Anything outside
+// local/swarm is unroutable here — the removal allowlist refuses those kinds too, and this is the
+// second, independent place that says no.
 type Router struct {
 	presence Presence
 }
 
-// New returns a Router reading from presence.
-func New(presence Presence) *Router {
+// NewRouter returns a Router reading from presence.
+func NewRouter(presence Presence) *Router {
 	return &Router{presence: presence}
 }
 
@@ -144,7 +145,7 @@ func (rtr *Router) owner(ownerAgentID string) (string, error) {
 // hub cross-checked and fenced competing claims. The agents table's swarm_role, by contrast, is
 // self-reported once at hello and can be stale by any amount — a demoted manager still says
 // "manager". Dispatching a cluster-wide destructive action on an unverified self-claim is exactly
-// the trade this package exists to avoid, so when no session holds confirmed authority the removal
+// the trade this router exists to avoid, so when no session holds confirmed authority the removal
 // is refused rather than aimed at a plausible-looking candidate.
 func (rtr *Router) manager() (string, error) {
 	agentID, ok := rtr.presence.ClusterAuthorityAgentID()
@@ -153,7 +154,7 @@ func (rtr *Router) manager() (string, error) {
 	}
 
 	// The authority holder is by construction a live session, but the check is cheap and makes the
-	// postcondition — "this agent is connected" — true of every path out of this package.
+	// postcondition — "this agent is connected" — true of every path out of the router.
 	if _, connected := rtr.presence.CurrentSessionID(agentID); !connected {
 		return "", ErrNoConfirmedManager
 	}

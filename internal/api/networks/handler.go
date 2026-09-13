@@ -36,7 +36,6 @@ import (
 	"github.com/leinardi/runhold/internal/consumers"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/dispatcher"
-	"github.com/leinardi/runhold/internal/dispatchroute"
 	"github.com/leinardi/runhold/internal/labels"
 	"github.com/leinardi/runhold/internal/protectoverride"
 	"github.com/leinardi/runhold/internal/removal"
@@ -64,7 +63,7 @@ type Handler struct {
 	queries    *db.Queries
 	projector  *consumers.Projector
 	dispatcher dispatcher.Runner
-	router     *dispatchroute.Router
+	router     *dispatcher.Router
 	auditor    audit.Auditor
 }
 
@@ -74,7 +73,7 @@ func New(
 	queries *db.Queries,
 	projector *consumers.Projector,
 	disp dispatcher.Runner,
-	router *dispatchroute.Router,
+	router *dispatcher.Router,
 	auditor audit.Auditor,
 ) *Handler {
 	return &Handler{

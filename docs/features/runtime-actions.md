@@ -145,7 +145,7 @@ last, and every node in a Swarm sees the same overlay network — so an overlay 
 agent is routinely a worker, which cannot remove it.
 
 Routing is therefore by Docker **scope**, resolved at dispatch time from live session state
-(`internal/dispatchroute`):
+(`internal/dispatcher`, `Router`):
 
 | Object | Runs on |
 | --- | --- |
