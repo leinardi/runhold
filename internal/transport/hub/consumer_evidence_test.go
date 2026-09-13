@@ -37,7 +37,8 @@ import (
 func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -124,7 +125,8 @@ func TestConsumerEvidence_ContainerAttachmentsPersisted(t *testing.T) {
 func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -182,7 +184,8 @@ func TestConsumerEvidence_PreV061AgentDoesNotEraseAttachments(t *testing.T) {
 func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -232,7 +235,8 @@ func TestConsumerEvidence_ReportedUnknownPlatformClearsStaleValue(t *testing.T) 
 func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -311,7 +315,8 @@ func TestConsumerEvidence_ServiceRefsPersisted(t *testing.T) {
 func TestConsumerEvidence_VolumeFirstSeenAtStampedOnce(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries, sqlDB := setupHubServerForDrain(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries, sqlDB := fixture.srv, fixture.agentID, fixture.queries, fixture.sqlDB
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -51,7 +51,8 @@ func capabilityReport(hosts ...string) *wire.ComposeCapability {
 func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -119,7 +120,8 @@ func TestHeartbeat_PersistsComposeCapabilityAgainstItsSession(t *testing.T) {
 func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -143,7 +145,8 @@ func TestHeartbeat_WithoutACapabilityReportPersistsNothing(t *testing.T) {
 func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -170,7 +173,8 @@ func TestHeartbeat_RejectsACapabilityVersionThisBuildCannotRead(t *testing.T) {
 func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -212,7 +216,8 @@ func TestConnect_InvalidatesThePreviousSessionsCapability(t *testing.T) {
 func TestDisconnect_InvalidatesTheCapabilityItsSessionReported(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

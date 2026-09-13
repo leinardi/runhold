@@ -59,10 +59,13 @@ func announcePingPong(
 func TestPingLoop_ClosesSessionOfSilentAgent(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID := setupHubServerWithOptions(
+	fixture := setupHubServer(
 		t,
-		hub.WithPingConfig(100*time.Millisecond, 40*time.Millisecond),
+		hubServerOptions{
+			hubOptions: []hub.Option{hub.WithPingConfig(100*time.Millisecond, 40*time.Millisecond)},
+		},
 	)
+	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -114,10 +117,13 @@ func TestPingLoop_KeepsSessionOfAnsweringAgent(t *testing.T) {
 
 	const pingInterval = 100 * time.Millisecond
 
-	srv, agentHub, agentID := setupHubServerWithOptions(
+	fixture := setupHubServer(
 		t,
-		hub.WithPingConfig(pingInterval, 50*time.Millisecond),
+		hubServerOptions{
+			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 50*time.Millisecond)},
+		},
 	)
+	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -183,10 +189,13 @@ func TestPingLoop_ToleratesASingleMissedPong(t *testing.T) {
 	// fail the test. The assertion is about the threshold, not about the cadence.
 	const pingInterval = 200 * time.Millisecond
 
-	srv, agentHub, agentID := setupHubServerWithOptions(
+	fixture := setupHubServer(
 		t,
-		hub.WithPingConfig(pingInterval, 100*time.Millisecond),
+		hubServerOptions{
+			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 100*time.Millisecond)},
+		},
 	)
+	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -241,10 +250,13 @@ func TestPingLoop_LeavesPreV07AgentsAlone(t *testing.T) {
 
 	const pingInterval = 100 * time.Millisecond
 
-	srv, agentHub, agentID := setupHubServerWithOptions(
+	fixture := setupHubServer(
 		t,
-		hub.WithPingConfig(pingInterval, 40*time.Millisecond),
+		hubServerOptions{
+			hubOptions: []hub.Option{hub.WithPingConfig(pingInterval, 40*time.Millisecond)},
+		},
 	)
+	srv, agentHub, agentID := fixture.srv, fixture.hub, fixture.agentID
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

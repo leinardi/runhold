@@ -102,7 +102,8 @@ func waitForAgentNodeBinding(
 func TestBindAgentNode_ClaimsUnboundNodeOnHello(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -148,7 +149,8 @@ func TestBindAgentNode_ClaimsUnboundNodeOnHello(t *testing.T) {
 func TestBindAgentNode_DockerUnavailableReportsUnknown(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -174,7 +176,8 @@ func TestBindAgentNode_DockerUnavailableReportsUnknown(t *testing.T) {
 func TestBindAgentNode_NonSwarmHostReportsNonSwarm(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -197,7 +200,8 @@ func TestBindAgentNode_NonSwarmHostReportsNonSwarm(t *testing.T) {
 func TestBindAgentNode_PreV06AgentSwarmRoleReportsUnknownNotNonSwarm(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -223,7 +227,8 @@ func TestBindAgentNode_PreV06AgentSwarmRoleReportsUnknownNotNonSwarm(t *testing.
 func TestBindAgentNode_RefusesCompetingClaimWhileIncumbentOnline(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentA, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -269,7 +274,8 @@ func TestBindAgentNode_RefusesCompetingClaimWhileIncumbentOnline(t *testing.T) {
 func TestBindAgentNode_SameAgentReclaimingItsOwnNodeIsNotRefused(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -304,7 +310,8 @@ func TestBindAgentNode_SameAgentReclaimingItsOwnNodeIsNotRefused(t *testing.T) {
 func TestBindAgentNode_HandoffAfterIncumbentOffline30Minutes(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentA, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentA, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -364,7 +371,8 @@ func TestBindAgentNode_HandoffAfterIncumbentOffline30Minutes(t *testing.T) {
 func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -413,7 +421,8 @@ func TestBindAgentNode_PreV06HeartbeatDoesNotOverwriteBinding(t *testing.T) {
 func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -458,7 +467,8 @@ func TestBindAgentNode_TransientDockerUnavailableHeartbeatPreservesBinding(t *te
 func TestBindAgentNode_DefinitiveNonSwarmReleasesExistingBinding(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -508,7 +518,8 @@ func TestBindAgentNode_DefinitiveNonSwarmReleasesExistingBinding(t *testing.T) {
 func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -554,7 +565,8 @@ func TestHandleInventorySnapshot_RejectsNonIncreasingGeneration(t *testing.T) {
 func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -592,7 +604,8 @@ func TestHandleInventorySnapshot_RejectsZeroGenerationAfterPositiveEstablished(t
 func TestHandleInventorySnapshot_RejectsNegativeGeneration(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -657,7 +670,8 @@ func sendGenerationedServiceSnapshot(
 func TestNodeMembership_LeaderConfirmedRemovalAndRejoin(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -715,7 +729,8 @@ func TestNodeMembership_LeaderConfirmedRemovalAndRejoin(t *testing.T) {
 func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -775,7 +790,8 @@ func TestNodeMembership_WorkerOnlySnapshotNeverPrunes(t *testing.T) {
 func TestTaskIngestion_KeepsNodeIDForDepartedButPersistedNode(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

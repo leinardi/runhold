@@ -41,7 +41,8 @@ import (
 func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -113,7 +114,8 @@ func TestCompleteness_FalseSuppressesServicePruneButStillUpserts(t *testing.T) {
 func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -171,7 +173,8 @@ func TestCompleteness_FalseSuppressesNodeMembershipRemoval(t *testing.T) {
 func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -246,7 +249,8 @@ func TestCompleteness_MissingEntryInPresentMapIsIncomplete(t *testing.T) {
 func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -293,7 +297,8 @@ func TestNodeMembership_NonLeaderUpsertDoesNotConfirmMembership(t *testing.T) {
 func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
 	t.Parallel()
 
-	srv, agentHub, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentHub, agentID, queries := fixture.srv, fixture.hub, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -362,7 +367,8 @@ func TestCoverageAccessors_SessionAndClusterAuthority(t *testing.T) {
 func TestHandleInventorySnapshot_RejectsUnknownInventoryKind(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -49,7 +49,8 @@ func declarationsSnapshot(generation int64, complete bool) wire.ComposeProjectsS
 func TestComposeDeclarations_StoredAgainstTheConnectionsOwnIdentity(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -80,7 +81,8 @@ func TestComposeDeclarations_StoredAgainstTheConnectionsOwnIdentity(t *testing.T
 func TestComposeDeclarations_RefusesASchemaThisBuildCannotRead(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -110,7 +112,8 @@ func TestComposeDeclarations_RefusesASchemaThisBuildCannotRead(t *testing.T) {
 func TestComposeDeclarations_ASupersededSnapshotDoesNotResurrectAProject(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -137,7 +140,8 @@ func TestComposeDeclarations_ASupersededSnapshotDoesNotResurrectAProject(t *test
 func TestComposeDeclarations_AnIncompleteSnapshotKeepsWhatItCouldNotEnumerate(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

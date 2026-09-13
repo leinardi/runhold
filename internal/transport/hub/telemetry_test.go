@@ -104,7 +104,8 @@ func connectTelemetryAgent(
 func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -164,7 +165,8 @@ func TestHeartbeat_PersistsDiskTelemetry(t *testing.T) {
 func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -212,7 +214,8 @@ func TestHeartbeat_UnavailableReadingIsStoredWithoutBytes(t *testing.T) {
 func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -252,7 +255,8 @@ func TestHeartbeat_UnansweredEngineLeavesReclaimableNull(t *testing.T) {
 func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -299,7 +303,8 @@ func TestHeartbeat_ReportedPathAndTimeAreNotTakenOnTrust(t *testing.T) {
 func TestHeartbeat_NoReadingWritesNoRow(t *testing.T) {
 	t.Parallel()
 
-	srv, _, agentID, queries := setupHubServerWithQueries(t)
+	fixture := setupHubServer(t, hubServerOptions{})
+	srv, agentID, queries := fixture.srv, fixture.agentID, fixture.queries
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
