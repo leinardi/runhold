@@ -1,0 +1,705 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package imageview_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/leinardi/runhold/internal/api/apitest"
+	"github.com/leinardi/runhold/internal/api/imageview"
+	"github.com/leinardi/runhold/internal/db"
+	"github.com/leinardi/runhold/internal/db/dbtest"
+	"github.com/leinardi/runhold/internal/imagecheck/checkmodel"
+	"github.com/leinardi/runhold/internal/labels"
+)
+
+// listResponse is the items half of the list envelope GET /api/images serves.
+type listResponse[T any] struct {
+	Items []T `json:"items"`
+}
+
+// listImages runs imageview.List with no configured label defaults and decodes the rows through
+// their JSON encoding, so assertions read the field names and null/absent semantics the endpoint
+// serves.
+func listImages[T any](t *testing.T, queries *db.Queries) listResponse[T] {
+	t.Helper()
+
+	items, err := imageview.List(context.Background(), queries, labels.Defaults{})
+	if err != nil {
+		t.Fatalf("list images: %v", err)
+	}
+
+	raw, err := json.Marshal(items)
+	if err != nil {
+		t.Fatalf("encode images: %v", err)
+	}
+
+	var resp listResponse[T]
+
+	err = json.Unmarshal(raw, &resp.Items)
+	if err != nil {
+		t.Fatalf("decode images: %v", err)
+	}
+
+	return resp
+}
+
+// TestImagesList_SemverPinnedState verifies that the aggregate reports
+// StateSemverPinned (not the historical StatePinned mismap) for semver-pinned image refs.
+func TestImagesList_SemverPinnedState(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-semver",
+		Name:      "app",
+		ImageRef:  "nginx:1.27.3", // semver-pinned
+	})
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StateSemverPinned {
+		t.Errorf(
+			"updateState: got %q, want %q — semver-pinned mismap regression",
+			gotState,
+			checkmodel.StateSemverPinned,
+		)
+	}
+
+	gotDecision, _ := resp.Items[0]["decision"].(string)
+	if gotDecision != string(checkmodel.DecisionBlocked) {
+		t.Errorf("decision: got %q, want %q", gotDecision, string(checkmodel.DecisionBlocked))
+	}
+}
+
+// TestImagesList_DigestPinnedState verifies that a digest-only pinned ref returns StatePinned
+// (DecisionUnsafe) and is not incorrectly mapped to StateSemverPinned.
+func TestImagesList_DigestPinnedState(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-digest",
+		Name:      "app",
+		ImageRef:  "nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111",
+	})
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StatePinned {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StatePinned)
+	}
+
+	gotDecision, _ := resp.Items[0]["decision"].(string)
+	if gotDecision != string(checkmodel.DecisionUnsafe) {
+		t.Errorf("decision: got %q, want %q", gotDecision, string(checkmodel.DecisionUnsafe))
+	}
+}
+
+// TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossContamination
+// verifies the /api/images aggregation itself (buildImageAggregates / serviceState)
+// does not blend two services' check data together when they share one declared ImageRef but
+// override to different registries with opposite outcomes. Each service must surface its own,
+// independently correct state.
+func TestImagesList_ConcurrentServicesSameDeclaredRef_DifferentOverrides_NoCrossContamination(
+	t *testing.T,
+) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	const declaredRef = "nginx:latest"
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-a",
+		Name:      "app-a",
+		ImageRef:  declaredRef,
+		Labels: sql.NullString{
+			String: `{"runhold.declared-image":"ghcr.io/org/app-a:latest"}`,
+			Valid:  true,
+		},
+	})
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-b",
+		Name:      "app-b",
+		ImageRef:  declaredRef,
+		Labels: sql.NullString{
+			String: `{"runhold.declared-image":"ghcr.io/org/app-b:latest"}`,
+			Valid:  true,
+		},
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "ghcr.io/org/app-a:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "no_credential", Valid: true},
+		FailureDetail: sql.NullString{
+			String: `no credential configured for "ghcr.io"`,
+			Valid:  true,
+		},
+		LastCheckAt: 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check A: %v", err)
+	}
+
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef: "ghcr.io/org/app-b:latest",
+		Platform: "linux/amd64",
+		RemoteDigest: sql.NullString{
+			String: "sha256:credentialedsuccess0000000000000000000000",
+			Valid:  true,
+		},
+		LastCheckAt:   1,
+		LastSuccessAt: sql.NullInt64{Int64: 1, Valid: true},
+		Anonymous:     false,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check B: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	// Both services declare the same imageRef, so they aggregate into a single row; the
+	// higher-priority (failure) state must win, sourced from A's own check — never blended with
+	// or overwritten by B's unrelated, independently-succeeded override.
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StateNoCredential)
+	}
+
+	gotAnonymous, hasAnonymous := resp.Items[0]["anonymous"].(bool)
+	if hasAnonymous && gotAnonymous {
+		t.Errorf(
+			"anonymous: got %v, want unset/false — must reflect A's failed check, never B's unrelated credentialed success",
+			resp.Items[0]["anonymous"],
+		)
+	}
+
+	gotDigest, _ := resp.Items[0]["remoteDigest"].(string)
+	if gotDigest == "sha256:credentialedsuccess0000000000000000000000" {
+		t.Error("remoteDigest: leaked B's digest onto A's failure-state row")
+	}
+}
+
+// TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride mirrors the services-package
+// regression: pin classification must use the effective resolved reference (runhold.declared-image
+// override), not the base image reference — a digest-pinned base with a floating override is
+// actually checked against the override by the engine, so it must not be reported as "pinned"
+// (which would hide a recorded failure entirely, since a pinned image is never re-checked).
+func TestImagesList_PinnedBaseWithFloatingOverride_ChecksOverride(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	pinnedRef := "nginx@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111"
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-pinned-override",
+		Name:      "app",
+		ImageRef:  pinnedRef,
+		Labels: sql.NullString{
+			String: `{"runhold.declared-image":"ghcr.io/org/app:latest"}`,
+			Valid:  true,
+		},
+	})
+
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
+	// not the declared base ref — see imagestate.ResolvedImageRef).
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "ghcr.io/org/app:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "no_credential", Valid: true},
+		FailureDetail: sql.NullString{
+			String: `no credential configured for "ghcr.io"`,
+			Valid:  true,
+		},
+		LastCheckAt: 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf(
+			"updateState: got %q, want %q (declared-image override makes the pinned base ref irrelevant to classification)",
+			gotState,
+			checkmodel.StateNoCredential,
+		)
+	}
+}
+
+// TestImagesList_FloatingBaseWithPinnedOverride_ClassifiesPinned is the reverse case: a floating
+// base reference whose declared-image override is itself digest-pinned must classify as pinned.
+func TestImagesList_FloatingBaseWithPinnedOverride_ClassifiesPinned(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+
+	overrideRef := "ghcr.io/org/app@sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-floating-pinned-override",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+		Labels: sql.NullString{
+			String: `{"runhold.declared-image":"` + overrideRef + `"}`,
+			Valid:  true,
+		},
+	})
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StatePinned {
+		t.Errorf(
+			"updateState: got %q, want %q (floating base with a pinned override must classify as pinned)",
+			gotState,
+			checkmodel.StatePinned,
+		)
+	}
+}
+
+// TestImagesList_AnonymousFlag verifies a successful check with no matched credential
+// surfaces anonymous: true on the Image DTO (images.md §9.10.2).
+func TestImagesList_AnonymousFlag(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-anon",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: "sha256:anon1111", Valid: true},
+		LastCheckAt:   1,
+		LastSuccessAt: sql.NullInt64{Int64: 1, Valid: true},
+		Anonymous:     true,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	gotAnonymous, _ := resp.Items[0]["anonymous"].(bool)
+	if !gotAnonymous {
+		t.Errorf("anonymous: got %v, want true", resp.Items[0]["anonymous"])
+	}
+}
+
+// TestImagesList_LastSuccessAt verifies lastSuccessAt (images.md §9.10.4, distinct from
+// lastCheckAt) surfaces the most recently *succeeded* check, not merely the most recently
+// attempted one.
+func TestImagesList_LastSuccessAt(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-last-success",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: "sha256:success1111", Valid: true},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	lastSuccessAt, ok := resp.Items[0]["lastSuccessAt"].(string)
+	if !ok || lastSuccessAt == "" {
+		t.Errorf(
+			"lastSuccessAt: got %v, want a non-empty timestamp",
+			resp.Items[0]["lastSuccessAt"],
+		)
+	}
+}
+
+// TestImagesList_LastSuccessAt_NeverSucceeded verifies a check that has only ever failed reports
+// lastCheckAt but leaves lastSuccessAt absent.
+func TestImagesList_LastSuccessAt_NeverSucceeded(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-never-success",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "nginx:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "auth", Valid: true},
+		LastCheckAt:  100,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	if _, ok := resp.Items[0]["lastSuccessAt"]; ok {
+		t.Errorf(
+			"lastSuccessAt: got %v, want absent (never succeeded)",
+			resp.Items[0]["lastSuccessAt"],
+		)
+	}
+
+	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
+		t.Error("lastCheckAt: want present even though every check has failed")
+	}
+}
+
+// TestImagesList_NoCredentialState verifies a failed check classified no_credential surfaces
+// updateState "no-credential" with a reason naming the host, not "auth-failed".
+func TestImagesList_NoCredentialState(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-no-cred",
+		Name:      "app",
+		ImageRef:  "ghcr.io/org/app:latest",
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "ghcr.io/org/app:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "no_credential", Valid: true},
+		FailureDetail: sql.NullString{
+			String: "no credential configured for \"ghcr.io\"",
+			Valid:  true,
+		},
+		LastCheckAt: 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) == 0 {
+		t.Fatal("expected at least one image item")
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf("updateState: got %q, want %q", gotState, checkmodel.StateNoCredential)
+	}
+
+	gotReason, _ := resp.Items[0]["reason"].(string)
+	if got := gotReason; got == "" || got == "registry auth failed (401)" {
+		t.Errorf("reason: got %q, want a host-naming no-credential message", got)
+	}
+}
+
+// TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor verifies a recorded registry
+// failure is not masked behind "monitor" for a monitor-only service (images.md §9.10.2) — mirrors
+// the services-package regression in handler_test.go.
+func TestImagesList_MonitorOnlyWithFailure_SurfacesFailureNotMonitor(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-monitor-fail",
+		Name:      "app",
+		ImageRef:  "ghcr.io/org/app:latest",
+		Labels:    sql.NullString{String: `{"runhold.update":"monitor-only"}`, Valid: true},
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "ghcr.io/org/app:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "no_credential", Valid: true},
+		FailureDetail: sql.NullString{
+			String: `no credential configured for "ghcr.io"`,
+			Valid:  true,
+		},
+		LastCheckAt: 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	gotState, _ := resp.Items[0]["updateState"].(string)
+	if gotState != checkmodel.StateNoCredential {
+		t.Errorf(
+			"updateState: got %q, want %q (monitor-only must not mask a recorded failure)",
+			gotState, checkmodel.StateNoCredential,
+		)
+	}
+}
+
+// TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost mirrors the services-package
+// regression: the reported reason must name the registry actually resolved against (the
+// runhold.declared-image override), not the host parsed from the base image reference.
+func TestImagesList_DeclaredImageLabelOverride_ReasonNamesOverrideHost(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-declared-override",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+		Labels: sql.NullString{
+			String: `{"runhold.declared-image":"ghcr.io/org/app:stable"}`,
+			Valid:  true,
+		},
+	})
+
+	// Persisted under the resolved override (imagecheck persist.go persistCheck keys by result.ResolvedRef,
+	// not the declared base ref — see imagestate.ResolvedImageRef).
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "ghcr.io/org/app:stable",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "no_credential", Valid: true},
+		FailureDetail: sql.NullString{
+			String: `no credential configured for "ghcr.io"`,
+			Valid:  true,
+		},
+		LastCheckAt: 1,
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	reason, _ := resp.Items[0]["reason"].(string)
+	if !strings.Contains(reason, "ghcr.io") {
+		t.Errorf("reason: got %q, want it to name the overridden host ghcr.io", reason)
+	}
+
+	if strings.Contains(reason, `"docker.io"`) {
+		t.Errorf(
+			"reason: got %q, must not name docker.io — that is the base ref's host, not the resolved one",
+			reason,
+		)
+	}
+}
+
+// TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess verifies that RemoteDigest and
+// Anonymous are sourced from the platform with the greatest last_success_at, not merely the most
+// recently *checked* platform. Scenario: amd64 succeeds anonymously, then arm64 succeeds with a
+// credential (later), then amd64 fails (most recent check overall, preserving its stale success
+// fields via COALESCE). The aggregate must reflect arm64's newer, credentialed success — not
+// amd64's stale anonymous one, which a naive "first row in last_check_at order" pick would return.
+func TestImagesList_MultiPlatformAnonymous_UsesLatestSuccess(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	apitest.SeedService(t, queries, &db.UpsertServiceParams{
+		ServiceID: "svc-img-multi-anon",
+		Name:      "app",
+		ImageRef:  "nginx:latest",
+	})
+
+	// t1: amd64 succeeds anonymously.
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/amd64",
+		RemoteDigest:  sql.NullString{String: "sha256:amd64old0000000000000000000000", Valid: true},
+		LastCheckAt:   1,
+		LastSuccessAt: sql.NullInt64{Int64: 1, Valid: true},
+		Anonymous:     true,
+	})
+	if err != nil {
+		t.Fatalf("upsert amd64 anonymous success: %v", err)
+	}
+
+	// t2: arm64 succeeds with a matched credential — the latest success overall.
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:      "nginx:latest",
+		Platform:      "linux/arm64",
+		RemoteDigest:  sql.NullString{String: "sha256:arm64new0000000000000000000000", Valid: true},
+		LastCheckAt:   2,
+		LastSuccessAt: sql.NullInt64{Int64: 2, Valid: true},
+		Anonymous:     false,
+	})
+	if err != nil {
+		t.Fatalf("upsert arm64 credentialed success: %v", err)
+	}
+
+	// t3: amd64 fails — the most recent check overall, but not the most recent success.
+	err = queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef:     "nginx:latest",
+		Platform:     "linux/amd64",
+		FailureClass: sql.NullString{String: "transport", Valid: true},
+		LastCheckAt:  3,
+	})
+	if err != nil {
+		t.Fatalf("upsert amd64 failure: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	gotDigest, _ := resp.Items[0]["remoteDigest"].(string)
+	if gotDigest != "sha256:arm64new0000000000000000000000" {
+		t.Errorf(
+			"remoteDigest: got %q, want the most-recently-succeeded platform's digest %q",
+			gotDigest, "sha256:arm64new0000000000000000000000",
+		)
+	}
+
+	gotAnonymous, hasAnonymous := resp.Items[0]["anonymous"].(bool)
+	if !hasAnonymous || gotAnonymous {
+		t.Errorf(
+			"anonymous: got %v, want false (arm64's later credentialed success must win over amd64's stale anonymous one)",
+			resp.Items[0]["anonymous"],
+		)
+	}
+}
+
+// TestImagesList_ContainerOnlyRow_GetsCheckData verifies that an image aggregate whose only
+// current tracker is a container (no service currently resolves to this reference — e.g. the
+// service that used to declare it was removed) still surfaces lastCheckAt/lastSuccessAt from a
+// matching image_checks row, not just usedByContainers. The services-only merge loop must not
+// leave a container-tracked row's check data unpopulated.
+func TestImagesList_ContainerOnlyRow_GetsCheckData(t *testing.T) {
+	t.Parallel()
+
+	queries := dbtest.Queries(t)
+	ctx := context.Background()
+
+	const trackedRef = "ghcr.io/acme/orphaned-service-app:latest"
+
+	// No service declares trackedRef — only a container does.
+	apitest.SeedContainer(t, queries, &db.UpsertContainerParams{
+		ContainerID: "c1",
+		Name:        "orphaned-app",
+		ImageRef:    trackedRef,
+		Status:      "running",
+	})
+
+	err := queries.UpsertImageCheck(ctx, &db.UpsertImageCheckParams{
+		ImageRef: trackedRef,
+		Platform: "linux/amd64",
+		RemoteDigest: sql.NullString{
+			String: "sha256:containeronly000000000000000000000",
+			Valid:  true,
+		},
+		LastCheckAt:   100,
+		LastSuccessAt: sql.NullInt64{Int64: 100, Valid: true},
+	})
+	if err != nil {
+		t.Fatalf("upsert image check: %v", err)
+	}
+
+	resp := listImages[map[string]any](t, queries)
+
+	if len(resp.Items) != 1 {
+		t.Fatalf("items: got %d want 1", len(resp.Items))
+	}
+
+	if _, ok := resp.Items[0]["lastCheckAt"]; !ok {
+		t.Errorf("lastCheckAt missing for a container-only tracked row: %+v", resp.Items[0])
+	}
+
+	if _, ok := resp.Items[0]["lastSuccessAt"]; !ok {
+		t.Errorf("lastSuccessAt missing for a container-only tracked row: %+v", resp.Items[0])
+	}
+}

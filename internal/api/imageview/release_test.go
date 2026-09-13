@@ -17,18 +17,15 @@
  * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package images_test
+package imageview_test
 
 import (
 	"context"
 	"database/sql"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/leinardi/runhold/internal/api/apitest"
-	"github.com/leinardi/runhold/internal/api/images"
 	"github.com/leinardi/runhold/internal/db"
 	"github.com/leinardi/runhold/internal/db/dbtest"
 )
@@ -49,23 +46,7 @@ type releaseImageItem struct {
 func listImagesForRelease(t *testing.T, queries *db.Queries) []releaseImageItem {
 	t.Helper()
 
-	hdl := images.New(queries, noopChecker{})
-	req := httptest.NewRequestWithContext(
-		context.Background(),
-		http.MethodGet,
-		"/api/images",
-		http.NoBody,
-	)
-	rec := httptest.NewRecorder()
-	hdl.List(rec, req)
-
-	apitest.RequireStatus(t, rec, http.StatusOK)
-
-	resp := apitest.Decode[struct {
-		Items []releaseImageItem `json:"items"`
-	}](t, rec)
-
-	return resp.Items
+	return listImages[releaseImageItem](t, queries).Items
 }
 
 func seedReleaseRow(t *testing.T, queries *db.Queries) {

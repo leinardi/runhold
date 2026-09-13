@@ -35,7 +35,7 @@ import (
 // separate from the broader Queries interface so callers outside this package (the maintenance
 // runner) can supply *db.Queries without depending on the engine's full check-time surface.
 // Runhold's tracked image set spans both Swarm services and containers (standalone and Compose —
-// see internal/api/images/handler.go's buildImageAggregates), so both lists are required: a
+// see internal/api/imageview's buildImageAggregates), so both lists are required: a
 // registry used only by standalone or Compose containers must not be reported unmatched.
 type TrackedImageLister interface {
 	ListServices(ctx context.Context) ([]db.Service, error)
