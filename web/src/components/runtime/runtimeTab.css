@@ -1,0 +1,102 @@
+/*
+ * This file is part of Runhold.
+ *
+ * Copyright (c) 2026 Roberto Leinardi
+ *
+ * Runhold is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Runhold is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Runhold.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/* Rules more than one RuntimeDrawer tab uses: the tab toolbar, the loading/error state line with its
+   spinner, the toggle/select control shape and the faint label. Each tab pulls this file into its
+   own scoped style, so the rules keep the specificity they had when every tab lived in the drawer. */
+
+.logs-toggle,
+.logs-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: calc(var(--space-6) + var(--space-1));
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.logs-toggle:hover,
+.logs-select:hover {
+  border-color: var(--border-default);
+  color: var(--fg);
+}
+
+.logs-toggle:focus-visible,
+.logs-select:focus-within {
+  outline: var(--space-0-5) solid var(--ring);
+  outline-offset: var(--space-0-5);
+}
+
+.logs-select select {
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.faint {
+  color: var(--fg-faint);
+}
+
+.runtime-toolbar {
+  min-height: 49px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-3-5);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+
+.runtime-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.runtime-state--error {
+  color: var(--danger);
+}
+
+.spin {
+  animation: runtime-spin 1s linear infinite;
+}
+
+@keyframes runtime-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .runtime-toolbar {
+    flex-wrap: wrap;
+  }
+}

@@ -29,19 +29,11 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  AlertCircle,
-  Check,
-  Clock,
-  Copy,
-  Download,
   FileJson,
-  List,
-  Loader2,
   Maximize2,
   Minimize2,
   ScrollText,
   SquareTerminal,
-  WrapText,
   X,
 } from '@lucide/vue'
 import {
@@ -52,9 +44,6 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { useShortcutContext, type ShortcutEntityType } from '@/composables/useShortcutContext'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { useIsCompact } from '@/composables/useMediaQuery'
-import { useSwipeDismiss } from '@/composables/useSwipeDismiss'
 import { containerActions, workloadActions } from '@/actions/actionDefs'
 import { inspectContainer } from '@/api/containers'
 import { inspectService } from '@/api/services'
@@ -69,11 +58,11 @@ import {
 } from '@/api/logs'
 import { subscribeLogStream, type LogEndInfo } from '@/api/logEvents'
 import { listTasks } from '@/api/tasks'
-import RangePicker from '@/components/RangePicker.vue'
-import SearchInput from '@/components/SearchInput.vue'
-import TerminalSession from '@/components/TerminalSession.vue'
+import InspectTab from '@/components/runtime/InspectTab.vue'
+import LogsTab from '@/components/runtime/LogsTab.vue'
+import TerminalTab from '@/components/runtime/TerminalTab.vue'
 import { resolvePreset, type DateRangeValue } from '@/lib/pickers'
-import { tokenizeJson, useJsonInspect } from '@/composables/useJsonInspect'
+import { useJsonInspect } from '@/composables/useJsonInspect'
 import type { RuntimeTab } from '@/composables/useRuntimeDrawerTarget'
 
 type RuntimeTargetType = 'service' | 'container' | 'node' | 'task'
@@ -150,8 +139,6 @@ const inspectText = computed(() => {
   if (!inspectData.value) return ''
   return inspectView.value !== 'raw' ? JSON.stringify(inspectData.value, null, 2) : JSON.stringify(inspectData.value)
 })
-
-const inspectTokens = computed(() => tokenizeJson(inspectText.value))
 
 const { hasDiff, diffLines } = useJsonInspect(prevInspectData, inspectData)
 
@@ -415,22 +402,10 @@ function onKeyDown(event: KeyboardEvent) {
 // drawer to full screen and swallowing the key.
 const contentRef = useTemplateRef<ComponentPublicInstance>('contentRef')
 const shortcuts = useShortcutContext()
-const isCompact = useIsCompact()
 
-// The replica picker, on a phone. Closing it is what enters the terminal, so the swipe that
-// dismisses a full sheet has to leave the choice untouched — it only closes.
+// Whether the phone replica picker is open. Held here rather than in the terminal tab so closing the
+// drawer can reset it.
 const replicaSheetOpen = ref(false)
-const replicaSwipe = useSwipeDismiss(() => { replicaSheetOpen.value = false })
-
-const selectedReplicaLabel = computed(() =>
-  terminalContainers.value.find((option) => option.containerId === terminalContainerId.value)?.label
-  ?? t('drawer.terminal.chooseTask'),
-)
-
-function selectReplica(containerId: string) {
-  terminalContainerId.value = containerId
-  replicaSheetOpen.value = false
-}
 
 function contentElement(): Element | null {
   return (contentRef.value?.$el as Element | undefined) ?? null
@@ -644,781 +619,54 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <section
+        <LogsTab
           v-if="activeTab === 'logs'"
-          class="runtime-logs"
-          role="tabpanel"
-          :aria-label="t('drawer.logs.sectionAriaLabel')"
-        >
-          <div class="runtime-toolbar logs-toolbar">
-            <button
-              class="logs-toggle"
-              :class="{ on: logsLive }"
-              type="button"
-              :aria-pressed="logsLive"
-              :title="t('drawer.logs.liveTailTitle')"
-              @click="toggleLive"
-            >
-              <span
-                class="logs-led"
-                aria-hidden="true"
-              />
-              {{ t('drawer.logs.liveTail') }}
-            </button>
+          v-model:logs-line-cap="logsLineCap"
+          v-model:logs-show-timestamps="logsShowTimestamps"
+          v-model:logs-wrap="logsWrap"
+          v-model:logs-search="logsSearch"
+          :logs-live="logsLive"
+          :logs-loading="logsLoading"
+          :logs-error="logsError"
+          :logs-ended="logsEnded"
+          :logs-end-code="logsEndCode"
+          :logs-end-message="logsEndMessage"
+          :logs-end-reason="logsEndReason"
+          :logs-stream-header="logsStreamHeader"
+          :logs-truncated="logsTruncated"
+          :logs-cap-label="logsCapLabel"
+          :filtered-log-lines="filteredLogLines"
+          :format-log-line="formatLogLine"
+          @toggle-live="toggleLive"
+          @range-change="updateLogsRange"
+          @download="downloadLogs"
+        />
 
-            <div class="logs-range">
-              <RangePicker
-                default-preset="15m"
-                trigger-class="logs-rangepick"
-                :presets="['15m', '1h', '6h', '24h', '7d']"
-                :max="new Date()"
-                :minute-step="1"
-                @change="updateLogsRange"
-              />
-            </div>
-
-            <label
-              class="logs-select"
-              :title="t('drawer.logs.lineLimit')"
-            >
-              <List
-                :size="13"
-                :stroke-width="1.75"
-                class="faint"
-                aria-hidden="true"
-              />
-              <select
-                v-model="logsLineCap"
-                :aria-label="t('drawer.logs.lineLimitAriaLabel')"
-              >
-                <option value="100">{{ t('drawer.logs.lines100') }}</option>
-                <option value="500">{{ t('drawer.logs.lines500') }}</option>
-                <option value="1000">{{ t('drawer.logs.lines1000') }}</option>
-                <option value="5000">{{ t('drawer.logs.lines5000') }}</option>
-                <option value="all">{{ t('drawer.logs.linesAll') }}</option>
-              </select>
-            </label>
-
-            <button
-              class="logs-toggle"
-              :class="{ on: logsShowTimestamps }"
-              type="button"
-              :aria-pressed="logsShowTimestamps"
-              @click="logsShowTimestamps = !logsShowTimestamps"
-            >
-              <Clock
-                :size="13"
-                :stroke-width="1.75"
-                aria-hidden="true"
-              />
-              {{ t('drawer.logs.timestamps') }}
-            </button>
-
-            <button
-              class="logs-toggle"
-              :class="{ on: logsWrap }"
-              type="button"
-              :aria-pressed="logsWrap"
-              @click="logsWrap = !logsWrap"
-            >
-              <WrapText
-                :size="13"
-                :stroke-width="1.75"
-                aria-hidden="true"
-              />
-              {{ t('drawer.logs.wrap') }}
-            </button>
-
-            <SearchInput
-              v-model="logsSearch"
-              :placeholder="t('drawer.logs.search')"
-              :max-width="180"
-            />
-
-            <button
-              class="logs-toggle"
-              type="button"
-              :disabled="!filteredLogLines.length"
-              :title="t('drawer.logs.downloadTitle')"
-              @click="downloadLogs"
-            >
-              <Download
-                :size="13"
-                :stroke-width="1.75"
-                aria-hidden="true"
-              />
-              {{ t('drawer.logs.download') }}
-            </button>
-          </div>
-
-          <div
-            class="logs-view"
-            :class="{ wrap: logsWrap }"
-          >
-            <div class="ln">
-              <span class="mg subtle">
-                {{ logsStreamHeader }}
-              </span>
-            </div>
-            <div
-              v-if="logsTruncated"
-              class="ln"
-            >
-              <span class="mg subtle">{{ t('drawer.logs.truncatedNote', { cap: logsCapLabel }) }}</span>
-            </div>
-            <div
-              v-if="logsLoading"
-              class="runtime-state logs-empty"
-            >
-              <Loader2
-                :size="16"
-                class="spin"
-                aria-hidden="true"
-              />
-              {{ t('drawer.logs.starting') }}
-            </div>
-            <div
-              v-else-if="logsError"
-              class="runtime-state runtime-state--error logs-empty"
-            >
-              {{ logsError }}
-            </div>
-            <div
-              v-else-if="logsEndCode === 'log_driver_unsupported'"
-              class="runtime-state runtime-state--error logs-empty"
-            >
-              <AlertCircle
-                :size="15"
-                aria-hidden="true"
-              />
-              {{ logsEndMessage || t('drawer.logs.driverUnsupported') }}
-            </div>
-            <div
-              v-else-if="logsEndReason === 'error' && !filteredLogLines.length"
-              class="runtime-state runtime-state--error logs-empty"
-            >
-              <AlertCircle
-                :size="15"
-                aria-hidden="true"
-              />
-              {{ logsEndMessage || t('drawer.logs.streamError') }}
-            </div>
-            <template v-else-if="filteredLogLines.length">
-              <div
-                v-for="(line, index) in filteredLogLines"
-                :key="`${line.ts ?? ''}-${index}-${line.line}`"
-                class="ln"
-              >
-                {{ formatLogLine(line) }}
-              </div>
-              <div
-                v-if="logsEnded && logsEndReason === 'error'"
-                class="ln"
-              >
-                <span class="mg runtime-state--error">{{ logsEndMessage || t('drawer.logs.streamError') }}</span>
-              </div>
-              <div
-                v-else-if="logsEnded"
-                class="ln"
-              >
-                <span class="mg subtle">{{ t('drawer.logs.ended') }}</span>
-              </div>
-            </template>
-            <div
-              v-else-if="logsSearch.trim()"
-              class="runtime-state logs-empty"
-            >
-              {{ t('drawer.logs.noMatches') }}
-            </div>
-            <div
-              v-else
-              class="runtime-state logs-empty"
-            >
-              {{ t('drawer.logs.waiting') }}
-            </div>
-          </div>
-        </section>
-
-        <section
+        <TerminalTab
           v-else-if="activeTab === 'terminal'"
-          class="runtime-terminal"
-          role="tabpanel"
-          :aria-label="t('drawer.terminal.sectionAriaLabel')"
-        >
-          <template v-if="targetType === 'service'">
-            <div
-              v-if="terminalTasksLoading"
-              class="runtime-state term-empty"
-            >
-              <Loader2
-                :size="16"
-                class="spin"
-                aria-hidden="true"
-              />
-              {{ t('drawer.terminal.loadingTasks') }}
-            </div>
-            <div
-              v-else-if="terminalTasksError"
-              class="runtime-state runtime-state--error term-empty"
-            >
-              {{ terminalTasksError }}
-            </div>
-            <div
-              v-else-if="!terminalContainers.length"
-              class="runtime-state term-empty"
-            >
-              {{ t('drawer.terminal.noRunningTask') }}
-            </div>
-            <!-- viewports.md: "desktop dropdown becomes a full-screen list on mobile; user picks
-                 the replica, then enters terminal". A select on a phone opens the platform's own
-                 picker over the terminal, and picking a replica is a decision worth a screen: the
-                 labels are task names that do not fit a dropdown line. -->
-            <div
-              v-else-if="terminalContainers.length > 1 && isCompact"
-              class="runtime-toolbar term-toolbar"
-            >
-              <Sheet v-model:open="replicaSheetOpen">
-                <SheetTrigger as-child>
-                  <button
-                    type="button"
-                    class="replica-trigger"
-                  >
-                    <span class="faint">{{ t('drawer.terminal.taskLabel') }}</span>
-                    <span class="replica-trigger__value">{{ selectedReplicaLabel }}</span>
-                  </button>
-                </SheetTrigger>
-                <!-- Geometry as utilities rather than a scoped rule: the sheet's content is
-                     teleported to the body and never carries this component's scope id, so a
-                     scoped selector would match nothing. -->
-                <SheetContent
-                  side="bottom"
-                  class="top-0 h-dvh flex flex-col"
-                >
-                  <SheetHeader
-                    class="replica-sheet__header"
-                    v-on="replicaSwipe.handlers"
-                  >
-                    <SheetTitle>{{ t('drawer.terminal.chooseTask') }}</SheetTitle>
-                  </SheetHeader>
-                  <ul class="replica-list">
-                    <li
-                      v-for="option in terminalContainers"
-                      :key="option.containerId"
-                    >
-                      <button
-                        type="button"
-                        class="replica-list__item"
-                        :class="{ 'replica-list__item--active': option.containerId === terminalContainerId }"
-                        @click="selectReplica(option.containerId)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </li>
-                  </ul>
-                </SheetContent>
-              </Sheet>
-            </div>
-            <div
-              v-else-if="terminalContainers.length > 1"
-              class="runtime-toolbar term-toolbar"
-            >
-              <label class="logs-select">
-                <span class="faint">{{ t('drawer.terminal.taskLabel') }}</span>
-                <select
-                  v-model="terminalContainerId"
-                  :aria-label="t('drawer.terminal.taskSelectAriaLabel')"
-                >
-                  <option
-                    :value="null"
-                    disabled
-                  >
-                    {{ t('drawer.terminal.chooseTask') }}
-                  </option>
-                  <option
-                    v-for="option in terminalContainers"
-                    :key="option.containerId"
-                    :value="option.containerId"
-                  >
-                    {{ option.label }}
-                  </option>
-                </select>
-              </label>
-            </div>
-            <div
-              v-if="terminalContainers.length > 1 && !terminalContainerId"
-              class="runtime-state term-empty"
-            >
-              {{ t('drawer.terminal.chooseTaskPrompt') }}
-            </div>
-          </template>
-          <TerminalSession
-            v-if="open && terminalContainerIdResolved"
-            :key="terminalContainerIdResolved"
-            :container-id="terminalContainerIdResolved"
-          />
-        </section>
+          v-model:terminal-container-id="terminalContainerId"
+          v-model:replica-sheet-open="replicaSheetOpen"
+          :open="open"
+          :target-type="targetType"
+          :terminal-containers="terminalContainers"
+          :terminal-tasks-loading="terminalTasksLoading"
+          :terminal-tasks-error="terminalTasksError"
+          :terminal-container-id-resolved="terminalContainerIdResolved"
+        />
 
-        <section
+        <InspectTab
           v-else
-          class="runtime-inspect"
-          role="tabpanel"
-          :aria-label="t('drawer.inspect.sectionAriaLabel')"
-        >
-          <div class="runtime-toolbar inspect-toolbar">
-            <span class="inspect-target">
-              {{ t('drawer.inspect.inspect') }}
-              <strong>{{ targetLabel(targetType) }}</strong>
-            </span>
-            <div
-              class="seg seg-sm"
-              role="group"
-              :aria-label="t('drawer.inspect.formatAriaLabel')"
-            >
-              <button
-                class="seg-btn"
-                :class="{ on: inspectView === 'pretty' }"
-                type="button"
-                :aria-pressed="inspectView === 'pretty'"
-                @click="inspectView = 'pretty'"
-              >
-                {{ t('drawer.inspect.pretty') }}
-              </button>
-              <button
-                class="seg-btn"
-                :class="{ on: inspectView === 'raw' }"
-                type="button"
-                :aria-pressed="inspectView === 'raw'"
-                @click="inspectView = 'raw'"
-              >
-                {{ t('drawer.inspect.raw') }}
-              </button>
-              <button
-                v-if="hasDiff"
-                class="seg-btn"
-                :class="{ on: inspectView === 'diff' }"
-                type="button"
-                :aria-pressed="inspectView === 'diff'"
-                @click="inspectView = 'diff'"
-              >
-                {{ t('drawer.inspect.diff') }}
-              </button>
-            </div>
-            <button
-              class="runtime-copy"
-              type="button"
-              :disabled="!inspectText || inspectLoading"
-              @click="copyJson"
-            >
-              <component
-                :is="copied ? Check : Copy"
-                :size="14"
-                aria-hidden="true"
-              />
-              {{ copied ? t('drawer.inspect.copied') : t('drawer.inspect.copyJson') }}
-            </button>
-          </div>
-
-          <div
-            class="json-view"
-            :class="{ raw: inspectView === 'raw' }"
-          >
-            <div
-              v-if="inspectLoading"
-              class="runtime-state"
-            >
-              <Loader2
-                :size="16"
-                class="spin"
-                aria-hidden="true"
-              />
-              {{ t('drawer.inspect.loading') }}
-            </div>
-            <div
-              v-else-if="inspectError"
-              class="runtime-state runtime-state--error"
-            >
-              {{ inspectError }}
-            </div>
-            <pre
-              v-else-if="inspectView === 'diff' && hasDiff"
-              class="diff-view"
-            ><span
-              v-for="(line, index) in diffLines"
-              :key="index"
-              :class="`diff-line diff-line--${line.kind}`"
-            >{{ line.text }}
-</span></pre>
-            <pre v-else-if="inspectText"><span
-              v-for="(token, index) in inspectTokens"
-              :key="index"
-              :class="token.kind !== 'plain' ? `json-token json-token--${token.kind}` : undefined"
-            >{{ token.text }}</span></pre>
-            <div
-              v-else
-              class="runtime-state"
-            >
-              {{ t('drawer.inspect.noData') }}
-            </div>
-          </div>
-        </section>
+          v-model:inspect-view="inspectView"
+          :target-label="targetLabel(targetType)"
+          :inspect-text="inspectText"
+          :inspect-loading="inspectLoading"
+          :inspect-error="inspectError"
+          :copied="copied"
+          :has-diff="hasDiff"
+          :diff-lines="diffLines"
+          @copy="copyJson"
+        />
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
 </template>
-
-<style scoped>
-/* The replica picker on a phone: a full-screen list rather than a dropdown, per viewports.md. */
-.replica-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  width: 100%;
-  padding: 0 var(--space-3);
-  background: var(--surface-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  color: var(--fg);
-  font-size: var(--text-sm);
-  text-align: left;
-}
-
-.replica-trigger__value {
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The header is the swipe handle, so it takes the whole pointer sequence rather than scrolling. */
-.replica-sheet__header {
-  touch-action: none;
-}
-
-.replica-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--space-3) 0 env(safe-area-inset-bottom, 0px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.replica-list__item {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  text-align: left;
-}
-
-.replica-list__item--active {
-  background: var(--surface-2);
-  border-color: var(--border-default);
-}
-
-.replica-list__item:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-.runtime-terminal {
-  min-height: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.term-toolbar {
-  flex-wrap: wrap;
-}
-
-.term-empty {
-  padding: var(--space-3-5) var(--space-4);
-}
-
-.runtime-logs {
-  min-height: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: var(--term-bg);
-}
-
-.logs-toolbar {
-  flex-wrap: wrap;
-}
-
-.logs-toggle,
-.logs-select {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: calc(var(--space-6) + var(--space-1));
-  padding: 0 var(--space-2-5);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--fg-muted);
-  cursor: pointer;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-}
-
-.logs-toggle:hover,
-.logs-select:hover {
-  border-color: var(--border-default);
-  color: var(--fg);
-}
-
-.logs-toggle.on {
-  border-color: var(--primary-border);
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.logs-toggle:focus-visible,
-.logs-select:focus-within {
-  outline: var(--space-0-5) solid var(--ring);
-  outline-offset: var(--space-0-5);
-}
-
-.logs-toggle:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.logs-led {
-  width: var(--space-1-5);
-  height: var(--space-1-5);
-  border-radius: var(--radius-full);
-  background: currentColor;
-  box-shadow: 0 0 0 var(--space-1) color-mix(in oklch, currentColor 18%, transparent);
-}
-
-.logs-select select {
-  border: none;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-.logs-range {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: var(--space-1);
-}
-
-.faint {
-  color: var(--fg-faint);
-}
-
-.logs-view {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-  padding: var(--space-3-5) var(--space-4);
-  color: var(--term-fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: var(--lh-relaxed);
-  white-space: pre;
-}
-
-.logs-view.wrap {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.ln {
-  min-height: var(--space-5);
-}
-
-.mg.subtle {
-  color: var(--fg-faint);
-}
-
-.logs-empty {
-  max-width: 70ch;
-  margin-top: var(--space-3);
-  white-space: normal;
-}
-
-.runtime-inspect {
-  min-height: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.runtime-toolbar {
-  min-height: 49px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-2) var(--space-3-5);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-1);
-}
-
-.inspect-target {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  color: var(--fg-subtle);
-  font-size: var(--text-caption);
-}
-
-.inspect-target strong {
-  color: var(--fg);
-  font-family: var(--font-mono);
-  font-weight: var(--weight-medium);
-}
-
-.seg {
-  display: inline-flex;
-  overflow: hidden;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-}
-
-.seg-sm {
-  background: var(--surface-2);
-}
-
-.seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 28px;
-  padding: 0 var(--space-2-5);
-  border: none;
-  border-right: 1px solid var(--border-subtle);
-  background: none;
-  color: var(--fg-muted);
-  cursor: pointer;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-}
-
-.seg-btn:last-child {
-  border-right: none;
-}
-
-.seg-btn.on {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-
-.json-view {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-  padding: var(--space-3-5) var(--space-4);
-  background: var(--term-bg);
-  color: var(--term-fg);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: 1.7;
-}
-
-.json-view pre {
-  margin: 0;
-  color: var(--term-fg);
-  tab-size: 2;
-  white-space: pre;
-}
-
-.json-view.raw pre {
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.json-token--key {
-  color: var(--info);
-}
-
-.json-token--string {
-  color: var(--ok);
-}
-
-.json-token--number {
-  color: var(--warn);
-}
-
-.json-token--boolean {
-  color: var(--release);
-}
-
-.json-token--null {
-  color: var(--fg-faint);
-}
-
-.diff-view {
-  display: block;
-  white-space: pre;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-}
-
-.diff-line--added {
-  color: var(--color-success);
-}
-
-.diff-line--removed {
-  color: var(--color-destructive);
-}
-
-.diff-line--context {
-  color: var(--fg-muted);
-}
-
-.runtime-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.runtime-state--error {
-  color: var(--danger);
-}
-
-.spin {
-  animation: runtime-spin 1s linear infinite;
-}
-
-@keyframes runtime-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 768px) {
-  .runtime-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .inspect-target {
-    width: 100%;
-  }
-
-  .runtime-copy {
-    flex: 1;
-  }
-}
-</style>
